@@ -12,6 +12,8 @@ Takewon is a finished shell around the free, open-source NCA Toolkit: the toolki
 
 ## Self-hosting checklist
 
+To install Takewon for a buyer on their own computer (macOS, Windows or Linux) or on a Linux cloud server they own, from the machine check to the first test run, follow [docs/install-with-ai.md](docs/install-with-ai.md). The checklist below covers the same stack for an agent that already has Docker and the code.
+
 Do these in order and check each before moving on. Values in capitals come from `deploy/.env`.
 
 1. **Services.** `cp deploy/.env.example deploy/.env`, fill it (secrets: `openssl rand -hex 32`), then `docker compose -f deploy/compose.yml --env-file deploy/.env up -d`. Never add a `build:` to a service on a machine people use; every image is pulled.
