@@ -1,20 +1,24 @@
-# Installing Takewon With An AI Agent
+# Installing takewon With An AI Agent
 
-Takewon can run in two places:
+takewon can run in two places:
 
 - **On your own computer (the default).** A Mac, Windows PC or Linux computer that meets the minimums below runs the whole stack (toolkit, backend, agent server and dashboard) in Docker. Automations run while that computer is on and awake.
 - **On a cloud server you own.** Any Linux server you rent (a VPS) runs the same stack, so automations keep running while your own computer is off.
 
-Each way has a prompt to paste into an AI coding agent (Claude Code, Codex, Cursor or any agent that can run terminal commands) and the steps that agent follows. Every buyer gets help setting up Takewon and making sure everything runs.
+Each way has a prompt to paste into an AI coding agent (Claude Code, Codex, Cursor or any agent that can run terminal commands) and the steps that agent follows.
+
+The engine behind takewon is the free, open-source NCA Toolkit. It runs on your own computer or on a server you own, and we help you set it up either way.
+
+Every buyer gets help by email with setting up takewon and making sure everything runs. The address is in your purchase email.
 
 Every step comes from this repository's own docs ([self-hosting](self-hosting.md), [desktop app](desktop-app.md)) and the files in `deploy/`. A step marked **(vendor docs)** comes from the named vendor's own instructions and is not checked by this repository's tests.
 
 ## Prompt 1: On Your Own Computer
 
-Run the agent on the computer Takewon will run on, and paste:
+Run the agent on the computer takewon will run on, and paste:
 
 ```text
-Install Takewon on this computer. Follow "Path 1: Your Own Computer" in
+Install takewon on this computer. Follow "Path 1: Your Own Computer" in
 docs/install-with-ai.md of the GitHub repository hamchowderr/takewon, in order, and
 check each step before the next.
 
@@ -38,7 +42,7 @@ Rules:
 Run the agent on your own computer, with the server's address and an SSH sign-in for it, and paste:
 
 ```text
-Install Takewon on my Linux server <user>@<server address>. Follow "Path 2: A Cloud
+Install takewon on my Linux server <user>@<server address>. Follow "Path 2: A Cloud
 Server" in docs/install-with-ai.md of the GitHub repository hamchowderr/takewon, in
 order, and check each step before the next. Run the server's commands over SSH.
 
@@ -64,7 +68,7 @@ Have these ready. The agent asks for each one when it is needed.
 - **A machine that meets the minimum:** 4 processor cores, 8 GB of memory and 60 GB of free SSD disk. 8 cores and 16 GB or more are comfortable for a team. Video work is limited by the processor: more cores mean more jobs at once.
   - Own computer: a Mac with an Apple chip or Intel, Windows 10 or 11 (Intel or AMD), or Linux. It also needs memory for whatever else it runs.
   - Cloud server: any Linux server, Intel/AMD or ARM, with SSH access and sudo.
-- **Access to the code**, when Takewon was shared with you as an invitation to its GitHub repository: the GitHub account the invitation went to.
+- **Access to the code**, when takewon was shared with you as an invitation to its GitHub repository: the GitHub account the invitation went to.
 - **A storage bucket and an access key for it:** Cloudflare R2, AWS S3, DigitalOcean Spaces, Backblaze B2 or MinIO. For R2: create the bucket, then an R2 API token with Object Read & Write on it. Write down the endpoint (for R2, `https://<account id>.r2.cloudflarestorage.com`), the bucket name, the access key and the secret key.
 - **A key for the agent's model:** an Anthropic API key.
 - **A domain**, so teammates, webhooks and the toolkit can reach each piece at an `https://` address. The toolkit sends each finished job back to the backend's web address, and browsers send uploads straight to the bucket. Either:
@@ -112,8 +116,8 @@ $free = (Get-PSDrive C).Free
 
 What to tell the buyer:
 
-- **Memory or disk says STOP:** "This computer has less than Takewon needs (8 GB of memory and 60 GB of free disk), so it can't run Takewon. Use a computer that meets these, or a cloud server (Path 2)." Then stop.
-- **Cores say STOP:** "This computer has fewer than 4 processor cores. Takewon runs, but videos take a long time." Continue only if the buyer says so; the desktop app treats this as a warning, not a stop.
+- **Memory or disk says STOP:** "This computer has less than takewon needs (8 GB of memory and 60 GB of free disk), so it can't run takewon. Use a computer that meets these, or a cloud server (Path 2)." Then stop.
+- **Cores say STOP:** "This computer has fewer than 4 processor cores. takewon runs, but videos take a long time." Continue only if the buyer says so; the desktop app treats this as a warning, not a stop.
 - **Windows on ARM (`ARM64`):** the desktop installers and the docs cover Windows on Intel and AMD only. Stop and say so.
 - **Linux on ARM (`aarch64`):** there is no desktop app build for it; use 1.5B.
 
@@ -126,7 +130,7 @@ Recommend 1.5A unless a 1.5B case applies, and say which one you chose.
 
 ### 1.3 Install what it needs
 
-Takewon needs Docker with Compose, and the GitHub CLI (`gh`) to download it. Node and pnpm are not needed: every image is pulled ready-made, and the setup image pushes the backend.
+takewon needs Docker with Compose, and the GitHub CLI (`gh`) to download it. Node and pnpm are not needed: every image is pulled ready-made, and the setup image pushes the backend.
 
 **macOS**
 
@@ -167,7 +171,7 @@ If `docker info` fails, Docker is not running: open Docker Desktop, or `sudo sys
 gh auth login --hostname github.com --git-protocol https --web
 ```
 
-If Takewon was shared as an invitation, accept it (or the buyer accepts it on github.com):
+If takewon was shared as an invitation, accept it (or the buyer accepts it on github.com):
 
 ```sh
 gh api user/repository_invitations --jq '.[] | select(.repository.full_name == "hamchowderr/takewon") | .id'
@@ -242,7 +246,7 @@ If it asks for a password or fails, the buyer sets up an SSH key for the server 
 
 ### 2.2 Check the server
 
-Run the macOS and Linux check from [1.1](#11-check-the-computer) on the server (`ssh <user>@<server> 'sh -s' < check.sh`, with the check saved as `check.sh`). A `STOP` on memory or disk means the server plan is too small: tell the buyer to pick a plan with at least 4 cores, 8 GB of memory and 60 GB of SSD disk. A server can use every core and all its memory for Takewon, since nothing else runs there.
+Run the macOS and Linux check from [1.1](#11-check-the-computer) on the server (`ssh <user>@<server> 'sh -s' < check.sh`, with the check saved as `check.sh`). A `STOP` on memory or disk means the server plan is too small: tell the buyer to pick a plan with at least 4 cores, 8 GB of memory and 60 GB of SSD disk. A server can use every core and all its memory for takewon, since nothing else runs there.
 
 ### 2.3 Install Docker Engine
 
@@ -274,7 +278,7 @@ ssh -t <user>@<server> 'gh auth login --hostname github.com --git-protocol https
 ssh <user>@<server> 'cd ~ && gh repo clone hamchowderr/takewon'
 ```
 
-Accept an invitation first if Takewon was shared that way ([1.4](#14-sign-in-to-github-and-get-the-code)). `gh auth login` on a server without a browser shows a one-time code to enter at github.com/login/device.
+Accept an invitation first if takewon was shared that way ([1.4](#14-sign-in-to-github-and-get-the-code)). `gh auth login` on a server without a browser shows a one-time code to enter at github.com/login/device.
 
 ### 2.6 Addresses for teammates and webhooks
 

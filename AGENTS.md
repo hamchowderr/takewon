@@ -12,7 +12,7 @@ Takewon is a finished shell around the free, open-source NCA Toolkit: the toolki
 
 ## Self-hosting checklist
 
-To install Takewon for a buyer on their own computer (macOS, Windows or Linux) or on a Linux cloud server they own, from the machine check to the first test run, follow [docs/install-with-ai.md](docs/install-with-ai.md). The checklist below covers the same stack for an agent that already has Docker and the code.
+To install takewon for a buyer on their own computer (macOS, Windows or Linux) or on a Linux cloud server they own, from the machine check to the first test run, follow [docs/install-with-ai.md](docs/install-with-ai.md). The checklist below covers the same stack for an agent that already has Docker and the code.
 
 Do these in order and check each before moving on. Values in capitals come from `deploy/.env`.
 

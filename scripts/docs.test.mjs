@@ -150,7 +150,13 @@ test("links between the docs point at files that exist", () => {
 });
 
 test("the docs keep to the product's wording", () => {
-  const files = ["README.md", "docs/self-hosting.md", "deploy/compose.yml", "deploy/.env.example"];
+  const files = [
+    "README.md",
+    "docs/self-hosting.md",
+    "docs/install-with-ai.md",
+    "deploy/compose.yml",
+    "deploy/.env.example",
+  ];
   for (const file of files) {
     const text = read(file);
     assert.doesNotMatch(
