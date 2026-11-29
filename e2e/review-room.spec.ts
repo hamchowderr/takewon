@@ -450,10 +450,10 @@ test("approving the room lets the automation finish", async () => {
   await expect(jordan.getByText("Done").filter({ visible: true }).first()).toBeVisible();
 });
 
-test("Files shows the run's files and sends them to review", async () => {
-  // The old Outputs address lands on the Recently Made tab of Files.
+test("Library shows the run's files and sends them to review", async () => {
+  // The old Outputs address lands on the Recently Made tab of Library.
   await jordan.goto("/outputs");
-  await expect(jordan).toHaveURL(/\/files\?tab=made$/);
+  await expect(jordan).toHaveURL(/\/library\?tab=made$/);
   await expect(jordan.getByRole("tab", { name: "Recently Made" })).toHaveAttribute(
     "aria-selected",
     "true",

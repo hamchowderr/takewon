@@ -27,22 +27,32 @@ test("a folder opened before shows at once on the next visit", async ({ page }) 
   await page.getByRole("button", { name: "Test and connect" }).click();
   await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
+  // Every team starts with the same folders, made in the bucket when storage is connected.
+  const STARTING = ["Uploads", "Instagram", "TikTok", "YouTube", "Finished", "Brand"];
   await page.goto("/files");
-  for (const name of ["Brand", "Finished", "Uploads"]) {
-    await page.getByRole("button", { name: "New folder" }).click();
-    await page.getByRole("textbox", { name: "Name" }).fill(name);
-    await page.getByRole("dialog").getByRole("button", { name: "Create folder" }).click();
-    await expect(page.getByRole("checkbox", { name: `Select ${name}` })).toBeVisible();
+  for (const name of STARTING) {
+    await expect(page.getByRole("checkbox", { name: `Select ${name}` })).toBeVisible({
+      timeout: 30_000,
+    });
   }
+  await expect(page.locator("[aria-busy='false']")).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Files Starting Folders.png`, fullPage: true });
 
   // Away and back: the folders are on screen from the saved listing, then kept fresh.
   await page.goto("/library");
   await page.goto("/files");
-  for (const name of ["Brand", "Finished", "Uploads"]) {
+  for (const name of STARTING) {
     await expect(page.getByRole("checkbox", { name: `Select ${name}` })).toBeVisible({
       timeout: 5_000,
     });
   }
   await expect(page.locator("[aria-busy='false']")).toBeVisible();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Files Opens At Once.png` });
+
+  // What automations made is in the Library, on its own tab.
+  await page.goto("/library?tab=made");
+  await expect(page.getByRole("tab", { name: "Recently Made" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Library Recently Made.png` });
 });

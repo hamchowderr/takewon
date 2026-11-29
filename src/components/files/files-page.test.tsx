@@ -1,10 +1,9 @@
 import { api } from "@convex/_generated/api";
 import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { navMain } from "@/components/app-shell/app-sidebar";
-import { actionOf, answerQuery, place, replaced } from "@/test/convex";
+import { actionOf, answerQuery, place } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
 import { FilesPage } from "./files-page";
@@ -40,36 +39,11 @@ describe("Files", () => {
   test("opens on the folders, with upload and new folder beside the search", async () => {
     renderInApp(<FilesPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Files" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "All Files" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(await screen.findByText("Finished")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New folder" })).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Made by" })).not.toBeInTheDocument();
-  });
-
-  test("shows what automations and steps made on the Recently Made tab", async () => {
-    place.search = "?tab=made";
-    renderInApp(<FilesPage />);
-    expect(screen.getByRole("tab", { name: "Recently Made" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByRole("combobox", { name: "Made by" })).toBeInTheDocument();
-    expect(await screen.findByText(/No files yet/)).toBeInTheDocument();
-  });
-
-  test("keeps the open tab in the address", async () => {
-    renderInApp(<FilesPage />);
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("tab", { name: "Recently Made" }));
-    expect(replaced).toHaveBeenLastCalledWith("/files?tab=made", { scroll: false });
-  });
-
-  test("going back to All Files clears the tab from the address", async () => {
-    place.search = "?tab=made";
-    renderInApp(<FilesPage />);
-    await userEvent.setup().click(screen.getByRole("tab", { name: "All Files" }));
-    expect(replaced).toHaveBeenLastCalledWith("/files", { scroll: false });
   });
 
   test("shows the folder as it was last read at once, while the bucket is read again", async () => {

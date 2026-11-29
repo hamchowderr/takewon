@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { actionOf, answerQuery, mutationOf, toastSuccess } from "@/test/convex";
+import { actionOf, answerQuery, mutationOf, place, replaced, toastSuccess } from "@/test/convex";
 import { pick, renderInApp } from "@/test/render";
 
 import { LibraryItemView } from "./library-item-view";
@@ -263,6 +263,49 @@ function openWords() {
   const tab = screen.queryByRole("tab", { name: /^(Transcript|Captions)$/ });
   if (tab) fireEvent.mouseDown(tab, { button: 0 });
 }
+
+describe("the Library's Recently Made tab", () => {
+  beforeEach(() => {
+    place.pathname = "/library";
+    place.search = "";
+    answerQuery(api.automations.list, [{ _id: "auto_1", name: "Shorts" }]);
+    answerQuery(api.outputs.byRun, []);
+    answerQuery(api.outputs.byHand, []);
+  });
+
+  test("opens on All Content", () => {
+    renderInApp(<LibraryView />);
+    expect(screen.getByRole("tab", { name: "All Content" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.queryByRole("combobox", { name: "Made by" })).not.toBeInTheDocument();
+  });
+
+  test("shows what automations and steps made, by run", async () => {
+    place.search = "?tab=made";
+    renderInApp(<LibraryView />);
+    expect(screen.getByRole("tab", { name: "Recently Made" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("combobox", { name: "Made by" })).toBeInTheDocument();
+    expect(await screen.findByText(/No files yet/)).toBeInTheDocument();
+  });
+
+  test("keeps the open tab in the address", async () => {
+    renderInApp(<LibraryView />);
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Recently Made" }));
+    expect(replaced).toHaveBeenLastCalledWith("/library?tab=made", { scroll: false });
+  });
+
+  test("going back to All Content clears the tab from the address", async () => {
+    place.search = "?tab=made";
+    renderInApp(<LibraryView />);
+    await userEvent.setup().click(screen.getByRole("tab", { name: "All Content" }));
+    expect(replaced).toHaveBeenLastCalledWith("/library", { scroll: false });
+  });
+});
 
 describe("a library file", () => {
   beforeEach(() => {

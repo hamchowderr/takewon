@@ -203,7 +203,7 @@ describe("what happened in a run", () => {
     expect(within(screen.getByRole("dialog")).getByTitle("Made for Instagram Reels")).toBeTruthy();
   });
 
-  test("past eight files, the rest are in Files", () => {
+  test("past eight files, the rest are in Library", () => {
     const many = Array.from({ length: 11 }, (_, i) => `https://files.example/out/clip-${i}.mp4`);
     renderInApp(
       <RunSteps
@@ -215,8 +215,8 @@ describe("what happened in a run", () => {
     );
     const files = screen.getByRole("list", { name: "Files from Caption video" });
     expect(within(files).getAllByRole("listitem")).toHaveLength(8);
-    expect(screen.getByRole("link", { name: "Files" }).getAttribute("href")).toBe(
-      "/files?tab=made",
+    expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe(
+      "/library?tab=made",
     );
   });
 
