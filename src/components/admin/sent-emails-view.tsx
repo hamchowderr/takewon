@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ItemBadge, ItemList, ItemRow, MetaLine, Pager, usePages } from "@/components/ui/item-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
-import { exactly, timeAgo } from "@/lib/when";
+import { dayAndTime, exactly } from "@/lib/when";
 
 import { AUDIENCES, OperatorOnly } from "./operator-only";
 
@@ -96,7 +96,7 @@ function SentEmails() {
                       <span>For {when.format(row.scheduledFor)}</span>
                     ) : (
                       <span title={exactly(row.startedAt ?? row.createdAt)}>
-                        {timeAgo(row.startedAt ?? row.createdAt)}
+                        {dayAndTime(row.startedAt ?? row.createdAt)}
                       </span>
                     )}
                     {(row.status === "sent" ||

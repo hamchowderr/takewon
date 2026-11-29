@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LIST_ROW_LINK, LIST_ROWS } from "@/components/ui/item-list";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
@@ -314,12 +315,12 @@ function Creator({ creator, today }: { creator: Loaded; today: string }) {
               No runs from a folder with this name yet.
             </p>
           ) : (
-            <ul className="flex flex-col gap-1" aria-label="Runs">
+            <ul className={LIST_ROWS} aria-label="Runs">
               {creator.runs.map((run) => (
                 <li key={run._id}>
                   <Link
                     href={`/automations/${run.automationId}/runs/${run._id}`}
-                    className="group hover:bg-muted flex items-center gap-3 rounded-lg bg-surface px-3 py-2 text-sm transition-colors"
+                    className={`${LIST_ROW_LINK} group flex items-center gap-3 text-sm`}
                   >
                     <span className="min-w-0 flex-1 truncate">{run.automationName}</span>
                     <span className="text-muted-foreground text-xs">

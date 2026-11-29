@@ -49,7 +49,7 @@ test("one automation with two triggers, each running its own steps", async ({ pa
   await pickStep(page, "Caption video");
 
   // A second trigger, with its own step.
-  await page.getByRole("button", { name: "Add trigger" }).click();
+  await addTrigger(page);
   const panel = page.getByRole("complementary", { name: "Settings for this step" });
   await expect(panel.getByRole("heading", { name: "Trigger 2" })).toBeVisible();
   await pick(page, "What starts it", "Webhook");
@@ -85,3 +85,12 @@ test("one automation with two triggers, each running its own steps", async ({ pa
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
   await page.waitForTimeout(1000);
 });
+
+/** Another trigger is picked from the same list as the steps, under Add step. */
+async function addTrigger(page: Page) {
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page
+    .getByRole("complementary", { name: "Steps you can add" })
+    .getByRole("button", { name: "Another trigger", exact: true })
+    .click();
+}

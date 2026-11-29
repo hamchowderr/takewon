@@ -103,7 +103,7 @@ export function NavUser({ user }: { user: ShellUser }) {
             {tour && (
               <DropdownMenuItem onSelect={() => tour.start(DASHBOARD_TOUR_ID)}>
                 <Compass />
-                Take the tour
+                Take The Tour
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />

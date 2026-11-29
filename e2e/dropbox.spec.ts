@@ -87,7 +87,7 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
 
   // An automation switched to send its finished files to Dropbox, into a folder picked here.
   await page.goto("/automations/new");
-  await page.getByRole("button", { name: /Vertical and captioned from a watched folder/ }).click();
+  await page.getByRole("button", { name: /Vertical And Captioned From A Watched Folder/ }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const send = page.getByRole("switch", { name: "Send finished files to Dropbox" });
   await expect(send).not.toBeChecked();

@@ -96,9 +96,9 @@ export const DASHBOARD_TOUR: Tour = {
     },
     {
       id: "tour-team",
-      title: "Your Team Menu",
+      title: "Your Teams",
       content:
-        "Settings live here: your brand, set once for every automation, plus your team, notifications, Slack, Discord and Telegram. You can take this tour again from your own menu at the bottom.",
+        "Switch between the teams you are on here. Settings, with your brand set once for every automation, open from your own menu at the bottom, where you can also take this tour again.",
       side: "right",
       align: "start",
     },

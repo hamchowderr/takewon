@@ -4,7 +4,7 @@
   "description": "Agent server for the dashboard: Mastra AgentController with the mastra-chat-kit route contract",
   "scripts": {
     "dev": "mastra dev",
-    "build": "mastra build",
+    "build": "mastra build --studio",
     "start": "mastra start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

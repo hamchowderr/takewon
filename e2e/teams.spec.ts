@@ -202,8 +202,11 @@ test("links the organization; alerts with Approve and review activity go both wa
   );
 
   // A client comments through a share link; the comment starts its own Teams thread.
-  await page.goto("/review");
-  await page.getByRole("link", { name: /Weekly clips/ }).click();
+  // Open it from the link the channel was sent, as someone in Teams would.
+  const reviewPath = (await texts())
+    .join("\n")
+    .match(/\[Weekly clips\]\(http:\/\/localhost:3000(\/review\/[^)]+)\)/)![1];
+  await page.goto(reviewPath);
   await expect(page).toHaveURL(/\/review\/.+/);
   await page.getByRole("button", { name: "Share" }).click();
   const dialog = page.getByRole("dialog", { name: "Share with a client" });

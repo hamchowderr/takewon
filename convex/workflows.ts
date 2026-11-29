@@ -24,7 +24,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { switchAutomation } from "./automations";
-import { membersOf } from "./lib/approvals";
+import { membersOf } from "./lib/members";
 import { requireMember } from "./lib/authz";
 import {
   chainMembersOf,

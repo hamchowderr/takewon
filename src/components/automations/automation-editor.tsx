@@ -54,7 +54,6 @@ import { useMutation, useQuery } from "convex/react";
 import {
   ArrowLeft,
   Download,
-  GitFork,
   LayoutGrid,
   Play,
   Plus,
@@ -77,7 +76,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { PageTourButton, StartPageTour } from "@/components/tours/page-tour";
+import { StartPageTour } from "@/components/tours/page-tour";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { nodeTitle, type Trigger, TRIGGER_LABELS } from "@/lib/automations";
 import { errorMessage } from "@/lib/catalog";
@@ -111,7 +110,6 @@ import { ChainView, useChainView } from "./chain-view";
 import { ClientPicker } from "./client-picker";
 import { DropboxSend } from "./dropbox-send";
 import { DraftBar } from "./draft-bar";
-import { FollowOnsPanel, useFollowOns } from "./follow-ons";
 import { CanvasBar, CanvasZoom, FitOnResize } from "./canvas-bar";
 import { LiveRunBadge, useLiveRun } from "./live-run";
 import { NodePanel } from "./node-panel";
@@ -361,13 +359,7 @@ function Editor({ automation }: { automation: Loaded }) {
   // The last test of each step since the editor opened, so its result stays in the panel.
   const [tests, setTests] = useState<Record<string, Id<"runs">>>({});
   const [paletteOpen, setPaletteOpen] = useState(false);
-  // The side column for what runs after this automation, when no step's settings are in it.
-  const followOns = useFollowOns(automation._id);
   const chainSize = useChainView(automation._id)?.automations.length ?? 1;
-  const [afterOpen, setAfterOpen] = useState(false);
-  // Choosing a step puts its settings in the column instead.
-  const afterShown = afterOpen && !selected;
-  const suggestedCount = followOns?.suggestions.length ?? 0;
 
   // Keep the whole automation in view when it opens and whenever a step is added or removed.
   const { fitView, screenToFlowPosition } = useReactFlow();
@@ -378,7 +370,7 @@ function Editor({ automation }: { automation: Loaded }) {
     // Twice: once straight away, once after the settings panel has taken its space.
     const timers = [60, 350].map((delay) => setTimeout(() => void fitView(FIT), delay));
     return () => timers.forEach(clearTimeout);
-  }, [fitView, nodeCount, tab, panelShown, paletteOpen, afterShown]);
+  }, [fitView, nodeCount, tab, panelShown, paletteOpen]);
 
   // What each trigger starts, for its lines and for the "+" on one that starts nothing.
   const starts = useMemo(() => startsByTrigger(draft), [draft]);
@@ -611,10 +603,7 @@ function Editor({ automation }: { automation: Loaded }) {
         ...(triggers.moreTriggers ?? []).map((each) => Number(each.id.split("_").pop()) || 1),
       ) + 1
     }`;
-    const made = change([{ op: "addTrigger", trigger: newTriggerKind(triggersOf(triggers)) }], {
-      select: id,
-    });
-    if (made) setAfterOpen(false);
+    change([{ op: "addTrigger", trigger: newTriggerKind(triggersOf(triggers)) }], { select: id });
   }
 
   function removeTrigger(id: string) {
@@ -786,103 +775,76 @@ function Editor({ automation }: { automation: Loaded }) {
 
   return (
     <>
-      <div className="reveal flex flex-wrap items-center gap-3">
-        <Button asChild variant="ghost" size="icon" className="-ml-2">
-          <Link href="/automations" transitionTypes={["nav-back"]}>
-            <ArrowLeft />
-            <span className="sr-only">Back to automations</span>
-          </Link>
-        </Button>
-        <Input
-          aria-label="Automation name"
-          value={name}
-          maxLength={80}
-          onChange={(event) => setName(event.target.value)}
-          className="h-9 max-w-xs text-base font-semibold"
-        />
-        <ClientPicker automationId={automation._id} clientId={automation.clientId ?? null} />
-        <DropboxSend automationId={automation._id} />
-        <StartPageTour tourId="automation-editor" />
-        <div className="ml-auto flex items-center gap-3">
-          <PageTourButton tourId="automation-editor" />
-          <div className="flex items-center">
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={!canUndo(history)}
-              title="Undo (Ctrl+Z)"
-              onClick={onUndo}
-            >
-              <Undo2 />
-              <span className="sr-only">Undo</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={!canRedo(history)}
-              title="Redo (Ctrl+Shift+Z)"
-              onClick={onRedo}
-            >
-              <Redo2 />
-              <span className="sr-only">Redo</span>
-            </Button>
-          </div>
-          <div className="flex items-center gap-2" data-tour-step-id="tour-editor-switch">
-            <Switch
-              id="automation-on"
-              checked={automation.enabled}
-              disabled={busy}
-              onCheckedChange={onToggle}
-            />
-            <Label htmlFor="automation-on">{automation.enabled ? "On" : "Off"}</Label>
-          </div>
-          <Button variant="ghost" size="sm" onClick={onExport}>
-            <Download />
-            Export
-          </Button>
-          <Button variant="outline" size="sm" disabled={busy || !dirty} onClick={onSave}>
-            <Save />
-            {dirty ? (drafting ? "Save draft" : "Save") : hasDraft ? "Draft saved" : "Saved"}
-          </Button>
-          <Button
-            size="sm"
-            disabled={busy}
-            data-tour-step-id="tour-editor-run"
-            onClick={() => setRunOpen(true)}
-          >
-            <Play />
-            Run now
-          </Button>
-        </div>
-      </div>
-
-      {draftShown && (
-        <DraftBar
-          enabled={automation.enabled}
-          live={live ?? (JSON.parse(savedJson) as AutomationDraft)}
-          draft={draft}
-          busy={busy}
-          restoredFrom={automation.restoredFrom}
-          onPublish={onPublish}
-          onDiscard={onDiscard}
-        />
-      )}
-
+      {/* One slim row: back, the name, the views, and what applies to the whole
+        automation. Editing tools (adding steps, undo, export, zoom) sit on the canvas's own
+        bar, the way n8n and Figma keep them with the thing they change. */}
       <Tabs value={tab} onValueChange={setTab} className="reveal min-h-0 flex-1">
-        <TabsList data-tour-step-id="tour-editor-tabs">
-          <TabsTrigger value="editor">Editor</TabsTrigger>
-          <TabsTrigger value="runs">Runs</TabsTrigger>
-          <TabsTrigger value="versions">Versions</TabsTrigger>
-          <TabsTrigger value="chain">
-            Chain
-            {chainSize > 1 && (
-              <span className="text-muted-foreground font-normal">
-                <span className="sr-only">, </span>
-                {chainSize}
-              </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button asChild variant="ghost" size="icon" className="-ml-2">
+            <Link href="/automations" transitionTypes={["nav-back"]}>
+              <ArrowLeft />
+              <span className="sr-only">Back to automations</span>
+            </Link>
+          </Button>
+          <Input
+            aria-label="Automation name"
+            value={name}
+            maxLength={80}
+            onChange={(event) => setName(event.target.value)}
+            className="h-9 max-w-xs text-base font-semibold"
+          />
+          <StartPageTour tourId="automation-editor" />
+          <TabsList data-tour-step-id="tour-editor-tabs">
+            <TabsTrigger value="editor">Editor</TabsTrigger>
+            <TabsTrigger value="runs">Runs</TabsTrigger>
+            <TabsTrigger value="versions">Versions</TabsTrigger>
+            <TabsTrigger value="chain">
+              Chain
+              {chainSize > 1 && (
+                <span className="text-muted-foreground font-normal">
+                  <span className="sr-only">, </span>
+                  {chainSize}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+          <div className="ml-auto flex items-center gap-3">
+            <div className="flex items-center gap-2" data-tour-step-id="tour-editor-switch">
+              <Switch
+                id="automation-on"
+                checked={automation.enabled}
+                disabled={busy}
+                onCheckedChange={onToggle}
+              />
+              <Label htmlFor="automation-on">{automation.enabled ? "On" : "Off"}</Label>
+            </div>
+            <Button variant="outline" size="sm" disabled={busy || !dirty} onClick={onSave}>
+              <Save />
+              {dirty ? (drafting ? "Save draft" : "Save") : hasDraft ? "Draft saved" : "Saved"}
+            </Button>
+            <Button
+              size="sm"
+              disabled={busy}
+              data-tour-step-id="tour-editor-run"
+              onClick={() => setRunOpen(true)}
+            >
+              <Play />
+              Run now
+            </Button>
+          </div>
+        </div>
+
+        {draftShown && (
+          <DraftBar
+            enabled={automation.enabled}
+            live={live ?? (JSON.parse(savedJson) as AutomationDraft)}
+            draft={draft}
+            busy={busy}
+            restoredFrom={automation.restoredFrom}
+            onPublish={onPublish}
+            onDiscard={onDiscard}
+          />
+        )}
 
         <TabsContent value="editor" className="flex min-h-0 flex-col">
           <div
@@ -897,7 +859,7 @@ function Editor({ automation }: { automation: Loaded }) {
             style={
               {
                 "--palette-width": paletteOpen ? "18rem" : "0rem",
-                "--panel-width": selected || afterShown ? "22rem" : "0rem",
+                "--panel-width": selected ? "22rem" : "0rem",
               } as CSSProperties
             }
           >
@@ -936,6 +898,28 @@ function Editor({ automation }: { automation: Loaded }) {
                   </Button>
                 </div>
                 <div className="max-h-80 flex-1 overflow-y-auto p-2 lg:max-h-none">
+                  {/* Another way to start it sits with the steps, like n8n's list, rather
+                    than as a button of its own on the canvas. */}
+                  {(!query || ANOTHER_TRIGGER.match.some((word) => word.includes(query))) && (
+                    <div className="mb-3">
+                      <h3 className="text-muted-foreground px-2 py-1 text-xs font-medium">
+                        Triggers
+                      </h3>
+                      <button
+                        type="button"
+                        title={ANOTHER_TRIGGER.description}
+                        onClick={() => {
+                          setPaletteOpen(false);
+                          setSearch("");
+                          addTriggerHere();
+                        }}
+                        className="hover:bg-background focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-3"
+                      >
+                        <Zap className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{ANOTHER_TRIGGER.title}</span>
+                      </button>
+                    </div>
+                  )}
                   {pickerGroups().map(({ group, label, types }) => {
                     const matches = types.filter(
                       (nodeType) =>
@@ -987,10 +971,6 @@ function Editor({ automation }: { automation: Loaded }) {
                   <Plus />
                   {joining > 1 ? `Add a step after these ${joining}` : "Add step"}
                 </Button>
-                <Button variant="outline" size="sm" onClick={addTriggerHere}>
-                  <Zap />
-                  Add trigger
-                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -1011,36 +991,48 @@ function Editor({ automation }: { automation: Loaded }) {
                   <StickyNote />
                   Add note
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-expanded={afterShown}
-                  data-tour-step-id="tour-editor-after"
-                  onClick={() => {
-                    if (afterShown) {
-                      setAfterOpen(false);
-                      return;
-                    }
-                    // The column shows one thing at a time: a step's settings or this.
-                    setNodes((current) => current.map((node) => ({ ...node, selected: false })));
-                    setAfterOpen(true);
-                  }}
-                >
-                  <GitFork />
-                  After this
-                  {suggestedCount > 0 && (
-                    <span className="text-muted-foreground font-normal">
-                      <span className="sr-only">, </span>
-                      {suggestedCount} suggested
-                    </span>
-                  )}
-                </Button>
                 <div className="flex min-w-0 flex-1 justify-center @max-xl:order-last @max-xl:basis-full">
                   <LiveRunBadge
                     automationId={automation._id}
                     latest={running.latest}
                     active={running.active}
                   />
+                </div>
+                <ClientPicker
+                  automationId={automation._id}
+                  clientId={automation.clientId ?? null}
+                />
+                <DropboxSend automationId={automation._id} />
+                <div role="group" aria-label="History" className="flex items-center">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={!canUndo(history)}
+                    title="Undo (Ctrl+Z)"
+                    onClick={onUndo}
+                  >
+                    <Undo2 />
+                    <span className="sr-only">Undo</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={!canRedo(history)}
+                    title="Redo (Ctrl+Shift+Z)"
+                    onClick={onRedo}
+                  >
+                    <Redo2 />
+                    <span className="sr-only">Redo</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Export as a file"
+                    onClick={onExport}
+                  >
+                    <Download />
+                    <span className="sr-only">Export</span>
+                  </Button>
                 </div>
                 <CanvasZoom fitViewOptions={FIT_VIEW}>
                   <Button variant="ghost" size="icon-sm" title="Tidy up" onClick={tidy}>
@@ -1180,29 +1172,6 @@ function Editor({ automation }: { automation: Loaded }) {
                 </p>
               )}
             </div>
-
-            {afterShown && (
-              <aside
-                aria-label="What runs after this automation"
-                className="min-h-0 overflow-hidden lg:col-start-3 lg:row-start-1 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
-              >
-                <div className="h-full overflow-x-hidden overflow-y-auto overscroll-contain p-4 lg:w-[22rem]">
-                  <div className="mb-4 flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold">After this automation</h2>
-                    <Button variant="ghost" size="icon-sm" onClick={() => setAfterOpen(false)}>
-                      <X />
-                      <span className="sr-only">Close what runs after this</span>
-                    </Button>
-                  </div>
-                  <FollowOnsPanel
-                    automationId={automation._id}
-                    automationName={automation.name}
-                    followOns={followOns}
-                    onShowChain={chainSize > 1 ? () => setTab("chain") : undefined}
-                  />
-                </div>
-              </aside>
-            )}
 
             {selected && (
               <aside
@@ -1400,3 +1369,10 @@ function Editor({ automation }: { automation: Loaded }) {
     </>
   );
 }
+
+/** The step list's entry for another trigger, found by any of these words. */
+const ANOTHER_TRIGGER = {
+  title: "Another trigger",
+  description: "Start this automation another way too: an upload, a schedule, a folder or a link.",
+  match: ["another trigger", "trigger", "start", "starts it", "schedule", "webhook", "upload"],
+};

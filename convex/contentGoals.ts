@@ -145,7 +145,9 @@ export const turnOn = mutation({
     ];
     const made = [];
     for (const starter of ordered) {
-      const already = existing.find((automation) => automation.name === starter.name);
+      const already = existing.find(
+        (automation) => automation.name.toLowerCase() === starter.name.toLowerCase(),
+      );
       if (already) {
         made.push({
           starterId: starter.id,
