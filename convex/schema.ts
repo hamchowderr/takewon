@@ -599,8 +599,20 @@ export default defineSchema({
         email: v.optional(v.string()),
       }),
     ),
-    // The team's browser cookies for video sites (videoCookies.ts), sent with each video
-    // brought in from a link, to get past sign-in walls. Kept encrypted; shown by site only.
+    // The team's browser cookies for video sites (Site Sign-Ins, videoCookies.ts), one
+    // entry per site, each kept encrypted and sent only with a download from that site.
+    siteCookies: v.optional(
+      v.array(
+        v.object({
+          site: v.string(),
+          cipher: v.string(),
+          setBy: v.string(),
+          setAt: v.number(),
+        }),
+      ),
+    ),
+    // Before siteCookies: one encrypted file for every site. Never read or written now;
+    // videoCookies:splitOld moves any left into siteCookies, then this field goes.
     videoCookies: v.optional(
       v.object({
         cipher: v.string(),
@@ -2697,6 +2709,8 @@ export default defineSchema({
     storedOn: v.optional(storedOnValidator),
     // The upload it is, for an uploaded file.
     uploadId: v.optional(v.id("uploads")),
+    // The page a video brought in from a link came from, to name its site ("From YouTube").
+    sourceUrl: v.optional(v.string()),
     // The service an upload came from (the upload's source), for the Library's From filter.
     // Missing for one sent from a computer, and on files added before 2026-11-24.
     importedFrom: v.optional(

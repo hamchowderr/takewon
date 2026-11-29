@@ -12,7 +12,6 @@ import {
 } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { decryptSecret } from "./lib/crypto";
-import { onOperatorToolkit } from "./lib/edition";
 import {
   parallelLimit,
   recordSharedWorkers,
@@ -49,7 +48,6 @@ const healthResult = v.union(
     checkedAt: v.number(),
     reason: v.union(
       v.literal("no_toolkit"),
-      v.literal("hosted"),
       v.literal("unreachable"),
       v.literal("unauthorized"),
       v.literal("no_health"),
@@ -74,10 +72,8 @@ export const read = action({
     if (!connection) {
       return { ok: false as const, checkedAt, reason: "no_toolkit" as const, detail: "" };
     }
-    // A toolkit run for many teams: its load is everyone's, and not this team's to manage.
-    if (onOperatorToolkit(connection.baseUrl)) {
-      return { ok: false as const, checkedAt, reason: "hosted" as const, detail: "" };
-    }
+    // Every team sees how busy its toolkit is, ours included: the numbers say how busy the
+    // server is, never what any other team has on it.
     const result = await toolkitHealth(
       { baseUrl: connection.baseUrl, apiKey: await decryptSecret(connection.apiKeyCipher) },
       { signal: AbortSignal.timeout(15_000) },
@@ -137,21 +133,17 @@ export const recordShared = internalMutation({
 });
 
 /**
- * Whether the team looks after its own toolkit, so the Toolkit page is for it. False for a
- * team on a toolkit the operator runs for customers.
+ * Whether the Toolkit page shows: for every team (Chowderr, 2026-11-28: customers start on
+ * ours, but the toolkit is theirs to see and to swap for their own). A team on the toolkit
+ * the operator runs sees its own jobs there; only the operator sees that server's load
+ * (see read).
  */
 export const shown = query({
   args: { organizationId: v.string() },
   returns: v.boolean(),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("toolkitConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const connection =
-      connections.find((candidate) => candidate.status === "ok") ?? connections[0] ?? null;
-    return !onOperatorToolkit(connection?.baseUrl);
+    return true;
   },
 });
 
