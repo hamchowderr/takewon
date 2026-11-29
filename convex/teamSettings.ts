@@ -19,11 +19,13 @@ import {
   motionSetupText,
   retryLimit,
   savedLooksText,
+  teamInstructionsText,
   tidyMotionSetup,
 } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { publishedTeamAgent } from "./teamAgent";
 import {
   brandAndMusicOf,
   DEFAULT_PARALLEL_JOBS,
@@ -44,6 +46,7 @@ import {
   editorValidator,
   motionSetupValidator,
   musicValidator,
+  teamSkillValidator,
 } from "./schema";
 
 export const get = query({
@@ -349,14 +352,24 @@ export const setAgent = mutation({
  */
 export const agentBrief = query({
   args: { organizationId: v.string() },
-  returns: v.object({ model: v.union(v.string(), v.null()), text: v.union(v.string(), v.null()) }),
+  returns: v.object({
+    model: v.union(v.string(), v.null()),
+    text: v.union(v.string(), v.null()),
+    // The team's own skills, from its published version (teamAgent.ts).
+    skills: v.array(teamSkillValidator),
+  }),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
     const settings = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
-    const agent = settings?.agent ?? NO_AGENT_SETTINGS;
+    // Once a team publishes its own agent, its instructions take the place of the house
+    // rules it started from.
+    const own = await publishedTeamAgent(ctx, args.organizationId);
+    const saved = settings?.agent ?? NO_AGENT_SETTINGS;
+    const agent = own ? { ...saved, houseRules: "" } : saved;
+    const ownText = own ? teamInstructionsText(own.content.instructions) : undefined;
     // What caption steps do by themselves, so the agent leaves their look blank.
     const setup = await captionSetupOf(ctx, args.organizationId);
     const custom = setup.fixes.length + setup.styles.length + Object.keys(setup.byShape).length;
@@ -367,7 +380,9 @@ export const agentBrief = query({
       : null;
     // The team's saved looks, so the agent can put a video into one by name.
     const looks = savedLooksText(await teamLooksOf(ctx, args.organizationId));
-    const text = [agentSettingsText(agent), captions, motion, looks].filter(Boolean).join("\n\n");
-    return { model: agent.model, text: text || null };
+    const text = [ownText, agentSettingsText(agent), captions, motion, looks]
+      .filter(Boolean)
+      .join("\n\n");
+    return { model: agent.model, text: text || null, skills: own?.content.skills ?? [] };
   },
 });

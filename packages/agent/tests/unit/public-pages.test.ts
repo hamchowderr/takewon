@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
-import { hideWelcomePage, isServerPath } from '../../src/mastra/lib/public-pages';
+import { hideWelcomePage, isServerPath, isStudioPath } from '../../src/mastra/lib/public-pages';
 
 /**
  * The signed-in agent server shows nothing outside /api, /health and its own routes
@@ -60,5 +60,34 @@ describe('agent server pages', () => {
     expect(isServerPath('/agent-controller/threads', routes)).toBe(true);
     expect(isServerPath('/agent-controller/threads/x/messages', routes)).toBe(true);
     expect(isServerPath('/agent-controller/threadsx', routes)).toBe(false);
+  });
+});
+
+/**
+ * With AGENT_STUDIO on, Mastra Studio answers at /studio (its page and its files), so the
+ * dashboard's "Open Studio" lands on it. The welcome page stays hidden either way.
+ */
+describe('agent server pages with Studio on', () => {
+  const app = new Hono();
+  const hide = hideWelcomePage([], { studio: true });
+  app.use(hide.path, hide.handler as never);
+  app.get('*', (c) => c.html('<title>Mastra Studio</title>'));
+
+  it('serves Studio and its files under /studio', async () => {
+    for (const path of ['/studio', '/studio/', '/studio/agents/chat', '/studio/assets/index.js']) {
+      expect((await app.request(path)).status, path).toBe(200);
+    }
+  });
+
+  it('still hides everything else', async () => {
+    for (const path of ['/', '/studiox', '/agents', '/assets/index.js']) {
+      expect((await app.request(path)).status, path).toBe(404);
+    }
+  });
+
+  it('knows which paths are Studio', () => {
+    expect(isStudioPath('/studio')).toBe(true);
+    expect(isStudioPath('/studio/assets/a.js')).toBe(true);
+    expect(isStudioPath('/studios')).toBe(false);
   });
 });

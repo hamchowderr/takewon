@@ -24,7 +24,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
@@ -43,19 +42,24 @@ const same = (a: AgentSettings, b: AgentSettings) =>
   a.platforms.every((name) => b.platforms.includes(name));
 
 /**
- * How the agent works for the team: the model it runs on, house rules it always follows,
- * and the platforms it makes clips for when nobody names any, so it need not ask.
+ * How the agent works for the team: the model it runs on and the platforms it makes clips
+ * for when nobody names any, so it need not ask. What it is told and its skills are in
+ * Instructions And Skills (agent-team-card.tsx); the house rules saved here before that
+ * are where those instructions start.
  */
 export function AgentCard({
   agent,
   models,
-  mostHouseRules,
   canEdit,
+  defaultModel = null,
 }: {
   agent: AgentSettings;
   models: ModelOption[];
-  mostHouseRules: number;
+  /** Kept for callers; house rules moved to Instructions And Skills. */
+  mostHouseRules?: number;
   canEdit: boolean;
+  /** The agent server's own model by name, once it has said; null until then. */
+  defaultModel?: string | null;
 }) {
   const team = useActiveTeam();
   const setAgent = useMutation(api.teamSettings.setAgent);
@@ -101,7 +105,10 @@ export function AgentCard({
             <FieldContent>
               <FieldLabel htmlFor="agent-model">Model</FieldLabel>
               <FieldDescription>
-                {chosen?.note ?? "The model your agent server is set up with."}
+                {chosen?.note ??
+                  (defaultModel
+                    ? `Default is ${defaultModel}, the model your agent server is set up with.`
+                    : "The model your agent server is set up with.")}
               </FieldDescription>
             </FieldContent>
             <Select
@@ -121,28 +128,6 @@ export function AgentCard({
                 ))}
               </SelectContent>
             </Select>
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="agent-rules">House rules</FieldLabel>
-            <Textarea
-              id="agent-rules"
-              rows={4}
-              maxLength={mostHouseRules}
-              value={shown.houseRules}
-              onChange={(event) => change({ houseRules: event.target.value })}
-              disabled={!canEdit}
-              placeholder={
-                "Captions in our brand colour, never all capitals.\nClips no longer than 45 seconds.\nAlways add an approval step before anything goes out."
-              }
-            />
-            <FieldDescription>
-              What the agent should always do or never do, one rule per line. Anyone can still ask
-              for something different in a chat.{" "}
-              <span className="tabular-nums">
-                {shown.houseRules.length} / {mostHouseRules}
-              </span>
-            </FieldDescription>
           </Field>
 
           <FieldSet>

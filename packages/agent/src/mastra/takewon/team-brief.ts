@@ -7,7 +7,10 @@ import { dash, dashFor, NotConnected } from './convex';
  * person, through the dashboard's own `teamSettings.agentBrief`, and kept for a short
  * while so a turn of many steps asks once.
  */
-export type TeamBrief = { model: string | null; text: string | null };
+/** A skill the team gave its agent (Settings → Agent → Instructions And Skills). */
+export type TeamSkill = { name: string; description: string; instructions: string };
+
+export type TeamBrief = { model: string | null; text: string | null; skills?: TeamSkill[] };
 
 const FRESH_MS = 30_000;
 const briefs = new Map<string, { at: number; brief: TeamBrief }>();
@@ -53,6 +56,11 @@ export const teamSection: TurnContextSection = stableSection(async ({ requestCon
   const brief = await teamBriefFor(typeof userId === 'string' ? userId : undefined);
   return brief?.text ?? undefined;
 });
+
+/** The team's own skills, from the version it published, for the person whose turn it is. */
+export async function teamSkillsFor(userId: string | undefined): Promise<TeamSkill[]> {
+  return (await teamBriefFor(userId))?.skills ?? [];
+}
 
 /** For tests. */
 export function forgetTeamBriefs(): void {

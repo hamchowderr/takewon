@@ -1,0 +1,44 @@
+name: Agent evals
+
+# Takewon's eval dataset (packages/agent/evals/takewon-jobs.ts) on a real model, scored by
+# the same Mastra Quick Checks CI runs on the stand-in model every time. It spends model
+# tokens, so it runs only when started: Actions → Agent evals → Run workflow.
+#
+# Needs the ANTHROPIC_API_KEY repository secret (Settings → Secrets and variables → Actions).
+# The dashboard is stood in for, so no team's work is read or changed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: The model to measure, as Mastra names it
+        default: anthropic/claude-sonnet-5-5
+      only:
+        description: Run only the jobs whose name contains this (empty runs every job)
+        required: false
+      budget:
+        description: Stop past this many tokens
+        default: "1000000"
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run the evals
+        run: pnpm --filter @takewon/agent eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CHAT_MODEL: ${{ inputs.model }}
+          EVAL_ONLY: ${{ inputs.only }}
+          EVAL_TOKEN_BUDGET: ${{ inputs.budget }}
