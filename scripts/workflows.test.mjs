@@ -44,3 +44,19 @@ for (const file of workflows) {
     assert.match(block[1], /cancel-in-progress: (true|\$\{\{ github\.event_name == 'pull_request' \}\})/);
   });
 }
+
+// A workflow that runs again when a PR is retitled or its description changes leaves the
+// old run's result on the same commit. It must delete those older runs, or the PR stays red.
+for (const file of workflows) {
+  const text = readFileSync(join(dir, file), "utf8");
+  if (!/types: \[[^\]]*\bedited\b/.test(text)) continue;
+
+  test(`${file} clears its older results on the same commit`, () => {
+    const job = text.match(/^ {2}clear-old-results:\n((?: {4}.*\n|\n)+)/m);
+    assert.ok(job, "no clear-old-results job");
+    assert.match(job[1], /actions: write/);
+    assert.match(job[1], new RegExp(`actions/workflows/${file.replace(".", "\\.")}/runs\\?head_sha=`));
+    assert.match(job[1], /select\(\.id < \$RUN_ID/);
+    assert.match(job[1], /-X DELETE "repos\/\$REPO\/actions\/runs\/\$id"/);
+  });
+}
