@@ -17,8 +17,7 @@ reviewed in docs/licensing.md:
   accepts. A test fixture only: no shipped code reads it. It keeps the toolkit's
   licence (GPL-2.0).
 - packages/step-catalog/src/recipes.ts: the FFmpeg compose examples from the
-  toolkit's Postman collection, with the sample values turned into blanks. Used with
-  the toolkit author's agreement (docs/licensing.md).
+  toolkit's Postman collection, with the sample values turned into blanks.
 
 packages/agent/LICENSE-mastra-chat-kit covers code from mastra-chat-kit (MIT).
 
