@@ -139,21 +139,17 @@ export const recordShared = internalMutation({
 });
 
 /**
- * Whether the team looks after its own toolkit, so the Toolkit page is for it. False for a
- * team on a toolkit the operator runs for customers, except for the operator, who runs it.
+ * Whether the Toolkit page shows: for every team (Chowderr, 2026-11-28: customers start on
+ * ours, but the toolkit is theirs to see and to swap for their own). A team on the toolkit
+ * the operator runs sees its own jobs there; only the operator sees that server's load
+ * (see read).
  */
 export const shown = query({
   args: { organizationId: v.string() },
   returns: v.boolean(),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("toolkitConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const connection =
-      connections.find((candidate) => candidate.status === "ok") ?? connections[0] ?? null;
-    return !onOperatorToolkit(connection?.baseUrl) || (await isOperator(ctx));
+    return true;
   },
 });
 

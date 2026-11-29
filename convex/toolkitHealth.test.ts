@@ -116,11 +116,11 @@ describe("a toolkit run for the team", () => {
     expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(true);
   });
 
-  test("a team on the toolkit the operator runs does not, and its load is not read", async () => {
+  test("a team on the toolkit the operator runs sees the page, but not the server's load", async () => {
     const { team, maya } = await setUp();
     // The same address, written another way.
     process.env.HOSTED_TOOLKIT_URL = "HTTPS://Toolkit.example/";
-    expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(false);
+    expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(true);
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     expect(await maya.as.action(api.toolkitHealth.read, { organizationId: team })).toMatchObject({
@@ -130,10 +130,10 @@ describe("a toolkit run for the team", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  test("on the hosted edition no team sees it", async () => {
+  test("on the hosted edition every team sees it too", async () => {
     const { team, maya } = await setUp();
     process.env.TAKEWON_EDITION = "hosted";
-    expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(false);
+    expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(true);
   });
 
   // The platform owner runs the shared toolkit, so on it they see its page and its load.

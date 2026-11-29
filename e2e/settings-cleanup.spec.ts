@@ -143,10 +143,32 @@ test("Account sits on the page, with no grey panels", async () => {
     .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).backgroundColor));
   expect(backgrounds.length).toBeGreaterThan(0);
   for (const colour of backgrounds) expect(colour).toBe("rgba(0, 0, 0, 0)");
+  // Wait for the boxes themselves, not their loading shapes.
+  await expect(profile.locator("input[type=email]").first()).toBeVisible();
+  // Text boxes are no wider than what goes in them (28rem at most).
+  const widths = await profile
+    .locator("input[type=text], input[type=email], input:not([type])")
+    .evaluateAll((inputs) => inputs.map((input) => input.getBoundingClientRect().width));
+  expect(widths.length).toBeGreaterThan(0);
+  for (const width of widths) expect(width).toBeLessThanOrEqual(448);
   await pause(page, 2000);
   await shot(page, "6 Account Without Grey Panels");
   await page.getByRole("tab", { name: "Password And Devices" }).click();
   await expect(page.getByRole("heading", { name: "Where You're Signed In" })).toBeVisible();
   await pause(page, 2000);
   await shot(page, "7 Password And Devices Without Grey Panels");
+});
+
+test("a team that does not run the toolkit still sees the Toolkit page, with its own jobs", async () => {
+  env("OPERATOR_EMAILS");
+  await page.goto("/toolkit");
+  await expect(page.getByText(/This toolkit is ours, run for you/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "CPU" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Toolkit", exact: true }).first()).toBeVisible();
+  await pause(page, 2000);
+  await shot(page, "8 Toolkit Page For A Customer");
+  // Settings still offers them their own.
+  await page.goto("/settings/toolkit");
+  await expect(page.getByRole("button", { name: "Use your own toolkit" })).toBeVisible();
+  await shot(page, "9 Toolkit Settings For A Customer");
 });

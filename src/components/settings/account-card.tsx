@@ -37,7 +37,7 @@ export function AccountCard() {
  * of the other settings headings, and space between the parts (Chowderr, 2026-11-28).
  */
 const ON_THE_PAGE =
-  "gap-14 [&_[data-slot=card]]:overflow-visible [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:gap-5 [&_[data-slot=card]]:[--card-spacing:0px] [&_[data-slot=card-footer]]:bg-transparent [&_[data-slot=card-footer]]:pt-1 [&_h2]:mb-4 [&_h2]:text-base [&_h2]:font-medium";
+  "gap-14 [&_[data-slot=card]]:overflow-visible [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:gap-5 [&_[data-slot=card]]:[--card-spacing:0px] [&_[data-slot=card-footer]]:bg-transparent [&_[data-slot=card-footer]]:pt-1 [&_h2]:mb-4 [&_h2]:text-base [&_h2]:font-medium [&_[data-slot=input]]:max-w-md [&_[data-slot=input-group]]:max-w-md";
 
 /**
  * Your photo, name and email address (a new address is approved from the old one first),
