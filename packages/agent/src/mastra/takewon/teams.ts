@@ -6,7 +6,6 @@ import { LONG_CACHE_KEY } from "../lib/cost";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
-import { hearVoiceNotes } from "./voice-notes";
 
 /**
  * The agent in Microsoft Teams, on the dashboard's ONE Teams bot (TEAMS_APP_ID,
@@ -22,7 +21,9 @@ import { hearVoiceNotes } from "./voice-notes";
 
 export type TeamsPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: "not_connected" | "not_linked" }
+  | { ok: false; reason: "not_connected" }
+  // `connectUrl`: where they link their Microsoft account in one go.
+  | { ok: false; reason: "not_linked"; connectUrl?: string }
   | { ok: false; reason: "refused"; message: string };
 
 type Ask = (body: Record<string, string>) => Promise<TeamsPerson | null>;
@@ -60,7 +61,7 @@ export function useDashboardForTests(answer?: Ask): void {
 type Activity = {
   serviceUrl?: string;
   from?: { aadObjectId?: string };
-  conversation?: { tenantId?: string };
+  conversation?: { id?: string; tenantId?: string; conversationType?: string };
   channelData?: { tenant?: { id?: string }; team?: { id?: string; name?: string } };
 };
 
@@ -71,11 +72,19 @@ export function questionFor(raw: unknown): Record<string, string> | null {
   const aadObjectId = activity.from?.aadObjectId;
   if (!tenantId || !aadObjectId) return null;
   const team = activity.channelData?.team;
+  // A message in the person's own chat with the bot: that chat is where their alerts go.
+  const personal =
+    activity.conversation?.conversationType === "personal" && activity.conversation.id
+      ? activity.conversation.id
+      : null;
   return {
     tenantId,
     aadObjectId,
     ...(team?.id && activity.serviceUrl
       ? { teamId: team.id, teamName: team.name ?? "", serviceUrl: activity.serviceUrl }
+      : {}),
+    ...(personal && activity.serviceUrl
+      ? { personalConversationId: personal, serviceUrl: activity.serviceUrl }
       : {}),
   };
 }
@@ -88,7 +97,9 @@ export function refusalText(person: TeamsPerson | null): string {
     case "refused":
       return person.message;
     case "not_linked":
-      return 'I only work for people on the team who linked their Microsoft account. Open Settings in the dashboard, go to Microsoft Teams, press "Link my Microsoft account", then write to me again.';
+      return person.connectUrl
+        ? `I don't know who you are on the team yet. [Connect your Microsoft account](${person.connectUrl}), then write to me again.`
+        : 'I only work for people on the team who linked their Microsoft account. Open Settings in the dashboard, go to Microsoft Teams, press "Link my Microsoft account", then write to me again.';
     default:
       return "Your Microsoft organization is not linked to a team in the dashboard. A team owner can link it in Settings under Microsoft Teams.";
   }
@@ -104,10 +115,10 @@ const askReviewOfDashboard: AskReview = async (body) => {
   if (!site || !secret) return null;
   try {
     const response = await fetch(`${site}/teams/review-reply`, {
-      method: 'POST',
+      method: "POST",
       headers: {
         authorization: `Bearer ${signForDashboard(secret)}`,
-        'content-type': 'application/json',
+        "content-type": "application/json",
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
@@ -115,7 +126,7 @@ const askReviewOfDashboard: AskReview = async (body) => {
     if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
     return (await response.json()) as ReviewAnswer;
   } catch (error) {
-    console.error('[teams] could not reach the dashboard', error);
+    console.error("[teams] could not reach the dashboard", error);
     return null;
   }
 };
@@ -130,7 +141,6 @@ export function useReviewDashboardForTests(answer?: AskReview): void {
 type ThreadActivity = Activity & {
   id?: string;
   text?: string;
-  conversation?: { id?: string; tenantId?: string };
 };
 
 /**
@@ -139,10 +149,10 @@ type ThreadActivity = Activity & {
  */
 export function reviewQuestionFor(raw: unknown, text: string): Record<string, string> | null {
   const activity = (raw ?? {}) as ThreadActivity;
-  const conversation = activity.conversation?.id ?? '';
-  const at = conversation.indexOf(';messageid=');
+  const conversation = activity.conversation?.id ?? "";
+  const at = conversation.indexOf(";messageid=");
   if (at < 0) return null;
-  const rootActivityId = conversation.slice(at + ';messageid='.length);
+  const rootActivityId = conversation.slice(at + ";messageid=".length);
   const tenantId = activity.conversation?.tenantId ?? activity.channelData?.tenant?.id;
   const aadObjectId = activity.from?.aadObjectId;
   if (!rootActivityId || !activity.id || !tenantId || !aadObjectId) return null;
@@ -152,8 +162,8 @@ export function reviewQuestionFor(raw: unknown, text: string): Record<string, st
     conversationId: conversation.slice(0, at),
     rootActivityId,
     activityId: activity.id,
-    text: text || activity.text || '',
-    botName: env.TEAMS_APP_NAME || 'Takewon',
+    text: text || activity.text || "",
+    botName: env.TEAMS_APP_NAME || "Takewon",
   };
 }
 
@@ -179,7 +189,7 @@ async function asReviewReply(
  * left alone, so the agent still answers only when it is tagged.
  */
 export const teamsReviewRepliesOnly: ChannelHandler = async (thread, message) => {
-  if (!thread.id.startsWith('teams:')) return;
+  if (!thread.id.startsWith("teams:")) return;
   if (message.author.isBot || message.author.isMe) return;
   await asReviewReply(thread, message);
 };
@@ -207,7 +217,6 @@ export const asTheTeamsWriter: ChannelHandler = async (thread, message: Message,
   ctx.requestContext.set(TURN_USER_KEY, resourceId);
   // Chat-app messages come minutes apart: keep the prompt cached an hour (lib/cost.ts).
   ctx.requestContext.set(LONG_CACHE_KEY, true);
-  await hearVoiceNotes(thread, message, person.organizationId);
   await next(thread, message);
 };
 

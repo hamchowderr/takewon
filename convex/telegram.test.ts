@@ -284,7 +284,12 @@ describe("who the agent works for in Telegram", () => {
         telegramUserId: "5550002",
         isGroup: false,
       }),
-    ).toEqual({ ok: false, reason: "not_linked" });
+    ).toEqual({
+      ok: false,
+      reason: "not_linked",
+      // A stranger in a direct chat: no team is known, so the link has none.
+      connectUrl: "http://localhost:3000/link/telegram",
+    });
     expect(
       await setup.t.action(internal.telegram.person, {
         chatId: "-100999",
