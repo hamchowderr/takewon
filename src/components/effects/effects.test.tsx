@@ -128,6 +128,17 @@ describe("an effect's own page", () => {
     expect(screen.getByText("builtin:piece/big_text")).toBeVisible();
   });
 
+  test("says the audiogram fills the whole frame", () => {
+    place.search = "id=builtin%3Apiece%2Faudiogram";
+    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+      builtinEntry(String(args.id)),
+    );
+    library();
+    renderInApp(<EffectView />);
+    expect(screen.getByRole("heading", { name: "Audiogram" })).toBeVisible();
+    expect(screen.getByText(/It fills the whole frame\./)).toBeVisible();
+  });
+
   test("lists the pieces a motion style uses, each linking to its page", () => {
     place.search = "id=builtin%3Amotion_preset%2Fbold-hook";
     answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
