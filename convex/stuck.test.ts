@@ -10,7 +10,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// A webhook brings a video in and Best moments works on it. Nothing is sent anywhere:
+// A webhook brings a video in and Best Moments works on it. Nothing is sent anywhere:
 // held clocks keep every booked call from running, so each test sets the step up by hand.
 async function setUp() {
   vi.useFakeTimers({ toFake: ["setTimeout"] });

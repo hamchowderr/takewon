@@ -6,7 +6,7 @@ import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-si
 
 /**
  * A team's own Anthropic API key (Settings → Agent in the dashboard). When the team has
- * one, its chats and its Best moments and Chapters steps run on it, so Anthropic bills the
+ * one, its chats and its Best Moments and Chapters steps run on it, so Anthropic bills the
  * team, not the dashboard. Read from the dashboard's /agent/team-key with the shared
  * secret, and kept a minute so a turn of many steps asks once. Anything that goes wrong
  * reading it leaves the server's own key in use.
