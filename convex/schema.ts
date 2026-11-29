@@ -569,16 +569,6 @@ export default defineSchema({
         }),
       ),
     ),
-    // Before siteCookies: one encrypted file for every site. Never read or written now;
-    // videoCookies:splitOld moves any left into siteCookies, then this field goes.
-    videoCookies: v.optional(
-      v.object({
-        cipher: v.string(),
-        sites: v.array(v.string()),
-        setBy: v.string(),
-        setAt: v.number(),
-      }),
-    ),
     // What the team makes and where it posts, from setting up (content-goals.ts). The
     // posting apps also become the agent's default platforms.
     contentGoals: v.optional(
