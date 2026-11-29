@@ -6,6 +6,12 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 
+# A newer push, title or description edit makes the older run moot, and every
+# queued run waits behind the account's 20-job limit, so drop the older one.
+concurrency:
+  group: pr-standards-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

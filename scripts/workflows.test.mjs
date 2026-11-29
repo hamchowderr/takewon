@@ -30,3 +30,17 @@ for (const file of workflows) {
     for (const step of steps) assert.match(step, /toolchain: stable/);
   });
 }
+
+// The account runs 20 jobs at once across every repository. A pull request run that a newer
+// push or edit has made moot must make room, or the queue backs up for hours.
+for (const file of workflows) {
+  const text = readFileSync(join(dir, file), "utf8");
+  if (!/^ {2}pull_request:/m.test(text)) continue;
+
+  test(`${file} cancels a pull request's older run`, () => {
+    const block = text.match(/^concurrency:\n((?: {2}.*\n)+)/m);
+    assert.ok(block, "no concurrency group");
+    assert.match(block[1], /group: .*\$\{\{ github\.(ref|event\.pull_request\.number) \}\}/);
+    assert.match(block[1], /cancel-in-progress: (true|\$\{\{ github\.event_name == 'pull_request' \}\})/);
+  });
+}
