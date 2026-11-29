@@ -254,7 +254,7 @@ export function ChatUploadPage({ token }: { token: string }) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="bg-background flex min-h-svh justify-center px-4 py-10">
+    <main className="bg-background flex min-h-svh items-center justify-center px-4 py-10">
       <div className="flex w-full max-w-lg flex-col gap-6">{children}</div>
     </main>
   );
