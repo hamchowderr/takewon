@@ -5,13 +5,18 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  composeProblem,
   contactSheetRequest,
   frameLookOf,
   getStep,
   gradeFilter,
+  LOOK_CLIP_SECONDS,
+  lookClipRequest,
   lookFilter,
   NEUTRAL_FRAME,
   SAVED_LOOK_STEP,
+  SHEET_FRAMES,
+  sheetFrameTime,
   StepSetupError,
 } from "../src";
 
@@ -89,6 +94,26 @@ describe("reading a look", () => {
 const runFile = promisify(execFile);
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
 
+describe("what a model is shown of a sample", () => {
+  it("knows when each frame of the sheet was taken", () => {
+    expect(sheetFrameTime(0, 30)).toBe(1);
+    expect(sheetFrameTime(1, 30)).toBe(6);
+    expect(sheetFrameTime(SHEET_FRAMES - 1, 30)).toBe(26);
+    // Never past the end of a short video.
+    expect(sheetFrameTime(5, 2)).toBeLessThanOrEqual(2);
+  });
+
+  it("asks for a small copy of at most the first minute, and the toolkit allows both", () => {
+    const clip = lookClipRequest("upload:abc", 300) as {
+      outputs: { options: { option: string; argument?: unknown }[] }[];
+    };
+    const length = clip.outputs[0]!.options.find((one) => one.option === "-t");
+    expect(length?.argument).toBe(LOOK_CLIP_SECONDS);
+    expect(composeProblem(lookClipRequest("https://files.test/a.mp4", 12))).toBeNull();
+    expect(composeProblem(contactSheetRequest("https://files.test/a.mp4", 12, true))).toBeNull();
+  });
+});
+
 describe.skipIf(!hasFfmpeg)("looks on a real FFmpeg", () => {
   let dir = "";
   const ffmpeg = (args: string[]) =>
@@ -156,5 +181,17 @@ describe.skipIf(!hasFfmpeg)("looks on a real FFmpeg", () => {
   it("makes one sheet of six frames to study", async () => {
     const sheet = await run(contactSheetRequest(path.join(dir, "wide.mp4"), 4, false), "sheet.png");
     expect(size(sheet)).toBe("1920x720");
+  }, 60_000);
+
+  it("makes a small copy with its sound for a model that watches video", async () => {
+    const clip = await run(lookClipRequest(path.join(dir, "wide.mp4"), 4), "clip.mp4");
+    expect(size(clip)).toBe("854x480");
+    const streams = execFileSync("ffprobe", [
+      ...["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", clip],
+    ])
+      .toString()
+      .trim()
+      .split("\n");
+    expect(streams).toEqual(["video", "audio"]);
   }, 60_000);
 });
