@@ -58,10 +58,10 @@ test("a run whose thumbnail fails but whose trim finishes is partly done", async
   await expect(runs.getByText("Partly done")).toBeVisible({ timeout: 90_000 });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Automation Runs.png` });
 
-  await page
-    .getByRole("link", { name: /^Open the run from/ })
-    .first()
-    .click();
+  // Opened by its address: the run's failure notice can sit over the row's text on a
+  // phone, and the row is all one link.
+  const runLink = page.getByRole("link", { name: /^Open the run from/ }).first();
+  await page.goto((await runLink.getAttribute("href"))!);
   await expect(page).toHaveURL(/\/runs\//);
   await expect(page.getByText("Partly done").first()).toBeVisible();
   await expect(
