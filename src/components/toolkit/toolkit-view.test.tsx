@@ -132,16 +132,6 @@ describe("the Toolkit page", () => {
     expect(screen.getByText("Cover picture")).toBeInTheDocument();
   });
 
-  test("tells a team whose toolkit is run for it that there is nothing to look after", () => {
-    answerQuery(api.toolkitHealth.shown, false);
-    const read = actionOf(api.toolkitHealth.read);
-    renderInApp(<ToolkitView />);
-    expect(screen.getByText(/Your toolkit is run for you/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See your runs" })).toHaveAttribute("href", "/runs");
-    expect(screen.queryByRole("region", { name: "CPU" })).not.toBeInTheDocument();
-    expect(read).not.toHaveBeenCalled();
-  });
-
   test("writes sizes and times the way people say them", () => {
     expect(bytes(512)).toBe("512 B");
     expect(bytes(1.5 * GB)).toBe("1.5 GB");

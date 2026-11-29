@@ -6,8 +6,8 @@ import { formatMoment } from "@takewon/automation-core";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Bot, Columns3, LayoutGrid, List, Search } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { OnThisUpload } from "@/components/uploads/on-this-upload";
@@ -20,8 +20,9 @@ import {
   UploadInput,
   useUploader,
 } from "@/components/uploads/uploader";
+import { SiteSignInsFromAddress } from "@/components/uploads/site-sign-ins";
 import { Button } from "@/components/ui/button";
-import { PageTourButton, StartPageTour } from "@/components/tours/page-tour";
+import { StartPageTour } from "@/components/tours/page-tour";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -40,7 +41,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { MadeFiles } from "@/components/files/made-files";
 import { PlatformTag } from "@/components/platform-tag";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/catalog";
 import { followedMessage } from "@/components/library/followed";
 import { useActiveTeam } from "@/lib/team-context";
@@ -77,6 +80,7 @@ type Item = {
   made: number;
   searchable: "no" | "working" | "ready" | "failed";
   from: LibraryFrom | null;
+  fromSite?: string | null;
   inReview: boolean;
   storedElsewhere?: "hosted" | "earlier" | null;
 };
@@ -89,7 +93,7 @@ const SHOWN: [Shown, string][] = [
   ["clips", "Clips"],
   ["audio", "Sound"],
   ["images", "Pictures"],
-  ["other", "Other files"],
+  ["other", "Other Files"],
 ];
 
 function shows(item: Item, shown: Shown): boolean {
@@ -263,8 +267,8 @@ function ItemList({
   const setRating = useMutation(api.library.setRating);
   const on = (column: Column) => columns.includes(column);
   return (
-    <div className="bg-surface overflow-x-auto rounded-xl">
-      <Table>
+    <div className="-my-2 overflow-x-auto">
+      <Table rows="spaced">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-24">
@@ -497,8 +501,18 @@ function SearchResults({
   );
 }
 
+/** The tab that lists what automations and steps made, by run (?tab=made). */
+export const MADE_TAB = "made";
+const LIBRARY_TABS = [
+  { id: "all", label: "All Content" },
+  { id: MADE_TAB, label: "Recently Made" },
+] as const;
+
 export function LibraryView() {
   const team = useActiveTeam();
+  const pathname = usePathname();
+  const tabRouter = useRouter();
+  const tab = useSearchParams().get("tab") === MADE_TAB ? MADE_TAB : "all";
   const library = useQuery(api.library.list, { organizationId: team.id });
   const fill = useMutation(api.library.fill);
   const chosenLayout = useSyncExternalStore(
@@ -573,242 +587,277 @@ export function LibraryView() {
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Library</h1>
           <p className="text-muted-foreground text-sm">
-            Everything your team has, uploads and what your automations made. Each file has a short
-            ID, like C12, that you can use with the agent: &ldquo;caption C12&rdquo;.
+            Your videos, sounds and pictures: what you upload and what your automations make, with
+            transcripts and what was made from each. Each has a short ID, like C12, that you can use
+            with the agent: &ldquo;caption C12&rdquo;.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <PageTourButton tourId="library" />
           <UploadButtons uploader={uploader} />
+          <Suspense fallback={null}>
+            <SiteSignInsFromAddress />
+          </Suspense>
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <InputGroup
-          data-tour-step-id="tour-library-search"
-          className="bg-surface h-10 rounded-xl border-transparent lg:max-w-xl"
-        >
-          <InputGroupAddon>
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            placeholder="Search what was said, names, tags or an ID"
-            aria-label="Search the library"
-          />
-        </InputGroup>
-      </div>
-      <p
-        className="text-muted-foreground -mt-3 text-xs"
-        data-tour-step-id="tour-library-searchable"
+      <Tabs
+        value={tab}
+        onValueChange={(next) =>
+          tabRouter.replace(next === MADE_TAB ? `${pathname}?tab=${MADE_TAB}` : pathname, {
+            scroll: false,
+          })
+        }
       >
-        Every video and sound, uploaded or made by your automations, is transcribed once by itself,
-        with no AI tokens spent, so you can search what was said. New videos are also looked at for
-        B-Roll.
-      </p>
-
-      <ComingIn uploader={uploader} />
-      {uploader.storage ? (
-        <OnThisUpload
-          organizationId={team.id}
-          skipped={uploader.skipped}
-          onSkippedChange={uploader.setSkipped}
-        />
-      ) : null}
-
-      {library === undefined ? (
-        <Skeleton className="h-48 rounded-xl" />
-      ) : text ? (
-        <SearchResults text={text} hits={hits} links={links} />
-      ) : library.items.length === 0 ? (
-        uploader.storage === null ? (
-          <NeedsToolkit />
-        ) : uploader.going.length === 0 ? (
-          <UploadDropArea uploader={uploader} />
-        ) : null
-      ) : (
-        <section className="flex flex-col gap-4" aria-label="Your library">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div
-              className="flex flex-wrap items-center gap-1"
-              role="group"
-              aria-label="Show"
-              data-tour-step-id="tour-library-filters"
+        <TabsList variant="line" aria-label="Library" className="-ml-3">
+          {LIBRARY_TABS.map((item) => (
+            <TabsTrigger
+              key={item.id}
+              value={item.id}
+              className="focus-visible:text-foreground flex-none focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none focus-visible:after:opacity-100"
             >
-              {SHOWN.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={shown === value}
-                  onClick={() => setShown(value)}
-                  className="choice-chip focus-visible:ring-ring/50 h-8 rounded-lg px-3 text-sm outline-none focus-visible:ring-3"
-                >
-                  {label}
-                </button>
-              ))}
-              {clients.length > 0 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant={client ? "secondary" : "ghost"}>
-                      {chosenClient ? `Client: ${chosenClient}` : "Client"}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-                    <DropdownMenuCheckboxItem
-                      checked={client === null}
-                      onCheckedChange={() => setClient(null)}
-                    >
-                      Any client
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem
-                      checked={client === TEAM_OWN}
-                      onCheckedChange={() => setClient(client === TEAM_OWN ? null : TEAM_OWN)}
-                    >
-                      Your team
-                    </DropdownMenuCheckboxItem>
-                    {clients.map((one) => (
-                      <DropdownMenuCheckboxItem
-                        key={one._id}
-                        checked={client === one._id}
-                        onCheckedChange={() => setClient(client === one._id ? null : one._id)}
-                      >
-                        {one.name}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              {froms.length > 1 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant={from ? "secondary" : "ghost"}>
-                      {from ? `From: ${FROM_LABELS[from]}` : "From"}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuCheckboxItem
-                      checked={from === null}
-                      onCheckedChange={() => setFrom(null)}
-                    >
-                      Anywhere
-                    </DropdownMenuCheckboxItem>
-                    {froms.map((one) => (
-                      <DropdownMenuCheckboxItem
-                        key={one}
-                        checked={from === one}
-                        onCheckedChange={() => setFrom(from === one ? null : one)}
-                      >
-                        {FROM_LABELS[one]}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              {(reviewOnly || library.items.some((item) => item.inReview)) && (
-                <button
-                  type="button"
-                  aria-pressed={reviewOnly}
-                  onClick={() => setReviewOnly(!reviewOnly)}
-                  className="choice-chip focus-visible:ring-ring/50 h-8 rounded-lg px-3 text-sm outline-none focus-visible:ring-3"
-                >
-                  In review
-                </button>
-              )}
-              {library.tags.length > 0 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant={tag ? "secondary" : "ghost"}>
-                      {tag ? `Tag: ${tag}` : "Tag"}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-                    <DropdownMenuCheckboxItem
-                      checked={tag === null}
-                      onCheckedChange={() => setTag(null)}
-                    >
-                      Any tag
-                    </DropdownMenuCheckboxItem>
-                    {library.tags.map((one) => (
-                      <DropdownMenuCheckboxItem
-                        key={one}
-                        checked={tag === one}
-                        onCheckedChange={() => setTag(tag === one ? null : one)}
-                      >
-                        {one}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground text-sm tabular-nums">
-                {items.length === 1 ? "1 file" : `${items.length} files`}
-              </span>
-              {layout === "list" && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="ghost">
-                      <Columns3 />
-                      Columns
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>Show columns</DropdownMenuLabel>
-                    {columnsHere.map(([id, label]) => (
-                      <DropdownMenuCheckboxItem
-                        key={id}
-                        checked={columns.includes(id)}
-                        onSelect={(event) => event.preventDefault()}
-                        onCheckedChange={(on) =>
-                          columnChoice.choose(
-                            COLUMNS.map(([one]) => one).filter((one) =>
-                              one === id ? on : columns.includes(one),
-                            ),
-                          )
-                        }
-                      >
-                        {label}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              <SegmentedGroup aria-label="Show as" className="max-sm:hidden">
-                {(
-                  [
-                    ["tiles", LayoutGrid, "Tiles"],
-                    ["list", List, "List"],
-                  ] as const
-                ).map(([value, Icon, label]) => (
-                  <SegmentedButton
-                    key={value}
-                    pressed={layout === value}
-                    onClick={() => layoutChoice.choose(value)}
-                  >
-                    <Icon />
-                    {label}
-                  </SegmentedButton>
-                ))}
-              </SegmentedGroup>
-            </div>
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+
+      {tab === MADE_TAB ? (
+        <MadeFiles />
+      ) : (
+        <>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <InputGroup
+              data-tour-step-id="tour-library-search"
+              className="bg-surface h-10 rounded-xl border-transparent lg:max-w-xl"
+            >
+              <InputGroupAddon>
+                <Search />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
+                placeholder="Search what was said, names, tags or an ID"
+                aria-label="Search the library"
+              />
+            </InputGroup>
           </div>
-          {items.length === 0 ? (
-            <p className="text-muted-foreground py-10 text-center text-sm">
-              No files of this kind{tag ? ` tagged ${tag}` : ""}
-              {client === TEAM_OWN ? " for your team" : chosenClient ? ` for ${chosenClient}` : ""}.
-            </p>
+          <p
+            className="text-muted-foreground -mt-3 text-xs"
+            data-tour-step-id="tour-library-searchable"
+          >
+            Every video and sound, uploaded or made by your automations, is transcribed once by
+            itself, with no AI tokens spent, so you can search what was said. New videos are also
+            looked at for B-Roll.
+          </p>
+
+          <ComingIn uploader={uploader} />
+          {uploader.storage ? (
+            <OnThisUpload
+              organizationId={team.id}
+              skipped={uploader.skipped}
+              onSkippedChange={uploader.setSkipped}
+            />
+          ) : null}
+
+          {library === undefined ? (
+            <Skeleton className="h-48 rounded-xl" />
+          ) : text ? (
+            <SearchResults text={text} hits={hits} links={links} />
+          ) : library.items.length === 0 ? (
+            uploader.storage === null ? (
+              <NeedsToolkit />
+            ) : uploader.going.length === 0 ? (
+              <UploadDropArea uploader={uploader} />
+            ) : null
           ) : (
-            <div data-tour-step-id="tour-library-items">
-              {layout === "tiles" ? (
-                <ItemTiles items={items} links={links} />
+            <section className="flex flex-col gap-4" aria-label="Your library">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  className="flex flex-wrap items-center gap-1"
+                  role="group"
+                  aria-label="Show"
+                  data-tour-step-id="tour-library-filters"
+                >
+                  {SHOWN.map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={shown === value}
+                      onClick={() => setShown(value)}
+                      className="choice-chip focus-visible:ring-ring/50 h-8 rounded-lg px-3 text-sm outline-none focus-visible:ring-3"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  {clients.length > 0 && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="sm" variant={client ? "secondary" : "ghost"}>
+                          {chosenClient ? `Client: ${chosenClient}` : "Client"}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
+                        <DropdownMenuCheckboxItem
+                          checked={client === null}
+                          onCheckedChange={() => setClient(null)}
+                        >
+                          Any client
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                          checked={client === TEAM_OWN}
+                          onCheckedChange={() => setClient(client === TEAM_OWN ? null : TEAM_OWN)}
+                        >
+                          Your team
+                        </DropdownMenuCheckboxItem>
+                        {clients.map((one) => (
+                          <DropdownMenuCheckboxItem
+                            key={one._id}
+                            checked={client === one._id}
+                            onCheckedChange={() => setClient(client === one._id ? null : one._id)}
+                          >
+                            {one.name}
+                          </DropdownMenuCheckboxItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                  {froms.length > 1 && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="sm" variant={from ? "secondary" : "ghost"}>
+                          {from ? `From: ${FROM_LABELS[from]}` : "From"}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        <DropdownMenuCheckboxItem
+                          checked={from === null}
+                          onCheckedChange={() => setFrom(null)}
+                        >
+                          Anywhere
+                        </DropdownMenuCheckboxItem>
+                        {froms.map((one) => (
+                          <DropdownMenuCheckboxItem
+                            key={one}
+                            checked={from === one}
+                            onCheckedChange={() => setFrom(from === one ? null : one)}
+                          >
+                            {FROM_LABELS[one]}
+                          </DropdownMenuCheckboxItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                  {(reviewOnly || library.items.some((item) => item.inReview)) && (
+                    <button
+                      type="button"
+                      aria-pressed={reviewOnly}
+                      onClick={() => setReviewOnly(!reviewOnly)}
+                      className="choice-chip focus-visible:ring-ring/50 h-8 rounded-lg px-3 text-sm outline-none focus-visible:ring-3"
+                    >
+                      In review
+                    </button>
+                  )}
+                  {library.tags.length > 0 && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="sm" variant={tag ? "secondary" : "ghost"}>
+                          {tag ? `Tag: ${tag}` : "Tag"}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
+                        <DropdownMenuCheckboxItem
+                          checked={tag === null}
+                          onCheckedChange={() => setTag(null)}
+                        >
+                          Any tag
+                        </DropdownMenuCheckboxItem>
+                        {library.tags.map((one) => (
+                          <DropdownMenuCheckboxItem
+                            key={one}
+                            checked={tag === one}
+                            onCheckedChange={() => setTag(tag === one ? null : one)}
+                          >
+                            {one}
+                          </DropdownMenuCheckboxItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground text-sm tabular-nums">
+                    {items.length === 1 ? "1 file" : `${items.length} files`}
+                  </span>
+                  {layout === "list" && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="sm" variant="ghost">
+                          <Columns3 />
+                          Columns
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Show columns</DropdownMenuLabel>
+                        {columnsHere.map(([id, label]) => (
+                          <DropdownMenuCheckboxItem
+                            key={id}
+                            checked={columns.includes(id)}
+                            onSelect={(event) => event.preventDefault()}
+                            onCheckedChange={(on) =>
+                              columnChoice.choose(
+                                COLUMNS.map(([one]) => one).filter((one) =>
+                                  one === id ? on : columns.includes(one),
+                                ),
+                              )
+                            }
+                          >
+                            {label}
+                          </DropdownMenuCheckboxItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                  <SegmentedGroup aria-label="Show as" className="max-sm:hidden">
+                    {(
+                      [
+                        ["tiles", LayoutGrid, "Tiles"],
+                        ["list", List, "List"],
+                      ] as const
+                    ).map(([value, Icon, label]) => (
+                      <SegmentedButton
+                        key={value}
+                        pressed={layout === value}
+                        onClick={() => layoutChoice.choose(value)}
+                      >
+                        <Icon />
+                        {label}
+                      </SegmentedButton>
+                    ))}
+                  </SegmentedGroup>
+                </div>
+              </div>
+              {items.length === 0 ? (
+                <p className="text-muted-foreground py-10 text-center text-sm">
+                  No files of this kind{tag ? ` tagged ${tag}` : ""}
+                  {client === TEAM_OWN
+                    ? " for your team"
+                    : chosenClient
+                      ? ` for ${chosenClient}`
+                      : ""}
+                  .
+                </p>
               ) : (
-                <ItemList items={items} links={links} columns={columnsOn} />
+                <div data-tour-step-id="tour-library-items">
+                  {layout === "tiles" ? (
+                    <ItemTiles items={items} links={links} />
+                  ) : (
+                    <ItemList items={items} links={links} columns={columnsOn} />
+                  )}
+                </div>
               )}
-            </div>
+            </section>
           )}
-        </section>
+        </>
       )}
     </div>
   );

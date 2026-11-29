@@ -13,6 +13,7 @@ import {
 } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
+import { siteForLink } from "./lib/cookiesTxt";
 import { followStartRename } from "./lib/followRename";
 import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -95,8 +96,37 @@ type Summary = {
   storedElsewhere: "hosted" | "earlier" | null;
   /** Where an uploaded file came from; null for one an automation made. */
   from: LibraryFrom | null;
+  /** The site a video brought in from a link came from ("youtube.com"), when known. */
+  fromSite: string | null;
   inReview: boolean;
 };
+
+/** The page a file was brought in from and its site, for a file that came from a link. */
+function linkSourceOf(sourceUrl: string | undefined) {
+  return {
+    sourceUrl: sourceUrl ?? null,
+    fromSite: sourceUrl ? siteForLink(sourceUrl) : null,
+  };
+}
+
+/**
+ * Copies the page a video was brought in from onto its library file, for files added
+ * before the library kept it, so the Library names their site. Run once; safe to run again.
+ */
+export const fillLinkSources = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let filled = 0;
+    for await (const item of ctx.db.query("libraryItems")) {
+      if (item.source !== "upload" || item.sourceUrl || !item.uploadId) continue;
+      const upload = await ctx.db.get(item.uploadId);
+      if (upload?.source !== "link" || !upload.sourceUrl) continue;
+      await ctx.db.patch(item._id, { sourceUrl: upload.sourceUrl, importedFrom: "link" });
+      filled += 1;
+    }
+    return { filled };
+  },
+});
 
 /** A library file as the page lists it. `byId` resolves its parent without another read. */
 function summaryOf(
@@ -128,6 +158,7 @@ function summaryOf(
     transcriptSince: item.transcript?.status === "working" ? item.transcript.at : null,
     storedElsewhere: item.storedOn ? (item.storedOn.hosted ? "hosted" : "earlier") : null,
     from: fromOf(item),
+    fromSite: item.sourceUrl ? siteForLink(item.sourceUrl) : null,
     inReview: inReview(item),
   };
 }
@@ -319,6 +350,8 @@ export const get = query({
       storyboardDrafted: drafted,
       // Where it is in the team's storage, for deleting it from there; null for a link.
       key: item.key ?? null,
+      // The page a video brought in from a link came from (older files keep it on the upload).
+      ...linkSourceOf(item.sourceUrl ?? upload?.sourceUrl),
       // The upload it came in as: its link, its look, and who shared it.
       upload: upload
         ? {

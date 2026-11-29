@@ -249,6 +249,17 @@ export const libraryKindValidator = v.union(
   v.literal("other"),
 );
 
+export const teamSkillValidator = v.object({
+  name: v.string(),
+  description: v.string(),
+  instructions: v.string(),
+});
+
+export const teamAgentContentValidator = v.object({
+  instructions: v.string(),
+  skills: v.array(teamSkillValidator),
+});
+
 export const agentSettingsValidator = v.object({
   model: v.union(v.string(), v.null()),
   houseRules: v.string(),
@@ -488,6 +499,31 @@ export default defineSchema({
     // Every job a step in a run sent, earlier tries too, for the step's log.
     .index("by_runStep", ["runStepId"]),
 
+  // A team's own agent (Settings > Agent > Instructions And Skills): the draft being
+  // edited and which numbered version is published. The versions themselves are below.
+  teamAgents: defineTable({
+    organizationId: v.string(),
+    // The number of the version the agent uses; left out until the first publish.
+    published: v.optional(v.number()),
+    // The highest version number given out so far.
+    latest: v.number(),
+    // Changes not published yet; left out when there are none.
+    draft: v.optional(teamAgentContentValidator),
+    draftBy: v.optional(v.string()),
+    draftAt: v.optional(v.number()),
+  }).index("by_organization", ["organizationId"]),
+
+  // Every version a team published, kept so any of them can be put back.
+  teamAgentVersions: defineTable({
+    organizationId: v.string(),
+    number: v.number(),
+    content: teamAgentContentValidator,
+    note: v.optional(v.string()),
+    by: v.string(),
+    byName: v.string(),
+    at: v.number(),
+  }).index("by_organization_number", ["organizationId", "number"]),
+
   // Per-team settings. A team without a row uses the defaults.
   teamSettings: defineTable({
     organizationId: v.string(),
@@ -521,8 +557,20 @@ export default defineSchema({
     anthropicKey: v.optional(
       v.object({ cipher: v.string(), hint: v.string(), setBy: v.string(), setAt: v.number() }),
     ),
-    // The team's browser cookies for video sites (videoCookies.ts), sent with each video
-    // brought in from a link, to get past sign-in walls. Kept encrypted; shown by site only.
+    // The team's browser cookies for video sites (Site Sign-Ins, videoCookies.ts), one
+    // entry per site, each kept encrypted and sent only with a download from that site.
+    siteCookies: v.optional(
+      v.array(
+        v.object({
+          site: v.string(),
+          cipher: v.string(),
+          setBy: v.string(),
+          setAt: v.number(),
+        }),
+      ),
+    ),
+    // Before siteCookies: one encrypted file for every site. Never read or written now;
+    // videoCookies:splitOld moves any left into siteCookies, then this field goes.
     videoCookies: v.optional(
       v.object({
         cipher: v.string(),
@@ -2134,6 +2182,41 @@ export default defineSchema({
     askedAt: v.number(),
   }).index("by_organization_and_key", ["organizationId", "key"]),
 
+  // The last listing of one folder on the Files page, shown at once on the next visit while
+  // the bucket is read again (files.list keeps it fresh). Only the first page, without the
+  // details read from each file, which the page adds from uploads and bucketFiles.
+  folderListings: defineTable({
+    organizationId: v.string(),
+    prefix: v.string(),
+    folders: v.array(v.object({ key: v.string(), name: v.string() })),
+    files: v.array(
+      v.object({
+        key: v.string(),
+        name: v.string(),
+        size: v.number(),
+        lastModified: v.number(),
+        kind: v.union(
+          v.literal("video"),
+          v.literal("audio"),
+          v.literal("image"),
+          v.literal("other"),
+        ),
+        uploadId: v.union(v.null(), v.id("uploads")),
+        platform: v.union(v.null(), v.string()),
+        usedAs: v.union(
+          v.null(),
+          v.literal("logo"),
+          v.literal("music"),
+          v.literal("card"),
+          v.literal("intro"),
+          v.literal("outro"),
+        ),
+      }),
+    ),
+    next: v.union(v.null(), v.string()),
+    readAt: v.number(),
+  }).index("by_organization_and_prefix", ["organizationId", "prefix"]),
+
   // Files people upload from the browser. The bytes go straight to the team's bucket;
   // this row only records where they are.
   uploads: defineTable({
@@ -2590,6 +2673,8 @@ export default defineSchema({
     storedOn: v.optional(storedOnValidator),
     // The upload it is, for an uploaded file.
     uploadId: v.optional(v.id("uploads")),
+    // The page a video brought in from a link came from, to name its site ("From YouTube").
+    sourceUrl: v.optional(v.string()),
     // The service an upload came from (the upload's source), for the Library's From filter.
     // Missing for one sent from a computer, and on files added before 2026-11-24.
     importedFrom: v.optional(

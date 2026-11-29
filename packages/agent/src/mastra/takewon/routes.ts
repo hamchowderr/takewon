@@ -49,6 +49,8 @@ import {
   translateWordsRequest,
 } from "./translate";
 import { TEAM_KEY, teamKey } from "./team-key";
+import { features } from "../lib/features";
+import { agentProfile } from "./profile";
 import { personOf, rememberSession, SCREEN_KINDS } from "./session-store";
 
 const body = z.object({
@@ -73,6 +75,13 @@ function organizationOf(body: unknown): string | undefined {
 }
 
 export const createTakewonRoutes = () => [
+  // GET /takewon/profile: what this agent has switched on, for Settings → Agent in the
+  // dashboard (./profile.ts). Signed like every other call; it holds no secrets.
+  registerApiRoute("/takewon/profile", {
+    method: "GET",
+    handler: async (c) =>
+      c.json(agentProfile(features, { defaultModel: env.CHAT_MODEL, studio: env.AGENT_STUDIO })),
+  }),
   registerApiRoute("/takewon/session", {
     method: "POST",
     handler: async (c) => {

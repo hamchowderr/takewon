@@ -53,7 +53,7 @@ import {
 import { nodeTitle } from "@/lib/automations";
 import { fieldLabel } from "@/lib/catalog";
 
-import { TeamApprovalSettings } from "./approval-panel";
+import { TeamApprovalSettings } from "./approval-panel.paid";
 import { AutomationPicker } from "./automation-picker";
 import { nodeLook } from "./flow-nodes";
 import { LogicSettings } from "./logic-panel";

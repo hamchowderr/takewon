@@ -84,14 +84,14 @@ export function MadeFiles() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>All automations</SelectItem>
+            <SelectItem value={ALL}>All Automations</SelectItem>
             {(automations ?? []).map((item) => (
               <SelectItem key={item._id} value={item._id}>
                 {item.name}
               </SelectItem>
             ))}
             <SelectSeparator />
-            <SelectItem value={HAND}>Steps run by hand</SelectItem>
+            <SelectItem value={HAND}>Steps Run By Hand</SelectItem>
           </SelectContent>
         </Select>
       </div>

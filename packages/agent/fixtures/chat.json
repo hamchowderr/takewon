@@ -187,7 +187,7 @@
     },
     {
       "match": {
-        "userMessage": "Build an automation that makes short clips with captions from each new recording I upload.",
+        "userMessage": "Build an automation that makes short Instagram Reels clips with captions from each new recording I upload.",
         "hasToolResult": false
       },
       "response": {
@@ -267,6 +267,42 @@
       },
       "response": {
         "content": "It is built and switched off for now. Each new video your team uploads starts it, it cuts the video into clips sized for Instagram Reels, then it waits for someone to approve them. Find it in [Automations](/automations), and tell me when you want it switched on."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "Thanks, that is all for now.",
+        "hasToolResult": false
+      },
+      "response": {
+        "content": "Glad to help. Ask me any time you want something built or changed."
+      },
+      "_comment": "TAKEWON EVALS (evals/takewon-jobs.ts): the job that needs no tool."
+    },
+    {
+      "match": {
+        "userMessage": "Team agent test: write hooks for my latest clip.",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "toolu_takewon_team_skill",
+            "name": "skill",
+            "arguments": {
+              "name": "hook-ideas"
+            }
+          }
+        ]
+      },
+      "_comment": "A TEAM'S OWN AGENT (tests/integration/team-agent.test.ts): the team published instructions and a hook-ideas skill in Settings -> Agent -> Instructions And Skills; the agent loads the skill."
+    },
+    {
+      "match": {
+        "toolCallId": "toolu_takewon_team_skill"
+      },
+      "response": {
+        "content": "Here are three hooks, each a question under eight words."
       }
     },
     {

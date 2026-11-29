@@ -151,9 +151,7 @@ export const joined = internalMutation({
  * friends and "somewhere else" are not a meeting.
  */
 export function metAtEvent(source: string): string | undefined {
-  return /summit|tech week|kinn|meetup|conference|event/i.test(source)
-    ? source.trim()
-    : undefined;
+  return /summit|tech week|kinn|meetup|conference|event/i.test(source) ? source.trim() : undefined;
 }
 
 /** What the invite email needs, or null when this tester has an account already. */

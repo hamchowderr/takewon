@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { IntegrationSection } from "@/components/settings/settings-section";
-import { INTEGRATIONS, integration } from "@/components/settings/settings-pages";
+import { INTEGRATIONS, integration, settingsPathFor } from "@/components/settings/settings-pages";
 
 export const instant = false;
 
@@ -23,6 +23,8 @@ export async function generateMetadata({
 export default async function Page({ params }: { params: Promise<{ app: string }> }) {
   const { app } = await params;
   const found = integration(app);
+  // Video Links left Integrations for the Library (Site Sign-Ins); old links still land.
+  if (!found && app === "video-links") redirect(settingsPathFor(app));
   if (!found) notFound();
   return <IntegrationSection slug={found.slug} />;
 }

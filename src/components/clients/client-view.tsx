@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 
 import { ClientMark } from "./clients-view";
-import { PortalSettings } from "./portal-settings";
+import { PortalSettings } from "./portal-settings.paid";
 
 type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.clients.get>>>;
 
@@ -203,12 +203,12 @@ function Client({ client }: { client: Loaded }) {
               No automations for this client yet.
             </p>
           ) : (
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-2">
               {client.automations.map((automation) => (
                 <li key={automation._id}>
                   <Link
                     href={`/automations/${automation._id}`}
-                    className="group hover:bg-muted flex items-center gap-3 rounded-lg bg-surface px-3 py-2 text-sm transition-colors"
+                    className="group hover:bg-muted flex items-center gap-3 rounded-xl bg-surface px-4 py-3 text-sm transition-colors"
                   >
                     <span className="min-w-0 flex-1 truncate">{automation.name}</span>
                     <span className="text-muted-foreground text-xs">

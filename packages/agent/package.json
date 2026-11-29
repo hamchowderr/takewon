@@ -4,7 +4,7 @@
   "description": "Agent server for the dashboard: Mastra AgentController with the mastra-chat-kit route contract",
   "scripts": {
     "dev": "mastra dev",
-    "build": "mastra build",
+    "build": "mastra build --studio",
     "start": "mastra start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "measure:session": "tsx scripts/measure-session.ts"
   },
-  "license": "AGPL-3.0-or-later",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
     "node": ">=22.13.0"

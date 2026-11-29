@@ -122,6 +122,10 @@ const envSchema = z
     // Mastra Knowledge (lib/chat-knowledge.ts): the knowledge_* tools on the chat agent and
     // the research specialist, the Studio Knowledge explorer, and the boot-time folder sync.
     TOOL_KNOWLEDGE: boolish.default(true),
+    // Mastra Studio at /studio on this server, for whoever runs it (the dashboard opens it
+    // from Settings → Agent with a signed token). Off by default: the image carries it,
+    // but nothing outside /api answers until this is on.
+    AGENT_STUDIO: boolish.default(false),
     // The markdown folder mirrored into the Takewon guide scope at boot: each file becomes a
     // page, an edited file updates its page, and a deleted file has its page removed. A
     // relative path resolves against the agent package (packageRelative above). A folder

@@ -2,7 +2,7 @@
   "name": "convex-support-tickets",
   "version": "0.1.0",
   "description": "A Convex component for in-app support tickets: tickets, replies, private notes, open and closed, unread on both sides.",
-  "license": "AGPL-3.0-or-later",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": "github:hamchowderr/takewon",
   "keywords": ["convex", "component", "support", "helpdesk", "tickets"],
   "type": "module",

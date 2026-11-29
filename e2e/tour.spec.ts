@@ -59,7 +59,7 @@ test("the tour walks someone new around the dashboard once, and again when they 
   await expect.poll(async () => (await card.boundingBox())!.y >= agent.y + agent.height).toBe(true);
 
   await card.getByRole("button", { name: "Next" }).click();
-  await expect(card).toContainText("Your Team Menu");
+  await expect(card).toContainText("Your Teams");
   await card.getByRole("button", { name: "Finish" }).click();
   await expect(card).toHaveCount(0);
   await expect(page.getByText("You can take the tour again from your menu.")).toBeVisible();
@@ -72,7 +72,7 @@ test("the tour walks someone new around the dashboard once, and again when they 
 
   // It can always be taken again from the user menu, and Escape closes it.
   await page.getByRole("button", { name: "Open user menu" }).click();
-  await page.getByRole("menuitem", { name: "Take the tour" }).click();
+  await page.getByRole("menuitem", { name: "Take The Tour" }).click();
   await expect(card).toContainText("Welcome to Takewon");
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
@@ -96,7 +96,7 @@ test("the tour walks someone new around the dashboard once, and again when they 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Toggle Sidebar" }).click();
   await page.getByRole("button", { name: "Open user menu" }).click();
-  await page.getByRole("menuitem", { name: "Take the tour" }).click();
+  await page.getByRole("menuitem", { name: "Take The Tour" }).click();
   await expect(card).toContainText("Welcome to Takewon");
   await card.getByRole("button", { name: "Show me" }).click();
   await expect(card).toContainText("Step 2 of 10");

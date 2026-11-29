@@ -8,6 +8,7 @@ import {
   Bell,
   Blocks,
   CircleUser,
+  Check,
   ChevronsUpDown,
   Camera,
   Clapperboard,
@@ -29,20 +30,19 @@ import {
   Captions,
   PanelsTopLeft,
   RotateCcw,
-  Settings,
   type LucideIcon,
   SquareFunction,
-  UserPlus,
   Users,
   Waypoints,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -64,6 +64,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { authClient } from "@/lib/auth-client";
 import { useActiveTeam } from "@/lib/team-context";
 import { useFileLink } from "@/lib/use-brand-upload";
 
@@ -323,11 +324,22 @@ export function AppSidebar({
 }
 
 /**
- * The team's name at the top of the menu. It opens the team's menu, where settings live,
- * as in Linear and Notion: settings are not an everyday page.
+ * The team's name at the top of the menu. It switches between the teams the person is on,
+ * and does nothing else: settings and inviting live in Settings, opened from the person's
+ * own menu, the way Linear and Slack keep switching apart from settings.
  */
 function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) {
   const { isMobile } = useSidebar();
+  const active = useActiveTeam();
+  const teams = useQuery(api.teams.mine, {});
+  const router = useRouter();
+
+  async function switchTo(id: string) {
+    if (id === active.id) return;
+    await authClient.organization.setActive({ organizationId: id });
+    router.push("/");
+  }
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -335,7 +347,7 @@ function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) 
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              aria-label={`${teamName} menu`}
+              aria-label={`${teamName}, switch team`}
               data-tour-step-id="tour-team"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
@@ -353,18 +365,25 @@ function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) 
             align="start"
             sideOffset={4}
           >
-            <DropdownMenuItem asChild>
-              <Link href="/settings/brand">
-                <Settings />
-                Settings
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/settings/team">
-                <UserPlus />
-                Invite people
-              </Link>
-            </DropdownMenuItem>
+            <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+              Teams
+            </DropdownMenuLabel>
+            {(teams ?? [{ id: active.id, name: teamName }]).map((team) => (
+              <DropdownMenuItem
+                key={team.id}
+                aria-current={team.id === active.id ? "true" : undefined}
+                onSelect={() => void switchTo(team.id)}
+              >
+                <span
+                  aria-hidden="true"
+                  className="bg-muted text-foreground flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-medium"
+                >
+                  {team.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{team.name}</span>
+                {team.id === active.id && <Check className="size-4" aria-hidden="true" />}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

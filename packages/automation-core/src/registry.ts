@@ -20,7 +20,7 @@ import { FOOTAGE_ACTIONS, FOOTAGE_DEFAULTS, FOOTAGE_SHAPES } from "./footage";
 import { FINISH_CHOICES } from "./chain";
 import { PLATFORMS } from "./clips";
 import type { AutomationNode } from "./graph";
-import { TIME_LIMIT_UNITS, TIME_UP_CHOICES } from "./approval";
+import { TIME_LIMIT_UNITS, TIME_UP_CHOICES } from "./approval.paid";
 import {
   CHECK_NAMES,
   CHECKS,
@@ -203,7 +203,7 @@ const TRIGGERS: NodeType[] = [
         prefix: {
           type: "string",
           description:
-            'The folder to watch, for example "incoming/". Empty watches the whole bucket.',
+            'The folder to watch, for example "Source Videos/". Empty watches the whole bucket.',
         },
         fileType,
         layout: {

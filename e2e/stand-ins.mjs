@@ -124,7 +124,7 @@ const still = fileURLToPath(new URL("./fixtures/still.jpg", import.meta.url));
 const made = mkdtempSync(join(tmpdir(), "takewon-e2e-made-"));
 let jobs = 0;
 // The bucket's folders, so a folder can be picked and made. Files are not kept.
-const folders = new Set(["incoming/", "podcast/", "podcast/raw/"]);
+const folders = new Set(["podcast/", "podcast/raw/"]);
 // Files copied inside the bucket, such as finished files kept in Finished/<automation>/,
 // by their whole key, so a list shows them where they were put.
 const copied = new Map();
