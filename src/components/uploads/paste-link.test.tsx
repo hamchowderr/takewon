@@ -74,6 +74,7 @@ describe("a video from a link, on the Library", () => {
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
         "On its way. It shows in the Library once it is in.",
+        { description: "Follow it on Jobs, where it says why if it can't be brought in." },
       ),
     );
     expect(field).toHaveValue("");
@@ -91,51 +92,14 @@ describe("a video from a link, on the Library", () => {
     expect(settingsPathFor("video-links")).toBe("/library?open=site-sign-ins");
   });
 
-  test("a link on its way says so; one that failed says why and can be put away", async () => {
+  test("the Library shows nothing about links on their way: they are jobs, on Jobs", () => {
     answerQuery(api.links.recent, [
       link(),
-      link({
-        _id: "link_2",
-        url: "https://www.youtube.com/watch?v=abc",
-        site: "YouTube",
-        status: "failed",
-        error:
-          "The site asks for a sign-in before it shares this video. Add your browser's cookies in Site Sign-Ins, then try again.",
-      }),
+      link({ _id: "link_2", status: "failed", error: "The site would not hand over this video." }),
     ]);
-    const dismiss = mutationOf(api.links.dismiss);
-    const user = userEvent.setup();
     uploadsPage();
-    expect(screen.getByText("Bringing in the video from TikTok.")).toBeInTheDocument();
-    expect(screen.getByText(/asks for a sign-in before it shares this video/)).toBeInTheDocument();
-    // The place it names is one click away, right in the message.
-    const failed = document.querySelector('[data-link="failed"]') as HTMLElement;
-    expect(within(failed).getByRole("button", { name: "Site Sign-Ins" })).toBeInTheDocument();
-    // Not shown as an error in red: a quiet row that says what happened.
-    expect(within(failed).getByText("Could not bring in the video from YouTube")).toBeTruthy();
-    expect(failed.querySelector(".text-destructive")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Put away" }));
-    expect(dismiss).toHaveBeenCalledWith({ organizationId: TEAM.id, importId: "link_2" });
-  });
-
-  test("a link that failed can be tried again, after new cookies say", async () => {
-    answerQuery(api.links.recent, [
-      link({
-        _id: "link_3",
-        url: "https://www.youtube.com/watch?v=abc",
-        site: "YouTube",
-        status: "failed",
-        error: "The site would not hand over this video just now. Try again in a while.",
-      }),
-    ]);
-    const bringIn = mutationOf(api.links.bringIn);
-    const user = userEvent.setup();
-    uploadsPage();
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(bringIn).toHaveBeenCalledWith({
-      organizationId: TEAM.id,
-      url: "https://www.youtube.com/watch?v=abc",
-    });
+    expect(document.querySelector("[data-link]")).toBeNull();
+    expect(screen.queryByText(/Bringing in the video from/)).toBeNull();
   });
 });
 

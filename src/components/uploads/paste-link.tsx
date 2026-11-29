@@ -59,7 +59,11 @@ export function PasteLink({
     try {
       await bringIn({ organizationId: team.id, url, forLook });
       setUrl("");
-      if (!forLook) toast.success("On its way. It shows in the Library once it is in.");
+      if (!forLook) {
+        toast.success("On its way. It shows in the Library once it is in.", {
+          description: "Follow it on Jobs, where it says why if it can't be brought in.",
+        });
+      }
       onBrought?.();
     } catch (caught) {
       toast.error(errorMessage(caught, "The link could not be brought in. Try again."));
@@ -166,7 +170,7 @@ export function LinkRow({ link }: { link: LinkShown }) {
 const OLD_PLACE = "Settings, Video Links";
 
 /** A message that sends the reader to Site Sign-Ins opens it right there, one click away. */
-function WithSettingsLink({ text, site }: { text: string; site?: string }) {
+export function WithSettingsLink({ text, site }: { text: string; site?: string }) {
   const name = text.includes(SITE_SIGN_INS) ? SITE_SIGN_INS : OLD_PLACE;
   const at = text.indexOf(name);
   if (at === -1) return <>{text}</>;
