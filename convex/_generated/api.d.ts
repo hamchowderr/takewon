@@ -189,6 +189,7 @@ import type * as storage from "../storage.js";
 import type * as storyboardMatch from "../storyboardMatch.js";
 import type * as storyboardVideos from "../storyboardVideos.js";
 import type * as storyboards from "../storyboards.js";
+import type * as styleSetup from "../styleSetup.js";
 import type * as stuck from "../stuck.js";
 import type * as subtitleTranslation from "../subtitleTranslation.js";
 import type * as support from "../support.js";
@@ -400,6 +401,7 @@ declare const fullApi: ApiFromModules<{
   storyboardMatch: typeof storyboardMatch;
   storyboardVideos: typeof storyboardVideos;
   storyboards: typeof storyboards;
+  styleSetup: typeof styleSetup;
   stuck: typeof stuck;
   subtitleTranslation: typeof subtitleTranslation;
   support: typeof support;
