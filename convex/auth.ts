@@ -24,6 +24,7 @@ import { getEdition } from "./lib/edition";
 import { requireEmailVerification, socialProviders } from "./lib/signInOptions";
 import { isThrowawayEmail } from "./lib/emailKey";
 import { emailBranding } from "./lib/emailBranding";
+import { hasFeature, membersPerTeamLimit, needsLicence, teamsPerUserLimit } from "./lib/plan";
 import {
   ACCESS_TOKEN_SECONDS,
   AGENT_SCOPES,
@@ -317,7 +318,16 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     plugins: [
       // Teams: organizations, members, invitations and roles (owner, admin, member).
       organization({
+        // Community copies: one person per team and one team per person (LICENSE_GATES).
+        membershipLimit: membersPerTeamLimit(),
+        organizationLimit: teamsPerUserLimit(),
         organizationHooks: {
+          // Inviting people is the paid Team Members And Sharing feature.
+          beforeCreateInvitation: async () => {
+            if (!hasFeature("sharing")) {
+              throw new APIError("FORBIDDEN", { message: needsLicence("sharing") });
+            }
+          },
           // Each team on the hosted edition gets a free trial, so one person can make only
           // a few teams a day.
           beforeCreateOrganization: async ({ user }) => {

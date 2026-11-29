@@ -267,12 +267,12 @@ describe("what the channel hears", () => {
       `New review: <http://localhost:3000/review/${reviewId}|Weekly clips> (1 clip), opened by Jordan Lee.`,
     );
 
-    const token = await jordan.as.mutation(api.reviewShares.set, {
+    const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: true,
       showTeamComments: false,
     });
-    const rootId = await t.mutation(api.sharedReview.comment, {
+    const rootId = await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -296,7 +296,7 @@ describe("what the channel hears", () => {
       version: 1,
       parentId: rootId,
     });
-    await t.mutation(api.sharedReview.comment, {
+    await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -313,7 +313,7 @@ describe("what the channel hears", () => {
     ]);
 
     // The client's verdict is news of its own.
-    await t.mutation(api.sharedReview.verdict, {
+    await t.mutation(api.paid.sharedReview.verdict, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -331,14 +331,14 @@ describe("what the channel hears", () => {
     const { t, jordan } = setup;
     const { reviewId, clipId } = await openRoom(setup);
     await settled(t);
-    const token = await jordan.as.mutation(api.reviewShares.set, {
+    const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: false,
       showTeamComments: false,
     });
     // Slack takes its time over the client's comment, which starts the thread.
     slowFor = ["Can the end card", "Sure, two more"];
-    const rootId = await t.mutation(api.sharedReview.comment, {
+    const rootId = await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -349,7 +349,7 @@ describe("what the channel hears", () => {
     });
     // Both reply before Slack has answered either post.
     const reply = { clipId, time: 0, version: 1, parentId: rootId };
-    await t.mutation(api.sharedReview.comment, {
+    await t.mutation(api.paid.sharedReview.comment, {
       ...reply,
       token,
       guestId: "riley-browser-0001",
@@ -357,7 +357,7 @@ describe("what the channel hears", () => {
       body: "And the music a bit lower.",
     });
     await jordan.as.mutation(api.reviews.comment, { ...reply, body: "Sure, two more seconds." });
-    await t.mutation(api.sharedReview.comment, {
+    await t.mutation(api.paid.sharedReview.comment, {
       ...reply,
       token,
       guestId: "riley-browser-0001",
@@ -418,12 +418,12 @@ describe("what the channel hears", () => {
     await settled(t);
     // A new review is the dashboard's own news.
     expect(posted[0].username).toBeNull();
-    const token = await jordan.as.mutation(api.reviewShares.set, {
+    const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: true,
       showTeamComments: false,
     });
-    const rootId = await t.mutation(api.sharedReview.comment, {
+    const rootId = await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -483,12 +483,12 @@ describe("what the channel hears", () => {
     const { reviewId, clipId } = await openRoom(setup);
     await settled(t);
     posted = [];
-    const token = await jordan.as.mutation(api.reviewShares.set, {
+    const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: false,
       showTeamComments: false,
     });
-    await t.mutation(api.sharedReview.comment, {
+    await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "<!channel>",
@@ -511,12 +511,12 @@ describe("replies written in Slack", () => {
     const setup = await setUp();
     const { t, jordan } = setup;
     const { reviewId, clipId } = await openRoom(setup);
-    const token = await jordan.as.mutation(api.reviewShares.set, {
+    const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: false,
       showTeamComments: false,
     });
-    const rootId = await t.mutation(api.sharedReview.comment, {
+    const rootId = await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -560,7 +560,7 @@ describe("replies written in Slack", () => {
     expect(posted.slice(before).filter((one) => one.method === "chat.postMessage")).toEqual([]);
 
     // The client sees the team's reply in their own thread, as with any reply.
-    const seen = await t.query(api.sharedReview.comments, {
+    const seen = await t.query(api.paid.sharedReview.comments, {
       token,
       clipId,
       guestId: "riley-browser-0001",

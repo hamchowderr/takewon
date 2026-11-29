@@ -1,4 +1,5 @@
 import { teamFolder } from "@takewon/automation-core";
+import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -14,7 +15,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { bucketOf, presign, safeName, storageConnection } from "./lib/bucket";
+import { bucketOf, presign, storageConnection } from "./lib/bucket";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import {
   apiArg,
@@ -1123,7 +1124,7 @@ export const startImport = internalMutation({
       }
     }
 
-    const key = `uploads/Dropbox/${crypto.randomUUID()}/${safeName(file.name)}`;
+    const key = await freeUploadKey(ctx, organizationId, "Uploads/Dropbox/", file.name);
     const importId =
       before?._id ??
       (await ctx.db.insert("dropboxImports", {

@@ -355,7 +355,7 @@ describe("files and folders", () => {
     ).toEqual({
       title: "Asking support",
       question: "Send this to support?",
-      lines: ["Slack stopped", "About: Connected apps"],
+      lines: ["Slack stopped", "About: Connected Apps"],
     });
     expect(resultWords("make_folder", { made: ["Podcasts/", "Podcasts/Raw/"] })).toEqual([
       "Made Podcasts, Podcasts/Raw",

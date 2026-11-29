@@ -66,6 +66,34 @@ async function checkToolkit(target: { baseUrl: string; apiKey: string }) {
   return { result, storage: { bucket, endpoint, publicUrl } };
 }
 
+/**
+ * The https address of a toolkit saved with http, when it answers there. A public toolkit
+ * behind a proxy sends every http request to https first, which adds a round trip to every
+ * call (and the lent toolkit is only recognised by its https address). An address that
+ * only answers on http, such as one on a home network, stays as it is.
+ */
+export async function preferHttps(target: { baseUrl: string; apiKey: string }): Promise<string> {
+  let secure: URL;
+  try {
+    secure = new URL(target.baseUrl);
+  } catch {
+    return target.baseUrl;
+  }
+  if (secure.protocol !== "http:") return target.baseUrl;
+  secure.protocol = "https:";
+  if (secure.port === "80") secure.port = "";
+  const baseUrl = secure.toString().replace(/\/+$/, "");
+  try {
+    const result = await testConnection(
+      { baseUrl, apiKey: target.apiKey },
+      { signal: AbortSignal.timeout(10_000) },
+    );
+    return result.ok ? baseUrl : target.baseUrl;
+  } catch {
+    return target.baseUrl;
+  }
+}
+
 /** What the browser may see: everything except the encrypted key. */
 function toPublic(connection: Doc<"toolkitConnections">) {
   return {
@@ -228,9 +256,9 @@ async function saveIfWorking(
   ctx: ActionCtx,
   args: { organizationId: string; baseUrl: string; apiKey: string; createdBy: string },
 ): Promise<TestResult> {
-  const baseUrl = normaliseBaseUrl(args.baseUrl);
+  const typed = normaliseBaseUrl(args.baseUrl);
   const apiKey = args.apiKey.trim();
-  if (!baseUrl) {
+  if (!typed) {
     return {
       ok: false as const,
       reason: "invalid_url" as const,
@@ -242,8 +270,9 @@ async function saveIfWorking(
   }
   // A copy strangers sign up to never calls inside its own network, except the toolkit
   // its owner lends (lib/outbound.ts).
-  const refused = outboundProblem(baseUrl, ourToolkit() ? [ourToolkit()!.baseUrl] : []);
+  const refused = outboundProblem(typed, ourToolkit() ? [ourToolkit()!.baseUrl] : []);
   if (refused) return { ok: false as const, reason: "invalid_url" as const, detail: refused };
+  const baseUrl = apiKey ? await preferHttps({ baseUrl: typed, apiKey }) : typed;
 
   // Fork only: a toolkit without the storage requests is refused with steps to switch.
   const { result, storage } = await checkToolkit({ baseUrl, apiKey });
@@ -273,12 +302,12 @@ export const recheck = action({
     const connection = await ctx.runQuery(internal.toolkitConnections.getForCheck, {
       connectionId: args.connectionId,
     });
-    const { result, storage } = await checkToolkit({
-      baseUrl: connection.baseUrl,
-      apiKey: await decryptSecret(connection.apiKeyCipher),
-    });
+    const apiKey = await decryptSecret(connection.apiKeyCipher);
+    const baseUrl = await preferHttps({ baseUrl: connection.baseUrl, apiKey });
+    const { result, storage } = await checkToolkit({ baseUrl, apiKey });
     await ctx.runMutation(internal.toolkitConnections.recordCheck, {
       connectionId: args.connectionId,
+      ...(result.ok && baseUrl !== connection.baseUrl ? { baseUrl } : {}),
       ok: result.ok,
       buildNumber: result.ok ? result.buildNumber : null,
       error: result.ok
@@ -410,14 +439,59 @@ export const recordCheck = internalMutation({
     buildNumber: v.union(v.null(), v.string()),
     error: v.union(v.null(), v.string()),
     storage: v.optional(storageInfo),
+    // The https address, when the saved http one answers there too (preferHttps).
+    baseUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await ctx.db.patch(args.connectionId, {
+      ...(args.baseUrl ? { baseUrl: args.baseUrl } : {}),
       status: args.ok ? "ok" : "failing",
       lastCheckedAt: Date.now(),
       lastError: args.error,
       ...(args.ok ? { buildNumber: args.buildNumber } : {}),
       ...(args.storage ? { storage: args.storage } : {}),
     });
+  },
+});
+
+/**
+ * Moves every saved http address that also answers on https over to https (preferHttps).
+ * Run once after deploying: `npx convex run toolkitConnections:secureAddresses`.
+ */
+export const secureAddresses = internalAction({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx): Promise<number> => {
+    const plain: Doc<"toolkitConnections">[] = await ctx.runQuery(
+      internal.toolkitConnections.plainAddresses,
+      {},
+    );
+    let moved = 0;
+    for (const connection of plain) {
+      const apiKey = await decryptSecret(connection.apiKeyCipher);
+      const baseUrl = await preferHttps({ baseUrl: connection.baseUrl, apiKey });
+      if (baseUrl === connection.baseUrl) continue;
+      await ctx.runMutation(internal.toolkitConnections.moveAddress, {
+        connectionId: connection._id,
+        baseUrl,
+      });
+      moved++;
+    }
+    return moved;
+  },
+});
+
+export const plainAddresses = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const all = await ctx.db.query("toolkitConnections").take(1000);
+    return all.filter((connection) => connection.baseUrl.startsWith("http://"));
+  },
+});
+
+export const moveAddress = internalMutation({
+  args: { connectionId: v.id("toolkitConnections"), baseUrl: v.string() },
+  handler: async (ctx, args) => {
+    await ctx.db.patch(args.connectionId, { baseUrl: args.baseUrl });
   },
 });
