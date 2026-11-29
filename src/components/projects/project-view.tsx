@@ -294,7 +294,8 @@ function Header({ project }: { project: Loaded }) {
           <span className="sr-only">Back to projects</span>
         </Link>
       </Button>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      {/* At least 16rem for the name and its facts, or the buttons move under them. */}
+      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1.5">
         <Input
           aria-label="Project name"
           value={name}

@@ -128,26 +128,29 @@ export function IntegrationsList() {
                     className={`${LIST_ROW_LINK} focus-visible:ring-ring/50 flex items-center gap-3 outline-none focus-visible:ring-3`}
                   >
                     <AppMark slug={app.slug} />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-sm font-medium">{app.title}</span>
-                      <span className="text-muted-foreground truncate text-sm">
-                        {app.description}
+                    {/* On a phone the state goes under the words instead of squeezing them. */}
+                    <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                      <span className="flex min-w-0 flex-col gap-0.5 sm:flex-1">
+                        <span className="text-sm font-medium">{app.title}</span>
+                        <span className="text-muted-foreground line-clamp-2 text-sm sm:truncate">
+                          {app.description}
+                        </span>
                       </span>
+                      {text && (
+                        <span
+                          data-state={state}
+                          className={cn(
+                            "shrink-0 text-xs",
+                            state === "connected"
+                              ? "text-foreground flex items-center gap-1.5"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {state === "connected" && <ConnectedDot />}
+                          {text}
+                        </span>
+                      )}
                     </span>
-                    {text && (
-                      <span
-                        data-state={state}
-                        className={cn(
-                          "shrink-0 text-xs",
-                          state === "connected"
-                            ? "text-foreground flex items-center gap-1.5"
-                            : "text-muted-foreground",
-                        )}
-                      >
-                        {state === "connected" && <ConnectedDot />}
-                        {text}
-                      </span>
-                    )}
                     <ChevronRight
                       className="text-muted-foreground size-4 shrink-0"
                       aria-hidden="true"

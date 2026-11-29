@@ -791,7 +791,8 @@ function Editor({ automation }: { automation: Loaded }) {
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
-            className="h-9 max-w-xs text-base font-semibold"
+            // On a phone the name takes the rest of the row beside the back arrow.
+            className="h-9 max-w-xs text-base font-semibold max-sm:max-w-none max-sm:min-w-0 max-sm:flex-1"
           />
           <StartPageTour tourId="automation-editor" />
           <TabsList data-tour-step-id="tour-editor-tabs">

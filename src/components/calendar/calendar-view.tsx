@@ -25,7 +25,8 @@ import {
 } from "./dates";
 import { StartCalendarTour } from "./calendar-tour";
 import { type Dragged, type Entry, entriesByDay } from "./entries";
-import { MonthGrid, WeekGrid } from "./grids";
+import { MonthGrid, PhoneMonthGrid, PhoneWeekList, WeekGrid } from "./grids";
+import { usePhone } from "@/hooks/use-narrow";
 import { movePostLocally, setDueLocally } from "./optimistic";
 import { type Panel, SidePanel } from "./side-panel";
 import { SegmentedButton, SegmentedGroup } from "@/components/ui/segmented";
@@ -64,6 +65,7 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
   const [panel, setPanel] = useState<Panel>({ mode: "waiting" });
   const [clientId, setClientId] = useState("");
   const [dragging, setDragging] = useState(false);
+  const phone = usePhone();
   const dragged = useRef<Dragged | null>(null);
 
   const { days, from, to } = useMemo(() => visibleDays(view, anchor), [view, anchor]);
@@ -200,8 +202,9 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
                 <ChevronRight />
               </Button>
             </div>
+            {/* On a phone the month's name takes its own line above the buttons. */}
             <h2
-              className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight"
+              className="order-first min-w-0 flex-1 basis-full truncate text-lg font-semibold tracking-tight sm:order-none sm:basis-0"
               aria-live="polite"
             >
               {viewTitle(view, anchor)}
@@ -238,7 +241,13 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
           </div>
           <div data-tour-step-id="tour-calendar-grid" className="overflow-x-auto pb-1">
             {byDay === null ? (
-              <Skeleton className="h-[36rem] min-w-[36rem] rounded-xl" />
+              <Skeleton className="h-[36rem] rounded-xl sm:min-w-[36rem]" />
+            ) : phone ? (
+              view === "month" ? (
+                <PhoneMonthGrid days={days} month={anchor.getMonth()} {...shared} />
+              ) : (
+                <PhoneWeekList days={days} {...shared} />
+              )
             ) : view === "month" ? (
               <MonthGrid
                 days={days}

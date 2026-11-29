@@ -674,12 +674,14 @@ export function FilesView() {
                   />
                 </TableHead>
                 {sortHead("name", "Name")}
-                <TableHead>Type</TableHead>
-                <TableHead>Length</TableHead>
-                <TableHead>Picture size</TableHead>
-                <TableHead>Platforms</TableHead>
-                {sortHead("size", "Size")}
-                {sortHead("changed", "Changed")}
+                {/* A phone keeps the name; a tablet adds size and date; the details come
+                  back where the table has room for them, so nothing scrolls sideways. */}
+                <TableHead className="hidden lg:table-cell">Type</TableHead>
+                <TableHead className="hidden lg:table-cell">Length</TableHead>
+                <TableHead className="hidden lg:table-cell">Picture size</TableHead>
+                <TableHead className="hidden lg:table-cell">Platforms</TableHead>
+                {sortHead("size", "Size", "hidden sm:table-cell")}
+                {sortHead("changed", "Changed", "hidden sm:table-cell")}
                 <TableHead>
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -702,7 +704,7 @@ export function FilesView() {
                       onCheckedChange={(on) => toggle(folder.key, on === true)}
                     />
                   </TableCell>
-                  <TableCell className="w-2/5 max-w-0 font-medium">
+                  <TableCell className="max-w-0 font-medium sm:w-2/5">
                     <button
                       type="button"
                       className="flex max-w-full items-center gap-2 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:underline"
@@ -715,12 +717,14 @@ export function FilesView() {
                       <span className="truncate">{folder.name}</span>
                     </button>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">Folder</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">
+                    Folder
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell">–</TableCell>
                   <TableCell className="text-right">
                     {menu(folder.key, folder.name, false)}
                   </TableCell>
@@ -743,7 +747,7 @@ export function FilesView() {
                         onCheckedChange={(on) => toggle(file.key, on === true)}
                       />
                     </TableCell>
-                    <TableCell className="w-2/5 max-w-0 font-medium">
+                    <TableCell className="max-w-0 font-medium sm:w-2/5">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -759,26 +763,26 @@ export function FilesView() {
                         {file.usedAs && <Badge variant="secondary">{USED_AS[file.usedAs]}</Badge>}
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap">
                       {columns?.type ?? KIND_NAMES[file.kind]}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap tabular-nums">
                       {columns?.length ?? "–"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap tabular-nums">
                       {columns?.picture ?? "–"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap">
                       {file.platform ? (
                         <PlatformTag platform={file.platform} />
                       ) : file.kind === "video" && file.details ? (
                         <PlatformFits video={file.details} apps={goals?.apps} />
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden sm:table-cell whitespace-nowrap tabular-nums">
                       {formatBytes(file.size)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden sm:table-cell whitespace-nowrap tabular-nums">
                       {changedAt.format(file.lastModified)}
                     </TableCell>
                     <TableCell className="text-right">{menu(file.key, file.name, true)}</TableCell>
