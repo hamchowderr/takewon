@@ -1,40 +1,120 @@
-name: Bug report
-description: Something in Takewon doesn't work as it should.
-labels: [bug]
+name: Bug Report
+description: Report something in Takewon that doesn't work as it should
+title: "[BUG] "
+labels: ["bug"]
 body:
-  - type: textarea
-    id: what
+  - type: markdown
     attributes:
-      label: What happened
-      description: What you did, what you expected, and what happened instead.
+      value: |
+        Thanks for taking the time to report a bug. Please give as much detail as you can: a clear report with steps to reproduce is the fastest way to get it fixed. Remove any keys, passwords, emails or client names before you paste logs or screenshots.
+
+  - type: textarea
+    id: bug
+    attributes:
+      label: Describe the Bug
+      description: A clear description of what went wrong.
+      placeholder: "When an upload finishes, the Clips automation starts but stops at the Caption video step with an error..."
     validations:
       required: true
+
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
+      label: Steps To Reproduce
+      description: Exactly what you did, step by step, so we can make it happen too.
       placeholder: |
-        1. Open …
-        2. Click …
+        1. Open Automations and switch on the "Clips for Shorts" ready-made
+        2. Upload a 3-minute MP4 recorded in Zoom
+        3. Open the run from the Runs list
+        4. See the error on the Caption video step
     validations:
       required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What you expected to happen instead.
+      placeholder: "The run should finish and the captioned clips should appear in the Library."
+    validations:
+      required: true
+
   - type: dropdown
     id: where
     attributes:
-      label: Where you run it
+      label: Where You Run Takewon
       options:
         - app.takewon.com (hosted)
-        - Self-hosted on a server
+        - Self-hosted on a rented server
+        - Self-hosted on my own always-on machine
         - Desktop app
     validations:
       required: true
-  - type: input
-    id: version
+
+  - type: dropdown
+    id: area
     attributes:
-      label: Version or commit
-      placeholder: e.g. 0.1.40 or a1b2c3d
+      label: Area
+      description: Which parts of Takewon are involved?
+      multiple: true
+      options:
+        - Uploads and Library
+        - Automations and runs
+        - Agent
+        - Editing steps (cuts, captions, reframing, clips)
+        - Review and approvals
+        - Export to editors
+        - Meeting recordings (Zoom, Google Meet, Microsoft Teams)
+        - Chat apps (Slack, Discord, Microsoft Teams, Telegram)
+        - MCP server
+        - Team, sign-in and settings
+        - Desktop app
+        - Self-hosting and setup
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment Information
+      description: Version or commit, browser and operating system. If you self-host, also the server (CPU, memory, operating system) and how you run it (Docker Compose, Coolify, other).
+      render: shell
+      placeholder: |
+        Takewon version or commit: 0.1.104 / a1b2c3d
+        Browser: Chrome 131
+        Operating system: macOS 15.1
+        Server (self-hosted): 8 vCPU, 16 GB, Ubuntu 24.04, Docker Compose 2.30
+    validations:
+      required: true
+
   - type: textarea
     id: logs
     attributes:
-      label: Logs or screenshots
-      description: Remove any keys, emails or client names first.
+      label: Logs, Screenshots or a Recording
+      description: Error messages, the run's step log, or a screen recording. Take out anything private first.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: file
+    attributes:
+      label: The File That Fails
+      description: If it happens with one video or audio file, describe it (length, format, where it was recorded) or share a link to a copy that shows the problem.
+      placeholder: "12-minute MP4, 1080p, 30 fps, recorded in Google Meet"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: verification
+    attributes:
+      label: Verification
+      description: Before submitting, please make sure you've done the following
+      options:
+        - label: I have searched the existing issues to make sure this is not a duplicate
+          required: true
+        - label: I have included enough information for the team to reproduce and understand the issue
+          required: true
+        - label: I have removed keys, passwords and other private information
+          required: true

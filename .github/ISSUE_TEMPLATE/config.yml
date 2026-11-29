@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Question or help
+  - name: Takewon Help
     url: https://takewon.com/support
-    about: Ask how to do something, or get help with your copy.
-  - name: Security vulnerability
+    about: Questions about using Takewon or setting up your copy
+  - name: Security Vulnerability
     url: https://github.com/hamchowderr/takewon/security/advisories/new
-    about: Report security problems privately, never in a public issue.
+    about: Report security problems privately, never in a public issue
