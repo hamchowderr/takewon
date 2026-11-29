@@ -222,12 +222,12 @@ describe("what the Discord channel hears", () => {
       ],
     ]);
 
-    const token = await jordan.as.mutation(api.reviewShares.set, {
+    const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: true,
       showTeamComments: false,
     });
-    const rootId = await t.mutation(api.sharedReview.comment, {
+    const rootId = await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -308,12 +308,12 @@ describe("what the Discord channel hears", () => {
     const { t, jordan } = setup;
     const { reviewId, clipId } = await openRoom(setup);
     await settled(t);
-    const token = await jordan.as.mutation(api.reviewShares.set, {
+    const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: true,
       showTeamComments: false,
     });
-    const rootId = await t.mutation(api.sharedReview.comment, {
+    const rootId = await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",

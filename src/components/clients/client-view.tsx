@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 
 import { ClientMark } from "./clients-view";
-import { PortalSettings } from "./portal-settings";
+import { PortalSettings } from "./portal-settings.paid";
 
 type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.clients.get>>>;
 

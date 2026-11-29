@@ -11,7 +11,7 @@ import { fileNameOf } from "@/components/jobs/media-preview";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { ApprovalWaitingNote } from "./approval-status";
+import { ApprovalWaitingNote } from "./approval-status.paid";
 
 type Run = NonNullable<FunctionReturnType<typeof api.runs.get>>;
 type Step = Run["steps"][number];

@@ -3,12 +3,27 @@
 import * as React from "react";
 import { cn } from "cn";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/**
+ * Rows as separate soft cards with space between them, like the Automations and Runs lists
+ * (ItemRow): each body row gets the surface tone, rounded ends and a darker tone on hover.
+ */
+const SPACED_ROWS = cn(
+  "border-separate border-spacing-y-2",
+  "[&_tbody>tr>td]:bg-surface [&_tbody>tr>td]:py-3 [&_tbody>tr>td]:transition-colors",
+  "[&_tbody>tr>td:first-child]:rounded-l-xl [&_tbody>tr>td:first-child]:pl-4",
+  "[&_tbody>tr>td:last-child]:rounded-r-xl [&_tbody>tr>td:last-child]:pr-4",
+  "[&_tbody>tr:hover>td]:bg-muted [&_tbody>tr[data-state=selected]>td]:bg-muted",
+  "[&_tbody>tr[data-drop=true]>td]:bg-accent [&_tbody>tr]:hover:bg-transparent",
+  "[&_thead>tr>th:first-child]:pl-4 [&_thead>tr>th:last-child]:pr-4",
+);
+
+function Table({ className, rows, ...props }: React.ComponentProps<"table"> & { rows?: "spaced" }) {
   return (
     <div data-slot="table-container" className="relative w-full overflow-x-auto">
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        data-rows={rows}
+        className={cn("w-full caption-bottom text-sm", rows === "spaced" && SPACED_ROWS, className)}
         {...props}
       />
     </div>

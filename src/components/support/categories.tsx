@@ -80,7 +80,7 @@ export function CategoryPicker({
             }}
             className={cn(
               "focus-visible:ring-ring/50 flex items-start gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-3",
-              picked ? "row-selected" : "bg-surface hover:bg-muted",
+              picked ? "row-selected" : "hover:bg-muted/70",
             )}
           >
             <Icon

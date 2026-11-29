@@ -60,7 +60,9 @@ export async function takeAgentTurn(
   organizationId: string,
   userId: string,
 ): Promise<Refusal | null> {
-  const person = await limiter.limit(ctx, "agentTurnPerson", { key: `${organizationId}:${userId}` });
+  const person = await limiter.limit(ctx, "agentTurnPerson", {
+    key: `${organizationId}:${userId}`,
+  });
   if (!person.ok) return { reason: "rate_limited", message: rateLimitedMessage(person.retryAfter) };
   const team = await limiter.limit(ctx, "agentTurnTeam", { key: organizationId });
   if (!team.ok) return { reason: "rate_limited", message: rateLimitedMessage(team.retryAfter) };
