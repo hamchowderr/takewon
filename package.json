@@ -35,6 +35,7 @@
     "@takewon/license": "workspace:*",
     "@takewon/review-core": "workspace:*",
     "@takewon/step-catalog": "workspace:*",
+    "@takewon/style-library": "workspace:*",
     "@takewon/timeline-export": "workspace:*",
     "@radix-ui/react-use-controllable-state": "^1.3.0",
     "@streamdown/cjk": "^1.0.4",

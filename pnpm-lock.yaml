@@ -77,6 +77,9 @@ importers:
       '@takewon/step-catalog':
         specifier: workspace:*
         version: link:packages/step-catalog
+      '@takewon/style-library':
+        specifier: workspace:*
+        version: link:packages/style-library
       '@takewon/timeline-export':
         specifier: workspace:*
         version: link:packages/timeline-export
@@ -461,6 +464,22 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.10.0)(@types/node@25.9.9)(@vitest/ui@4.1.12)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.3.8(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/style-library:
+    dependencies:
+      '@takewon/automation-core':
+        specifier: workspace:*
+        version: link:../automation-core
+    devDependencies:
+      '@takewon/step-catalog':
+        specifier: workspace:*
+        version: link:../step-catalog
       typescript:
         specifier: ^5
         version: 5.9.3

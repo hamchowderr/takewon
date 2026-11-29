@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
     "@takewon/automation-core",
     "@takewon/timeline-export",
     "@takewon/review-core",
+    "@takewon/style-library",
   ],
   partialPrefetching: true,
   async headers() {

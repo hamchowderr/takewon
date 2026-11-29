@@ -1,0 +1,75 @@
+import { expect, test } from "./test";
+
+// The Effects page in a real browser: every effect, style and kit the team can use, found
+// from the main menu, searched, and opened on its own page.
+
+const stamp = Date.now().toString(36);
+const SHOTS = process.env.EFFECTS_SHOTS;
+
+test("the Effects page lists Takewon's effects by kind, searches them and opens one", async ({
+  page,
+}) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Ines Duarte");
+  await page.locator("#email").fill(`effects.${stamp}@example.test`);
+  await page.locator("#password").fill("effects-e2e-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Duarte Media");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // Effects sits in the main menu, after Library.
+  await page.goto("/");
+  await page.getByRole("link", { name: "Effects", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Effects" })).toBeVisible();
+  const list = page.getByRole("list", { name: "Motion" });
+  await expect(list.getByRole("link", { name: /Name Lower Third/ })).toBeVisible();
+  await expect(list.getByRole("link", { name: /Big Words/ })).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effects Page.png` });
+
+  // Each kind has its own tab, kept in the address.
+  await page.getByRole("tab", { name: /Motion Styles/ }).click();
+  await expect(page).toHaveURL(/\?tab=styles$/);
+  await expect(page.getByRole("link", { name: /Bold Hook/ })).toBeVisible();
+  await page.getByRole("tab", { name: /Edit Styles/ }).click();
+  await expect(page.getByText(/No edit styles yet/)).toBeVisible();
+
+  // Search finds by what an effect is for.
+  await page.getByRole("tab", { name: /^Motion\s*\d+$/ }).click();
+  await page.getByRole("textbox", { name: "Search effects" }).fill("numbers");
+  const first = page.getByRole("list", { name: "Motion" }).getByRole("listitem").first();
+  await expect(first).toHaveAttribute("data-entry", "builtin:piece/stat");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effects Search.png` });
+
+  // An effect's page says what it does, when to use it and how it shows.
+  await first.getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Stat Card" })).toBeVisible();
+  await expect(page.getByText("When to use it")).toBeVisible();
+  await expect(page.getByText(/It sits at the side for about 3 seconds/)).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effect Page.png` });
+  await page.getByRole("link", { name: "Effects", exact: true }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Effects" })).toBeVisible();
+});
+
+test("the Effects page fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Tomas Lee");
+  await page.locator("#email").fill(`effects.phone.${stamp}@example.test`);
+  await page.locator("#password").fill("effects-e2e-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Lee Clips");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/effects");
+  await expect(page.getByRole("heading", { level: 1, name: "Effects" })).toBeVisible();
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(wide).toBeLessThanOrEqual(390);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effects Page Phone.png` });
+});
