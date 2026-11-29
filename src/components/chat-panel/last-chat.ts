@@ -31,15 +31,20 @@ function write(id: string | null) {
  * as such. The chat is reopened only if it is in this person's list for the team they have
  * open, so switching teams never opens another team's chat.
  */
-export function useReopenLastChat(controller: UseAgentControllerChat, threads: ThreadItem[]) {
-  const tried = useRef(false);
+export function useReopenLastChat(
+  controller: UseAgentControllerChat,
+  threads: ThreadItem[],
+  /** False for a chat that always starts afresh (the Agent page's Try It). */
+  on = true,
+) {
+  const tried = useRef(!on);
   const { activeThreadId, openThread, transcript } = controller;
   const untouched = transcript.messages.length === 0 && !activeThreadId;
 
   // Remember each chat as it opens or starts (a new chat gets its id from its first turn).
   useEffect(() => {
-    if (activeThreadId) write(activeThreadId);
-  }, [activeThreadId]);
+    if (on && activeThreadId) write(activeThreadId);
+  }, [on, activeThreadId]);
 
   useEffect(() => {
     if (tried.current) return;

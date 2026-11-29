@@ -12,7 +12,7 @@ import { turnRequestContextSchema } from '../../src/mastra/lib/turn-keys';
 import { TURN_USER_KEY } from '../../src/mastra/lib/turn-user';
 import { createControllerRoutes } from '../../src/mastra/routes/controller';
 import type { ChatServerDeps } from '../../src/mastra/routes/types';
-import { useDashClientForTests } from '../../src/mastra/takewon/convex';
+import { type DashClient, useDashClientForTests } from '../../src/mastra/takewon/convex';
 import { forgetSessions, personOf, rememberSession, sessionOf } from '../../src/mastra/takewon/session-store';
 import { teamAgentTools } from '../../src/mastra/takewon/team-agent-tools';
 import { forgetTeamBriefs, teamBriefFor } from '../../src/mastra/takewon/team-brief';
@@ -90,7 +90,7 @@ describe('the team brief a try turn reads', () => {
       },
       mutation: async () => null,
       action: async () => null,
-    }));
+    }) as unknown as DashClient);
     rememberSession('u1~team', { convexToken: 't', organizationId: 'team', automationId: null });
     const draft = await teamBriefFor('u1~team#try', 'draft');
     expect(draft?.text).toBe('Draft rules');
@@ -131,7 +131,7 @@ describe('save_team_skill', () => {
         return { name: 'hook-ideas', made: true, level: 'passed', findings: [] };
       },
       action: async () => null,
-    }));
+    }) as unknown as DashClient);
     rememberSession('u1~team', { convexToken: 't', organizationId: 'team', automationId: null });
     const skill = { name: 'hook-ideas', description: 'For hooks.', instructions: 'Write three.' };
     // biome-ignore lint/suspicious/noExplicitAny: the tool's execute context is loose here
@@ -158,7 +158,7 @@ function fakeSession(id: string) {
     model: { switch: vi.fn(async () => {}), get: () => 'm', getDefault: () => 'm' },
     mode: { get: vi.fn(() => 'chat'), switch: vi.fn(async () => {}) },
     subscribe: vi.fn((_fn: (e: AnyEvent) => void) => () => {}),
-    sendMessage: vi.fn(async () => {}),
+    sendMessage: vi.fn(async (_message: unknown) => {}),
     respondToToolApproval: vi.fn(() => ({ accepted: true })),
     abort: vi.fn(),
     displayState: { get: () => ({ isRunning: false }) },

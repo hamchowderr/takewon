@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,11 +12,8 @@ import { TabsContent } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
-import { AgentAbilities } from "./agent-abilities";
 import { AgentCard } from "./agent-card";
-import { AgentTeamCard } from "./agent-team-card";
 import { modelName, useAgentProfile } from "./agent-profile";
-import { AgentStudioCard } from "./agent-studio-card";
 import { AnthropicKeyCard } from "./anthropic-key-card";
 import { BrandCard } from "./brand-card";
 import { CaptionsCard } from "./captions-card";
@@ -81,16 +78,15 @@ export function EditorsSettings() {
 }
 
 /**
- * Settings → Agent: what the team sets (model, house rules, default platforms, its own
- * Anthropic key), what the agent can and can't do on this copy, and, for whoever runs the
- * copy, Mastra Studio for everything deeper.
+ * Settings → Agent: the model the agent runs on, the platforms it makes clips for when
+ * nobody names any, and the team's own Anthropic key. Everything else about the agent
+ * (its instructions, skills, what it reads and can do, its versions and Studio) is on the
+ * Agent page.
  */
 export function AgentSettings() {
   const settings = useTeamSettings();
-  const team = useActiveTeam();
-  const studio = useQuery(api.agentStudio.access, { organizationId: team.id });
   const profile = useAgentProfile();
-  if (!settings || !studio) return <SettingsLoading />;
+  if (!settings) return <SettingsLoading />;
   const defaultModel =
     profile.status === "ready"
       ? modelName(profile.profile.defaultModel, settings.agentModels)
@@ -100,10 +96,7 @@ export function AgentSettings() {
       label="Agent"
       tabs={[
         { id: "setup", label: "Setup" },
-        { id: "instructions", label: "Instructions And Skills" },
-        { id: "abilities", label: "What It Can Do" },
         { id: "key", label: "Your Anthropic Key" },
-        ...(studio.canOpen ? [{ id: "studio", label: "Studio" }] : []),
       ]}
     >
       <TabsContent value="setup">
@@ -115,20 +108,9 @@ export function AgentSettings() {
           defaultModel={defaultModel}
         />
       </TabsContent>
-      <TabsContent value="instructions">
-        <AgentTeamCard />
-      </TabsContent>
-      <TabsContent value="abilities">
-        <AgentAbilities state={profile} edition={studio.edition} canManageServer={studio.canOpen} />
-      </TabsContent>
       <TabsContent value="key">
         <AnthropicKeyCard anthropicKey={settings.anthropicKey} canEdit={settings.canEdit} />
       </TabsContent>
-      {studio.canOpen && (
-        <TabsContent value="studio">
-          <AgentStudioCard state={profile} address={studio.address} />
-        </TabsContent>
-      )}
     </SettingsTabs>
   );
 }
