@@ -24,6 +24,17 @@ describe("the Slack app manifest", () => {
     expect(manifest.settings.event_subscriptions.bot_events).toContain("app_mention");
   });
 
+  test("lets the upload page open in Slack's side panel, and the app save files sent to it", () => {
+    const manifest = slackManifest("https://app.example.test");
+    expect(manifest.features.rich_previews).toEqual({
+      is_active: true,
+      entity_types: ["slack#/entities/file"],
+      domain_allowlist: ["app.example.test"],
+    });
+    expect(manifest.settings.event_subscriptions.bot_events).toContain("entity_details_requested");
+    expect(manifest.oauth_config.scopes.bot).toContain("files:read");
+  });
+
   test("names the app and its bot Takewon", () => {
     const manifest = slackManifest("https://d.test");
     expect(manifest.display_information.name).toBe("Takewon");

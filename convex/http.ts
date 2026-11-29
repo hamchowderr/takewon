@@ -236,6 +236,38 @@ http.route({
   }),
 });
 
+// Someone opened the upload page's card in Slack: Slack asks what its side panel shows.
+// Passed on from /api/slack/events; checked with the workspace's own signing secret.
+http.route({
+  path: "/slack/entity-details",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const status = await ctx.runAction(internal.chatUploads.takeEntityDetails, {
+      body: await request.text(),
+      timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
+      signature: request.headers.get("x-slack-signature") ?? "",
+      now: Date.now(),
+    });
+    return new Response(null, { status });
+  }),
+});
+
+// A video or recording sent to the Slack app: copied into the team's bucket. Passed on
+// from /api/slack/events; checked with the workspace's own signing secret.
+http.route({
+  path: "/slack/files",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const status = await ctx.runAction(internal.slackFiles.takeEvent, {
+      body: await request.text(),
+      timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
+      signature: request.headers.get("x-slack-signature") ?? "",
+      now: Date.now(),
+    });
+    return new Response(null, { status });
+  }),
+});
+
 // Approve or Send back pressed on an alert in Slack, passed on from /api/slack/events.
 // Checked with the workspace's own signing secret.
 http.route({

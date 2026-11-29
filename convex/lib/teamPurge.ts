@@ -126,6 +126,8 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "slackThreads", index: "by_organization" },
   { table: "slackPeople", index: "by_organization" },
   { table: "slackLinkStarts", index: "by_organization" },
+  { table: "chatUploadLinks", index: "by_organization" },
+  { table: "slackFileCopies", index: "by_organization" },
   { table: "discordServers", index: "by_organization" },
   { table: "discordReviewThreads", index: "by_organization" },
   { table: "discordPeople", index: "by_member" },

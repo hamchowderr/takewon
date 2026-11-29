@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { SECURITY_HEADERS } from "./src/lib/security-headers";
+import { SECURITY_HEADERS, UPLOAD_PAGE_HEADERS } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   // The Docker image (Dockerfile) builds a self-contained server that needs no pnpm
@@ -14,7 +14,11 @@ const nextConfig: NextConfig = {
   ],
   partialPrefetching: true,
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      // Every page but the chat apps' upload page, which they show inside themselves.
+      { source: "/:path((?!upload/).*)", headers: SECURITY_HEADERS },
+      { source: "/upload/:token", headers: UPLOAD_PAGE_HEADERS },
+    ];
   },
   turbopack: {
     rules: {

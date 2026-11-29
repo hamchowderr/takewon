@@ -68,7 +68,17 @@ export const KIND_LABELS: Record<LibraryKind, string> = {
   other: "File",
 };
 
-export type LibraryFrom = "computer" | "zoom" | "google_meet" | "microsoft" | "dropbox" | "link";
+export type LibraryFrom =
+  | "computer"
+  | "zoom"
+  | "google_meet"
+  | "microsoft"
+  | "dropbox"
+  | "link"
+  | "slack"
+  | "discord"
+  | "telegram"
+  | "teams_chat";
 
 /** Each place an upload can come from, as the From filter and the files name it. */
 export const FROM_LABELS: Record<LibraryFrom, string> = {
@@ -78,6 +88,10 @@ export const FROM_LABELS: Record<LibraryFrom, string> = {
   microsoft: "Microsoft Teams",
   dropbox: "Dropbox",
   link: "Pasted link",
+  slack: "Slack",
+  discord: "Discord",
+  telegram: "Telegram",
+  teams_chat: "Teams chat",
 };
 
 /** Where a file came from, in a few words. */

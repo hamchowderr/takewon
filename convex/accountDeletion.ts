@@ -73,6 +73,7 @@ const PERSONAL: { table: TableNames; index: string }[] = [
   { table: "notificationPreferences", index: "by_organization_and_user" },
   { table: "discordPeople", index: "by_member" },
   { table: "slackPeople", index: "by_member" },
+  { table: "chatUploadLinks", index: "by_member" },
   { table: "teamsPeople", index: "by_member" },
   { table: "telegramPeople", index: "by_member" },
   { table: "zoomConnections", index: "by_member" },

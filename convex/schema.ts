@@ -1330,6 +1330,42 @@ export default defineSchema({
     .index("by_code", ["code"])
     .index("by_organization", ["organizationId"]),
 
+  // A one-time upload page the agent sent someone in a chat app (convex/chatUploads.ts):
+  // files picked there go straight to the team's bucket, as that person, for an hour.
+  // The token in the page's address is kept only as its SHA-256.
+  // A video or sound file someone sent the team's Slack app, being copied into the bucket
+  // (slackFiles.ts). One row per Slack file, so Slack's retries never copy it twice.
+  slackFileCopies: defineTable({
+    slackTeamId: v.string(),
+    fileId: v.string(),
+    organizationId: v.string(),
+    uploadId: v.optional(v.id("uploads")),
+    at: v.number(),
+  })
+    .index("by_file", ["slackTeamId", "fileId"])
+    .index("by_organization", ["organizationId"]),
+
+  chatUploadLinks: defineTable({
+    tokenHash: v.string(),
+    organizationId: v.string(),
+    userId: v.string(),
+    app: v.union(
+      v.literal("slack"),
+      v.literal("discord"),
+      v.literal("telegram"),
+      v.literal("teams_chat"),
+    ),
+    // The agent server's name for the chat it came from, so "got it" goes back there.
+    chatRef: v.optional(v.string()),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    uploadIds: v.array(v.id("uploads")),
+  })
+    .index("by_token_hash", ["tokenHash"])
+    .index("by_organization", ["organizationId"])
+    .index("by_member", ["organizationId", "userId"])
+    .index("by_expires", ["expiresAt"]),
+
   // Discord servers a team added the dashboard's one Discord bot to. The bot itself is
   // the deployment's (DISCORD_* env on the agent server and here), never a team's.
   discordServers: defineTable({
@@ -2209,6 +2245,11 @@ export default defineSchema({
         v.literal("microsoft"),
         v.literal("dropbox"),
         v.literal("link"),
+        // Sent from a chat app, through the upload page the agent sent there.
+        v.literal("slack"),
+        v.literal("discord"),
+        v.literal("telegram"),
+        v.literal("teams_chat"),
       ),
     ),
     // The page a video brought in from a link came from.
@@ -2647,6 +2688,11 @@ export default defineSchema({
         v.literal("microsoft"),
         v.literal("dropbox"),
         v.literal("link"),
+        // Sent from a chat app, through the upload page the agent sent there.
+        v.literal("slack"),
+        v.literal("discord"),
+        v.literal("telegram"),
+        v.literal("teams_chat"),
       ),
     ),
     // For a file an automation made: the run, and the automation's name at the time.

@@ -27,6 +27,13 @@ export function slackManifest(origin: string) {
         messages_tab_read_only_enabled: false,
       },
       bot_user: { display_name: name, always_online: true },
+      // The upload page the agent sends opens in Slack's side panel (a Work Object embed)
+      // rather than the browser. A team's own app may use embeds in its own workspace.
+      rich_previews: {
+        is_active: true,
+        entity_types: ["slack#/entities/file"],
+        domain_allowlist: [new URL(origin).host],
+      },
     },
     oauth_config: {
       scopes: {
@@ -49,13 +56,22 @@ export function slackManifest(origin: string) {
           // Telling who wrote: their email address is how the dashboard knows them.
           "users:read",
           "users:read.email",
+          // Saving a video someone sends the app, straight to the team's storage.
+          "files:read",
         ],
       },
     },
     settings: {
       event_subscriptions: {
         request_url: url,
-        bot_events: ["app_mention", "message.channels", "message.groups", "message.im"],
+        bot_events: [
+          "app_mention",
+          "message.channels",
+          "message.groups",
+          "message.im",
+          // Someone opened the upload page's card: Slack asks what to show in the panel.
+          "entity_details_requested",
+        ],
       },
       interactivity: { is_enabled: true, request_url: url },
       org_deploy_enabled: false,
