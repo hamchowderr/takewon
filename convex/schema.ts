@@ -2631,6 +2631,8 @@ export default defineSchema({
     storedOn: v.optional(storedOnValidator),
     // The upload it is, for an uploaded file.
     uploadId: v.optional(v.id("uploads")),
+    // The page a video brought in from a link came from, to name its site ("From YouTube").
+    sourceUrl: v.optional(v.string()),
     // The service an upload came from (the upload's source), for the Library's From filter.
     // Missing for one sent from a computer, and on files added before 2026-11-24.
     importedFrom: v.optional(

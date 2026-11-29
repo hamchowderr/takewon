@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { NOTHING_USABLE, readCookies, siteForLink, siteOfHost, typedSite } from "./lib/cookiesTxt";
+import {
+  NOTHING_USABLE,
+  readCookies,
+  siteForLink,
+  siteName,
+  siteOfHost,
+  typedSite,
+} from "./lib/cookiesTxt";
 
 const NOW = Date.UTC(2026, 10, 29);
 const LATER = Math.floor(NOW / 1000) + 86_400 * 365;
@@ -137,5 +144,11 @@ describe("which site's cookies a link needs", () => {
     expect(siteForLink("not a link")).toBeNull();
     expect(typedSite("YouTube.com")).toBe("youtube.com");
     expect(typedSite("my site")).toBeNull();
+  });
+
+  test("names a site as people say it", () => {
+    expect(siteName("youtube.com")).toBe("YouTube");
+    expect(siteName("tiktok.com")).toBe("TikTok");
+    expect(siteName("example.org")).toBe("example.org");
   });
 });

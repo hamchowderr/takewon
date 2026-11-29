@@ -73,6 +73,32 @@ export function siteOfHost(host: string): string {
   return SAME_SITE[site] ?? site;
 }
 
+// How people name the sites videos are most often brought in from.
+const SITE_NAMES: Record<string, string> = {
+  "youtube.com": "YouTube",
+  "tiktok.com": "TikTok",
+  "instagram.com": "Instagram",
+  "facebook.com": "Facebook",
+  "x.com": "X",
+  "linkedin.com": "LinkedIn",
+  "vimeo.com": "Vimeo",
+  "reddit.com": "Reddit",
+  "dailymotion.com": "Dailymotion",
+  "twitch.tv": "Twitch",
+  "loom.com": "Loom",
+  "threads.net": "Threads",
+  "threads.com": "Threads",
+  "pinterest.com": "Pinterest",
+  "snapchat.com": "Snapchat",
+  "rumble.com": "Rumble",
+  "kick.com": "Kick",
+};
+
+/** A site as people say it: "youtube.com" is "YouTube"; one not listed keeps its name. */
+export function siteName(site: string): string {
+  return SITE_NAMES[site] ?? site;
+}
+
 /** The site whose cookies a link needs, or null when it is not a link. */
 export function siteForLink(url: string): string | null {
   try {

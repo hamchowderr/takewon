@@ -80,6 +80,7 @@ type Item = {
   made: number;
   searchable: "no" | "working" | "ready" | "failed";
   from: LibraryFrom | null;
+  fromSite?: string | null;
   inReview: boolean;
   storedElsewhere?: "hosted" | "earlier" | null;
 };

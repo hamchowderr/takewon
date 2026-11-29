@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { encryptSecret } from "./lib/crypto";
-import { failureWords, keyFromLink, readLink } from "./links";
+import { COULD_NOT_BRING_IN, failureWords, keyFromLink, readLink, shownFailure } from "./links";
 import { cookieSites } from "./videoCookies";
 import { addPerson, addTeam, backend } from "./test.setup";
 
@@ -133,7 +133,7 @@ describe("a video from a pasted link", () => {
     // On its way: it shows in Uploads at once.
     const waiting = await maya.as.query(api.storage.listUploads, { organizationId: team });
     expect(waiting.map((one) => [one.fileName, one.status])).toEqual([
-      ["Video from tiktok.com", "uploading"],
+      ["Video from TikTok", "uploading"],
     ]);
     await settled(t);
 
@@ -175,7 +175,7 @@ describe("a video from a pasted link", () => {
     });
     await settled(t);
     const [failed] = await ines.as.query(api.links.recent, { organizationId: team });
-    expect(failed).toMatchObject({ status: "failed", site: "youtube.com" });
+    expect(failed).toMatchObject({ status: "failed", site: "YouTube" });
     expect(failed.error).toMatch(/Add your browser's cookies in Site Sign-Ins/);
     // The upload that was on its way is gone.
     expect(await ines.as.query(api.storage.listUploads, { organizationId: team })).toEqual([]);
@@ -188,7 +188,10 @@ describe("a video from a pasted link", () => {
     await settled(t);
     // Only YouTube's cookies go with a YouTube link.
     expect(downloads(sent)[1].body.cookie).toBe(YOUTUBE_FILE);
-    const [again] = await ines.as.query(api.links.recent, { organizationId: team });
+    // The same link tried again shows once: its latest try.
+    const shown = await ines.as.query(api.links.recent, { organizationId: team });
+    expect(shown).toHaveLength(1);
+    const [again] = shown;
     expect(again.error).toMatch(/even with your cookies/);
 
     await ines.as.mutation(api.links.dismiss, { organizationId: team, importId: again._id });
@@ -411,6 +414,19 @@ describe("reading links and cookies", () => {
     expect(
       failureWords("Unable to download webpage: HTTP Error 429: Too Many Requests", false),
     ).toMatch(/turning away downloads/);
+    // The downloader's own words never reach the page.
+    const raw =
+      "ERROR: [youtube] jNQXAC9IVRw: No video formats found!; please report this issue on https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using yt-dlp -U";
+    expect(failureWords(raw, true)).toBe(COULD_NOT_BRING_IN);
+    expect(failureWords("ERROR: [tiktok] 1: Video unavailable", false)).toMatch(/no longer there/);
+    // Nor do those saved before this, nor a job that went quiet.
+    expect(shownFailure(`The video could not be downloaded from this link. ${raw}`)).toBe(
+      COULD_NOT_BRING_IN,
+    );
+    expect(shownFailure("The toolkit never reported a result for this job.")).toBe(
+      COULD_NOT_BRING_IN,
+    );
+    expect(shownFailure(null)).toBeNull();
   });
 
   test("cookie files", () => {

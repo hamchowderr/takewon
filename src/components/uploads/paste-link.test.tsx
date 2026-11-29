@@ -20,7 +20,7 @@ const LINK = "https://www.tiktok.com/@salthouse/video/123";
 const link = (overrides: Record<string, unknown> = {}) => ({
   _id: "link_1",
   url: LINK,
-  site: "tiktok.com",
+  site: "TikTok",
   status: "importing",
   error: null,
   forLook: null,
@@ -96,7 +96,8 @@ describe("a video from a link, on the Library", () => {
       link(),
       link({
         _id: "link_2",
-        site: "youtube.com",
+        url: "https://www.youtube.com/watch?v=abc",
+        site: "YouTube",
         status: "failed",
         error:
           "The site asks for a sign-in before it shares this video. Add your browser's cookies in Site Sign-Ins, then try again.",
@@ -105,13 +106,36 @@ describe("a video from a link, on the Library", () => {
     const dismiss = mutationOf(api.links.dismiss);
     const user = userEvent.setup();
     uploadsPage();
-    expect(screen.getByText("Bringing in the video from tiktok.com.")).toBeInTheDocument();
+    expect(screen.getByText("Bringing in the video from TikTok.")).toBeInTheDocument();
     expect(screen.getByText(/asks for a sign-in before it shares this video/)).toBeInTheDocument();
     // The place it names is one click away, right in the message.
     const failed = document.querySelector('[data-link="failed"]') as HTMLElement;
     expect(within(failed).getByRole("button", { name: "Site Sign-Ins" })).toBeInTheDocument();
+    // Not shown as an error in red: a quiet row that says what happened.
+    expect(within(failed).getByText("Could not bring in the video from YouTube")).toBeTruthy();
+    expect(failed.querySelector(".text-destructive")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Put away" }));
     expect(dismiss).toHaveBeenCalledWith({ organizationId: TEAM.id, importId: "link_2" });
+  });
+
+  test("a link that failed can be tried again, after new cookies say", async () => {
+    answerQuery(api.links.recent, [
+      link({
+        _id: "link_3",
+        url: "https://www.youtube.com/watch?v=abc",
+        site: "YouTube",
+        status: "failed",
+        error: "The site would not hand over this video just now. Try again in a while.",
+      }),
+    ]);
+    const bringIn = mutationOf(api.links.bringIn);
+    const user = userEvent.setup();
+    uploadsPage();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(bringIn).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      url: "https://www.youtube.com/watch?v=abc",
+    });
   });
 });
 
@@ -140,7 +164,7 @@ describe("a video from a link, to copy its look", () => {
     lookStep();
     expect(
       screen.getByText(
-        "Bringing in the video from tiktok.com. Its look is studied as soon as it is in.",
+        "Bringing in the video from TikTok. Its look is studied as soon as it is in.",
       ),
     ).toBeInTheDocument();
   });

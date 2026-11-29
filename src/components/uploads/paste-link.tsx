@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useMutation, useQuery } from "convex/react";
-import { Link2 } from "lucide-react";
+import { CircleAlert, Link2 } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,6 +13,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
+
+import { siteForLink } from "@convex/lib/cookiesTxt";
 
 import { SITE_SIGN_INS, SiteSignInsButton } from "./site-sign-ins";
 
@@ -105,8 +107,21 @@ export function PasteLink({
 export function LinkRow({ link }: { link: LinkShown }) {
   const team = useActiveTeam();
   const dismiss = useMutation(api.links.dismiss);
+  const bringIn = useMutation(api.links.bringIn);
+  const [busy, setBusy] = useState(false);
   const putAway = () =>
     dismiss({ organizationId: team.id, importId: link._id as Id<"linkImports"> });
+  // Brings the same link in again; the new try takes this row's place.
+  async function tryAgain() {
+    setBusy(true);
+    try {
+      await bringIn({ organizationId: team.id, url: link.url });
+    } catch (caught) {
+      toast.error(errorMessage(caught, "The link could not be brought in. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (link.status === "importing" || (link.forLook === "waiting" && !link.error)) {
     return (
@@ -122,16 +137,27 @@ export function LinkRow({ link }: { link: LinkShown }) {
     );
   }
   return (
-    <div className="flex flex-col items-start gap-1.5" data-link="failed">
-      <p className="text-sm text-pretty">
-        <span className="font-medium">{link.site}</span>{" "}
-        <span className="text-destructive">
-          <WithSettingsLink text={link.error ?? ""} site={link.site} />
-        </span>
-      </p>
-      <Button variant="outline" size="sm" onClick={putAway}>
-        {link.forLook ? "Try another link" : "Put away"}
-      </Button>
+    <div
+      className="bg-muted/50 flex flex-wrap items-start gap-x-3 gap-y-1 rounded-lg px-3 py-2.5"
+      data-link="failed"
+    >
+      <CircleAlert className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <div className="flex min-w-48 flex-1 flex-col gap-0.5 text-sm">
+        <p className="font-medium">Could not bring in the video from {link.site}</p>
+        <p className="text-muted-foreground text-pretty">
+          <WithSettingsLink text={link.error ?? ""} site={siteForLink(link.url) ?? undefined} />
+        </p>
+      </div>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {!link.forLook && (
+          <Button variant="ghost" size="sm" onClick={() => void tryAgain()} disabled={busy}>
+            {busy ? "Starting" : "Try again"}
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" onClick={putAway}>
+          {link.forLook ? "Try another link" : "Put away"}
+        </Button>
+      </div>
     </div>
   );
 }
