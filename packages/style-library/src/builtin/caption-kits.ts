@@ -144,6 +144,32 @@ const KITS: {
     tags: ["subtitles", "quiet", "translation"],
     styles: { vertical: "Clean", square: "Clean", wide: "Subtitle box" },
   },
+  {
+    slug: "caption-creator",
+    name: "Creator Punch",
+    summary:
+      "Heavy lime-on-black capitals that pop in on tall and square clips, newsroom lines on wide.",
+    whenToUse: "Creator-style hooks, tips and reactions.",
+    tags: ["creator", "pop", "short-form"],
+    styles: { vertical: "Lime Punch", square: "Lime Punch", wide: "Newsroom" },
+  },
+  {
+    slug: "caption-premium",
+    name: "Premium Quiet",
+    summary: "Soft lowercase lines everywhere, small serif capitals on wide videos.",
+    whenToUse: "Brand films, interviews and calm, premium talking-head videos.",
+    tags: ["premium", "quiet", "calm"],
+    styles: { vertical: "Quiet", square: "Quiet", wide: "Arthouse" },
+  },
+  {
+    slug: "caption-music",
+    name: "Music",
+    summary:
+      "One word on the beat on tall clips, lyric lines that fill as they are sung elsewhere.",
+    whenToUse: "Music videos, lyric clips and edits cut to a beat.",
+    tags: ["music", "lyrics", "karaoke"],
+    styles: { vertical: "Downbeat", square: "Lyric Wipe", wide: "Lyric Wipe" },
+  },
 ];
 
 /** Takewon's own caption kits. */

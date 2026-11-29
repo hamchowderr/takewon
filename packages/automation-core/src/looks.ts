@@ -65,7 +65,6 @@ export interface CaptionSpot {
 export const CAPTION_FONTS = [
   "Libre Baskerville",
   "Playfair Display",
-  "Inter",
   "Roboto",
   "Oswald",
   "Nunito",

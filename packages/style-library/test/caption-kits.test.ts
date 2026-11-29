@@ -11,6 +11,8 @@ import { describe, expect, test } from "vitest";
 import {
   BUILTIN_CAPTION_KITS,
   BUILTIN_CAPTION_STYLES,
+  BUILTIN_MORE_CAPTION_STYLES,
+  MORE_CAPTION_STYLES,
   type CaptionKitItem,
   type StyleEntry,
   builtinEntry,
@@ -98,5 +100,50 @@ describe("caption styles and kits", () => {
   test("anything but a caption kit leaves the setup alone", () => {
     const other = { ...BUILTIN_CAPTION_KITS[0]!, kitKind: "titles" as const };
     expect(withCaptionKit(NO_CAPTION_SETUP, other, entryOf)).toBe(NO_CAPTION_SETUP);
+  });
+});
+
+describe("more caption styles", () => {
+  test("each is a sound look under its own name, findable in the library", () => {
+    expect(MORE_CAPTION_STYLES).toHaveLength(39);
+    const builtIn = new Set(BUILT_IN_STYLES.map((style) => style.name.toLowerCase()));
+    const names = new Set<string>();
+    for (const style of MORE_CAPTION_STYLES) {
+      expect(captionLookProblem(style.look), style.name).toBeNull();
+      expect(builtIn.has(style.name.toLowerCase()), style.name).toBe(false);
+      expect(names.has(style.name.toLowerCase()), style.name).toBe(false);
+      names.add(style.name.toLowerCase());
+      const entry = builtinEntry(captionStyleId(style.name));
+      expect(entry?.kind, style.name).toBe("caption_look");
+      expect(entry!.group).toBe("More caption styles");
+    }
+    expect(BUILTIN_MORE_CAPTION_STYLES.map((entry) => entry.id)).toHaveLength(names.size);
+  });
+
+  test("one word at a time keeps the style's own colour", () => {
+    for (const style of MORE_CAPTION_STYLES.filter((one) => one.look.style === "word_by_word")) {
+      expect(style.look.word_color, style.name).toBe(style.look.line_color);
+    }
+  });
+
+  test("they can be found by what they look like", () => {
+    const found = searchEntries(BUILTIN_MORE_CAPTION_STYLES, { query: "serif" });
+    expect(found.map((entry) => entry.name)).toEqual(
+      expect.arrayContaining(["Arthouse", "Bold Serif", "Serif Card"]),
+    );
+  });
+
+  test("a kit of them adds its styles to the team, so a run can use them", () => {
+    const kit = BUILTIN_CAPTION_KITS.find((one) => one.name === "Creator Punch")!;
+    const setup = withCaptionKit(NO_CAPTION_SETUP, kit, entryOf);
+    expect(setup.byShape).toEqual({
+      vertical: "Lime Punch",
+      square: "Lime Punch",
+      wide: "Newsroom",
+    });
+    expect(setup.styles.map((style) => style.name)).toEqual(["Lime Punch", "Newsroom"]);
+    expect(findCaptionStyle(setup, styleNameFor(setup, "vertical"))?.look.word_color).toBe(
+      "#C8FF2E",
+    );
   });
 });

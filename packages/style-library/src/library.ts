@@ -1,4 +1,5 @@
 import { BUILTIN_CAPTION_KITS, BUILTIN_CAPTION_STYLES } from "./builtin/caption-kits";
+import { BUILTIN_MORE_CAPTION_STYLES } from "./builtin/caption-styles-more";
 import { BUILTIN_CAMERA_MOVES, BUILTIN_PIECES } from "./builtin/pieces";
 import { BUILTIN_CAPTION_LOOKS, BUILTIN_MOTION_PRESETS, BUILTIN_SOUNDS } from "./builtin/styles";
 import { savedId } from "./ids";
@@ -11,6 +12,7 @@ export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_MOTION_PRESETS,
   ...BUILTIN_CAPTION_LOOKS,
   ...BUILTIN_CAPTION_STYLES,
+  ...BUILTIN_MORE_CAPTION_STYLES,
   ...BUILTIN_SOUNDS,
   ...BUILTIN_CAPTION_KITS,
 ];

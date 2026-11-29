@@ -10,3 +10,4 @@ export {
   captionStyleId,
   withCaptionKit,
 } from "./builtin/caption-kits";
+export { BUILTIN_MORE_CAPTION_STYLES, MORE_CAPTION_STYLES } from "./builtin/caption-styles-more";
