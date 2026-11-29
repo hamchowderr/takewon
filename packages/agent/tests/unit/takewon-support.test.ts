@@ -83,5 +83,4 @@ describe("ask_for_help", () => {
     expect(takewonTools.ask_for_help).toBe(askForHelp);
     expect(resolveToolCategory("ask_for_help")).toBeNull();
   });
-
 });

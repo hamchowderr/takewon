@@ -6,10 +6,7 @@ import { withOrigins } from "./preview-origins.mjs";
 const PREVIEWS = "https://takewon-*-otaku-solutions.vercel.app";
 
 test("adds the previews' pattern after what is there", () => {
-  assert.equal(
-    withOrigins("https://a.example", [PREVIEWS]),
-    `https://a.example,${PREVIEWS}`,
-  );
+  assert.equal(withOrigins("https://a.example", [PREVIEWS]), `https://a.example,${PREVIEWS}`);
 });
 
 test("sets it when nothing is there", () => {

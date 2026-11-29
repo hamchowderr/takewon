@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs script, no types
 import { slimOutput } from "../../scripts/slim-output.mjs";
 
-
 function fakeOutput() {
   const out = mkdtempSync(join(tmpdir(), "mastra-output-"));
   const bin = join(
