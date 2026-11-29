@@ -59,7 +59,7 @@ test("a run whose thumbnail fails but whose trim finishes is partly done", async
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Automation Runs.png` });
 
   await page
-    .getByRole("link", { name: /^View run/ })
+    .getByRole("link", { name: /^Open the run from/ })
     .first()
     .click();
   await expect(page).toHaveURL(/\/runs\//);

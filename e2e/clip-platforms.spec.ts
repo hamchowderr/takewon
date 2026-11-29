@@ -60,7 +60,7 @@ test("a clip cut for TikTok says so everywhere it shows", async ({ page }) => {
   });
   await page.goto(automation);
   await page.getByRole("tab", { name: /Runs/ }).click();
-  const run = page.getByRole("link", { name: /^View run/ }).first();
+  const run = page.getByRole("link", { name: /^Open the run from/ }).first();
   await expect(run).toBeVisible({ timeout: 60_000 });
 
   // The run page: the clip is named for TikTok and tagged with it, as a tile and played larger.
