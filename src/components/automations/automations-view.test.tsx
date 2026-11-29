@@ -75,7 +75,9 @@ describe("the Automations page", () => {
     expect(rows[0]).toHaveTextContent("Ads");
     expect(rows[1]).toHaveTextContent("Shorts");
     expect(rows[1]).toHaveTextContent("2 automations");
-    expect(rows[1]).toHaveTextContent("Last updated 2 days ago");
+    // The day and time, never "2 days ago".
+    expect(rows[1]).toHaveTextContent(/Last updated .+ at \d{1,2}:\d{2} [AP]M/);
+    expect(rows[1]).not.toHaveTextContent(/ ago/);
     expect(within(list).getByRole("link", { name: "Shorts folder" })).toHaveAttribute(
       "href",
       "/automations?folder=shorts",
@@ -88,7 +90,8 @@ describe("the Automations page", () => {
       "href",
       "/automations/a1",
     );
-    expect(reel).toHaveTextContent("Last updated 2 weeks ago");
+    expect(reel).toHaveTextContent(/Last updated .+ at \d{1,2}:\d{2} [AP]M/);
+    expect(reel).not.toHaveTextContent(/ ago/);
     expect(reel).toHaveTextContent("Starts when you press Run now");
     // The client it works for shows as a badge; clients are not folders.
     expect(within(reel).getByText("Clio")).toBeInTheDocument();

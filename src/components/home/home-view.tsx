@@ -14,20 +14,6 @@ import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 import { dayAndTime } from "@/lib/when";
 
-const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const ago = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-
-/** "5 minutes ago", "yesterday", or a date for anything older than a week. */
-function since(at: number, now = Date.now()) {
-  const minutes = Math.round((at - now) / 60_000);
-  if (Math.abs(minutes) < 60) return ago.format(minutes, "minute");
-  const hours = Math.round(minutes / 60);
-  if (Math.abs(hours) < 24) return ago.format(hours, "hour");
-  const days = Math.round(hours / 24);
-  if (Math.abs(days) < 7) return ago.format(days, "day");
-  return when.format(at);
-}
-
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
@@ -179,7 +165,7 @@ export function HomeView() {
                         </p>
                         {approval.waitingSince && (
                           <p className="text-muted-foreground text-xs">
-                            Since {since(approval.waitingSince)}
+                            Since {dayAndTime(approval.waitingSince)}
                           </p>
                         )}
                       </div>

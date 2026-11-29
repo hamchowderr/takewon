@@ -89,7 +89,7 @@ const SHOWN: [Shown, string][] = [
   ["clips", "Clips"],
   ["audio", "Sound"],
   ["images", "Pictures"],
-  ["other", "Other files"],
+  ["other", "Other Files"],
 ];
 
 function shows(item: Item, shown: Shown): boolean {

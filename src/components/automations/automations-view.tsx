@@ -60,7 +60,7 @@ import { triggerSummary } from "@/lib/automations";
 import { errorMessage } from "@/lib/catalog";
 import { downloadJson } from "@/lib/download";
 import { useActiveTeam } from "@/lib/team-context";
-import { dayOf, exactly, timeAgo } from "@/lib/when";
+import { dayAndTime, dayOf, exactly } from "@/lib/when";
 
 import { FlowStrip } from "./flow-strip";
 import { TeamFollowOns } from "./follow-ons";
@@ -317,7 +317,7 @@ export function AutomationsView() {
                       <MetaLine>
                         {each.count === 1 ? "1 automation" : `${each.count} automations`}
                         <span title={exactly(each.updatedAt)}>
-                          Last updated {timeAgo(each.updatedAt)}
+                          Last updated {dayAndTime(each.updatedAt)}
                         </span>
                         <span title={exactly(each.createdAt)}>Created {dayOf(each.createdAt)}</span>
                       </MetaLine>
@@ -518,7 +518,7 @@ function AutomationRow({
       meta={
         <MetaLine>
           <span title={exactly(automation.updatedAt)}>
-            Last updated {timeAgo(automation.updatedAt)}
+            Last updated {dayAndTime(automation.updatedAt)}
           </span>
           <span title={exactly(automation.createdAt)}>Created {dayOf(automation.createdAt)}</span>
           <span>
@@ -550,7 +550,7 @@ function AutomationRow({
               className="rounded-4xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <RunStatusBadge status={automation.lastRun.status} />
-              <span className="sr-only">, last run {timeAgo(automation.lastRun.startedAt)}</span>
+              <span className="sr-only">, last run {dayAndTime(automation.lastRun.startedAt)}</span>
             </Link>
           )}
           <span className="bg-background inline-flex h-7 items-center gap-2 rounded-lg px-2.5 text-xs font-medium shadow-xs">

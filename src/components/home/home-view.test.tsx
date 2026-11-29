@@ -87,6 +87,9 @@ describe("the home page", () => {
       "/automations/auto2/runs/run9",
     );
     expect(within(needs).getByText("Asks you")).toBeTruthy();
+    // How long it has waited is the day and time it started waiting, never "1 hour ago".
+    expect(needs).toHaveTextContent(/Since .+ at \d{1,2}:\d{2} [AP]M/);
+    expect(needs).not.toHaveTextContent(/ ago/);
     expect(within(needs).getByText(/failed on/).textContent).toContain("on episode 2.mp4");
     expect(
       within(needs).getByRole("link", { name: "Pick up failed runs" }).getAttribute("href"),

@@ -20,11 +20,11 @@ type Alert = FunctionReturnType<typeof api.alerts.list>["alerts"][number];
 /** The views across the top of the Inbox, each a set of kinds. */
 export const VIEWS = [
   { id: "all", label: "All", kinds: null },
-  { id: "needs-you", label: "Needs you", kinds: ["approval_waiting", "rights_ending"] },
-  { id: "failed", label: "Failed runs", kinds: ["run_failed", "approval_timed_out"] },
+  { id: "needs-you", label: "Needs You", kinds: ["approval_waiting", "rights_ending"] },
+  { id: "failed", label: "Failed Runs", kinds: ["run_failed", "approval_timed_out"] },
   {
     id: "mentions",
-    label: "Mentions and feedback",
+    label: "Mentions And Feedback",
     kinds: ["mention", "agent_answer", "client_feedback", "ready_for_review"],
   },
 ] as const satisfies readonly { id: string; label: string; kinds: readonly Kind[] | null }[];

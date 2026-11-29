@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
-import { exactly, timeAgo } from "@/lib/when";
+import { dayAndTime, exactly } from "@/lib/when";
 
 import { OperatorOnly } from "./operator-only";
 
@@ -111,7 +111,7 @@ function Subscribers() {
           options={[
             { value: "all", label: "All" },
             { value: "subscribed", label: "Subscribed" },
-            { value: "pending", label: "Not confirmed" },
+            { value: "pending", label: "Not Confirmed" },
             { value: "unsubscribed", label: "Unsubscribed" },
           ]}
           className="sm:max-w-md"
@@ -138,7 +138,7 @@ function Subscribers() {
                     {row.name && <span>{row.name}</span>}
                     <span>{row.userId ? "Has an account" : "No account"}</span>
                     <span>From {SOURCE[row.source] ?? row.source}</span>
-                    <span title={exactly(row.updatedAt)}>Changed {timeAgo(row.updatedAt)}</span>
+                    <span title={exactly(row.updatedAt)}>Changed {dayAndTime(row.updatedAt)}</span>
                   </MetaLine>
                 }
                 badges={
@@ -195,7 +195,9 @@ function Consent({ email }: { email: string }) {
                 </span>
                 <span className="text-muted-foreground text-sm">{exact.format(row.at)}</span>
                 {row.wording && (
-                  <span className="bg-muted rounded-lg px-3 py-2 text-sm">&ldquo;{row.wording}&rdquo;</span>
+                  <span className="bg-muted rounded-lg px-3 py-2 text-sm">
+                    &ldquo;{row.wording}&rdquo;
+                  </span>
                 )}
                 {row.userAgent && (
                   <span className="text-muted-foreground truncate text-xs">{row.userAgent}</span>

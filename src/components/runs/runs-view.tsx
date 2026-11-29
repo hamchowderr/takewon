@@ -126,7 +126,7 @@ export function RunsView() {
                     : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                {each === "all" ? "All runs" : "Failed"}
+                {each === "all" ? "All Runs" : "Failed"}
                 {count > 0 && (
                   <span
                     className={cn(
