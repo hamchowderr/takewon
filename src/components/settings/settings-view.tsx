@@ -276,7 +276,7 @@ function RunsForms({ settings }: { settings: Loaded }) {
         <SettingRow
           label="Limit for AI per run"
           htmlFor="ai-limit"
-          description={`Best moments, Chapters, B-Roll plans and AI motion plans ask the AI once for each video. A step that could take a run past this stops before asking. Blank for no limit, or $${settings.aiLimitRange.min.toFixed(2)} to $${settings.aiLimitRange.max}.`}
+          description={`Best Moments, Chapters, B-Roll plans and AI motion plans ask the AI once for each video. A step that could take a run past this stops before asking. Blank for no limit, or $${settings.aiLimitRange.min.toFixed(2)} to $${settings.aiLimitRange.max}.`}
         >
           <div className="relative">
             <span className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm">

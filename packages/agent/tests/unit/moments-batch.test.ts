@@ -10,7 +10,7 @@ import {
   useAnthropicForTests,
 } from "../../src/mastra/takewon/moments-batch";
 
-/** Best moments and Chapters through the Message Batches API, at half price (takewon/moments-batch.ts). */
+/** Best Moments and Chapters through the Message Batches API, at half price (takewon/moments-batch.ts). */
 
 const request = batchSubmission.parse({
   requests: [
