@@ -53,9 +53,9 @@ test("brand files are set once, and the editing ready-mades take them from Setti
   await page.getByLabel("Find a ready-made automation").fill("green screen");
   await slow(1500);
   await page.getByLabel("Find a ready-made automation").fill("podcast");
-  await expect(page.getByText("Podcast package", { exact: true })).toBeVisible();
+  await expect(page.getByText("Podcast Package", { exact: true })).toBeVisible();
   await slow(1500);
-  await page.getByText("Podcast package", { exact: true }).click();
+  await page.getByText("Podcast Package", { exact: true }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const steps = page.locator(".react-flow__node-step");
   await expect(steps).toHaveCount(4);
@@ -72,7 +72,7 @@ test("brand files are set once, and the editing ready-mades take them from Setti
   await page.goto("/automations/new");
   await page.getByLabel("Find a ready-made automation").fill("thumbnail choices");
   await slow(1200);
-  await page.getByText("Thumbnail choices with your title", { exact: true }).click();
+  await page.getByText("Thumbnail Choices With Your Title", { exact: true }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await expect(steps).toHaveCount(2);
   await slow(1200);

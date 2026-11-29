@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { LIST_ROW, LIST_ROWS } from "@/components/ui/item-list";
 import { PickList } from "@/components/ui/pick-list";
 import { Progress } from "@/components/ui/progress";
 import { Segmented } from "@/components/ui/segmented";
@@ -505,9 +506,12 @@ function Cuts({ board }: { board: Board }) {
           List the videos you will cut from it, such as a full video and short ones.
         </p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
+        <ul className={LIST_ROWS}>
           {board.cuts.map((cut, index) => (
-            <li key={`${cut.what}-${index}`} className="flex items-start gap-2 text-sm">
+            <li
+              key={`${cut.what}-${index}`}
+              className={`${LIST_ROW} flex items-start gap-2 text-sm`}
+            >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span>{cut.what}</span>
                 {cut.where && <span className="text-muted-foreground text-xs">{cut.where}</span>}

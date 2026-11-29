@@ -20,7 +20,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ItemBadge, ItemList, ItemRow, MetaLine, Pager, usePages } from "@/components/ui/item-list";
 import { formatDuration, stepHref, stepTitle } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
-import { exactly, timeAgo } from "@/lib/when";
+import { dayAndTime, exactly } from "@/lib/when";
 
 import { JobResult } from "./job-result";
 import { StatusBadge } from "./status-badge";
@@ -71,7 +71,7 @@ export function JobsView() {
                   meta={
                     <MetaLine>
                       <span title={exactly(job._creationTime)}>
-                        Started {timeAgo(job._creationTime)}
+                        Started {dayAndTime(job._creationTime)}
                       </span>
                       {job.finishedAt && job.startedAt && (
                         <span>Took {formatDuration(job.finishedAt - job.startedAt)}</span>

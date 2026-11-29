@@ -249,6 +249,17 @@ export const libraryKindValidator = v.union(
   v.literal("other"),
 );
 
+export const teamSkillValidator = v.object({
+  name: v.string(),
+  description: v.string(),
+  instructions: v.string(),
+});
+
+export const teamAgentContentValidator = v.object({
+  instructions: v.string(),
+  skills: v.array(teamSkillValidator),
+});
+
 export const agentSettingsValidator = v.object({
   model: v.union(v.string(), v.null()),
   houseRules: v.string(),
@@ -487,6 +498,31 @@ export default defineSchema({
     .index("by_status_and_dispatchedAt", ["status", "dispatchedAt"])
     // Every job a step in a run sent, earlier tries too, for the step's log.
     .index("by_runStep", ["runStepId"]),
+
+  // A team's own agent (Settings > Agent > Instructions And Skills): the draft being
+  // edited and which numbered version is published. The versions themselves are below.
+  teamAgents: defineTable({
+    organizationId: v.string(),
+    // The number of the version the agent uses; left out until the first publish.
+    published: v.optional(v.number()),
+    // The highest version number given out so far.
+    latest: v.number(),
+    // Changes not published yet; left out when there are none.
+    draft: v.optional(teamAgentContentValidator),
+    draftBy: v.optional(v.string()),
+    draftAt: v.optional(v.number()),
+  }).index("by_organization", ["organizationId"]),
+
+  // Every version a team published, kept so any of them can be put back.
+  teamAgentVersions: defineTable({
+    organizationId: v.string(),
+    number: v.number(),
+    content: teamAgentContentValidator,
+    note: v.optional(v.string()),
+    by: v.string(),
+    byName: v.string(),
+    at: v.number(),
+  }).index("by_organization_number", ["organizationId", "number"]),
 
   // Per-team settings. A team without a row uses the defaults.
   teamSettings: defineTable({

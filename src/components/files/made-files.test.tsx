@@ -198,7 +198,7 @@ describe("Recently made, steps run by hand", () => {
     mutationOf(api.reviews.create).mockResolvedValueOnce("rev_3");
     const user = userEvent.setup();
     await user.click(screen.getByRole("combobox", { name: "Made by" }));
-    await user.click(await screen.findByRole("option", { name: "Steps run by hand" }));
+    await user.click(await screen.findByRole("option", { name: "Steps Run By Hand" }));
     expect(await screen.findByText("a.mp4")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Send to review" }));
     expect(mutationOf(api.reviews.create)).toHaveBeenCalledWith({

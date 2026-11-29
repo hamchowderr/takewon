@@ -31,6 +31,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LIST_ROW_LINK, LIST_ROWS } from "@/components/ui/item-list";
 import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -292,7 +293,7 @@ function YourQuestions({
             : "Nothing solved yet."}
         </p>
       ) : (
-        <ul className="-mx-3 grid gap-0.5">
+        <ul className={LIST_ROWS}>
           {shown.map((request) => (
             <RequestRow key={request.id} request={request} onOpen={() => onOpen(request.id)} />
           ))}
@@ -309,7 +310,7 @@ function RequestRow({ request, onOpen }: { request: Request; onOpen: () => void 
         type="button"
         onClick={onOpen}
         data-request={request.unread ? "new" : "seen"}
-        className="hover:bg-muted/70 focus-visible:ring-ring/50 grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 rounded-xl px-3 py-3 text-left outline-none transition-colors focus-visible:ring-3 md:grid-cols-[minmax(0,1fr)_12rem_11rem_4.5rem]"
+        className={`${LIST_ROW_LINK} focus-visible:ring-ring/50 grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 text-left outline-none focus-visible:ring-3 md:grid-cols-[minmax(0,1fr)_12rem_11rem_4.5rem]`}
       >
         <span className="grid min-w-0 gap-0.5">
           <span

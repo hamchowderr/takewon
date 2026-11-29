@@ -37,4 +37,30 @@ describe("the flow strip", () => {
     render(<FlowStrip trigger={{ kind: "webhook" }} {...chain(3)} size="sm" maxColumns={5} />);
     expect(screen.queryByTestId("flow-strip-more")).toBeNull();
   });
+
+  test("in one row, steps side by side show as one tile with how many sit together", () => {
+    // Three shapes made side by side from one upload, as Every Shape From One Upload does.
+    const side = (id: string) => ({
+      id,
+      kind: "step" as const,
+      stepId: "video-thumbnail",
+      input: {},
+      position: { x: 0, y: 0 },
+    });
+    const { container } = render(
+      <FlowStrip
+        trigger={{ kind: "webhook" }}
+        nodes={[side("a"), side("b"), side("c")]}
+        edges={[]}
+        size="sm"
+        oneRow
+      />,
+    );
+    const together = container.querySelectorAll("[data-together]");
+    expect(together).toHaveLength(1);
+    expect(together[0].textContent).toBe("×3");
+    // Only one tile is drawn for the three, so the strip stays one tile tall.
+    expect(container.querySelectorAll("[title]")).toHaveLength(2);
+    expect(screen.getByRole("img").getAttribute("aria-label")?.split(", then ")).toHaveLength(4);
+  });
 });

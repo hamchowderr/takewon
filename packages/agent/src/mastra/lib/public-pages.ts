@@ -29,12 +29,22 @@ export function isServerPath(path: string, routes: readonly string[] = []): bool
   return routes.some((route) => routePattern(route).test(path));
 }
 
+/** Where Mastra Studio is served when AGENT_STUDIO is on (`server.studioBase`). */
+export const STUDIO_BASE = '/studio';
+
+/** Whether a GET is for Studio's page or its files. */
+export function isStudioPath(path: string): boolean {
+  return path === STUDIO_BASE || path.startsWith(`${STUDIO_BASE}/`);
+}
+
 /**
- * The middleware that hides the welcome page. It is given the server's own route paths,
+ * The middleware that hides the welcome page. With `studio` on, Studio's page and files
+ * under /studio answer too: the page itself is public, but every call it makes goes to
+ * /api and needs a signed token, which only the dashboard hands out. It is given the server's own route paths,
  * so the chat history and every other GET route of ours keeps answering (they 404'd when
  * only /api was let through).
  */
-export function hideWelcomePage(routes: readonly string[]) {
+export function hideWelcomePage(routes: readonly string[], { studio = false } = {}) {
   const patterns = routes.map(routePattern);
   return {
     path: '*',
@@ -43,6 +53,7 @@ export function hideWelcomePage(routes: readonly string[]) {
       if (
         (method === 'GET' || method === 'HEAD') &&
         !isServerPath(path) &&
+        !(studio && isStudioPath(path)) &&
         !patterns.some((p) => p.test(path))
       ) {
         return c.text('Not found', 404);

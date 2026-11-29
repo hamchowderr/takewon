@@ -334,8 +334,8 @@ export function TeamJobs({ activity, now }: { activity: Activity | undefined; no
           Nothing is being worked on for your team right now. Jobs show up here while they run.
         </p>
       ) : (
-        <div className="reveal overflow-hidden rounded-xl bg-surface">
-          <Table>
+        <div className="reveal -my-2">
+          <Table rows="spaced">
             <TableHeader>
               <TableRow>
                 <TableHead>Step</TableHead>

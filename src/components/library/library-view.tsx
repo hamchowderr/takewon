@@ -22,7 +22,7 @@ import {
 } from "@/components/uploads/uploader";
 import { SiteSignInsFromAddress } from "@/components/uploads/site-sign-ins";
 import { Button } from "@/components/ui/button";
-import { PageTourButton, StartPageTour } from "@/components/tours/page-tour";
+import { StartPageTour } from "@/components/tours/page-tour";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -93,7 +93,7 @@ const SHOWN: [Shown, string][] = [
   ["clips", "Clips"],
   ["audio", "Sound"],
   ["images", "Pictures"],
-  ["other", "Other files"],
+  ["other", "Other Files"],
 ];
 
 function shows(item: Item, shown: Shown): boolean {
@@ -593,7 +593,6 @@ export function LibraryView() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <PageTourButton tourId="library" />
           <UploadButtons uploader={uploader} />
           <Suspense fallback={null}>
             <SiteSignInsFromAddress />

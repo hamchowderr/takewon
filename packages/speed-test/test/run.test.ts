@@ -85,8 +85,8 @@ describe("runSpeedTest", () => {
       },
     });
     expect(fake.calls.filter((call) => call.startsWith("automation"))).toEqual([
-      'automation caption-uploads "Speed Test: Caption every new upload"',
-      'automation social-clips "Speed Test: Clips for social"',
+      'automation caption-uploads "Speed Test: Caption Every New Upload"',
+      'automation social-clips "Speed Test: Clips For Social"',
     ]);
     // Each run starts only after the one before it has ended.
     expect(fake.calls.filter((call) => call.startsWith("start"))).toHaveLength(3);
@@ -96,7 +96,7 @@ describe("runSpeedTest", () => {
       status: "done",
       seconds: 95,
       clipSeconds: 40,
-      readyMadeName: "Caption every new upload",
+      readyMadeName: "Caption Every New Upload",
       toolkit: quiet,
       dashboard: "https://takewon.example",
     });

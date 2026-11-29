@@ -286,6 +286,7 @@ In `deploy/compose.yml` the web app takes these from `deploy/.env` (`CONVEX_URL`
 | `OBSERVABILITY_LOG_LEVEL`                                                     | no               | The lowest server log level kept with the traces: `info` (the default), `debug`, `warn` or `error`.                                                                        |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST`                                             | no               | A PostHog project token (`phc_…`) to also send each agent run to PostHog's AI view. `POSTHOG_HOST` only for the EU cloud (`https://eu.i.posthog.com`) or your own PostHog. |
 | `TOOL_KNOWLEDGE`                                                              | no               | On by default. The agent's Knowledge (the Takewon guide and each team's own pages), which chat and page recordings read; `false` turns it off.                             |
+| `AGENT_STUDIO`                                                                | no               | Off by default. `true` serves Mastra Studio at `/studio` on the agent server. Owners and admins open it signed in from Settings → Agent → Studio.                          |
 | `WORKSPACE_SANDBOX`                                                           | no               | Lets the agent run shell commands on its own server. Off, and keep it off when more than one team uses it.                                                                 |
 | `FIRECRAWL_API_KEY`                                                           | page recordings  | Firecrawl's hosted browser, for the agent's browsing, page recordings on storyboards and the sign-ins they use. One recording is made at a time.                           |
 
@@ -323,7 +324,7 @@ To see how long videos take on your machine, before and after an update or a cha
 
 ## Logs And Traces
 
-Each run of the agent is kept as a trace, with the server's log lines beside it, for `TRACE_RETENTION` (14 days by default). Open them in Mastra Studio at `AGENT_URL` (sign in with a token signed by `MASTRA_JWT_SECRET`), under Traces and Logs. They live on the agent's `/data` volume, so they survive restarts and updates.
+Each run of the agent is kept as a trace, with the server's log lines beside it, for `TRACE_RETENTION` (14 days by default). Open them in Mastra Studio, under Traces and Logs: set `AGENT_STUDIO=true` on the agent server, then use Open Studio in Settings → Agent → Studio, which signs you in. They live on the agent's `/data` volume, so they survive restarts and updates. Studio's Editor also changes the agent's instructions and tools, as a draft you can try before you publish it, for every team on the copy.
 
 Convex and the toolkit print their logs to the container output, which Docker drops when a container is replaced. To keep them, send the container output somewhere that stores it. Coolify has this built in (Server, Log Drains). Convex can also stream every function call, with its console lines and errors, to PostHog, Axiom, Datadog, Sentry or a webhook of your own.
 

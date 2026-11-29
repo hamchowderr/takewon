@@ -5,12 +5,14 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { env } from '../../lib/env';
 import { chatSkillPaths } from '../lib/agent-skills';
+import { publishedInstructions } from '../lib/edited-instructions';
 import { chatKnowledge, chatKnowledgeScopes } from '../lib/chat-knowledge';
 import { type ChatFeatures, features as defaultFeatures } from '../lib/features';
 import { putImage } from '../lib/image-store';
 import { liveScorers } from '../lib/live-scorers';
 import { CostRouteProcessor } from '../lib/cost';
 import { onTeamKey, teamKeyForTurn } from '../takewon/team-key';
+import { chatSkillsFor } from '../takewon/team-skills';
 import { createDefaultMemory } from '../lib/memory';
 import { defaultInputProcessors, defaultOutputProcessors } from '../lib/processors';
 import { toolScopeProcessor } from '../lib/tool-scope';
@@ -297,29 +299,31 @@ export function webSearchInstructions(f: ChatFeatures): string {
  * the env switches); tests build others to exercise a given combination.
  */
 export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
+  const builtInSkills = chatSkillPaths();
   const baseInstructions = chatInstructions(f);
   const searchInstructions = webSearchInstructions(f);
   return new Agent({
     id: 'chat',
-    name: 'Automation builder',
+    name: 'Takewon',
     description:
       'Builds, changes and switches on automations in the dashboard, using the same pieces the canvas uses.',
     // What a turn carries on its request context, all of it set by this server
     // (lib/turn-keys.ts). A value of the wrong type stops the turn before the model is called.
     requestContextSchema: turnRequestContextSchema,
     // Dynamic so the AgentController "Search" toggle (request context `webSearch`) can switch
-    // the agent into search-the-web mode. Static string otherwise.
-    instructions: ({ requestContext }) =>
-      requestContext.get('webSearch') === true
-        ? baseInstructions + searchInstructions
-        : baseInstructions,
+    // the agent into search-the-web mode, and so instructions published in Studio's Editor
+    // replace the code's own on the next turn (lib/edited-instructions.ts).
+    instructions: async ({ requestContext, mastra }) => {
+      const base =
+        (await publishedInstructions(mastra, 'chat', requestContext)) ?? baseInstructions;
+      return requestContext.get('webSearch') === true ? base + searchInstructions : base;
+    },
     // The model the session has chosen (the composer's pick, or the team's own from
     // Settings → Agent, switched in routes/controller.ts), else the server's.
     // On the team's own Anthropic key when it has one (takewon/team-key.ts).
     model: async ({ requestContext }) => {
       const controller = requestContext.get('controller') as
-        | { session?: { modelId?: string } }
-        | undefined;
+        { session?: { modelId?: string } } | undefined;
       const modelId = controller?.session?.modelId || env.CHAT_MODEL;
       return onTeamKey(modelId, await teamKeyForTurn(requestContext));
     },
@@ -358,9 +362,9 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
     // dashboard session, which pages a run may see: the Takewon guide, the person's team,
     // and the client whose item is on screen (lib/chat-knowledge.ts).
     ...(f.knowledge ? { knowledge: chatKnowledge, scopes: chatKnowledgeScopes } : {}),
-    // The FFmpeg skills (lib/agent-skills.ts): the skill, skill_search and skill_read tools
-    // load one only when a turn needs it.
-    skills: chatSkillPaths(),
+    // The FFmpeg skills (lib/agent-skills.ts) and the team's own (takewon/team-skills.ts):
+    // the skill, skill_search and skill_read tools load one only when a turn needs it.
+    skills: ({ requestContext }) => chatSkillsFor(builtInSkills, requestContext),
     // Default execution options applied to EVERY run. Adaptive thinking, so the model
     // emits real `reasoning` parts (→ the <Reasoning> element): Claude Sonnet 5.5 and the
     // other current models refuse a fixed thinking budget, and `effort` (CHAT_EFFORT, set
