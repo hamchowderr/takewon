@@ -54,5 +54,6 @@ test("a folder opened before shows at once on the next visit", async ({ page }) 
     "aria-selected",
     "true",
   );
+  await expect(page.getByText(/No files yet/)).toBeVisible({ timeout: 30_000 });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Library Recently Made.png` });
 });
