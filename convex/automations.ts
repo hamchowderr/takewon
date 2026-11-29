@@ -1,4 +1,5 @@
 import {
+  approvalSettings,
   applyOperations,
   type AutomationDraft,
   automationFileName,
@@ -59,7 +60,8 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { membersOf } from "./lib/approvals";
+import { membersOf } from "./lib/members";
+import { hasFeature } from "./lib/plan";
 import { isMember, requireMember } from "./lib/authz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
 import { startRun } from "./lib/runner";
@@ -192,6 +194,14 @@ export function automationProblem(
     }
     const logic = logicProblem(node);
     if (logic) return `${title}: ${logic}`;
+    // Anyone can approve their own runs; asking named teammates is the paid Approvals feature.
+    if (
+      node.kind === "approval" &&
+      approvalSettings(node.input).reviewers.length > 0 &&
+      !hasFeature("approvals")
+    ) {
+      return `${title}: asking named reviewers needs a Takewon licence key.`;
+    }
   }
   const all = { trigger, ...more, nodes, edges } as AutomationDraft;
   for (const each of triggersOf(all)) {

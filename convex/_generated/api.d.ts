@@ -51,7 +51,7 @@ import type * as lib_adFiles from "../lib/adFiles.js";
 import type * as lib_agentSignIn from "../lib/agentSignIn.js";
 import type * as lib_agentToken from "../lib/agentToken.js";
 import type * as lib_alerts from "../lib/alerts.js";
-import type * as lib_approvals from "../lib/approvals.js";
+import type * as lib_members from "../lib/members.js";
 import type * as lib_authz from "../lib/authz.js";
 import type * as lib_betaSignUp from "../lib/betaSignUp.js";
 import type * as lib_brand from "../lib/brand.js";
@@ -260,7 +260,7 @@ declare const fullApi: ApiFromModules<{
   "lib/agentSignIn": typeof lib_agentSignIn;
   "lib/agentToken": typeof lib_agentToken;
   "lib/alerts": typeof lib_alerts;
-  "lib/approvals": typeof lib_approvals;
+  "lib/members": typeof lib_members;
   "lib/authz": typeof lib_authz;
   "lib/betaSignUp": typeof lib_betaSignUp;
   "lib/brand": typeof lib_brand;

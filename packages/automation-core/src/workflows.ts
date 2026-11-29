@@ -16,7 +16,7 @@ import {
   approvalSettings,
   TIME_LIMIT_UNITS,
   type TimeLimitUnit,
-} from "./approval";
+} from "./approval.paid";
 import { type ChainMember, chainGroup, targetOf, waitsForRun } from "./chain";
 import { type AutomationEdge, type AutomationNode, NODE_GAP } from "./graph";
 import { branchesOfKind, FAILURE_WAY } from "./logic";
