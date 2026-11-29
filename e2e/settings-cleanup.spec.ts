@@ -101,7 +101,7 @@ test("the platform owner sees the toolkit he runs, not one of his own", async ()
 test("AI Apps and Sending Email show their page in the tab", async () => {
   await page.goto("/settings/integrations?tab=ai-apps");
   const mcp = page.getByRole("region", { name: "MCP" });
-  await expect(mcp.getByText("Server address")).toBeVisible();
+  await expect(mcp.getByText("Server address", { exact: true })).toBeVisible();
   await pause(page, 2000);
   await shot(page, "3 AI Apps Without A Click");
   await page.getByRole("tab", { name: "Sending Email" }).click();
