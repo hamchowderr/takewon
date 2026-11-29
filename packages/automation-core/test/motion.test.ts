@@ -26,6 +26,11 @@ import {
   motionStepSettings,
   nothingToDrawNote,
   withStepEffects,
+  SPEAKER_EFFECTS,
+  SPEAKER_EFFECT_STYLES,
+  placeSpeakerEffects,
+  speakerEffectInfo,
+  speakerStylesOf,
 } from "../src";
 
 /** Words spoken one after another, 0.4 s each, from `start`. */
@@ -569,5 +574,94 @@ describe("the Add Motion Graphics switches", () => {
       { type: "doodle", start: 2, duration: 2, shape: "crown" },
     ]);
     expect(tick).not.toHaveProperty("outlines");
+  });
+});
+
+describe("speaker effects", () => {
+  const at = (type: "stat" | "quote" | "keyword", start: number) => ({
+    type,
+    start,
+    duration: 2,
+    title: "x",
+  });
+
+  it("each have our own name, a length and need the speaker cut out", () => {
+    expect(SPEAKER_EFFECTS.map((effect) => effect.style)).toEqual([...SPEAKER_EFFECT_STYLES]);
+    expect(SPEAKER_EFFECTS.map((effect) => effect.title)).toEqual([
+      "Echo Heads",
+      "Focus Pull",
+      "Lineup",
+      "Pane Split",
+      "Overlay Silhouette",
+    ]);
+    for (const effect of SPEAKER_EFFECTS) {
+      expect(effect.needsCutout).toBe(true);
+      expect(effect.seconds).toBeGreaterThan(0.8);
+    }
+  });
+
+  it("pick all of them unless some are ticked", () => {
+    expect(speakerStylesOf(undefined)).toEqual([...SPEAKER_EFFECT_STYLES]);
+    expect(speakerStylesOf([])).toEqual([...SPEAKER_EFFECT_STYLES]);
+    expect(speakerStylesOf(["melt"])).toEqual([...SPEAKER_EFFECT_STYLES]);
+    expect(speakerStylesOf(["double", "echo"])).toEqual(["echo", "double"]);
+    expect(motionStepSettings({}).speakerEffects).toBe(false);
+    expect(motionStepSettings({ speakerEffects: "yes" }).speakerEffects).toBe(false);
+    expect(motionStepSettings({ speakerEffects: true, speakerStyles: ["focus"] })).toMatchObject({
+      speakerEffects: true,
+      speakerStyles: ["focus"],
+    });
+  });
+
+  it("land on numbers and quotes, take turns and stay apart", () => {
+    const pieces = [
+      at("keyword", 1),
+      at("stat", 2),
+      at("quote", 6),
+      at("stat", 11),
+      at("quote", 20),
+    ];
+    const placed = placeSpeakerEffects(pieces, ["echo", "focus"], 60);
+    // 6 is inside the gap after 2; keywords are skipped while there are bigger moments.
+    expect(placed.map((fx) => [fx.style, fx.start])).toEqual([
+      ["echo", 2],
+      ["focus", 11],
+      ["echo", 20],
+    ]);
+    expect(placed[0].duration).toBe(speakerEffectInfo("echo").seconds);
+  });
+
+  it("fall back to keywords and stop at the end of the video", () => {
+    const placed = placeSpeakerEffects([at("keyword", 1), at("keyword", 9.5)], ["lineup"], 10);
+    expect(placed).toEqual([
+      { style: "lineup", start: 1, duration: speakerEffectInfo("lineup").seconds },
+    ]);
+    expect(placeSpeakerEffects([at("stat", 1)], [], 10)).toEqual([]);
+    const short = placeSpeakerEffects([at("stat", 8)], ["layers"], 9.5);
+    expect(short).toEqual([{ style: "layers", start: 8, duration: 1.5 }]);
+  });
+
+  it("are sent to the toolkit only when switched on", () => {
+    const plan = { pieces: [at("stat", 2), at("stat", 14)], sounds: [] };
+    const off = withStepEffects(plan, { behind: false, outline: false, punchIns: false }, 30);
+    expect(off).not.toHaveProperty("speaker");
+    const on = withStepEffects(
+      plan,
+      {
+        behind: false,
+        outline: false,
+        punchIns: false,
+        speakerEffects: true,
+        speakerStyles: ["focus"],
+      },
+      30,
+    );
+    expect(on.speaker).toEqual([
+      { style: "focus", start: 2, duration: speakerEffectInfo("focus").seconds },
+      { style: "focus", start: 14, duration: speakerEffectInfo("focus").seconds },
+    ]);
+    const request = motionRequest("u", on, setup(), {});
+    expect(request.speaker).toEqual(on.speaker);
+    expect(motionRequest("u", off, setup(), {})).not.toHaveProperty("speaker");
   });
 });

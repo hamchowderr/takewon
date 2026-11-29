@@ -40,7 +40,15 @@ import {
   MIN_BROLL_SECONDS,
 } from "./broll";
 import { MAX_CHAPTERS, MAX_MOMENTS, MAX_PADDING, MOMENT_DEFAULTS, MOMENT_EDGES } from "./moments";
-import { MOTION_PRESETS, SOUND_LEVELS, STYLE_SOUNDS, TEAM_STYLE } from "./motion";
+import {
+  MOTION_PRESETS,
+  SOUND_LEVELS,
+  SPEAKER_EFFECT_GAP,
+  SPEAKER_EFFECT_STYLES,
+  SPEAKER_EFFECTS,
+  STYLE_SOUNDS,
+  TEAM_STYLE,
+} from "./motion";
 import { MIN_INTERVAL_MINUTES } from "./schedule";
 import { MAX_SUBTITLE_LANGUAGES } from "./translated-captions";
 import { LANGUAGES } from "./translation";
@@ -609,7 +617,7 @@ const MOTION: NodeType = {
   group: "video",
   title: "Add Motion Graphics",
   description:
-    "Draws designed motion graphics onto each video in the team's style from Settings > Motion: an opening title, the speaker's name, the numbers that are said, a card at each chapter, a follow card at the end, each with its own sound. Placed by plain rules from the transcript, with no AI, unless a Plan Motion Graphics step comes before it. Can put the title and keywords behind the speaker, ring them with a sticker outline and punch in on keywords and numbers. Put it after Chapters to get chapter cards.",
+    "Draws designed motion graphics onto each video in the team's style from Settings > Motion: an opening title, the speaker's name, the numbers that are said, a card at each chapter, a follow card at the end, each with its own sound. Placed by plain rules from the transcript, with no AI, unless a Plan Motion Graphics step comes before it. Can put the title and keywords behind the speaker, ring them with a sticker outline, punch in on keywords and numbers, and add speaker effects (echoes, a lineup, a focus pull, layers, a double exposure) on the bigger moments. Put it after Chapters to get chapter cards.",
   takes: "file",
   gives: "files",
   settings: {
@@ -648,6 +656,17 @@ const MOTION: NodeType = {
         type: "boolean",
         default: false,
         description: "A quick punch-in on the picture as each keyword or number lands.",
+      },
+      speakerEffects: {
+        type: "boolean",
+        default: false,
+        description: `Speaker effects on the bigger moments (numbers and quotes, else keywords), at least ${SPEAKER_EFFECT_GAP} seconds apart, taking turns: ${SPEAKER_EFFECTS.map((effect) => `${effect.style} (${effect.title}: ${effect.description})`).join(" ")} Uses the speaker's cut-out, made once and kept.`,
+      },
+      speakerStyles: {
+        type: "array",
+        items: { type: "string", enum: [...SPEAKER_EFFECT_STYLES] },
+        default: [],
+        description: "Which speaker effects take turns. Empty uses all of them.",
       },
     },
   },
