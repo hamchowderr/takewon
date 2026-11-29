@@ -10,12 +10,28 @@ export function getEdition(): Edition {
   return process.env.TAKEWON_EDITION === "hosted" ? "hosted" : "self-hosted";
 }
 
-function origin(address: string): string {
+/**
+ * A toolkit's host, the part that says which server it is. The scheme is left out on
+ * purpose: the same server saved once as http:// and once as https:// is still the one
+ * server, and a team on it must not be told it runs its own (Chowderr's own team was).
+ */
+function host(address: string): string {
   try {
-    return new URL(address).origin.toLowerCase();
+    const url = new URL(address.trim());
+    const defaultPort = url.port === "" || url.port === "80" || url.port === "443";
+    return (defaultPort ? url.hostname : url.host).toLowerCase();
   } catch {
-    return address.trim().replace(/\/+$/, "").toLowerCase();
+    return address
+      .trim()
+      .replace(/^[a-z]+:\/\//i, "")
+      .replace(/\/.*$/, "")
+      .toLowerCase();
   }
+}
+
+/** Whether two toolkit addresses are the same server. */
+export function sameToolkit(a: string, b: string): boolean {
+  return host(a) === host(b);
 }
 
 /**
@@ -29,5 +45,5 @@ export function onOperatorToolkit(baseUrl: string | null | undefined): boolean {
   const ours = process.env.HOSTED_TOOLKIT_URL?.trim();
   if (!ours) return getEdition() === "hosted";
   if (!baseUrl) return false;
-  return origin(ours) === origin(baseUrl);
+  return sameToolkit(ours, baseUrl);
 }

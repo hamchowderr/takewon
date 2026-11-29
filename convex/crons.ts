@@ -52,7 +52,7 @@ crons.daily(
   {},
 );
 
-// Forgets saved Best moments and Chapters answers more than 30 days old.
+// Forgets saved Best Moments and Chapters answers more than 30 days old.
 crons.daily(
   "forget old pick answers",
   { hourUTC: 9, minuteUTC: 30 },
