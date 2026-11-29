@@ -110,7 +110,9 @@ describe("the Effects page", () => {
 describe("an effect's own page", () => {
   test("says what it does, when to use it, and how it shows", () => {
     place.search = "id=builtin%3Apiece%2Fbig_text";
-    answerQuery(api.styleLibrary.get, (args) => builtinEntry(String(args.id)));
+    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+      builtinEntry(String(args.id)),
+    );
     library();
     renderInApp(<EffectView />);
     expect(screen.getByRole("heading", { name: "Big Words" })).toBeVisible();
@@ -122,7 +124,9 @@ describe("an effect's own page", () => {
 
   test("lists the pieces a motion style uses, each linking to its page", () => {
     place.search = "id=builtin%3Amotion_preset%2Fbold-hook";
-    answerQuery(api.styleLibrary.get, (args) => builtinEntry(String(args.id)));
+    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+      builtinEntry(String(args.id)),
+    );
     library();
     renderInApp(<EffectView />);
     expect(screen.getByRole("link", { name: "Stat Card" })).toHaveAttribute(
