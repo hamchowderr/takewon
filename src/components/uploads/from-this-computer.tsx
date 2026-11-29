@@ -14,6 +14,7 @@ import {
 } from "@/components/brand-logos";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LIST_ROW, LIST_ROWS } from "@/components/ui/item-list";
 import {
   Dialog,
   DialogContent,
@@ -182,7 +183,7 @@ function FolderRow({ source, here }: { source: FoundSource; here: FromThisComput
   const on = here.watchesOf(source).length > 0;
   const id = `source-${source.id}`;
   return (
-    <li className="flex items-center gap-3 py-3" data-source={source.id}>
+    <li className={`flex items-center gap-3 ${LIST_ROW}`} data-source={source.id}>
       <SourceTile id={source.id} />
       <div className="flex min-w-0 flex-1 flex-col">
         <label htmlFor={id} className="text-sm font-medium">
@@ -208,7 +209,7 @@ function DriveRow({ source, here }: { source: FoundSource; here: FromThisCompute
   const watches = here.watchesOf(source);
   const other = source.id === OTHER.id;
   return (
-    <li className="flex flex-col gap-2 py-3" data-source={source.id}>
+    <li className={`flex flex-col gap-2 ${LIST_ROW}`} data-source={source.id}>
       <div className="flex items-center gap-3">
         <SourceTile id={source.id} />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -235,7 +236,7 @@ function DriveRow({ source, here }: { source: FoundSource; here: FromThisCompute
           {watches.map((watch) => (
             <li
               key={watch.automationId}
-              className="flex flex-col gap-1 rounded-md bg-surface px-3 py-2"
+              className="bg-background flex flex-col gap-1 rounded-lg px-3 py-2"
             >
               <div className="flex items-center gap-2 text-sm">
                 <FolderOpen className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
@@ -300,20 +301,20 @@ export function FromThisComputerList({ here }: { here: FromThisComputer }) {
         </p>
       )}
       {folders.length > 0 && (
-        <section aria-label="Recording folders">
+        <section aria-label="Recording folders" className="flex flex-col gap-2">
           <h3 className="text-muted-foreground text-xs font-medium">Where your apps record</h3>
-          <ul className="divide-border/60 divide-y">
+          <ul className={LIST_ROWS}>
             {folders.map((source) => (
               <FolderRow key={source.id} source={source} here={here} />
             ))}
           </ul>
         </section>
       )}
-      <section aria-label="Synced folders">
+      <section aria-label="Synced folders" className="flex flex-col gap-2">
         <h3 className="text-muted-foreground text-xs font-medium">
           {drives.length ? "Folders you sync" : "Anything else"}
         </h3>
-        <ul className="divide-border/60 divide-y">
+        <ul className={LIST_ROWS}>
           {drives.map((source) => (
             <DriveRow key={source.id} source={source} here={here} />
           ))}

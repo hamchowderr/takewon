@@ -14,6 +14,7 @@ const BRIDGE = `(() => {
   const OBS = { id: "obs", name: "OBS", kind: "folder", path: "C:\\\\Users\\\\Lena\\\\Videos", media: 14, onlineOnly: false };
   const DRIVE = { id: "google-drive", name: "Google Drive", kind: "drive", path: "G:\\\\My Drive", media: null, onlineOnly: true };
   const DROPBOX = { id: "dropbox", name: "Dropbox", kind: "drive", path: "C:\\\\Users\\\\Lena\\\\Dropbox", media: null, onlineOnly: false };
+  const ONEDRIVE = { id: "onedrive", name: "OneDrive", kind: "drive", path: "C:\\\\Users\\\\Lena\\\\OneDrive", media: null, onlineOnly: true };
   const RECORDING = {
     path: ZOOM.path + "\\\\2026-11-28 10.00.00 Weekly call\\\\video1.mp4",
     folder: "2026-11-28 10.00.00 Weekly call",
@@ -26,10 +27,10 @@ const BRIDGE = `(() => {
   window.__TAURI_INTERNALS__ = {
     invoke: async (command, args = {}) => {
       const now = state();
-      if (command === "found_sources") return [ZOOM, OBS, DRIVE, DROPBOX];
+      if (command === "found_sources") return [ZOOM, OBS, DRIVE, ONEDRIVE, DROPBOX];
       if (command === "watched_folders") return now.watches;
       if (command === "watch_source") {
-        const source = [ZOOM, OBS, DRIVE, DROPBOX].find((one) => one.id === args.sourceId);
+        const source = [ZOOM, OBS, DRIVE, ONEDRIVE, DROPBOX].find((one) => one.id === args.sourceId);
         const folder = args.folder || source.path;
         const watch = {
           automationId: source.kind === "folder" ? "source:" + source.id : "source:" + source.id + ":" + folder,
@@ -92,6 +93,7 @@ test("ticking Zoom brings its new recording into Uploads/Zoom", async ({ page })
   const window = page.getByRole("dialog", { name: "Bring in from this computer" });
   await expect(window.getByText("2 videos, sounds and pictures there now")).toBeVisible();
   await expect(window.getByText("G:\\My Drive")).toBeVisible();
+  await expect(window.getByText("C:\\Users\\Lena\\OneDrive")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/1 What It Found.png` });
 
   // A folder inside Google Drive.
