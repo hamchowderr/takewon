@@ -263,8 +263,8 @@ function ItemList({
   const setRating = useMutation(api.library.setRating);
   const on = (column: Column) => columns.includes(column);
   return (
-    <div className="bg-surface overflow-x-auto rounded-xl">
-      <Table>
+    <div className="-my-2 overflow-x-auto">
+      <Table rows="spaced">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-24">

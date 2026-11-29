@@ -49,6 +49,8 @@ import {
   ItemBadge,
   ItemList,
   ItemRow,
+  LIST_ROW,
+  LIST_ROWS,
   MetaLine,
   Pager,
   usePages,
@@ -216,9 +218,12 @@ export function AutomationsView() {
             <Hourglass className="size-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
             Waiting for approval
           </h2>
-          <ul className="flex flex-col gap-1">
+          <ul className={LIST_ROWS}>
             {approvals.map((approval) => (
-              <li key={approval.runStepId} className="flex items-center justify-between gap-3">
+              <li
+                key={approval.runStepId}
+                className={`${LIST_ROW} flex items-center justify-between gap-3`}
+              >
                 <span className="min-w-0 truncate text-sm">
                   {approval.automationName}
                   {approval.waitingSince && (

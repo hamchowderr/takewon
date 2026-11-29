@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { LIST_ROW, LIST_ROWS } from "@/components/ui/item-list";
 import {
   Select,
   SelectContent,
@@ -139,9 +140,9 @@ export function TeamCard({ canEdit }: { canEdit: boolean }) {
       {people === undefined ? (
         <Skeleton className="h-16 rounded-lg" />
       ) : (
-        <ul aria-label="People on the team" className="flex flex-col gap-1 text-sm">
+        <ul aria-label="People on the team" className={`${LIST_ROWS} text-sm`}>
           {people.members.map((person) => (
-            <li key={person.id} className="flex items-center justify-between gap-3 py-2">
+            <li key={person.id} className={`${LIST_ROW} flex items-center justify-between gap-3`}>
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar className="size-8">
                   {person.image && <AvatarImage src={person.image} alt="" />}
