@@ -137,7 +137,7 @@ describe("a video from a pasted link", () => {
     expect(download.body).toMatchObject({
       media_url: "https://www.tiktok.com/@salthouse/video/123",
       cloud_upload: true,
-      filename: expect.stringMatching(new RegExp(`^teams/${team}/uploads/[\\w-]+/video\\.mp4$`)),
+      filename: expect.stringMatching(new RegExp(`^teams/${team}/Uploads/Links/[\\w-]+\\.mp4$`)),
     });
     expect(download.body.cookie).toBeUndefined();
 
@@ -152,7 +152,8 @@ describe("a video from a pasted link", () => {
       details: expect.objectContaining({ duration: 30, width: 1080 }),
     });
     const stored = await t.run(async (ctx) => (await ctx.db.get(upload._id))!);
-    expect(stored.key).toMatch(/^uploads\/[\w-]+\/video\.webm$/);
+    // Downloaded under a made-up name; it takes its title once its details are read.
+    expect(stored.key).toMatch(/^Uploads\/Links\/[0-9a-f-]{36}\.webm$/);
     // Nothing left to show: the link is in.
     expect(await maya.as.query(api.links.recent, { organizationId: team })).toEqual([]);
     // The download is not shown with step jobs. The only jobs there are the new upload's own

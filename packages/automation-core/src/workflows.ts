@@ -11,7 +11,12 @@
  *
  * With the review switched off, the automations run exactly as they are built.
  */
-import { approvalSentence, approvalSettings, TIME_LIMIT_UNITS, type TimeLimitUnit } from "./approval.paid";
+import {
+  approvalSentence,
+  approvalSettings,
+  TIME_LIMIT_UNITS,
+  type TimeLimitUnit,
+} from "./approval.paid";
 import { type ChainMember, chainGroup, targetOf, waitsForRun } from "./chain";
 import { type AutomationEdge, type AutomationNode, NODE_GAP } from "./graph";
 import { branchesOfKind, FAILURE_WAY } from "./logic";

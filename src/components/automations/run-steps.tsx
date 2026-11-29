@@ -304,8 +304,8 @@ export function StepFiles({
       {files.length > FILES_SHOWN && (
         <p className="text-muted-foreground text-sm">
           And {files.length - FILES_SHOWN} more in{" "}
-          <Link href="/files?tab=made" className="underline underline-offset-4">
-            Files
+          <Link href="/library?tab=made" className="underline underline-offset-4">
+            Library
           </Link>
           .
         </p>

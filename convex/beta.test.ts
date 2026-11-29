@@ -151,7 +151,11 @@ describe("the Beta Testers page", () => {
     await expect(customer.as.mutation(api.beta.invite, { testerIds: [row!._id] })).rejects.toThrow(
       /operator/,
     );
-    expect(await owner.as.query(api.beta.counts, {})).toEqual({ applied: 1, invited: 0, joined: 0 });
+    expect(await owner.as.query(api.beta.counts, {})).toEqual({
+      applied: 1,
+      invited: 0,
+      joined: 0,
+    });
     const found = await owner.as.query(api.beta.list, {
       search: "ana",
       paginationOpts: { cursor: null, numItems: 10 },
@@ -168,7 +172,10 @@ describe("the Beta Testers page", () => {
     });
 
     expect(
-      await t.mutation(internal.beta.joined, { userId: "user_ana", email: "ANA.lopez@example.com" }),
+      await t.mutation(internal.beta.joined, {
+        userId: "user_ana",
+        email: "ANA.lopez@example.com",
+      }),
     ).toBe(true);
     const joined = await owner.as.query(api.beta.get, { testerId: row!._id });
     expect(joined).toMatchObject({ status: "joined", userId: "user_ana" });

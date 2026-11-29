@@ -36,9 +36,9 @@ describe("the Review list", () => {
     answerQuery(api.reviews.list, []);
     renderInApp(<ReviewsView />);
     expect(screen.getByText(/Nothing to review yet/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go to Files" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Go to Library" })).toHaveAttribute(
       "href",
-      "/files?tab=made",
+      "/library?tab=made",
     );
   });
 

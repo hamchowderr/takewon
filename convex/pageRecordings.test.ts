@@ -196,9 +196,9 @@ describe("recording a take", () => {
     expect(String(asked.body.uploadUrl)).toContain("page-recordings/");
     const convert = sent.find((call) => call.url === `${TOOLKIT}/v1/media/convert`)!;
     expect(convert.body).toMatchObject({ format: "mp4", video_codec: "libx264" });
-    expect(
-      put.some((key) => key.endsWith("Page Recordings/Take 2 - Here are the plans.mp4")),
-    ).toBe(true);
+    expect(put.some((key) => key.endsWith("Page Recordings/Take 2 - Here are the plans.mp4"))).toBe(
+      true,
+    );
 
     const [row] = await rows();
     expect(row).toMatchObject({ status: "done", durationMs: 8200, steps: STEPS });
