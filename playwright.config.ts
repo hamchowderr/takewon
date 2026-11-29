@@ -103,6 +103,10 @@ export default defineConfig({
         ANTHROPIC_BASE_URL: `${AIMOCK}/v1`,
         OPENAI_BASE_URL: `${AIMOCK}/v1`,
         CHAT_MODEL: "anthropic/claude-sonnet-5-5",
+        // Mastra Studio at /studio, which Settings → Agent opens signed in.
+        AGENT_STUDIO: "true",
+        // Studio calls the address it was opened at, as in the image.
+        MASTRA_AUTO_DETECT_URL: "true",
         ANTHROPIC_API_KEY: (RECORD && process.env.ANTHROPIC_API_KEY) || "stand-in",
         OPENAI_API_KEY: "stand-in",
         // test-results/ is emptied by Playwright as it starts, so the database lives elsewhere.
@@ -119,6 +123,9 @@ export default defineConfig({
         NEXT_PUBLIC_CONVEX_URL: CONVEX,
         NEXT_PUBLIC_CONVEX_SITE_URL: CONVEX_SITE,
         NEXT_PUBLIC_SITE_URL: APP,
+        // Signs the app's own calls to the agent server (Settings → Agent reads what it
+        // has, and opens Studio signed in).
+        MASTRA_JWT_SECRET: AGENT_SECRET,
       },
       url: `${APP}/sign-in`,
       reuseExistingServer: true,

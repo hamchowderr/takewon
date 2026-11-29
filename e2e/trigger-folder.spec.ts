@@ -26,7 +26,7 @@ test("the watched folder is picked from the bucket", async ({ page }) => {
   await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/automations/new");
-  await page.getByRole("button", { name: /Vertical and captioned from a watched folder/ }).click();
+  await page.getByRole("button", { name: /Vertical And Captioned From A Watched Folder/ }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.locator(".react-flow__node-trigger").click();
 

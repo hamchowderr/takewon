@@ -171,7 +171,7 @@ test("panels sit beside the canvas, never on top of it", async ({ page }) => {
   expect(await covered(page), "new automation page").toEqual([]);
 });
 
-test("settings open from the team menu and swap the sidebar for their own menu, like Linear", async ({
+test("settings open from your own menu and swap the sidebar for their own menu, like Linear", async ({
   page,
 }) => {
   await page.goto("/sign-up");
@@ -197,13 +197,13 @@ test("settings open from the team menu and swap the sidebar for their own menu, 
   await expect(page).toHaveURL(/\/settings\/integrations\/discord(\?discord=taken)?$/);
   await expect(page.getByRole("heading", { level: 1, name: "Discord" })).toBeVisible();
 
-  // Settings are not an everyday page: the main menu leaves them out, and the team's menu
-  // opens them.
+  // Settings are not an everyday page: the main menu leaves them out, and your own menu at
+  // the bottom opens them. The team switcher only switches teams.
   await page.goto("/library");
   const sidebar = page.locator("[data-sidebar=sidebar]").first();
   await expect(sidebar.getByRole("link", { name: "Library", exact: true })).toBeVisible();
   await expect(sidebar.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Wide Shop menu" }).click();
+  await page.getByRole("button", { name: "Open user menu" }).click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/settings\/brand$/);
 
@@ -266,9 +266,9 @@ test("the first-step hint and the On switches stay clear at a small laptop size"
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const hint = page.getByTestId("canvas-first-step-hint");
   await expect(hint).toBeVisible();
-  await page.getByRole("button", { name: "Add trigger" }).click();
+  await addTrigger(page);
   await expect(page.locator(".react-flow__node-trigger")).toHaveCount(2);
-  await page.getByRole("button", { name: "Add trigger" }).click();
+  await addTrigger(page);
   await expect(page.locator(".react-flow__node-trigger")).toHaveCount(3);
   await page.waitForTimeout(800);
   const canvas = await box(page, "[data-testid=canvas]");
@@ -328,3 +328,12 @@ test("the first-step hint and the On switches stay clear at a small laptop size"
     expect(s.x + s.width).toBeLessThanOrEqual(Math.min(list.x + list.width, SIZES[0].width));
   }
 });
+
+/** Another trigger is picked from the same list as the steps, under Add step. */
+async function addTrigger(page: Page) {
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page
+    .getByRole("complementary", { name: "Steps you can add" })
+    .getByRole("button", { name: "Another trigger", exact: true })
+    .click();
+}

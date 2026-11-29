@@ -41,6 +41,10 @@ const SEAMS = {
   "src/components/automations/workflow-bar.tsx": ["./approval-panel.paid"],
   "src/components/review/review-room.tsx": ["./share-dialog.paid"],
   "src/components/clients/client-view.tsx": ["./portal-settings.paid"],
+  "src/app/(auth)/accept-invitation/[invitationId]/page.tsx": [
+    "@/components/auth/accept-invitation.paid",
+  ],
+  "src/components/settings/team-card.tsx": ["./team-invites.paid"],
   "src/app/share/[token]/page.tsx": ["@/components/review/shared-review.paid"],
   "src/app/portal/[token]/page.tsx": ["@/components/portal.paid/portal-view"],
   "src/app/portal/[token]/[projectId]/page.tsx": ["@/components/portal.paid/portal-view"],

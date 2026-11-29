@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { RunStatusBadge } from "@/components/automations/run-status";
 import { Button } from "@/components/ui/button";
+import { LIST_ROW, LIST_ROW_LINK, LIST_ROWS } from "@/components/ui/item-list";
 import { errorMessage } from "@/lib/catalog";
 
 /** How a run on this file started, and what it made, in a few words. */
@@ -54,12 +55,12 @@ export function FileRuns(props: { itemId: Id<"libraryItems"> } | { uploadId: Id<
         </p>
       )}
       {runs.length > 0 && (
-        <ul className="flex flex-col gap-1" aria-label="Ran on this file">
+        <ul className={LIST_ROWS} aria-label="Ran on this file">
           {runs.map((each) => (
             <li key={each._id}>
               <Link
                 href={`/automations/${each.automationId}/runs/${each._id}`}
-                className="hover:bg-muted/60 -mx-2 flex flex-col gap-1 rounded-md px-2 py-1.5"
+                className={`${LIST_ROW_LINK} flex flex-col gap-1`}
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm">{each.automationName}</span>
@@ -74,9 +75,12 @@ export function FileRuns(props: { itemId: Id<"libraryItems"> } | { uploadId: Id<
       {suggested.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-muted-foreground text-xs">Suggested for this file</p>
-          <ul className="flex flex-col gap-1" aria-label="Suggested for this file">
+          <ul className={LIST_ROWS} aria-label="Suggested for this file">
             {suggested.map((automation) => (
-              <li key={automation._id} className="flex items-center justify-between gap-2">
+              <li
+                key={automation._id}
+                className={`${LIST_ROW} flex items-center justify-between gap-2`}
+              >
                 <span className="truncate text-sm">{automation.name}</span>
                 <Button
                   size="sm"

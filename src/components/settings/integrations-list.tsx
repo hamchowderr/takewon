@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { INTEGRATION_GROUPS, type IntegrationSlug, settingsHref } from "./settings-pages";
 import { SettingsTabs } from "./settings-shell";
+import { LIST_ROW_LINK, LIST_ROWS } from "@/components/ui/item-list";
 
 /** Where an app stands for this team: connected, not yet, or not set up on this dashboard. */
 export type AppState = "connected" | "off" | "unavailable";
@@ -115,7 +116,7 @@ export function IntegrationsList() {
     >
       {INTEGRATION_GROUPS.map((group) => (
         <TabsContent key={group.id} value={group.id}>
-          <ul className="-mx-3 flex flex-col" aria-label={group.label}>
+          <ul className={LIST_ROWS} aria-label={group.label}>
             {group.apps.map((app) => {
               const state = states[app.slug];
               const text = state ? STATE_TEXT[state] : null;
@@ -124,7 +125,7 @@ export function IntegrationsList() {
                   <Link
                     href={settingsHref(app.slug)}
                     data-integration={app.slug}
-                    className="hover:bg-muted focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg px-3 py-2.5 outline-none transition-colors focus-visible:ring-3"
+                    className={`${LIST_ROW_LINK} focus-visible:ring-ring/50 flex items-center gap-3 outline-none focus-visible:ring-3`}
                   >
                     <AppMark slug={app.slug} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">

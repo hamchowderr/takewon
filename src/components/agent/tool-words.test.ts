@@ -163,11 +163,11 @@ describe("what came back", () => {
     expect(
       resultWords("dash_overview", {
         automations: [
-          { name: "Clips for social", on: true, steps: 2 },
+          { name: "Clips For Social", on: true, steps: 2 },
           { name: "Drafts", on: false, steps: 1 },
         ],
       }),
-    ).toEqual(["Clips for social: on, 2 steps", "Drafts: off, 1 step"]);
+    ).toEqual(["Clips For Social: on, 2 steps", "Drafts: off, 1 step"]);
     expect(resultWords("dash_overview", { automations: [] })).toEqual(["No automations yet."]);
   });
 

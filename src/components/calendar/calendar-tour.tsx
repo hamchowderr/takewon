@@ -1,6 +1,6 @@
 "use client";
 
-import { PageTourButton, StartPageTour } from "@/components/tours/page-tour";
+import { StartPageTour } from "@/components/tours/page-tour";
 import type { Tour } from "@/components/ui/tour";
 
 export const CALENDAR_TOUR_ID = "calendar" as const;
@@ -80,9 +80,4 @@ export const CALENDAR_TOUR: Tour = {
 /** Starts the calendar tour the first time someone opens the calendar, once it has loaded. */
 export function StartCalendarTour({ ready }: { ready: boolean }) {
   return <StartPageTour tourId={CALENDAR_TOUR_ID} ready={ready} />;
-}
-
-/** Takes the calendar tour again. */
-export function CalendarTourButton() {
-  return <PageTourButton tourId={CALENDAR_TOUR_ID} />;
 }

@@ -1,9 +1,9 @@
 import type { AgentController, Session } from '@mastra/core/agent-controller';
 import { Mastra } from '@mastra/core/mastra';
 import { InMemoryStore } from '@mastra/core/storage';
-import { getFunctionName } from 'convex/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { type DashClient, useDashClientForTests } from '../../src/mastra/takewon/convex';
+import { standInDashboard } from '../../evals/stand-in-dashboard';
+import { useDashClientForTests } from '../../src/mastra/takewon/convex';
 import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
 
 /**
@@ -27,53 +27,14 @@ type Entry = {
     fixture: { match: Record<string, unknown>; response: unknown } | null;
   };
 };
-type Call = { kind: 'query' | 'mutation'; name: string; args: Record<string, unknown> };
-
 let controller: AgentController;
 let mastra: Mastra;
 let autoAllowed: readonly string[] = [];
-let calls: Call[] = [];
-
-const described = { outline: 'Automation', problems: [], enabled: false, music: [] };
-
-function answer(name: string): unknown {
-  switch (name) {
-    case 'automations:list':
-      return [
-        {
-          _id: 'auto_1',
-          name: 'Clips for social',
-          enabled: true,
-          stepCount: 2,
-          trigger: { kind: 'upload' },
-          lastRun: { status: 'done' },
-        },
-      ];
-    case 'automations:create':
-      return 'auto_new';
-    case 'automations:describe':
-    case 'automations:change':
-      return described;
-    default:
-      throw new Error(`The stand-in for Convex has no answer for ${name}`);
-  }
-}
-
-const fakeConvex = {
-  query: async (ref: never, args: Record<string, unknown>) => {
-    const name = getFunctionName(ref);
-    calls.push({ kind: 'query', name, args });
-    return answer(name);
-  },
-  mutation: async (ref: never, args: Record<string, unknown>) => {
-    const name = getFunctionName(ref);
-    calls.push({ kind: 'mutation', name, args });
-    return answer(name);
-  },
-} as unknown as DashClient;
+const dashboard = standInDashboard();
+const calls = dashboard.calls;
 
 beforeAll(async () => {
-  useDashClientForTests(() => fakeConvex);
+  useDashClientForTests(() => dashboard.client);
   const { chatAgent } = await import('../../src/mastra/agents/chat');
   const ac = await import('../../src/mastra/lib/agent-controller');
   autoAllowed = ac.AUTO_ALLOWED_TOOLS;
@@ -94,7 +55,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  calls = [];
+  dashboard.reset();
   forgetSessions();
   // What the dashboard hands over with each chat request: who, which team, what is open.
   rememberSession(USER, { convexToken: 'a-token', organizationId: 'team_1', automationId: null });
@@ -144,7 +105,7 @@ function expectOwnFixtures(journal: Entry[], hops: string[]) {
 }
 
 const BUILD =
-  'Build an automation that makes short clips with captions from each new recording I upload.';
+  'Build an automation that makes short Instagram Reels clips with captions from each new recording I upload.';
 
 describe("the dashboard's tools through the stand-in model", () => {
   it('looks at the automations without asking', async () => {
