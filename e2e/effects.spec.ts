@@ -28,7 +28,7 @@ test("the Effects page lists Takewon's effects by kind, searches them and opens 
   const list = page.getByRole("list", { name: "Motion" });
   await expect(list.getByRole("link", { name: /Name Lower Third/ })).toBeVisible();
   await expect(list.getByRole("link", { name: /Big Words/ })).toBeVisible();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effects Page.png` });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effects Page.png`, animations: "disabled" });
 
   // Each kind has its own tab, kept in the address.
   await page.getByRole("tab", { name: /Motion Styles/ }).click();
@@ -42,14 +42,14 @@ test("the Effects page lists Takewon's effects by kind, searches them and opens 
   await page.getByRole("textbox", { name: "Search effects" }).fill("numbers");
   const first = page.getByRole("list", { name: "Motion" }).getByRole("listitem").first();
   await expect(first).toHaveAttribute("data-entry", "builtin:piece/stat");
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effects Search.png` });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effects Search.png`, animations: "disabled" });
 
   // An effect's page says what it does, when to use it and how it shows.
   await first.getByRole("link").click();
   await expect(page.getByRole("heading", { level: 1, name: "Stat Card" })).toBeVisible();
   await expect(page.getByText("When to use it")).toBeVisible();
   await expect(page.getByText(/It sits at the side for about 3 seconds/)).toBeVisible();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effect Page.png` });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effect Page.png`, animations: "disabled" });
   await page.getByRole("link", { name: "Effects", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Effects" })).toBeVisible();
 });
@@ -69,7 +69,9 @@ test("the Effects page fits a phone", async ({ page }) => {
   });
   await page.goto("/effects");
   await expect(page.getByRole("heading", { level: 1, name: "Effects" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Name Lower Third/ })).toBeVisible();
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(wide).toBeLessThanOrEqual(390);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effects Page Phone.png` });
+  if (SHOTS)
+    await page.screenshot({ path: `${SHOTS}/Effects Page Phone.png`, animations: "disabled" });
 });
