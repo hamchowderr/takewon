@@ -18,6 +18,7 @@ import { AgentTeamCard } from "./agent-team-card";
 import { modelName, useAgentProfile } from "./agent-profile";
 import { AgentStudioCard } from "./agent-studio-card";
 import { AnthropicKeyCard } from "./anthropic-key-card";
+import { ChatGptPlanCard } from "./chatgpt-plan-card";
 import { BrandCard } from "./brand-card";
 import { CaptionsCard } from "./captions-card";
 import { EditorsCard } from "./editors-card";
@@ -103,6 +104,8 @@ export function AgentSettings() {
         { id: "instructions", label: "Instructions And Skills" },
         { id: "abilities", label: "What It Can Do" },
         { id: "key", label: "Your Anthropic Key" },
+        // Self-hosted copies only: the hosted app never offers plan usage.
+        ...(settings.chatgptPlanOffered ? [{ id: "chatgpt", label: "Your ChatGPT Plan" }] : []),
         ...(studio.canOpen ? [{ id: "studio", label: "Studio" }] : []),
       ]}
     >
@@ -124,6 +127,11 @@ export function AgentSettings() {
       <TabsContent value="key">
         <AnthropicKeyCard anthropicKey={settings.anthropicKey} canEdit={settings.canEdit} />
       </TabsContent>
+      {settings.chatgptPlanOffered && (
+        <TabsContent value="chatgpt">
+          <ChatGptPlanCard plan={settings.chatgptPlan} canEdit={settings.canEdit} />
+        </TabsContent>
+      )}
       {studio.canOpen && (
         <TabsContent value="studio">
           <AgentStudioCard state={profile} address={studio.address} />

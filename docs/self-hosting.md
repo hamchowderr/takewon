@@ -205,6 +205,15 @@ Each integration below is off until its settings are present, and shows up in Se
 
 The MCP server needs nothing set. AI apps that speak MCP (ChatGPT, Claude, Cursor, VS Code, n8n and others) connect to `CONVEX_SITE_URL/mcp` (or `MCP_ORIGIN/mcp`, below); every app signs in with OAuth (Better Auth, at `SITE_URL/api/auth`), n8n included. There are no API keys.
 
+#### Your ChatGPT plan
+
+On a self-hosted copy, an owner or admin can sign in with ChatGPT in Settings, Agent, Your ChatGPT Plan, and then pick one of the plan's models under Setup. The agent then runs on that ChatGPT plan instead of an API key, using OpenAI's [ChatGPT plan usage](https://developers.openai.com/siwc/quickstart) for apps people run themselves. Go, Plus, Pro and Business plans work, and what the agent does counts toward the plan's usage limits. Nothing needs setting.
+
+- OpenAI sends people back only to an address on `127.0.0.1` after they sign in. On a copy that runs on a server, that page won't load: copy the whole address from the browser's address bar and paste it into Settings to finish.
+- The tokens are kept encrypted, like saved keys, and only the agent server gets an access token, which Convex refreshes before it runs out. Signing out revokes the sign-in with OpenAI.
+- The hosted edition (`TAKEWON_EDITION=hosted`) never offers it: the tab is hidden, the sign-in is refused, and the agent server is never handed a token.
+- A plan model runs the chat agent. Steps that need a model of their own, such as Best moments and Chapters, keep using the API key.
+
 Settings on Convex take effect at once; settings on the agent server need a restart of that container.
 
 ## Every Setting
@@ -248,6 +257,7 @@ Settings on Convex take effect at once; settings on the agent server need a rest
 | `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`                                               | Dropbox              |                                                                                                                                                                                                                                                                                                                                  |
 | `MCP_ORIGIN`                                                                          | no                   | A domain of its own for the MCP server, such as `https://mcp.example.com`, pointed at the same place as `CONVEX_SITE_URL`. Apps then connect to `MCP_ORIGIN/mcp`, and access tokens are made for that address, so apps connected before the change connect again. Set `NEXT_PUBLIC_MCP_ORIGIN` on the web app to the same value. |
 | `OPENAI_APPS_CHALLENGE`                                                               | no                   | The token ChatGPT's app directory gives you to prove the MCP address is yours, served as plain text at `CONVEX_SITE_URL/.well-known/openai-apps-challenge`. Only for listing your own copy there.                                                                                                                                |
+| `CHATGPT_AUTH_URL`, `CHATGPT_API_URL`                                                 | no                   | Where signing in with ChatGPT and the plan's model list go: `https://auth.openai.com` and `https://api.openai.com/v1` unless set. Change them only to point at a stand-in for tests.                                                                                                                                             |
 
 `CONVEX_SITE_URL` is provided by Convex itself (from `CONVEX_SITE_ORIGIN` when self-hosted); do not set it.
 
@@ -277,6 +287,7 @@ In `deploy/compose.yml` the web app takes these from `deploy/.env` (`CONVEX_URL`
 | `CHAT_MODEL`                                                                  | no               | `provider/model`; `anthropic/claude-sonnet-5-5` in `deploy/compose.yml`.                                                                                                   |
 | `SIMPLE_CHAT_MODEL`                                                           | no               | The cheaper model for simple turns and for translating subtitles (`anthropic/claude-haiku-5-5`).                                                                           |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`         | one of them      | The key for the provider `CHAT_MODEL` names.                                                                                                                               |
+| `CHATGPT_API_URL`                                                             | no               | Where a model on a team's ChatGPT plan is called: `https://api.openai.com/v1` unless set. Change it only to point at a stand-in for tests.                                 |
 | `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_PUBLIC_KEY`           | Discord          |                                                                                                                                                                            |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`                                 | Telegram         |                                                                                                                                                                            |
 | `TEAMS_APP_ID`, `TEAMS_APP_PASSWORD`, `TEAMS_APP_TENANT_ID`, `TEAMS_APP_NAME` | Microsoft Teams  |                                                                                                                                                                            |
