@@ -174,6 +174,42 @@ const AD_MIDDLE = AD_SHAPES.length - 0.5;
 
 const WORKFLOWS: Starter[] = [
   {
+    id: "edit-in-a-style",
+    category: "clips",
+    name: "Edit In A Style",
+    description:
+      "Pick an edit style from the Effects page, such as Boardroom or Rapid Fire, and each video you upload is edited in it: the pauses cut, then the captions, motion graphics, cutaways, colour and sound the style uses. Parts a style leaves out are skipped, and any setting you change on a step yourself wins.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "video" },
+    nodes: [
+      {
+        id: "style_1",
+        kind: "edit-style",
+        input: { style: "builtin:edit_style/keynote" },
+        position: { x: 0, y: 0 },
+      },
+      { ...cleanup(), position: { x: NODE_GAP, y: 0 } },
+      { id: "broll_1", kind: "broll", input: {}, position: { x: 2 * NODE_GAP, y: 0 } },
+      { id: "motion_plan_1", kind: "motion-plan", input: {}, position: { x: 3 * NODE_GAP, y: 0 } },
+      { id: "motion_1", kind: "motion", input: {}, position: { x: 4 * NODE_GAP, y: 0 } },
+      step("caption_1", "video-caption", 5),
+      step("grade_1", "recipe-colour-grade", 6),
+      step("music_1", "recipe-background-music", 7),
+      step("loudness_1", "recipe-loudness", 8),
+    ],
+    edges: chain(
+      "style_1",
+      "cleanup_1",
+      "broll_1",
+      "motion_plan_1",
+      "motion_1",
+      "caption_1",
+      "grade_1",
+      "music_1",
+      "loudness_1",
+    ),
+  },
+  {
     id: "clean-up-recording",
     category: "clips",
     name: "Clean Up Pauses And Retakes",

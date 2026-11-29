@@ -12,6 +12,7 @@ import {
   lookFilter,
   NEUTRAL_FRAME,
   SAVED_LOOK_STEP,
+  COLOUR_GRADE_STEP,
   StepSetupError,
 } from "../src";
 
@@ -157,4 +158,48 @@ describe.skipIf(!hasFfmpeg)("looks on a real FFmpeg", () => {
     const sheet = await run(contactSheetRequest(path.join(dir, "wide.mp4"), 4, false), "sheet.png");
     expect(size(sheet)).toBe("1920x720");
   }, 60_000);
+});
+
+describe("Grade The Colour", () => {
+  const grade = getStep(COLOUR_GRADE_STEP)!;
+
+  it("is a recipe step that takes a video", () => {
+    expect(grade.title).toBe("Grade The Colour");
+    expect(grade.category).toBe("recipe");
+    expect(grade.primaryInput).toBe("video_url");
+  });
+
+  it("changes only the colour, keeping the shape and the sound", () => {
+    const request = grade.toRequest!(
+      {
+        video_url: "https://files.example/in.mp4",
+        brightness: 0.05,
+        contrast: 1.2,
+        saturation: 1,
+        warmth: 0.3,
+      },
+      {},
+    ) as {
+      filters: { filter: string }[];
+      outputs: { options: { option: string; argument: unknown }[] }[];
+    };
+    const filter = request.filters[0]!.filter;
+    expect(filter.startsWith("[0:v]")).toBe(true);
+    expect(filter).not.toMatch(/scale|crop|pad/);
+    expect(request.outputs[0]!.options).toContainEqual({ option: "-c:a", argument: "copy" });
+  });
+
+  it("with every number left as it is, only re-encodes", () => {
+    const request = grade.toRequest!(
+      {
+        video_url: "https://files.example/in.mp4",
+        brightness: 0,
+        contrast: 1,
+        saturation: 1,
+        warmth: 0,
+      },
+      {},
+    ) as { filters: { filter: string }[] };
+    expect(request.filters[0]!.filter).toBe("[0:v]format=yuv420p[v]");
+  });
 });

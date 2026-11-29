@@ -1,5 +1,6 @@
 import { BUILTIN_CAMERA_MOVES, BUILTIN_PIECES } from "./builtin/pieces";
 import { BUILTIN_CAPTION_LOOKS, BUILTIN_MOTION_PRESETS, BUILTIN_SOUNDS } from "./builtin/styles";
+import { BUILTIN_EDIT_STYLES } from "./builtin/edit_styles";
 import { savedId } from "./ids";
 import type { KitKind, OwnerLevel, StyleEntry, StyleKind } from "./types";
 
@@ -10,6 +11,7 @@ export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_MOTION_PRESETS,
   ...BUILTIN_CAPTION_LOOKS,
   ...BUILTIN_SOUNDS,
+  ...BUILTIN_EDIT_STYLES,
 ];
 
 const BY_ID = new Map(BUILTIN_ENTRIES.map((entry) => [entry.id, entry]));

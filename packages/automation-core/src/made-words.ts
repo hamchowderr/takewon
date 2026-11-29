@@ -74,6 +74,7 @@ const MADE_WORDS: Record<string, string> = {
   "recipe-song-teasers": "teaser",
   "recipe-variant-music": "with music",
   "recipe-saved-look": "styled",
+  "recipe-colour-grade": "graded",
   "recipe-split-shots": "shot",
   "recipe-beat-cut": "cut to the beat",
   "recipe-separate-mic": "with mic sound",

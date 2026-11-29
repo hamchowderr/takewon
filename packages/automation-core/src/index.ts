@@ -45,6 +45,7 @@ export * from "./content-goals";
 export * from "./calendar";
 export * from "./upload-parts";
 export * from "./motion";
+export * from "./edit-style";
 export * from "./product";
 export * from "./burn-captions";
 export * from "./triggers";

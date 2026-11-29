@@ -78,6 +78,7 @@ import type * as lib_discordPosts from "../lib/discordPosts.js";
 import type * as lib_disposableDomains from "../lib/disposableDomains.js";
 import type * as lib_drawing from "../lib/drawing.js";
 import type * as lib_dropbox from "../lib/dropbox.js";
+import type * as lib_editStyles from "../lib/editStyles.js";
 import type * as lib_edition from "../lib/edition.js";
 import type * as lib_emailBranding from "../lib/emailBranding.js";
 import type * as lib_emailKey from "../lib/emailKey.js";
@@ -291,6 +292,7 @@ declare const fullApi: ApiFromModules<{
   "lib/disposableDomains": typeof lib_disposableDomains;
   "lib/drawing": typeof lib_drawing;
   "lib/dropbox": typeof lib_dropbox;
+  "lib/editStyles": typeof lib_editStyles;
   "lib/edition": typeof lib_edition;
   "lib/emailBranding": typeof lib_emailBranding;
   "lib/emailKey": typeof lib_emailKey;

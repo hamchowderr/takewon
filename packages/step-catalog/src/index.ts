@@ -4,7 +4,7 @@ import type { StepDefinition } from "./define";
 import { editingRecipes } from "./editing";
 import { moreRecipes, recipes } from "./recipes";
 import { hiddenSteps, steps } from "./steps";
-import { savedLookStep } from "./looks";
+import { colourGradeStep, savedLookStep } from "./looks";
 import { variantRecipes } from "./variants";
 import { type SavedTeamStep, teamStepDefinition } from "./team-steps";
 
@@ -31,6 +31,7 @@ export const allSteps: StepDefinition[] = [
   ...editingRecipes,
   ...variantRecipes,
   savedLookStep,
+  colourGradeStep,
   ...beatRecipes,
   ...micRecipes,
 ];
