@@ -9,7 +9,7 @@
  *
  * Plan B-Roll (AI, only when a team adds it) reads the transcript instead and quotes the
  * moments worth covering and what to show; Add B-Roll uses that plan when it is there.
- * Every quote is found in the transcript word for word, as Best moments does.
+ * Every quote is found in the transcript word for word, as Best Moments does.
  */
 import { findQuote, sentencesOf, type Span, type Word } from "./moments";
 
