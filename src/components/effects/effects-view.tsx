@@ -100,7 +100,11 @@ export function EffectsView() {
           })
         }
       >
-        <TabsList variant="line" aria-label="Kinds of effect" className="-ml-3 overflow-x-auto">
+        <TabsList
+          variant="line"
+          aria-label="Kinds of effect"
+          className="-ml-3 w-[calc(100%+0.75rem)] justify-start overflow-x-auto"
+        >
           {LIBRARY_TABS.map((one) => (
             <TabsTrigger key={one.id} value={one.id} className="flex-none">
               {one.label}

@@ -74,4 +74,14 @@ test("the Effects page fits a phone", async ({ page }) => {
   expect(wide).toBeLessThanOrEqual(390);
   if (SHOTS)
     await page.screenshot({ path: `${SHOTS}/Effects Page Phone.png`, animations: "disabled" });
+
+  // The tabs scroll on their own; tapping one far to the right leaves the page where it is.
+  const heading = page.getByRole("heading", { level: 1, name: "Effects" });
+  const before = (await heading.boundingBox())!.x;
+  await page.getByRole("tab", { name: /Kits/ }).click();
+  await expect(page).toHaveURL(/\?tab=kits$/);
+  await expect(page.getByText(/No kits yet/)).toBeVisible();
+  expect((await heading.boundingBox())!.x).toBe(before);
+  if (SHOTS)
+    await page.screenshot({ path: `${SHOTS}/Effects Kits Phone.png`, animations: "disabled" });
 });
