@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   THUMBNAIL_KITS,
+  THUMBNAIL_LAYOUTS,
   THUMBNAIL_PLATFORMS,
   THUMBNAIL_SETS,
   getStep,
@@ -78,11 +79,13 @@ describe("Make Thumbnails", () => {
   });
 
   it("sends only what the toolkit takes, for every layout and platform set", () => {
-    for (const layout of ["big_face", "sticker", "headline_bar", "clean_cover"]) {
+    for (const layout of THUMBNAIL_LAYOUTS) {
       for (const made_for of Object.keys(THUMBNAIL_SETS)) {
         expectToolkitTakes(
           build({
-            words: "Three *big* lessons",
+            words: "Three *big* lessons in 5 minutes",
+            episode: "EP 12",
+            after_second: 40,
             layout,
             other_layout: "headline_bar",
             made_for,
@@ -120,6 +123,24 @@ describe("Make Thumbnails", () => {
     expect(body.layout).toBe("clean_cover");
     expect(body.words).toBeUndefined();
     expect(body.layouts).toBeUndefined();
+  });
+
+  it("makes a Headline Bar instead of a Big Number when the words hold no number", () => {
+    expect(build({ words: "Lessons from orbit", layout: "big_number" }).layout).toBe(
+      "headline_bar",
+    );
+    expect(build({ words: "5 lessons from orbit", layout: "big_number" }).layout).toBe(
+      "big_number",
+    );
+  });
+
+  it("sends the episode and the after picture's time only to the layouts that use them", () => {
+    expect(build({ words: "Hi", layout: "episode", episode: "S2 E4" }).episode).toBe("S2 E4");
+    expect(build({ words: "Hi", layout: "big_face", episode: "S2 E4" }).episode).toBeUndefined();
+    expect(build({ words: "Hi", layout: "before_after", after_second: 30 }).after_second).toBe(30);
+    expect(
+      build({ words: "Hi", layout: "headline_bar", after_second: 30 }).after_second,
+    ).toBeUndefined();
   });
 
   it("sends the other layout for the versions to take turns with", () => {
@@ -184,12 +205,9 @@ describe("thumbnail helpers", () => {
 
 describe("the built-in thumbnail kits", () => {
   it("are kit entries the step can use, one for each layout", () => {
-    expect(THUMBNAIL_KITS.map((entry) => entry.body.settings.layout).sort()).toEqual([
-      "big_face",
-      "clean_cover",
-      "headline_bar",
-      "sticker",
-    ]);
+    expect(THUMBNAIL_KITS.map((entry) => entry.body.settings.layout).sort()).toEqual(
+      [...THUMBNAIL_LAYOUTS].sort(),
+    );
     for (const entry of THUMBNAIL_KITS) {
       expect(entry.id).toMatch(/^builtin:kit\/thumbnail-[a-z-]+$/);
       expect(entry.kitKind).toBe("thumbnail");

@@ -12,7 +12,16 @@ import { titleFromFileName } from "./editing";
  * version, so this is one step.
  */
 
-export const THUMBNAIL_LAYOUTS = ["big_face", "sticker", "headline_bar", "clean_cover"] as const;
+export const THUMBNAIL_LAYOUTS = [
+  "big_face",
+  "sticker",
+  "headline_bar",
+  "clean_cover",
+  "before_after",
+  "big_number",
+  "point_at",
+  "episode",
+] as const;
 export type ThumbnailLayout = (typeof THUMBNAIL_LAYOUTS)[number];
 
 export const THUMBNAIL_LAYOUT_LABELS: Record<ThumbnailLayout, string> = {
@@ -20,6 +29,10 @@ export const THUMBNAIL_LAYOUT_LABELS: Record<ThumbnailLayout, string> = {
   sticker: "Sticker",
   headline_bar: "Headline Bar",
   clean_cover: "Clean Cover",
+  before_after: "Before And After",
+  big_number: "Big Number",
+  point_at: "Point At It",
+  episode: "Episode",
 };
 
 /** The toolkit's platform names, with the short code each one's files are named with. */
@@ -99,6 +112,19 @@ export function hexColor(value: string | undefined): string | undefined {
   if (!value) return undefined;
   if (/^#[0-9A-Fa-f]{6}$/.test(value)) return value.toLowerCase();
   return NAMED[value.toLowerCase()];
+}
+
+/** Whether the words hold a number, which Big Number draws huge. */
+export const hasNumber = (words: string) => /\d/.test(words);
+
+/**
+ * The layout actually asked for: Big Number with no number in the words becomes a Headline
+ * Bar, and with no words at all every version is a Clean Cover, which needs none.
+ */
+export function usableLayout(layout: ThumbnailLayout, words: string): ThumbnailLayout {
+  if (!words) return "clean_cover";
+  if (layout === "big_number" && !hasNumber(words)) return "headline_bar";
+  return layout;
 }
 
 /** The layout of each version, in order: the main one, then the other one, taking turns. */
@@ -182,6 +208,20 @@ export const imageThumbnailKit = defineStep({
       .default(true)
       .describe("Write the words in capitals")
       .meta({ title: "Capitals" }),
+    episode: z
+      .string()
+      .regex(/^[A-Za-z0-9 #.-]{1,10}$/)
+      .optional()
+      .describe("For the Episode layout: the badge, such as EP 12 or S2 E4")
+      .meta({ title: "Episode" }),
+    after_second: z
+      .number()
+      .min(0)
+      .optional()
+      .describe(
+        "For Before And After: the second the after picture is taken at. Empty takes it near the end of the video",
+      )
+      .meta({ title: "After picture at" }),
     png: z
       .boolean()
       .default(false)
@@ -205,9 +245,9 @@ export const imageThumbnailKit = defineStep({
   },
   toRequest: (b) => {
     const words = thumbnailWords(b.words, b.file_name);
-    // With no words to write, every version is a clean cover, which needs none.
-    const main: ThumbnailLayout = words ? b.layout : "clean_cover";
-    const other = words ? b.other_layout : undefined;
+    const main = usableLayout(b.layout, words);
+    const other = words && b.other_layout ? usableLayout(b.other_layout, words) : undefined;
+    const uses = new Set([main, other]);
     const primary = hexColor(b.primary_color);
     const brand = {
       ...(primary ? { primary } : {}),
@@ -223,6 +263,10 @@ export const imageThumbnailKit = defineStep({
       ...(words ? { words } : {}),
       ...(Object.keys(brand).length ? { brand } : {}),
       text_style: { all_caps: b.all_caps },
+      ...(uses.has("episode") && b.episode ? { episode: b.episode } : {}),
+      ...(uses.has("before_after") && b.after_second !== undefined
+        ? { after_second: b.after_second }
+        : {}),
       ...(b.png ? { png: true } : {}),
     };
   },
@@ -324,5 +368,41 @@ export const THUMBNAIL_KITS: ThumbnailKitEntry[] = [
     "YouTube thumbnails that must win a click among others; use Big Face or Headline Bar.",
     ["frame", "minimal", "cover"],
     { layout: "clean_cover", all_caps: false },
+  ),
+  kit(
+    "thumbnail-before-after",
+    "Before And After",
+    "Two moments side by side, tagged Before and After, with the words in a band.",
+    "Makeovers, edits, tutorials and anything that shows a change.",
+    "Videos where nothing changes between the start and the end.",
+    ["comparison", "change", "split"],
+    { layout: "before_after", all_caps: true },
+  ),
+  kit(
+    "thumbnail-big-number",
+    "Big Number",
+    "The number in the words drawn huge in the brand colour, the rest under it, the person cut out beside.",
+    "Lists, results and money: 5 lessons, $10K a month, 73% faster.",
+    "Titles with no number; it becomes a Headline Bar there.",
+    ["number", "list", "cut-out"],
+    { layout: "big_number", other_layout: "big_face", all_caps: true },
+  ),
+  kit(
+    "thumbnail-point-at-it",
+    "Point At It",
+    "The whole frame with a ring around one spot and an arrow to it from the words.",
+    "Reviews, screen recordings and reveals where one thing in the picture matters.",
+    "Talking heads with nothing in the frame worth pointing at.",
+    ["arrow", "circle", "reveal"],
+    { layout: "point_at", other_layout: "headline_bar", all_caps: true },
+  ),
+  kit(
+    "thumbnail-episode",
+    "Episode",
+    "A series cover: the frame fading into the brand background, the title low and the episode number in a badge.",
+    "Podcasts, series and weekly shows that should look alike from one episode to the next.",
+    "One-off videos; the badge says it belongs to a series.",
+    ["series", "podcast", "cover"],
+    { layout: "episode", all_caps: true },
   ),
 ];

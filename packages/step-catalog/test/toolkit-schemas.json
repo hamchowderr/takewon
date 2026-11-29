@@ -2019,9 +2019,13 @@
       "layout": {
         "type": "string",
         "enum": [
+          "before_after",
           "big_face",
+          "big_number",
           "clean_cover",
+          "episode",
           "headline_bar",
+          "point_at",
           "sticker"
         ]
       },
@@ -2030,9 +2034,13 @@
         "items": {
           "type": "string",
           "enum": [
+            "before_after",
             "big_face",
+            "big_number",
             "clean_cover",
+            "episode",
             "headline_bar",
+            "point_at",
             "sticker"
           ]
         },
@@ -2161,6 +2169,38 @@
           "width",
           "height"
         ]
+      },
+      "after_frame_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "after_second": {
+        "type": "number",
+        "minimum": 0
+      },
+      "episode": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9 #.-]{1,10}$"
+      },
+      "point": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
       },
       "png": {
         "type": "boolean"
