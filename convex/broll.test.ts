@@ -180,7 +180,7 @@ async function setUp(nodes: Node[]) {
     await ctx.db.insert("teamSettings", { organizationId: team, maxParallelJobs: 4 } as never);
     return await ctx.db.insert("automations", {
       organizationId: team,
-      name: "Talking head with B-Roll",
+      name: "Talking Head With B-Roll",
       enabled: true,
       trigger: { kind: "webhook" },
       nodes: nodes.map((node, index) => ({ ...node, position: { x: index * 300, y: 0 } })) as never,

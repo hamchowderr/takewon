@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useRef, useState, ViewTransition } from "rea
 import { useAgentContext } from "@/components/agent/agent-context";
 import { AgentTrigger, useAgentShortcut } from "@/components/agent/agent-rail";
 import { FullPageLoader } from "@/components/full-page-loader";
+import { PageTourSlot, type TourId } from "@/components/tours/page-tour";
 import { AlertNotices, useUnseenAlerts } from "@/components/inbox/alert-notices";
 import {
   AgentResting,
@@ -89,6 +90,8 @@ function Shell({
   // The video belongs to the page it was opened on: moving to another page closes it.
   const [watch, setWatch] = useState<{ pathname: string; playing: string | null } | null>(null);
   const watching = watch?.pathname === pathname;
+  // The tour the page on screen has, offered in the bar beside its video.
+  const [pageTour, setPageTour] = useState<TourId | null>(null);
 
   return (
     <SidebarProvider className="md:h-svh md:overflow-hidden">
@@ -110,6 +113,7 @@ function Shell({
             <div className="ml-auto flex items-center gap-3">
               <WatchHowButton
                 pathname={pathname}
+                tourId={pageTour}
                 open={watching}
                 onToggle={() => setWatch(watching ? null : { pathname, playing: null })}
               />
@@ -119,21 +123,23 @@ function Shell({
             </div>
           </header>
           <div data-page-frame className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <PageTransition key={pathname}>
-              <div className="flex flex-1 flex-col gap-4 p-4 pt-0 md:gap-6">
-                <TeamPaused organizationId={state.team.id} />
-                <TrialEnded organizationId={state.team.id} />
-                {watching && (
-                  <WatchHowPanel
-                    pathname={pathname}
-                    playing={watch.playing}
-                    onPlay={(playing) => setWatch({ pathname, playing })}
-                    onClose={() => setWatch(null)}
-                  />
-                )}
-                {children}
-              </div>
-            </PageTransition>
+            <PageTourSlot value={setPageTour}>
+              <PageTransition key={pathname}>
+                <div className="flex flex-1 flex-col gap-4 p-4 pt-0 md:gap-6">
+                  <TeamPaused organizationId={state.team.id} />
+                  <TrialEnded organizationId={state.team.id} />
+                  {watching && (
+                    <WatchHowPanel
+                      pathname={pathname}
+                      playing={watch.playing}
+                      onPlay={(playing) => setWatch({ pathname, playing })}
+                      onClose={() => setWatch(null)}
+                    />
+                  )}
+                  {children}
+                </div>
+              </PageTransition>
+            </PageTourSlot>
           </div>
         </SidebarInset>
         {/* The agent is a sidebar of its own on the right, opened from the robot in the bar

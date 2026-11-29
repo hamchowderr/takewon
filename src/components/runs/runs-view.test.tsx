@@ -60,7 +60,7 @@ describe("the Runs page", () => {
       failedCount: 3,
     });
     renderInApp(<RunsView />);
-    expect(screen.getByRole("tab", { name: "All runs" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "All Runs" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: /Failed/ }).textContent).toContain("3");
     expect(screen.getByText("episode-12.mp4")).toBeInTheDocument();
     // Each run is a row: its name opens the run, facts sit under it, its state on the right.

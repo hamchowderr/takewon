@@ -195,14 +195,15 @@ describe("settings in the sidebar", () => {
     expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Settings" })).toBeNull();
 
-    const teamMenu = screen.getByRole("button", { name: `${TEAM.name} menu` });
+    const teamMenu = screen.getByRole("button", { name: `${TEAM.name}, switch team` });
     fireEvent.pointerDown(teamMenu, { button: 0, ctrlKey: false });
-    const settings = await screen.findByRole("menuitem", { name: "Settings" });
-    expect(settings).toHaveAttribute("href", "/settings/brand");
-    expect(screen.getByRole("menuitem", { name: "Invite people" })).toHaveAttribute(
-      "href",
-      "/settings/team",
+    // The team switcher only switches teams: no Settings or Invite in it.
+    expect(await screen.findByRole("menuitem", { name: new RegExp(TEAM.name) })).toHaveAttribute(
+      "aria-current",
+      "true",
     );
+    expect(screen.queryByRole("menuitem", { name: "Settings" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Invite people" })).toBeNull();
   });
 
   test("while settings are open, the sidebar becomes their menu, grouped, with Back to app", () => {

@@ -49,6 +49,8 @@ import {
   ItemBadge,
   ItemList,
   ItemRow,
+  LIST_ROW,
+  LIST_ROWS,
   MetaLine,
   Pager,
   usePages,
@@ -60,7 +62,7 @@ import { triggerSummary } from "@/lib/automations";
 import { errorMessage } from "@/lib/catalog";
 import { downloadJson } from "@/lib/download";
 import { useActiveTeam } from "@/lib/team-context";
-import { dayOf, exactly, timeAgo } from "@/lib/when";
+import { dayAndTime, dayOf, exactly } from "@/lib/when";
 
 import { FlowStrip } from "./flow-strip";
 import { TeamFollowOns } from "./follow-ons";
@@ -216,9 +218,12 @@ export function AutomationsView() {
             <Hourglass className="size-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
             Waiting for approval
           </h2>
-          <ul className="flex flex-col gap-1">
+          <ul className={LIST_ROWS}>
             {approvals.map((approval) => (
-              <li key={approval.runStepId} className="flex items-center justify-between gap-3">
+              <li
+                key={approval.runStepId}
+                className={`${LIST_ROW} flex items-center justify-between gap-3`}
+              >
                 <span className="min-w-0 truncate text-sm">
                   {approval.automationName}
                   {approval.waitingSince && (
@@ -260,7 +265,7 @@ export function AutomationsView() {
             className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
-            All automations
+            All Automations
           </Link>
           <span aria-hidden="true" className="text-muted-foreground">
             /
@@ -317,7 +322,7 @@ export function AutomationsView() {
                       <MetaLine>
                         {each.count === 1 ? "1 automation" : `${each.count} automations`}
                         <span title={exactly(each.updatedAt)}>
-                          Last updated {timeAgo(each.updatedAt)}
+                          Last updated {dayAndTime(each.updatedAt)}
                         </span>
                         <span title={exactly(each.createdAt)}>Created {dayOf(each.createdAt)}</span>
                       </MetaLine>
@@ -518,7 +523,7 @@ function AutomationRow({
       meta={
         <MetaLine>
           <span title={exactly(automation.updatedAt)}>
-            Last updated {timeAgo(automation.updatedAt)}
+            Last updated {dayAndTime(automation.updatedAt)}
           </span>
           <span title={exactly(automation.createdAt)}>Created {dayOf(automation.createdAt)}</span>
           <span>
@@ -527,6 +532,7 @@ function AutomationRow({
           </span>
           <FlowStrip
             size="sm"
+            oneRow
             maxColumns={5}
             trigger={automation.trigger}
             nodes={automation.nodes as AutomationNode[]}
@@ -549,7 +555,7 @@ function AutomationRow({
               className="rounded-4xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <RunStatusBadge status={automation.lastRun.status} />
-              <span className="sr-only">, last run {timeAgo(automation.lastRun.startedAt)}</span>
+              <span className="sr-only">, last run {dayAndTime(automation.lastRun.startedAt)}</span>
             </Link>
           )}
           <span className="bg-background inline-flex h-7 items-center gap-2 rounded-lg px-2.5 text-xs font-medium shadow-xs">

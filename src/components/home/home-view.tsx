@@ -12,20 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
-
-const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const ago = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-
-/** "5 minutes ago", "yesterday", or a date for anything older than a week. */
-function since(at: number, now = Date.now()) {
-  const minutes = Math.round((at - now) / 60_000);
-  if (Math.abs(minutes) < 60) return ago.format(minutes, "minute");
-  const hours = Math.round(minutes / 60);
-  if (Math.abs(hours) < 24) return ago.format(hours, "hour");
-  const days = Math.round(hours / 24);
-  if (Math.abs(days) < 7) return ago.format(days, "day");
-  return when.format(at);
-}
+import { dayAndTime } from "@/lib/when";
 
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
@@ -134,9 +121,9 @@ export function HomeView() {
                   )
                 }
               >
-                <ul className="bg-surface divide-background grid divide-y-2 rounded-xl">
+                <ul className="grid gap-2">
                   {processingDown && (
-                    <li className="flex items-center gap-3 px-4 py-3">
+                    <li className="bg-surface flex items-center gap-3 rounded-xl px-4 py-3">
                       <CircleAlert
                         className="text-destructive size-4 shrink-0"
                         aria-hidden="true"
@@ -158,7 +145,10 @@ export function HomeView() {
                     </li>
                   )}
                   {approvals.map((approval) => (
-                    <li key={approval.runStepId} className="flex items-center gap-3 px-4 py-3">
+                    <li
+                      key={approval.runStepId}
+                      className="bg-surface flex items-center gap-3 rounded-xl px-4 py-3"
+                    >
                       <Hourglass
                         className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
                         aria-hidden="true"
@@ -175,7 +165,7 @@ export function HomeView() {
                         </p>
                         {approval.waitingSince && (
                           <p className="text-muted-foreground text-xs">
-                            Since {since(approval.waitingSince)}
+                            Since {dayAndTime(approval.waitingSince)}
                           </p>
                         )}
                       </div>
@@ -190,7 +180,10 @@ export function HomeView() {
                     </li>
                   ))}
                   {summary.failures.map((run) => (
-                    <li key={run.runId} className="flex items-center gap-3 px-4 py-3">
+                    <li
+                      key={run.runId}
+                      className="bg-surface flex items-center gap-3 rounded-xl px-4 py-3"
+                    >
                       <TriangleAlert
                         className="text-destructive size-4 shrink-0"
                         aria-hidden="true"
@@ -199,7 +192,10 @@ export function HomeView() {
                         <p className="truncate text-sm">
                           <span className="font-medium">{run.automationName}</span> failed
                           {run.startedWith && <> on {run.startedWith}</>}
-                          <span className="text-muted-foreground"> · {since(run.startedAt)}</span>
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {dayAndTime(run.startedAt)}
+                          </span>
                         </p>
                         {run.error && (
                           <FailureText
@@ -241,18 +237,19 @@ export function HomeView() {
                   it was working on.
                 </p>
               ) : (
-                <ul className="bg-surface grid rounded-xl p-1">
+                <ul className="grid gap-2">
                   {summary.recentRuns.map((run) => (
                     <li key={run.runId}>
                       <Link
                         href={`/automations/${run.automationId}/runs/${run.runId}`}
                         transitionTypes={["nav-forward"]}
-                        className="hover:bg-muted focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-3"
+                        className="bg-surface hover:bg-muted focus-visible:ring-ring/50 flex min-h-16 items-center gap-3 rounded-xl px-4 py-3 transition-colors outline-none focus-visible:ring-3"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{run.automationName}</p>
                           <p className="text-muted-foreground truncate text-xs">
-                            {run.startedWith ?? "Started without a file"} · {since(run.startedAt)}
+                            {run.startedWith ?? "Started without a file"} ·{" "}
+                            {dayAndTime(run.startedAt)}
                           </p>
                         </div>
                         <RunStatusBadge status={run.status} />

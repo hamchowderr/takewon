@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
-import { exactly, timeAgo } from "@/lib/when";
+import { dayAndTime, exactly } from "@/lib/when";
 
 import { OperatorOnly } from "./operator-only";
 
@@ -142,7 +142,7 @@ function BetaTesters() {
                     <span>{row.email}</span>
                     {row.source && <span>From {row.source}</span>}
                     {row.newsletter && <span>Asked for news</span>}
-                    <span title={exactly(row.appliedAt)}>Signed up {timeAgo(row.appliedAt)}</span>
+                    <span title={exactly(row.appliedAt)}>Signed up {dayAndTime(row.appliedAt)}</span>
                   </MetaLine>
                 }
                 badges={

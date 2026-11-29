@@ -47,7 +47,7 @@ test("a coach is asked what they make and their first upload starts the fitting 
   await expect(page.getByRole("heading", { name: "Suggest these on your uploads" })).toBeVisible();
   const picks = page.getByRole("list", { name: "Ready-made automations for you" });
   await expect(picks.getByRole("checkbox")).toHaveCount(1);
-  const pack = picks.getByRole("checkbox", { name: /Coaching session pack/ });
+  const pack = picks.getByRole("checkbox", { name: /Coaching Session Pack/ });
   await expect(pack).not.toBeChecked();
   await expect(page.getByText(/Runs after/)).toHaveCount(0);
   await pack.click();
@@ -63,7 +63,7 @@ test("a coach is asked what they make and their first upload starts the fitting 
 
   // The first upload goes in. Nothing runs by itself: it shows on the file, one press away.
   await expect(page.getByRole("heading", { name: "Upload your first recording" })).toBeVisible();
-  await expect(page.getByText(/Coaching session pack/).first()).toBeVisible();
+  await expect(page.getByText(/Coaching Session Pack/).first()).toBeVisible();
   // A coach records on calls, so their meeting apps are offered beside the upload.
   const meetings = page.getByRole("region", { name: "Record your sessions on a call?" });
   await expect(meetings.getByRole("link", { name: /Connect Zoom/ })).toBeVisible();
@@ -74,23 +74,23 @@ test("a coach is asked what they make and their first upload starts the fitting 
   await expect(started.getByText("clip.webm")).toBeVisible({ timeout: 30_000 });
   const suggested = started.getByRole("list", { name: "Suggested for this file" });
   await expect(
-    suggested.getByRole("button", { name: "Run Coaching session pack on this file" }),
+    suggested.getByRole("button", { name: "Run Coaching Session Pack on this file" }),
   ).toBeVisible({ timeout: 60_000 });
   await expect(started.getByRole("list", { name: "Ran on this file" })).toHaveCount(0);
   // One press runs it on this file, and it moves to what ran, with how it is doing.
   // The suggestions can re-render while the upload's first steps settle, which can swallow a
   // press on a busy machine, so press again until the run shows (the button goes once it does).
   const ran = started.getByRole("list", { name: "Ran on this file" });
-  const run = suggested.getByRole("button", { name: "Run Coaching session pack on this file" });
+  const run = suggested.getByRole("button", { name: "Run Coaching Session Pack on this file" });
   await expect(async () => {
     if (await run.isVisible()) await run.click({ timeout: 5_000 });
-    await expect(ran.getByRole("link", { name: /Coaching session pack/ }).first()).toBeVisible({
+    await expect(ran.getByRole("link", { name: /Coaching Session Pack/ }).first()).toBeVisible({
       timeout: 10_000,
     });
   }).toPass({ timeout: 60_000 });
   await expect(ran.getByText(/Run by hand/)).toBeVisible();
   await expect(
-    suggested.getByRole("button", { name: "Run Coaching session pack on this file" }),
+    suggested.getByRole("button", { name: "Run Coaching Session Pack on this file" }),
   ).toHaveCount(0);
 
   await page.getByRole("button", { name: /Go to the dashboard/ }).click();
@@ -108,8 +108,8 @@ test("a coach is asked what they make and their first upload starts the fitting 
 
   // It is on the team's automations list, and nothing else was added.
   await page.goto("/automations");
-  await expect(page.getByRole("link", { name: "Coaching session pack" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sermon, webinar or lecture pack" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Coaching Session Pack" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sermon, Webinar Or Lecture Pack" })).toHaveCount(0);
 });
 
 test("setting up never asks about a toolkit; a copy that lends none connects one in Settings", async ({
@@ -147,7 +147,7 @@ test("setting up never asks about a toolkit; a copy that lends none connects one
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Instagram" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByRole("checkbox", { name: /Coaching session pack/ }).click();
+  await page.getByRole("checkbox", { name: /Coaching Session Pack/ }).click();
   await page.getByRole("button", { name: "Add 1 automation" }).click();
 
   // This copy lends no toolkit, so there is nowhere to upload to yet: the last screen says
@@ -156,7 +156,7 @@ test("setting up never asks about a toolkit; a copy that lends none connects one
     page.getByRole("heading", { name: "Connect A Toolkit When You're Ready" }),
   ).toBeVisible();
   await expect(page.getByLabel("Choose a recording to upload")).toHaveCount(0);
-  await expect(page.getByText(/Coaching session pack/).first()).toBeVisible();
+  await expect(page.getByText(/Coaching Session Pack/).first()).toBeVisible();
   await page.getByRole("button", { name: /Go to the dashboard/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("dialog")).toContainText("Welcome to Takewon");

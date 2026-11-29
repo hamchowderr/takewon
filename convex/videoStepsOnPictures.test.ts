@@ -5,7 +5,7 @@ import { encryptSecret } from "./lib/crypto";
 import { startRun } from "./lib/runner";
 import { addPerson, addTeam, backend } from "./test.setup";
 
-// Found while recording the explainer videos (2026-11-22): "Caption every new upload" run by
+// Found while recording the explainer videos (2026-11-22): "Caption Every New Upload" run by
 // hand on a PNG tried three times over 2.5 minutes, then failed in the toolkit's words.
 const PICTURE = "https://files.example/uploads/Harbor-Lane-logo.png";
 
@@ -47,7 +47,7 @@ async function runOn(stepId: string, file: string) {
     });
     const automationId = await ctx.db.insert("automations", {
       organizationId: team,
-      name: "Caption every new upload",
+      name: "Caption Every New Upload",
       enabled: true,
       trigger: { kind: "webhook" },
       nodes: [{ id: "step", kind: "step", stepId, input: {}, position: { x: 0, y: 0 } }] as never,
