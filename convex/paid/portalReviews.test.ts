@@ -1,10 +1,10 @@
 import { teamFolder, uploadRef } from "@takewon/automation-core";
 import { afterEach, describe, expect, test } from "vitest";
 
-import { api } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { addPerson, addTeam, backend } from "./test.setup";
-import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
+import { api } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { addPerson, addTeam, backend } from "../test.setup";
+import { connectToolkit, fakeToolkitStorage } from "../test.toolkit";
 
 // The review rooms a client reaches through their portal, the team's look in them, and
 // downloading finished pieces (2026-11-22).
@@ -52,7 +52,7 @@ async function agency() {
     shorts: 1,
     clientId: bright,
   });
-  const token = await owner.as.mutation(api.portal.set, {
+  const token = await owner.as.mutation(api.paid.portal.set, {
     clientId: acme,
     allowVerdict: true,
     showTeamComments: false,
@@ -80,13 +80,13 @@ describe("review rooms opened from a client's portal", () => {
     const world = await agency();
     const { t, owner, acme, episode, token } = world;
     await readyForReview(world, episode, world.inFolder("ep.mp4"));
-    const share = await t.mutation(api.portal.openReview, { token, projectId: episode });
-    expect(await t.query(api.sharedReview.room, { token: share })).not.toBeNull();
+    const share = await t.mutation(api.paid.portal.openReview, { token, projectId: episode });
+    expect(await t.query(api.paid.sharedReview.room, { token: share })).not.toBeNull();
 
-    await owner.as.mutation(api.portal.stop, { clientId: acme });
-    expect(await t.query(api.sharedReview.room, { token: share })).toBeNull();
+    await owner.as.mutation(api.paid.portal.stop, { clientId: acme });
+    expect(await t.query(api.paid.sharedReview.room, { token: share })).toBeNull();
     await expect(
-      t.mutation(api.sharedReview.verdict, {
+      t.mutation(api.paid.sharedReview.verdict, {
         token: share,
         guestId: GUEST,
         name: "Riley",
@@ -94,40 +94,40 @@ describe("review rooms opened from a client's portal", () => {
       }),
     ).rejects.toThrow(/no longer shared/);
     // Switched on again, the portal has a new link and opens a new room link.
-    const again = await owner.as.mutation(api.portal.set, {
+    const again = await owner.as.mutation(api.paid.portal.set, {
       clientId: acme,
       allowVerdict: true,
       showTeamComments: false,
     });
-    const reopened = await t.mutation(api.portal.openReview, { token: again, projectId: episode });
+    const reopened = await t.mutation(api.paid.portal.openReview, { token: again, projectId: episode });
     expect(reopened).not.toBe(share);
-    expect(await t.query(api.sharedReview.room, { token: share })).toBeNull();
+    expect(await t.query(api.paid.sharedReview.room, { token: share })).toBeNull();
   });
 
   test("close when the client is deleted", async () => {
     const world = await agency();
     const { t, owner, acme, episode, token } = world;
     await readyForReview(world, episode, world.inFolder("ep.mp4"));
-    const share = await t.mutation(api.portal.openReview, { token, projectId: episode });
+    const share = await t.mutation(api.paid.portal.openReview, { token, projectId: episode });
     await owner.as.mutation(api.clients.remove, { clientId: acme });
-    expect(await t.query(api.sharedReview.room, { token: share })).toBeNull();
+    expect(await t.query(api.paid.sharedReview.room, { token: share })).toBeNull();
   });
 
   test("follow the portal's settings as they are now", async () => {
     const world = await agency();
     const { t, owner, acme, episode, token } = world;
     await readyForReview(world, episode, world.inFolder("ep.mp4"));
-    const share = await t.mutation(api.portal.openReview, { token, projectId: episode });
-    expect((await t.query(api.sharedReview.room, { token: share }))!.allowVerdict).toBe(true);
+    const share = await t.mutation(api.paid.portal.openReview, { token, projectId: episode });
+    expect((await t.query(api.paid.sharedReview.room, { token: share }))!.allowVerdict).toBe(true);
 
-    await owner.as.mutation(api.portal.set, {
+    await owner.as.mutation(api.paid.portal.set, {
       clientId: acme,
       allowVerdict: false,
       showTeamComments: false,
     });
-    expect((await t.query(api.sharedReview.room, { token: share }))!.allowVerdict).toBe(false);
+    expect((await t.query(api.paid.sharedReview.room, { token: share }))!.allowVerdict).toBe(false);
     await expect(
-      t.mutation(api.sharedReview.verdict, {
+      t.mutation(api.paid.sharedReview.verdict, {
         token: share,
         guestId: GUEST,
         name: "Riley",
@@ -141,22 +141,22 @@ describe("review rooms opened from a client's portal", () => {
     const { t, owner, acme, episode, token } = world;
     await readyForReview(world, episode, world.inFolder("ep.mp4"));
     const reviewId = (await t.run((ctx) => ctx.db.get(episode)))!.reviewId!;
-    const teams = await owner.as.mutation(api.reviewShares.set, {
+    const teams = await owner.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: false,
       showTeamComments: true,
     });
-    const share = await t.mutation(api.portal.openReview, { token, projectId: episode });
+    const share = await t.mutation(api.paid.portal.openReview, { token, projectId: episode });
     expect(share).not.toBe(teams);
-    expect((await t.query(api.sharedReview.room, { token: share }))!.allowVerdict).toBe(true);
+    expect((await t.query(api.paid.sharedReview.room, { token: share }))!.allowVerdict).toBe(true);
     // The team's dialog still shows its own link, not the portal's.
-    expect(await owner.as.query(api.reviewShares.forReview, { reviewId })).toMatchObject({
+    expect(await owner.as.query(api.paid.reviewShares.forReview, { reviewId })).toMatchObject({
       token: teams,
       allowVerdict: false,
     });
 
-    await owner.as.mutation(api.portal.stop, { clientId: acme });
-    expect(await t.query(api.sharedReview.room, { token: teams })).not.toBeNull();
+    await owner.as.mutation(api.paid.portal.stop, { clientId: acme });
+    expect(await t.query(api.paid.sharedReview.room, { token: teams })).not.toBeNull();
   });
 
   test("show the team's look, with its uploaded logo through the room's link", async () => {
@@ -176,13 +176,13 @@ describe("review rooms opened from a client's portal", () => {
       organizationId: team,
       brand: { logo: uploadRef(logo), color: "#112233" },
     });
-    const share = await t.mutation(api.portal.openReview, { token, projectId: episode });
-    const room = (await t.query(api.sharedReview.room, { token: share }))!;
+    const share = await t.mutation(api.paid.portal.openReview, { token, projectId: episode });
+    const room = (await t.query(api.paid.sharedReview.room, { token: share }))!;
     expect(room.brand).toEqual({ logo: uploadRef(logo), color: "#112233" });
-    const link = await t.action(api.sharedReview.logoLink, { token: share });
+    const link = await t.action(api.paid.sharedReview.logoLink, { token: share });
     const key = (await t.run((ctx) => ctx.db.get(logo)))!.key;
     expect(decodeURIComponent(new URL(link!).pathname)).toContain(key);
-    expect(await t.action(api.sharedReview.logoLink, { token: "b".repeat(64) })).toBeNull();
+    expect(await t.action(api.paid.sharedReview.logoLink, { token: "b".repeat(64) })).toBeNull();
   });
 });
 
@@ -193,11 +193,11 @@ describe("downloading finished pieces from the portal", () => {
     const slotId = await readyForReview(world, episode, world.inFolder("render-123.mp4"));
     // Waiting for review: not the client's to download yet.
     expect(
-      await t.action(api.portal.downloadLink, { token, projectId: episode, slotId }),
+      await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId }),
     ).toBeNull();
 
     await owner.as.mutation(api.projects.setStatus, { deliverableId: slotId, status: "approved" });
-    const link = await t.action(api.portal.downloadLink, { token, projectId: episode, slotId });
+    const link = await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId });
     const url = new URL(link!);
     expect(url.searchParams.get("download")).toBe("Full video.mp4");
     expect(decodeURIComponent(url.pathname)).toContain("Finished/render-123.mp4");
@@ -209,7 +209,7 @@ describe("downloading finished pieces from the portal", () => {
     const elsewhere = "https://cdn.example/episode-12.mp4";
     const slotId = await readyForReview(world, episode, elsewhere);
     await owner.as.mutation(api.projects.setStatus, { deliverableId: slotId, status: "published" });
-    expect(await t.action(api.portal.downloadLink, { token, projectId: episode, slotId })).toBe(
+    expect(await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId })).toBe(
       elsewhere,
     );
   });
@@ -222,14 +222,14 @@ describe("downloading finished pieces from the portal", () => {
     // Their slot, asked for through this client's project or their own.
     for (const projectId of [episode, theirs]) {
       expect(
-        await t.action(api.portal.downloadLink, { token, projectId, slotId: others }),
+        await t.action(api.paid.portal.downloadLink, { token, projectId, slotId: others }),
       ).toBeNull();
     }
     const mine = await readyForReview(world, episode, world.inFolder("ep.mp4"));
     await owner.as.mutation(api.projects.setStatus, { deliverableId: mine, status: "approved" });
-    await owner.as.mutation(api.portal.stop, { clientId: acme });
+    await owner.as.mutation(api.paid.portal.stop, { clientId: acme });
     expect(
-      await t.action(api.portal.downloadLink, { token, projectId: episode, slotId: mine }),
+      await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId: mine }),
     ).toBeNull();
   });
 });

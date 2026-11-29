@@ -7,13 +7,13 @@ import { describe, expect, test, vi } from "vitest";
 import { answerQuery, mutationOf } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import { ShareDialog } from "./share-dialog";
+import { ShareDialog } from "./share-dialog.paid";
 
 const REVIEW = "rev_1" as Id<"reviews">;
 const TOKEN = "b".repeat(64);
 
 function open(share: unknown) {
-  answerQuery(api.reviewShares.forReview, share);
+  answerQuery(api.paid.reviewShares.forReview, share);
   renderInApp(<ShareDialog reviewId={REVIEW} />);
   return userEvent.setup();
 }
@@ -27,9 +27,9 @@ describe("sharing a review with a client", () => {
     expect(screen.getByRole("switch", { name: "Let them approve" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Show the team's comments" })).not.toBeChecked();
     await user.click(screen.getByRole("switch", { name: "Show the team's comments" }));
-    expect(mutationOf(api.reviewShares.set)).not.toHaveBeenCalled();
+    expect(mutationOf(api.paid.reviewShares.set)).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Create link" }));
-    expect(mutationOf(api.reviewShares.set)).toHaveBeenCalledWith({
+    expect(mutationOf(api.paid.reviewShares.set)).toHaveBeenCalledWith({
       reviewId: REVIEW,
       allowVerdict: true,
       showTeamComments: true,
@@ -54,13 +54,13 @@ describe("sharing a review with a client", () => {
     expect(screen.getByRole("button", { name: "Copied" })).toBeVisible();
 
     await user.click(screen.getByRole("switch", { name: "Let them approve" }));
-    expect(mutationOf(api.reviewShares.set)).toHaveBeenCalledWith({
+    expect(mutationOf(api.paid.reviewShares.set)).toHaveBeenCalledWith({
       reviewId: REVIEW,
       allowVerdict: false,
       showTeamComments: false,
     });
     await user.click(screen.getByRole("button", { name: "Stop sharing" }));
-    expect(mutationOf(api.reviewShares.stop)).toHaveBeenCalledWith({ reviewId: REVIEW });
+    expect(mutationOf(api.paid.reviewShares.stop)).toHaveBeenCalledWith({ reviewId: REVIEW });
   });
 
   test("says when the link stops working, and adds 30 days", async () => {
@@ -74,7 +74,7 @@ describe("sharing a review with a client", () => {
     await user.click(screen.getByRole("button", { name: "Share" }));
     expect(screen.getByText(/The link works until 23 December/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Add 30 days" }));
-    expect(mutationOf(api.reviewShares.renew)).toHaveBeenCalledWith({ reviewId: REVIEW });
+    expect(mutationOf(api.paid.reviewShares.renew)).toHaveBeenCalledWith({ reviewId: REVIEW });
   });
 
   test("offers to make a link that ran out work again", async () => {
@@ -88,7 +88,7 @@ describe("sharing a review with a client", () => {
     await user.click(screen.getByRole("button", { name: "Share" }));
     expect(screen.getByText(/The link stopped working on 1 October/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Make it work again" }));
-    expect(mutationOf(api.reviewShares.renew)).toHaveBeenCalledWith({ reviewId: REVIEW });
+    expect(mutationOf(api.paid.reviewShares.renew)).toHaveBeenCalledWith({ reviewId: REVIEW });
   });
 
   test("explains the link is paused while the review is approved", async () => {

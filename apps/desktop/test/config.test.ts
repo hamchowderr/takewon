@@ -56,7 +56,7 @@ describe("what the dashboard's pages may do inside the app", () => {
 describe("the app's details", () => {
   const config = read("tauri.conf.json");
 
-  test("takes its name from product.json, with the motto, under the AGPL", () => {
+  test("takes its name from product.json, with the motto, under the Sustainable Use License", () => {
     // tauri.conf.json can't read product.json, so this keeps the two the same.
     const { name } = JSON.parse(
       readFileSync(fileURLToPath(new URL("../product.json", import.meta.url)), "utf8"),
@@ -64,7 +64,7 @@ describe("the app's details", () => {
     expect(config.productName).toBe(name);
     expect(config.bundle.longDescription).toContain(name);
     expect(config.bundle.shortDescription).toBe("Your content, social media ready.");
-    expect(config.bundle.license).toBe("AGPL-3.0-or-later");
+    expect(config.bundle.license).toBe("LicenseRef-Sustainable-Use-1.0");
   });
 
   test("keeps a strict content policy on its own pages", () => {

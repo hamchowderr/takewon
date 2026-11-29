@@ -12,7 +12,7 @@ import { missingTourTargets } from "@/test/tours";
 
 import { ReviewRoom } from "./review-room";
 import { REVIEW_TOUR } from "./review-tour";
-import { SharedReview } from "./shared-review";
+import { SharedReview } from "./shared-review.paid";
 
 // The review room and the client's share link on a phone: one column that scrolls inside
 // the room, the decision as two big buttons along the bottom, and the box to write a note
@@ -153,8 +153,8 @@ describe("a shared review on a client's phone", () => {
       "takewon:share-guest",
       JSON.stringify({ id: "riley-browser-0001", name: "Riley" }),
     );
-    answerQuery(api.sharedReview.room, value);
-    answerQuery(api.sharedReview.comments, []);
+    answerQuery(api.paid.sharedReview.room, value);
+    answerQuery(api.paid.sharedReview.comments, []);
     render(
       <TooltipProvider>
         <SharedReview token={TOKEN} />
@@ -169,7 +169,7 @@ describe("a shared review on a client's phone", () => {
     const decision = bar()!;
     expect(decision.closest("[data-room-scroll]")).toBeNull();
     await user.click(within(decision).getByRole("button", { name: "Approve" }));
-    expect(mutationOf(api.sharedReview.verdict)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.paid.sharedReview.verdict)).toHaveBeenLastCalledWith({
       token: TOKEN,
       guestId: "riley-browser-0001",
       name: "Riley",

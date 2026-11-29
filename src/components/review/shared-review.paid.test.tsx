@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { actionOf, answerQuery, mutationOf } from "@/test/convex";
 
-import { SharedReview } from "./shared-review";
+import { SharedReview } from "./shared-review.paid";
 
 const TOKEN = "a".repeat(64);
 const KEY = "takewon:share-guest";
@@ -44,8 +44,8 @@ const note = (over: Record<string, unknown>) => ({
 });
 
 function open(value: unknown = room(), comments: unknown[] = []) {
-  answerQuery(api.sharedReview.room, value);
-  answerQuery(api.sharedReview.comments, comments);
+  answerQuery(api.paid.sharedReview.room, value);
+  answerQuery(api.paid.sharedReview.comments, comments);
   const view = render(
     <TooltipProvider>
       <SharedReview token={TOKEN} />
@@ -67,14 +67,14 @@ describe("a review shared with a client", () => {
   });
 
   test("says a link ran out after 30 days and can be renewed", () => {
-    answerQuery(api.sharedReview.ended, "expired");
+    answerQuery(api.paid.sharedReview.ended, "expired");
     open(null);
     expect(screen.getByRole("heading", { name: "This review is no longer shared" })).toBeVisible();
     expect(screen.getByText(/Review links stop working after 30 days/)).toBeVisible();
   });
 
   test("says the review is approved when that closed the link", () => {
-    answerQuery(api.sharedReview.ended, "approved");
+    answerQuery(api.paid.sharedReview.ended, "approved");
     open(null);
     expect(screen.getByRole("heading", { name: "This review is approved" })).toBeVisible();
   });
@@ -133,7 +133,7 @@ describe("a review shared with a client", () => {
     Object.defineProperty(player, "currentTime", { value: 4.5, writable: true });
     const box = screen.getByRole("textbox", { name: "Comment at this moment" });
     await user.type(box, "Bigger logo please{Enter}");
-    expect(mutationOf(api.sharedReview.comment)).toHaveBeenCalledWith({
+    expect(mutationOf(api.paid.sharedReview.comment)).toHaveBeenCalledWith({
       token: TOKEN,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -166,7 +166,7 @@ describe("a review shared with a client", () => {
       1,
     );
     await user.click(within(comments).getByRole("button", { name: "Delete your comment" }));
-    expect(mutationOf(api.sharedReview.removeComment)).toHaveBeenCalledWith({
+    expect(mutationOf(api.paid.sharedReview.removeComment)).toHaveBeenCalledWith({
       token: TOKEN,
       guestId: "riley-browser-0001",
       commentId: "c1",
@@ -179,7 +179,7 @@ describe("a review shared with a client", () => {
     signedAs();
     const { user } = open();
     await user.click(screen.getByRole("button", { name: "Approve" }));
-    expect(mutationOf(api.sharedReview.verdict)).toHaveBeenCalledWith({
+    expect(mutationOf(api.paid.sharedReview.verdict)).toHaveBeenCalledWith({
       token: TOKEN,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -208,7 +208,7 @@ describe("a shared review in the team's look", () => {
 
   test("wears the team's colour and shows its uploaded logo, asked for with the link", async () => {
     signedAs();
-    const logoLink = actionOf(api.sharedReview.logoLink).mockResolvedValue(
+    const logoLink = actionOf(api.paid.sharedReview.logoLink).mockResolvedValue(
       "https://files.example/salt-house.png?signed",
     );
     const { container } = open(room({ brand: { logo: "upload:u1", color: "#FFCC00" } }));
@@ -220,7 +220,7 @@ describe("a shared review in the team's look", () => {
   });
 
   test("shows the team's logo on the name step too", async () => {
-    actionOf(api.sharedReview.logoLink).mockResolvedValue("https://files.example/s.png");
+    actionOf(api.paid.sharedReview.logoLink).mockResolvedValue("https://files.example/s.png");
     open(room({ brand: { logo: "upload:u1", color: null } }));
     expect(screen.getByRole("heading", { name: "Before you start" })).toBeVisible();
     expect(await screen.findByRole("img", { name: "Salt House" })).toBeVisible();
@@ -263,7 +263,7 @@ describe("drawing on the frame from a share link", () => {
       screen.getByRole("textbox", { name: "Comment at this moment" }),
       "Logo goes here{Enter}",
     );
-    expect(mutationOf(api.sharedReview.comment)).toHaveBeenCalledWith(
+    expect(mutationOf(api.paid.sharedReview.comment)).toHaveBeenCalledWith(
       expect.objectContaining({
         body: "Logo goes here",
         time: 3,
