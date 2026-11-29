@@ -168,12 +168,12 @@ test("lists, labels and the bars around them", async ({ page }) => {
   await pause(page);
 
   // Pick lists read in Title Case.
-  await page.goto("/files?tab=made");
+  await page.goto("/library?tab=made");
   await page.getByRole("combobox", { name: "Made by" }).click();
   await expect(page.getByRole("option", { name: "All Automations" })).toBeVisible();
   await expect(page.getByRole("option", { name: "Steps Run By Hand" })).toBeVisible();
   await expect(page.getByRole("option", { name: "Every Shape From One Upload" })).toBeVisible();
-  await shot(page, "Files Made By Title Case");
+  await shot(page, "Library Made By Title Case");
   await pause(page);
   await page.keyboard.press("Escape");
   await page.goto("/help");
