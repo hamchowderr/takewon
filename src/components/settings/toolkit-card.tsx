@@ -4,6 +4,7 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useQuery } from "convex/react";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
+import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { siCloudflare, siCoolify, siHostinger } from "simple-icons";
 import { toast } from "sonner";
@@ -54,6 +55,7 @@ export function ToolkitCard() {
   const connections = useQuery(api.toolkitConnections.list, { organizationId: team.id });
   const offersOurs = useQuery(api.toolkitConnections.offersOurs, { organizationId: team.id });
   const settings = useQuery(api.teamSettings.get, { organizationId: team.id });
+  const operator = useQuery(api.operator.me, {});
   const [opened, setOpened] = useState(false);
 
   if (connections === undefined || offersOurs === undefined || settings === undefined) {
@@ -62,6 +64,9 @@ export function ToolkitCard() {
   const connection: Connection | undefined = connections[0];
   const manager = settings.canEdit;
   const ownOpen = opened || (!connection && !offersOurs);
+  // Whoever runs this copy is on the toolkit they lend everyone: they look after that one,
+  // and their team has no reason to move to another.
+  const runsIt = operator === true && connection?.ours === true;
 
   return (
     <div className="flex flex-col gap-10">
@@ -78,7 +83,9 @@ export function ToolkitCard() {
         )}
       </SettingsSection>
 
-      {manager && (
+      {runsIt && <RunForEveryone connection={connection} />}
+
+      {manager && !runsIt && (
         <SettingsSection
           title={
             connection && !connection.ours ? "Use A Different Toolkit" : "Use Your Own Toolkit"
@@ -117,22 +124,8 @@ function Current({
   offersOurs: boolean;
   manager: boolean;
 }) {
-  const recheck = useAction(api.toolkitConnections.recheck);
-  const [checking, setChecking] = useState(false);
+  const { checking, onRecheck } = useRecheck(connection._id, "Your toolkit is working.");
   const ok = connection.status === "ok";
-
-  async function onRecheck() {
-    setChecking(true);
-    try {
-      const result = await recheck({ connectionId: connection._id });
-      if (result.ok) toast.success("Your toolkit is working.");
-      else toast.error("Your toolkit did not pass the check.");
-    } catch (caught) {
-      toast.error(errorMessage(caught, "The check could not run. Try again in a moment."));
-    } finally {
-      setChecking(false);
-    }
-  }
 
   const state = (
     <span className="flex items-center gap-2 text-sm">
@@ -182,6 +175,74 @@ function Current({
       {offersOurs && manager && <UseOurs label="Or go back to ours" manager={manager} />}
     </>
   );
+}
+
+/**
+ * For whoever runs this copy: the toolkit lent to every team, its address, build and
+ * bucket, a fresh check, and its load and jobs on the Toolkit page.
+ */
+function RunForEveryone({ connection }: { connection: Connection }) {
+  const { checking, onRecheck } = useRecheck(connection._id, "The toolkit you run is working.");
+  return (
+    <SettingsSection
+      title="The Toolkit You Run"
+      description="Lent to every team on this copy of Takewon. Only you see this."
+      data-testid="toolkit-you-run"
+    >
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+        <dt className="text-muted-foreground">Address</dt>
+        <dd className="font-mono break-all">{connection.baseUrl}</dd>
+        <dt className="text-muted-foreground">Build</dt>
+        <dd>{connection.buildNumber ?? "Not known yet"}</dd>
+        <dt className="text-muted-foreground">Files go to</dt>
+        <dd>{connection.bucket ? `The ${connection.bucket} bucket` : "Not known yet"}</dd>
+        <dt className="text-muted-foreground">Last checked</dt>
+        <dd>
+          {connection.lastCheckedAt
+            ? new Date(connection.lastCheckedAt).toLocaleString(undefined, {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })
+            : "Not yet"}
+        </dd>
+      </dl>
+      {connection.status !== "ok" && connection.lastError && (
+        <p role="alert" className="text-destructive text-sm">
+          {connection.lastError}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link href="/toolkit">See its load and jobs</Link>
+        </Button>
+        <Button variant="ghost" disabled={checking} onClick={() => void onRecheck()}>
+          {checking ? "Checking" : "Check again"}
+        </Button>
+      </div>
+    </SettingsSection>
+  );
+}
+
+/** Checks a toolkit again, saying how it went. */
+function useRecheck(connectionId: Id<"toolkitConnections">, working: string) {
+  const recheck = useAction(api.toolkitConnections.recheck);
+  const [checking, setChecking] = useState(false);
+  async function onRecheck() {
+    setChecking(true);
+    try {
+      const result = await recheck({ connectionId });
+      if (result.ok) toast.success(working);
+      else toast.error("The toolkit did not pass the check.");
+    } catch (caught) {
+      toast.error(errorMessage(caught, "The check could not run. Try again in a moment."));
+    } finally {
+      setChecking(false);
+    }
+  }
+  return { checking, onRecheck };
 }
 
 /** Puts the team on the toolkit we run, in place of any other. */

@@ -1,8 +1,8 @@
 import { api } from "@convex/_generated/api";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
-import { answerQuery, place, replaced } from "@/test/convex";
+import { answerQuery, mutationOf, place, replaced } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
 import { JobsView } from "./jobs-view";
@@ -139,5 +139,34 @@ describe("the Jobs page", () => {
     ).toHaveAttribute("href", "/automations/a1/runs/r1");
     const second = document.querySelector("[data-job='j2']") as HTMLElement;
     expect(second).toHaveTextContent("Made for your Library");
+  });
+
+  test("a video from a pasted link is named by its platform, says why it failed, and is tried again", async () => {
+    const url = "https://www.youtube.com/watch?v=abc";
+    const failed = job("j3", {
+      stepId: "media-download",
+      status: "failed",
+      outputs: [],
+      error:
+        "The site asks for a sign-in before it shares this video. Add your browser's cookies in Site Sign-Ins, then try again.",
+      link: { url, site: "YouTube" },
+    });
+    answerQuery(api.jobs.list, [failed]);
+    answerQuery(api.jobs.get, failed);
+    const bringIn = mutationOf(api.links.bringIn);
+    renderInApp(<JobsView />);
+    const row = document.querySelector("[data-job='j3']") as HTMLElement;
+    expect(row).toHaveTextContent("YouTube Import");
+    fireEvent.click(within(row).getByRole("button", { name: /^YouTube Import job/ }));
+    const sheet = await screen.findByRole("dialog", { name: "YouTube Import" });
+    expect(within(sheet).getByText(/asks for a sign-in before it shares/)).toBeInTheDocument();
+    // The place it names opens right there; no toolkit input is shown.
+    expect(within(sheet).getByRole("button", { name: "Site Sign-Ins" })).toBeInTheDocument();
+    expect(within(sheet).queryByText("Input")).toBeNull();
+    expect(within(sheet).getByRole("link", { name: url })).toHaveAttribute("href", url);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(bringIn).toHaveBeenCalledWith({ organizationId: expect.any(String), url }),
+    );
   });
 });

@@ -53,6 +53,7 @@ describe("the Integrations page", () => {
     );
     for (const group of INTEGRATION_GROUPS) {
       await openTab(group.label);
+      if (group.id === "ai-apps" || group.id === "email") continue;
       const list = screen.getByRole("list", { name: group.label });
       expect(
         within(list)
@@ -96,7 +97,25 @@ describe("the Integrations page", () => {
     expect(row("Zoom")).toHaveTextContent("Connected");
     expect(row("Google Meet")).not.toHaveTextContent("Connected");
     await openTab("AI Apps");
-    expect(row("MCP")).toHaveTextContent("Connected");
+    expect(screen.getByRole("region", { name: "MCP" })).toHaveTextContent("Connected");
+  });
+
+  // Chowderr: AI and Email should not need a click to see. A tab with one app shows it.
+  test("a tab with one app shows that app straight away, with nothing to click", async () => {
+    renderInApp(<IntegrationsList />);
+    await openTab("AI Apps");
+    const mcp = screen.getByRole("region", { name: "MCP" });
+    expect(within(mcp).getByText("Server address")).toBeInTheDocument();
+    expect(within(mcp).queryByRole("link", { name: /^MCP/ })).toBeNull();
+    await openTab("Sending Email");
+    const email = screen.getByRole("region", { name: "Email" });
+    expect(within(email).getByLabelText("toSend API key")).toBeInTheDocument();
+  });
+
+  test("Video Links is not an integration any more", () => {
+    expect(
+      INTEGRATION_GROUPS.flatMap((group) => group.apps.map((app) => app.slug as string)),
+    ).not.toContain("video-links");
   });
 
   test("an app this dashboard has not set up says so", () => {

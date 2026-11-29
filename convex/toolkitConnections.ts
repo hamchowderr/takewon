@@ -14,6 +14,7 @@ import {
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { checkStorage } from "./lib/bucket";
+import { sameToolkit } from "./lib/edition";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 
 const testResult = v.union(
@@ -150,15 +151,10 @@ function ourToolkit(): { baseUrl: string; apiKey: string } | null {
   return baseUrl && apiKey ? { baseUrl, apiKey } : null;
 }
 
-/** Whether an address is the lent toolkit's (same origin as HOSTED_TOOLKIT_URL). */
+/** Whether an address is the lent toolkit's (the same server as HOSTED_TOOLKIT_URL). */
 export function isOurs(baseUrl: string): boolean {
   const ours = process.env.HOSTED_TOOLKIT_URL?.trim();
-  if (!ours) return false;
-  try {
-    return new URL(ours).origin === new URL(baseUrl).origin;
-  } catch {
-    return false;
-  }
+  return ours ? sameToolkit(ours, baseUrl) : false;
 }
 
 // A new team tries the lent toolkit this many times (1, 2, 4, 8 minutes apart) before it is

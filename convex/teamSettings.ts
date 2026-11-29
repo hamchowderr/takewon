@@ -1,3 +1,4 @@
+import { siteSignIns } from "./videoCookies";
 import {
   AGENT_MODELS,
   aiLimitProblem,
@@ -75,10 +76,8 @@ export const get = query({
       anthropicKey: settings?.anthropicKey
         ? { hint: settings.anthropicKey.hint, setAt: settings.anthropicKey.setAt }
         : null,
-      // The team's cookies for video sites, by the sites they are for only (videoCookies.ts).
-      videoCookies: settings?.videoCookies
-        ? { sites: settings.videoCookies.sites, setAt: settings.videoCookies.setAt }
-        : null,
+      // The sites the team has cookies for (Site Sign-Ins), never the cookies (videoCookies.ts).
+      siteSignIns: siteSignIns(settings),
       captions: await captionSetupOf(ctx, args.organizationId),
       builtInCaptionStyles: BUILT_IN_STYLES,
       builtInByShape: BUILT_IN_BY_SHAPE,

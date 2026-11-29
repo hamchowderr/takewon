@@ -2,11 +2,12 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { FileVideo } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +20,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ItemBadge, ItemList, ItemRow, MetaLine, Pager, usePages } from "@/components/ui/item-list";
-import { formatDuration, stepHref, stepTitle } from "@/lib/catalog";
+import { errorMessage, formatDuration, stepHref, stepTitle } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 import { dayAndTime, exactly } from "@/lib/when";
@@ -27,6 +28,11 @@ import { dayAndTime, exactly } from "@/lib/when";
 import { JobResult } from "./job-result";
 import { StatusBadge } from "./status-badge";
 import { waitingWords } from "./waiting-words";
+
+/** A job's name: a video from a pasted link is its platform and "Import", other jobs their step. */
+function jobTitle(job: { stepId: string; link: { site: string } | null }) {
+  return job.link ? `${job.link.site} Import` : stepTitle(job.stepId);
+}
 
 const startedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -49,6 +55,17 @@ export function JobsView() {
   const [openId, setOpenId] = useState<Id<"jobs"> | null>(null);
   const open = jobs?.find((job) => job._id === openId) ?? null;
   const { shown, pager } = usePages(jobs ?? [], show === "all" ? "jobs-all" : "jobs");
+  const bringIn = useMutation(api.links.bringIn);
+  // A link that could not be brought in is tried again as a new job.
+  async function tryAgain(url: string) {
+    try {
+      await bringIn({ organizationId: team.id, url });
+      setOpenId(null);
+      toast.success("Trying again. It shows in the Library once it is in.");
+    } catch (caught) {
+      toast.error(errorMessage(caught, "The link could not be brought in. Try again."));
+    }
+  }
 
   function choose(next: Show) {
     setOpenId(null);
@@ -107,7 +124,7 @@ export function JobsView() {
         <div className="flex flex-col gap-4">
           <ItemList label="Jobs">
             {shown.map((job) => {
-              const title = stepTitle(job.stepId);
+              const title = jobTitle(job);
               const files = job.outputs.length;
               return (
                 <ItemRow
@@ -162,9 +179,15 @@ export function JobsView() {
                           </Link>
                         </DropdownMenuItem>
                       )}
-                      <DropdownMenuItem asChild>
-                        <Link href={stepHref(job.stepId)}>Run this step again</Link>
-                      </DropdownMenuItem>
+                      {job.link ? (
+                        <DropdownMenuItem onSelect={() => void tryAgain(job.link!.url)}>
+                          Try again
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem asChild>
+                          <Link href={stepHref(job.stepId)}>Run this step again</Link>
+                        </DropdownMenuItem>
+                      )}
                     </>
                   }
                 />
@@ -180,20 +203,47 @@ export function JobsView() {
           {open && (
             <>
               <SheetHeader>
-                <SheetTitle>{stepTitle(open.stepId)}</SheetTitle>
+                <SheetTitle>{jobTitle(open)}</SheetTitle>
                 <SheetDescription>Started {startedAt.format(open._creationTime)}</SheetDescription>
               </SheetHeader>
               <div className="flex flex-col gap-6 px-4 pb-6">
                 <JobResult jobId={open._id} />
-                <div className="flex flex-col gap-2">
-                  <h3 className="text-sm font-medium">Input</h3>
-                  <pre className="bg-surface max-h-72 overflow-auto rounded-lg p-3 text-xs">
-                    {JSON.stringify(open.input, null, 2)}
-                  </pre>
-                </div>
-                <Button asChild variant="outline" size="sm" className="self-start">
-                  <Link href={stepHref(open.stepId)}>Run this step again</Link>
-                </Button>
+                {open.link ? (
+                  <>
+                    <p className="text-muted-foreground text-sm break-all">
+                      <a
+                        href={open.link.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-2"
+                      >
+                        {open.link.url}
+                      </a>
+                    </p>
+                    {open.status === "failed" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="self-start"
+                        onClick={() => void tryAgain(open.link!.url)}
+                      >
+                        Try again
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="flex flex-col gap-2">
+                      <h3 className="text-sm font-medium">Input</h3>
+                      <pre className="bg-surface max-h-72 overflow-auto rounded-lg p-3 text-xs">
+                        {JSON.stringify(open.input, null, 2)}
+                      </pre>
+                    </div>
+                    <Button asChild variant="outline" size="sm" className="self-start">
+                      <Link href={stepHref(open.stepId)}>Run this step again</Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </>
           )}
