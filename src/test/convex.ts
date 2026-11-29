@@ -68,7 +68,24 @@ export const convexReact = {
   useQuery(query: FunctionReference<"query">, args: Record<string, unknown> | "skip") {
     if (args === "skip") return undefined;
     const answer = queries.get(getFunctionName(query));
-    return typeof answer === "function" ? answer(args) : answer;
+    const value = typeof answer === "function" ? answer(args) : answer;
+    // Convex throws a failed query's error into the screen.
+    if (value instanceof Error) throw value;
+    return value;
+  },
+  /**
+   * Several queries at once, keyed as the screen keys them. An answer that is an Error is
+   * handed back as one, the way Convex reports a query that failed.
+   */
+  useQueries(
+    requests: Record<string, { query: FunctionReference<"query">; args: Record<string, unknown> }>,
+  ) {
+    const results: Record<string, unknown> = {};
+    for (const [key, { query, args }] of Object.entries(requests)) {
+      const answer = queries.get(getFunctionName(query));
+      results[key] = typeof answer === "function" ? answer(args) : answer;
+    }
+    return results;
   },
   /**
    * A paginated query answers with its rows, or with `{ results, status }` to show more
