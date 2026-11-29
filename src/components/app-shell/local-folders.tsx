@@ -2,6 +2,8 @@
 
 import { api } from "@convex/_generated/api";
 import { useAction, useMutation } from "convex/react";
+import type { FunctionArgs } from "convex/server";
+import { ConvexError } from "convex/values";
 import { useEffect, useRef } from "react";
 
 import {
@@ -17,6 +19,16 @@ export const LOOK_EVERY_MS = 15_000;
 /** A file that fails this many times in a row is left until the app restarts. */
 const TRIES = 3;
 
+type FromComputer = NonNullable<FunctionArgs<typeof api.storage.startUpload>["fromComputer"]>;
+
+/** Whether the backend refused a file because the team already has one just like it. */
+export function alreadyIn(caught: unknown): boolean {
+  return (
+    caught instanceof ConvexError &&
+    (caught.data as { code?: string } | undefined)?.code === "already_in"
+  );
+}
+
 /** The storage folder a landed file goes to: the automation's folder, then where it was. */
 export function storageFolder(prefix: string, inside: string): string {
   const base = prefix === "" || prefix.endsWith("/") ? prefix : `${prefix}/`;
@@ -26,17 +38,19 @@ export function storageFolder(prefix: string, inside: string): string {
 /**
  * In the desktop app: brings files added to a folder on this computer into the folder in
  * the team's storage that an automation watches, so its folder trigger starts runs as it
- * does for any file that lands there. Runs on every page while the app is open; draws
+ * does for any file that lands there. Folders ticked under From This Computer in the
+ * Library (Zoom, OBS, Google Drive...) are sent into Uploads instead. Runs on every page while the app is open; draws
  * nothing. In a browser it does nothing at all.
  */
 export function LocalFolders() {
   const startUpload = useAction(api.files.startUpload);
+  const startUploadsUpload = useAction(api.storage.startUpload);
   const finishUpload = useMutation(api.storage.finishUpload);
   const fromDisk = useSendFromDisk();
-  const calls = useRef({ startUpload, finishUpload, fromDisk });
+  const calls = useRef({ startUpload, startUploadsUpload, finishUpload, fromDisk });
   useEffect(() => {
-    calls.current = { startUpload, finishUpload, fromDisk };
-  }, [startUpload, finishUpload, fromDisk]);
+    calls.current = { startUpload, startUploadsUpload, finishUpload, fromDisk };
+  }, [startUpload, startUploadsUpload, finishUpload, fromDisk]);
 
   useEffect(() => {
     if (!inDesktopApp()) return;
@@ -58,15 +72,36 @@ export function LocalFolders() {
           for (const file of landed) {
             if (!live) return;
             if ((failures.get(file.path) ?? 0) >= TRIES) continue;
-            const { startUpload, finishUpload, fromDisk } = calls.current;
+            const { startUpload, startUploadsUpload, finishUpload, fromDisk } = calls.current;
             try {
-              const started = await startUpload({
-                organizationId: watch.organizationId,
-                prefix: storageFolder(watch.prefix, file.folder),
-                fileName: file.name,
-                contentType: file.contentType,
-                size: file.size,
-              });
+              let started;
+              if (watch.source) {
+                // From This Computer: into Uploads, in the folder named for the app.
+                try {
+                  started = await startUploadsUpload({
+                    organizationId: watch.organizationId,
+                    fileName: file.name,
+                    contentType: file.contentType,
+                    size: file.size,
+                    fromComputer: watch.source as FromComputer,
+                  });
+                } catch (caught) {
+                  // The team already has it (the same recording found somewhere else).
+                  if (alreadyIn(caught)) {
+                    await landedSentOnDesktop(watch.automationId, file.path);
+                    continue;
+                  }
+                  throw caught;
+                }
+              } else {
+                started = await startUpload({
+                  organizationId: watch.organizationId,
+                  prefix: storageFolder(watch.prefix, file.folder),
+                  fileName: file.name,
+                  contentType: file.contentType,
+                  size: file.size,
+                });
+              }
               try {
                 await fromDisk.send(started, file, () => {});
                 await finishUpload({ uploadId: started.uploadId });

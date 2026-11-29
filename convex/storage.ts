@@ -52,6 +52,19 @@ const MAX_PREVIEW_LINKS = 25;
 
 const NO_STORAGE = "Connect your toolkit first, so there is somewhere for your files to go.";
 
+/** The apps the desktop app brings files in from, each its own folder in Uploads. */
+export const FROM_COMPUTER = [
+  "Zoom",
+  "OBS",
+  "Screen Recordings",
+  "Google Drive",
+  "OneDrive",
+  "Dropbox",
+  "iCloud Drive",
+  "This Computer",
+] as const;
+const fromComputerValidator = v.union(...FROM_COMPUTER.map((name) => v.literal(name)));
+
 /** What the browser needs to send a new upload: one link, or the plan for sending it in parts. */
 export const sendPlanValidator = {
   uploadUrl: v.union(v.null(), v.string()),
@@ -122,6 +135,9 @@ export const startUpload = action({
     purpose: v.optional(v.literal("brand")),
     // Automations that run on every upload, unticked for this one in "On this upload".
     skipAutomations: v.optional(v.array(v.id("automations"))),
+    // Sent by the desktop app from a folder another app saves to (Zoom, OBS, Google
+    // Drive...): kept in Uploads/<that app>/, and skipped when the team already has it.
+    fromComputer: v.optional(fromComputerValidator),
   },
   returns: v.object({ uploadId: v.id("uploads"), ...sendPlanValidator }),
   handler: async (
@@ -141,11 +157,28 @@ export const startUpload = action({
       organizationId: args.organizationId,
     });
     if (!storage) throw new ConvexError({ code: "no_storage", message: NO_STORAGE });
+    if (args.fromComputer) {
+      const already: boolean = await ctx.runQuery(internal.storage.hasSameSize, {
+        organizationId: args.organizationId,
+        size: args.size,
+      });
+      if (already) {
+        throw new ConvexError({
+          code: "already_in",
+          message: "A file of exactly this size is already in Uploads.",
+        });
+      }
+    }
     // Inside the team's own folder, like every key (see lib/bucket.ts).
     // Its own name, in Uploads (brand files in Brand), never on top of another file.
     const key: string = await ctx.runQuery(internal.storage.freeKey, {
       organizationId: args.organizationId,
-      folder: args.purpose === "brand" ? BRAND_FOLDER : UPLOADS_FOLDER,
+      folder:
+        args.purpose === "brand"
+          ? BRAND_FOLDER
+          : args.fromComputer
+            ? `${UPLOADS_FOLDER}${args.fromComputer}/`
+            : UPLOADS_FOLDER,
       fileName: args.fileName,
     });
     const contentType = args.contentType || "application/octet-stream";
@@ -670,6 +703,26 @@ export const forgetOldStorageSettings = internalMutation({
 });
 
 /** A free key for a new upload in `folder` (lib/uploadKeys.ts). */
+/**
+ * Whether the team already has an upload of exactly this size (brand files aside): the
+ * same recording found in a second place, such as Dropbox on this computer and in the
+ * cloud, is brought in once.
+ */
+export const hasSameSize = internalQuery({
+  args: { organizationId: v.string(), size: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    if (args.size <= 0) return false;
+    const same = await ctx.db
+      .query("uploads")
+      .withIndex("by_organization_and_size", (q) =>
+        q.eq("organizationId", args.organizationId).eq("size", args.size),
+      )
+      .take(10);
+    return same.some((one) => one.purpose !== "brand" && one.status === "ready");
+  },
+});
+
 export const freeKey = internalQuery({
   args: { organizationId: v.string(), folder: v.string(), fileName: v.string() },
   returns: v.string(),
