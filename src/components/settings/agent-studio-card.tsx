@@ -14,7 +14,7 @@ import { SettingsSection } from "./settings-shell";
 const IN_STUDIO = [
   {
     title: "Editor",
-    text: "Change how the agent is told to work and which tools it has. Save a draft, try it in Studio's own chat, then publish it.",
+    text: "Change how the agent is told to work. Save a draft, try it in Studio's own chat, then publish it: every chat in the app uses it from the next message. Tool picks made here apply only in Studio's own chat.",
   },
   {
     title: "Prompt Blocks",
