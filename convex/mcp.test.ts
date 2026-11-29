@@ -127,7 +127,7 @@ async function call(t: Backend, key: string, name: string, args: Record<string, 
 describe("the MCP server", () => {
   test("answers only agents that signed in: no token, a made-up one or an old-style key is turned away", async () => {
     const { t, key } = await setUp();
-    for (const sent of [null, "madeup", "ncat_0123456789abcdefghijklmnopqrstuvwxyzABCDEF"]) {
+    for (const sent of [null, "madeup", "takewon_0123456789abcdefghijklmnopqrstuvwxyzABCDEF"]) {
       const turned = await rpc(t, sent, "tools/list");
       expect(turned.status).toBe(401);
       expect(JSON.stringify(turned.body)).not.toMatch(/key/i);

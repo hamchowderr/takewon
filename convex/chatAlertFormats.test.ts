@@ -37,8 +37,8 @@ describe("alerts in Slack", () => {
     expect(section.text.text).toContain("&lt;b&gt;look&lt;/b&gt;");
     expect(section.text.text).toContain("<https://dash.test/runs/r1|Open the run>");
     expect(actions.elements.map((one) => [one.action_id, one.value, one.text.text])).toEqual([
-      ["ncat_alert_approve", "step1", "Approve"],
-      ["ncat_alert_send_back", "step1", "Send back"],
+      ["takewon_alert_approve", "step1", "Approve"],
+      ["takewon_alert_send_back", "step1", "Send back"],
     ]);
     expect(actions.elements[0].style).toBe("primary");
   });
@@ -50,7 +50,7 @@ describe("alerts in Slack", () => {
 
   test("once decided, the buttons give way to what happened", () => {
     const message = slackSettled(slackText(approval), "Approved by Ada");
-    expect(JSON.stringify(message.blocks)).not.toContain("ncat_alert_");
+    expect(JSON.stringify(message.blocks)).not.toContain("takewon_alert_");
     expect(JSON.stringify(message.blocks)).toContain("Approved by Ada");
     expect(JSON.stringify(message.blocks)).toContain("Open the run");
   });
@@ -66,8 +66,8 @@ describe("alerts in Discord", () => {
       components: { custom_id?: string; url?: string; label: string; style: number }[];
     };
     expect(row.components.map((one) => one.custom_id ?? one.url)).toEqual([
-      "ncat_alert_approve\nstep1",
-      "ncat_alert_send_back\nstep1",
+      "takewon_alert_approve\nstep1",
+      "takewon_alert_send_back\nstep1",
       "https://dash.test/runs/r1",
     ]);
     expect(row.components[0].style).toBe(3);
@@ -81,13 +81,13 @@ describe("alerts in Discord", () => {
   test("once decided, only the link stays and the outcome is added", () => {
     const message = discordSettled(discordKept(approval), "Sent back by Ada");
     expect(JSON.stringify(message.components)).toContain("https://dash.test/runs/r1");
-    expect(JSON.stringify(message.components)).not.toContain("ncat_alert_");
+    expect(JSON.stringify(message.components)).not.toContain("takewon_alert_");
     expect(message.content).toContain("Sent back by Ada");
   });
 });
 
 test("only our own buttons count as a decision", () => {
-  expect(decisionOf("ncat_alert_approve")).toBe("approve");
-  expect(decisionOf("ncat_alert_send_back")).toBe("send_back");
+  expect(decisionOf("takewon_alert_approve")).toBe("approve");
+  expect(decisionOf("takewon_alert_send_back")).toBe("send_back");
   expect(decisionOf("tool_approve:1")).toBeNull();
 });

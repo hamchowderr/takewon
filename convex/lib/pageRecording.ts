@@ -1,6 +1,6 @@
 /**
  * Page recordings on a storyboard: a take marked "Page recording" made into a video of a
- * web page by the agent (packages/agent/src/mastra/ncat/page-recording.ts). These rules
+ * web page by the agent (packages/agent/src/mastra/takewon/page-recording.ts). These rules
  * are shared by the backend and the screens, so both read a recording the same way. The
  * agent server keeps its own copy of the step shapes (walkthrough.ts there); the two
  * must name the same steps.

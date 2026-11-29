@@ -12,7 +12,7 @@ import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-si
  */
 
 /** Our alert buttons' action ids. Kept in step with convex/lib/chatAlerts/chatFormats.ts. */
-const PREFIX = "ncat_alert_";
+const PREFIX = "takewon_alert_";
 
 export type PressAnswer = { ok: boolean; message: string };
 

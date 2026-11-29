@@ -105,7 +105,7 @@ type Listing = { bucket: string; folders: FolderEntry[]; files: FileEntry[]; nex
 type SortBy = "name" | "size" | "changed";
 
 // Marks a drag that started on a row here, as opposed to files dragged in from the computer.
-const ROW_DRAG = "application/x-ncat-files";
+const ROW_DRAG = "application/x-takewon-files";
 const KIND_ICONS: Record<FileEntry["kind"], LucideIcon> = {
   video: FileVideo,
   audio: FileAudio,

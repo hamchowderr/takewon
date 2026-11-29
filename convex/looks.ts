@@ -237,7 +237,7 @@ export const ask = internalAction({
         "The agent is not set up on this dashboard yet, and it is what studies the look. Whoever runs the dashboard sets AGENT_URL and MASTRA_JWT_SECRET for Convex.";
     } else {
       try {
-        const response = await fetch(new URL("/ncat/look", url), {
+        const response = await fetch(new URL("/takewon/look", url), {
           method: "POST",
           headers: {
             "content-type": "application/json",

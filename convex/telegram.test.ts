@@ -341,8 +341,8 @@ describe("alerts in Telegram", () => {
       reply_markup: {
         inline_keyboard: [
           [
-            { text: "Approve", callback_data: `ncat_approve:${runStepId}` },
-            { text: "Send back", callback_data: `ncat_send_back:${runStepId}` },
+            { text: "Approve", callback_data: `takewon_approve:${runStepId}` },
+            { text: "Send back", callback_data: `takewon_send_back:${runStepId}` },
           ],
         ],
       },

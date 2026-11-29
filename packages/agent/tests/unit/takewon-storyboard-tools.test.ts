@@ -1,16 +1,16 @@
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
   makeStoryboardVideo,
   matchStoryboardTakes,
   readStoryboard,
   storyboardFromUpload,
   writeStoryboard,
-} from "../../src/mastra/ncat/storyboard";
-import { NCAT_INSTRUCTIONS, NCAT_READ_TOOLS, ncatTools } from "../../src/mastra/ncat/tools";
+} from "../../src/mastra/takewon/storyboard";
+import { TAKEWON_INSTRUCTIONS, TAKEWON_READ_TOOLS, takewonTools } from "../../src/mastra/takewon/tools";
 
 /**
  * The agent's storyboard tools: read a project's storyboard, write it from a script or from
@@ -175,7 +175,7 @@ describe("takes and the finished video", () => {
   });
 
   it("only reading looks without asking; writing, matching and making ask first", () => {
-    expect(Object.keys(ncatTools)).toEqual(
+    expect(Object.keys(takewonTools)).toEqual(
       expect.arrayContaining([
         "read_storyboard",
         "write_storyboard",
@@ -184,12 +184,12 @@ describe("takes and the finished video", () => {
         "make_storyboard_video",
       ]),
     );
-    expect(NCAT_READ_TOOLS).toContain("read_storyboard");
+    expect(TAKEWON_READ_TOOLS).toContain("read_storyboard");
     expect(resolveToolCategory("read_storyboard")).toBe("read");
     for (const name of ["write_storyboard", "match_storyboard_takes", "make_storyboard_video"]) {
-      expect(NCAT_READ_TOOLS).not.toContain(name);
+      expect(TAKEWON_READ_TOOLS).not.toContain(name);
       expect(resolveToolCategory(name)).not.toBe("read");
     }
-    expect(NCAT_INSTRUCTIONS).toContain("[Panel · Graphic]");
+    expect(TAKEWON_INSTRUCTIONS).toContain("[Panel · Graphic]");
   });
 });

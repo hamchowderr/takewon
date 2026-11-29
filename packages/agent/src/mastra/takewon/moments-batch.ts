@@ -14,10 +14,10 @@ import {
 
 /**
  * Best moments and Chapters for automations that run with nobody watching, through
- * Anthropic's Message Batches API: the same question as POST /ncat/moments, answered
+ * Anthropic's Message Batches API: the same question as POST /takewon/moments, answered
  * within minutes (24 hours at most) at half the price. Convex sends a run's questions
  * here and checks back (convex/moments.ts there); a step someone is watching still asks
- * POST /ncat/moments and gets its answer at once.
+ * POST /takewon/moments and gets its answer at once.
  *
  * Batches need the Anthropic API itself, so they are offered only when CHAT_MODEL is an
  * `anthropic/` model and ANTHROPIC_API_KEY is set. Otherwise `batchModel()` is null and

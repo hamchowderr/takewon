@@ -299,7 +299,7 @@ describe("suggesting scenes", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input) !== `${AGENT_URL}/ncat/scenes`) return new Response("", { status: 404 });
+        if (String(input) !== `${AGENT_URL}/takewon/scenes`) return new Response("", { status: 404 });
         sent.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
         return new Response(JSON.stringify(answer), { status });
       }),

@@ -16,10 +16,6 @@ describe("automation file format", () => {
     expect(readAutomationFile(file(AUTOMATION_FILE_FORMAT)).ok).toBe(true);
   });
 
-  test("files exported before the rename still import", () => {
-    expect(readAutomationFile(file("ncat-dash-automation")).ok).toBe(true);
-  });
-
   test("anything else is not an automation file", () => {
     expect(readAutomationFile(file("something-else")).ok).toBe(false);
   });

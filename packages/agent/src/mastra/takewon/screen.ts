@@ -7,7 +7,7 @@ import { type DashSession, sessionOf } from "./session-store";
  * signal (lane `screen`).
  *
  * The dashboard says which page is on screen with each chat request (the `screen` the web
- * app hands to POST /ncat/session). This processor turns that into a few plain lines,
+ * app hands to POST /takewon/session). This processor turns that into a few plain lines,
  * read as the person from the dashboard's `agentScreen.describe` (an automation, its
  * client and what starts it; a run and the file it ran on; a video's length, shape,
  * frame rate and sound), and hands them to the model as `<state type="screen">`.

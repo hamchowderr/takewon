@@ -14,7 +14,7 @@ import {
 } from '../../src/mastra/lib/chat-knowledge';
 import { createChatKnowledge } from '../../src/mastra/lib/knowledge';
 import { TURN_USER_KEY } from '../../src/mastra/lib/turn-user';
-import { forgetSessions, rememberSession } from '../../src/mastra/ncat/session-store';
+import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
 
 /**
  * Which Knowledge pages a chat run may see (lib/chat-knowledge.ts): the Takewon guide,

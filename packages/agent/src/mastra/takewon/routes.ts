@@ -59,7 +59,7 @@ const body = z.object({
 });
 
 /**
- * POST /ncat/session: the dashboard says who is asking and what they have open, just
+ * POST /takewon/session: the dashboard says who is asking and what they have open, just
  * before it forwards a chat request for them (see ./session-store.ts).
  *
  * The person is the signed request's own `sub`, never a field in the body, so a caller
@@ -72,8 +72,8 @@ function organizationOf(body: unknown): string | undefined {
   return typeof id === "string" && id.length > 0 && id.length <= 200 ? id : undefined;
 }
 
-export const createNcatRoutes = () => [
-  registerApiRoute("/ncat/session", {
+export const createTakewonRoutes = () => [
+  registerApiRoute("/takewon/session", {
     method: "POST",
     handler: async (c) => {
       const userId = resourceIdOf(c);
@@ -91,11 +91,11 @@ export const createNcatRoutes = () => [
       return c.json({ ok: true });
     },
   }),
-  // POST /ncat/review-reply: Convex asks for the agent's answer to an "@Agent" comment
+  // POST /takewon/review-reply: Convex asks for the agent's answer to an "@Agent" comment
   // in a review room. Signed like every other call, so only a dashboard holding
   // MASTRA_JWT_SECRET can ask, and the answer goes back in the response for Convex to
   // write: this server never writes to the dashboard for it.
-  registerApiRoute("/ncat/review-reply", {
+  registerApiRoute("/takewon/review-reply", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -139,10 +139,10 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/moments: Convex asks for the best moments of a transcript, or its chapters,
+  // POST /takewon/moments: Convex asks for the best moments of a transcript, or its chapters,
   // for the Best moments and Chapters steps. Signed like the rest; the model's answer goes
   // back as text, which the dashboard reads and checks against the transcript itself.
-  registerApiRoute("/ncat/moments", {
+  registerApiRoute("/takewon/moments", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -178,10 +178,10 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/scenes: Convex asks, when someone presses "Suggest scenes" on a storyboard,
+  // POST /takewon/scenes: Convex asks, when someone presses "Suggest scenes" on a storyboard,
   // which lines are better shown another way than Full Screen, and a name for each chapter.
   // The answer goes back as text; the dashboard checks it against the storyboard itself.
-  registerApiRoute("/ncat/scenes", {
+  registerApiRoute("/takewon/scenes", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -213,12 +213,12 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/record: Convex asks for one take of a storyboard line marked "Page
+  // POST /takewon/record: Convex asks for one take of a storyboard line marked "Page
   // recording" (./page-recording.ts). With no click path the agent works one out first;
   // either way the steps are played back with recording on, the video goes to the signed
   // link the request carries, and the steps come back so the take can be made again.
   // One at a time: a second request while one is being made is answered 409.
-  registerApiRoute("/ncat/record", {
+  registerApiRoute("/takewon/record", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -248,10 +248,10 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/find-page: a "Page recording" take with no address. The agent searches for
+  // POST /takewon/find-page: a "Page recording" take with no address. The agent searches for
   // the page and works out the clicks without recording, and answers the page with a
-  // picture of it, so the person checks it before the take is recorded with /ncat/record.
-  registerApiRoute("/ncat/find-page", {
+  // picture of it, so the person checks it before the take is recorded with /takewon/record.
+  registerApiRoute("/takewon/find-page", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -279,10 +279,10 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/knowledge/site: keeps a site the person gave (setting up, or answering
+  // POST /takewon/knowledge/site: keeps a site the person gave (setting up, or answering
   // "Which site is this about?" on a take) in Knowledge, so the agent knows it from then
   // on. It goes in the person's own pages; `share` puts it in the team's pages as well.
-  registerApiRoute("/ncat/knowledge/site", {
+  registerApiRoute("/takewon/knowledge/site", {
     method: "POST",
     handler: async (c) => {
       const resourceId = resourceIdOf(c);
@@ -302,10 +302,10 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/sign-in/start and /ncat/sign-in/finish: a team saves a sign-in for page
+  // POST /takewon/sign-in/start and /takewon/sign-in/finish: a team saves a sign-in for page
   // recordings (./sign-ins.ts). Start opens a Firecrawl browser on the site for the person
   // to sign in themselves, and answers the link to drive it; finish ends it, which saves it.
-  registerApiRoute("/ncat/sign-in/start", {
+  registerApiRoute("/takewon/sign-in/start", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -325,7 +325,7 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  registerApiRoute("/ncat/sign-in/finish", {
+  registerApiRoute("/takewon/sign-in/finish", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -346,10 +346,10 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/translate: Convex asks for a batch of a video's subtitle lines in another
+  // POST /takewon/translate: Convex asks for a batch of a video's subtitle lines in another
   // language, once per video and language. The lines go back as the model wrote them;
   // the dashboard checks there is one for each line it sent.
-  registerApiRoute("/ncat/translate", {
+  registerApiRoute("/takewon/translate", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -381,10 +381,10 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/translate-words: Convex asks, once per video and language, for translated
+  // POST /takewon/translate-words: Convex asks, once per video and language, for translated
   // captions where each translated word names the spoken words it stands for, so the
   // dashboard can light it up as the speaker says it (Caption video with a language).
-  registerApiRoute("/ncat/translate-words", {
+  registerApiRoute("/takewon/translate-words", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -416,10 +416,10 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/look: Convex asks, once, what a sample video looks like, for Settings →
+  // POST /takewon/look: Convex asks, once, what a sample video looks like, for Settings →
   // Looks. The sheet of frames is fetched here and sent as bytes, like a review still.
   // Without it there is nothing to see, so the route says so rather than guess.
-  registerApiRoute("/ncat/look", {
+  registerApiRoute("/takewon/look", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -457,10 +457,10 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/moments/batch: the same questions for a run nobody is watching, sent to
+  // POST /takewon/moments/batch: the same questions for a run nobody is watching, sent to
   // Anthropic as one batch at half the price (./moments-batch.ts). Answers { batchId }, or
-  // 409 when this server cannot batch, and then Convex asks POST /ncat/moments instead.
-  registerApiRoute("/ncat/moments/batch", {
+  // 409 when this server cannot batch, and then Convex asks POST /takewon/moments instead.
+  registerApiRoute("/takewon/moments/batch", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {
@@ -482,9 +482,9 @@ export const createNcatRoutes = () => [
       }
     },
   }),
-  // POST /ncat/moments/batch/answers: { batchId } → { pending: true } while it works, then
+  // POST /takewon/moments/batch/answers: { batchId } → { pending: true } while it works, then
   // { answers: [{ id, answer } | { id, error }] }.
-  registerApiRoute("/ncat/moments/batch/answers", {
+  registerApiRoute("/takewon/moments/batch/answers", {
     method: "POST",
     handler: async (c) => {
       if (!resourceIdOf(c)) {

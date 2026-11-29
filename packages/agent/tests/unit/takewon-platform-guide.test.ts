@@ -1,14 +1,14 @@
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
-  NCAT_INSTRUCTIONS,
-  NCAT_READ_TOOLS,
-  ncatTools,
+  TAKEWON_INSTRUCTIONS,
+  TAKEWON_READ_TOOLS,
+  takewonTools,
   platformGuide,
-} from "../../src/mastra/ncat/tools";
+} from "../../src/mastra/takewon/tools";
 
 /**
  * platform_guide: the agent's knowledge of each platform's formats, asked of the
@@ -56,13 +56,13 @@ describe("platform_guide", () => {
   });
 
   it("is a look-only tool the agent can call without an approval card", () => {
-    expect(ncatTools.platform_guide).toBe(platformGuide);
-    expect(NCAT_READ_TOOLS).toContain("platform_guide");
+    expect(takewonTools.platform_guide).toBe(platformGuide);
+    expect(TAKEWON_READ_TOOLS).toContain("platform_guide");
     expect(resolveToolCategory("platform_guide")).toBe("read");
   });
 
   it("is in the agent's instructions, so it reads the guide before building", () => {
-    expect(NCAT_INSTRUCTIONS).toContain(
+    expect(TAKEWON_INSTRUCTIONS).toContain(
       "read platform_guide for the platforms you are building for",
     );
   });

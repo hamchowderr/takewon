@@ -52,7 +52,7 @@ function fakeServers(answer: unknown = { answer: LOOK_ANSWER }, sheetFails = fal
       }
       if (url.endsWith("/v1/media/look"))
         return done({ media: { duration: 30, cuts: [3, 6, 9, 12, 15, 18, 21, 24, 27] } });
-      if (url === `${AGENT_URL}/ncat/look`) {
+      if (url === `${AGENT_URL}/takewon/look`) {
         return new Response(JSON.stringify(answer), { status: 200 });
       }
       return new Response("not found", { status: 404 });
@@ -128,7 +128,7 @@ describe("copying a look from a sample", () => {
     const sheet = sent.find((one) => one.url.endsWith("/v1/ffmpeg/compose"))!;
     expect((sheet.body.inputs as { file_url: string }[])[0].file_url).toBe(SAMPLE);
     expect(JSON.stringify(sheet.body.filters)).toContain("scale=360:-2,tile=3x2");
-    const asked = sent.filter((one) => one.url === `${AGENT_URL}/ncat/look`);
+    const asked = sent.filter((one) => one.url === `${AGENT_URL}/takewon/look`);
     expect(asked).toHaveLength(1);
     expect(asked[0].body).toMatchObject({
       sheet: SHEET,

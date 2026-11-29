@@ -10,15 +10,15 @@ import { type ChatFeatures, features as defaultFeatures } from '../lib/features'
 import { putImage } from '../lib/image-store';
 import { liveScorers } from '../lib/live-scorers';
 import { CostRouteProcessor } from '../lib/cost';
-import { onTeamKey, teamKeyForTurn } from '../ncat/team-key';
+import { onTeamKey, teamKeyForTurn } from '../takewon/team-key';
 import { createDefaultMemory } from '../lib/memory';
 import { defaultInputProcessors, defaultOutputProcessors } from '../lib/processors';
 import { toolScopeProcessor } from '../lib/tool-scope';
 import { CACHE_BREAKPOINT, TurnContextProcessor } from '../lib/turn-context';
 import { turnRequestContextSchema } from '../lib/turn-keys';
 import { chatWorkspaceFor } from '../lib/workspace';
-import { screenStateProcessor } from '../ncat/screen';
-import { NCAT_INSTRUCTIONS, ncatTools } from '../ncat/tools';
+import { screenStateProcessor } from '../takewon/screen';
+import { TAKEWON_INSTRUCTIONS, takewonTools } from '../takewon/tools';
 import { listSchedules, startSchedule, stopSchedule } from '../tools/schedule';
 
 /**
@@ -226,7 +226,7 @@ export function chatInstructions(f: ChatFeatures): string {
     '- Keep responses tight and skimmable. Use markdown (lists, code blocks) where it helps.',
     '- Never fabricate tool results; only state what the tools return.',
   ];
-  return `${NCAT_INSTRUCTIONS}\n\nGeneral:\n${lines.join('\n')}`;
+  return `${TAKEWON_INSTRUCTIONS}\n\nGeneral:\n${lines.join('\n')}`;
 }
 
 /**
@@ -242,7 +242,7 @@ export function chatTools(f: ChatFeatures) {
   return {
     ...(f.demoTools ? { getWeather } : {}),
     ...(f.generateImage ? { generateImage } : {}),
-    ...ncatTools,
+    ...takewonTools,
     setGoal,
     // Keyed by their ids: the key is the name the model is offered and that approvals,
     // categories and the instructions use, so it must match `start_schedule` etc.
@@ -315,7 +315,7 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
         : baseInstructions,
     // The model the session has chosen (the composer's pick, or the team's own from
     // Settings → Agent, switched in routes/controller.ts), else the server's.
-    // On the team's own Anthropic key when it has one (ncat/team-key.ts).
+    // On the team's own Anthropic key when it has one (takewon/team-key.ts).
     model: async ({ requestContext }) => {
       const controller = requestContext.get('controller') as
         | { session?: { modelId?: string } }
@@ -390,7 +390,7 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
       toolScopeProcessor,
       new TurnContextProcessor({ promptCache: f.promptCache }),
       new CostRouteProcessor({ promptCache: f.promptCache }),
-      // What the person has open in the dashboard, as a state signal (ncat/screen.ts).
+      // What the person has open in the dashboard, as a state signal (takewon/screen.ts).
       screenStateProcessor,
     ],
     outputProcessors: defaultOutputProcessors,

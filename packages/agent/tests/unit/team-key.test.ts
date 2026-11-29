@@ -1,15 +1,15 @@
 import { RequestContext } from "@mastra/core/request-context";
 import { afterEach, describe, expect, it } from "vitest";
 import { TURN_USER_KEY } from "../../src/mastra/lib/turn-user";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
   onTeamKey,
   teamKey,
   teamKeyForTurn,
   useTeamKeysForTests,
-} from "../../src/mastra/ncat/team-key";
+} from "../../src/mastra/takewon/team-key";
 
-/** A team's own Anthropic key, read from the dashboard (ncat/team-key.ts). */
+/** A team's own Anthropic key, read from the dashboard (takewon/team-key.ts). */
 
 afterEach(() => {
   useTeamKeysForTests();

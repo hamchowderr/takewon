@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
 afterEach(() => {
   cleanup();
-  document.cookie = "ncat_agent_context=; path=/; max-age=0";
+  document.cookie = "takewon_agent_context=; path=/; max-age=0";
 });
 
 describe("a line for something the agent did", () => {
@@ -151,7 +151,7 @@ describe("telling the agent what is on screen", () => {
       </TeamContext.Provider>,
     );
   const sent = () => {
-    const raw = document.cookie.split("; ").find((part) => part.startsWith("ncat_agent_context="));
+    const raw = document.cookie.split("; ").find((part) => part.startsWith("takewon_agent_context="));
     return raw ? JSON.parse(decodeURIComponent(raw.split("=")[1] ?? "")) : null;
   };
 

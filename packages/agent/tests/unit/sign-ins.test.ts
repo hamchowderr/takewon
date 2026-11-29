@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createNcatRoutes } from "../../src/mastra/ncat/routes";
-import { finishSignIn, startSignIn, useFirecrawlForTests } from "../../src/mastra/ncat/sign-ins";
+import { createTakewonRoutes } from "../../src/mastra/takewon/routes";
+import { finishSignIn, startSignIn, useFirecrawlForTests } from "../../src/mastra/takewon/sign-ins";
 import { ctx, find } from "../helpers/route-harness";
 
 /**
@@ -67,8 +67,8 @@ describe("saving a sign-in", () => {
 });
 
 describe("the sign-in routes", () => {
-  const start = find(createNcatRoutes(), "/ncat/sign-in/start", "POST");
-  const finish = find(createNcatRoutes(), "/ncat/sign-in/finish", "POST");
+  const start = find(createTakewonRoutes(), "/takewon/sign-in/start", "POST");
+  const finish = find(createTakewonRoutes(), "/takewon/sign-in/finish", "POST");
 
   it("refuse unsigned calls and profile names Firecrawl would not take", async () => {
     const unsigned = ctx({ body: { sessionId: "s" } });

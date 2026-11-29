@@ -28,7 +28,7 @@ const link = (overrides: Record<string, unknown> = {}) => ({
 });
 
 function uploadsPage() {
-  answerQuery(api.storage.get, { bucket: "ncat", publicUrl: null, baseUrl: "https://t.example" });
+  answerQuery(api.storage.get, { bucket: "takewon", publicUrl: null, baseUrl: "https://t.example" });
   answerQuery(api.storage.listUploads, []);
   actionOf(api.storage.previewLinks).mockResolvedValue([]);
   answerQuery(api.looks.list, { canEdit: true, looks: [], study: null });

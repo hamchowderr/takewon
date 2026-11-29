@@ -104,7 +104,7 @@ describe("tagging the agent", () => {
     });
 
     expect(sent).toHaveLength(1);
-    expect(sent[0].url).toBe(`${AGENT_URL}/ncat/review-reply`);
+    expect(sent[0].url).toBe(`${AGENT_URL}/takewon/review-reply`);
     const question = sent[0].body.question as Record<string, unknown>;
     expect(question).toMatchObject({
       review: { title: "Weekly clips", status: "open" },

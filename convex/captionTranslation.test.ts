@@ -79,7 +79,7 @@ function stubs(answer?: () => Response) {
       stored.set(new URL(url).pathname.slice(1), raw);
       return new Response(null, { status: 200 });
     }
-    if (url === `${AGENT_URL}/ncat/translate-words`) {
+    if (url === `${AGENT_URL}/takewon/translate-words`) {
       if (answer) return answer();
       const lines = body.lines as string[][];
       const translated = lines.map((words) =>
@@ -185,7 +185,7 @@ describe("captions in another language", () => {
     });
     await t.action(internal.captionTranslation.translate, { runStepId: translating.step._id });
 
-    const asked = sent.filter((one) => one.url === `${AGENT_URL}/ncat/translate-words`);
+    const asked = sent.filter((one) => one.url === `${AGENT_URL}/takewon/translate-words`);
     expect(asked).toHaveLength(1);
     expect(asked[0].body).toMatchObject({
       organizationId: team,
@@ -260,7 +260,7 @@ describe("captions in another language", () => {
     const again = await caption(second);
     expect(again.step.stage).toBe("translate");
     await t.action(internal.captionTranslation.translate, { runStepId: again.step._id });
-    expect(sent.filter((one) => one.url.includes("/ncat/translate-words"))).toHaveLength(1);
+    expect(sent.filter((one) => one.url.includes("/takewon/translate-words"))).toHaveLength(1);
     expect((await caption(second)).step.stage).toBe("render");
   });
 
@@ -306,7 +306,7 @@ describe("captions in another language", () => {
     await t.action(internal.captionTranslation.translate, {
       runStepId: (await caption(runId)).step._id,
     });
-    expect(sent.filter((one) => one.url.includes("/ncat/translate-words"))).toHaveLength(3);
+    expect(sent.filter((one) => one.url.includes("/takewon/translate-words"))).toHaveLength(3);
     const { step } = await caption(runId);
     expect(step.status).toBe("failed");
     expect(step.error).toContain("did not translate the captions into Spanish");

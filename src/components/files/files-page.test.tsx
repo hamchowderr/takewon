@@ -12,11 +12,11 @@ import { FilesPage } from "./files-page";
 beforeEach(() => {
   place.pathname = "/files";
   place.search = "";
-  answerQuery(api.storage.get, { bucket: "ncat", publicUrl: null, baseUrl: "https://t.example" });
+  answerQuery(api.storage.get, { bucket: "takewon", publicUrl: null, baseUrl: "https://t.example" });
   answerQuery(api.storage.listUploads, []);
   answerQuery(api.files.detailsIn, []);
   actionOf(api.files.list).mockResolvedValue({
-    bucket: "ncat",
+    bucket: "takewon",
     folders: [{ key: "Finished/", name: "Finished" }],
     files: [],
     next: null,

@@ -8,8 +8,8 @@ const PREVIEWS = "https://takewon-*-otaku-solutions.vercel.app";
 
 test("adds the previews' pattern after what is there", () => {
   assert.equal(
-    withOrigins("https://ncat-dash-preview-*-otaku-solutions.vercel.app", [PREVIEWS]),
-    `https://ncat-dash-preview-*-otaku-solutions.vercel.app,${PREVIEWS}`,
+    withOrigins("https://a.example", [PREVIEWS]),
+    `https://a.example,${PREVIEWS}`,
   );
 });
 

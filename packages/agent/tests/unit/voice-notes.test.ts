@@ -8,16 +8,16 @@ const env = vi.hoisted(() => ({
 }));
 vi.mock('../../src/lib/env', () => ({ env }));
 
-import { asTheDiscordWriter, useDashboardForTests as discordAnswers } from '../../src/mastra/ncat/discord';
-import { forgetSessions } from '../../src/mastra/ncat/session-store';
-import { asTheWriter, useDashboardForTests as slackAnswers } from '../../src/mastra/ncat/slack';
+import { asTheDiscordWriter, useDashboardForTests as discordAnswers } from '../../src/mastra/takewon/discord';
+import { forgetSessions } from '../../src/mastra/takewon/session-store';
+import { asTheWriter, useDashboardForTests as slackAnswers } from '../../src/mastra/takewon/slack';
 import {
   hearVoiceNotes,
   heardLine,
   MAX_VOICE_NOTE_BYTES,
   useTranscriberForTests,
   voiceNoteType,
-} from '../../src/mastra/ncat/voice-notes';
+} from '../../src/mastra/takewon/voice-notes';
 
 // Voice notes sent to the agent in Slack or Discord are read as the words said in them,
 // turned into words by the team's own toolkit before the agent sees the message.

@@ -13,7 +13,7 @@ const env = vi.hoisted(() => ({
 vi.mock('../../src/lib/env', () => ({ env }));
 
 import { TURN_USER_KEY } from '../../src/mastra/lib/turn-user';
-import { byPlatform, chatChannels } from '../../src/mastra/ncat/channels';
+import { byPlatform, chatChannels } from '../../src/mastra/takewon/channels';
 import {
   asTheDiscordWriter,
   type DiscordPerson,
@@ -21,8 +21,8 @@ import {
   guildOfThread,
   refusalText,
   useDashboardForTests,
-} from '../../src/mastra/ncat/discord';
-import { forgetSessions, sessionOf } from '../../src/mastra/ncat/session-store';
+} from '../../src/mastra/takewon/discord';
+import { forgetSessions, sessionOf } from '../../src/mastra/takewon/session-store';
 
 // The agent in Discord, on the dashboard's one bot: which server a message is from, who
 // on the team wrote it, and that Slack and Discord each find their writer their own way.

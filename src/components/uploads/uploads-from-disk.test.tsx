@@ -12,7 +12,7 @@ import { emptyLibrary } from "@/test/library";
 beforeEach(() => emptyLibrary());
 
 const MIB = 1024 * 1024;
-const STORAGE = { bucket: "ncat", publicUrl: null, baseUrl: "https://toolkit.example" };
+const STORAGE = { bucket: "takewon", publicUrl: null, baseUrl: "https://toolkit.example" };
 const PLAN = { partSize: 64 * MIB, partCount: 4 };
 const CHOSEN = {
   path: "/Users/sam/Movies/Keynote.mov",

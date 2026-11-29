@@ -216,8 +216,8 @@ export const onTelegramCommand: SlashCommandChannelHandler = async (event) => {
 /** What pressing Approve or Send back on an alert sends: the decision and the step. */
 export function readDecision(actionId: string): { decision: 'approve' | 'send_back'; runStepId: string } | null {
   for (const [prefix, decision] of [
-    ['ncat_approve:', 'approve'],
-    ['ncat_send_back:', 'send_back'],
+    ['takewon_approve:', 'approve'],
+    ['takewon_send_back:', 'send_back'],
   ] as const) {
     if (actionId.startsWith(prefix) && actionId.length > prefix.length) {
       return { decision, runStepId: actionId.slice(prefix.length) };

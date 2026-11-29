@@ -3,10 +3,10 @@ import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
-import { askForHelp, SUPPORT_CATEGORIES } from "../../src/mastra/ncat/support";
-import { NCAT_INSTRUCTIONS, ncatTools } from "../../src/mastra/ncat/tools";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
+import { askForHelp, SUPPORT_CATEGORIES } from "../../src/mastra/takewon/support";
+import { TAKEWON_INSTRUCTIONS, takewonTools } from "../../src/mastra/takewon/tools";
 
 /**
  * Asking a human from the chat: the agent writes the request, the person says yes on its
@@ -81,12 +81,12 @@ describe("ask_for_help", () => {
   });
 
   it("asks every time: it is neither a read nor an edit, so no Always allow covers it", () => {
-    expect(ncatTools.ask_for_help).toBe(askForHelp);
+    expect(takewonTools.ask_for_help).toBe(askForHelp);
     expect(resolveToolCategory("ask_for_help")).toBeNull();
   });
 
   it("is told when to offer it", () => {
-    expect(NCAT_INSTRUCTIONS).toContain("ask_for_help");
+    expect(TAKEWON_INSTRUCTIONS).toContain("ask_for_help");
   });
 
   it("keeps the same categories as the app, in the same order", () => {

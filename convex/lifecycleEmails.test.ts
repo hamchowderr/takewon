@@ -8,7 +8,7 @@ import { addPerson, addTeam, backend } from "./test.setup";
 const DAY = 24 * 60 * 60 * 1000;
 
 afterEach(() => {
-  delete process.env.NCAT_EDITION;
+  delete process.env.TAKEWON_EDITION;
 });
 
 async function scheduled(t: ReturnType<typeof backend>, name: string) {
@@ -20,7 +20,7 @@ async function scheduled(t: ReturnType<typeof backend>, name: string) {
 
 describe("welcome", () => {
   test("goes to someone on their first team, saying how long the trial runs", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -73,7 +73,7 @@ describe("welcome", () => {
 
 describe("trial reminders", () => {
   test("a fresh trial books one a day before it ends and one when it has", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -97,7 +97,7 @@ describe("trial reminders", () => {
   });
 
   test("says nothing once the team has bought, or its trial moved", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -119,7 +119,7 @@ describe("trial reminders", () => {
   });
 
   test("a second team sharing its owner's trial books none", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     const first = await addTeam(t, "Salt House");
     const second = await addTeam(t, "Second Studio");

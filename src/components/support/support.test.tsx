@@ -111,10 +111,10 @@ describe("Get Help", () => {
     place.pathname = "/help";
     place.search = "";
     answerQuery(api.support.mine, []);
-    localStorage.removeItem("ncat-agent-open");
+    localStorage.removeItem("takewon-agent-open");
     renderInApp(<HelpView />);
     fireEvent.click(screen.getByRole("button", { name: "Ask the assistant" }));
-    expect(localStorage.getItem("ncat-agent-open")).toBe("1");
+    expect(localStorage.getItem("takewon-agent-open")).toBe("1");
   });
 
   test("lists questions with a new answer, and opening one shows it and counts it read", () => {

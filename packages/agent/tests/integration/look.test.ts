@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { lookPrompt, lookRequest } from "../../src/mastra/ncat/look";
-import { createNcatRoutes } from "../../src/mastra/ncat/routes";
+import { lookPrompt, lookRequest } from "../../src/mastra/takewon/look";
+import { createTakewonRoutes } from "../../src/mastra/takewon/routes";
 import { ctx, find } from "../helpers/route-harness";
 
 /**
- * POST /ncat/look: The dashboard sends a sheet of frames from a sample video, once,
+ * POST /takewon/look: The dashboard sends a sheet of frames from a sample video, once,
  * and gets back what the model saw as text. The model is the stand-in (AIMock); its answer
  * is at the top of fixtures/chat.json.
  */
 
-const route = find(createNcatRoutes(), "/ncat/look", "POST");
+const route = find(createTakewonRoutes(), "/takewon/look", "POST");
 
 const SHEET = "http://toolkit.internal.test/sheet.png";
 const ASKED = {

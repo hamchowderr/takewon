@@ -18,7 +18,7 @@ vi.mock("@/lib/upload", () => ({
   },
 }));
 
-const STORAGE = { bucket: "ncat", publicUrl: null, baseUrl: "https://toolkit.example" };
+const STORAGE = { bucket: "takewon", publicUrl: null, baseUrl: "https://toolkit.example" };
 const EPISODE = {
   _id: "i1",
   _creationTime: 0,

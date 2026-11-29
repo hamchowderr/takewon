@@ -36,10 +36,10 @@ import { createMcpServer } from './lib/mcp';
 import { getSharedStore, getSharedVector, MESSAGE_VECTOR_INDEX } from './lib/memory';
 import { workspaceRootFor } from './lib/workspace';
 import { readWorkspaceFile, readWorkspaceTree } from './lib/workspace-files';
-import { createNcatRoutes } from './ncat/routes';
-import { scheduleHooks } from './ncat/schedule-gate';
+import { createTakewonRoutes } from './takewon/routes';
+import { scheduleHooks } from './takewon/schedule-gate';
 import { MODEL_ALLOWLIST } from './lib/model-allowlist';
-import { teamModelFor, teamSection } from './ncat/team-brief';
+import { teamModelFor, teamSection } from './takewon/team-brief';
 import { turnContextSections } from './lib/turn-context';
 import {
   createObservabilityStore,
@@ -144,7 +144,7 @@ const apiRoutes = [
   ...createThreadRoutes(chatServerDeps),
   ...createControllerRoutes(chatServerDeps),
   ...createWorkspaceRoutes(chatServerDeps),
-  ...createNcatRoutes(),
+  ...createTakewonRoutes(),
   // Studio's Knowledge page: a read-only tree, graph and search over the pages, served
   // under /api/knowledge and gated by the same auth as the rest of /api/*.
   ...(features.knowledge ? KNOWLEDGE_ROUTES : []),
@@ -187,7 +187,7 @@ export const mastra = new Mastra({
   // instance has its own store (the shared libSQL one), so agents use it either way.
   ...(features.knowledge ? { knowledge: { main: chatKnowledge } } : {}),
   // Each of the agent's own schedules asks the dashboard before it fires: none once a
-  // team's trial is over or it is blocked (ncat/schedule-gate.ts).
+  // team's trial is over or it is blocked (takewon/schedule-gate.ts).
   schedules: scheduleHooks,
   mcpServers: { baseMcp: mcpServer },
   storage,
