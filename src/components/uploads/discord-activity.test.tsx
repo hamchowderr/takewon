@@ -63,8 +63,8 @@ describe("the upload page inside Discord", () => {
       expect.objectContaining({ scope: ["identify"], prompt: "none" }),
     );
     expect(asked.map((one) => one.url)).toEqual([
-      "/.proxy/convex-site/discord/activity-config",
-      "/.proxy/convex-site/discord/activity-key",
+      "/.proxy/actions/discord/activity-config",
+      "/.proxy/actions/discord/activity-key",
     ]);
     expect(asked[1]!.body).toEqual({ code: "discord-code", channelId: "C0VIDEO" });
     expect(convexClients).toEqual([`${window.location.origin}/.proxy/convex`]);

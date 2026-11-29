@@ -13,7 +13,7 @@ import { ChatUploadPage } from "./chat-upload-page";
  * Discord shows this page as Takewon's Activity when someone presses "Choose files" on
  * the upload message. An Activity runs at <app id>.discordsays.com and may only reach the
  * addresses mapped in the Developer Portal, through Discord's proxy (`/.proxy/<prefix>`):
- * the Convex deployment as /convex, its HTTP actions as /convex-site, and the bucket as
+ * the Convex deployment as /convex, its HTTP actions as /actions, and the bucket as
  * /storage. So the page talks to Convex through the proxy, sends the files' parts through
  * it, and asks Discord who the person is (identify only) to get the key to their upload
  * link in this channel. The rest is the same upload page as in the browser.
@@ -65,7 +65,7 @@ export function DiscordActivity({ deps }: { deps?: ActivityDeps }) {
     const stop = (message: string) => !gone && setState({ step: "stopped", message });
     (async () => {
       const config = (await (
-        await fetch("/.proxy/convex-site/discord/activity-config")
+        await fetch("/.proxy/actions/discord/activity-config")
       ).json()) as {
         clientId: string | null;
         storageHost: string | null;
@@ -85,7 +85,7 @@ export function DiscordActivity({ deps }: { deps?: ActivityDeps }) {
         state: "",
       });
       const answer = (await (
-        await fetch("/.proxy/convex-site/discord/activity-key", {
+        await fetch("/.proxy/actions/discord/activity-key", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ code, channelId: sdk.channelId ?? "" }),

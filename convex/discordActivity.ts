@@ -13,7 +13,7 @@ import { CHAT_UPLOAD_MINUTES, newToken, sha256Hex } from "./chatUploads";
  *
  *   /              the dashboard (SITE_URL)
  *   /convex        the Convex deployment
- *   /convex-site   its HTTP actions
+ *   /actions       its HTTP actions
  *   /storage       DISCORD_ACTIVITY_STORAGE_HOST, the bucket's host
  *
  * So only teams whose files go to that bucket get the Activity (on the hosted edition, the

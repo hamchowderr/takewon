@@ -509,7 +509,7 @@ http.route({
 });
 
 // The upload page as a Discord Activity (discordActivity.ts) reaches these through
-// Discord's proxy (/.proxy/convex-site/...): what it needs to start, then the key to the
+// Discord's proxy (/.proxy/actions/...): what it needs to start, then the key to the
 // person's open upload link once Discord has signed them in.
 http.route({
   path: "/discord/activity-config",
