@@ -548,6 +548,22 @@ function StyleEditor({
           />
           All capitals
         </label>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Switch
+            checked={Boolean(look.box)}
+            disabled={!canEdit}
+            onCheckedChange={(box) => set({ box })}
+          />
+          On a box
+        </label>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Switch
+            checked={Boolean(look.pop)}
+            disabled={!canEdit}
+            onCheckedChange={(pop) => set({ pop })}
+          />
+          Pop in
+        </label>
 
         <Collapsible>
           <CollapsibleTrigger className="group text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded-md py-1 text-sm font-medium outline-none focus-visible:underline">
@@ -604,6 +620,16 @@ function StyleEditor({
                 disabled={!canEdit}
                 onChange={(line_color) => set({ line_color })}
               />
+              {look.box && (
+                <ColourField
+                  label="Box colour"
+                  id={id("box-colour")}
+                  value={look.box_color}
+                  fallback="#000000"
+                  disabled={!canEdit}
+                  onChange={(box_color) => set({ box_color })}
+                />
+              )}
               <ColourField
                 label="Outline colour"
                 id={id("outline-colour")}

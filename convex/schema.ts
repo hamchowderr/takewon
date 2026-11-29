@@ -299,6 +299,10 @@ const captionLookValidator = v.object({
   position: v.optional(
     v.union(v.literal("top_center"), v.literal("middle_center"), v.literal("bottom_center")),
   ),
+  box: v.optional(v.boolean()),
+  box_color: v.optional(v.string()),
+  box_padding: v.optional(v.number()),
+  pop: v.optional(v.boolean()),
 });
 
 /** A team's captions: misheard words and how to write them, saved looks, a look per shape. */

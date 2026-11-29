@@ -821,6 +821,20 @@
           },
           "y": {
             "type": "integer"
+          },
+          "box": {
+            "type": "boolean"
+          },
+          "box_color": {
+            "type": "string"
+          },
+          "box_padding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "pop": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -1146,6 +1160,20 @@
           },
           "y": {
             "type": "integer"
+          },
+          "box": {
+            "type": "boolean"
+          },
+          "box_color": {
+            "type": "string"
+          },
+          "box_padding": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "pop": {
+            "type": "boolean"
           }
         },
         "type": "object"
