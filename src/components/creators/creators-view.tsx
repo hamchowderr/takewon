@@ -90,7 +90,7 @@ function AddCreator({ seen }: { seen: string[] }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex gap-2">
+    <form onSubmit={onSubmit} className="flex w-full gap-2 sm:w-auto">
       <Input
         aria-label="Creator name"
         placeholder="As their folder is named"
@@ -99,7 +99,7 @@ function AddCreator({ seen }: { seen: string[] }) {
         list={seen.length ? "creator-folders" : undefined}
         autoComplete="off"
         onChange={(event) => setName(event.target.value)}
-        className="h-8 w-56"
+        className="h-8 min-w-0 flex-1 sm:w-56 sm:flex-none"
       />
       {seen.length > 0 && (
         <datalist id="creator-folders">

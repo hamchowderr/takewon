@@ -535,7 +535,7 @@ export function FilesView() {
           <button
             type="button"
             aria-current={prefix === "" ? "page" : undefined}
-            className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium data-[drop=true]:ring-2"
+            className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium pointer-coarse:min-h-10 data-[drop=true]:ring-2"
             onClick={() => open("")}
             {...dropTarget("")}
           >
@@ -551,7 +551,7 @@ export function FilesView() {
               <button
                 type="button"
                 aria-current={index === trail.length - 1 ? "page" : undefined}
-                className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary aria-[current=page]:text-foreground text-muted-foreground max-w-48 truncate rounded-md px-1.5 py-1 font-medium data-[drop=true]:ring-2"
+                className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary aria-[current=page]:text-foreground text-muted-foreground max-w-48 truncate rounded-md px-1.5 py-1 font-medium pointer-coarse:min-h-10 data-[drop=true]:ring-2"
                 onClick={() => open(folder.prefix)}
                 {...dropTarget(folder.prefix)}
               >

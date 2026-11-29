@@ -149,7 +149,7 @@ export function StarRating({
           role="radio"
           aria-checked={value === star}
           aria-label={star === 1 ? "1 star" : `${star} stars`}
-          className="focus-visible:ring-ring/50 rounded p-0.5 outline-none focus-visible:ring-2"
+          className="focus-visible:ring-ring/50 rounded p-0.5 outline-none focus-visible:ring-2 pointer-coarse:p-2.5"
           onPointerEnter={() => setHover(star)}
           onClick={() => onChange(value === star ? null : star)}
         >

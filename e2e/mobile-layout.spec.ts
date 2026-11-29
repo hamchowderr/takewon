@@ -79,6 +79,26 @@ async function problems(page: Page) {
       }
     }
     if (document.scrollingElement!.scrollWidth > innerWidth + 1) found.push("scrolls sideways");
+    // A finger needs about 44px (Apple 44pt, Android 48dp, WCAG 2.5.5): buttons, text boxes,
+    // pick lists and tabs are at least 40px tall on a touch screen, and text boxes use 16px
+    // text so an iPhone doesn't zoom in when one is tapped.
+    for (const el of document.querySelectorAll(
+      "main [data-slot=button], main [data-slot=input], main [data-slot=select-trigger], main [role=tab]",
+    )) {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height || el.closest(".react-flow, .sr-only")) continue;
+      if (getComputedStyle(el).visibility === "hidden") continue;
+      if (box.height < 39.5)
+        found.push(`too small to tap: ${name(el)} ${Math.round(box.height)}px tall`);
+    }
+    for (const el of document.querySelectorAll(
+      "main input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), main textarea",
+    )) {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (size < 16) found.push(`zooms in when tapped: ${name(el)} ${size}px text`);
+    }
     return found;
   });
 }
@@ -203,4 +223,49 @@ test("a phone gets its own calendar and a file list that fits", async ({ browser
   await expect(page.getByRole("columnheader", { name: "Picture size" })).toBeHidden();
   await expect(page.getByRole("columnheader", { name: "Size" })).toBeHidden();
   await page.context().close();
+});
+
+test("a phone keeps the top bar pinned while the page scrolls", async ({ browser }) => {
+  const page = await device(browser, { width: 360, height: 740 });
+  await page.goto("/settings/notifications");
+  await expect(page.locator("[data-page-frame]")).toBeVisible();
+  await page.mouse.wheel(0, 2000);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const bar = (await page.getByRole("button", { name: "Toggle Sidebar" }).boundingBox())!;
+  expect(bar.y).toBeGreaterThanOrEqual(0);
+  await expect(page.getByRole("button", { name: "Toggle Sidebar" })).toBeInViewport();
+  await page.context().close();
+});
+
+test("Takewon can be added to a Home Screen as an app of its own", async ({ page, request }) => {
+  await page.goto("/sign-in");
+  // The viewport fills the screen past the notch, keeps zoom, and shrinks above the keyboard.
+  const viewport = await page.locator('meta[name="viewport"]').getAttribute("content");
+  expect(viewport).toContain("width=device-width");
+  expect(viewport).toContain("viewport-fit=cover");
+  expect(viewport).toContain("interactive-widget=resizes-content");
+  expect(viewport).not.toContain("user-scalable=no");
+  expect(await page.locator('meta[name="theme-color"]').getAttribute("content")).toBe("#ffffff");
+  expect(
+    await page.locator('meta[name="apple-mobile-web-app-title"]').getAttribute("content"),
+  ).toBe("Takewon");
+  const appleIcon = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
+  expect((await request.get(appleIcon!)).status()).toBe(200);
+
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+  const manifest = await (await request.get(href!)).json();
+  expect(manifest).toMatchObject({ name: "Takewon", start_url: "/", display: "standalone" });
+  for (const icon of manifest.icons as { src: string }[]) {
+    const answer = await request.get(icon.src);
+    expect(answer.status(), icon.src).toBe(200);
+    expect(answer.headers()["content-type"]).toContain("image/png");
+  }
+
+  // The offline page and the worker that shows it are there, the worker never kept stale.
+  const worker = await request.get("/sw.js");
+  expect(worker.status()).toBe(200);
+  expect(worker.headers()["cache-control"]).toContain("no-cache");
+  expect(await worker.text()).toContain("/offline.html");
+  const offline = await request.get("/offline.html");
+  expect(await offline.text()).toContain("You're offline");
 });

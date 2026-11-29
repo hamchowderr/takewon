@@ -382,6 +382,7 @@ function MomentsSection({
             <li key={`${moment.source}-${moment.start}`} className="bg-background rounded-lg">
               {clip ? (
                 <video
+                  playsInline
                   src={clip}
                   controls
                   preload="metadata"

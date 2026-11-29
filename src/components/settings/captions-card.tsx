@@ -39,6 +39,7 @@ import { CAPTION_EXAMPLE_WORDS } from "./caption-example-words";
 import { CaptionLivePreview, CaptionPreview } from "./caption-preview";
 import { EXAMPLES, ExamplePane, useExample, WithExample } from "./example-pane";
 import { SettingRow, SettingsSection, SettingsTabs } from "./settings-shell";
+import { useTouch } from "@/hooks/use-narrow";
 
 function same(a: CaptionSetup, b: CaptionSetup) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -110,6 +111,7 @@ export function CaptionsCard({
   font?: string;
   canEdit: boolean;
 }) {
+  const touch = useTouch();
   const team = useActiveTeam();
   const setCaptions = useMutation(api.teamSettings.setCaptions);
   // What this person has changed and not saved yet; null shows what is saved.
@@ -221,7 +223,11 @@ export function CaptionsCard({
             }
           >
             <SettingsSection
-              description="Point at one to see it play, pick one to change it, or tap one on a phone. Copy a built-in one to make your own."
+              description={
+                touch
+                  ? "Tap one to see it play and pick it. Copy a built-in one to make your own."
+                  : "Point at one to see it play, or pick one to change it. Copy a built-in one to make your own."
+              }
               aria-label="Styles"
             >
               <div className="flex flex-wrap gap-1">

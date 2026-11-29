@@ -216,7 +216,7 @@ export function SettingsTabs({
               key={tab.id}
               value={tab.id}
               // No box around a focused tab: the underline and darker text show it instead.
-              className="focus-visible:text-foreground h-8 flex-none focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none focus-visible:after:opacity-100"
+              className="focus-visible:text-foreground h-8 pointer-coarse:h-10 flex-none focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none focus-visible:after:opacity-100"
             >
               {tab.label}
               {tab.mark}

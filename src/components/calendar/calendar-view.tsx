@@ -26,7 +26,7 @@ import {
 import { StartCalendarTour } from "./calendar-tour";
 import { type Dragged, type Entry, entriesByDay } from "./entries";
 import { MonthGrid, PhoneMonthGrid, PhoneWeekList, WeekGrid } from "./grids";
-import { usePhone } from "@/hooks/use-narrow";
+import { usePhone, useTouch } from "@/hooks/use-narrow";
 import { movePostLocally, setDueLocally } from "./optimistic";
 import { type Panel, SidePanel } from "./side-panel";
 import { SegmentedButton, SegmentedGroup } from "@/components/ui/segmented";
@@ -57,6 +57,7 @@ function keepView(view: View) {
  * time yet. Drag posts and slots onto a day, between days, or back to the side list.
  */
 export function CalendarView({ now: givenNow }: { now?: number } = {}) {
+  const touch = useTouch();
   const team = useActiveTeam();
   const router = useRouter();
   const [now] = useState(() => givenNow ?? Date.now());
@@ -174,7 +175,8 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
           <p className="text-muted-foreground max-w-prose text-sm">
-            What goes out when, what is due, and when your automations run. Drag to plan.
+            What goes out when, what is due, and when your automations run.
+            {touch ? "" : " Drag to plan."}
           </p>
         </div>
       </div>

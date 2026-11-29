@@ -7,7 +7,19 @@ const header = (key: string) => SECURITY_HEADERS.find((each) => each.key === key
 describe("security headers", () => {
   it("every page and route sends them", async () => {
     const rules = await nextConfig.headers!();
-    expect(rules).toEqual([{ source: "/:path*", headers: SECURITY_HEADERS }]);
+    expect(rules[0]).toEqual({ source: "/:path*", headers: SECURITY_HEADERS });
+  });
+
+  it("the service worker is never kept stale and only runs the site's own code", async () => {
+    const rules = await nextConfig.headers!();
+    const worker = rules.find((rule) => rule.source === "/sw.js");
+    expect(worker?.headers).toEqual(
+      expect.arrayContaining([
+        { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+      ]),
+    );
+    expect(rules).toHaveLength(2);
   });
 
   it("no other site can frame the dashboard", () => {

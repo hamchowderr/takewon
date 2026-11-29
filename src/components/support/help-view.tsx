@@ -393,7 +393,7 @@ function Way({
 }
 
 const linkClass =
-  "text-foreground inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline";
+  "text-foreground inline-flex items-center gap-1 font-medium pointer-coarse:min-h-10 underline-offset-4 hover:underline";
 
 /**
  * The other ways in: the assistant, which can often fix things at once and opens a
