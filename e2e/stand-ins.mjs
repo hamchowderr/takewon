@@ -545,7 +545,8 @@ createServer((request, response) => {
     // A carousel answers with a file per slide, its PDF and its zip, named after the job.
     if (request.url.startsWith("/v1/image/carousel")) {
       const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
-      const job = `carousel-${++jobs}`;
+      // Named after the job, as the toolkit names its files, so Takewon gives them readable names.
+      const job = randomUUID();
       const slides = (body.slides ?? []).map(
         (_, at) => `${FILES}/stand-in/carousel/${job}_slide-${String(at + 1).padStart(2, "0")}.png`,
       );
