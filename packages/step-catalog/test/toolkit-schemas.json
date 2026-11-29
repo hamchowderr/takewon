@@ -1557,6 +1557,7 @@
                 "big",
                 "box",
                 "card",
+                "center",
                 "corner",
                 "dark",
                 "frame",
@@ -1566,6 +1567,7 @@
                 "outline",
                 "pill",
                 "stack",
+                "sting",
                 "underline"
               ]
             }

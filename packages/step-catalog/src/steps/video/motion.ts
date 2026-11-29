@@ -132,7 +132,7 @@ export const videoMotion = defineStep({
           shape: z.enum(DOODLE_SHAPES).optional(),
           // Big words: tall serif masthead (default) or chrome letters.
           look: z.enum(["masthead", "glass"]).optional(),
-          // How a lower third, title, chapter, follow card or quote is laid out (the toolkit refuses one a type lacks).
+          // How a lower third, title, chapter, follow card, quote or logo is laid out (the toolkit refuses one a type lacks).
           design: z
             .enum([
               "accent",
@@ -141,6 +141,7 @@ export const videoMotion = defineStep({
               "big",
               "box",
               "card",
+              "center",
               "corner",
               "dark",
               "frame",
@@ -150,6 +151,7 @@ export const videoMotion = defineStep({
               "outline",
               "pill",
               "stack",
+              "sting",
               "underline",
             ])
             .optional(),

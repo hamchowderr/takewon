@@ -2,6 +2,7 @@ import { beatRecipes } from "./beats";
 import { micRecipes } from "./mic";
 import type { StepDefinition } from "./define";
 import { editingRecipes } from "./editing";
+import { progressRecipes } from "./progress";
 import { moreRecipes, recipes } from "./recipes";
 import { hiddenSteps, steps } from "./steps";
 import { savedLookStep } from "./looks";
@@ -23,6 +24,7 @@ export * from "./transitions";
 export * from "./beats";
 export * from "./ducking";
 export * from "./mic";
+export * from "./progress";
 
 /** Every step a person can run: the toolkit's endpoints, then the ready-made recipes. */
 export const allSteps: StepDefinition[] = [
@@ -34,6 +36,7 @@ export const allSteps: StepDefinition[] = [
   savedLookStep,
   ...beatRecipes,
   ...micRecipes,
+  ...progressRecipes,
 ];
 
 // Steps only other steps send, such as the motion graphics render: known by id, not listed.

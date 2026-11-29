@@ -5,6 +5,9 @@ import {
   BUILTIN_END_SCREEN_KITS,
   BUILTIN_QUOTE_KITS,
 } from "./builtin/end-screen-kits";
+import { BUILTIN_LOGO_DESIGNS, BUILTIN_OPENING_KITS } from "./builtin/opening-kits";
+import { BUILTIN_PROGRESS_BAR, BUILTIN_PROGRESS_KITS } from "./builtin/progress-kits";
+import { BUILTIN_AUDIOGRAM, BUILTIN_AUDIOGRAM_KITS } from "./builtin/audiogram-kits";
 import { BUILTIN_GRADES, BUILTIN_LOOKS_KITS } from "./builtin/looks-kits";
 import { BUILTIN_MORE_SOUNDS, BUILTIN_SOUND_KITS } from "./builtin/sound-kits";
 import { BUILTIN_TITLE_DESIGNS, BUILTIN_TITLES_KITS } from "./builtin/titles-kits";
@@ -19,6 +22,9 @@ export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_PIECES,
   ...BUILTIN_TITLE_DESIGNS,
   ...BUILTIN_END_DESIGNS,
+  ...BUILTIN_LOGO_DESIGNS,
+  BUILTIN_PROGRESS_BAR,
+  BUILTIN_AUDIOGRAM,
   ...BUILTIN_JOIN_TRANSITIONS,
   ...BUILTIN_CAMERA_MOVES,
   ...BUILTIN_MOTION_PRESETS,
@@ -35,6 +41,9 @@ export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_SOUND_KITS,
   ...BUILTIN_END_SCREEN_KITS,
   ...BUILTIN_QUOTE_KITS,
+  ...BUILTIN_OPENING_KITS,
+  ...BUILTIN_PROGRESS_KITS,
+  ...BUILTIN_AUDIOGRAM_KITS,
 ];
 
 const BY_ID = new Map(BUILTIN_ENTRIES.map((entry) => [entry.id, entry]));

@@ -52,6 +52,7 @@ const MADE_WORDS: Record<string, string> = {
   "recipe-text-mirrored": "mirrored",
   "recipe-blur-fill": "with blurred background",
   "recipe-cover-art-video": "with cover art",
+  "recipe-progress-bar": "with progress bar",
   "recipe-loudness": "levelled",
   "recipe-web-ready": "web ready",
   "recipe-gif-preview": "GIF preview",

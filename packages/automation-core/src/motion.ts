@@ -304,7 +304,7 @@ export type PresetGroup = (typeof PRESET_GROUPS)[number];
 
 /** A look a team can change after picking it. */
 /**
- * Designs the toolkit draws a lower third, title, chapter, follow card or quote in (its
+ * Designs the toolkit draws a lower third, title, chapter, follow card, quote or logo in (its
  * motion `design`); the first of each is the toolkit's own when none is set. Layout only:
  * colour and font still come from the brand.
  */
@@ -314,6 +314,7 @@ export const TITLE_DESIGNS = {
   chapter: ["band", "corner", "line"],
   follow: ["card", "dark", "pill", "full"],
   quote: ["card", "big", "accent", "line"],
+  logo: ["corner", "sting", "center"],
 } as const;
 /** Every piece type that has designs. */
 export type DesignedPieceType = keyof typeof TITLE_DESIGNS;
@@ -1039,7 +1040,14 @@ export function planMotionByRules(input: RulesInput): MotionPlan {
   if (style.opening === "title" && title && on.has("title") && duration >= 4) {
     add({ type: "title", start: 0.2, duration: length("title"), title });
   } else if (style.opening === "logo" && input.logo && duration >= 3) {
-    add({ type: "logo", start: 0.2, duration: length("logo"), image: input.logo });
+    // A sting opens the video on the logo alone, so it starts at once and stays short.
+    const sting = style.designs?.logo === "sting";
+    add({
+      type: "logo",
+      start: sting ? 0 : 0.2,
+      duration: sting ? Math.min(2.2, duration) : length("logo"),
+      image: input.logo,
+    });
   }
 
   // The speaker's name, a moment after they first talk.
@@ -1157,10 +1165,15 @@ export function planSoundsByRules(input: SoundRulesInput): PlacedSound[] {
 }
 
 /** The design a team's style gives a piece of this type, if any. */
-const designOf = (designs: TitleDesigns | undefined, type: MotionPieceType) =>
-  designs && (DESIGNED_PIECE_TYPES as string[]).includes(type)
-    ? designs[type as DesignedPieceType]
-    : undefined;
+const designOf = (
+  designs: TitleDesigns | undefined,
+  piece: Pick<PlacedPiece, "type" | "start">,
+) => {
+  if (!designs || !(DESIGNED_PIECE_TYPES as string[]).includes(piece.type)) return undefined;
+  const design = designs[piece.type as DesignedPieceType];
+  // A sting is only for the opening logo; a logo later on keeps the toolkit's own design.
+  return design === "sting" && piece.start > 0.5 ? undefined : design;
+};
 
 /** The toolkit request (/v1/video/motion) that lays a plan over one video. */
 export function motionRequest(
@@ -1199,8 +1212,8 @@ export function motionRequest(
         ? { items: piece.items.slice(0, 6).map((item) => item.slice(0, 60)) }
         : {}),
       ...(piece.shape ? { shape: piece.shape } : {}),
-      ...(designOf(setup.style.designs, piece.type)
-        ? { design: designOf(setup.style.designs, piece.type) }
+      ...(designOf(setup.style.designs, piece)
+        ? { design: designOf(setup.style.designs, piece) }
         : {}),
     })),
     sounds: plan.sounds.map((one) => (swaps[one.sound] ? { ...one, sound: swap(one.sound) } : one)),

@@ -48,3 +48,26 @@ export {
   type EndKitItem,
   withEndKit,
 } from "./builtin/end-screen-kits";
+export {
+  BUILTIN_LOGO_DESIGNS,
+  BUILTIN_OPENING_KITS,
+  type OpeningKitItem,
+  withOpeningKit,
+} from "./builtin/opening-kits";
+export {
+  BUILTIN_PROGRESS_BAR,
+  BUILTIN_PROGRESS_KITS,
+  PROGRESS_BAR_ID,
+  type ProgressKitItem,
+  type ProgressSettings,
+  progressSettingsFromKit,
+} from "./builtin/progress-kits";
+export {
+  AUDIOGRAM_ID,
+  AUDIOGRAM_STEP,
+  type AudiogramKitItem,
+  type AudiogramSettings,
+  audiogramSettingsFromKit,
+  BUILTIN_AUDIOGRAM,
+  BUILTIN_AUDIOGRAM_KITS,
+} from "./builtin/audiogram-kits";

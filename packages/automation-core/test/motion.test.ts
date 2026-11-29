@@ -241,6 +241,28 @@ describe("placing pieces by rules", () => {
     ]);
   });
 
+  it("opens on a short logo sting at once, and keeps the sting off the ending logo", () => {
+    const team = setup(
+      {},
+      { pieces: [], opening: "logo", ending: "logo", designs: { logo: "sting" } },
+    );
+    const plan = planMotionByRules({
+      words,
+      duration: 20,
+      setup: team,
+      logo: "https://example.com/logo.png",
+    });
+    expect(plan.pieces.map((piece) => [piece.start, piece.duration])).toEqual([
+      [0, 2.2],
+      [16.7, 3],
+    ]);
+    const request = motionRequest("u", plan, team, {});
+    expect((request.pieces as { design?: string }[]).map((piece) => piece.design)).toEqual([
+      "sting",
+      undefined,
+    ]);
+  });
+
   it("keeps a short video's pieces inside it", () => {
     const plan = planMotionByRules({
       words: say("Hello", 0.2),
