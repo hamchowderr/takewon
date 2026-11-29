@@ -171,7 +171,7 @@ describe("a video from a pasted link", () => {
     await settled(t);
     const [failed] = await ines.as.query(api.links.recent, { organizationId: team });
     expect(failed).toMatchObject({ status: "failed", site: "youtube.com" });
-    expect(failed.error).toMatch(/Add your browser's cookies in Settings, Video Links/);
+    expect(failed.error).toMatch(/Add your browser's cookies in Site Sign-Ins/);
     // The upload that was on its way is gone.
     expect(await ines.as.query(api.storage.listUploads, { organizationId: team })).toEqual([]);
 

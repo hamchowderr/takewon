@@ -4,8 +4,8 @@ import { expect, test } from "./test";
 
 // A video from a pasted link, in a real browser against a real backend: the stand-in
 // toolkit "downloads" it into the team's folder and it shows in the Library under its title.
-// A site that wants a sign-in says to add cookies; with cookies added in Settings, Video
-// Links, the same link comes in.
+// A site that wants a sign-in says to add cookies; with cookies added in Site Sign-Ins,
+// which opens right from the failed link in the Library, the same link comes in.
 
 const TOOLKIT = "http://127.0.0.1:8767";
 const stamp = Date.now().toString(36);
@@ -61,13 +61,20 @@ test("a pasted link comes into the Library, and cookies get past a sign-in", asy
   await expect(page.getByText(/asks for a sign-in before it shares this video/)).toBeVisible({
     timeout: 60_000,
   });
-  await page.getByRole("link", { name: "Settings, Video Links" }).click();
-  await expect(page).toHaveURL(/\/settings\/integrations\/video-links/);
-  await page.getByLabel("cookies.txt", { exact: true }).fill(COOKIES);
-  await page.getByRole("button", { name: "Save cookies" }).click();
-  await expect(page.getByText("For youtube.com")).toBeVisible();
+  await page.locator('[data-link="failed"]').getByRole("button", { name: "Site Sign-Ins" }).click();
+  const signIns = page.getByRole("dialog", { name: "Site Sign-Ins" });
+  await signIns.getByLabel("cookies.txt", { exact: true }).fill(COOKIES);
+  await signIns.getByRole("button", { name: "Save cookies" }).click();
+  await expect(signIns.getByText("For youtube.com")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(signIns).toBeHidden();
 
-  await page.goto("/library");
+  // The old Settings address still lands on it.
+  await page.goto("/settings/integrations/video-links");
+  await expect(page.getByRole("dialog", { name: "Site Sign-Ins" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/library$/);
+
   await page.getByRole("button", { name: "Put away" }).click();
   await expect(page.getByText(/asks for a sign-in/)).toBeHidden();
   await pasteInDialog(page, youtube);

@@ -1,0 +1,152 @@
+import { execSync } from "node:child_process";
+
+import { type Browser, expect, type Page, test } from "./test";
+
+// Chowderr's Settings clean-up (2026-11-28), in a real browser against a real backend:
+// - the platform owner's team on the toolkit he lends everyone, saved over http while the
+//   lent address is https, reads as ours, with that toolkit's details and load for him;
+// - AI Apps and Sending Email show their page right in the tab, nothing to click;
+// - Video Links left Integrations: its cookies are Site Sign-Ins, beside Paste a link;
+// - Account has no grey panels.
+
+const PASSWORD = "cleanup-e2e-1";
+const stamp = Date.now().toString(36);
+const OWNER = `owner.${stamp}@example.test`;
+const TOOLKIT = "http://127.0.0.1:8767";
+// RECORD_VIDEO=dir keeps a recording; SHOTS=dir saves screenshots.
+const RECORD = process.env.RECORD_VIDEO;
+const SHOTS = process.env.SHOTS;
+const pause = (page: Page, ms = 1200) => page.waitForTimeout(RECORD ? ms : 0);
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+};
+
+const env = (name: string, value?: string) =>
+  execSync(value ? `npx convex env set ${name} ${value}` : `npx convex env remove ${name}`, {
+    stdio: "ignore",
+  });
+
+async function signUp(browser: Browser) {
+  const context = await browser.newContext({
+    deviceScaleFactor: SHOTS ? 2 : 1,
+    ...(RECORD ? { recordVideo: { dir: RECORD, size: { width: 1440, height: 900 } } } : {}),
+  });
+  const page = await context.newPage();
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Chris Park");
+  await page.locator("#email").fill(OWNER);
+  await page.locator("#password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill(`Platform ${stamp}`);
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  return page;
+}
+
+test.describe.configure({ mode: "serial" });
+
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  page = await signUp(browser);
+  execSync(
+    `npx convex run --component betterAuth adapter:updateMany '${JSON.stringify({
+      input: {
+        model: "user",
+        where: [{ field: "email", value: OWNER }],
+        update: { emailVerified: true },
+      },
+      paginationOpts: { numItems: 10, cursor: null },
+    })}'`,
+    { stdio: "pipe" },
+  );
+  // His team saved the lent toolkit as http://, while the lent address is https://.
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill(TOOLKIT);
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  env("OPERATOR_EMAILS", OWNER);
+  env("HOSTED_TOOLKIT_URL", TOOLKIT.replace("http://", "https://"));
+});
+
+test.afterAll(async () => {
+  env("OPERATOR_EMAILS");
+  env("HOSTED_TOOLKIT_URL");
+  await page?.context().close();
+});
+
+test("the platform owner sees the toolkit he runs, not one of his own", async () => {
+  test.setTimeout(120_000);
+  await page.goto("/settings/toolkit");
+  await expect(page.getByText("Ours, run for you")).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toHaveCount(0);
+  const run = page.getByTestId("toolkit-you-run");
+  await expect(run.getByText(TOOLKIT)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use your own toolkit" })).toHaveCount(0);
+  await pause(page, 2000);
+  await shot(page, "1 Toolkit Settings For The Platform Owner");
+
+  // Its load, which other teams on it never see.
+  await run.getByRole("link", { name: "See its load and jobs" }).click();
+  await expect(page).toHaveURL(/\/toolkit$/);
+  await expect(page.getByRole("button", { name: "Check now" })).toBeVisible();
+  await pause(page, 2000);
+  await shot(page, "2 Toolkit Load For The Platform Owner");
+});
+
+test("AI Apps and Sending Email show their page in the tab", async () => {
+  await page.goto("/settings/integrations?tab=ai-apps");
+  const mcp = page.getByRole("region", { name: "MCP" });
+  await expect(mcp.getByText("Server address")).toBeVisible();
+  await pause(page, 2000);
+  await shot(page, "3 AI Apps Without A Click");
+  await page.getByRole("tab", { name: "Sending Email" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Email" })
+      .getByText(/toSend/)
+      .first(),
+  ).toBeVisible();
+  await pause(page, 2000);
+  await shot(page, "4 Sending Email Without A Click");
+
+  // Files lists Dropbox alone: Video Links is not an app.
+  await page.getByRole("tab", { name: "Files" }).click();
+  await expect(page.locator("[data-integration]")).toHaveCount(1);
+  await expect(page.getByText("Video Links")).toHaveCount(0);
+});
+
+test("Site Sign-Ins sits beside Paste a link, and the old address lands there", async () => {
+  await page.goto("/library");
+  await page.getByText("Site Sign-Ins").first().click();
+  const dialog = page.getByRole("dialog", { name: "Site Sign-Ins" });
+  await expect(dialog.getByLabel("cookies.txt", { exact: true })).toBeVisible();
+  await pause(page, 2000);
+  await shot(page, "5 Site Sign-Ins In The Library");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/settings/integrations/video-links");
+  await expect(page).toHaveURL(/\/library\?open=site-sign-ins$/);
+  await expect(page.getByRole("dialog", { name: "Site Sign-Ins" })).toBeVisible();
+});
+
+test("Account sits on the page, with no grey panels", async () => {
+  await page.goto("/settings/account");
+  const profile = page.getByTestId("account-profile");
+  await expect(profile.getByRole("heading", { name: "Email Address" })).toBeVisible();
+  const backgrounds = await profile
+    .locator("[data-slot=card], [data-slot=card-footer]")
+    .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).backgroundColor));
+  expect(backgrounds.length).toBeGreaterThan(0);
+  for (const colour of backgrounds) expect(colour).toBe("rgba(0, 0, 0, 0)");
+  await pause(page, 2000);
+  await shot(page, "6 Account Without Grey Panels");
+  await page.getByRole("tab", { name: "Password And Devices" }).click();
+  await expect(page.getByRole("heading", { name: "Where You're Signed In" })).toBeVisible();
+  await pause(page, 2000);
+  await shot(page, "7 Password And Devices Without Grey Panels");
+});

@@ -13,6 +13,7 @@ import {
 import { requireMember } from "./lib/authz";
 import { decryptSecret } from "./lib/crypto";
 import { onOperatorToolkit } from "./lib/edition";
+import { isOperator } from "./lib/operator";
 import {
   parallelLimit,
   recordSharedWorkers,
@@ -75,7 +76,8 @@ export const read = action({
       return { ok: false as const, checkedAt, reason: "no_toolkit" as const, detail: "" };
     }
     // A toolkit run for many teams: its load is everyone's, and not this team's to manage.
-    if (onOperatorToolkit(connection.baseUrl)) {
+    // Whoever runs this copy does look after it, so they see it.
+    if (onOperatorToolkit(connection.baseUrl) && !(await isOperator(ctx))) {
       return { ok: false as const, checkedAt, reason: "hosted" as const, detail: "" };
     }
     const result = await toolkitHealth(
@@ -138,7 +140,7 @@ export const recordShared = internalMutation({
 
 /**
  * Whether the team looks after its own toolkit, so the Toolkit page is for it. False for a
- * team on a toolkit the operator runs for customers.
+ * team on a toolkit the operator runs for customers, except for the operator, who runs it.
  */
 export const shown = query({
   args: { organizationId: v.string() },
@@ -151,7 +153,7 @@ export const shown = query({
       .take(50);
     const connection =
       connections.find((candidate) => candidate.status === "ok") ?? connections[0] ?? null;
-    return !onOperatorToolkit(connection?.baseUrl);
+    return !onOperatorToolkit(connection?.baseUrl) || (await isOperator(ctx));
   },
 });
 

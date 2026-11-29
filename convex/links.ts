@@ -17,7 +17,7 @@ import { beginStudy } from "./looks";
  * its details read and upload automations started. Pasted to copy its look, its look is
  * studied by itself once its size and length are known.
  *
- * Sites that want a sign-in get the team's cookies (Settings → Video Links), added as the
+ * Sites that want a sign-in get the team's cookies (Site Sign-Ins, beside Paste a link in the Library), added as the
  * job is sent (jobs.ts).
  */
 
@@ -78,12 +78,12 @@ export function failureWords(error: string, hasCookies: boolean): string {
     return "There is no video or sound at this link. It may be a post of photos.";
   }
   if (/too many requests|\b429\b/i.test(said)) {
-    return "The site is turning away downloads from your toolkit for now. Try again later, or add your browser's cookies in Settings, Video Links.";
+    return "The site is turning away downloads from your toolkit for now. Try again later, or add your browser's cookies in Site Sign-Ins.";
   }
   if (/sign in|log ?in|login|cookies|confirm you.?re not a bot|private|rate.?limit/i.test(said)) {
     return hasCookies
-      ? "The site asked for a sign-in, even with your cookies. They may have run out: export them again in Settings, Video Links."
-      : "The site asks for a sign-in before it shares this video. Add your browser's cookies in Settings, Video Links, then try again.";
+      ? "The site asked for a sign-in, even with your cookies. They may have run out: export them again in Site Sign-Ins."
+      : "The site asks for a sign-in before it shares this video. Add your browser's cookies in Site Sign-Ins, then try again.";
   }
   if (/unsupported url/i.test(said)) {
     return "There is no video at this link the toolkit knows how to download.";

@@ -20,6 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.HOSTED_TOOLKIT_URL;
   delete process.env.TAKEWON_EDITION;
+  delete process.env.OPERATOR_EMAILS;
 });
 
 async function setUp({ toolkit = true } = {}) {
@@ -133,6 +134,23 @@ describe("a toolkit run for the team", () => {
     const { team, maya } = await setUp();
     process.env.TAKEWON_EDITION = "hosted";
     expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(false);
+  });
+
+  // The platform owner runs the shared toolkit, so on it they see its page and its load.
+  test("whoever runs this copy sees the toolkit it runs for everyone, and its load", async () => {
+    const { team, maya } = await setUp();
+    process.env.TAKEWON_EDITION = "hosted";
+    process.env.HOSTED_TOOLKIT_URL = "http://toolkit.example";
+    process.env.OPERATOR_EMAILS = "maya.ortiz@example.test";
+    expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(true);
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify({ code: 200, response: REPORT }), { status: 200 }),
+    );
+    expect(await maya.as.action(api.toolkitHealth.read, { organizationId: team })).toMatchObject({
+      ok: true,
+      health: { buildNumber: "220" },
+    });
   });
 
   test("only the team's own members can ask", async () => {

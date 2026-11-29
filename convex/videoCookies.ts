@@ -6,7 +6,7 @@ import { encryptSecret } from "./lib/crypto";
 import { DEFAULT_PARALLEL_JOBS } from "./lib/queue";
 
 /**
- * The team's browser cookies for video sites (Settings → Video Links). YouTube, Vimeo,
+ * The team's browser cookies for video sites (Site Sign-Ins, beside Paste a link in the Library). YouTube, Vimeo,
  * Reddit and private Instagram posts answer a server only when it is signed in. With the
  * cookies of a browser that is, the toolkit downloads from them as that browser would.
  *

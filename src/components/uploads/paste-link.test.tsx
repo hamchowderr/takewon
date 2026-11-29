@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { NodePanel } from "@/components/automations/node-panel";
-import { VideoLinksCard } from "@/components/settings/video-links-card";
+import { settingsPathFor } from "@/components/settings/settings-pages";
+
+import { SiteSignIns } from "./site-sign-ins";
 import { actionOf, answerQuery, mutationOf, resetConvex, toastSuccess } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
@@ -28,7 +30,11 @@ const link = (overrides: Record<string, unknown> = {}) => ({
 });
 
 function uploadsPage() {
-  answerQuery(api.storage.get, { bucket: "takewon", publicUrl: null, baseUrl: "https://t.example" });
+  answerQuery(api.storage.get, {
+    bucket: "takewon",
+    publicUrl: null,
+    baseUrl: "https://t.example",
+  });
   answerQuery(api.storage.listUploads, []);
   actionOf(api.storage.previewLinks).mockResolvedValue([]);
   answerQuery(api.looks.list, { canEdit: true, looks: [], study: null });
@@ -71,10 +77,18 @@ describe("a video from a link, on the Library", () => {
       ),
     );
     expect(field).toHaveValue("");
-    expect(screen.getByRole("link", { name: "Settings, Video Links" })).toHaveAttribute(
-      "href",
-      "/settings/integrations/video-links",
-    );
+  });
+
+  // Video Links left Settings: its cookies open right beside Paste a link.
+  test("Site Sign-Ins opens right under the field, not in Settings", async () => {
+    answerQuery(api.links.recent, []);
+    answerQuery(api.teamSettings.get, { videoCookies: null, canEdit: true });
+    const user = userEvent.setup();
+    uploadsPage();
+    await user.click(screen.getByRole("button", { name: "Site Sign-Ins" }));
+    const dialog = screen.getByRole("dialog", { name: "Site Sign-Ins" });
+    expect(within(dialog).getByLabelText("cookies.txt")).toBeInTheDocument();
+    expect(settingsPathFor("video-links")).toBe("/library?open=site-sign-ins");
   });
 
   test("a link on its way says so; one that failed says why and can be put away", async () => {
@@ -85,7 +99,7 @@ describe("a video from a link, on the Library", () => {
         site: "youtube.com",
         status: "failed",
         error:
-          "The site asks for a sign-in before it shares this video. Add your browser's cookies in Settings, Video Links, then try again.",
+          "The site asks for a sign-in before it shares this video. Add your browser's cookies in Site Sign-Ins, then try again.",
       }),
     ]);
     const dismiss = mutationOf(api.links.dismiss);
@@ -93,11 +107,9 @@ describe("a video from a link, on the Library", () => {
     uploadsPage();
     expect(screen.getByText("Bringing in the video from tiktok.com.")).toBeInTheDocument();
     expect(screen.getByText(/asks for a sign-in before it shares this video/)).toBeInTheDocument();
-    // The Settings page it names is one click away, right in the message.
+    // The place it names is one click away, right in the message.
     const failed = document.querySelector('[data-link="failed"]') as HTMLElement;
-    expect(
-      within(failed).getByRole("link", { name: "Settings, Video Links" }).getAttribute("href"),
-    ).toBe("/settings/integrations/video-links");
+    expect(within(failed).getByRole("button", { name: "Site Sign-Ins" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Put away" }));
     expect(dismiss).toHaveBeenCalledWith({ organizationId: TEAM.id, importId: "link_2" });
   });
@@ -156,10 +168,10 @@ const COOKIES = ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc";
 
 function settings(videoCookies: unknown, canEdit = true) {
   answerQuery(api.teamSettings.get, { videoCookies, canEdit });
-  renderInApp(<VideoLinksCard />);
+  renderInApp(<SiteSignIns />);
 }
 
-describe("Settings, Video Links", () => {
+describe("Site Sign-Ins", () => {
   beforeEach(() => resetConvex());
 
   test("an owner pastes their cookies.txt and it is saved", async () => {
