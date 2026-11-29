@@ -88,7 +88,11 @@ test("links a Telegram from Settings, then a group for review activity", async (
       telegramUserId: telegramUser,
       isGroup: "false",
     }),
-  ).toEqual({ ok: false, reason: "not_linked" });
+  ).toEqual({
+    ok: false,
+    reason: "not_linked",
+    connectUrl: "http://localhost:3000/link/telegram",
+  });
 
   const code = await codeFrom(page, "Link my Telegram", "start");
   await expect(page.getByRole("status")).toHaveText(/press Start in Telegram/);
