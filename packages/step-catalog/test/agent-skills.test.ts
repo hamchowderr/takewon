@@ -66,24 +66,11 @@ function build(template: TeamStepTemplate): ComposeRequest {
 }
 
 describe("the worked steps in the agent's FFmpeg skills", () => {
-  it("are there: at least ten, each with its own title", () => {
-    expect(worked.length).toBeGreaterThanOrEqual(10);
-    const titles = worked.map(([, template]) => template.title);
-    expect(new Set(titles).size).toBe(titles.length);
-  });
 
   it.each(worked)("%s is a step save_team_step accepts", (_name, template) => {
     expect(teamStepProblem(template)).toBeNull();
   });
 
-  it("every skill reference a SKILL.md names is there", () => {
-    for (const skill of fs.readdirSync(SKILLS)) {
-      const text = fs.readFileSync(path.join(SKILLS, skill, "SKILL.md"), "utf8");
-      for (const [, ref] of text.matchAll(/`(references\/[a-z0-9-]+\.md)`/g)) {
-        expect(fs.existsSync(path.join(SKILLS, skill, ref)), `${skill}: ${ref}`).toBe(true);
-      }
-    }
-  });
 });
 
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;

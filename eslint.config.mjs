@@ -26,6 +26,33 @@ const SEAMS = [
   "src/app/portal/\\[token\\]/\\[projectId\\]/page.tsx",
 ];
 
+// Modules that really need Better Auth itself: sign-in, its HTTP routes, and the bots that call its API.
+const MAY_IMPORT_AUTH = [
+  "convex/auth.ts",
+  "convex/http.ts",
+  "convex/slack.ts",
+  "convex/discord.ts",
+  "convex/telegram.ts",
+  "convex/microsoftTeamsChat.ts",
+  "convex/blocks.ts",
+  "convex/mcpHttp.ts",
+  "convex/betterAuth/auth.ts",
+];
+const PAID_IMPORT = {
+  regex: "\\.paid(\\.|/|$)|(^|/)paid(/|$)",
+  message: "Core code reaches paid code only through a seam listed in docs/paid-code.md.",
+};
+const AUTH_IMPORT = {
+  regex: "^(\\.\\.?/)+auth$",
+  message:
+    "Get the signed-in person with getCaller (convex/lib/caller.ts); importing Better Auth makes each call slow.",
+};
+const RECIPES_IMPORT = {
+  regex: "/recipes$",
+  message: "Paid code doesn't import the recipes (see docs/licensing.md).",
+};
+const restrict = (...patterns) => ({ "no-restricted-imports": ["error", { patterns }] });
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -34,36 +61,24 @@ const eslintConfig = defineConfig([
   {
     files: ["**/*.{js,mjs,ts,tsx}"],
     ignores: [...PAID, ...TESTS, ...SEAMS],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              regex: "\\.paid(\\.|/|$)|(^|/)paid(/|$)",
-              message: "Core code reaches paid code only through a seam listed in docs/paid-code.md.",
-            },
-          ],
-        },
-      ],
-    },
+    rules: restrict(PAID_IMPORT),
+  },
+  // Convex modules other than those that need Better Auth itself stay fast by not importing it.
+  {
+    files: ["convex/**/*.ts"],
+    ignores: [...PAID, ...TESTS, ...SEAMS, ...MAY_IMPORT_AUTH],
+    rules: restrict(PAID_IMPORT, AUTH_IMPORT),
   },
   {
-    files: PAID,
+    files: SEAMS.filter((file) => file.startsWith("convex/")),
+    ignores: MAY_IMPORT_AUTH,
+    rules: restrict(AUTH_IMPORT),
+  },
+  { files: PAID, ignores: TESTS, rules: restrict(RECIPES_IMPORT) },
+  {
+    files: PAID.map((glob) => `convex/${glob}`),
     ignores: TESTS,
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              regex: "/recipes$",
-              message: "Paid code doesn't import the recipes (see docs/licensing.md).",
-            },
-          ],
-        },
-      ],
-    },
+    rules: restrict(RECIPES_IMPORT, AUTH_IMPORT),
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([
