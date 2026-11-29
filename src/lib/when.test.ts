@@ -3,7 +3,6 @@ import { describe, expect, test } from "vitest";
 import { dayAndTime, dayOf } from "./when";
 
 const NOW = new Date("2026-11-22T12:00:00Z").getTime();
-const MINUTE = 60_000;
 
 describe("a day", () => {
   test("a day leaves out the year when it is this year", () => {
