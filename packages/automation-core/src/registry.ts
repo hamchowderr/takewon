@@ -402,7 +402,7 @@ const MOMENTS: NodeType = {
   type: "moments",
   role: "action",
   group: "ready-made",
-  title: "Best moments",
+  title: "Best Moments",
   description:
     "Finds the strongest moments in each video from its transcript and cuts each one as a clip for a platform. Every clip starts and ends on whole words, from the words' own timestamps. The AI only picks, once per video; the cutting is plain editing. Moments already picked from a video are skipped next time, so running it again finds new ones.",
   takes: "file",
@@ -937,7 +937,7 @@ const EXPORT: NodeType = {
   group: "ready-made",
   title: "Export for editors",
   description:
-    "Makes timeline files that open this run's cuts in Premiere Pro, DaVinci Resolve and Final Cut Pro, with every cut still adjustable. Put it after Clips for a platform or Best moments. It has nothing to set up: the editors are picked once in Settings. CapCut cannot open a timeline, so it uses the finished clips.",
+    "Makes timeline files that open this run's cuts in Premiere Pro, DaVinci Resolve and Final Cut Pro, with every cut still adjustable. Put it after Clips for a platform or Best Moments. It has nothing to set up: the editors are picked once in Settings. CapCut cannot open a timeline, so it uses the finished clips.",
   takes: "files",
   gives: "files",
   settings: { type: "object", properties: {} },

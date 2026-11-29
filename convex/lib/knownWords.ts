@@ -1,9 +1,9 @@
 /**
  * The words already known for a video a caption step is about to caption, so the toolkit
  * does not transcribe it again. Every upload is transcribed once when it comes in, and
- * Best moments keeps the words of each video it hears (both in spokenWords).
+ * Best Moments keeps the words of each video it hears (both in spokenWords).
  *
- * A video found there is used as it is. A clip a Clips or Best moments step of this run
+ * A video found there is used as it is. A clip a Clips or Best Moments step of this run
  * cut from such a video takes the words said in its stretch, timed from the clip's start.
  * Follow the speaker only reframes, so its video keeps the timing of the one it was given.
  * Anything else (a step that cuts out pauses, adds an intro) changes the timing, so its
