@@ -446,6 +446,17 @@ const WORKFLOWS: Starter[] = [
     ],
   },
   {
+    id: "carousel-from-video",
+    category: "pictures",
+    name: "Carousel From A Video",
+    description:
+      "Upload a video or a podcast episode. The AI writes a carousel from what you said, a hook, your points and a call to action, and it is drawn in your brand colour, font and logo: a PNG for each slide for Instagram and one PDF for a LinkedIn document post. Every slide is checked against your words.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "any" },
+    nodes: [{ id: "carousel_1", kind: "carousel", input: {}, position: { x: 0, y: 0 } }],
+    edges: [],
+  },
+  {
     id: "talking-head-broll",
     category: "clips",
     name: "Talking Head With B-Roll",

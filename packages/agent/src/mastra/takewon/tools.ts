@@ -2,6 +2,7 @@ import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { dash, dashFor, plainError } from "./convex";
 import { LIBRARY_INSTRUCTIONS, libraryTools } from "./library";
+import { CAROUSEL_INSTRUCTIONS, carouselTools } from "./carousel";
 import { STORYBOARD_INSTRUCTIONS, storyboardTools } from "./storyboard";
 import { triggerAsSent } from "./trigger-shape";
 import { rememberMade, workingAutomationOf } from "./session-store";
@@ -840,6 +841,7 @@ export const takewonTools = {
   ...teamStepTools,
   ...libraryTools,
   ...storyboardTools,
+  ...carouselTools,
 };
 
 /** Tools that only look. They run without an approval card and are offered in Plan mode. */
@@ -857,6 +859,7 @@ export const TAKEWON_READ_TOOLS = [
   "find_in_library",
   "library_file",
   "read_storyboard",
+  "check_carousel",
 ] as const;
 
 /** Tools that change an automation's design: one "Always allow" covers them together. */
@@ -893,5 +896,6 @@ ${MOTION_INSTRUCTIONS}
 - Knowledge: when someone tells you how their team likes things done, or what a client wants or avoids, offer to keep it: a page in the team's scope (team:...) for the team, in the client's scope (client:...) when that client's work is on screen, with what the client wants on its "brief" page. Read those pages before working for that team or client, and follow them. A page in one client's scope is about that client only.
 ${LIBRARY_INSTRUCTIONS}
 ${STORYBOARD_INSTRUCTIONS}
+${CAROUSEL_INSTRUCTIONS}
 ${SUPPORT_INSTRUCTIONS}
 - You do not post to social platforms, generate video from text, dub voices or make avatars. Say so if asked.`;

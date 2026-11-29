@@ -6,6 +6,8 @@
  */
 import {
   allSteps,
+  CAROUSEL_LAYOUT_IDS,
+  CAROUSEL_LAYOUTS,
   currentTeamSteps,
   getStep,
   isHiddenStep,
@@ -15,6 +17,7 @@ import type { StepCategory, StepDefinition } from "@takewon/step-catalog";
 
 import type { Brand, BrandKey } from "./brand";
 import { CAPTION_LANGUAGE_SETTING, CAPTION_STYLE_SETTING, isCaptionStep } from "./captions";
+import { CAROUSEL_DEFAULTS, CAROUSEL_NODE_MAX, MIN_CAROUSEL_SLIDES } from "./carousel";
 import { CLEANUP_DEFAULTS, HOOK_MODES, MAX_HOOKS } from "./cleanup";
 import { FOOTAGE_ACTIONS, FOOTAGE_DEFAULTS, FOOTAGE_SHAPES } from "./footage";
 import { FINISH_CHOICES } from "./chain";
@@ -464,6 +467,64 @@ const MOMENTS: NodeType = {
     required: ["platform"],
   },
   ask: ["platform"],
+  automatic: null,
+};
+
+const CAROUSEL: NodeType = {
+  type: "carousel",
+  role: "action",
+  group: "ready-made",
+  title: "Carousel From A Video",
+  description:
+    "AI reads each video's transcript and writes a carousel from what was said: a hook, the points, a list, a quote or a number, then your call to action. The toolkit draws it in the team's brand colour, font and logo: a PNG for each slide for Instagram and one PDF for a LinkedIn document post. Every slide quotes the words it was made from, and one whose words are not in the transcript word for word is left out. Frame Above and Full Bleed put a picture from the video, from the moment it was said, on each slide.",
+  takes: "file",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      count: {
+        type: "number",
+        minimum: MIN_CAROUSEL_SLIDES,
+        maximum: CAROUSEL_NODE_MAX,
+        default: CAROUSEL_DEFAULTS.count,
+        description: "How many slides, the hook and the call to action included.",
+      },
+      layout: {
+        type: "string",
+        enum: [...CAROUSEL_LAYOUT_IDS],
+        default: CAROUSEL_DEFAULTS.layout,
+        description: `How the slides look: ${CAROUSEL_LAYOUTS.map((one) => `${one.id} (${one.title}: ${one.description})`).join(" ")}`,
+      },
+      size: {
+        type: "string",
+        enum: ["4:5", "1:1"],
+        default: CAROUSEL_DEFAULTS.size,
+        description: "4:5 is Instagram's tall 1080 by 1350; 1:1 is square. LinkedIn takes the PDF of either.",
+      },
+      cta: {
+        type: "string",
+        default: CAROUSEL_DEFAULTS.cta,
+        description: "The last slide's words, such as Follow for more. Empty for no last slide.",
+      },
+      handle: {
+        type: "string",
+        default: "",
+        description: 'Your handle, such as "@anaruiz", on the foot of each slide and the last slide.',
+      },
+      name: {
+        type: "string",
+        default: "",
+        description: "Your name, on the foot of each slide and under quotes.",
+      },
+      lookFor: {
+        type: "string",
+        default: "",
+        description:
+          "What the carousel should be about, in plain words, such as the three tips or the story of the launch. Empty uses the strongest points.",
+      },
+    },
+  },
+  brand: { color: "color", font: "font", logo: "logo" },
   automatic: null,
 };
 
@@ -987,6 +1048,7 @@ export const NODE_TYPES: NodeType[] = [
   ...TRIGGERS,
   CLIPS,
   MOMENTS,
+  CAROUSEL,
   CHAPTERS,
   BROLL,
   BROLL_PLAN,
@@ -1058,6 +1120,7 @@ export function savedKind(type: string): Pick<AutomationNode, "kind" | "stepId">
     type === "approval" ||
     type === "clips" ||
     type === "moments" ||
+    type === "carousel" ||
     type === "chapters" ||
     type === "broll" ||
     type === "broll-plan" ||

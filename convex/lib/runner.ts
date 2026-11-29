@@ -1,4 +1,6 @@
 import {
+  CAROUSEL_FRAME_LAYOUTS,
+  carouselNodeSettings,
   branchOf,
   FIRST_TRIGGER,
   explainFailure,
@@ -86,6 +88,7 @@ import { finishCheck, knownDetails, startIf, startWait } from "./logic";
 import { finishListening, listenRequest, startListening, wordsFor } from "./moments";
 import { type DisclosureNote, hearFirst } from "./disclosure";
 import { finishLaying, finishLooking } from "./broll";
+import { finishCarouselFrames } from "./carousel";
 import { finishMotionListening, isMotionKind, isPlaceKind } from "./motion";
 import { finishFootageCheck, startFootageCheck } from "./footage";
 import { startSubtitles } from "./subtitles";
@@ -399,11 +402,18 @@ async function startNode(
     node.kind === "chapters" ||
     node.kind === "broll" ||
     node.kind === "broll-plan" ||
-    node.kind === "motion-plan"
+    node.kind === "motion-plan" ||
+    node.kind === "carousel"
   ) {
     // Chapters reads speech, so an audio file will do; moments are cut from a video, and
     // B-Roll is laid over one.
-    const kind = node.kind === "chapters" ? "media" : "video";
+    // A carousel needs only speech too, unless its slides show pictures from the video.
+    const kind =
+      node.kind === "chapters" ||
+      (node.kind === "carousel" &&
+        !CAROUSEL_FRAME_LAYOUTS.includes(carouselNodeSettings(node.input).layout))
+        ? "media"
+        : "video";
     await startListening(ctx, run, node, step, byNode, filesFor(kind, node, run, byNode));
     return;
   }
@@ -1493,6 +1503,22 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
         jobs,
       );
     } else await finishListening(ctx, run, step, jobs);
+    await advance(ctx, run._id);
+    return;
+  }
+
+  if (step.stage === "frames") {
+    const steps = await ctx.db
+      .query("runSteps")
+      .withIndex("by_run", (q) => q.eq("runId", run._id))
+      .take(200);
+    await finishCarouselFrames(
+      ctx,
+      run,
+      step,
+      new Map(steps.map((other) => [other.nodeId, other])),
+      jobs,
+    );
     await advance(ctx, run._id);
     return;
   }

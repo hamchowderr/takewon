@@ -1378,6 +1378,7 @@ export const testStep = mutation({
       "broll",
       "broll-plan",
       "motion-plan",
+      "carousel",
       "motion",
       "sound-effects",
       "cleanup",

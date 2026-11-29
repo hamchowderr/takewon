@@ -12,7 +12,8 @@ export interface AutomationNode {
    * "export" makes the timeline files that open the run's cuts in a video editor; "if"
    * sends each file one of two ways; "wait" holds the run for a length of time;
    * "automation" runs another of the team's automations on its files (chain.ts);
-   * "moments" picks the best moments of each video and cuts them as clips; "chapters"
+   * "moments" picks the best moments of each video and cuts them as clips; "carousel"
+   * writes a carousel from what each video says and draws it (carousel.ts); "chapters"
    * groups a long video into chapters (both moments.ts); "broll" lays cutaway footage over
    * each video, and "broll-plan" has the AI say where and what to show first (broll.ts);
    * "motion-plan" has the AI say which pieces go where first,
@@ -32,6 +33,7 @@ export interface AutomationNode {
     | "wait"
     | "automation"
     | "moments"
+    | "carousel"
     | "chapters"
     | "broll"
     | "broll-plan"

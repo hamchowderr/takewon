@@ -114,6 +114,8 @@ type NewItem = {
   automationName?: string;
   platform?: string;
   parentId?: Id<"libraryItems">;
+  clientId?: Id<"clients">;
+  carousel?: Doc<"libraryItems">["carousel"];
   details?: Doc<"libraryItems">["details"];
   createdBy: string | null;
 };

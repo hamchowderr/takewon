@@ -52,6 +52,12 @@ const motionSettings = z.object({
   lookFor: z.string().max(1000).default(""),
 });
 
+const carouselSettings = z.object({
+  /** Slides to write: the hook and the ones after it, not the call to action. */
+  slides: z.number().int().min(2).max(19),
+  lookFor: z.string().max(1000).default(""),
+});
+
 const MOTION_SOUNDS = "whoosh, pop, impact, ding, tick, slide, thud, click, riser";
 
 const span = z.object({ start: z.number().finite(), end: z.number().finite() });
@@ -84,6 +90,16 @@ export const momentsRequest = z.discriminatedUnion("kind", [
     duration: z.number().finite().nonnegative(),
     transcript: z.string().min(1).max(MAX_TRANSCRIPT),
     settings: motionSettings,
+    houseRules: z.string().max(2000).default(""),
+    model: z.string().max(100).optional(),
+    brief: z.string().max(2000).default(""),
+  }),
+  z.object({
+    kind: z.literal("carousel"),
+    title: z.string().max(300).default(""),
+    duration: z.number().finite().nonnegative(),
+    transcript: z.string().min(1).max(MAX_TRANSCRIPT),
+    settings: carouselSettings,
     houseRules: z.string().max(2000).default(""),
     model: z.string().max(100).optional(),
     brief: z.string().max(2000).default(""),
@@ -275,6 +291,21 @@ function momentsAsk(request: MomentsRequest): string {
     lines.push(
       "",
       'For each beat, quote the words said just as it should come in (3 to 12 words; for a quote card, the whole line). Answer as {"beats":[{"quote":"…","piece":"…","text":"…","subtitle":"…","sound":"…"}]}, in the order they are said.',
+    );
+  } else if (request.kind === "carousel") {
+    const s = request.settings;
+    lines.push(
+      "",
+      `Write a carousel from this recording: ${s.slides} slides to swipe through on Instagram or LinkedIn, made only from what is said in it. The call to action at the end is added for you; do not write one.`,
+      "The first slide is the hook: a short headline (at most 10 words) that makes someone stop scrolling and promises what the slides give. Then one idea a slide, in an order that builds, each one clear to someone who has not seen the recording.",
+      'Each slide after the hook is one of: "point" (a title of at most 10 words and a body of one or two short sentences), "list" (a title and 3 to 5 short items), "quote" (a line worth repeating, said word for word: its title is that line), or "number" (a figure that is said, such as "73%", with a title saying what it counts). Use few quotes and numbers, and only where the recording has them.',
+      "Write titles and bodies in plain words, in the speaker's own voice where you can; never add facts, names or numbers that are not said.",
+      'For every slide, "said" is the words said that it was made from (5 to 30 words), copied exactly from the transcript. A slide whose "said" is not in the transcript word for word is thrown away, and so is a quote whose title is not inside its "said", or a number whose figure is not.',
+    );
+    if (s.lookFor.trim()) lines.push(`What the carousel should be about: ${s.lookFor.trim()}`);
+    lines.push(
+      "",
+      'Answer as {"hook":{"title":"…","body":"…","said":"…"},"slides":[{"kind":"point","title":"…","body":"…","items":["…"],"number":"…","said":"…"}]}, with the slides in the order they are swiped. Leave out the fields a kind does not use; body on the hook is optional.',
     );
   } else if (request.kind === "broll") {
     const s = request.settings;
