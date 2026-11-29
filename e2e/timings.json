@@ -55,6 +55,7 @@
   "translation.spec.ts": 17,
   "trigger-folder.spec.ts": 9,
   "uploads-preview.spec.ts": 12,
+  "virality-score.spec.ts": 20,
   "workflows.spec.ts": 25,
   "zoom.spec.ts": 20
 }

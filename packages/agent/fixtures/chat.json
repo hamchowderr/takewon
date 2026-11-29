@@ -58,7 +58,7 @@
         "userMessage": "[0:04] The one rule I keep for every client call."
       },
       "response": {
-        "content": "{\"moments\": [{\"quote\": \"The one rule I keep for every client call.\", \"title\": \"My one client-call rule\", \"why\": \"Opens on a promise and pays it off.\"}]}"
+        "content": "{\"moments\": [{\"quote\": \"The one rule I keep for every client call.\", \"title\": \"My one client-call rule\", \"why\": \"Opens on a promise and pays it off.\", \"score\": {\"hook\": 9, \"flow\": 8, \"value\": 8, \"fit\": 7}}]}"
       },
       "_comment": "TAKEWON BEST MOMENTS (src/mastra/takewon/moments.ts). The dashboard asks for moments from a transcript."
     },

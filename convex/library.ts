@@ -1102,7 +1102,7 @@ export const readTranscript = internalAction({
       ok: true,
       pieces: transcriptPieces(segments),
     });
-    // The words are kept for the steps too (Best moments, Chapters, Clean Up Pauses And
+    // The words are kept for the steps too (Best Moments, Chapters, Clean Up Pauses And
     // Retakes), so a run on this file does not transcribe it again.
     const words = wordsFromSegments(segments);
     const mediaUrl = (job.input as { media_url?: unknown } | null)?.media_url;

@@ -11,11 +11,13 @@ import {
   planChapters,
   planMoments,
   readModelJson,
+  scoreBand,
   sentencesOf,
   showNotes,
   snapMoment,
   sourceKey,
   transcriptText,
+  viralityScore,
   type Word,
   wordsFromSegments,
   youtubeChapters,
@@ -223,6 +225,103 @@ describe("planning the moments", () => {
       "3 picks were left out: 1 did not match the transcript word for word, 1 came out too long or too short and 1 overlapped another moment.",
     );
     expect(droppedWords({ notInTranscript: 0, wrongLength: 0, overlapping: 0 })).toBeNull();
+  });
+});
+
+describe("clips next to each other", () => {
+  it("keeps both when only their padding meets in the gap between them", () => {
+    const words = spoken(
+      "Never quote a price on the first call.",
+      "Most creators charge far too little.",
+    );
+    const plan = planMoments(
+      words,
+      [
+        { quote: "Never quote a price on the first call.", title: "One", why: "" },
+        { quote: "Most creators charge far too little.", title: "Two", why: "" },
+      ],
+      { ...settings, padding: 0.75, minSeconds: 1 },
+    );
+    expect(plan.moments.map((moment) => moment.title)).toEqual(["One", "Two"]);
+    expect(plan.moments[0].end).toBeGreaterThan(plan.moments[1].start);
+    expect(plan.dropped.overlapping).toBe(0);
+  });
+});
+
+describe("the virality score", () => {
+  const rated = (quote: string, title: string, hook: number, rest = 7) => ({
+    quote,
+    title,
+    why: "It lands.",
+    parts: { hook, flow: rest, value: rest, fit: rest },
+  });
+
+  it("runs 0 to 99 like OpusClip's, with the hook counted twice", () => {
+    expect(viralityScore({ hook: 10, flow: 10, value: 10, fit: 10 })).toBe(99);
+    expect(viralityScore({ hook: 1, flow: 1, value: 1, fit: 1 })).toBe(10);
+    // A great opening on an average clip beats an average opening on a great clip.
+    expect(viralityScore({ hook: 9, flow: 6, value: 6, fit: 6 })).toBeGreaterThan(
+      viralityScore({ hook: 6, flow: 9, value: 6, fit: 6 }),
+    );
+    expect(viralityScore({ hook: 8, flow: 8, value: 8, fit: 8 })).toBe(79);
+    expect(scoreBand(80)).toBe("strong");
+    expect(scoreBand(79)).toBe("good");
+    expect(scoreBand(60)).toBe("good");
+    expect(scoreBand(59)).toBe("fair");
+  });
+
+  it("keeps the highest-scored picks first, so they win the count", () => {
+    const plan = planMoments(
+      TALK,
+      [
+        rated("Welcome back to the show.", "Welcome", 4),
+        rated("Never quote a price on the first call.", "The one rule", 9),
+        rated("Most creators charge far too little", "Charge more", 7),
+      ],
+      { ...settings, count: 2 },
+    );
+    expect(plan.moments.map((moment) => moment.title)).toEqual(["The one rule", "Charge more"]);
+    expect(plan.moments[0].score).toBe(viralityScore({ hook: 9, flow: 7, value: 7, fit: 7 }));
+    expect(plan.moments[0].scoreParts).toEqual({ hook: 9, flow: 7, value: 7, fit: 7 });
+  });
+
+  it("lets the higher score win when two picks overlap", () => {
+    const plan = planMoments(
+      TALK,
+      [
+        rated("on the first call.", "Part of it", 5),
+        rated("Never quote a price on the first call.", "The whole rule", 9),
+      ],
+      settings,
+    );
+    expect(plan.moments.map((moment) => moment.title)).toEqual(["The whole rule"]);
+    expect(plan.dropped.overlapping).toBe(1);
+  });
+
+  it("keeps the model's order for picks it did not rate, after the rated ones", () => {
+    const plan = planMoments(
+      TALK,
+      [
+        { quote: "Welcome back to the show.", title: "Unrated", why: "" },
+        rated("Most creators charge far too little", "Rated", 3),
+      ],
+      settings,
+    );
+    expect(plan.moments.map((moment) => moment.title)).toEqual(["Rated", "Unrated"]);
+    expect(plan.moments[1]).not.toHaveProperty("score");
+  });
+
+  it("reads the ratings from the answer, kept to 1 to 10, and skips a partial one", () => {
+    const [full, partial, loose] = momentPicksFrom({
+      moments: [
+        { quote: "a", title: "t", why: "w", score: { hook: 9, flow: 8, value: 7, fit: 6 } },
+        { quote: "b", title: "t", why: "w", score: { hook: 9, flow: 8 } },
+        { quote: "c", title: "t", why: "w", score: { hook: "12", flow: 0, value: 6.6, fit: 5 } },
+      ],
+    });
+    expect(full.parts).toEqual({ hook: 9, flow: 8, value: 7, fit: 6 });
+    expect(partial).not.toHaveProperty("parts");
+    expect(loose.parts).toEqual({ hook: 10, flow: 1, value: 7, fit: 5 });
   });
 });
 
