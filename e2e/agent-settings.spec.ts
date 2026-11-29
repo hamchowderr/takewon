@@ -211,5 +211,5 @@ test("a member has no Studio, and the dashboard refuses to sign them into it", a
   await expect(maya.getByRole("link", { name: /Open In Studio/ })).toHaveCount(0);
   await maya.goto(`/api/agent-studio?team=${teamId}`);
   await expect(maya).toHaveURL(/\/agent\?studio=not-allowed/);
-  await expect(maya.getByRole("alert")).toHaveText(/Only a team owner or admin/);
+  await expect(maya.getByText(/^Only a team owner or admin on a self-hosted copy/)).toBeVisible();
 });
