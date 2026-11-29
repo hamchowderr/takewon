@@ -6,7 +6,6 @@ import { LONG_CACHE_KEY } from "../lib/cost";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
-import { hearVoiceNotes } from "./voice-notes";
 
 /**
  * The agent in Microsoft Teams, on the dashboard's ONE Teams bot (TEAMS_APP_ID,
@@ -214,7 +213,6 @@ export const asTheTeamsWriter: ChannelHandler = async (thread, message: Message,
   ctx.requestContext.set(TURN_USER_KEY, resourceId);
   // Chat-app messages come minutes apart: keep the prompt cached an hour (lib/cost.ts).
   ctx.requestContext.set(LONG_CACHE_KEY, true);
-  await hearVoiceNotes(thread, message, person.organizationId);
   await next(thread, message);
 };
 

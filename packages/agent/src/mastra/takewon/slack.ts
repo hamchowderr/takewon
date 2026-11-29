@@ -5,7 +5,6 @@ import type { Message } from "chat";
 import { env } from "../../lib/env";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
-import { hearVoiceNotes } from "./voice-notes";
 import { LONG_CACHE_KEY } from "../lib/cost";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
 
@@ -237,8 +236,6 @@ export const asTheWriter: ChannelHandler = async (thread, message, next, ctx) =>
   ctx.requestContext.set(TURN_USER_KEY, resourceId);
   // Chat-app messages come minutes apart: keep the prompt cached an hour (lib/cost.ts).
   ctx.requestContext.set(LONG_CACHE_KEY, true);
-  // A voice note is read as the words said in it, by the team's own toolkit.
-  await hearVoiceNotes(thread, message, person.organizationId);
   await next(thread, message);
 };
 
