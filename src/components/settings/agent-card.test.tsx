@@ -37,7 +37,7 @@ describe("the agent card", () => {
   test("saves default platforms for the team, keeping the house rules it had", async () => {
     const user = userEvent.setup();
     show({ model: null, houseRules: "Never all capitals.", platforms: [] });
-    // House rules moved to Instructions And Skills.
+    // House rules moved to the Agent page's Instructions.
     expect(screen.queryByRole("textbox", { name: "House rules" })).toBeNull();
     await user.click(screen.getByRole("checkbox", { name: "YouTube Shorts" }));
     await user.click(screen.getByRole("checkbox", { name: "TikTok" }));
