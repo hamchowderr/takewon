@@ -12,7 +12,7 @@ import type { ChatApp } from "../chatUploads";
 export type ChatPlace =
   | { app: "slack"; channel: string; threadTs: string | null }
   | { app: "telegram"; chatId: string; topicId: number | null; isPrivate: boolean }
-  | { app: "discord"; channelId: string }
+  | { app: "discord"; channelId: string; inThread: boolean }
   | { app: "teams_chat"; conversationId: string; serviceUrl: string };
 
 function fromBase64Url(text: string): string | null {
@@ -47,7 +47,8 @@ export function placeOf(chatRef: string): ChatPlace | null {
     }
     case "discord":
       if (parts.length < 3 || !parts[2]) return null;
-      return { app: "discord", channelId: parts[3] || parts[2] };
+      // Discord opens no Activity in a thread, so the page goes there as a link.
+      return { app: "discord", channelId: parts[3] || parts[2], inThread: Boolean(parts[3]) };
     case "teams": {
       if (parts.length < 3) return null;
       const conversationId = fromBase64Url(parts[1] ?? "");

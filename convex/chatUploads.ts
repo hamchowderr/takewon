@@ -149,7 +149,7 @@ export const offer = internalAction({
       url: args.url,
       linkId: link._id,
       minutes: CHAT_UPLOAD_MINUTES,
-      ...(place.app === "discord"
+      ...(place.app === "discord" && !place.inThread
         ? {
             discordActivity: await ctx.runQuery(internal.discordActivity.usesActivity, {
               organizationId: link.organizationId,

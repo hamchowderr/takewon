@@ -116,6 +116,19 @@ describe("the upload page inside Discord", () => {
     ]);
   });
 
+  test("in a thread, where Discord opens no Activity, it is a link", async () => {
+    const { t, team, maya } = await studio();
+    const made = await maya.as.mutation(api.chatUploads.makeLink, {
+      organizationId: team,
+      chatRef: "discord:G0SALT:C0VIDEO:T0ASK",
+    });
+    await settle(t);
+    const sent = calls.find((call) => call.method.endsWith("/channels/T0ASK/messages"))!;
+    expect(sent.body.components).toEqual([
+      { type: 1, components: [{ type: 2, style: 5, label: "Choose files", url: made.url }] },
+    ]);
+  });
+
   test("without the bucket mapped, it stays a link", async () => {
     delete process.env.DISCORD_ACTIVITY_STORAGE_HOST;
     const { t, team, maya } = await studio();

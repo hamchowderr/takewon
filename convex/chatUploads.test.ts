@@ -417,8 +417,16 @@ describe("where a chat is", () => {
   test("reads each app's thread id", () => {
     expect(placeOf("slack:C1:1700.1")).toEqual({ app: "slack", channel: "C1", threadTs: "1700.1" });
     expect(placeOf("slack:D1")).toEqual({ app: "slack", channel: "D1", threadTs: null });
-    expect(placeOf("discord:g1:c1:t1")).toEqual({ app: "discord", channelId: "t1" });
-    expect(placeOf("discord:@me:c1")).toEqual({ app: "discord", channelId: "c1" });
+    expect(placeOf("discord:g1:c1:t1")).toEqual({
+      app: "discord",
+      channelId: "t1",
+      inThread: true,
+    });
+    expect(placeOf("discord:@me:c1")).toEqual({
+      app: "discord",
+      channelId: "c1",
+      inThread: false,
+    });
     const b64 = (text: string) => Buffer.from(text).toString("base64url");
     expect(
       placeOf(`teams:${b64("a:1@thread.tacv2")}:${b64("https://smba.example/teams/")}:channel`),
