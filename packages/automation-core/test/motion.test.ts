@@ -22,6 +22,7 @@ import {
   spokenNumbers,
   tidyMotionSetup,
   tidyTitleDesigns,
+  tidySoundSet,
   type MotionSetup,
   type Word,
   motionStepSettings,
@@ -334,6 +335,66 @@ describe("the toolkit request", () => {
       style: { ...team.style, designs: { chapter: "x" } as never },
     });
     expect(tidy.ok && tidy.setup.style.designs).toBeFalsy();
+  });
+
+  it("plays a sound kit's sounds in place of the usual ones, on pieces and on their own", () => {
+    const request = motionRequest(
+      "u",
+      {
+        pieces: [
+          { type: "lower_third", start: 1, duration: 4, title: "Ana" },
+          { type: "title", start: 6, duration: 2.8, title: "Why", sound: "riser" },
+          { type: "stat", start: 9, duration: 3, title: "40%", sound: null },
+          { type: "keyword", start: 12, duration: 2, title: "Now" },
+        ],
+        sounds: [
+          { sound: "whoosh", at: 3 },
+          { sound: "ding", at: 8 },
+        ],
+      },
+      setup(
+        {},
+        {
+          soundSet: {
+            slide: "fast-cloth-swish",
+            riser: "cinematic-tension-riser",
+            whoosh: "sliding-trailer-whoosh",
+          },
+        },
+      ),
+      {},
+    );
+    const pieces = request.pieces as { type: string; sound?: string | null }[];
+    expect(pieces.map((piece) => piece.sound)).toEqual([
+      "fast-cloth-swish",
+      "cinematic-tension-riser",
+      null,
+      undefined,
+    ]);
+    expect(request.sounds).toEqual([
+      { sound: "sliding-trailer-whoosh", at: 3 },
+      { sound: "ding", at: 8 },
+    ]);
+    const quiet = motionRequest(
+      "u",
+      { pieces: [{ type: "lower_third", start: 1, duration: 4 }], sounds: [] },
+      setup({}, { soundSet: { slide: "fast-cloth-swish" } }),
+      {},
+      { pieceSounds: false },
+    );
+    expect((quiet.pieces as { sound?: string }[])[0].sound).toBeUndefined();
+  });
+
+  it("keeps only swaps from the usual sounds to sounds the toolkit has", () => {
+    expect(
+      tidySoundSet({ whoosh: "punch-swish", pop: "airhorn", boing: "pop", ding: "ding" }),
+    ).toEqual({
+      whoosh: "punch-swish",
+    });
+    expect(tidySoundSet(null)).toBeUndefined();
+    const team = setup({}, { soundSet: { pop: "short-pop" } });
+    const other = MOTION_PRESETS.find((preset) => preset.id !== NO_MOTION_SETUP.preset)!;
+    expect(motionSetupFor(team, other.id).style.soundSet).toEqual({ pop: "short-pop" });
   });
 
   it("drops a brand colour or font the toolkit would refuse", () => {

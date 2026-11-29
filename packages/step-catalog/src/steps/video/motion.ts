@@ -34,17 +34,66 @@ export const ZOOM_STYLES = [
 export const DOODLE_SHAPES = ["crown", "star", "heart", "arrow", "burst", "circle"] as const;
 const window = { start: z.number().min(0).optional(), duration: z.number().positive().optional() };
 // In the order the toolkit lists them.
-const SOUNDS = [
+/**
+ * Every sound the toolkit has, in its order (its sound files, sorted): the nine every style
+ * uses, and the ones sound kits swap in for them (SoundKit by Soundza, CC0).
+ */
+export const TOOLKIT_SOUNDS = [
+  "accelerating-cinematic-riser",
+  "aggressive-braam",
+  "airy-shimmer-riser",
+  "bamboo-swoosh-3",
+  "bright-notification-chime",
+  "bubble-pop-ui-tap",
+  "camera-shutter-snap",
+  "cinematic-braam",
+  "cinematic-tension-riser",
+  "clean-mouth-pop",
   "click",
+  "cute-ui-confirm",
+  "deep-bass-thump",
+  "digital-click",
+  "digital-glitch-hit",
   "ding",
+  "drop-1",
+  "fast-ascend-riser",
+  "fast-cloth-swish",
+  "fast-cloth-whoosh",
+  "filtered-sci-fi-riser",
+  "glass-ding",
+  "glitchy-digital-hit",
+  "glitchy-robotic-whoosh",
+  "hit-4",
   "impact",
+  "light-rope-whoosh",
+  "low-bubble-pop",
+  "mouse-click-crisp",
+  "muffled-sub-drop",
+  "party-popper-pop-with-air-rush",
+  "plastic-swipe-whoosh",
   "pop",
+  "punch-swish",
   "riser",
+  "sci-fi-glitch-blip",
+  "sci-fi-success-chime",
+  "select-1",
+  "short-pop",
   "slide",
+  "sliding-trailer-whoosh",
+  "soft-ui-button-click",
+  "soft-ui-tap",
+  "space-swoosh",
+  "swipe-ui-transition",
   "thud",
+  "tick-1",
   "tick",
+  "toggle-1",
+  "ui-click",
+  "warm-piano-bell",
   "whoosh",
 ] as const;
+export type ToolkitSound = (typeof TOOLKIT_SOUNDS)[number];
+const SOUNDS = TOOLKIT_SOUNDS;
 const text = z.string().max(200);
 
 /**

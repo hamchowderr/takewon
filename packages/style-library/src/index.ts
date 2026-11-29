@@ -33,3 +33,11 @@ export {
   gradeId,
   type LooksKitItem,
 } from "./builtin/looks-kits";
+export {
+  BUILTIN_MORE_SOUNDS,
+  BUILTIN_SOUND_KITS,
+  type SoundKitItem,
+  soundSetOfKit,
+  toolkitSoundId,
+  withSoundKit,
+} from "./builtin/sound-kits";

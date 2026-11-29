@@ -335,6 +335,8 @@ export const motionSetupValidator = v.object({
         chapter: v.optional(v.string()),
       }),
     ),
+    // A sound kit's swaps: one of the nine usual sounds -> the toolkit sound played instead.
+    soundSet: v.optional(v.record(v.string(), v.string())),
   }),
   hostName: v.string(),
   hostRole: v.string(),

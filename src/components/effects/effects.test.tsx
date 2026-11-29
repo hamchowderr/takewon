@@ -52,7 +52,13 @@ describe("the Effects page", () => {
     expect(screen.getByRole("heading", { name: "Effects" })).toBeVisible();
     const pieces = BUILTIN_ENTRIES.filter((entry) => entry.kind === "piece");
     expect(cards()).toEqual(pieces.map((entry) => entry.id));
-    expect(screen.getByRole("tab", { name: /Sounds\s*9/ })).toBeVisible();
+    expect(
+      screen.getByRole("tab", {
+        name: new RegExp(
+          `Sounds\\s*${BUILTIN_ENTRIES.filter((entry) => entry.kind === "sound").length}`,
+        ),
+      }),
+    ).toBeVisible();
     expect(screen.getByRole("link", { name: /Stat Card/ })).toHaveAttribute(
       "href",
       "/effects/view?id=builtin%3Apiece%2Fstat",
