@@ -3,6 +3,8 @@ import { z } from "zod";
 import { dash, dashFor, plainError } from "./convex";
 import { LIBRARY_INSTRUCTIONS, libraryTools } from "./library";
 import { CAROUSEL_INSTRUCTIONS, carouselTools } from "./carousel";
+import { CHAT_SHARE_INSTRUCTIONS, shareInChatTool } from "./chat-share";
+import { CHAT_UPLOAD_INSTRUCTIONS, sendUploadPage } from "./chat-upload";
 import { STORYBOARD_INSTRUCTIONS, storyboardTools } from "./storyboard";
 import { triggerAsSent } from "./trigger-shape";
 import { rememberMade, workingAutomationOf } from "./session-store";
@@ -842,6 +844,8 @@ export const takewonTools = {
   ...libraryTools,
   ...storyboardTools,
   ...carouselTools,
+  send_upload_page: sendUploadPage,
+  share_in_chat: shareInChatTool,
 };
 
 /** Tools that only look. They run without an approval card and are offered in Plan mode. */
@@ -860,6 +864,10 @@ export const TAKEWON_READ_TOOLS = [
   "library_file",
   "read_storyboard",
   "check_carousel",
+  // Posts a button for an upload page in the chat it is asked in; changes nothing else.
+  "send_upload_page",
+  // Posts the person's own Library files in the chat they asked in.
+  "share_in_chat",
 ] as const;
 
 /** Tools that change an automation's design: one "Always allow" covers them together. */
@@ -895,6 +903,8 @@ ${MOTION_INSTRUCTIONS}
 - Say what you built in plain words: what starts it and what each step does. No ids, no JSON, no jargon unless they ask. After making a new automation, link to it with the address create_automation returned, like [Open it](/automations/...).
 - Knowledge: when someone tells you how their team likes things done, or what a client wants or avoids, offer to keep it: a page in the team's scope (team:...) for the team, in the client's scope (client:...) when that client's work is on screen, with what the client wants on its "brief" page. Read those pages before working for that team or client, and follow them. A page in one client's scope is about that client only.
 ${LIBRARY_INSTRUCTIONS}
+${CHAT_UPLOAD_INSTRUCTIONS}
+${CHAT_SHARE_INSTRUCTIONS}
 ${STORYBOARD_INSTRUCTIONS}
 ${CAROUSEL_INSTRUCTIONS}
 ${SUPPORT_INSTRUCTIONS}

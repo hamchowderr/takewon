@@ -11,6 +11,7 @@ import {
 } from "./_generated/server";
 import { createAuth } from "./auth";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { connectPageUrl } from "./lib/chatConnect";
 
 /**
  * The agent in Discord. The dashboard has ONE Discord bot, set up once by whoever runs
@@ -356,7 +357,9 @@ export const rememberSession = internalMutation({
 
 export type DiscordPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: "not_connected" | "not_linked" | "pick_server" }
+  | { ok: false; reason: "not_connected" | "pick_server" }
+  // `connectUrl`: where they link their Discord in one go.
+  | { ok: false; reason: "not_linked"; connectUrl: string }
   // The team's trial is over, the team or person is blocked, or they have sent a great
   // many messages in a short time. `message` says which, for the person.
   | { ok: false; reason: "refused"; message: string };
@@ -373,6 +376,7 @@ export const person = internalAction({
       discordUserId: args.discordUserId,
     });
     let link: Doc<"discordPeople"> | undefined;
+    let teamHere: string | null = null;
     if (args.guildId === "@me") {
       if (links.length > 1) return { ok: false, reason: "pick_server" };
       link = links[0];
@@ -382,15 +386,21 @@ export const person = internalAction({
         { guildId: args.guildId },
       );
       if (!server) return { ok: false, reason: "not_connected" };
+      teamHere = server.organizationId;
       link = links.find((one) => one.organizationId === server.organizationId);
     }
-    if (!link) return { ok: false, reason: "not_linked" };
+    const notLinked = {
+      ok: false as const,
+      reason: "not_linked" as const,
+      connectUrl: connectPageUrl("discord", teamHere ?? link?.organizationId),
+    };
+    if (!link) return notLinked;
 
     const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
       organizationId: link.organizationId,
     });
     const member = team.members.find((one) => one.userId === link.userId);
-    if (!member) return { ok: false, reason: "not_linked" };
+    if (!member) return notLinked;
     // Checked before every reply: each one spends AI tokens.
     const answer = await ctx.runMutation(internal.access.channelTurn, {
       organizationId: link.organizationId,
