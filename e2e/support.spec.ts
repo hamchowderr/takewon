@@ -188,7 +188,7 @@ test("the platform admin sends it to the Factory, which reads it and reports it 
   // The repository is public: the customer's name can't go in the summary.
   await summary.fill("Ana Reyes sees late captions");
   await operator.getByRole("button", { name: "Send to Factory" }).click();
-  await expect(operator.getByRole("alert")).toContainText(/name/);
+  await expect(operator.getByRole("alert").filter({ hasText: /name/ })).toBeVisible();
   await summary.fill(`Captions show a second late, run ${stamp}`);
   await operator.getByRole("button", { name: "Send to Factory" }).click();
   await expect(operator.getByText(/Sent to Factory .* by Chris Park/)).toBeVisible();
