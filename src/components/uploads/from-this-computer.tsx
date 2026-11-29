@@ -213,7 +213,10 @@ function DriveRow({ source, here }: { source: FoundSource; here: FromThisCompute
         <SourceTile id={source.id} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm font-medium">{other ? "Another folder" : source.name}</span>
-          <span className="text-muted-foreground truncate text-xs" title={source.path}>
+          <span
+            className={`text-muted-foreground text-xs ${other ? "" : "truncate"}`}
+            title={other ? undefined : source.path}
+          >
             {other ? "Any folder on this computer, such as a camera's import folder" : source.path}
           </span>
         </div>
@@ -286,8 +289,10 @@ export function FromThisComputerList({ here }: { here: FromThisComputer }) {
   }
   const folders = found.filter((source) => source.kind === "folder");
   const drives = found.filter((source) => source.kind === "drive");
+  // min-w-0: the window is a grid, whose column otherwise grows to the longest path and
+  // pushes the switches and buttons past its edge.
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {found.length === 0 && (
         <p className="text-muted-foreground text-sm">
           No Zoom, OBS, screen recording or synced drive folders were found. You can still choose

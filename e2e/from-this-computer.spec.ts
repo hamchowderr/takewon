@@ -105,6 +105,13 @@ test("ticking Zoom brings its new recording into Uploads/Zoom", async ({ page })
   const zoom = window.getByRole("switch", { name: "Bring in new files from Zoom" });
   await zoom.click();
   await expect(zoom).toHaveAttribute("aria-checked", "true");
+  // Every row, switch and button stays inside the window, however long a path is.
+  const edge = await window.boundingBox();
+  for (const part of await window.locator("li, [role='switch'], button").all()) {
+    const box = await part.boundingBox();
+    if (!edge || !box) continue;
+    expect(box.x + box.width).toBeLessThanOrEqual(edge.x + edge.width + 0.5);
+  }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/2 Zoom And A Drive Folder Ticked.png` });
   await page.keyboard.press("Escape");
 
