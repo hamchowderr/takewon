@@ -7,7 +7,7 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { Bot, Columns3, LayoutGrid, List, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { OnThisUpload } from "@/components/uploads/on-this-upload";
@@ -20,6 +20,7 @@ import {
   UploadInput,
   useUploader,
 } from "@/components/uploads/uploader";
+import { SiteSignInsFromAddress } from "@/components/uploads/site-sign-ins";
 import { Button } from "@/components/ui/button";
 import { StartPageTour } from "@/components/tours/page-tour";
 import {
@@ -79,6 +80,7 @@ type Item = {
   made: number;
   searchable: "no" | "working" | "ready" | "failed";
   from: LibraryFrom | null;
+  fromSite?: string | null;
   inReview: boolean;
   storedElsewhere?: "hosted" | "earlier" | null;
 };
@@ -593,6 +595,9 @@ export function LibraryView() {
         </div>
         <div className="flex items-center gap-2">
           <UploadButtons uploader={uploader} />
+          <Suspense fallback={null}>
+            <SiteSignInsFromAddress />
+          </Suspense>
         </div>
       </div>
 

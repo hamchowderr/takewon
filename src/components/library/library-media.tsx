@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
+import { siteName } from "@convex/lib/cookiesTxt";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction } from "convex/react";
 import { Star } from "lucide-react";
@@ -77,7 +78,7 @@ export const FROM_LABELS: Record<LibraryFrom, string> = {
   google_meet: "Google Meet",
   microsoft: "Microsoft Teams",
   dropbox: "Dropbox",
-  link: "Pasted link",
+  link: "Links",
 };
 
 /** Where a file came from, in a few words. */
@@ -86,9 +87,14 @@ export function sourceLabel(item: {
   kind: LibraryKind;
   automationName: string | null;
   from?: LibraryFrom | null;
+  fromSite?: string | null;
 }): string {
   if (item.source === "upload") {
-    return !item.from || item.from === "computer" ? "Uploaded" : `From ${FROM_LABELS[item.from]}`;
+    if (!item.from || item.from === "computer") return "Uploaded";
+    // A video from a link is named by its site: "From YouTube".
+    if (item.from === "link")
+      return item.fromSite ? `From ${siteName(item.fromSite)}` : "From a link";
+    return `From ${FROM_LABELS[item.from]}`;
   }
   return item.automationName ? `Made by ${item.automationName}` : "Made by an automation";
 }

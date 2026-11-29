@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { encryptSecret } from "./lib/crypto";
-import { failureWords, keyFromLink, readLink } from "./links";
+import { COULD_NOT_BRING_IN, failureWords, keyFromLink, readLink, shownFailure } from "./links";
 import { cookieSites } from "./videoCookies";
 import { addPerson, addTeam, backend } from "./test.setup";
 
@@ -13,6 +13,10 @@ import { addPerson, addTeam, backend } from "./test.setup";
 
 const TOOLKIT = "https://toolkit.example";
 const AGENT_URL = "https://agent.example";
+const YOUTUBE_FILE =
+  "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\nwww.youtube.com\tFALSE\t/\tFALSE\t0\tPREF\tf1\n";
+const VIMEO_FILE =
+  "# Netscape HTTP Cookie File\n#HttpOnly_.vimeo.com\tTRUE\t/\tTRUE\t0\tvuid\txyz\n";
 const COOKIES =
   "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\n#HttpOnly_.vimeo.com\tTRUE\t/\tTRUE\t0\tvuid\txyz\nwww.youtube.com\tFALSE\t/\tFALSE\t0\tPREF\tf1\n";
 
@@ -129,7 +133,7 @@ describe("a video from a pasted link", () => {
     // On its way: it shows in Uploads at once.
     const waiting = await maya.as.query(api.storage.listUploads, { organizationId: team });
     expect(waiting.map((one) => [one.fileName, one.status])).toEqual([
-      ["Video from tiktok.com", "uploading"],
+      ["Video from TikTok", "uploading"],
     ]);
     await settled(t);
 
@@ -156,10 +160,18 @@ describe("a video from a pasted link", () => {
     expect(stored.key).toMatch(/^Uploads\/Links\/[0-9a-f-]{36}\.webm$/);
     // Nothing left to show: the link is in.
     expect(await maya.as.query(api.links.recent, { organizationId: team })).toEqual([]);
-    // The download is not shown with step jobs. The only jobs there are the new upload's own
+    // The download is a job on Jobs, named by its site, beside the new upload's own
     // transcript and its look for B-Roll, which every video gets once.
     const jobs = await maya.as.query(api.jobs.list, { organizationId: team });
-    expect(jobs.map((job) => job.stepId).sort()).toEqual(["media-look", "media-transcribe"]);
+    expect(jobs.map((job) => job.stepId).sort()).toEqual([
+      "media-download",
+      "media-look",
+      "media-transcribe",
+    ]);
+    expect(jobs.find((job) => job.stepId === "media-download")?.link).toEqual({
+      url: "https://www.tiktok.com/@salthouse/video/123",
+      site: "TikTok",
+    });
   });
 
   test("a site asking for a sign-in says to add cookies, and then gets them", async () => {
@@ -171,8 +183,12 @@ describe("a video from a pasted link", () => {
     });
     await settled(t);
     const [failed] = await ines.as.query(api.links.recent, { organizationId: team });
-    expect(failed).toMatchObject({ status: "failed", site: "youtube.com" });
-    expect(failed.error).toMatch(/Add your browser's cookies in Settings, Video Links/);
+    expect(failed).toMatchObject({ status: "failed", site: "YouTube" });
+    expect(failed.error).toMatch(/Add your browser's cookies in Site Sign-Ins/);
+    // On Jobs, the download says the same, never the downloader's own words.
+    const [downloadJob] = await ines.as.query(api.jobs.list, { organizationId: team });
+    expect(downloadJob).toMatchObject({ status: "failed", error: failed.error });
+    expect(downloadJob.link?.site).toBe("YouTube");
     // The upload that was on its way is gone.
     expect(await ines.as.query(api.storage.listUploads, { organizationId: team })).toEqual([]);
 
@@ -182,8 +198,12 @@ describe("a video from a pasted link", () => {
       url: "https://www.youtube.com/watch?v=abc",
     });
     await settled(t);
-    expect(downloads(sent)[1].body.cookie).toBe(COOKIES.trim() + "\n");
-    const [again] = await ines.as.query(api.links.recent, { organizationId: team });
+    // Only YouTube's cookies go with a YouTube link.
+    expect(downloads(sent)[1].body.cookie).toBe(YOUTUBE_FILE);
+    // The same link tried again shows once: its latest try.
+    const shown = await ines.as.query(api.links.recent, { organizationId: team });
+    expect(shown).toHaveLength(1);
+    const [again] = shown;
     expect(again.error).toMatch(/even with your cookies/);
 
     await ines.as.mutation(api.links.dismiss, { organizationId: team, importId: again._id });
@@ -256,25 +276,112 @@ describe("the team's cookies for video sites", () => {
     ).rejects.toThrow();
     await expect(
       ines.as.action(api.videoCookies.set, { organizationId: team, text: "hello there" }),
-    ).rejects.toThrow(/not a cookies.txt file/);
+    ).rejects.toThrow(/There are no cookies in that/);
 
     const saved = await ines.as.action(api.videoCookies.set, {
       organizationId: team,
       text: COOKIES,
     });
-    expect(saved.sites).toEqual(["vimeo.com", "youtube.com"]);
+    expect(saved).toEqual({ sites: ["vimeo.com", "youtube.com"], runOut: [], skipped: 0 });
     const seen = await maya.as.query(api.teamSettings.get, { organizationId: team });
-    expect(seen.videoCookies).toEqual({
-      sites: ["vimeo.com", "youtube.com"],
-      setAt: expect.any(Number),
-    });
+    expect(seen.siteSignIns).toEqual([
+      { site: "vimeo.com", setAt: expect.any(Number) },
+      { site: "youtube.com", setAt: expect.any(Number) },
+    ]);
     expect(JSON.stringify(seen)).not.toContain("SID");
     const stored = await t.run(async (ctx) => (await ctx.db.query("teamSettings").first())!);
-    expect(stored.videoCookies?.cipher).not.toContain("youtube");
+    expect(JSON.stringify(stored.siteCookies)).not.toContain("SID");
 
-    await ines.as.mutation(api.videoCookies.remove, { organizationId: team });
+    await expect(
+      maya.as.action(api.videoCookies.remove, { organizationId: team, site: "vimeo.com" }),
+    ).rejects.toThrow();
+    await ines.as.action(api.videoCookies.remove, { organizationId: team, site: "vimeo.com" });
+    const one = await maya.as.query(api.teamSettings.get, { organizationId: team });
+    expect(one.siteSignIns.map((entry) => entry.site)).toEqual(["youtube.com"]);
+    await ines.as.action(api.videoCookies.remove, { organizationId: team });
     const after = await maya.as.query(api.teamSettings.get, { organizationId: team });
-    expect(after.videoCookies).toBeNull();
+    expect(after.siteSignIns).toEqual([]);
+  });
+
+  test("a second paste adds its sites and leaves the others as they were", async () => {
+    const sent = fakeToolkit();
+    const { t, team, ines } = await setUp();
+    await ines.as.action(api.videoCookies.set, { organizationId: team, text: YOUTUBE_FILE });
+    await ines.as.action(api.videoCookies.set, {
+      organizationId: team,
+      // The extension's JSON, as it copies it.
+      text: JSON.stringify([
+        {
+          domain: ".vimeo.com",
+          hostOnly: false,
+          path: "/",
+          secure: true,
+          session: true,
+          name: "vuid",
+          value: "xyz",
+          httpOnly: true,
+        },
+      ]),
+    });
+    const seen = await ines.as.query(api.teamSettings.get, { organizationId: team });
+    expect(seen.siteSignIns.map((entry) => entry.site)).toEqual(["vimeo.com", "youtube.com"]);
+    for (const url of [
+      "https://youtu.be/abc",
+      "https://vimeo.com/1",
+      "https://www.tiktok.com/@a/video/1",
+    ]) {
+      await ines.as.mutation(api.jobs.run, {
+        organizationId: team,
+        stepId: "media-download",
+        input: { media_url: url },
+      });
+    }
+    await settled(t);
+    const byLink = Object.fromEntries(
+      downloads(sent).map((one) => [one.body.media_url, one.body.cookie]),
+    );
+    expect(byLink["https://youtu.be/abc"]).toBe(YOUTUBE_FILE);
+    expect(byLink["https://vimeo.com/1"]).toBe(VIMEO_FILE);
+    // TikTok needs none, and none of the others' go with it.
+    expect(byLink["https://www.tiktok.com/@a/video/1"]).toBeUndefined();
+  });
+
+  test("cookies saved as one file before are moved to per-site storage, and the file deleted", async () => {
+    const sent = fakeToolkit();
+    const { t, team, ines } = await setUp();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("teamSettings", {
+        organizationId: team,
+        maxParallelJobs: 3,
+        videoCookies: {
+          cipher: await encryptSecret(COOKIES),
+          sites: ["vimeo.com", "youtube.com"],
+          setBy: "someone",
+          setAt: 1,
+        },
+      });
+    });
+    // The old file is never read: nothing goes with a download until it is moved.
+    await ines.as.mutation(api.jobs.run, {
+      organizationId: team,
+      stepId: "media-download",
+      input: { media_url: "https://vimeo.com/1" },
+    });
+    await settled(t);
+    expect(downloads(sent)[0].body.cookie).toBeUndefined();
+
+    expect(await t.action(internal.videoCookies.splitOld, {})).toEqual({ teams: 1 });
+    const stored = await t.run(async (ctx) => (await ctx.db.query("teamSettings").first())!);
+    expect(stored.videoCookies).toBeUndefined();
+    expect(stored.siteCookies?.map((entry) => entry.site)).toEqual(["vimeo.com", "youtube.com"]);
+    await ines.as.mutation(api.jobs.run, {
+      organizationId: team,
+      stepId: "media-download",
+      input: { media_url: "https://vimeo.com/2" },
+    });
+    await settled(t);
+    expect(downloads(sent)[1].body.cookie).toBe(VIMEO_FILE);
+    expect(await t.action(internal.videoCookies.splitOld, {})).toEqual({ teams: 0 });
   });
 
   test("a download step run by hand gets them too, unless it was given its own", async () => {
@@ -293,7 +400,7 @@ describe("the team's cookies for video sites", () => {
     });
     await settled(t);
     const cookies = downloads(sent).map((one) => one.body.cookie);
-    expect(cookies.sort()).toEqual([COOKIES.trim() + "\n", "https://cookies.example/mine.txt"]);
+    expect(cookies.sort()).toEqual([VIMEO_FILE, "https://cookies.example/mine.txt"]);
   });
 });
 
@@ -319,6 +426,19 @@ describe("reading links and cookies", () => {
     expect(
       failureWords("Unable to download webpage: HTTP Error 429: Too Many Requests", false),
     ).toMatch(/turning away downloads/);
+    // The downloader's own words never reach the page.
+    const raw =
+      "ERROR: [youtube] jNQXAC9IVRw: No video formats found!; please report this issue on https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using yt-dlp -U";
+    expect(failureWords(raw, true)).toBe(COULD_NOT_BRING_IN);
+    expect(failureWords("ERROR: [tiktok] 1: Video unavailable", false)).toMatch(/no longer there/);
+    // Nor do those saved before this, nor a job that went quiet.
+    expect(shownFailure(`The video could not be downloaded from this link. ${raw}`)).toBe(
+      COULD_NOT_BRING_IN,
+    );
+    expect(shownFailure("The toolkit never reported a result for this job.")).toBe(
+      COULD_NOT_BRING_IN,
+    );
+    expect(shownFailure(null)).toBeNull();
   });
 
   test("cookie files", () => {
