@@ -1,5 +1,10 @@
 import { BUILTIN_CAPTION_KITS, BUILTIN_CAPTION_STYLES } from "./builtin/caption-kits";
 import { BUILTIN_MORE_CAPTION_STYLES } from "./builtin/caption-styles-more";
+import {
+  BUILTIN_END_DESIGNS,
+  BUILTIN_END_SCREEN_KITS,
+  BUILTIN_QUOTE_KITS,
+} from "./builtin/end-screen-kits";
 import { BUILTIN_GRADES, BUILTIN_LOOKS_KITS } from "./builtin/looks-kits";
 import { BUILTIN_MORE_SOUNDS, BUILTIN_SOUND_KITS } from "./builtin/sound-kits";
 import { BUILTIN_TITLE_DESIGNS, BUILTIN_TITLES_KITS } from "./builtin/titles-kits";
@@ -13,6 +18,7 @@ import type { KitKind, OwnerLevel, StyleEntry, StyleKind } from "./types";
 export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_PIECES,
   ...BUILTIN_TITLE_DESIGNS,
+  ...BUILTIN_END_DESIGNS,
   ...BUILTIN_JOIN_TRANSITIONS,
   ...BUILTIN_CAMERA_MOVES,
   ...BUILTIN_MOTION_PRESETS,
@@ -27,6 +33,8 @@ export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_TRANSITIONS_KITS,
   ...BUILTIN_LOOKS_KITS,
   ...BUILTIN_SOUND_KITS,
+  ...BUILTIN_END_SCREEN_KITS,
+  ...BUILTIN_QUOTE_KITS,
 ];
 
 const BY_ID = new Map(BUILTIN_ENTRIES.map((entry) => [entry.id, entry]));

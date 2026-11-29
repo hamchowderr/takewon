@@ -1,4 +1,5 @@
 import {
+  type DesignedPieceType,
   type MotionSetup,
   TITLE_DESIGNS,
   TITLE_PIECE_TYPES,
@@ -103,7 +104,7 @@ const DESIGN_CARDS: {
 };
 
 /** The library id of one design ("lower_third", "box" -> builtin:piece/lower_third-box). */
-export const titleDesignId = (type: TitlePieceType, design: string) =>
+export const titleDesignId = (type: DesignedPieceType, design: string) =>
   builtinId("piece", `${type}-${design}`);
 
 /** Every design of lower thirds, titles and chapters, as library entries. */
@@ -154,7 +155,7 @@ const KITS: {
   summary: string;
   whenToUse: string;
   tags: string[];
-  designs: Required<TitleDesigns>;
+  designs: Required<Pick<TitleDesigns, TitlePieceType>>;
 }[] = [
   {
     slug: "titles-bold",

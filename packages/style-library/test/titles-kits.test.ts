@@ -2,6 +2,7 @@ import {
   motionRequest,
   NO_MOTION_SETUP,
   TITLE_DESIGNS,
+  TITLE_PIECE_TYPES,
   tidyMotionSetup,
 } from "@takewon/automation-core";
 import { describe, expect, test } from "vitest";
@@ -20,7 +21,7 @@ const entryOf = (id: string) => builtinEntry(id);
 
 describe("titles kits", () => {
   test("every design the toolkit draws is a library entry", () => {
-    const count = Object.values(TITLE_DESIGNS).reduce((sum, list) => sum + list.length, 0);
+    const count = TITLE_PIECE_TYPES.reduce((sum, type) => sum + TITLE_DESIGNS[type].length, 0);
     expect(BUILTIN_TITLE_DESIGNS).toHaveLength(count);
     expect(titleDesignId("lower_third", "box")).toBe("builtin:piece/lower_third-box");
     const entry = builtinEntry(titleDesignId("chapter", "corner"))!;

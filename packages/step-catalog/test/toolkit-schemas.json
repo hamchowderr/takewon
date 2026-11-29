@@ -1551,11 +1551,16 @@
             "design": {
               "type": "string",
               "enum": [
+                "accent",
                 "band",
                 "bar",
+                "big",
                 "box",
+                "card",
                 "corner",
+                "dark",
                 "frame",
+                "full",
                 "line",
                 "news",
                 "outline",

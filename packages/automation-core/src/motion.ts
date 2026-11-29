@@ -304,24 +304,34 @@ export type PresetGroup = (typeof PRESET_GROUPS)[number];
 
 /** A look a team can change after picking it. */
 /**
- * Designs the toolkit draws a lower third, title or chapter in (its motion `design`); the
- * first of each is the toolkit's own when none is set. Layout only: colour and font still
- * come from the brand.
+ * Designs the toolkit draws a lower third, title, chapter, follow card or quote in (its
+ * motion `design`); the first of each is the toolkit's own when none is set. Layout only:
+ * colour and font still come from the brand.
  */
 export const TITLE_DESIGNS = {
   lower_third: ["bar", "box", "line", "pill", "news"],
   title: ["stack", "box", "outline", "underline", "frame"],
   chapter: ["band", "corner", "line"],
+  follow: ["card", "dark", "pill", "full"],
+  quote: ["card", "big", "accent", "line"],
 } as const;
-export type TitlePieceType = keyof typeof TITLE_DESIGNS;
-export type TitleDesigns = { [K in TitlePieceType]?: (typeof TITLE_DESIGNS)[K][number] };
-export const TITLE_PIECE_TYPES = Object.keys(TITLE_DESIGNS) as TitlePieceType[];
+/** Every piece type that has designs. */
+export type DesignedPieceType = keyof typeof TITLE_DESIGNS;
+export type TitleDesigns = { [K in DesignedPieceType]?: (typeof TITLE_DESIGNS)[K][number] };
+export const DESIGNED_PIECE_TYPES = Object.keys(TITLE_DESIGNS) as DesignedPieceType[];
+/** The pieces a titles kit lays out (follow cards and quotes have kits of their own). */
+export const TITLE_PIECE_TYPES = [
+  "lower_third",
+  "title",
+  "chapter",
+] as const satisfies readonly DesignedPieceType[];
+export type TitlePieceType = (typeof TITLE_PIECE_TYPES)[number];
 
 /** Only the designs each piece really has. */
 export function tidyTitleDesigns(value: unknown): TitleDesigns | undefined {
   if (!value || typeof value !== "object") return undefined;
   const out: Record<string, string> = {};
-  for (const type of TITLE_PIECE_TYPES) {
+  for (const type of DESIGNED_PIECE_TYPES) {
     const design = (value as Record<string, unknown>)[type];
     if ((TITLE_DESIGNS[type] as readonly string[]).includes(design as string)) {
       out[type] = design as string;
@@ -1148,8 +1158,8 @@ export function planSoundsByRules(input: SoundRulesInput): PlacedSound[] {
 
 /** The design a team's style gives a piece of this type, if any. */
 const designOf = (designs: TitleDesigns | undefined, type: MotionPieceType) =>
-  designs && (TITLE_PIECE_TYPES as string[]).includes(type)
-    ? designs[type as TitlePieceType]
+  designs && (DESIGNED_PIECE_TYPES as string[]).includes(type)
+    ? designs[type as DesignedPieceType]
     : undefined;
 
 /** The toolkit request (/v1/video/motion) that lays a plan over one video. */

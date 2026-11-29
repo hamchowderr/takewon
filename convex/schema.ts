@@ -333,6 +333,8 @@ export const motionSetupValidator = v.object({
         lower_third: v.optional(v.string()),
         title: v.optional(v.string()),
         chapter: v.optional(v.string()),
+        follow: v.optional(v.string()),
+        quote: v.optional(v.string()),
       }),
     ),
     // A sound kit's swaps: one of the nine usual sounds -> the toolkit sound played instead.

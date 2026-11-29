@@ -41,3 +41,10 @@ export {
   toolkitSoundId,
   withSoundKit,
 } from "./builtin/sound-kits";
+export {
+  BUILTIN_END_DESIGNS,
+  BUILTIN_END_SCREEN_KITS,
+  BUILTIN_QUOTE_KITS,
+  type EndKitItem,
+  withEndKit,
+} from "./builtin/end-screen-kits";
