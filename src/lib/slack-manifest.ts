@@ -58,6 +58,8 @@ export function slackManifest(origin: string) {
           "users:read.email",
           // Saving a video someone sends the app, straight to the team's storage.
           "files:read",
+          // Sending a clip or picture the agent made, so it plays right in the channel.
+          "files:write",
         ],
       },
     },

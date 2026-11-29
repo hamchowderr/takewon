@@ -54,12 +54,12 @@ export type ChatApp = Doc<"chatUploadLinks">["app"];
 
 const GONE = "This upload link has run out. Ask the agent in your chat app for a new one.";
 
-async function sha256Hex(text: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function newToken(): string {
+export function newToken(): string {
   const bytes = new Uint8Array(24);
   crypto.getRandomValues(bytes);
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -137,6 +137,13 @@ export const offer = internalAction({
       url: args.url,
       linkId: link._id,
       minutes: CHAT_UPLOAD_MINUTES,
+      ...(place.app === "discord"
+        ? {
+            discordActivity: await ctx.runQuery(internal.discordActivity.usesActivity, {
+              organizationId: link.organizationId,
+            }),
+          }
+        : {}),
     });
     if (!posted) console.warn(`The ${place.app} chat did not take an upload page.`);
     return null;

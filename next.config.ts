@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
-import { SECURITY_HEADERS, UPLOAD_PAGE_HEADERS } from "./src/lib/security-headers";
+import {
+  DISCORD_ACTIVITY_HEADERS,
+  SECURITY_HEADERS,
+  UPLOAD_PAGE_HEADERS,
+} from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   // The Docker image (Dockerfile) builds a self-contained server that needs no pnpm
@@ -15,9 +19,25 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   async headers() {
     return [
-      // Every page but the chat apps' upload page, which they show inside themselves.
-      { source: "/:path((?!upload/).*)", headers: SECURITY_HEADERS },
+      // Every page but the chat apps' upload pages, which they show inside themselves.
+      { source: "/:path((?!upload/|discord-activity$).*)", headers: SECURITY_HEADERS },
       { source: "/upload/:token", headers: UPLOAD_PAGE_HEADERS },
+      { source: "/discord-activity", headers: DISCORD_ACTIVITY_HEADERS },
+    ];
+  },
+  async redirects() {
+    return [
+      // Discord opens an Activity at the root of its "/" mapping, with these two in the
+      // address: that is the upload page inside Discord.
+      {
+        source: "/",
+        has: [
+          { type: "query", key: "frame_id" },
+          { type: "query", key: "instance_id" },
+        ],
+        destination: "/discord-activity",
+        permanent: false,
+      },
     ];
   },
   turbopack: {

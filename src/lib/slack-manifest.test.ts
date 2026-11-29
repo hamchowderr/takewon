@@ -33,6 +33,7 @@ describe("the Slack app manifest", () => {
     });
     expect(manifest.settings.event_subscriptions.bot_events).toContain("entity_details_requested");
     expect(manifest.oauth_config.scopes.bot).toContain("files:read");
+    expect(manifest.oauth_config.scopes.bot).toContain("files:write");
   });
 
   test("names the app and its bot Takewon", () => {

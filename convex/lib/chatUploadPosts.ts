@@ -17,10 +17,14 @@ import { type ChatPlace, teamsDialogLink } from "./chatUploadPlaces";
  * - Slack: a Work Object card that opens the page in Slack's side panel, with a button for
  *   the browser too.
  * - Teams: a card whose button opens the page in a Teams dialog.
- * - Discord: a link button. Discord opens links in its own browser on phones.
+ * - Discord: a button that opens the page inside Discord as an Activity, when the team's
+ *   storage is the one the Activity can reach (discordActivity.ts), and always a link
+ *   button for the browser.
  */
 
 export const CHOOSE = "Choose files";
+/** The Discord button that opens the page as an Activity (the agent server answers it). */
+export const DISCORD_ACTIVITY_BUTTON = "takewon_upload_activity";
 
 export function offerText(minutes: number): string {
   return `Send your files here. They go straight to your team's storage and into the Library, any size. The link works for ${minutes} minutes.`;
@@ -63,6 +67,8 @@ export async function offerUploadPage(
     url: string;
     linkId: string;
     minutes: number;
+    /** Discord only: the page also opens inside Discord as an Activity. */
+    discordActivity?: boolean;
   },
 ): Promise<boolean> {
   const { place, url } = args;
@@ -139,9 +145,15 @@ export async function offerUploadPage(
       });
     }
     case "discord": {
+      const buttons = args.discordActivity
+        ? [
+            { type: 2, style: 1, label: CHOOSE, custom_id: DISCORD_ACTIVITY_BUTTON },
+            { type: 2, style: 5, label: "Open in browser", url },
+          ]
+        : [{ type: 2, style: 5, label: CHOOSE, url }];
       const sent = await postToDiscord(place.channelId, {
         content: text,
-        components: [{ type: 1, components: [{ type: 2, style: 5, label: CHOOSE, url }] }],
+        components: [{ type: 1, components: buttons }],
       });
       return sent !== null;
     }

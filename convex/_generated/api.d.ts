@@ -33,6 +33,7 @@ import type * as creators from "../creators.js";
 import type * as crons from "../crons.js";
 import type * as disclosure from "../disclosure.js";
 import type * as discord from "../discord.js";
+import type * as discordActivity from "../discordActivity.js";
 import type * as discordReview from "../discordReview.js";
 import type * as dropbox from "../dropbox.js";
 import type * as email from "../email.js";
@@ -244,6 +245,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   disclosure: typeof disclosure;
   discord: typeof discord;
+  discordActivity: typeof discordActivity;
   discordReview: typeof discordReview;
   dropbox: typeof dropbox;
   email: typeof email;

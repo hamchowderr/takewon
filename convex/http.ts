@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
 import { settingsUrl } from "./discord";
+import { activityStorageHost, discordUserFromCode } from "./discordActivity";
 import { fromAgent } from "./lib/agentToken";
 import { decryptSecret } from "./lib/crypto";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
@@ -504,6 +505,43 @@ http.route({
     });
     if (!cipher) return new Response("No key", { status: 404 });
     return Response.json({ key: await decryptSecret(cipher) });
+  }),
+});
+
+// The upload page as a Discord Activity (discordActivity.ts) reaches these through
+// Discord's proxy (/.proxy/convex-site/...): what it needs to start, then the key to the
+// person's open upload link once Discord has signed them in.
+http.route({
+  path: "/discord/activity-config",
+  method: "GET",
+  handler: httpAction(async () => {
+    const clientId = process.env.DISCORD_CLIENT_ID ?? null;
+    return Response.json({ clientId, storageHost: activityStorageHost() });
+  }),
+});
+
+http.route({
+  path: "/discord/activity-key",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    let asked: { code?: unknown; channelId?: unknown };
+    try {
+      asked = (await request.json()) as typeof asked;
+    } catch {
+      return new Response("Bad JSON", { status: 400 });
+    }
+    if (typeof asked.code !== "string" || typeof asked.channelId !== "string") {
+      return new Response("Missing code or channel", { status: 400 });
+    }
+    const discordUserId = await discordUserFromCode(asked.code);
+    if (!discordUserId) {
+      return Response.json({ message: "Discord did not sign you in. Close this and try again." });
+    }
+    const answer = await ctx.runMutation(internal.discordActivity.keyFor, {
+      discordUserId,
+      channelId: asked.channelId.slice(0, 40),
+    });
+    return Response.json(answer);
   }),
 });
 

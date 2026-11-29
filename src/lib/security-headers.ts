@@ -23,8 +23,8 @@ export const SECURITY_HEADERS: { key: string; value: string }[] = [
 /**
  * Where the chat apps show the upload page the agent sends (/upload/<token>) inside
  * themselves: Slack's Work Object panel, a Teams dialog, and a Telegram Mini App in
- * Telegram Web. (Discord opens it as a link.) Slack needs all four of its origins or the panel stays
- * blank (docs.slack.dev, Work Objects embeds).
+ * Telegram Web. (Discord shows its own page, /discord-activity, below.) Slack needs all four
+ * of its origins or the panel stays blank (docs.slack.dev, Work Objects embeds).
  */
 export const CHAT_APP_FRAME_ANCESTORS = [
   "'self'",
@@ -49,5 +49,25 @@ export const UPLOAD_PAGE_HEADERS: { key: string; value: string }[] = SECURITY_HE
 ).map((header) =>
   header.key === "Content-Security-Policy"
     ? { key: header.key, value: `frame-ancestors ${CHAT_APP_FRAME_ANCESTORS.join(" ")}` }
+    : header,
+);
+
+/**
+ * Discord shows the Activity (/discord-activity) from <app id>.discordsays.com inside
+ * discord.com and its apps.
+ */
+export const DISCORD_FRAME_ANCESTORS = [
+  "'self'",
+  "https://discord.com",
+  "https://*.discord.com",
+  "https://*.discordsays.com",
+];
+
+/** The Discord Activity's headers: as every page, but Discord may frame it. */
+export const DISCORD_ACTIVITY_HEADERS: { key: string; value: string }[] = SECURITY_HEADERS.filter(
+  (header) => header.key !== "X-Frame-Options",
+).map((header) =>
+  header.key === "Content-Security-Policy"
+    ? { key: header.key, value: `frame-ancestors ${DISCORD_FRAME_ANCESTORS.join(" ")}` }
     : header,
 );

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import nextConfig from "../../next.config";
 import {
   CHAT_APP_FRAME_ANCESTORS,
+  DISCORD_ACTIVITY_HEADERS,
   SECURITY_HEADERS,
   UPLOAD_PAGE_HEADERS,
 } from "./security-headers";
@@ -9,11 +10,39 @@ import {
 const header = (key: string) => SECURITY_HEADERS.find((each) => each.key === key)?.value;
 
 describe("security headers", () => {
-  it("every page and route sends them; only the upload page may be framed by the chat apps", async () => {
+  it("every page and route sends them; only the upload pages may be framed by the chat apps", async () => {
     const rules = await nextConfig.headers!();
     expect(rules).toEqual([
-      { source: "/:path((?!upload/).*)", headers: SECURITY_HEADERS },
+      { source: "/:path((?!upload/|discord-activity$).*)", headers: SECURITY_HEADERS },
       { source: "/upload/:token", headers: UPLOAD_PAGE_HEADERS },
+      { source: "/discord-activity", headers: DISCORD_ACTIVITY_HEADERS },
+    ]);
+    const everyPage = new RegExp(`^/${"(?!upload/|discord-activity$).*"}$`);
+    expect(everyPage.test("/library")).toBe(true);
+    expect(everyPage.test("/discord-activity-not")).toBe(true);
+    expect(everyPage.test("/discord-activity")).toBe(false);
+    expect(everyPage.test("/upload/abc")).toBe(false);
+  });
+
+  it("the Discord Activity may be shown by Discord only, and opens from Discord's launch address", async () => {
+    const csp = DISCORD_ACTIVITY_HEADERS.find(
+      (each) => each.key === "Content-Security-Policy",
+    )!.value;
+    expect(csp).toBe(
+      "frame-ancestors 'self' https://discord.com https://*.discord.com https://*.discordsays.com",
+    );
+    expect(DISCORD_ACTIVITY_HEADERS.find((each) => each.key === "X-Frame-Options")).toBeUndefined();
+    const redirects = await nextConfig.redirects!();
+    expect(redirects).toEqual([
+      expect.objectContaining({
+        source: "/",
+        destination: "/discord-activity",
+        permanent: false,
+        has: [
+          { type: "query", key: "frame_id" },
+          { type: "query", key: "instance_id" },
+        ],
+      }),
     ]);
   });
 
