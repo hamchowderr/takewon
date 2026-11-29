@@ -292,7 +292,7 @@ pnpm build
 
 ### UI
 
-Everything is built on open-source [shadcn/ui](https://ui.shadcn.com) components and blocks, so the whole codebase can be passed on under the AGPL.
+Everything is built on open-source [shadcn/ui](https://ui.shadcn.com) components and blocks (MIT), so nothing in the UI carries terms of its own.
 
 ```bash
 npx shadcn add <component-or-block>
@@ -337,8 +337,10 @@ Dolt does not sign in with a DoltHub API token; it needs a credential key file i
 
 ## Licence
 
-Takewon is open source under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). See [LICENSE](LICENSE).
+Takewon is source-available, not open source. The core is under the Sustainable Use License, version 1.0: you may read, change and run it for your own business or for personal use, and share it free of charge for non-commercial purposes. You may not sell it, host it for others as a paid service or remove its notices. See [LICENSE](LICENSE).
 
-In plain words: you may use, change and share it, including for paid work. If you run a changed copy as a service that other people use over a network, you must offer those people the source of your changed copy.
+Files with `.paid.` in the file name, or `.paid` in a folder name, are under the Takewon License ([LICENSE_PAID.md](LICENSE_PAID.md)) and need a paid licence key or a hosted plan to use in production. This is the same split n8n uses with its `.ee.` files.
 
-Takewon talks to the NCA Toolkit over its web API; it does not include the toolkit's code. The toolkit is a separate program under its own licence (GPL-2.0) and stays free. A few small pieces of toolkit material used here are listed in [NOTICE](NOTICE).
+Releases published before this change keep the licence they were published under (see [NOTICE](NOTICE)).
+
+Takewon talks to the NCA Toolkit over its web API; it does not include the toolkit's code. The toolkit is a separate program under its own licence (GPL-2.0) and stays free. A few small pieces of toolkit material used here are listed in [NOTICE](NOTICE) and reviewed in [docs/licensing.md](docs/licensing.md). Outside contributions need the [contributor licence agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md).

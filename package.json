@@ -2,7 +2,7 @@
   "name": "takewon",
   "version": "0.1.0",
   "private": true,
-  "license": "AGPL-3.0-or-later",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -13,7 +13,7 @@
     "test:packages": "pnpm -r test",
     "test:convex": "vitest run --config vitest.convex.config.ts",
     "test:screens": "vitest run --config vitest.screens.config.ts",
-    "test:scripts": "node --test scripts/setup-agent.test.mjs scripts/setup-beads.test.mjs scripts/licence.test.mjs scripts/docs.test.mjs scripts/images.test.mjs scripts/desktop-release.test.mjs scripts/workflows.test.mjs scripts/preview-origins.test.mjs scripts/e2e-shard.test.mjs",
+    "test:scripts": "node --test scripts/setup-agent.test.mjs scripts/setup-beads.test.mjs scripts/licence.test.mjs scripts/contributor-agreement.test.mjs scripts/docs.test.mjs scripts/images.test.mjs scripts/desktop-release.test.mjs scripts/workflows.test.mjs scripts/preview-origins.test.mjs scripts/e2e-shard.test.mjs",
     "test:e2e": "playwright test",
     "setup:agent": "node scripts/setup-agent.mjs",
     "setup:beads": "node scripts/setup-beads.mjs",
