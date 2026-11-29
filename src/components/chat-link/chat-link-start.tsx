@@ -10,8 +10,7 @@ import { authClient } from "@/lib/auth-client";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
-export const CHAT_LINK_APPS = ["slack", "discord", "telegram", "teams"] as const;
-export type ChatLinkApp = (typeof CHAT_LINK_APPS)[number];
+import type { ChatLinkApp } from "./chat-link-apps";
 
 const NAMES: Record<ChatLinkApp, string> = {
   slack: "Slack",

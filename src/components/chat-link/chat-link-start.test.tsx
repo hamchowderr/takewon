@@ -46,9 +46,7 @@ describe("connecting a chat account from the bot's link", () => {
     place.search = "?team=another-team";
     setActive.mockResolvedValue({ error: { message: "not a member" } });
     renderInApp(<ChatLinkStart app="slack" />);
-    expect(
-      await screen.findByText(/not on the team that uses this Slack/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/not on the team that uses this Slack/)).toBeInTheDocument();
     expect(setActive).toHaveBeenCalledWith({ organizationId: "another-team" });
     expect(mutationOf(api.slackOAuth.start)).not.toHaveBeenCalled();
   });

@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import {
-  CHAT_LINK_APPS,
-  ChatLinkStart,
-  type ChatLinkApp,
-} from "@/components/chat-link/chat-link-start";
+import { CHAT_LINK_APPS, type ChatLinkApp } from "@/components/chat-link/chat-link-apps";
+import { ChatLinkStart } from "@/components/chat-link/chat-link-start";
 
 export const instant = false;
 
