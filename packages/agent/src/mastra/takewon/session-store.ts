@@ -1,3 +1,4 @@
+import { realResourceOf } from "../lib/try-it";
 /**
  * What the dashboard last told us about each signed-in person: the token that lets us
  * act in Convex as them, the team they have open and the automation on their screen.
@@ -42,7 +43,8 @@ const sessions = new Map<string, DashSession>();
  * src/lib/agent-session.ts) so that memory, which is kept per resource, stays apart per
  * team. With no team open it is the person's id alone.
  */
-export function personOf(resourceId: string): string | null {
+export function personOf(asked: string): string | null {
+  const resourceId = realResourceOf(asked);
   if (resourceId.startsWith("channel:")) return null;
   const cut = resourceId.lastIndexOf("~");
   return cut > 0 ? resourceId.slice(0, cut) : resourceId;
@@ -61,7 +63,7 @@ export function rememberSession(
 
 /** The agent made an automation: "this automation" now means it, unless another is on screen. */
 export function rememberMade(userId: string, automationId: string): void {
-  const session = sessions.get(userId);
+  const session = sessions.get(realResourceOf(userId));
   if (session) session.madeAutomationId = automationId;
 }
 
@@ -70,7 +72,9 @@ export function workingAutomationOf(session: DashSession): string | null {
   return session.automationId ?? session.madeAutomationId;
 }
 
-export function sessionOf(userId: string | undefined): DashSession | null {
+export function sessionOf(asked: string | undefined): DashSession | null {
+  // A try chat (lib/try-it.ts) runs as the person whose chat it is.
+  const userId = realResourceOf(asked);
   if (!userId) return null;
   const session = sessions.get(userId);
   if (!session) return null;

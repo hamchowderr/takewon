@@ -56,6 +56,15 @@ describe("a turn's skills", () => {
     expect(await chatSkillsFor(BUILT_IN, turnOf('person~team'))).toEqual(BUILT_IN);
   });
 
+  it("brings a skill's pages and whether people can ask for it by name", async () => {
+    teamSkills.value = [
+      { ...hooks, invocable: true, references: [{ path: 'style.md', content: '# Style' }] },
+    ];
+    const [, , skill] = await chatSkillsFor(BUILT_IN, turnOf('person~team'));
+    expect(skill).toMatchObject({ __referenceContents: { 'style.md': '# Style' } });
+    expect((skill as { metadata?: Record<string, unknown> })).toBeTruthy();
+  });
+
   it('leaves out a skill Mastra refuses', async () => {
     teamSkills.value = [{ ...hooks, name: '' }, hooks];
     const skills = await chatSkillsFor(BUILT_IN, turnOf('person~team'));

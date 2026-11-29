@@ -1,6 +1,8 @@
 import type { ToolCategory } from '@mastra/core/agent-controller';
 import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
+import { TEAM_AGENT_TOOLS } from '../takewon/team-agent-tools';
 import { TAKEWON_EDIT_TOOLS, TAKEWON_READ_TOOLS } from '../takewon/tools';
+import { WOULD_DO_TOOL } from './try-it';
 import { FIRECRAWL_TOOLS } from './firecrawl';
 import { START_THREAD_TOOL } from './work-thread-info';
 import {
@@ -212,7 +214,31 @@ export const AUTO_ALLOWED_TOOLS = [
   'skill',
   'skill_search',
   'skill_read',
+  // The team's own skills change only the draft, which nobody gets until it is published
+  // on the Agent page: publishing is the gate (takewon/team-agent-tools.ts).
+  ...TEAM_AGENT_TOOLS,
+  // Says what the agent would make while it is being tried, and makes nothing.
+  WOULD_DO_TOOL,
 ] as const;
+
+/**
+ * What the agent may use while it is being tried (lib/try-it.ts, the `try` mode's
+ * `availableTools`): the tools that look, the skill tools, asking the person, the task
+ * list, the tools that change the team's draft, and would_do in place of anything that
+ * makes or changes something for real.
+ */
+export const TRY_MODE_TOOLS: readonly string[] = [
+  ...new Set<string>([
+    ...READ_TOOLS.filter((name) => name !== 'browser_goto'),
+    'ask_user',
+    'task_write',
+    'task_update',
+    'task_complete',
+    'task_check',
+    ...TEAM_AGENT_TOOLS,
+    WOULD_DO_TOOL,
+  ]),
+];
 
 /**
  * What a forked subagent run may use. A forked subagent is the chat agent itself on a

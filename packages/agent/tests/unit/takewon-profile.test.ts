@@ -22,7 +22,25 @@ describe('what the agent tells the dashboard it has', () => {
       threads: true,
       sandbox: true,
       studio: true,
+      builtInSkills: [],
     });
+  });
+
+  it("lists Takewon's own skills, the same for every team", async () => {
+    const { builtInSkillSummaries } = await import('../../src/mastra/lib/agent-skills');
+    const skills = builtInSkillSummaries();
+    expect(skills.map((s) => s.name)).toEqual([
+      'ffmpeg-audio-edits',
+      'ffmpeg-video-edits',
+      'team-ffmpeg-steps',
+    ]);
+    for (const skill of skills) expect(skill.description.length).toBeGreaterThan(20);
+    const profile = agentProfile(resolveFeatures(FULL_FEATURES, { dolt: true }), {
+      defaultModel: 'x/y',
+      studio: false,
+      builtInSkills: skills,
+    });
+    expect(profile.builtInSkills).toBe(skills);
   });
 
   it('leaves out what the server switched off or cannot back', () => {
