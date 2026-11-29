@@ -229,9 +229,11 @@ describe("what the agent server is told", () => {
       ok: false,
       reason: "not_member",
       email: "sam@elsewhere.test",
+      // A team's own Slack app: no Sign in with Slack, so they link with a code.
+      connectUrl: null,
     });
-    expect(await person("U0HIDDEN")).toEqual({ ok: false, reason: "no_email", email: null });
-    expect(await person("U0BOTUSER")).toEqual({ ok: false, reason: "no_email", email: null });
+    expect(await person("U0HIDDEN")).toMatchObject({ ok: false, reason: "no_email", email: null });
+    expect(await person("U0BOTUSER")).toMatchObject({ ok: false, reason: "no_email", email: null });
     expect(await person("U0JORDAN", "T0NOTCONNECTED")).toEqual({
       ok: false,
       reason: "not_connected",

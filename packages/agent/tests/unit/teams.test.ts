@@ -368,3 +368,12 @@ describe("replies in a Teams review thread", () => {
     expect(asked).not.toHaveBeenCalled();
   });
 });
+
+describe("someone the agent does not know yet", () => {
+  it("gets a link that connects their Microsoft account in one go, not a code", () => {
+    const connectUrl = "https://app.example.test/link/teams?team=t1";
+    const text = refusalText({ ok: false, reason: "not_linked", connectUrl });
+    expect(text).toContain(connectUrl);
+    expect(text).not.toMatch(/Link my|code/);
+  });
+});

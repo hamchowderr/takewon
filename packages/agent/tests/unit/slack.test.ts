@@ -220,6 +220,21 @@ describe("who the agent works for", () => {
     );
   });
 
+  it("links straight to connecting their Slack when the dashboard has its own Slack app", () => {
+    const connectUrl = "https://app.example.test/link/slack?team=t1";
+    const text = refusalText({
+      ok: false,
+      reason: "not_member",
+      email: "sam@elsewhere.test",
+      connectUrl,
+    });
+    expect(text).toContain(`[connect your Slack](${connectUrl})`);
+    expect(text).not.toMatch(/code/);
+    expect(refusalText({ ok: false, reason: "no_email", email: null, connectUrl })).toContain(
+      connectUrl,
+    );
+  });
+
   it("passes on the dashboard's own words when it says no (trial over, blocked, too many)", () => {
     const message = "Your free trial has ended, so nothing new starts.";
     expect(refusalText({ ok: false, reason: "refused", email: null, message })).toBe(message);

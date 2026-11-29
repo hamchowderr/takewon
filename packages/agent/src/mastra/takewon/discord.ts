@@ -22,7 +22,9 @@ import { LONG_CACHE_KEY } from "../lib/cost";
 
 export type DiscordPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: "not_connected" | "not_linked" | "pick_server" }
+  | { ok: false; reason: "not_connected" | "pick_server" }
+  // `connectUrl`: where they link their Discord to their account in one go.
+  | { ok: false; reason: "not_linked"; connectUrl?: string }
   // The dashboard says no to this reply: the trial is over, the team or person is
   // blocked, or they have sent a great many messages. `message` is what to tell them.
   | { ok: false; reason: "refused"; message: string };
@@ -75,7 +77,9 @@ export function refusalText(person: DiscordPerson | null): string {
     case "refused":
       return person.message;
     case "not_linked":
-      return `I only work for people on the team who linked their Discord. Open Settings in the dashboard, press "Link my Discord", then write to me again.`;
+      return person.connectUrl
+        ? `I don't know who you are on the team yet. [Connect your Discord](${person.connectUrl}), then write to me again.`
+        : `I only work for people on the team who linked their Discord. Open Settings in the dashboard, press "Link my Discord", then write to me again.`;
     case "pick_server":
       return "You're on more than one team, so I can't tell which one you mean here. Write to me in that team's Discord server instead.";
     default:

@@ -4,6 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation } from "./_generated/server";
 import { createAuth } from "./auth";
 import { tokenFor } from "./discord";
+import { connectPageUrl } from "./lib/chatConnect";
 
 /**
  * Who wrote to the agent in Microsoft Teams, signed in as them. Kept apart from
@@ -30,7 +31,9 @@ export const rememberSession = internalMutation({
 
 export type TeamsPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: "not_connected" | "not_linked" }
+  | { ok: false; reason: "not_connected" }
+  // `connectUrl`: where they link their Microsoft account in one go.
+  | { ok: false; reason: "not_linked"; connectUrl: string }
   | { ok: false; reason: "refused"; message: string };
 
 /**
@@ -67,7 +70,12 @@ export const person = internalAction({
       aadObjectId: args.aadObjectId,
       organizationId: tenant.organizationId,
     });
-    if (!link) return { ok: false, reason: "not_linked" };
+    const notLinked = {
+      ok: false as const,
+      reason: "not_linked" as const,
+      connectUrl: connectPageUrl("teams", tenant.organizationId),
+    };
+    if (!link) return notLinked;
     if (args.personal) {
       await ctx.runMutation(internal.microsoftTeams.rememberPersonalChat, {
         id: link._id,
@@ -78,7 +86,7 @@ export const person = internalAction({
       organizationId: link.organizationId,
     });
     const member = team.members.find((one) => one.userId === link.userId);
-    if (!member) return { ok: false, reason: "not_linked" };
+    if (!member) return notLinked;
     // Checked before every reply: each one spends AI tokens.
     const answer = await ctx.runMutation(internal.access.channelTurn, {
       organizationId: link.organizationId,

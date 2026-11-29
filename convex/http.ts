@@ -20,6 +20,7 @@ import { settingsUrl as dropboxSettingsUrl } from "./dropbox";
 import { settingsUrl as zoomSettingsUrl } from "./zoom";
 import { preflight, protectedResource } from "./oauth";
 import { hasBetaSecret, readBetaSignUp } from "./lib/betaSignUp";
+import { slackSettingsUrl } from "./lib/slackApp";
 
 const http = httpRouter();
 
@@ -566,6 +567,25 @@ http.route({
         ...(url.searchParams.get("guild_id") ? { guildId: url.searchParams.get("guild_id")! } : {}),
       });
     }
+    return new Response(null, { status: 302, headers: { location } });
+  }),
+});
+
+// Slack sends people back here after they add the dashboard's Slack app, or sign in
+// with Slack to link their account (slackOAuth.ts).
+http.route({
+  path: "/slack/callback",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const url = new URL(request.url);
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    const location =
+      code && state
+        ? await ctx.runAction(internal.slackOAuth.finish, { code, state })
+        : slackSettingsUrl(
+            url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
+          );
     return new Response(null, { status: 302, headers: { location } });
   }),
 });

@@ -37,7 +37,14 @@ export type Installation = {
 
 export type SlackPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: "not_connected" | "no_email" | "not_member"; email: string | null }
+  | {
+      ok: false;
+      reason: "not_connected" | "no_email" | "not_member";
+      email: string | null;
+      // Where they connect their Slack to their account in one go (Sign in with Slack).
+      // Null when the team made its own Slack app: they link with a code instead.
+      connectUrl?: string | null;
+    }
   // The dashboard says no to this reply: the trial is over, the team or person is
   // blocked, or they have sent a great many messages. `message` is what to tell them.
   | { ok: false; reason: "refused"; email: null; message: string };
@@ -194,8 +201,14 @@ export function refusalText(person: SlackPerson | null): string {
     case "refused":
       return person.message;
     case "not_member":
+      if (person.connectUrl) {
+        return `I don't know who you are on the team yet. If you're on it, [connect your Slack](${person.connectUrl}) and write to me again. If you're not, ask a team owner to invite ${person.email}.`;
+      }
       return `I only work for people on the team. Ask a team owner to invite ${person.email} in the dashboard, then write to me again. If you're on the team with a different email, open Settings in the dashboard, go to Slack, press "Link my Slack" and send me the code it shows.`;
     case "no_email":
+      if (person.connectUrl) {
+        return `I don't know who you are on the team yet. [Connect your Slack](${person.connectUrl}), then write to me again.`;
+      }
       return "I couldn't read your Slack email address, so I can't tell who you are on the team. Ask a team owner to check that the Slack app has the users:read.email permission.";
     default:
       return "This Slack workspace is not connected to a team in the dashboard any more.";

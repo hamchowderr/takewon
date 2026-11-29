@@ -21,7 +21,9 @@ import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
 
 export type TeamsPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: "not_connected" | "not_linked" }
+  | { ok: false; reason: "not_connected" }
+  // `connectUrl`: where they link their Microsoft account in one go.
+  | { ok: false; reason: "not_linked"; connectUrl?: string }
   | { ok: false; reason: "refused"; message: string };
 
 type Ask = (body: Record<string, string>) => Promise<TeamsPerson | null>;
@@ -95,7 +97,9 @@ export function refusalText(person: TeamsPerson | null): string {
     case "refused":
       return person.message;
     case "not_linked":
-      return 'I only work for people on the team who linked their Microsoft account. Open Settings in the dashboard, go to Microsoft Teams, press "Link my Microsoft account", then write to me again.';
+      return person.connectUrl
+        ? `I don't know who you are on the team yet. [Connect your Microsoft account](${person.connectUrl}), then write to me again.`
+        : 'I only work for people on the team who linked their Microsoft account. Open Settings in the dashboard, go to Microsoft Teams, press "Link my Microsoft account", then write to me again.';
     default:
       return "Your Microsoft organization is not linked to a team in the dashboard. A team owner can link it in Settings under Microsoft Teams.";
   }

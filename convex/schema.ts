@@ -1375,8 +1375,11 @@ export default defineSchema({
 
   // A one-time code a member made in Settings to link their Slack account by hand: they
   // send "link <code>" to the team's Slack app, which proves the Slack account is theirs.
+  // Also a sign-in started with the dashboard's own Slack app (slackOAuth.ts): `code` is
+  // then the state sent to Slack, and `kind` says whether it adds the app or links a person.
   slackLinkStarts: defineTable({
     code: v.string(),
+    kind: v.optional(v.union(v.literal("install"), v.literal("person"))),
     organizationId: v.string(),
     userId: v.string(),
     createdAt: v.number(),

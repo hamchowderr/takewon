@@ -16,6 +16,7 @@ import { memberOrCaller, requireMember } from "./lib/authz";
 import { storageConnection } from "./lib/bucket";
 import { placeOf } from "./lib/chatUploadPlaces";
 import { decryptSecret } from "./lib/crypto";
+import { signingSecretOf } from "./lib/slackApp";
 import { embedEntity, presentEmbed, presentGone } from "./lib/slackApi";
 import { slackSigned } from "./lib/slackSignature";
 import { arrivedText, offerUploadPage, sayArrived } from "./lib/chatUploadPosts";
@@ -467,7 +468,7 @@ export const takeEntityDetails = internalAction({
       { slackTeamId: parsed.team_id },
     );
     if (!connection) return 404;
-    const secret = await decryptSecret(connection.signingSecretCipher);
+    const secret = await signingSecretOf(connection);
     if (!(await slackSigned(secret, args))) return 401;
     const url = event.entity_url ?? event.link?.url ?? "";
     const triggerId = event.trigger_id;

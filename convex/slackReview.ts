@@ -5,6 +5,7 @@ import type { Doc } from "./_generated/dataModel";
 import { action, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { decryptSecret } from "./lib/crypto";
+import { signingSecretOf } from "./lib/slackApp";
 import {
   canPostAsOthers,
   channelsOf,
@@ -346,7 +347,7 @@ export const takeEvent = internalAction({
       { slackTeamId: parsed.team_id },
     );
     if (!connection) return 404;
-    const secret = await decryptSecret(connection.signingSecretCipher);
+    const secret = await signingSecretOf(connection);
     if (!(await slackSigned(secret, args))) return 401;
 
     const event = parsed.event ?? {};

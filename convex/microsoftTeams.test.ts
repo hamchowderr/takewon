@@ -359,7 +359,12 @@ describe("who the agent server is told wrote", () => {
     await linkOrganization(setup);
     expect(
       await (await askPerson(setup.t, { tenantId: TENANT, aadObjectId: "aad-stranger" })).json(),
-    ).toEqual({ ok: false, reason: "not_linked" });
+    ).toEqual({
+      ok: false,
+      reason: "not_linked",
+      // The answer links to connecting their Microsoft account in one go.
+      connectUrl: `http://localhost:3000/link/teams?team=${encodeURIComponent(setup.team)}`,
+    });
     expect(
       await (await askPerson(setup.t, { tenantId: OTHER_TENANT, aadObjectId: JORDAN.id })).json(),
     ).toEqual({ ok: false, reason: "not_connected" });

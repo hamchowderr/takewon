@@ -14,6 +14,9 @@ import { createAuth } from "./auth";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { cleanPasted, emailOf, whoAmI } from "./lib/slackApi";
+import { linkSlackPerson } from "./slackOAuth";
+import { connectPageUrl } from "./lib/chatConnect";
+import { signingSecretOf, slackAppReady } from "./lib/slackApp";
 
 const outcome = v.union(
   v.object({ ok: v.literal(true) }),
@@ -35,7 +38,9 @@ export const forTeam = query({
       .query("slackConnections")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .unique();
-    if (!row) return { connected: false as const, canEdit };
+    // With the dashboard's own Slack app, teams add it in one go and paste nothing.
+    const oneClick = slackAppReady();
+    if (!row) return { connected: false as const, canEdit, oneClick };
     const by = await ctx.runQuery(components.betterAuth.members.contact, {
       userId: row.connectedBy,
     });
@@ -50,6 +55,7 @@ export const forTeam = query({
     return {
       connected: true as const,
       canEdit,
+      oneClick,
       myLink: linked ? { linkedAt: linked.linkedAt ?? 0 } : null,
       slackTeamName: row.slackTeamName,
       connectedAt: row.connectedAt,
@@ -183,7 +189,7 @@ export const useLinkCode = internalMutation({
       message:
         'That code didn\'t work. Make a new one in the dashboard (Settings, Slack, "Link my Slack") and send it within 15 minutes.',
     };
-    if (!start) return refused;
+    if (!start || start.kind) return refused;
     await ctx.db.delete(start._id);
     if (Date.now() - start.createdAt > LINK_CODE_MS) return refused;
     const connection = await ctx.db
@@ -191,29 +197,11 @@ export const useLinkCode = internalMutation({
       .withIndex("by_slack_team", (q) => q.eq("slackTeamId", args.slackTeamId))
       .unique();
     if (!connection || connection.organizationId !== start.organizationId) return refused;
-    const existing = await ctx.db
-      .query("slackPeople")
-      .withIndex("by_slack_user", (q) =>
-        q.eq("slackTeamId", args.slackTeamId).eq("slackUserId", args.slackUserId),
-      )
-      .unique();
-    if (existing) await ctx.db.delete(existing._id);
-    // One Slack account per member: an earlier link of theirs is replaced.
-    const theirs = await ctx.db
-      .query("slackPeople")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", start.organizationId).eq("userId", start.userId),
-      )
-      .take(10);
-    for (const row of theirs) await ctx.db.delete(row._id);
-    await ctx.db.insert("slackPeople", {
+    await linkSlackPerson(ctx, {
       slackTeamId: args.slackTeamId,
       slackUserId: args.slackUserId,
       organizationId: start.organizationId,
       userId: start.userId,
-      sessionToken: "",
-      sessionExpiresAt: 0,
-      linkedAt: Date.now(),
     });
     const member = await ctx.runQuery(components.betterAuth.members.contact, {
       userId: start.userId,
@@ -358,7 +346,7 @@ export const installation = internalAction({
       organizationId: row.organizationId,
       botUserId: row.botUserId,
       botToken: await decryptSecret(row.botTokenCipher),
-      signingSecret: await decryptSecret(row.signingSecretCipher),
+      signingSecret: await signingSecretOf(row),
     };
   },
 });
@@ -405,7 +393,14 @@ export type SlackPerson =
       organizationId: string;
       convexToken: string;
     }
-  | { ok: false; reason: "not_connected" | "no_email" | "not_member"; email: string | null }
+  | {
+      ok: false;
+      reason: "not_connected" | "no_email" | "not_member";
+      email: string | null;
+      // Where they connect their Slack to their account in one go (Sign in with Slack),
+      // when this dashboard has its own Slack app. Null: they link with a code instead.
+      connectUrl?: string | null;
+    }
   // The team's trial is over, the team or person is blocked, or they have sent a great
   // many messages in a short time. `message` says which, for the person.
   | { ok: false; reason: "refused"; email: null; message: string };
@@ -462,9 +457,12 @@ export const person = internalAction({
     let member = known?.linkedAt ? knownMember : undefined;
     if (!member) {
       const email = await emailOf(await decryptSecret(connection.botTokenCipher), args.slackUserId);
-      if (!email) return { ok: false, reason: "no_email", email: null };
+      const connectUrl = slackAppReady()
+        ? connectPageUrl("slack", connection.organizationId)
+        : null;
+      if (!email) return { ok: false, reason: "no_email", email: null, connectUrl };
       member = team.members.find((candidate) => candidate.email.toLowerCase() === email);
-      if (!member) return { ok: false, reason: "not_member", email };
+      if (!member) return { ok: false, reason: "not_member", email, connectUrl };
     }
     const refused = await turn(member.userId);
     if (refused) return refused;

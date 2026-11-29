@@ -10,6 +10,7 @@ import {
 import { placeOf } from "./lib/chatUploadPlaces";
 import { arrivedText, sayArrived } from "./lib/chatUploadPosts";
 import { decryptSecret } from "./lib/crypto";
+import { signingSecretOf } from "./lib/slackApp";
 import { emailOf, fileInfo, readSlackFile, type SlackFile } from "./lib/slackApi";
 import { slackSigned } from "./lib/slackSignature";
 import { cancelUploadOf, copyIntoUpload, finishReady, startUploadAs } from "./storage";
@@ -91,7 +92,7 @@ export const takeEvent = internalAction({
       { slackTeamId: shared.slackTeamId },
     );
     if (!connection) return 404;
-    const secret = await decryptSecret(connection.signingSecretCipher);
+    const secret = await signingSecretOf(connection);
     if (!(await slackSigned(secret, args))) return 401;
     const media = shared.files
       .map(readSlackFile)

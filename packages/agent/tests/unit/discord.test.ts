@@ -169,3 +169,12 @@ describe("the upload page button in Discord", () => {
     expect(other.launchActivity).not.toHaveBeenCalled();
   });
 });
+
+describe("someone the agent does not know yet", () => {
+  it("gets a link that connects their Discord in one go, not a code", () => {
+    const connectUrl = "https://app.example.test/link/discord?team=t1";
+    const text = refusalText({ ok: false, reason: "not_linked", connectUrl });
+    expect(text).toContain(connectUrl);
+    expect(text).not.toMatch(/Link my|code/);
+  });
+});

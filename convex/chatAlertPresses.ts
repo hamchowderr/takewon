@@ -4,6 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalQuery } from "./_generated/server";
 import { decisionOf } from "./lib/chatAlerts/chatFormats";
 import { decryptSecret } from "./lib/crypto";
+import { signingSecretOf } from "./lib/slackApp";
 import { emailOf, postEphemeral } from "./lib/slackApi";
 import { slackSigned } from "./lib/slackSignature";
 
@@ -51,7 +52,7 @@ export const takeSlackPress = internalAction({
       { slackTeamId },
     );
     if (!connection) return 404;
-    const secret = await decryptSecret(connection.signingSecretCipher);
+    const secret = await signingSecretOf(connection);
     if (!(await slackSigned(secret, args))) return 401;
     const action = (press.actions ?? []).find((one) => decisionOf(one.action_id ?? ""));
     const decision = decisionOf(action?.action_id ?? "");
