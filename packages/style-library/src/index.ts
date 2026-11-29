@@ -18,3 +18,18 @@ export {
   titleDesignId,
   withTitlesKit,
 } from "./builtin/titles-kits";
+export {
+  BUILTIN_JOIN_TRANSITIONS,
+  BUILTIN_TRANSITIONS_KITS,
+  joinTransitionFromKit,
+  joinTransitionId,
+  kitMarksSections,
+  type TransitionsKitItem,
+} from "./builtin/transitions-kits";
+export {
+  BUILTIN_GRADES,
+  BUILTIN_LOOKS_KITS,
+  frameLookFromKit,
+  gradeId,
+  type LooksKitItem,
+} from "./builtin/looks-kits";

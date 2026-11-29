@@ -14,10 +14,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@takewon/automation-core": "workspace:*"
+    "@takewon/automation-core": "workspace:*",
+    "@takewon/step-catalog": "workspace:*"
   },
   "devDependencies": {
-    "@takewon/step-catalog": "workspace:*",
     "typescript": "^5",
     "vitest": "^4.1.12"
   }

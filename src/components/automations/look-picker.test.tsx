@@ -51,13 +51,33 @@ describe("the Match A Saved Look step", () => {
     });
     const onChange = panel();
     expect(
-      screen.getByText(/Cafe Reels summary\. Copied from x\.mp4\. Its captions are the caption style "Cafe Reels"/),
+      screen.getByText(
+        /Cafe Reels summary\. Copied from x\.mp4\. Its captions are the caption style "Cafe Reels"/,
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Nothing to set. This step works as it is.")).toBeNull();
     const user = userEvent.setup();
     await user.click(screen.getByLabelText("Look"));
     await user.click(await screen.findByRole("option", { name: "Square Bars" }));
     expect(onChange).toHaveBeenCalledWith({ input: { look: "Square Bars" } });
+  });
+
+  test("offers Takewon's looks kits beside the team's own, even with none saved", async () => {
+    answerQuery(api.looks.list, { canEdit: true, study: null, looks: [] });
+    const onChange = panel();
+    expect(screen.getByText(/Pick one of Takewon's, or copy one/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Look"));
+    expect(await screen.findByRole("option", { name: "Warm Creator" })).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Moody Film" }));
+    expect(onChange).toHaveBeenCalledWith({ input: { look: "Moody Film" } });
+  });
+
+  test("a picked Takewon look says what it does", () => {
+    answerQuery(api.looks.list, { canEdit: true, study: null, looks: [look("Square Bars")] });
+    panel({ look: "moody film" });
+    expect(screen.getByText(/Dark, cool colour, cut to fill the frame\./)).toBeInTheDocument();
+    expect(screen.queryByText(/any more/)).toBeNull();
   });
 
   test("says plainly when the picked look was removed", () => {

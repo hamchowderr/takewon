@@ -11,7 +11,8 @@ import { defineStep, type StepDefinition, StepSetupError } from "./define";
  *
  * The step's `look` setting is the saved look's name. When a run gets to the step, the
  * dashboard swaps the name for the look itself (as JSON, see `frameLookOf`), so a look
- * changed in Settings is used from the next run on.
+ * changed in Settings is used from the next run on. Takewon's own looks kits and colour
+ * grades can be named too, when the team has no saved look of that name.
  */
 
 export const SAVED_LOOK_STEP = "recipe-saved-look";
@@ -217,9 +218,13 @@ export const savedLookStep: StepDefinition = defineStep({
       .max(4000)
       .default("")
       .describe("Which saved look. Leave blank for the team's first one."),
+    shape: z
+      .enum(["", ...LOOK_SHAPES])
+      .default("")
+      .describe("The shape to make. Leave blank for the look's own shape."),
   }),
   toRequest: (blanks) => {
-    const filled = blanks as { video_url: string; look: string };
+    const filled = blanks as { video_url: string; look: string; shape: LookShape | "" };
     let spec: unknown;
     try {
       spec = JSON.parse(filled.look);
@@ -233,6 +238,7 @@ export const savedLookStep: StepDefinition = defineStep({
           : "Copy a look from a video you like first, in this step or on the Uploads page.",
       );
     }
-    return lookRequest(filled.video_url, frameLookOf(spec));
+    const look = frameLookOf(spec);
+    return lookRequest(filled.video_url, filled.shape ? { ...look, shape: filled.shape } : look);
   },
 }) as unknown as StepDefinition;

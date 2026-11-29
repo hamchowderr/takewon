@@ -19,6 +19,7 @@ export * from "./variants";
 export * from "./disclosure";
 export * from "./codes";
 export * from "./looks";
+export * from "./transitions";
 export * from "./beats";
 export * from "./ducking";
 export * from "./mic";

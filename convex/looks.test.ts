@@ -80,7 +80,8 @@ function fakeServers(
           { file_url: isSheet ? SHEET : isClip ? CLIP : "https://files.example/out/looked.mp4" },
         ]);
       }
-      if (url === SPOT_PIXELS && pixels) return new Response(pixels.slice().buffer, { status: 200 });
+      if (url === SPOT_PIXELS && pixels)
+        return new Response(pixels.slice().buffer, { status: 200 });
       if (url.endsWith("/v1/media/look"))
         return done({ media: { duration: 30, cuts: [3, 6, 9, 12, 15, 18, 21, 24, 27] } });
       if (url === `${AGENT_URL}/takewon/look`) {
@@ -486,6 +487,21 @@ describe("Match A Saved Look on the Steps page", () => {
     const compose = sent.find((one) => one.url.endsWith("/v1/ffmpeg/compose"))!;
     expect((compose.body.filters as { filter: string }[])[0].filter).toBe(
       "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,colorbalance=rm=0.15:bm=-0.15,setsar=1,format=yuv420p[v]",
+    );
+  });
+
+  test("a looks kit of Takewon's own can be named when the team has no look by that name", async () => {
+    const sent = fakeServers();
+    const { t, team, ines } = await setUp();
+    await ines.as.mutation(api.jobs.run, {
+      organizationId: team,
+      stepId: "recipe-saved-look",
+      input: { video_url: "https://files.example/in.mp4", look: "moody film", shape: "wide" },
+    });
+    await settled(t);
+    const compose = sent.find((one) => one.url.endsWith("/v1/ffmpeg/compose"))!;
+    expect((compose.body.filters as { filter: string }[])[0].filter).toBe(
+      "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,eq=brightness=-0.06:contrast=1.15:saturation=0.8,colorbalance=rm=-0.03:bm=0.03,setsar=1,format=yuv420p[v]",
     );
   });
 });

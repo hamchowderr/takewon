@@ -1198,9 +1198,105 @@
       "id": {
         "type": "string"
       },
+      "transition": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "type": "string"
+          },
+          "duration": {
+            "maximum": 2.0,
+            "minimum": 0.1,
+            "type": "number"
+          },
+          "type": {
+            "enum": [
+              "cut",
+              "crossfade",
+              "dissolve",
+              "dip",
+              "slide_left",
+              "slide_right",
+              "slide_up",
+              "slide_down",
+              "push_left",
+              "push_up",
+              "reveal_left",
+              "wipe_left",
+              "wipe_right",
+              "smooth_left",
+              "smooth_up",
+              "whip",
+              "zoom_through",
+              "circle_open",
+              "circle_close",
+              "radial",
+              "pixelate",
+              "squeeze",
+              "wind",
+              "slice",
+              "fade_grey"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
       "video_urls": {
         "items": {
           "properties": {
+            "transition": {
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "pattern": "^#[0-9A-Fa-f]{6}$",
+                  "type": "string"
+                },
+                "duration": {
+                  "maximum": 2.0,
+                  "minimum": 0.1,
+                  "type": "number"
+                },
+                "type": {
+                  "enum": [
+                    "cut",
+                    "crossfade",
+                    "dissolve",
+                    "dip",
+                    "slide_left",
+                    "slide_right",
+                    "slide_up",
+                    "slide_down",
+                    "push_left",
+                    "push_up",
+                    "reveal_left",
+                    "wipe_left",
+                    "wipe_right",
+                    "smooth_left",
+                    "smooth_up",
+                    "whip",
+                    "zoom_through",
+                    "circle_open",
+                    "circle_close",
+                    "radial",
+                    "pixelate",
+                    "squeeze",
+                    "wind",
+                    "slice",
+                    "fade_grey"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
             "video_url": {
               "format": "uri",
               "type": "string"
