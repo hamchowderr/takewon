@@ -14,7 +14,7 @@ import { callStep, getStep, jobStatus, StepSetupError, ToolkitError } from "@tak
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalAction,
   internalMutation,
@@ -101,30 +101,81 @@ export const run = mutation({
   },
 });
 
-/** A team's most recent jobs, newest first. */
+/** What started a job that was not a step run by hand, for the Jobs page. */
+type MadeFor = "run" | "library" | "look" | "storyboard" | "preview";
+
+function madeForOf(job: Doc<"jobs">): MadeFor | null {
+  if (job.runStepId) return "run";
+  if (job.libraryItemId) return "library";
+  if (job.lookStudyId) return "look";
+  if (job.storyboardVideoId) return "storyboard";
+  if (job.tipPreviewId) return "preview";
+  return null;
+}
+
+/**
+ * A team's most recent jobs, newest first. `show: "hand"` keeps only the steps someone ran
+ * by hand on the Steps page; a step an automation ran is on that run's page, and the Jobs
+ * page links there. Left out, every job shows.
+ */
 export const list = query({
-  args: { organizationId: v.string() },
+  args: {
+    organizationId: v.string(),
+    show: v.optional(v.union(v.literal("hand"), v.literal("all"))),
+  },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
-    const jobs = await ctx.db
+    const recent = await ctx.db
       .query("jobs")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .order("desc")
-      .take(100);
-    const wait = jobs.some((job) => job.status === "queued" && job.dispatchedAt === undefined)
-      ? await waitReason(ctx, args.organizationId)
-      : null;
+      .take(args.show === "hand" ? 300 : 100);
     // Meeting recordings being brought in show in Settings and Uploads, not with step jobs.
-    return jobs
+    const jobs = recent
       .filter(
         (job) =>
           !job.zoomImportId &&
           !job.googleMeetImportId &&
           !job.microsoftImportId &&
           !job.dropboxImportId &&
-          !job.linkImportId,
+          !job.linkImportId &&
+          (args.show !== "hand" || madeForOf(job) === null),
       )
-      .map((job) => toPublic(job, wait));
+      .slice(0, 100);
+    const wait = jobs.some((job) => job.status === "queued" && job.dispatchedAt === undefined)
+      ? await waitReason(ctx, args.organizationId)
+      : null;
+    // The run each automation's step belongs to, read once per run.
+    const runs = new Map<string, { runId: Id<"runs">; automationId: Id<"automations"> } | null>();
+    const names = new Map<string, string | null>();
+    const out = [];
+    for (const job of jobs) {
+      const madeFor = madeForOf(job);
+      let run: {
+        runId: Id<"runs">;
+        automationId: Id<"automations">;
+        automationName: string | null;
+      } | null = null;
+      if (job.runStepId) {
+        let found = runs.get(job.runStepId);
+        if (found === undefined) {
+          const step = await ctx.db.get(job.runStepId);
+          const row = step ? await ctx.db.get(step.runId) : null;
+          found = row ? { runId: row._id, automationId: row.automationId } : null;
+          runs.set(job.runStepId, found);
+        }
+        if (found) {
+          let name = names.get(found.automationId);
+          if (name === undefined) {
+            name = (await ctx.db.get(found.automationId))?.name ?? null;
+            names.set(found.automationId, name);
+          }
+          run = { ...found, automationName: name };
+        }
+      }
+      out.push({ ...toPublic(job, wait), madeFor, run });
+    }
+    return out;
   },
 });
 
