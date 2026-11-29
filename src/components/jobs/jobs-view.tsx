@@ -27,9 +27,9 @@ import { JobResult } from "./job-result";
 import { StatusBadge } from "./status-badge";
 import { waitingWords } from "./waiting-words";
 
-/** A job's name: a video from a pasted link is named by its site, other jobs by their step. */
+/** A job's name: a video from a pasted link is its platform and "Import", other jobs their step. */
 function jobTitle(job: { stepId: string; link: { site: string } | null }) {
-  return job.link ? `Bring in a video from ${job.link.site}` : stepTitle(job.stepId);
+  return job.link ? `${job.link.site} Import` : stepTitle(job.stepId);
 }
 
 const startedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });

@@ -58,12 +58,12 @@ test("a pasted link comes into the Library, and cookies get past a sign-in", asy
   // YouTube asks a server to sign in.
   const youtube = "https://www.youtube.com/watch?v=needs-sign-in";
   await pasteInDialog(page, youtube);
-  // Nothing about it on the Library: the download is a job, on Jobs.
+  // Nothing about it on the Library: the download is a job on Jobs, named by its platform.
   await page.goto("/jobs");
-  const failedJob = page.locator("[data-job]").filter({ hasText: "Bring in a video from YouTube" });
+  const failedJob = page.locator("[data-job]").filter({ hasText: "YouTube Import" });
   await expect(failedJob.getByText("Failed")).toBeVisible({ timeout: 60_000 });
-  await failedJob.getByRole("button", { name: /^Bring in a video from YouTube job/ }).click();
-  const details = page.getByRole("dialog", { name: "Bring in a video from YouTube" });
+  await failedJob.getByRole("button", { name: /^YouTube Import job/ }).click();
+  const details = page.getByRole("dialog", { name: "YouTube Import" });
   await expect(details.getByText(/asks for a sign-in before it shares this video/)).toBeVisible();
   await details.getByRole("button", { name: "Site Sign-Ins" }).click();
   const signIns = page.getByRole("dialog", { name: "Site Sign-Ins" });

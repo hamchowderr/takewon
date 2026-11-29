@@ -105,7 +105,7 @@ describe("the Jobs page", () => {
     expect(screen.getByRole("link", { name: "Browse steps" })).toHaveAttribute("href", "/steps");
   });
 
-  test("a video from a pasted link is named by its site, says why it failed, and is tried again", async () => {
+  test("a video from a pasted link is named by its platform, says why it failed, and is tried again", async () => {
     const url = "https://www.youtube.com/watch?v=abc";
     const failed = job("j3", {
       stepId: "media-download",
@@ -120,11 +120,9 @@ describe("the Jobs page", () => {
     const bringIn = mutationOf(api.links.bringIn);
     renderInApp(<JobsView />);
     const row = document.querySelector("[data-job='j3']") as HTMLElement;
-    expect(row).toHaveTextContent("Bring in a video from YouTube");
-    fireEvent.click(
-      within(row).getByRole("button", { name: /^Bring in a video from YouTube job/ }),
-    );
-    const sheet = await screen.findByRole("dialog", { name: "Bring in a video from YouTube" });
+    expect(row).toHaveTextContent("YouTube Import");
+    fireEvent.click(within(row).getByRole("button", { name: /^YouTube Import job/ }));
+    const sheet = await screen.findByRole("dialog", { name: "YouTube Import" });
     expect(within(sheet).getByText(/asks for a sign-in before it shares/)).toBeInTheDocument();
     // The place it names opens right there; no toolkit input is shown.
     expect(within(sheet).getByRole("button", { name: "Site Sign-Ins" })).toBeInTheDocument();
