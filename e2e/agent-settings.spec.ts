@@ -154,8 +154,8 @@ test("the owner of a self-hosted copy opens Mastra Studio, already signed in", a
   await expect(studio).toHaveURL(/127\.0\.0\.1:4111\/studio/);
   // Studio keeps the token in memory and takes it out of the address bar.
   await expect(studio).not.toHaveURL(/auth_header/);
-  // Its own calls to the agent server go through signed in, so it lists the agent.
-  await studio.goto(studio.url().replace(/\/studio\/?.*$/, "/studio/agents"));
+  // Its own calls to the agent server go through signed in, so it lists the agent. (A
+  // reload would drop the token, which Studio keeps in memory only.)
   await expect(studio.getByText("Automation builder").first()).toBeVisible({ timeout: 30_000 });
   await studio.close();
 });
