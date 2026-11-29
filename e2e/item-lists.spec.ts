@@ -40,7 +40,7 @@ test("automations, runs and jobs are rows, and New folder groups automations", a
   const list = page.getByRole("list", { name: "Automations" });
   const rows = list.locator("[data-automation]");
   await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText(/Last updated just now/);
+  await expect(rows.first()).toContainText(/Last updated Today at \d{1,2}:\d{2} [AP]M/);
   await expect(rows.first()).toContainText(/Created \d+ \w+/);
   await expect(rows.first().getByRole("switch")).toBeVisible();
   await pause(2000);
