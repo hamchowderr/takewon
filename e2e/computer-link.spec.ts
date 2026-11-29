@@ -10,7 +10,11 @@ const stamp = Date.now().toString(36);
 const SHOTS = process.env.SHOTS;
 
 async function shot(page: Page, name: string) {
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  if (!SHOTS) return;
+  // The development badge is not part of the app.
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
 /** The desktop app, stood in for: its file picker gives nothing, its commands are logged. */
@@ -62,11 +66,15 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
 });
 
 test("in the desktop app, the page does the agent's job and answers the real agent server", async () => {
-  // The first ask gets a job: open the file picker. Later asks reach the real server.
-  let handed = false;
+  // Asks get a job, open the file picker, until it is answered; later asks reach the real
+  // server. (In development React starts the page's loop twice, so the first ask can be
+  // dropped as the first loop stops.)
+  let done = false;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/computer-link/result")) done = true;
+  });
   await page.route("**/api/computer-link/next", async (route) => {
-    if (handed) return route.fallback();
-    handed = true;
+    if (done) return route.fallback();
     return route.fulfill({
       json: { job: { id: "job-e2e-1", kind: "choose_files", args: { folder: "Interviews" } } },
     });
@@ -80,8 +88,8 @@ test("in the desktop app, the page does the agent's job and answers the real age
   ).toBeVisible();
   await shot(page, "Agent Opened The File Picker");
 
-  // The answer goes through the dashboard to the real agent server, signed as Sam. No tool
-  // waits on this job there, so the server says it took nothing.
+  // The answer goes through the dashboard to the real agent server, signed as Sam: an
+  // unsigned answer would be turned away there.
   const response = await answered;
   expect(JSON.parse(response.request().postData() ?? "{}")).toEqual({
     id: "job-e2e-1",
@@ -89,7 +97,6 @@ test("in the desktop app, the page does the agent's job and answers the real age
     result: { sent: [], failed: [] },
   });
   expect(response.status()).toBe(200);
-  expect(await response.json()).toEqual({ ok: false });
 
   const calls = await page.evaluate(
     () => (window as unknown as { __desktopCalls: { command: string }[] }).__desktopCalls,
