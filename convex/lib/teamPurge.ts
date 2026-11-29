@@ -111,6 +111,7 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "reviewShares", index: "by_organization" },
   { table: "reviewChatPosts", index: "by_organization" },
   { table: "clientPortals", index: "by_organization" },
+  { table: "brandKits", index: "by_organization_and_client" },
   { table: "clients", index: "by_organization" },
   { table: "projects", index: "by_organization" },
   { table: "deliverables", index: "by_organization_and_dueAt" },

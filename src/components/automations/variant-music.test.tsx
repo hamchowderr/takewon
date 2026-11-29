@@ -123,7 +123,7 @@ describe("Music Under Each Variant on the run page", () => {
     );
     const row = screen.getByRole("heading", { name: "Music Under Each Variant" }).closest("li")!;
     expect(row.textContent).toContain(
-      "Passed over until your team adds its background music in Settings, under Brand.",
+      "Passed over until your team adds its background music on the Brand page.",
     );
   });
 

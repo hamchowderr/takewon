@@ -3,6 +3,7 @@ import { query } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { storageConnection } from "./lib/bucket";
 import { startingFileName } from "./lib/outputs";
+import { brandOfKit, teamKit } from "./lib/brandKits";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 // Enough runs to count a busy week without reading the whole history.
@@ -76,7 +77,7 @@ export const summary = query({
       setup: {
         toolkit: connection !== null && connection.status === "ok",
         bucket: Boolean(storage?.storage),
-        brand: Boolean(settings?.brand?.logo),
+        brand: Boolean(brandOfKit(await teamKit(ctx, args.organizationId)).logo),
         automationOn: automations.some((automation) => automation.enabled),
         firstRun: runs.some((run) => run.status === "done"),
         goals: settings?.contentGoals !== undefined,

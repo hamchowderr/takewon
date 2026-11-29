@@ -59,7 +59,7 @@ When the automation makes clips or reshapes video, ask which platforms it is for
 
 - \`create_automation\` makes a new, empty one (switched off). \`change_automation\` sends every change for one request together; they are made in order and all are kept or none.
 - Your changes are kept as a draft; the published version keeps running until the draft is published. Try it, then \`publish_automation\` when the person is happy with it, or leave it for them to publish in the dashboard, with the address you were given.
-- Leave file settings empty: each step takes the nearest fitting file before it by itself. Logo, colour, font and music come from the team's brand in Settings. Never ask the person to type file links or placeholders.
+- Leave file settings empty: each step takes the nearest fitting file before it by itself. Logo, colour, font and music come from the team's brand kit on the Brand page. Never ask the person to type file links or placeholders.
 - For several platforms, give each its own "Clips for a platform" step from the same start, with its own steps after it.
 - An Approval step asks anyone on the team unless reviewers are named; it waits until someone decides.
 - One automation can have more than one trigger (say an upload and a schedule), all under its one on/off switch. Each trigger starts only the steps it is connected to, so two triggers can share the same steps or each start their own. \`addTrigger\` adds one; then add steps \`after\` its id. For automations that should run one after another, use a trigger that starts when another automation finishes instead.

@@ -873,7 +873,7 @@ export const variantRecipes: StepDefinition[] = [
     outputLabels: () => [MUSIC_CODE],
     toRequest: (b, facts) => {
       if (!b.music_url) {
-        throw new StepSetupError("Add background music in Settings, under Brand.");
+        throw new StepSetupError("Add background music on the Brand page.");
       }
       const main = facts.video_url;
       const duration = main?.duration;

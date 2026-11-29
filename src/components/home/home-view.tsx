@@ -308,7 +308,7 @@ function GettingStarted({ setup }: { setup: Summary["setup"] }) {
   // Settings by those who run their own.
   const steps = [
     { done: setup.goals, label: "Tell us what you make", href: "/get-started" },
-    { done: setup.brand, label: "Add your logo", href: "/settings/brand" },
+    { done: setup.brand, label: "Add your logo", href: "/brand" },
     { done: setup.automationOn, label: "Switch on an automation", href: "/automations/new" },
     { done: setup.firstRun, label: "See your first run finish", href: "/library" },
   ];

@@ -37,6 +37,7 @@ import {
 import { callStep, getStep } from "@takewon/step-catalog";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
+import { clientKit, kitFiles, teamKit, teamKitRows } from "./lib/brandKits";
 import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -737,26 +738,24 @@ export const saveOutside = internalMutation({
   },
 });
 
-/** The upload ids the team's brand points at: its logo and its music tracks. */
+/** The upload ids the team's brand kits point at: its own and its clients'. */
 async function brandUploads(
   ctx: QueryCtx,
   organizationId: string,
 ): Promise<Map<string, BrandFileKey>> {
-  const settings = await ctx.db
-    .query("teamSettings")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .first();
   const used = new Map<string, BrandFileKey>();
   const add = (value: string | undefined, as: BrandFileKey) => {
     const id = readUploadRef(value);
-    if (id) used.set(id, as);
+    if (id && !used.has(id)) used.set(id, as);
   };
-  add(settings?.brand?.logo, "logo");
-  add(settings?.brand?.music, "music");
-  add(settings?.brand?.card, "card");
-  add(settings?.brand?.intro, "intro");
-  add(settings?.brand?.outro, "outro");
-  for (const track of settings?.music ?? []) add(track.file, "music");
+  for (const { value, as } of kitFiles(await teamKit(ctx, organizationId))) add(value, as);
+  const clients = await ctx.db
+    .query("clients")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .take(200);
+  for (const client of clients) {
+    for (const { value, as } of kitFiles(await clientKit(ctx, client))) add(value, as);
+  }
   return used;
 }
 
@@ -1016,12 +1015,18 @@ export const followLinks = internalMutation({
       }
     }
 
+    // Brand kits follow too. A team or client without a kit row yet keeps its brand on its
+    // settings or its own row, so those follow as well.
+    for (const row of await teamKitRows(ctx, args.organizationId)) {
+      // Never a list here, so a deleted file's address is left for the Brand page to show.
+      const kit = followMoves(storage, row.kit, moved);
+      if (kit !== row.kit) await ctx.db.patch(row._id, { kit });
+    }
     const settings = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
     if (settings) {
-      // Never a list here, so a deleted file's address is left for Settings to show.
       const brand = settings.brand && followMoves(storage, { ...settings.brand }, moved);
       const music = settings.music?.map((track) => followMoves(storage, track, moved));
       await ctx.db.patch(settings._id, {

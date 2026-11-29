@@ -170,8 +170,9 @@ describe("the settings pages", () => {
     expect(settingsPathFor("chat")).toBe("/settings/integrations/slack");
     expect(settingsPathFor("ai-agents")).toBe("/settings/integrations/mcp");
     expect(settingsPathFor("members")).toBe("/settings/team");
-    expect(settingsPathFor("")).toBe("/settings/brand");
-    expect(settingsPathFor("#nonsense")).toBe("/settings/brand");
+    expect(settingsPathFor("")).toBe("/settings/account");
+    expect(settingsPathFor("brand")).toBe("/brand");
+    expect(settingsPathFor("#nonsense")).toBe("/settings/account");
   });
 });
 

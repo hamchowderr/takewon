@@ -45,9 +45,13 @@ test("a client's project is laid out from a package and worked through", async (
   await expect(page).toHaveURL(/\/clients\/[a-z0-9]+$/);
   await expect(page.getByLabel("Client name", { exact: true })).toHaveValue("Acme Studio");
   await expect(page.getByText("Clients/Acme Studio/")).toBeVisible();
-  await page.getByLabel("Font", { exact: true }).fill("Acme Sans");
-  await page.getByRole("button", { name: "Save client brand" }).click();
+  await page.getByRole("link", { name: "Open brand kit" }).click();
+  await expect(page.getByRole("heading", { name: "Acme Studio Brand Kit" })).toBeVisible();
+  await page.getByLabel("Heading font", { exact: true }).fill("Acme Sans");
+  await page.getByRole("button", { name: "Save brand kit" }).click();
   await expect(page.getByText("Saved").first()).toBeVisible();
+  await page.getByRole("link", { name: "Open client" }).click();
+  await expect(page.getByText(/Its own font Acme Sans/)).toBeVisible();
   await page.getByLabel("Folder", { exact: true }).fill("Deliveries/Acme");
   await page
     .getByRole("region", { name: "Delivery folder" })
@@ -108,10 +112,10 @@ test("a client's project is laid out from a package and worked through", async (
   await expect(row).toContainText("1 of 7");
 
   // The team's logo, uploaded, so the portal can wear it.
-  await page.goto("/settings/brand");
-  await page.getByLabel("Upload logo").first().setInputFiles("e2e/fixtures/still.jpg");
-  await expect(page.getByLabel("Logo: address of the file")).toHaveCount(0);
-  await page.getByRole("button", { name: "Save brand" }).click();
+  await page.goto("/brand/team");
+  await page.getByLabel("Upload logo", { exact: true }).setInputFiles("e2e/fixtures/still.jpg");
+  await expect(page.getByLabel("Logo: address of the file", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save brand kit" }).click();
   await expect(page.getByText("Saved").first()).toBeVisible();
 
   // The client's portal: one link, only their projects, in the team's name and logo.

@@ -186,7 +186,10 @@ test("settings open from your own menu and swap the sidebar for their own menu, 
 
   // Old addresses still land on the right page.
   await page.goto("/settings");
-  await expect(page).toHaveURL(/\/settings\/brand$/);
+  await expect(page).toHaveURL(/\/settings\/account$/);
+  // Brand kits left Settings for their own page.
+  await page.goto("/settings/brand");
+  await expect(page).toHaveURL(/\/brand$/);
   await page.goto("/settings#notifications");
   await expect(page).toHaveURL(/\/settings\/notifications$/);
   await page.goto("/settings/chat");
@@ -205,21 +208,22 @@ test("settings open from your own menu and swap the sidebar for their own menu, 
   await expect(sidebar.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Open user menu" }).click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
-  await expect(page).toHaveURL(/\/settings\/brand$/);
+  await expect(page).toHaveURL(/\/settings\/account$/);
 
   // The sidebar is now the settings menu, and the word "Settings" is not repeated around
   // the page: the page is titled by what it holds.
   const menu = page.getByRole("navigation", { name: "Settings" });
-  await expect(menu.getByRole("link", { name: "Brand" })).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
   await expect(sidebar.getByRole("link", { name: "Library", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1, name: "Brand" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Settings" })).toHaveCount(0);
   await expect(page.locator("header").getByText("Settings", { exact: true })).toHaveCount(0);
 
   for (const size of [{ width: 1440, height: 900 }, ...SIZES]) {
     await page.setViewportSize(size);
-    await page.goto("/settings/brand");
-    await expect(page.getByRole("heading", { level: 1, name: "Brand" })).toBeVisible();
+    // Captions, not Account: the account cards come from the sign-in screens' own kit.
+    await page.goto("/settings/captions");
+    await expect(page.getByRole("heading", { level: 1, name: "Captions" })).toBeVisible();
     await page.waitForTimeout(400);
     const frame = await box(page, "[data-page-frame]");
     const block = await box(page, "[data-settings]");

@@ -157,7 +157,7 @@ describe("editing steps", () => {
     expect(() => build("recipe-video-card", {}, {})).toThrow(/size could not be read/);
     expect(() =>
       build("recipe-intro-outro", { intro_url: undefined, outro_url: undefined }),
-    ).toThrow(/Add an intro or an outro in Settings/);
+    ).toThrow(/Add an intro or an outro on the Brand page/);
     expect(() => build("recipe-title-on-picture", { file_name: undefined })).toThrow(
       /no title to write/,
     );

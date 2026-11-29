@@ -18,7 +18,6 @@ import { AgentTeamCard } from "./agent-team-card";
 import { modelName, useAgentProfile } from "./agent-profile";
 import { AgentStudioCard } from "./agent-studio-card";
 import { AnthropicKeyCard } from "./anthropic-key-card";
-import { BrandCard } from "./brand-card";
 import { CaptionsCard } from "./captions-card";
 import { EditorsCard } from "./editors-card";
 import { EmailCard } from "./email-card";
@@ -37,13 +36,6 @@ import { SlackCard } from "./slack-card";
 import { TeamCard } from "./team-card";
 
 type Loaded = NonNullable<ReturnType<typeof useTeamSettings>>;
-
-/** Brand: logo, colour, font and music, set once for every automation. */
-export function BrandSettings() {
-  const settings = useTeamSettings();
-  if (!settings) return <SettingsLoading />;
-  return <BrandCard brand={settings.brand} music={settings.music} canEdit={settings.canEdit} />;
-}
 
 /** Captions: word fixes, saved styles, and the style for each video shape. */
 export function CaptionsSettings() {

@@ -149,8 +149,8 @@ test("each page's tour shows someone around on their first visit, and again when
   await walk(page, LIBRARY_TOUR);
   await takeAgain(page, LIBRARY_TOUR);
 
-  // Settings, Brand.
-  await page.goto("/settings/brand");
+  // The team's brand kit.
+  await page.goto("/brand/team");
   await walk(page, BRAND_TOUR);
   await takeAgain(page, BRAND_TOUR);
 
@@ -206,7 +206,7 @@ test.describe("on a phone", () => {
     await page.goto("/library");
     await walk(page, LIBRARY_TOUR);
 
-    await page.goto("/settings/brand");
+    await page.goto("/brand/team");
     await walk(page, BRAND_TOUR);
   });
 });

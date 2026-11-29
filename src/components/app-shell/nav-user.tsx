@@ -89,7 +89,7 @@ export function NavUser({ user }: { user: ShellUser }) {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/settings/brand">
+              <Link href="/settings/account">
                 <Settings />
                 Settings
               </Link>

@@ -36,13 +36,13 @@ describe("what runs after an automation", () => {
     mutationOf(api.automations.setUpFollowOn).mockResolvedValue({
       automationId: "auto_brand",
       on: false,
-      problem: "Add a logo needs your team's logo. Add it in Settings, under Brand.",
+      problem: "Add a logo needs your team's logo. Add it on the Brand page.",
     });
     answerQuery(api.automations.followOns, { following: [], suggestions: ["brand-every-clip"] });
     renderInApp(<FollowOnsAfterRun automationId={CLIPS} automationName="Clips For Social" />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Build Brand Every Clip" }));
     expect(toastInfo).toHaveBeenCalledWith(
-      "Brand Every Clip is built but off for now. Add a logo needs your team's logo. Add it in Settings, under Brand.",
+      "Brand Every Clip is built but off for now. Add a logo needs your team's logo. Add it on the Brand page.",
     );
   });
 

@@ -83,7 +83,7 @@ export interface NodeType {
   makes?: string[];
   /** Settings filled by a named value from an earlier step when left empty. */
   fills?: Record<string, string>;
-  /** Settings filled from the team's brand in Settings when left empty. */
+  /** Settings filled from the team's brand kit on the Brand page when left empty. */
   brand?: Record<string, BrandKey>;
   /**
    * A setting the step is passed over without, such as the music it lays under a video:

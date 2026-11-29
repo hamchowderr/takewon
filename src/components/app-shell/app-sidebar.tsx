@@ -87,6 +87,7 @@ const navEveryday: NavItem[] = [
   { title: "Clients", url: "/clients", icon: Contact },
   { title: "Creators", url: "/creators", icon: Camera },
   { title: "Library", url: "/library", icon: Library },
+  { title: "Brand", url: "/brand", icon: Palette },
   { title: "Files", url: "/files", icon: FolderTree },
 ];
 
@@ -117,7 +118,6 @@ export const isSettingsPath = (pathname: string) =>
 const SETTINGS_ICONS: Record<SettingsSlug, React.ComponentType<{ className?: string }>> = {
   account: CircleUser,
   notifications: Bell,
-  brand: Palette,
   captions: Captions,
   motion: PanelsTopLeft,
   team: Users,

@@ -173,7 +173,7 @@ describe("the home page", () => {
       within(setup)
         .getByRole("link", { name: /Add your logo/ })
         .getAttribute("href"),
-    ).toBe("/settings/brand");
+    ).toBe("/brand");
     expect(within(setup).getAllByRole("link")).toHaveLength(2);
     // This week sits in the same column, under getting started.
     expect(within(side).getByRole("region", { name: "This week" })).toBeTruthy();

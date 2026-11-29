@@ -10,7 +10,7 @@ const FILES = "http://127.0.0.1:8766";
 const slow = (ms: number) =>
   process.env.SLOW ? new Promise((done) => setTimeout(done, ms)) : null;
 
-test("brand files are set once, and the editing ready-mades take them from Settings", async ({
+test("brand files are set once, and the editing ready-mades take them from the brand kit", async ({
   page,
 }) => {
   await page.goto("/sign-up");
@@ -31,17 +31,17 @@ test("brand files are set once, and the editing ready-mades take them from Setti
   await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   // Brand: a card template, an intro and an outro, once.
-  await page.goto("/settings/brand");
+  await page.goto("/brand/team");
   await expect(page.getByText("Card template", { exact: true })).toBeVisible();
   await slow(1200);
-  await page.locator("#brand-color").fill("#E4572E");
+  await page.getByLabel("Main colour", { exact: true }).fill("#E4572E");
   await page.getByLabel("Card template: address of the file").fill(`${FILES}/brand/card.jpg`);
   await slow(600);
   await page.getByLabel("Intro: address of the file").fill(`${FILES}/brand/intro.mp4`);
   await slow(600);
   await page.getByLabel("Outro: address of the file").fill(`${FILES}/brand/outro.mp4`);
   await slow(800);
-  await page.getByRole("button", { name: "Save brand" }).click();
+  await page.getByRole("button", { name: "Save brand kit" }).click();
   await expect(page.getByText("Saved")).toBeVisible();
   await slow(1500);
 

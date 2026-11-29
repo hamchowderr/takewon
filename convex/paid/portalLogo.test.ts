@@ -107,11 +107,13 @@ describe("the agency's uploaded logo in a client's portal", () => {
     const theirs = await upload(t, other, otherTeam, "Secret.png");
     // Written straight in, as the settings screen would refuse it.
     await t.run(async (ctx) => {
-      const settings = await ctx.db
-        .query("teamSettings")
-        .withIndex("by_organization", (q) => q.eq("organizationId", team))
+      const kit = await ctx.db
+        .query("brandKits")
+        .withIndex("by_organization_and_client", (q) =>
+          q.eq("organizationId", team).eq("clientId", undefined),
+        )
         .first();
-      await ctx.db.patch(settings!._id, { brand: { logo: uploadRef(theirs) } });
+      await ctx.db.patch(kit!._id, { kit: { logos: { full: uploadRef(theirs) } } });
     });
     expect(await t.action(api.paid.portal.logoLink, { token })).toBeNull();
   });

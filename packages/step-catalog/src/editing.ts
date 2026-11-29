@@ -818,7 +818,7 @@ export const editingRecipes: StepDefinition[] = [
         ...(b.outro_url ? [{ url: b.outro_url, facts: facts.outro_url }] : []),
       ];
       if (parts.length === 1) {
-        throw new StepSetupError("Add an intro or an outro in Settings, under Brand.");
+        throw new StepSetupError("Add an intro or an outro on the Brand page.");
       }
       const main = facts.video_url;
       if (!main?.width || !main.height) {

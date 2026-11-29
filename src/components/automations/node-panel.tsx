@@ -417,7 +417,7 @@ export function NodePanel({
           <AlertDescription>
             This step uses your team&apos;s {unset.join(" and ")}, which is not set yet.{" "}
             <Link
-              href="/settings/brand"
+              href="/brand"
               className="text-foreground font-medium underline underline-offset-4"
             >
               Add it in Settings
@@ -606,10 +606,7 @@ export function NodePanel({
                     <>
                       {" "}
                       (
-                      <Link
-                        href={item.href ?? "/settings/brand"}
-                        className="underline underline-offset-2"
-                      >
+                      <Link href={item.href ?? "/brand"} className="underline underline-offset-2">
                         Settings
                       </Link>
                       )

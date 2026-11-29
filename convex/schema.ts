@@ -276,6 +276,42 @@ export const brandValidator = v.object({
   outro: v.optional(v.string()),
 });
 
+/**
+ * A brand kit: what a team or one of its clients looks and sounds like (convex/lib/brandKits.ts).
+ * Every part can be left out; a client's kit fills in on top of its team's.
+ */
+export const brandKitValidator = v.object({
+  logos: v.optional(
+    v.object({
+      full: v.optional(v.string()),
+      mark: v.optional(v.string()),
+      light: v.optional(v.string()),
+      dark: v.optional(v.string()),
+      watermark: v.optional(v.string()),
+    }),
+  ),
+  colors: v.optional(
+    v.object({
+      primary: v.optional(v.string()),
+      accent: v.optional(v.string()),
+      background: v.optional(v.string()),
+      text: v.optional(v.string()),
+      extra: v.optional(v.array(v.string())),
+    }),
+  ),
+  fonts: v.optional(
+    v.object({
+      heading: v.optional(v.string()),
+      body: v.optional(v.string()),
+      captions: v.optional(v.string()),
+    }),
+  ),
+  card: v.optional(v.string()),
+  intro: v.optional(v.string()),
+  outro: v.optional(v.string()),
+  music: v.optional(musicValidator),
+});
+
 const captionLookValidator = v.object({
   style: v.optional(
     v.union(
@@ -2394,6 +2430,17 @@ export default defineSchema({
     deliveryFolder: v.optional(v.string()),
     createdBy: v.string(),
   }).index("by_organization", ["organizationId"]),
+
+  // A brand kit, one for the team (no clientId) and one per client that has its own. Once a
+  // team or client has a row, its old teamSettings.brand/music or clients.brand/music is no
+  // longer read (convex/lib/brandKits.ts).
+  brandKits: defineTable({
+    organizationId: v.string(),
+    clientId: v.optional(v.id("clients")),
+    kit: brandKitValidator,
+    updatedAt: v.number(),
+    updatedBy: v.string(),
+  }).index("by_organization_and_client", ["organizationId", "clientId"]),
 
   // A workflow: a chain of linked automations with a name, a kind of work, a client, and
   // one review for the whole chain (automation-core workflows.ts). The automations are
