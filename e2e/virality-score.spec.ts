@@ -1,6 +1,6 @@
 import { expect, test } from "./test";
 
-// Best moments in a real browser against a real local backend, the stand-in toolkit and
+// Best Moments in a real browser against a real local backend, the stand-in toolkit and
 // the agent server, with the model's answer played back from a real one (recorded with
 // RECORD_AGENT=1; packages/agent/fixtures/recorded): each clip shows its virality score
 // and what it is made of, highest first, and can be put in the order the words are said.
@@ -11,7 +11,7 @@ const FILES = "http://127.0.0.1:8766";
 // Set to a folder to keep screenshots, as sent with the pull request.
 const SHOTS = process.env.VIRALITY_SHOTS;
 
-test("each clip Best moments picks shows its virality score, highest first", async ({ page }) => {
+test("each clip Best Moments picks shows its virality score, highest first", async ({ page }) => {
   await page.goto("/sign-up");
   await page.locator("#name").fill("Rae Kim");
   await page.locator("#email").fill(`rae.virality.${stamp}@example.test`);
@@ -56,7 +56,7 @@ test("each clip Best moments picks shows its virality score, highest first", asy
     .click();
   await expect(page).toHaveURL(/\/runs\//);
 
-  const picks = page.getByRole("region", { name: "Best moments" });
+  const picks = page.getByRole("region", { name: "Best Moments" });
   const scores = picks.getByRole("img", { name: /^Virality score \d+ out of 99$/ });
   await expect(scores).toHaveCount(2, { timeout: 30_000 });
   // The model's third pick ran past the 15-second limit, so two clips are kept.

@@ -49,7 +49,7 @@ function length(seconds: number): string {
 }
 
 /**
- * What the Best moments and Chapters steps of a run picked: the moments with their clips,
+ * What the Best Moments and Chapters steps of a run picked: the moments with their clips,
  * and the chapters to copy into a description or download as show notes. Nothing shows
  * until a step has picked something.
  */

@@ -190,7 +190,7 @@ const answerWith = (...quotes: string[]) =>
     moments: quotes.map((quote, index) => ({ quote, title: `Moment ${index + 1}`, why: "Lands." })),
   });
 
-describe("Best moments", () => {
+describe("Best Moments", () => {
   test("transcribes with word timings, asks the model, and cuts each moment on whole sentences", async () => {
     const sent = fakeServers([
       answerWith(

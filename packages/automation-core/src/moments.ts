@@ -175,7 +175,7 @@ export function transcriptText(words: Word[], maxWordsPerLine = 40): string {
 }
 
 // ---------------------------------------------------------------------------------------
-// Best moments
+// Best Moments
 
 export const MOMENT_EDGES = ["sentence", "word"] as const;
 export type MomentEdges = (typeof MOMENT_EDGES)[number];

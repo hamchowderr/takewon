@@ -2,7 +2,7 @@ import { frameSize, getPlatform, PLATFORMS, type Platform, type PlatformName } f
 import { POSTING_APPS, type PostingAppId } from "./content-goals";
 
 // Which platform each clip was made for, so a clip says "Instagram Reels" and not only
-// "clip 1, 1:33". A clip cut by Clips for a platform or Best moments is made for the
+// "clip 1, 1:33". A clip cut by Clips for a platform or Best Moments is made for the
 // platform picked on that step, and the files later steps make from it (captioned,
 // reframed, with music) are for the same platform. Any video can also be checked against
 // each platform's shape and length, to say where else it fits.

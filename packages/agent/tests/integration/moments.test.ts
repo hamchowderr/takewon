@@ -13,7 +13,7 @@ import { useTeamKeysForTests } from "../../src/mastra/takewon/team-key";
 import { ctx, find } from "../helpers/route-harness";
 
 /**
- * POST /takewon/moments: the dashboard's Best moments and Chapters steps send a transcript and
+ * POST /takewon/moments: the dashboard's Best Moments and Chapters steps send a transcript and
  * get back the model's picks as text. The model is the stand-in (AIMock); its answers are
  * near the top of fixtures/chat.json.
  */

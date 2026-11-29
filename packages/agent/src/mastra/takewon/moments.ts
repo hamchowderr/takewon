@@ -5,7 +5,7 @@ import { onTeamKey, TEAM_KEY } from "./team-key";
 
 /**
  * Picking the best moments of a recording, and grouping one into chapters, for the
- * dashboard's Best moments and Chapters steps (convex/moments.ts there). The model only
+ * dashboard's Best Moments and Chapters steps (convex/moments.ts there). The model only
  * reads the transcript and quotes what it picks; the dashboard finds each quote in the
  * transcript word for word and sets the clip's edges from the words' own timestamps, so
  * nothing here decides where a cut lands.
@@ -120,7 +120,7 @@ export const MOMENTS_EFFORT = "high" as const;
 
 export const momentsAgent = new Agent({
   id: "moments",
-  name: "Best moments",
+  name: "Best Moments",
   description:
     "Picks the best moments of a transcript, groups it into chapters, or plans its B-Roll.",
   instructions: MOMENTS_INSTRUCTIONS,

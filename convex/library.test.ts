@@ -702,7 +702,7 @@ describe("searching", () => {
         ],
       },
     ]);
-    // Kept under the file's address too, where Best moments, Chapters and Clean Up Pauses
+    // Kept under the file's address too, where Best Moments, Chapters and Clean Up Pauses
     // And Retakes look before transcribing it again.
     const source = String(job.input.media_url).split("?")[0];
     const kept = await t.run((ctx) =>

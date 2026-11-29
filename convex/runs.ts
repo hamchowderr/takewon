@@ -191,7 +191,7 @@ export const get = query({
             facts: jobs.length === 1 && jobs[0]?.status === "done" ? factsOf(jobs[0].result) : [],
             stage: step.stage,
             plan: step.plan,
-            // For Best moments: what it picked. For Chapters: the chapters it placed.
+            // For Best Moments: what it picked. For Chapters: the chapters it placed.
             moments: step.moments ?? null,
             chapters: step.chapters ?? null,
             // For Add B-Roll: each cutaway laid over the video, and where its footage is from.

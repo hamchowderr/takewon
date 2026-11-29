@@ -71,7 +71,7 @@ const SCORED: Partial<Step> = {
   ],
 };
 
-describe("what Best moments picked", () => {
+describe("what Best Moments picked", () => {
   test("shows each moment with its clip, its times and why it was picked", () => {
     renderInApp(<PicksPanel run={runWith(MOMENTS)} busy={false} onFindMore={vi.fn()} />);
     expect(screen.getByText("Never quote on the first call")).toBeTruthy();
