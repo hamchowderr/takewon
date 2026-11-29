@@ -257,8 +257,8 @@ async function withMicrosoftLink(
 }
 
 /**
- * A download from a video site gets the team's cookies for video sites (Settings → Video
- * Links) only now, as it is sent, unless the step was given cookies of its own.
+ * A download from a video site gets the team's cookies for that site (Site Sign-Ins) only
+ * now, as it is sent, unless the step was given cookies of its own.
  */
 async function withVideoCookies(
   ctx: ActionCtx,
@@ -267,8 +267,11 @@ async function withVideoCookies(
 ): Promise<unknown> {
   if (job.stepId !== "media-download" || !input || typeof input !== "object") return input;
   if ((input as { cookie?: unknown }).cookie) return input;
+  const url = (input as { media_url?: unknown }).media_url;
+  if (typeof url !== "string") return input;
   const cipher: string | null = await ctx.runQuery(internal.videoCookies.forJob, {
     organizationId: job.organizationId,
+    url,
   });
   return cipher ? { ...input, cookie: await decryptSecret(cipher) } : input;
 }

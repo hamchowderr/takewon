@@ -13,6 +13,10 @@ import { addPerson, addTeam, backend } from "./test.setup";
 
 const TOOLKIT = "https://toolkit.example";
 const AGENT_URL = "https://agent.example";
+const YOUTUBE_FILE =
+  "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\nwww.youtube.com\tFALSE\t/\tFALSE\t0\tPREF\tf1\n";
+const VIMEO_FILE =
+  "# Netscape HTTP Cookie File\n#HttpOnly_.vimeo.com\tTRUE\t/\tTRUE\t0\tvuid\txyz\n";
 const COOKIES =
   "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\n#HttpOnly_.vimeo.com\tTRUE\t/\tTRUE\t0\tvuid\txyz\nwww.youtube.com\tFALSE\t/\tFALSE\t0\tPREF\tf1\n";
 
@@ -181,7 +185,8 @@ describe("a video from a pasted link", () => {
       url: "https://www.youtube.com/watch?v=abc",
     });
     await settled(t);
-    expect(downloads(sent)[1].body.cookie).toBe(COOKIES.trim() + "\n");
+    // Only YouTube's cookies go with a YouTube link.
+    expect(downloads(sent)[1].body.cookie).toBe(YOUTUBE_FILE);
     const [again] = await ines.as.query(api.links.recent, { organizationId: team });
     expect(again.error).toMatch(/even with your cookies/);
 
@@ -255,25 +260,109 @@ describe("the team's cookies for video sites", () => {
     ).rejects.toThrow();
     await expect(
       ines.as.action(api.videoCookies.set, { organizationId: team, text: "hello there" }),
-    ).rejects.toThrow(/not a cookies.txt file/);
+    ).rejects.toThrow(/Line 1 is not a cookie/);
 
     const saved = await ines.as.action(api.videoCookies.set, {
       organizationId: team,
       text: COOKIES,
     });
-    expect(saved.sites).toEqual(["vimeo.com", "youtube.com"]);
+    expect(saved).toEqual({ sites: ["vimeo.com", "youtube.com"], runOut: [] });
     const seen = await maya.as.query(api.teamSettings.get, { organizationId: team });
-    expect(seen.videoCookies).toEqual({
-      sites: ["vimeo.com", "youtube.com"],
-      setAt: expect.any(Number),
-    });
+    expect(seen.siteSignIns).toEqual([
+      { site: "vimeo.com", setAt: expect.any(Number) },
+      { site: "youtube.com", setAt: expect.any(Number) },
+    ]);
     expect(JSON.stringify(seen)).not.toContain("SID");
     const stored = await t.run(async (ctx) => (await ctx.db.query("teamSettings").first())!);
-    expect(stored.videoCookies?.cipher).not.toContain("youtube");
+    expect(JSON.stringify(stored.siteCookies)).not.toContain("SID");
 
-    await ines.as.mutation(api.videoCookies.remove, { organizationId: team });
+    await expect(
+      maya.as.action(api.videoCookies.remove, { organizationId: team, site: "vimeo.com" }),
+    ).rejects.toThrow();
+    await ines.as.action(api.videoCookies.remove, { organizationId: team, site: "vimeo.com" });
+    const one = await maya.as.query(api.teamSettings.get, { organizationId: team });
+    expect(one.siteSignIns.map((entry) => entry.site)).toEqual(["youtube.com"]);
+    await ines.as.action(api.videoCookies.remove, { organizationId: team });
     const after = await maya.as.query(api.teamSettings.get, { organizationId: team });
-    expect(after.videoCookies).toBeNull();
+    expect(after.siteSignIns).toEqual([]);
+  });
+
+  test("a second paste adds its sites and leaves the others as they were", async () => {
+    const sent = fakeToolkit();
+    const { t, team, ines } = await setUp();
+    await ines.as.action(api.videoCookies.set, { organizationId: team, text: YOUTUBE_FILE });
+    await ines.as.action(api.videoCookies.set, {
+      organizationId: team,
+      // The extension's JSON, as it copies it.
+      text: JSON.stringify([
+        {
+          domain: ".vimeo.com",
+          hostOnly: false,
+          path: "/",
+          secure: true,
+          session: true,
+          name: "vuid",
+          value: "xyz",
+          httpOnly: true,
+        },
+      ]),
+    });
+    const seen = await ines.as.query(api.teamSettings.get, { organizationId: team });
+    expect(seen.siteSignIns.map((entry) => entry.site)).toEqual(["vimeo.com", "youtube.com"]);
+    for (const url of [
+      "https://youtu.be/abc",
+      "https://vimeo.com/1",
+      "https://www.tiktok.com/@a/video/1",
+    ]) {
+      await ines.as.mutation(api.jobs.run, {
+        organizationId: team,
+        stepId: "media-download",
+        input: { media_url: url },
+      });
+    }
+    await settled(t);
+    const byLink = Object.fromEntries(
+      downloads(sent).map((one) => [one.body.media_url, one.body.cookie]),
+    );
+    expect(byLink["https://youtu.be/abc"]).toBe(YOUTUBE_FILE);
+    expect(byLink["https://vimeo.com/1"]).toBe(VIMEO_FILE);
+    // TikTok needs none, and none of the others' go with it.
+    expect(byLink["https://www.tiktok.com/@a/video/1"]).toBeUndefined();
+  });
+
+  test("cookies saved as one file before are still sent, and split by site on the next save", async () => {
+    const sent = fakeToolkit();
+    const { t, team, ines } = await setUp();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("teamSettings", {
+        organizationId: team,
+        maxParallelJobs: 3,
+        videoCookies: {
+          cipher: await encryptSecret(COOKIES),
+          sites: ["vimeo.com", "youtube.com"],
+          setBy: "someone",
+          setAt: 1,
+        },
+      });
+    });
+    await ines.as.mutation(api.jobs.run, {
+      organizationId: team,
+      stepId: "media-download",
+      input: { media_url: "https://vimeo.com/1" },
+    });
+    await settled(t);
+    expect(downloads(sent)[0].body.cookie).toBe(COOKIES);
+
+    const reddit =
+      "# Netscape HTTP Cookie File\n.reddit.com\tTRUE\t/\tTRUE\t0\treddit_session\tr1\n";
+    await ines.as.action(api.videoCookies.set, { organizationId: team, text: reddit });
+    const stored = await t.run(async (ctx) => (await ctx.db.query("teamSettings").first())!);
+    expect(stored.videoCookies).toBeUndefined();
+    expect(stored.siteCookies?.map((entry) => entry.site)).toEqual([
+      "reddit.com",
+      "vimeo.com",
+      "youtube.com",
+    ]);
   });
 
   test("a download step run by hand gets them too, unless it was given its own", async () => {
@@ -292,7 +381,7 @@ describe("the team's cookies for video sites", () => {
     });
     await settled(t);
     const cookies = downloads(sent).map((one) => one.body.cookie);
-    expect(cookies.sort()).toEqual([COOKIES.trim() + "\n", "https://cookies.example/mine.txt"]);
+    expect(cookies.sort()).toEqual([VIMEO_FILE, "https://cookies.example/mine.txt"]);
   });
 });
 

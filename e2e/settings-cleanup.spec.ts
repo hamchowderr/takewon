@@ -168,11 +168,11 @@ test("Account sits on the page, with no grey panels", async () => {
   await shot(page, "7 Password And Devices Without Grey Panels");
 });
 
-test("a team that does not run the toolkit still sees the Toolkit page, with its own jobs", async () => {
+test("a team that does not run the toolkit sees the same Toolkit page, load and all", async () => {
   env("OPERATOR_EMAILS");
   await page.goto("/toolkit");
-  await expect(page.getByText(/This toolkit is ours, run for you/)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("region", { name: "CPU" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "CPU" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "Your team's jobs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Toolkit", exact: true }).first()).toBeVisible();
   await pause(page, 2000);
   await shot(page, "8 Toolkit Page For A Customer");

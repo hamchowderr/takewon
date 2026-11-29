@@ -180,15 +180,6 @@ function ServerLoad({ reading, failed }: { reading: Reading | null; failed: bool
         </div>
       );
     }
-    if (reading.reason === "hosted") {
-      // Not a problem: the server is shared, so only the team that runs it sees its load.
-      return (
-        <p className="text-muted-foreground max-w-2xl text-sm">
-          This toolkit is ours, run for you and shared by every team, so its load is not shown
-          here. What it is doing for your team is below.
-        </p>
-      );
-    }
     const text = {
       unreachable: "The toolkit did not answer at its address. It may be restarting or stopped.",
       unauthorized: "The toolkit no longer accepts the saved key. Connect it again with its key.",

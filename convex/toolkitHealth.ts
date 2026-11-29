@@ -12,8 +12,6 @@ import {
 } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { decryptSecret } from "./lib/crypto";
-import { onOperatorToolkit } from "./lib/edition";
-import { isOperator } from "./lib/operator";
 import {
   parallelLimit,
   recordSharedWorkers,
@@ -50,7 +48,6 @@ const healthResult = v.union(
     checkedAt: v.number(),
     reason: v.union(
       v.literal("no_toolkit"),
-      v.literal("hosted"),
       v.literal("unreachable"),
       v.literal("unauthorized"),
       v.literal("no_health"),
@@ -75,11 +72,8 @@ export const read = action({
     if (!connection) {
       return { ok: false as const, checkedAt, reason: "no_toolkit" as const, detail: "" };
     }
-    // A toolkit run for many teams: its load is everyone's, and not this team's to manage.
-    // Whoever runs this copy does look after it, so they see it.
-    if (onOperatorToolkit(connection.baseUrl) && !(await isOperator(ctx))) {
-      return { ok: false as const, checkedAt, reason: "hosted" as const, detail: "" };
-    }
+    // Every team sees how busy its toolkit is, ours included: the numbers say how busy the
+    // server is, never what any other team has on it.
     const result = await toolkitHealth(
       { baseUrl: connection.baseUrl, apiKey: await decryptSecret(connection.apiKeyCipher) },
       { signal: AbortSignal.timeout(15_000) },

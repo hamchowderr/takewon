@@ -82,7 +82,7 @@ describe("a video from a link, on the Library", () => {
   // Video Links left Settings: its cookies open right beside Paste a link.
   test("Site Sign-Ins opens right under the field, not in Settings", async () => {
     answerQuery(api.links.recent, []);
-    answerQuery(api.teamSettings.get, { videoCookies: null, canEdit: true });
+    answerQuery(api.teamSettings.get, { siteSignIns: [], canEdit: true });
     const user = userEvent.setup();
     uploadsPage();
     await user.click(screen.getByRole("button", { name: "Site Sign-Ins" }));
@@ -166,47 +166,70 @@ describe("a video from a link, to copy its look", () => {
 
 const COOKIES = ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc";
 
-function settings(videoCookies: unknown, canEdit = true) {
-  answerQuery(api.teamSettings.get, { videoCookies, canEdit });
+function settings(siteSignIns: { site: string; setAt: number }[], canEdit = true) {
+  answerQuery(api.teamSettings.get, { siteSignIns, canEdit });
   renderInApp(<SiteSignIns />);
 }
 
 describe("Site Sign-Ins", () => {
   beforeEach(() => resetConvex());
 
-  test("an owner pastes their cookies.txt and it is saved", async () => {
-    actionOf(api.videoCookies.set).mockResolvedValue({ sites: ["youtube.com"] });
+  test("an owner pastes their cookies.txt, sees it checked, and it is saved", async () => {
+    actionOf(api.videoCookies.set).mockResolvedValue({ sites: ["youtube.com"], runOut: [] });
     const user = userEvent.setup();
-    settings(null);
+    settings([]);
     expect(screen.getByText(/YouTube, Vimeo, Reddit and private posts/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Get cookies.txt LOCALLY" })).toBeInTheDocument();
     const field = screen.getByLabelText("cookies.txt");
+    const save = screen.getByRole("button", { name: "Save cookies" });
+    expect(save).toBeDisabled();
     await user.click(field);
+    await user.paste("SID=abc; HSID=def");
+    expect(screen.getByText(/That is a header string/)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    await user.clear(field);
     await user.paste(COOKIES);
-    await user.click(screen.getByRole("button", { name: "Save cookies" }));
+    expect(screen.getByText("Ready to save for youtube.com.")).toBeInTheDocument();
+    await user.click(save);
     expect(actionOf(api.videoCookies.set)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       text: COOKIES,
     });
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Saved. Links from youtube.com now go in signed in.",
+        "Saved for youtube.com. Links from it now go in signed in.",
       ),
     );
     expect(field).toHaveValue("");
   });
 
-  test("saved cookies show only the sites they are for, and can be removed", async () => {
+  test("each site is listed on its own, removed on its own, and another can be added", async () => {
     const user = userEvent.setup();
-    settings({ sites: ["vimeo.com", "youtube.com"], setAt: Date.UTC(2026, 10, 21) });
-    expect(screen.getByText("For vimeo.com, youtube.com")).toBeInTheDocument();
+    settings([
+      { site: "vimeo.com", setAt: Date.UTC(2026, 10, 21) },
+      { site: "youtube.com", setAt: Date.UTC(2026, 10, 28) },
+    ]);
+    const list = screen.getByRole("list", { name: "Sites with cookies" });
+    expect(list).toHaveTextContent("vimeo.com");
+    expect(list).toHaveTextContent("youtube.com");
+    expect(screen.getByLabelText("cookies.txt")).toBeInTheDocument();
+    expect(screen.getByText(/The other sites stay as they are/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove the cookies for vimeo.com" }));
+    expect(actionOf(api.videoCookies.remove)).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      site: "vimeo.com",
+    });
+  });
+
+  test("a member sees the sites but cannot change them", () => {
+    settings([{ site: "youtube.com", setAt: Date.UTC(2026, 10, 28) }], false);
+    expect(screen.getByText("youtube.com")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
     expect(screen.queryByLabelText("cookies.txt")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Remove" }));
-    expect(mutationOf(api.videoCookies.remove)).toHaveBeenCalledWith({ organizationId: TEAM.id });
   });
 
   test("a member is told who can add them", () => {
-    settings(null, false);
+    settings([], false);
     expect(
       screen.getByText("No cookies yet. Only a team owner or admin can add them."),
     ).toBeInTheDocument();

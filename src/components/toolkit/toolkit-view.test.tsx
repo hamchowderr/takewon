@@ -132,24 +132,6 @@ describe("the Toolkit page", () => {
     expect(screen.getByText("Cover picture")).toBeInTheDocument();
   });
 
-  test("a team on the toolkit we run sees the page and its own jobs, not the server's load", async () => {
-    answerQuery(api.toolkitHealth.shown, true);
-    answerQuery(api.toolkitConnections.list, [
-      { _id: "c1", baseUrl: "https://toolkit.example", buildNumber: "219", status: "ok", ours: true },
-    ]);
-    answerQuery(api.toolkitHealth.activity, ACTIVITY);
-    actionOf(api.toolkitHealth.read).mockResolvedValue({
-      ok: false,
-      checkedAt: Date.now(),
-      reason: "hosted",
-      detail: "",
-    });
-    renderInApp(<ToolkitView />);
-    expect(await screen.findByText(/This toolkit is ours, run for you/)).toBeInTheDocument();
-    expect(screen.getByText("Cover picture")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "CPU" })).not.toBeInTheDocument();
-  });
-
   test("writes sizes and times the way people say them", () => {
     expect(bytes(512)).toBe("512 B");
     expect(bytes(1.5 * GB)).toBe("1.5 GB");

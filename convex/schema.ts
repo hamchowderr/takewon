@@ -521,8 +521,20 @@ export default defineSchema({
     anthropicKey: v.optional(
       v.object({ cipher: v.string(), hint: v.string(), setBy: v.string(), setAt: v.number() }),
     ),
-    // The team's browser cookies for video sites (videoCookies.ts), sent with each video
-    // brought in from a link, to get past sign-in walls. Kept encrypted; shown by site only.
+    // The team's browser cookies for video sites (Site Sign-Ins, videoCookies.ts), one
+    // entry per site, each kept encrypted and sent only with a download from that site.
+    siteCookies: v.optional(
+      v.array(
+        v.object({
+          site: v.string(),
+          cipher: v.string(),
+          setBy: v.string(),
+          setAt: v.number(),
+        }),
+      ),
+    ),
+    // Before siteCookies: one encrypted file for every site. Split into siteCookies the
+    // next time the team saves or removes cookies; until then still sent for its sites.
     videoCookies: v.optional(
       v.object({
         cipher: v.string(),

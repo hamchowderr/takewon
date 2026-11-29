@@ -70,6 +70,7 @@ import type * as lib_cleanup from "../lib/cleanup.js";
 import type * as lib_clientIp from "../lib/clientIp.js";
 import type * as lib_clientLinks from "../lib/clientLinks.js";
 import type * as lib_clients from "../lib/clients.js";
+import type * as lib_cookiesTxt from "../lib/cookiesTxt.js";
 import type * as lib_creatorRights from "../lib/creatorRights.js";
 import type * as lib_crypto from "../lib/crypto.js";
 import type * as lib_disclosure from "../lib/disclosure.js";
@@ -277,6 +278,7 @@ declare const fullApi: ApiFromModules<{
   "lib/clientIp": typeof lib_clientIp;
   "lib/clientLinks": typeof lib_clientLinks;
   "lib/clients": typeof lib_clients;
+  "lib/cookiesTxt": typeof lib_cookiesTxt;
   "lib/creatorRights": typeof lib_creatorRights;
   "lib/crypto": typeof lib_crypto;
   "lib/disclosure": typeof lib_disclosure;

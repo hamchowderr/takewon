@@ -1,3 +1,5 @@
+import { siteForLink } from "./lib/cookiesTxt";
+import { siteSignIns } from "./videoCookies";
 import { teamFolder } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -270,7 +272,10 @@ export async function onLinkJobFinished(
       .first();
     await ctx.db.patch(found._id, {
       status: "failed",
-      error: failureWords(error ?? "The toolkit gave no file back.", !!settings?.videoCookies),
+      error: failureWords(
+        error ?? "The toolkit gave no file back.",
+        siteSignIns(settings).some((one) => one.site === siteForLink(found.url)),
+      ),
       ...(found.forLook === "waiting" ? { forLook: "failed" as const } : {}),
     });
     if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);

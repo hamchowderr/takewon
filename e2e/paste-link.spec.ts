@@ -65,7 +65,23 @@ test("a pasted link comes into the Library, and cookies get past a sign-in", asy
   const signIns = page.getByRole("dialog", { name: "Site Sign-Ins" });
   await signIns.getByLabel("cookies.txt", { exact: true }).fill(COOKIES);
   await signIns.getByRole("button", { name: "Save cookies" }).click();
-  await expect(signIns.getByText("For youtube.com")).toBeVisible();
+  const sites = signIns.getByRole("list", { name: "Sites with cookies" });
+  await expect(sites.getByText("youtube.com")).toBeVisible();
+  // A second site is added beside the first, not in its place; a bad paste is caught first.
+  const box = signIns.getByLabel("cookies.txt", { exact: true });
+  await box.fill("SID=abc; HSID=def");
+  await expect(signIns.getByText(/That is a header string/)).toBeVisible();
+  await expect(signIns.getByRole("button", { name: "Save cookies" })).toBeDisabled();
+  await box.fill(".vimeo.com  TRUE  /  TRUE  0  vuid  xyz");
+  await expect(signIns.getByText("Ready to save for vimeo.com.")).toBeVisible();
+  await signIns.getByRole("button", { name: "Save cookies" }).click();
+  await expect(sites.getByText("vimeo.com")).toBeVisible();
+  await expect(sites.getByText("youtube.com")).toBeVisible();
+  // SHOTS=dir saves a screenshot of both sites kept.
+  if (process.env.SHOTS) {
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${process.env.SHOTS}/10 Site Sign-Ins With Two Sites.png` });
+  }
   await page.keyboard.press("Escape");
   await expect(signIns).toBeHidden();
 

@@ -116,18 +116,19 @@ describe("a toolkit run for the team", () => {
     expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(true);
   });
 
-  test("a team on the toolkit the operator runs sees the page, but not the server's load", async () => {
+  test("a team on the toolkit the operator runs sees the page and the server's load", async () => {
     const { team, maya } = await setUp();
     // The same address, written another way.
     process.env.HOSTED_TOOLKIT_URL = "HTTPS://Toolkit.example/";
     expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(true);
-    const fetch = vi.fn();
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify({ code: 200, response: REPORT }), { status: 200 }),
+    );
     expect(await maya.as.action(api.toolkitHealth.read, { organizationId: team })).toMatchObject({
-      ok: false,
-      reason: "hosted",
+      ok: true,
+      health: { buildNumber: "220" },
     });
-    expect(fetch).not.toHaveBeenCalled();
   });
 
   test("on the hosted edition every team sees it too", async () => {
