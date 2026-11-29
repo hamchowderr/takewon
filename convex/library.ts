@@ -11,6 +11,7 @@ import {
   withinLength,
   wordsFromSegments,
 } from "@takewon/automation-core";
+import { thumbnailOfLabel } from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { siteForLink } from "./lib/cookiesTxt";
@@ -68,6 +69,8 @@ function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
 }
 
+const THUMBNAIL_STEP = "image-thumbnail";
+
 type Summary = {
   _id: Id<"libraryItems">;
   _creationTime: number;
@@ -81,6 +84,8 @@ type Summary = {
   automationName: string | null;
   // The platform a clip was made for, such as "TikTok".
   platform: string | null;
+  // For a thumbnail: the platform it is sized for and which version it is.
+  thumbnail: { platform: string; version: number } | null;
   parent: { _id: Id<"libraryItems">; shortId: string; title: string } | null;
   client: { _id: Id<"clients">; name: string } | null;
   made: number;
@@ -150,6 +155,7 @@ function summaryOf(
     duration: item.details?.duration ?? null,
     automationName: item.automationName ?? null,
     platform: item.platform ?? null,
+    thumbnail: item.thumbnail ?? null,
     parent: parent ? { _id: parent._id, shortId: parent.shortId, title: parent.title } : null,
     client: client ? { _id: client._id, name: client.name } : null,
     made: made.get(item._id) ?? 0,
@@ -701,6 +707,7 @@ async function addRunFiles(
     .take(200);
   const names = outputNamesOf(run, steps);
   const platforms = outputPlatformsOf(run, steps);
+  const thumbnails = thumbnailsOf(run, steps);
   const parentId = await startingItemOf(ctx, run);
   const parent = parentId ? await ctx.db.get(parentId) : null;
   // A file the run handed straight back (an approval of the upload) is not a new file.
@@ -721,11 +728,36 @@ async function addRunFiles(
       runId: run._id,
       automationName: run.automationName,
       ...(platforms[link] ? { platform: platforms[link] } : {}),
+      ...(thumbnails.has(link) ? { thumbnail: thumbnails.get(link) } : {}),
       ...(parentId ? { parentId } : {}),
       ...(clientId ? { clientId } : {}),
       createdBy: null,
     });
   }
+}
+
+/**
+ * The thumbnails among a run's files, by link: the platform each is sized for and its
+ * version, read from the codes the Make Thumbnails step gave its files.
+ */
+export function thumbnailsOf(
+  run: { nodes: unknown[] },
+  steps: { nodeId: string; labels?: { url: string; label: string }[] }[],
+): Map<string, { platform: string; version: number }> {
+  const thumbnailNodes = new Set(
+    (run.nodes as { id: string; stepId?: string }[])
+      .filter((node) => node.stepId === THUMBNAIL_STEP)
+      .map((node) => node.id),
+  );
+  const found = new Map<string, { platform: string; version: number }>();
+  for (const step of steps) {
+    if (!thumbnailNodes.has(step.nodeId)) continue;
+    for (const { url, label } of step.labels ?? []) {
+      const thumbnail = thumbnailOfLabel(label);
+      if (thumbnail && !found.has(url)) found.set(url, thumbnail);
+    }
+  }
+  return found;
 }
 
 async function itemAtKey(ctx: QueryCtx, organizationId: string, key: string) {

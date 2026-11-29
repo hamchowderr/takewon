@@ -44,6 +44,7 @@ import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
 import { FileRuns } from "./file-runs";
+import { Thumbnails } from "./thumbnails";
 import { SubtitleText, TranscriptDownload } from "./transcript-files";
 import { LanguagePicker, ORIGINAL, TranslatedWords } from "./translations";
 import { UploadStoryboard } from "@/components/storyboard/storyboard-view";
@@ -57,7 +58,7 @@ import { StoredElsewhere } from "./stored-elsewhere";
 import { TranscriptWait } from "./transcript-wait";
 import { transcriptState, WorkRow, type Work } from "./work-status";
 
-type Tab = "words" | "storyboard" | "made" | "details";
+type Tab = "words" | "storyboard" | "thumbnails" | "made" | "details";
 
 /** Wraps each place the search words appear in a highlight. */
 function marked(text: string, words: string[]): ReactNode {
@@ -383,6 +384,10 @@ export function LibraryItemView({
   const captionsFor = item.captionsFor;
   const hasWords = speaks || captions;
   const hasStoryboard = item.source === "upload" && speaks && !captions;
+  // Thumbnails have their own tab, a row per version; everything else made from it is
+  // under Made from this.
+  const thumbnails = item.children.filter((child) => child.thumbnail);
+  const made = item.children.filter((child) => !child.thumbnail);
   const wordsReady = item.searchable === "ready" && pieces.length > 0;
   // Details come first: what the file is, then its words and what was made from it.
   // Opened from a search (at a moment, or for words) it goes straight to the words.
@@ -566,10 +571,11 @@ export function LibraryItemView({
                 <TabsTrigger value="words">{captions ? "Captions" : "Transcript"}</TabsTrigger>
               )}
               {hasStoryboard && <TabsTrigger value="storyboard">Storyboard</TabsTrigger>}
-              {item.children.length > 0 && (
+              {thumbnails.length > 0 && <TabsTrigger value="thumbnails">Thumbnails</TabsTrigger>}
+              {made.length > 0 && (
                 <TabsTrigger value="made">
                   Made from this
-                  <span className="text-muted-foreground tabular-nums">{item.children.length}</span>
+                  <span className="text-muted-foreground tabular-nums">{made.length}</span>
                 </TabsTrigger>
               )}
             </TabsList>
@@ -750,11 +756,17 @@ export function LibraryItemView({
                 </TabsContent>
               )}
 
-              {item.children.length > 0 && (
+              {thumbnails.length > 0 && (
+                <TabsContent value="thumbnails">
+                  <Thumbnails files={thumbnails} links={childLinks} />
+                </TabsContent>
+              )}
+
+              {made.length > 0 && (
                 <TabsContent value="made">
                   <section aria-label="Made from this">
                     <ul className="grid grid-cols-2 gap-x-3 gap-y-4">
-                      {item.children.map((child) => (
+                      {made.map((child) => (
                         <li key={child._id} className="flex min-w-0 flex-col gap-2">
                           <Link
                             href={`/library/${child._id}`}

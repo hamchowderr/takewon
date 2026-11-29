@@ -813,6 +813,18 @@ const FOLLOW_ONS: Starter[] = [
     ],
     edges: chain("frames_1", "title_1"),
   },
+  {
+    id: "branded-thumbnails-after",
+    category: "after",
+    name: "Branded Thumbnails For Finished Videos",
+    description:
+      "Starts when a finished video is made. You get three YouTube thumbnails from its best frames, with the person cut out, the video's name in your brand font and colour, and your logo, to pick one from.",
+    group: "workflow",
+    trigger: after(),
+    follows: ["talking-head-broll", "clip-with-end-card"],
+    nodes: [step("thumbnails_1", "image-thumbnail", 0)],
+    edges: [],
+  },
 ];
 
 const IMAGE_FIRST = new Set(["image_url", "background_url"]);
