@@ -55,13 +55,13 @@ describe("Get Help", () => {
     renderInApp(<HelpView />);
 
     expect(screen.getByRole("link", { name: "support@example.test" })).toBeTruthy();
-    // Came from Runs, so it starts on Automations and runs.
+    // Came from Runs, so it starts on Automations And Runs.
     expect(
-      screen.getByRole("radio", { name: /Automations and runs/ }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: /Automations And Runs/ }).getAttribute("aria-checked"),
     ).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: /Uploads and files/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Uploads And Files/ }));
     expect(
-      screen.getByRole("radio", { name: /Uploads and files/ }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: /Uploads And Files/ }).getAttribute("aria-checked"),
     ).toBe("true");
 
     const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
@@ -98,11 +98,11 @@ describe("Get Help", () => {
     const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     // Arrow keys move through the choices, like any radio group.
-    const first = screen.getByRole("radio", { name: /Automations and runs/ });
+    const first = screen.getByRole("radio", { name: /Automations And Runs/ });
     expect(first.tabIndex).toBe(0);
     fireEvent.keyDown(first, { key: "ArrowDown" });
     expect(
-      screen.getByRole("radio", { name: /Clips, captions and edits/ }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: /Clips, Captions And Edits/ }).getAttribute("aria-checked"),
     ).toBe("true");
     expect(send.disabled).toBe(false);
   });
@@ -133,7 +133,7 @@ describe("Get Help", () => {
 
     expect(screen.getByText("New answer")).toBeTruthy();
     expect(screen.getByText("Solved")).toBeTruthy();
-    expect(screen.getAllByText("Clips, captions and edits").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Clips, Captions And Edits").length).toBeGreaterThan(0);
     expect(screen.getByText("Fixed now.")).toBeTruthy();
     expect(markRead).toHaveBeenCalledWith({ ticketId: "t1" });
     expect(screen.getByText("Opened by the assistant in chat")).toBeTruthy();
@@ -178,7 +178,7 @@ describe("Get Help", () => {
     expect(screen.getByRole("form", { name: "Report a problem" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Report a problem" })).toBeTruthy();
     expect(
-      screen.getByRole("radio", { name: /Automations and runs/ }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: /Automations And Runs/ }).getAttribute("aria-checked"),
     ).toBe("true");
     expect(screen.getByText(/steps of\s+your latest failed run/)).toBeTruthy();
   });

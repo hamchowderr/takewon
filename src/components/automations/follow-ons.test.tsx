@@ -17,7 +17,7 @@ describe("what runs after an automation", () => {
     renderInApp(
       <FollowOnsPanel
         automationId={CLIPS}
-        automationName="Clips for social"
+        automationName="Clips For Social"
         followOns={{
           following: [
             {
@@ -51,7 +51,7 @@ describe("what runs after an automation", () => {
     renderInApp(
       <FollowOnsPanel
         automationId={CLIPS}
-        automationName="Clips for social"
+        automationName="Clips For Social"
         followOns={{ following: [], suggestions: ["brand-every-clip"] }}
       />,
     );
@@ -61,7 +61,7 @@ describe("what runs after an automation", () => {
       starterId: "brand-every-clip",
     });
     expect(toastSuccess).toHaveBeenCalledWith(
-      "Brand Every Clip is built and on. It starts by itself each time Clips for social finishes.",
+      "Brand Every Clip is built and on. It starts by itself each time Clips For Social finishes.",
     );
     expect(pushed).toHaveBeenCalledWith("/automations/auto_brand", expect.anything());
   });
@@ -75,7 +75,7 @@ describe("what runs after an automation", () => {
     renderInApp(
       <FollowOnsPanel
         automationId={CLIPS}
-        automationName="Clips for social"
+        automationName="Clips For Social"
         followOns={{ following: [], suggestions: ["brand-every-clip"] }}
       />,
     );
@@ -119,8 +119,8 @@ describe("the ready-made list", () => {
     expect(screen.getByText("Backup When Following The Speaker Fails")).toBeInTheDocument();
     expect(screen.getByText("Caption The Cleaned-Up Recording")).toBeInTheDocument();
     expect(screen.getByText("Runs after Clean Up Pauses And Retakes")).toBeInTheDocument();
-    expect(screen.getByText("Runs if Vertical that follows the speaker fails")).toBeInTheDocument();
-    expect(screen.getByText("Runs after Lyric video with highlighted words")).toBeInTheDocument();
+    expect(screen.getByText("Runs if Vertical That Follows The Speaker fails")).toBeInTheDocument();
+    expect(screen.getByText("Runs after Lyric Video With Highlighted Words")).toBeInTheDocument();
   });
 });
 

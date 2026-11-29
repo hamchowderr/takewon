@@ -117,7 +117,7 @@ describe("the Automations page", () => {
       "folder=shorts",
     );
     expect(screen.getByRole("navigation", { name: "Folder" })).toHaveTextContent("Shorts");
-    expect(screen.getByRole("link", { name: /All automations/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /All Automations/ })).toHaveAttribute(
       "href",
       "/automations",
     );

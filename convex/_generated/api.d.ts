@@ -182,6 +182,7 @@ import type * as sharedPresence from "../sharedPresence.js";
 import type * as sharedReview from "../sharedReview.js";
 import type * as slack from "../slack.js";
 import type * as slackReview from "../slackReview.js";
+import type * as starterNames from "../starterNames.js";
 import type * as storage from "../storage.js";
 import type * as storyboardMatch from "../storyboardMatch.js";
 import type * as storyboardVideos from "../storyboardVideos.js";
@@ -389,6 +390,7 @@ declare const fullApi: ApiFromModules<{
   sharedReview: typeof sharedReview;
   slack: typeof slack;
   slackReview: typeof slackReview;
+  starterNames: typeof starterNames;
   storage: typeof storage;
   storyboardMatch: typeof storyboardMatch;
   storyboardVideos: typeof storyboardVideos;

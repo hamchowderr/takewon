@@ -260,7 +260,7 @@ export function AutomationsView() {
             className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
-            All automations
+            All Automations
           </Link>
           <span aria-hidden="true" className="text-muted-foreground">
             /
@@ -527,6 +527,7 @@ function AutomationRow({
           </span>
           <FlowStrip
             size="sm"
+            oneRow
             maxColumns={5}
             trigger={automation.trigger}
             nodes={automation.nodes as AutomationNode[]}

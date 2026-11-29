@@ -124,7 +124,7 @@ export function HelpView() {
             aria-label="Your questions"
             className={cn("grid content-start gap-6", showingDetail && "max-lg:hidden")}
           >
-            <ul className="grid gap-1">
+            <ul className="grid gap-2">
               {requests.map((request) => (
                 <RequestRow
                   key={request.id}
@@ -221,8 +221,8 @@ function RequestRow({
         aria-current={active ? "true" : undefined}
         data-request={request.unread ? "new" : "seen"}
         className={cn(
-          "focus-visible:ring-ring/50 grid w-full gap-0.5 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-3",
-          active ? "row-selected" : "hover:bg-muted/60",
+          "focus-visible:ring-ring/50 grid w-full gap-0.5 rounded-xl px-4 py-3 text-left outline-none transition-colors focus-visible:ring-3",
+          active ? "row-selected" : "bg-surface hover:bg-muted",
         )}
       >
         <span className="flex items-baseline justify-between gap-3">

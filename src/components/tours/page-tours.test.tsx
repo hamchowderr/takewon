@@ -16,7 +16,22 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTour } from "@/components/ui/tour";
 import { answerQuery, mutationOf, toastSuccess } from "@/test/convex";
 
-import { PageTourButton, StartPageTour } from "./page-tour";
+import { useState } from "react";
+
+import { WatchHowButton } from "@/components/app-shell/watch-how";
+
+import { PageTourSlot, StartPageTour, type TourId } from "./page-tour";
+
+/** The bar along the top, as the app's shell has it: the page offers its tour there. */
+function WithTopBar({ children }: { children: React.ReactNode }) {
+  const [tourId, setTourId] = useState<TourId | null>(null);
+  return (
+    <PageTourSlot value={setTourId}>
+      <WatchHowButton pathname="/no-video-here" tourId={tourId} open={false} onToggle={() => {}} />
+      {children}
+    </PageTourSlot>
+  );
+}
 
 const PAGE_TOURS = [
   CALENDAR_TOUR,
@@ -40,13 +55,14 @@ function renderPage({ ready = true } = {}) {
       <SidebarProvider>
         <DashboardTour>
           <StartDashboard />
-          <StartPageTour tourId="project" ready={ready} />
-          <PageTourButton tourId="project" />
-          {PROJECT_TOUR.steps.map((step) => (
-            <div key={step.id} data-tour-step-id={step.id}>
-              {step.id}
-            </div>
-          ))}
+          <WithTopBar>
+            <StartPageTour tourId="project" ready={ready} />
+            {PROJECT_TOUR.steps.map((step) => (
+              <div key={step.id} data-tour-step-id={step.id}>
+                {step.id}
+              </div>
+            ))}
+          </WithTopBar>
         </DashboardTour>
       </SidebarProvider>
     </TooltipProvider>,
@@ -154,12 +170,12 @@ describe("a page's tour", () => {
     expect(card()).toBeNull();
   });
 
-  test("does not start again once had, and Take the Tour starts it when asked", async () => {
+  test("does not start again once had, and Take The Tour in the top bar starts it when asked", async () => {
     answerQuery(api.tours.ended, true);
     renderPage();
     await act(async () => {});
     expect(card()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Take the Tour" }));
+    fireEvent.click(screen.getByRole("button", { name: "Take The Tour" }));
     expect(card()).toHaveTextContent(PROJECT_TOUR.steps[0]!.title as string);
   });
 

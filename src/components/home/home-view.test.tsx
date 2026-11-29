@@ -147,7 +147,7 @@ describe("the home page", () => {
     );
     expect(screen.queryByRole("region", { name: /Ready-made/ })).toBeNull();
     expect(screen.queryByRole("region", { name: /Goes well/ })).toBeNull();
-    expect(screen.queryByText("Podcast master and transcript")).toBeNull();
+    expect(screen.queryByText("Podcast Master And Transcript")).toBeNull();
     // Getting started still says where to find one.
     const setup = screen.getByRole("region", { name: /Getting started/ });
     expect(

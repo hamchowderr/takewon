@@ -373,7 +373,7 @@ describe("follow-ons for automations built from scratch, and on Home", () => {
     ]);
     await t.run((ctx) => ctx.db.patch(clips, { enabled: true, updatedAt: Date.now() + 1000 }));
     expect(await owner.as.query(api.automations.teamFollowOns, { organizationId: team })).toEqual([
-      { automationId: clips, automationName: "Clips for social", starterId: "brand-every-clip" },
+      { automationId: clips, automationName: "Clips For Social", starterId: "brand-every-clip" },
       { automationId: own, automationName: "My trims", starterId: "ready-to-post" },
     ]);
   });

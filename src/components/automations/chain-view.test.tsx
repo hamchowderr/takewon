@@ -87,8 +87,8 @@ function Suggestion({ after, starterId }: { after: Member; starterId: string }) 
 describe("the chain view", () => {
   test("shows each automation with how it starts, its last run and a way to open it", () => {
     showAutomation(VIEW.automations[0]);
-    const clips = screen.getByRole("article", { name: "Clips for social" });
-    expect(within(clips).getByRole("link", { name: "Clips for social" })).toHaveAttribute(
+    const clips = screen.getByRole("article", { name: "Clips For Social" });
+    expect(within(clips).getByRole("link", { name: "Clips For Social" })).toHaveAttribute(
       "href",
       `/automations/${CLIPS}`,
     );
@@ -168,7 +168,7 @@ describe("the chain view", () => {
     renderInApp(
       <FollowOnsPanel
         automationId={CLIPS}
-        automationName="Clips for social"
+        automationName="Clips For Social"
         followOns={{ following: [], suggestions: [] }}
         onShowChain={() => {
           shown = true;

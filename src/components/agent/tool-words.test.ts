@@ -163,11 +163,11 @@ describe("what came back", () => {
     expect(
       resultWords("dash_overview", {
         automations: [
-          { name: "Clips for social", on: true, steps: 2 },
+          { name: "Clips For Social", on: true, steps: 2 },
           { name: "Drafts", on: false, steps: 1 },
         ],
       }),
-    ).toEqual(["Clips for social: on, 2 steps", "Drafts: off, 1 step"]);
+    ).toEqual(["Clips For Social: on, 2 steps", "Drafts: off, 1 step"]);
     expect(resultWords("dash_overview", { automations: [] })).toEqual(["No automations yet."]);
   });
 
@@ -355,7 +355,7 @@ describe("files and folders", () => {
     ).toEqual({
       title: "Asking support",
       question: "Send this to support?",
-      lines: ["Slack stopped", "About: Connected apps"],
+      lines: ["Slack stopped", "About: Connected Apps"],
     });
     expect(resultWords("make_folder", { made: ["Podcasts/", "Podcasts/Raw/"] })).toEqual([
       "Made Podcasts, Podcasts/Raw",

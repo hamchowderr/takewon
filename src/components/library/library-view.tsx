@@ -21,7 +21,7 @@ import {
   useUploader,
 } from "@/components/uploads/uploader";
 import { Button } from "@/components/ui/button";
-import { PageTourButton, StartPageTour } from "@/components/tours/page-tour";
+import { StartPageTour } from "@/components/tours/page-tour";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -578,7 +578,6 @@ export function LibraryView() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <PageTourButton tourId="library" />
           <UploadButtons uploader={uploader} />
         </div>
       </div>

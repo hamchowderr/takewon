@@ -16,7 +16,7 @@ import { type CSSProperties, type DragEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { PageTourButton, StartPageTour } from "@/components/tours/page-tour";
+import { StartPageTour } from "@/components/tours/page-tour";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
@@ -97,7 +97,7 @@ function SlotList({
               {label}
               <span className="text-muted-foreground font-normal tabular-nums">{here.length}</span>
             </h2>
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-2">
               {here.map((slot) => (
                 <li key={slot._id}>
                   <button
@@ -327,7 +327,6 @@ function Header({ project }: { project: Loaded }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <PageTourButton tourId="project" />
         {project.review && (
           <Button asChild size="sm" variant="outline" data-tour-step-id="tour-project-review">
             <Link href={`/review/${project.review._id}`}>

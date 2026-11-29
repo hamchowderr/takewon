@@ -77,7 +77,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { PageTourButton, StartPageTour } from "@/components/tours/page-tour";
+import { StartPageTour } from "@/components/tours/page-tour";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { nodeTitle, type Trigger, TRIGGER_LABELS } from "@/lib/automations";
 import { errorMessage } from "@/lib/catalog";
@@ -786,103 +786,76 @@ function Editor({ automation }: { automation: Loaded }) {
 
   return (
     <>
-      <div className="reveal flex flex-wrap items-center gap-3">
-        <Button asChild variant="ghost" size="icon" className="-ml-2">
-          <Link href="/automations" transitionTypes={["nav-back"]}>
-            <ArrowLeft />
-            <span className="sr-only">Back to automations</span>
-          </Link>
-        </Button>
-        <Input
-          aria-label="Automation name"
-          value={name}
-          maxLength={80}
-          onChange={(event) => setName(event.target.value)}
-          className="h-9 max-w-xs text-base font-semibold"
-        />
-        <ClientPicker automationId={automation._id} clientId={automation.clientId ?? null} />
-        <DropboxSend automationId={automation._id} />
-        <StartPageTour tourId="automation-editor" />
-        <div className="ml-auto flex items-center gap-3">
-          <PageTourButton tourId="automation-editor" />
-          <div className="flex items-center">
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={!canUndo(history)}
-              title="Undo (Ctrl+Z)"
-              onClick={onUndo}
-            >
-              <Undo2 />
-              <span className="sr-only">Undo</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={!canRedo(history)}
-              title="Redo (Ctrl+Shift+Z)"
-              onClick={onRedo}
-            >
-              <Redo2 />
-              <span className="sr-only">Redo</span>
-            </Button>
-          </div>
-          <div className="flex items-center gap-2" data-tour-step-id="tour-editor-switch">
-            <Switch
-              id="automation-on"
-              checked={automation.enabled}
-              disabled={busy}
-              onCheckedChange={onToggle}
-            />
-            <Label htmlFor="automation-on">{automation.enabled ? "On" : "Off"}</Label>
-          </div>
-          <Button variant="ghost" size="sm" onClick={onExport}>
-            <Download />
-            Export
-          </Button>
-          <Button variant="outline" size="sm" disabled={busy || !dirty} onClick={onSave}>
-            <Save />
-            {dirty ? (drafting ? "Save draft" : "Save") : hasDraft ? "Draft saved" : "Saved"}
-          </Button>
-          <Button
-            size="sm"
-            disabled={busy}
-            data-tour-step-id="tour-editor-run"
-            onClick={() => setRunOpen(true)}
-          >
-            <Play />
-            Run now
-          </Button>
-        </div>
-      </div>
-
-      {draftShown && (
-        <DraftBar
-          enabled={automation.enabled}
-          live={live ?? (JSON.parse(savedJson) as AutomationDraft)}
-          draft={draft}
-          busy={busy}
-          restoredFrom={automation.restoredFrom}
-          onPublish={onPublish}
-          onDiscard={onDiscard}
-        />
-      )}
-
+      {/* One slim row: back, the name, the views, and what applies to the whole
+        automation. Editing tools (adding steps, undo, export, zoom) sit on the canvas's own
+        bar, the way n8n and Figma keep them with the thing they change. */}
       <Tabs value={tab} onValueChange={setTab} className="reveal min-h-0 flex-1">
-        <TabsList data-tour-step-id="tour-editor-tabs">
-          <TabsTrigger value="editor">Editor</TabsTrigger>
-          <TabsTrigger value="runs">Runs</TabsTrigger>
-          <TabsTrigger value="versions">Versions</TabsTrigger>
-          <TabsTrigger value="chain">
-            Chain
-            {chainSize > 1 && (
-              <span className="text-muted-foreground font-normal">
-                <span className="sr-only">, </span>
-                {chainSize}
-              </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button asChild variant="ghost" size="icon" className="-ml-2">
+            <Link href="/automations" transitionTypes={["nav-back"]}>
+              <ArrowLeft />
+              <span className="sr-only">Back to automations</span>
+            </Link>
+          </Button>
+          <Input
+            aria-label="Automation name"
+            value={name}
+            maxLength={80}
+            onChange={(event) => setName(event.target.value)}
+            className="h-9 max-w-xs text-base font-semibold"
+          />
+          <StartPageTour tourId="automation-editor" />
+          <TabsList data-tour-step-id="tour-editor-tabs">
+            <TabsTrigger value="editor">Editor</TabsTrigger>
+            <TabsTrigger value="runs">Runs</TabsTrigger>
+            <TabsTrigger value="versions">Versions</TabsTrigger>
+            <TabsTrigger value="chain">
+              Chain
+              {chainSize > 1 && (
+                <span className="text-muted-foreground font-normal">
+                  <span className="sr-only">, </span>
+                  {chainSize}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+          <div className="ml-auto flex items-center gap-3">
+            <div className="flex items-center gap-2" data-tour-step-id="tour-editor-switch">
+              <Switch
+                id="automation-on"
+                checked={automation.enabled}
+                disabled={busy}
+                onCheckedChange={onToggle}
+              />
+              <Label htmlFor="automation-on">{automation.enabled ? "On" : "Off"}</Label>
+            </div>
+            <Button variant="outline" size="sm" disabled={busy || !dirty} onClick={onSave}>
+              <Save />
+              {dirty ? (drafting ? "Save draft" : "Save") : hasDraft ? "Draft saved" : "Saved"}
+            </Button>
+            <Button
+              size="sm"
+              disabled={busy}
+              data-tour-step-id="tour-editor-run"
+              onClick={() => setRunOpen(true)}
+            >
+              <Play />
+              Run now
+            </Button>
+          </div>
+        </div>
+
+        {draftShown && (
+          <DraftBar
+            enabled={automation.enabled}
+            live={live ?? (JSON.parse(savedJson) as AutomationDraft)}
+            draft={draft}
+            busy={busy}
+            restoredFrom={automation.restoredFrom}
+            onPublish={onPublish}
+            onDiscard={onDiscard}
+          />
+        )}
 
         <TabsContent value="editor" className="flex min-h-0 flex-col">
           <div
@@ -1041,6 +1014,42 @@ function Editor({ automation }: { automation: Loaded }) {
                     latest={running.latest}
                     active={running.active}
                   />
+                </div>
+                <ClientPicker
+                  automationId={automation._id}
+                  clientId={automation.clientId ?? null}
+                />
+                <DropboxSend automationId={automation._id} />
+                <div role="group" aria-label="History" className="flex items-center">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={!canUndo(history)}
+                    title="Undo (Ctrl+Z)"
+                    onClick={onUndo}
+                  >
+                    <Undo2 />
+                    <span className="sr-only">Undo</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={!canRedo(history)}
+                    title="Redo (Ctrl+Shift+Z)"
+                    onClick={onRedo}
+                  >
+                    <Redo2 />
+                    <span className="sr-only">Redo</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Export as a file"
+                    onClick={onExport}
+                  >
+                    <Download />
+                    <span className="sr-only">Export</span>
+                  </Button>
                 </div>
                 <CanvasZoom fitViewOptions={FIT_VIEW}>
                   <Button variant="ghost" size="icon-sm" title="Tidy up" onClick={tidy}>

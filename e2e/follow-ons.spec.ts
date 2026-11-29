@@ -26,10 +26,10 @@ test("suggests what goes after an automation and builds it in one click", async 
   // The list has them in their own category, each saying what it runs after.
   await page.goto("/automations/new");
   await page.getByRole("button", { name: /^After another automation 10$/ }).click();
-  await expect(page.getByText("Runs after Lyric video with highlighted words")).toBeVisible();
+  await expect(page.getByText("Runs after Lyric Video With Highlighted Words")).toBeVisible();
   await page.getByRole("button", { name: /^All 90$/ }).click();
 
-  await page.getByRole("button", { name: /Approval Lyric video with highlighted words/ }).click();
+  await page.getByRole("button", { name: /Approval Lyric Video With Highlighted Words/ }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const lyricUrl = page.url();
 
@@ -49,7 +49,7 @@ test("suggests what goes after an automation and builds it in one click", async 
   await expect(page.getByText("On", { exact: true })).toBeVisible();
   await page.locator(".react-flow__node-trigger").click();
   await expect(page.getByRole("combobox", { name: "Which automation" })).toContainText(
-    "Lyric video with highlighted words",
+    "Lyric Video With Highlighted Words",
   );
   await page.waitForTimeout(1000);
 

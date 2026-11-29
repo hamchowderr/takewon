@@ -75,7 +75,7 @@ test("automations, runs and jobs are rows, and New folder groups automations", a
     page.getByRole("list", { name: "Automations for Shorts" }).locator("[data-automation]"),
   ).toHaveCount(1);
   await pause(2000);
-  await page.getByRole("link", { name: /All automations/ }).click();
+  await page.getByRole("link", { name: /All Automations/ }).click();
   await expect(page).toHaveURL(/\/automations$/);
   await pause(1000);
 

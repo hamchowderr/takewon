@@ -182,7 +182,7 @@ export function InboxView() {
           {groups.map((group) => (
             <section key={group.label} aria-label={group.label} className="grid gap-1">
               <h2 className="text-muted-foreground px-3 pb-1 text-xs font-medium">{group.label}</h2>
-              <ul className="grid gap-1">
+              <ul className="grid gap-2">
                 {group.alerts.map((alert) => (
                   <InboxRow
                     key={alert._id}
@@ -204,8 +204,8 @@ function InboxRow({ alert, now, onSeen }: { alert: Alert; now: number; onSeen: (
   return (
     <li
       className={cn(
-        "group hover:bg-muted/60 focus-within:bg-muted/60 relative flex items-center gap-2 rounded-xl pr-2 transition-colors",
-        !alert.seen && LOOK[alert.kind].wash,
+        "group hover:bg-muted focus-within:bg-muted relative flex items-center gap-2 rounded-xl pr-2 transition-colors",
+        alert.seen ? "bg-surface" : LOOK[alert.kind].wash,
       )}
     >
       <Link

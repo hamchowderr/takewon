@@ -88,12 +88,12 @@ test("a customer asks from Get Help, which keeps the page they came from", async
   await expect(ana).toHaveURL(/\/help\?from=%2Fruns/);
   await expect(ana.getByRole("heading", { name: "Get Help" })).toBeVisible();
   // They came from Runs, so the form starts on that category; they pick a closer one.
-  await expect(ana.getByRole("radio", { name: /Automations and runs/ })).toHaveAttribute(
+  await expect(ana.getByRole("radio", { name: /Automations And Runs/ })).toHaveAttribute(
     "aria-checked",
     "true",
   );
   await pause(ana);
-  await ana.getByRole("radio", { name: /Clips, captions and edits/ }).click();
+  await ana.getByRole("radio", { name: /Clips, Captions And Edits/ }).click();
   await ana.getByLabel("Subject").fill("Captions are a second late");
   await ana
     .getByLabel("Details")
@@ -104,7 +104,7 @@ test("a customer asks from Get Help, which keeps the page they came from", async
   await ana.getByRole("button", { name: "Send" }).click();
   await expect(ana).toHaveURL(/ticket=/);
   await expect(ana.getByText("Waiting for an answer")).toBeVisible();
-  await expect(ana.getByText("Clips, captions and edits").first()).toBeVisible();
+  await expect(ana.getByText("Clips, Captions And Edits").first()).toBeVisible();
   await expect(thread(ana).getByText("It started today.", { exact: false })).toBeVisible();
   await pause(ana);
   // Away from the question: had it stayed open, the answer would count as read at once.
@@ -121,7 +121,7 @@ test("the operator sees it under Admin with who asked and from where, and answer
   await expect(operator.getByRole("heading", { name: "Support", exact: true })).toBeVisible();
   // Only that category's questions.
   await operator.getByRole("combobox", { name: "Category" }).click();
-  await operator.getByRole("option", { name: /Clips, captions and edits/ }).click();
+  await operator.getByRole("option", { name: /Clips, Captions And Edits/ }).click();
   await expect(operator).toHaveURL(/category=results/);
   await expect(operator.getByText("Needs an answer").first()).toBeVisible();
   // The newest is at the top.
@@ -284,7 +284,7 @@ test("the assistant shows a help request in full and sends it only on a yes", as
   await expect(agent.getByText("Send this to support?")).toBeVisible({ timeout: 15_000 });
   const card = agent.locator("[data-help-request]");
   await expect(card.getByText("The Clips step fails on my podcast")).toBeVisible();
-  await expect(card.getByText("Automations and runs")).toBeVisible();
+  await expect(card.getByText("Automations And Runs")).toBeVisible();
   await expect(card.getByText(/failed the same way/)).toBeVisible();
   await shot(ana, "Assistant Asks Before Sending A Help Request");
   await pause(ana);
@@ -318,7 +318,7 @@ test("an AI app's request reaches the inbox, filed and marked as opened by an AI
     .click();
   await expect(operator.getByText("Opened by an AI app")).toBeVisible();
   await expect(operator.getByRole("combobox", { name: "Category" }).last()).toContainText(
-    "Connected apps",
+    "Connected Apps",
   );
   await shot(operator, "Support Inbox Request From An AI App");
   await pause(operator);

@@ -24,7 +24,7 @@ test("shows linked automations together and grows the chain from there", async (
   await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible();
 
   await page.goto("/automations/new");
-  await page.getByRole("button", { name: /Clips for social/ }).click();
+  await page.getByRole("button", { name: /Clips For Social/ }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const clipsUrl = page.url();
 
@@ -34,11 +34,11 @@ test("shows linked automations together and grows the chain from there", async (
   await expect(
     page.getByText("Nothing starts this automation and nothing starts after it yet."),
   ).toBeVisible();
-  await expect(canvas.getByRole("article", { name: "Clips for social" })).toContainText(
+  await expect(canvas.getByRole("article", { name: "Clips For Social" })).toContainText(
     "This automation",
   );
   const brand = canvas.getByRole("article", { name: "Suggested: Brand Every Clip" });
-  await expect(brand).toContainText("Goes well after Clips for social");
+  await expect(brand).toContainText("Goes well after Clips For Social");
   await page.waitForTimeout(800);
 
   // Building one keeps you here and it joins the chain, after the clips.

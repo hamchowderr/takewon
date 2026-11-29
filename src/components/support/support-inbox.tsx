@@ -121,7 +121,7 @@ function Inbox() {
               value={category ?? ""}
               onChange={(next) => go({ category: next || null, ticket: null })}
               options={[
-                { value: "", label: "Every category" },
+                { value: "", label: "Every Category" },
                 ...SUPPORT_CATEGORIES.map((each) => ({
                   value: each.id,
                   label:
@@ -143,7 +143,7 @@ function Inbox() {
                   : "No closed questions yet."}
             </p>
           ) : (
-            <ul className="grid gap-1">
+            <ul className="grid gap-2">
               {data.tickets.map((row) => (
                 <InboxRow
                   key={row.id}
@@ -179,8 +179,8 @@ function InboxRow({ row, active, onOpen }: { row: Row; active: boolean; onOpen: 
         aria-current={active ? "true" : undefined}
         data-ticket={row.unread ? "new" : "seen"}
         className={cn(
-          "focus-visible:ring-ring/50 grid w-full gap-0.5 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-3",
-          active ? "row-selected" : "hover:bg-muted/60",
+          "focus-visible:ring-ring/50 grid w-full gap-0.5 rounded-xl px-4 py-3 text-left outline-none transition-colors focus-visible:ring-3",
+          active ? "row-selected" : "bg-surface hover:bg-muted",
         )}
       >
         <span className="flex items-baseline justify-between gap-3">
