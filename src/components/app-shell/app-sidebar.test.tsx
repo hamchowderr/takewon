@@ -94,7 +94,7 @@ describe("the Admin pages in the menu", () => {
 
 describe("a page reached from elsewhere", () => {
   test("Style Setup is named in the top bar instead of passing for Home", () => {
-    expect(navItemFor("/style-setup").title).toBe("Style Setup");
+    expect(navItemFor("/brand/style-setup").title).toBe("Style Setup");
     expect(navItemFor("/").title).toBe("Home");
     expect(navItemFor("/steps/video-trim").title).toBe("Steps");
   });

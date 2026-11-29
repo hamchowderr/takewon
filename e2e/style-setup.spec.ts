@@ -25,7 +25,7 @@ test("a website becomes a style board the team saves as its brand", async ({ pag
   // Brand settings points to it.
   await page.goto("/settings/brand");
   await page.getByRole("link", { name: "Set up my style" }).click();
-  await expect(page).toHaveURL(/\/style-setup$/);
+  await expect(page).toHaveURL(/\/brand\/style-setup$/);
   await expect(page.getByRole("heading", { level: 1, name: "Style Setup" })).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Style Setup Start.png` });
 
@@ -68,7 +68,7 @@ test("a pasted guide and the four questions reach the same board", async ({ page
     timeout: 30_000,
   });
 
-  await page.goto("/style-setup");
+  await page.goto("/brand/style-setup");
   await page.getByRole("radio", { name: "Brand guide" }).click();
   await page
     .getByRole("textbox", { name: "Your brand guide" })

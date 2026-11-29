@@ -29,7 +29,7 @@ export function BrandCard({
           description="Fill all of this in from your website or brand guide, or by answering four questions, and see it on your own video first."
         >
           <Button asChild variant="secondary">
-            <Link href="/style-setup">Set up my style</Link>
+            <Link href="/brand/style-setup">Set up my style</Link>
           </Button>
         </SettingRow>
       )}

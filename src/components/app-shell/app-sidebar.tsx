@@ -24,7 +24,6 @@ import {
   Inbox,
   Library,
   LifeBuoy,
-  Palette,
   ListChecks,
   MessagesSquare,
   Palette,
@@ -105,7 +104,7 @@ export const navMain: NavItem[] = [...navEveryday, ...navBuilder];
 const HELP: NavItem = { title: "Get Help", url: "/help", icon: LifeBuoy };
 
 /** Pages reached from somewhere else (Style Setup from Brand settings): named, not in the menu. */
-const OFF_MENU: NavItem[] = [{ title: "Style Setup", url: "/style-setup", icon: Palette }];
+const OFF_MENU: NavItem[] = [{ title: "Style Setup", url: "/brand/style-setup", icon: Palette }];
 
 export function navItemFor(pathname: string) {
   if (pathname === HELP.url || pathname.startsWith(`${HELP.url}/`)) return HELP;
