@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import { answerQuery } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
-import { TeamApprovalSettings } from "./approval-panel";
+import { TeamApprovalSettings } from "./approval-panel.paid";
 
 const members = [
   { userId: "olu", name: "Olu Bello", email: "olu@example.test", role: "owner" },

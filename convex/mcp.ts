@@ -34,7 +34,8 @@ import {
   MODERN_VERSIONS,
 } from "./lib/mcpServer";
 import { mcpResource } from "./lib/agentSignIn";
-import { approvalView, membersOf, type TeamMembers } from "./lib/approvals";
+import { approvalView } from "./lib/approvals.paid";
+import { membersOf, type TeamMembers } from "./lib/members";
 import { decideApproval, incomingFiles, startRun } from "./lib/runner";
 import { publishDraft, switchAutomation } from "./automations";
 import { cancelRun } from "./runs";
