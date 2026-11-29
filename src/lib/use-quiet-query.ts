@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueries } from "convex/react";
+import { useQuery_experimental } from "convex/react";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import { useEffect } from "react";
 
@@ -15,10 +15,12 @@ export function useQuietQuery<Query extends FunctionReference<"query">>(
   query: Query,
   args: FunctionArgs<Query> | "skip",
 ): FunctionReturnType<Query> | undefined {
-  const result = useQueries(args === "skip" ? {} : { value: { query, args } }).value;
-  const failed = result instanceof Error ? result : null;
+  // Convex's own object form keeps one subscription across renders and hands a failure
+  // back instead of throwing it.
+  const state = useQuery_experimental({ query, args });
+  const failed = state.status === "error" ? state.error : null;
   useEffect(() => {
     if (failed) console.warn("A side query failed; carrying on without it.", failed);
   }, [failed]);
-  return failed ? undefined : (result as FunctionReturnType<Query> | undefined);
+  return state.status === "success" ? state.data : undefined;
 }
