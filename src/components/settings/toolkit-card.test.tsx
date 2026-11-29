@@ -31,6 +31,7 @@ beforeEach(() => {
   answerQuery(api.toolkitConnections.list, [ours]);
   answerQuery(api.toolkitConnections.offersOurs, true);
   answerQuery(api.teamSettings.get, { brand: null, music: null, canEdit: true });
+  answerQuery(api.operator.me, false);
 });
 
 describe("Settings, Toolkit", () => {
@@ -45,6 +46,29 @@ describe("Settings, Toolkit", () => {
     expect(screen.getByText("Working")).toBeInTheDocument();
     expect(screen.queryByText(/media\.example/)).toBeNull();
     expect(screen.queryByLabelText("Toolkit address")).toBeNull();
+  });
+
+  // The platform owner's team is on the toolkit they lend everyone: they see that
+  // toolkit's details and a way to its load, and no offer to move to another.
+  test("whoever runs this copy sees the toolkit they run, and is not offered another", () => {
+    answerQuery(api.operator.me, true);
+    renderInApp(<ToolkitCard />);
+    expect(screen.getByText("Ours, run for you")).toBeInTheDocument();
+    const run = screen.getByTestId("toolkit-you-run");
+    expect(within(run).getByText("https://media.example")).toBeInTheDocument();
+    expect(within(run).getByText("219")).toBeInTheDocument();
+    expect(within(run).getByText("The takewon bucket")).toBeInTheDocument();
+    expect(within(run).getByRole("link", { name: "See its load and jobs" })).toHaveAttribute(
+      "href",
+      "/toolkit",
+    );
+    expect(screen.queryByRole("button", { name: "Use your own toolkit" })).toBeNull();
+    expect(screen.queryByText(/Your own toolkit/)).toBeNull();
+  });
+
+  test("a customer on ours sees none of that", () => {
+    renderInApp(<ToolkitCard />);
+    expect(screen.queryByTestId("toolkit-you-run")).toBeNull();
   });
 
   test("Use your own toolkit opens the steps, with the fork, then tests and switches", async () => {
