@@ -79,6 +79,10 @@ describe("the card that asks first", () => {
     expect(Object.keys(APPROVAL_VIEWS).sort()).toEqual([
       "ask_for_help",
       "change_automation",
+      "computer_choose_files",
+      "computer_open_saved",
+      "computer_save_for_editor",
+      "computer_watch_folder",
       "create_automation",
       "make_folder",
       "make_storyboard_video",

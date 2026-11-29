@@ -33,6 +33,7 @@ import { adminRouteFor } from "@/components/admin/admin-routes";
 import { AppSidebar, isSettingsPath, navItemFor } from "./app-sidebar";
 
 import { DashboardTour } from "./dashboard-tour";
+import { ComputerLink } from "./computer-link";
 import { LocalFolders } from "./local-folders";
 import { WatchHowButton, WatchHowPanel } from "./watch-how";
 
@@ -100,6 +101,7 @@ function Shell({
         <CloseMenuOnNavigate pathname={pathname} />
         <AlertNotices />
         <LocalFolders />
+        <ComputerLink />
         <AppSidebar teamName={state.team.name} edition={edition} user={state.user} />
         {/* The page scrolls inside its own frame, so the bar along the top always stays put
           and a page can fill exactly the height that is left. */}
