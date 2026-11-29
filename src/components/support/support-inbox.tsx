@@ -121,7 +121,7 @@ function Inbox() {
               value={category ?? ""}
               onChange={(next) => go({ category: next || null, ticket: null })}
               options={[
-                { value: "", label: "Every category" },
+                { value: "", label: "Every Category" },
                 ...SUPPORT_CATEGORIES.map((each) => ({
                   value: each.id,
                   label:
