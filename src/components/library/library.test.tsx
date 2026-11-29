@@ -207,6 +207,22 @@ describe("the Library page", () => {
     expect(tiles()).toHaveLength(4);
   });
 
+  test("names a video from a link by its site, never as a pasted link", () => {
+    const short = item("i5", "V3", "Launch teaser", { from: "link", fromSite: "youtube.com" });
+    const reel = item("i6", "V4", "Studio reel", { from: "link", fromSite: "example.org" });
+    const older = item("i7", "V5", "Old link", { from: "link", fromSite: null });
+    answerQuery(api.library.list, { ...LIBRARY, items: [EPISODE, short, reel, older] });
+    renderInApp(<LibraryView />);
+    fireEvent.click(screen.getByRole("button", { name: "Tiles" }));
+    const tile = (title: string) =>
+      screen.getAllByTestId("library-tile").find((one) => one.textContent?.includes(title))!;
+    expect(tile("Launch teaser").textContent).toContain("From YouTube");
+    expect(tile("Studio reel").textContent).toContain("From example.org");
+    expect(tile("Old link").textContent).toContain("From a link");
+    expect(document.body.textContent).not.toMatch(/Pasted link/i);
+    expect(screen.getByRole("button", { name: "From" })).toBeTruthy();
+  });
+
   test("leaves the From filter out while every upload came from a computer", () => {
     renderInApp(<LibraryView />);
     expect(screen.queryByRole("button", { name: "From" })).toBeNull();

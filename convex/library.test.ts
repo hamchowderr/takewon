@@ -310,6 +310,50 @@ describe("where files came from, and what is in review", () => {
     expect((await itemOf(mine)).importedFrom).toBeUndefined();
   });
 
+  test("names the site a video from a link came from, also for files added before", async () => {
+    const { t, team, maya, items, itemOf } = await studio();
+    const linked = async (fileName: string, sourceUrl: string) =>
+      await t.run(async (ctx) => {
+        const uploadId = await ctx.db.insert("uploads", {
+          organizationId: team,
+          fileName,
+          contentType: "video/mp4",
+          size: 9000,
+          key: `Uploads/Links/${fileName}`,
+          status: "ready",
+          source: "link",
+          sourceUrl,
+          createdBy: maya.id,
+        } as never);
+        const { addUploadToLibrary } = await import("./lib/library");
+        await addUploadToLibrary(ctx, (await ctx.db.get(uploadId))!);
+        return uploadId;
+      });
+    const short = await linked("short.mp4", "https://youtu.be/jNQXAC9IVRw");
+    const old = await linked("old.mp4", "https://www.tiktok.com/@salthouse/video/123");
+    // One added before the library kept the page: only its upload has it.
+    await t.run(async (ctx) => {
+      const item = await ctx.db
+        .query("libraryItems")
+        .withIndex("by_upload", (q) => q.eq("uploadId", old))
+        .first();
+      await ctx.db.patch(item!._id, { sourceUrl: undefined, importedFrom: undefined });
+    });
+    const siteOf = async (title: string) => (await items()).find((one) => one.title === title);
+    expect(await siteOf("short")).toMatchObject({ from: "link", fromSite: "youtube.com" });
+    expect((await siteOf("old"))?.fromSite).toBeNull();
+    // The file's own page finds the site on its upload.
+    const page = await maya.as.query(api.library.get, { itemId: (await itemOf(old))._id });
+    expect(page).toMatchObject({
+      fromSite: "tiktok.com",
+      sourceUrl: "https://www.tiktok.com/@salthouse/video/123",
+    });
+
+    expect(await t.mutation(internal.library.fillLinkSources, {})).toEqual({ filled: 1 });
+    expect(await siteOf("old")).toMatchObject({ from: "link", fromSite: "tiktok.com" });
+    expect(await t.mutation(internal.library.fillLinkSources, {})).toEqual({ filled: 0 });
+  });
+
   test("marks the files of an open review, and not once it is decided", async () => {
     const { team, maya, upload, items, itemOf } = await studio();
     const episode = await upload("episode.mp4");
@@ -702,7 +746,7 @@ describe("searching", () => {
         ],
       },
     ]);
-    // Kept under the file's address too, where Best moments, Chapters and Clean Up Pauses
+    // Kept under the file's address too, where Best Moments, Chapters and Clean Up Pauses
     // And Retakes look before transcribing it again.
     const source = String(job.input.media_url).split("?")[0];
     const kept = await t.run((ctx) =>

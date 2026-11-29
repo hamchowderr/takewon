@@ -51,6 +51,34 @@ export const SEGMENTS = [
   },
 ];
 
+/**
+ * What was said in a file with "talk" in its name: a 40-second talk about pricing, with
+ * stronger and weaker moments, for picking the best of them.
+ */
+const TALK_LINES = [
+  [0, "Welcome back to the station, everyone."],
+  [3, "Today we talk about pricing your edits."],
+  [6.5, "Never quote a price on the first call."],
+  [10, "Ask what the video has to do for them first, then price the result, not the hours."],
+  [17, "Most creators charge far too little for their work."],
+  [21, "I doubled my rate last spring and lost one client out of twelve."],
+  [27, "Anyway, that is about it for the intro."],
+  [31, "So send me your questions and we will get to them next week."],
+];
+export const TALK_SEGMENTS = TALK_LINES.map(([start, text], id) => {
+  const words = text.split(" ").length;
+  const next = TALK_LINES[id + 1]?.[0] ?? start + words * 0.4 + 0.5;
+  const step = Math.min(0.4, (next - start - 0.4) / words);
+  return {
+    id,
+    start,
+    end: start + words * step,
+    text: ` ${text}`,
+    tokens: [id + 1],
+    words: timedWords(text, start, step),
+  };
+});
+
 const clip = fileURLToPath(new URL("./fixtures/clip.webm", import.meta.url));
 // For a screen recording on real footage: STAND_IN_CLIP is served instead of the short
 // clip, and STAND_IN_PLAIN for any name with "plain" in it. Their details and camera cuts
@@ -70,8 +98,26 @@ execFileSync(
   ],
   { stdio: "ignore" },
 );
+// A file with "talk" in its name is 40 seconds long, as long as what TALK_SEGMENTS says.
+const talk = join(mkdtempSync(join(tmpdir(), "takewon-e2e-talk-")), "talk.webm");
+execFileSync(
+  "ffmpeg",
+  [
+    "-y",
+    ...["-f", "lavfi", "-i", "testsrc=size=180x320:rate=15:duration=40"],
+    ...["-f", "lavfi", "-i", "sine=frequency=220:duration=40"],
+    ...["-c:v", "libvpx", "-b:v", "150k", "-c:a", "libopus", "-shortest", talk],
+  ],
+  { stdio: "ignore" },
+);
 const clipFor = (url) =>
-  /voiced/.test(url) ? voiced : plainClip && /plain/.test(url) ? plainClip : (ownClip ?? clip);
+  /talk/.test(url)
+    ? talk
+    : /voiced/.test(url)
+      ? voiced
+      : plainClip && /plain/.test(url)
+        ? plainClip
+        : (ownClip ?? clip);
 const still = fileURLToPath(new URL("./fixtures/still.jpg", import.meta.url));
 // Files the real jobs make, served at /stand-in/made/<name>: inside the bucket, as the
 // toolkit puts them, so they can be kept in Finished/ like any other.
@@ -191,6 +237,11 @@ createServer((request, response) => {
     return;
   }
   // What the stand-in transcribe "heard", in Whisper's shape, as the toolkit uploads it.
+  if (request.url.startsWith("/segments-talk.json")) {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(TALK_SEGMENTS));
+    return;
+  }
   if (request.url.startsWith("/segments.json")) {
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(JSON.stringify(SEGMENTS));
@@ -434,7 +485,12 @@ createServer((request, response) => {
       return;
     }
     // Real footage for a recording: its details and cuts read from the file itself.
-    if (ownClip && request.url.startsWith("/v1/media/metadata")) {
+    // So does the talk, which is longer than the stand-in clip.
+    let asked = "";
+    try {
+      asked = String(JSON.parse(Buffer.concat(chunks).toString() || "{}").media_url ?? "");
+    } catch {}
+    if ((ownClip || /talk/.test(asked)) && request.url.startsWith("/v1/media/metadata")) {
       const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
       response.end(
         JSON.stringify({
@@ -510,7 +566,7 @@ createServer((request, response) => {
             segments: null,
             text_url: null,
             srt_url: null,
-            segments_url: `${FILES}/segments.json`,
+            segments_url: `${FILES}/${/talk/.test(asked) ? "segments-talk" : "segments"}.json`,
           },
           message: "success",
         }),

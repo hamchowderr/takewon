@@ -3,8 +3,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useMutation, useQuery } from "convex/react";
-import { Link2 } from "lucide-react";
-import Link from "next/link";
+import { CircleAlert, Link2 } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -14,6 +13,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
+
+import { siteForLink } from "@convex/lib/cookiesTxt";
+
+import { SITE_SIGN_INS, SiteSignInsButton } from "./site-sign-ins";
 
 /**
  * # A video from a link
@@ -56,7 +59,11 @@ export function PasteLink({
     try {
       await bringIn({ organizationId: team.id, url, forLook });
       setUrl("");
-      if (!forLook) toast.success("On its way. It shows in the Library once it is in.");
+      if (!forLook) {
+        toast.success("On its way. It shows in the Library once it is in.", {
+          description: "Follow it on Jobs, where it says why if it can't be brought in.",
+        });
+      }
       onBrought?.();
     } catch (caught) {
       toast.error(errorMessage(caught, "The link could not be brought in. Try again."));
@@ -94,11 +101,7 @@ export function PasteLink({
       </div>
       <p className="text-muted-foreground text-xs text-pretty">
         TikTok, Instagram, YouTube, X, Facebook, LinkedIn and most other video sites. Sites that
-        want a sign-in need your cookies in{" "}
-        <Link href="/settings/integrations/video-links" className="underline underline-offset-2">
-          Settings, Video Links
-        </Link>
-        .
+        want a sign-in need your cookies in <SiteSignInsButton />.
       </p>
     </form>
   );
@@ -108,8 +111,21 @@ export function PasteLink({
 export function LinkRow({ link }: { link: LinkShown }) {
   const team = useActiveTeam();
   const dismiss = useMutation(api.links.dismiss);
+  const bringIn = useMutation(api.links.bringIn);
+  const [busy, setBusy] = useState(false);
   const putAway = () =>
     dismiss({ organizationId: team.id, importId: link._id as Id<"linkImports"> });
+  // Brings the same link in again; the new try takes this row's place.
+  async function tryAgain() {
+    setBusy(true);
+    try {
+      await bringIn({ organizationId: team.id, url: link.url });
+    } catch (caught) {
+      toast.error(errorMessage(caught, "The link could not be brought in. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (link.status === "importing" || (link.forLook === "waiting" && !link.error)) {
     return (
@@ -125,33 +141,44 @@ export function LinkRow({ link }: { link: LinkShown }) {
     );
   }
   return (
-    <div className="flex flex-col items-start gap-1.5" data-link="failed">
-      <p className="text-sm text-pretty">
-        <span className="font-medium">{link.site}</span>{" "}
-        <span className="text-destructive">
-          <WithSettingsLink text={link.error ?? ""} />
-        </span>
-      </p>
-      <Button variant="outline" size="sm" onClick={putAway}>
-        {link.forLook ? "Try another link" : "Put away"}
-      </Button>
+    <div
+      className="bg-muted/50 flex flex-wrap items-start gap-x-3 gap-y-1 rounded-lg px-3 py-2.5"
+      data-link="failed"
+    >
+      <CircleAlert className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <div className="flex min-w-48 flex-1 flex-col gap-0.5 text-sm">
+        <p className="font-medium">Could not bring in the video from {link.site}</p>
+        <p className="text-muted-foreground text-pretty">
+          <WithSettingsLink text={link.error ?? ""} site={siteForLink(link.url) ?? undefined} />
+        </p>
+      </div>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {!link.forLook && (
+          <Button variant="ghost" size="sm" onClick={() => void tryAgain()} disabled={busy}>
+            {busy ? "Starting" : "Try again"}
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" onClick={putAway}>
+          {link.forLook ? "Try another link" : "Put away"}
+        </Button>
+      </div>
     </div>
   );
 }
 
-const VIDEO_LINKS = "Settings, Video Links";
+/** Where failed links used to send people, still found in messages saved before the move. */
+const OLD_PLACE = "Settings, Video Links";
 
-/** A message that sends the reader to Settings, Video Links links there, so it is one click away. */
-function WithSettingsLink({ text }: { text: string }) {
-  const at = text.indexOf(VIDEO_LINKS);
+/** A message that sends the reader to Site Sign-Ins opens it right there, one click away. */
+export function WithSettingsLink({ text, site }: { text: string; site?: string }) {
+  const name = text.includes(SITE_SIGN_INS) ? SITE_SIGN_INS : OLD_PLACE;
+  const at = text.indexOf(name);
   if (at === -1) return <>{text}</>;
   return (
     <>
       {text.slice(0, at)}
-      <Link href="/settings/integrations/video-links" className="underline underline-offset-2">
-        {VIDEO_LINKS}
-      </Link>
-      {text.slice(at + VIDEO_LINKS.length)}
+      <SiteSignInsButton forSite={site} />
+      {text.slice(at + name.length)}
     </>
   );
 }

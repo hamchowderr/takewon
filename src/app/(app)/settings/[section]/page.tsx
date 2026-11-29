@@ -31,7 +31,7 @@ export async function generateMetadata({
  * Addresses settings used to have. `/settings/chat` held Slack and Discord together, and
  * each app had its own page at `/settings/<app>` before they moved under Integrations.
  */
-const OLD = new Set(["chat", "members", "jobs", "failures", "ai-agents"]);
+const OLD = new Set(["chat", "members", "jobs", "failures", "ai-agents", "video-links"]);
 
 export default async function Page({
   params,
@@ -52,5 +52,5 @@ export default async function Page({
   ).toString();
   const to =
     section === "chat" && query.discord ? settingsPathFor("discord") : settingsPathFor(section);
-  redirect(`${to}${kept ? `?${kept}` : ""}`);
+  redirect(`${to}${kept ? `${to.includes("?") ? "&" : "?"}${kept}` : ""}`);
 }
