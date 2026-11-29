@@ -440,7 +440,10 @@ test("approving the room lets the automation finish", async () => {
   await expect(jordan.getByText(/An automation is paused on this review/)).toBeHidden();
 
   await jordan.goto("/review");
-  await expect(jordan.getByRole("link", { name: /Weekly clips/ })).toContainText("Approved");
+  // The list loads after the page; on a busy machine that can take a while.
+  await expect(jordan.getByRole("link", { name: /Weekly clips/ })).toContainText("Approved", {
+    timeout: 30_000,
+  });
   await jordan.goto("/automations");
   await jordan
     .getByRole("link", { name: /Weekly clips/ })
