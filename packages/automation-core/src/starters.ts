@@ -232,7 +232,7 @@ const WORKFLOWS: Starter[] = [
     description:
       "Drop a video in a folder of your bucket. It is cropped to vertical, captioned, and waits for your approval.",
     group: "workflow",
-    trigger: { kind: "folder", prefix: "incoming/", fileType: "video" },
+    trigger: { kind: "folder", prefix: "Source Videos/", fileType: "video" },
     nodes: [
       step("vertical_1", "recipe-crop-vertical", 0),
       step("caption_1", "video-caption", 1),

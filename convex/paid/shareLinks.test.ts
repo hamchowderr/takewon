@@ -1,8 +1,8 @@
 import { driveDownloadUrl } from "@takewon/automation-core";
 import { describe, expect, test } from "vitest";
-import { api } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { addPerson, addTeam, backend } from "./test.setup";
+import { api } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { addPerson, addTeam, backend } from "../test.setup";
 
 const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 const DRIVE = `https://drive.google.com/file/d/${ID}/view?usp=sharing`;

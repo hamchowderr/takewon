@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { api } from "./_generated/api";
-import { addPerson, addTeam, backend } from "./test.setup";
+import { api } from "../_generated/api";
+import { addPerson, addTeam, backend } from "../test.setup";
 
 const CLIP = "https://files.example/opening_hello.mp4";
 const RILEY = "riley-browser-0001";
@@ -16,14 +16,14 @@ async function room(settings = { allowVerdict: true, showTeamComments: false }) 
   });
   const review = await maya.as.query(api.reviews.get, { reviewId });
   const clipId = review!.clips[0]._id;
-  const token = await maya.as.mutation(api.reviewShares.set, { reviewId, ...settings });
+  const token = await maya.as.mutation(api.paid.reviewShares.set, { reviewId, ...settings });
   const teamJoin = await maya.as.mutation(api.presence.heartbeat, {
     roomId: reviewId,
     userId: maya.id,
     sessionId: "maya-tab",
     interval: 10_000,
   });
-  const clientJoin = await t.mutation(api.sharedPresence.heartbeat, {
+  const clientJoin = await t.mutation(api.paid.sharedPresence.heartbeat, {
     token,
     guestId: RILEY,
     name: "Riley Client",
@@ -31,7 +31,7 @@ async function room(settings = { allowVerdict: true, showTeamComments: false }) 
     interval: 10_000,
   });
   const clientSees = () =>
-    t.query(api.sharedPresence.here, { token, guestId: RILEY, roomToken: clientJoin.roomToken });
+    t.query(api.paid.sharedPresence.here, { token, guestId: RILEY, roomToken: clientJoin.roomToken });
   const teamSees = () => maya.as.query(api.presence.list, { roomToken: teamJoin.roomToken });
   return { t, maya, reviewId, clipId, token, clientSees, teamSees };
 }
@@ -61,7 +61,7 @@ describe("who is here, through a share link", () => {
   test("a client cannot join with a dead link or a bad id", async () => {
     const { t, maya, reviewId, token } = await room();
     const join = (guestId: string) =>
-      t.mutation(api.sharedPresence.heartbeat, {
+      t.mutation(api.paid.sharedPresence.heartbeat, {
         token,
         guestId,
         name: "Riley",
@@ -69,7 +69,7 @@ describe("who is here, through a share link", () => {
         interval: 10_000,
       });
     await expect(join("short")).rejects.toThrow(/Open the link again/);
-    await maya.as.mutation(api.reviewShares.stop, { reviewId });
+    await maya.as.mutation(api.paid.reviewShares.stop, { reviewId });
     await expect(join(RILEY)).rejects.toThrow(/no longer shared/);
   });
 
@@ -84,7 +84,7 @@ describe("who is here, through a share link", () => {
     const { t, token } = await room();
     const other = await room();
     expect(
-      await t.query(api.sharedPresence.here, {
+      await t.query(api.paid.sharedPresence.here, {
         token,
         guestId: RILEY,
         roomToken: (
@@ -103,7 +103,7 @@ describe("who is here, through a share link", () => {
 describe("who is typing", () => {
   test("the team sees where the client is typing", async () => {
     const { t, token, clipId, teamSees } = await room();
-    await t.mutation(api.sharedPresence.typing, {
+    await t.mutation(api.paid.sharedPresence.typing, {
       token,
       guestId: RILEY,
       name: "Riley Client",
@@ -115,7 +115,7 @@ describe("who is typing", () => {
 
   test("the client sees a teammate typing only where they could see the result", async () => {
     const { t, maya, reviewId, clipId, token, clientSees } = await room();
-    const own = await t.mutation(api.sharedReview.comment, {
+    const own = await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: RILEY,
       name: "Riley Client",
@@ -141,7 +141,7 @@ describe("who is typing", () => {
     expect(await mayaTyping(internal)).toBeNull();
     expect(await mayaTyping(null)).toBeNull();
 
-    await maya.as.mutation(api.reviewShares.set, {
+    await maya.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: true,
       showTeamComments: true,

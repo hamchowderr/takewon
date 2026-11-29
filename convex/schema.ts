@@ -2128,6 +2128,41 @@ export default defineSchema({
     askedAt: v.number(),
   }).index("by_organization_and_key", ["organizationId", "key"]),
 
+  // The last listing of one folder on the Files page, shown at once on the next visit while
+  // the bucket is read again (files.list keeps it fresh). Only the first page, without the
+  // details read from each file, which the page adds from uploads and bucketFiles.
+  folderListings: defineTable({
+    organizationId: v.string(),
+    prefix: v.string(),
+    folders: v.array(v.object({ key: v.string(), name: v.string() })),
+    files: v.array(
+      v.object({
+        key: v.string(),
+        name: v.string(),
+        size: v.number(),
+        lastModified: v.number(),
+        kind: v.union(
+          v.literal("video"),
+          v.literal("audio"),
+          v.literal("image"),
+          v.literal("other"),
+        ),
+        uploadId: v.union(v.null(), v.id("uploads")),
+        platform: v.union(v.null(), v.string()),
+        usedAs: v.union(
+          v.null(),
+          v.literal("logo"),
+          v.literal("music"),
+          v.literal("card"),
+          v.literal("intro"),
+          v.literal("outro"),
+        ),
+      }),
+    ),
+    next: v.union(v.null(), v.string()),
+    readAt: v.number(),
+  }).index("by_organization_and_prefix", ["organizationId", "prefix"]),
+
   // Files people upload from the browser. The bytes go straight to the team's bucket;
   // this row only records where they are.
   uploads: defineTable({

@@ -80,10 +80,10 @@ test("a clip cut for TikTok says so everywhere it shows", async ({ page }) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Run Page Clip.png` });
   await page.keyboard.press("Escape");
 
-  // Files: the finished clip, in its own folder, with the platform beside it.
+  // Files: the finished clip is delivered into the team's TikTok folder, with the platform
+  // beside it.
   await page.goto("/files");
-  await page.getByRole("button", { name: "Finished", exact: true }).click({ timeout: 60_000 });
-  await page.getByRole("button", { name: "TikTok clips", exact: true }).click();
+  await page.getByRole("button", { name: "TikTok", exact: true }).click({ timeout: 60_000 });
   const row = page.getByRole("row").filter({ hasText: "Clip TikTok clip" }).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await expect(row.getByTitle("Made for TikTok")).toBeVisible();

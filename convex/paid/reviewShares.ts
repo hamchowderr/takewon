@@ -1,7 +1,8 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
-import { shareEnded, shareExpiry, shareExpiryFrom, shareOf } from "./lib/reviews";
+import { mutation, query } from "../_generated/server";
+import { isMember, requireMember } from "../lib/authz";
+import { requireFeature } from "../lib/plan";
+import { shareEnded, shareExpiry, shareExpiryFrom, shareOf } from "../lib/reviews";
 
 // The team's side of a review's share link: switching it on and off, and what the
 // client may do through it. The client's side is in convex/sharedReview.ts.
@@ -43,6 +44,7 @@ export const set = mutation({
     showTeamComments: v.boolean(),
   },
   handler: async (ctx, args) => {
+    requireFeature("client_review");
     const review = await ctx.db.get(args.reviewId);
     if (!review) throw gone();
     const { userId } = await requireMember(ctx, review.organizationId);

@@ -67,10 +67,10 @@ export function ShareDialog({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const share = useQuery(api.reviewShares.forReview, open ? { reviewId } : "skip");
-  const set = useMutation(api.reviewShares.set);
-  const stop = useMutation(api.reviewShares.stop);
-  const renew = useMutation(api.reviewShares.renew);
+  const share = useQuery(api.paid.reviewShares.forReview, open ? { reviewId } : "skip");
+  const set = useMutation(api.paid.reviewShares.set);
+  const stop = useMutation(api.paid.reviewShares.stop);
+  const renew = useMutation(api.paid.reviewShares.renew);
   // Before the link exists, the choices are only kept here.
   const [draft, setDraft] = useState({ allowVerdict: true, showTeamComments: false });
   const [busy, setBusy] = useState(false);

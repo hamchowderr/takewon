@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
-import { type Agency, AgencyMark, brandStyle } from "@/components/portal/agency-mark";
+import { type Agency, AgencyMark, brandStyle } from "@/components/portal.paid/agency-mark";
 import { SlotFile } from "@/components/projects/slot-panel";
 import { KindIcon } from "@/components/projects/slot-status";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { errorMessage } from "@/lib/catalog";
 
 /** The agency's mark, asking for an uploaded logo with the portal's secret. */
 function PortalMark({ token, agency }: { token: string; agency: Agency }) {
-  const logoLink = useAction(api.portal.logoLink);
+  const logoLink = useAction(api.paid.portal.logoLink);
   return <AgencyMark agency={agency} getLink={() => logoLink({ token })} />;
 }
 
@@ -70,7 +70,7 @@ function count(amount: number, one: string, many: string) {
 
 /** The front page of a client's portal: their projects, newest first. */
 export function PortalView({ token }: { token: string }) {
-  const view = useQuery(api.portal.view, { token });
+  const view = useQuery(api.paid.portal.view, { token });
   if (view === undefined) return <Loading />;
   if (view === null) return <Closed />;
   return (
@@ -151,7 +151,7 @@ function DownloadPiece({
   slotId: string;
   label: string;
 }) {
-  const downloadLink = useAction(api.portal.downloadLink);
+  const downloadLink = useAction(api.paid.portal.downloadLink);
   const [pending, setPending] = useState(false);
 
   async function onDownload() {
@@ -192,9 +192,9 @@ function DownloadPiece({
 /** One project in a client's portal: every piece, and the way into its review room. */
 export function PortalProject({ token, projectId }: { token: string; projectId: string }) {
   const router = useRouter();
-  const view = useQuery(api.portal.view, { token });
-  const project = useQuery(api.portal.project, { token, projectId });
-  const openReview = useMutation(api.portal.openReview);
+  const view = useQuery(api.paid.portal.view, { token });
+  const project = useQuery(api.paid.portal.project, { token, projectId });
+  const openReview = useMutation(api.paid.portal.openReview);
   const [opening, setOpening] = useState(false);
   if (view === undefined || project === undefined) return <Loading />;
   if (view === null) return <Closed />;

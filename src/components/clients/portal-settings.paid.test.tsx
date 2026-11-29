@@ -6,15 +6,15 @@ import { describe, expect, test } from "vitest";
 import { answerQuery, mutationOf } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import { PortalSettings } from "./portal-settings";
+import { PortalSettings } from "./portal-settings.paid";
 
 const TOKEN = "c".repeat(64);
 
 describe("a client's portal settings", () => {
   test("makes the link with the chosen settings", async () => {
     const user = userEvent.setup();
-    answerQuery(api.portal.forClient, null);
-    const set = mutationOf(api.portal.set);
+    answerQuery(api.paid.portal.forClient, null);
+    const set = mutationOf(api.paid.portal.set);
     renderInApp(<PortalSettings clientId={"k1" as never} />);
     expect(screen.queryByLabelText("Portal link")).not.toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Show the team's comments" }));
@@ -28,13 +28,13 @@ describe("a client's portal settings", () => {
 
   test("shows the link once on, saves changes at once, and switches off", async () => {
     const user = userEvent.setup();
-    answerQuery(api.portal.forClient, {
+    answerQuery(api.paid.portal.forClient, {
       token: TOKEN,
       allowVerdict: true,
       showTeamComments: false,
     });
-    const set = mutationOf(api.portal.set);
-    const stop = mutationOf(api.portal.stop);
+    const set = mutationOf(api.paid.portal.set);
+    const stop = mutationOf(api.paid.portal.stop);
     renderInApp(<PortalSettings clientId={"k1" as never} />);
     expect(screen.getByLabelText("Portal link")).toHaveValue(
       `${window.location.origin}/portal/${TOKEN}`,
@@ -51,12 +51,12 @@ describe("a client's portal settings", () => {
 
   test("makes a new link that turns the old one off", async () => {
     const user = userEvent.setup();
-    answerQuery(api.portal.forClient, {
+    answerQuery(api.paid.portal.forClient, {
       token: TOKEN,
       allowVerdict: true,
       showTeamComments: false,
     });
-    const newLink = mutationOf(api.portal.newLink);
+    const newLink = mutationOf(api.paid.portal.newLink);
     renderInApp(<PortalSettings clientId={"k1" as never} />);
     expect(screen.getByText(/A new link turns this one off straight away/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Make a new link" }));
@@ -64,7 +64,7 @@ describe("a client's portal settings", () => {
   });
 
   test("offers no new link before the portal is on", () => {
-    answerQuery(api.portal.forClient, null);
+    answerQuery(api.paid.portal.forClient, null);
     renderInApp(<PortalSettings clientId={"k1" as never} />);
     expect(screen.queryByRole("button", { name: "Make a new link" })).toBeNull();
   });

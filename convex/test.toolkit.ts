@@ -61,7 +61,9 @@ export function fakeToolkitStorage({
         const inside = [];
         for (const key of keys) {
           const rest = key.slice(prefix.length);
-          if (body.folders && rest.includes("/") && rest.indexOf("/") < rest.length - 1) {
+          // Like S3 with a delimiter: anything with a slash after the prefix, an empty
+          // folder's own marker ("TikTok/") included, is a folder one level down.
+          if (body.folders && rest.includes("/")) {
             folders.add(prefix + rest.slice(0, rest.indexOf("/") + 1));
           } else inside.push(key);
         }

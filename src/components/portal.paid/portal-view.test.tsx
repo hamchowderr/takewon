@@ -39,7 +39,7 @@ const view = (over: Record<string, unknown> = {}) => ({
 
 describe("a client's portal", () => {
   test("shows the client's projects under the agency's name, in its colour", () => {
-    answerQuery(api.portal.view, view());
+    answerQuery(api.paid.portal.view, view());
     const { container } = render(<PortalView token={TOKEN} />);
     expect(screen.getByRole("heading", { name: "Projects for Acme" })).toBeInTheDocument();
     expect(screen.getByText("Salt House")).toBeInTheDocument();
@@ -56,15 +56,15 @@ describe("a client's portal", () => {
   });
 
   test("says so when the link no longer works", () => {
-    answerQuery(api.portal.view, null);
+    answerQuery(api.paid.portal.view, null);
     render(<PortalView token={TOKEN} />);
     expect(screen.getByText("This link no longer works")).toBeInTheDocument();
   });
 
   test("a project shows each piece in plain words, and opens its review room", async () => {
     const user = userEvent.setup();
-    answerQuery(api.portal.view, view());
-    answerQuery(api.portal.project, {
+    answerQuery(api.paid.portal.view, view());
+    answerQuery(api.paid.portal.project, {
       _id: "p1",
       name: "Episode 12",
       package: "Video podcast",
@@ -88,7 +88,7 @@ describe("a client's portal", () => {
         },
       ],
     });
-    const openReview = mutationOf(api.portal.openReview).mockResolvedValue("b".repeat(64));
+    const openReview = mutationOf(api.paid.portal.openReview).mockResolvedValue("b".repeat(64));
     render(<PortalProject token={TOKEN} projectId="p1" />);
     const pieces = screen.getAllByRole("listitem");
     expect(within(pieces[0]).getByText("Ready for you")).toBeInTheDocument();
@@ -109,8 +109,8 @@ describe("a client's portal", () => {
   });
 
   test("a project with nothing to review yet has no review button; another's is not shown", () => {
-    answerQuery(api.portal.view, view());
-    answerQuery(api.portal.project, {
+    answerQuery(api.paid.portal.view, view());
+    answerQuery(api.paid.portal.project, {
       _id: "p1",
       name: "Episode 12",
       package: "Video podcast",
@@ -120,17 +120,17 @@ describe("a client's portal", () => {
     const { unmount } = render(<PortalProject token={TOKEN} projectId="p1" />);
     expect(screen.queryByRole("button", { name: "Review and comment" })).not.toBeInTheDocument();
     unmount();
-    answerQuery(api.portal.project, null);
+    answerQuery(api.paid.portal.project, null);
     render(<PortalProject token={TOKEN} projectId="p9" />);
     expect(screen.getByText("This project is not shared here.")).toBeInTheDocument();
   });
 
   test("shows the agency's uploaded logo, asking for it with the portal's link", async () => {
-    const logoLink = actionOf(api.portal.logoLink).mockResolvedValue(
+    const logoLink = actionOf(api.paid.portal.logoLink).mockResolvedValue(
       "https://files.example/northlight.png?signed",
     );
     answerQuery(
-      api.portal.view,
+      api.paid.portal.view,
       view({ agency: { name: "Northlight Media", logo: "upload:u1", color: null } }),
     );
     render(<PortalView token={TOKEN} />);
@@ -140,9 +140,9 @@ describe("a client's portal", () => {
   });
 
   test("a logo given as an address shows as it is", () => {
-    const logoLink = actionOf(api.portal.logoLink);
+    const logoLink = actionOf(api.paid.portal.logoLink);
     answerQuery(
-      api.portal.view,
+      api.paid.portal.view,
       view({
         agency: { name: "Northlight Media", logo: "https://cdn.example/n.png", color: null },
       }),
@@ -156,9 +156,9 @@ describe("a client's portal", () => {
   });
 
   test("keeps the letter mark when the uploaded logo cannot be shown", async () => {
-    const logoLink = actionOf(api.portal.logoLink).mockResolvedValue(null);
+    const logoLink = actionOf(api.paid.portal.logoLink).mockResolvedValue(null);
     answerQuery(
-      api.portal.view,
+      api.paid.portal.view,
       view({ agency: { name: "Northlight Media", logo: "upload:u1", color: null } }),
     );
     render(<PortalView token={TOKEN} />);
@@ -170,11 +170,11 @@ describe("a client's portal", () => {
   test("approved and published pieces can be downloaded; others cannot", async () => {
     const user = userEvent.setup();
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    const downloadLink = actionOf(api.portal.downloadLink).mockResolvedValue(
+    const downloadLink = actionOf(api.paid.portal.downloadLink).mockResolvedValue(
       "https://files.example/ep.mp4?download",
     );
-    answerQuery(api.portal.view, view());
-    answerQuery(api.portal.project, {
+    answerQuery(api.paid.portal.view, view());
+    answerQuery(api.paid.portal.project, {
       _id: "p1",
       name: "Episode 12",
       package: "Video podcast",
