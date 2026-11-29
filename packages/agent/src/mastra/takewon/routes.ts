@@ -149,7 +149,7 @@ export const createTakewonRoutes = () => [
     },
   }),
   // POST /takewon/moments: Convex asks for the best moments of a transcript, or its chapters,
-  // for the Best moments and Chapters steps. Signed like the rest; the model's answer goes
+  // for the Best Moments and Chapters steps. Signed like the rest; the model's answer goes
   // back as text, which the dashboard reads and checks against the transcript itself.
   registerApiRoute("/takewon/moments", {
     method: "POST",
