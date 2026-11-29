@@ -2,9 +2,69 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+const PAID = ["**/*.paid.*", "**/*.paid/**", "**/paid/**"];
+const TESTS = ["**/*.test.*", "**/test/**", "**/e2e/**"];
+// The core files allowed to import paid code (docs/paid-code.md, "Seams").
+const SEAMS = [
+  "convex/clients.ts",
+  "convex/mcp.ts",
+  "convex/runs.ts",
+  "packages/automation-core/src/index.ts",
+  "packages/automation-core/src/logic.ts",
+  "packages/automation-core/src/registry.ts",
+  "packages/automation-core/src/workflows.ts",
+  "src/components/automations/clips-run.tsx",
+  "src/components/automations/node-panel.tsx",
+  "src/components/automations/run-steps.tsx",
+  "src/components/automations/workflow-bar.tsx",
+  "src/components/review/review-room.tsx",
+  "src/components/clients/client-view.tsx",
+  "src/app/(auth)/accept-invitation/\\[invitationId\\]/page.tsx",
+  "src/components/settings/team-card.tsx",
+  "src/app/share/\\[token\\]/page.tsx",
+  "src/app/portal/\\[token\\]/page.tsx",
+  "src/app/portal/\\[token\\]/\\[projectId\\]/page.tsx",
+];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Paid code (Takewon License): `.paid.` files, `.paid` folders and folders named `paid`.
+  // Core code reaches it only through the seams listed in docs/paid-code.md.
+  {
+    files: ["**/*.{js,mjs,ts,tsx}"],
+    ignores: [...PAID, ...TESTS, ...SEAMS],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "\\.paid(\\.|/|$)|(^|/)paid(/|$)",
+              message: "Core code reaches paid code only through a seam listed in docs/paid-code.md.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: PAID,
+    ignores: TESTS,
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "/recipes$",
+              message: "Paid code doesn't import the recipes (see docs/licensing.md).",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
