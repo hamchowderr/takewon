@@ -11,7 +11,7 @@ describe("planRuns", () => {
     expect(plan).toHaveLength(Object.values(DEFAULT_PLAN).flat().length);
     expect(plan[0]).toMatchObject({
       readyMadeId: "caption-uploads",
-      readyMadeName: "Caption every new upload",
+      readyMadeName: "Caption Every New Upload",
     });
   });
 
