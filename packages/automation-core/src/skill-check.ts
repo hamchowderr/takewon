@@ -1,9 +1,4 @@
-import {
-  skillFingerprint,
-  type SkillCheck,
-  type SkillFinding,
-  type TeamSkill,
-} from "./team-agent";
+import { skillFingerprint, type SkillCheck, type SkillFinding, type TeamSkill } from "./team-agent";
 
 /**
  * # Checking a team skill before the agent may use it
@@ -206,15 +201,19 @@ function summarize(
   };
 }
 
-/** One issue from a SkillSpector JSON report (`issues[]`), the fields Takewon reads. */
+/**
+ * One issue from a SkillSpector JSON report (`issues[]`, as SkillSpector 2.13 writes it),
+ * the fields Takewon reads: `id` is the rule ("P1"), `pattern` its name ("Instruction
+ * Override"), `finding` the text it matched.
+ */
 export interface ScannerIssue {
-  rule_id?: string;
-  message?: string;
+  id?: string;
+  pattern?: string;
+  finding?: string;
   severity?: string;
   category?: string | null;
   explanation?: string | null;
-  file?: string;
-  start_line?: number;
+  location?: { file?: string; start_line?: number } | null;
 }
 
 /** The parts of a SkillSpector JSON report Takewon reads. */
@@ -246,13 +245,8 @@ export function mergeScanner(
     .slice(0, SCANNER_FINDINGS)
     .map((issue) => ({
       severity: (rank[issue.severity ?? ""] ?? 0) >= 3 ? "block" : "warning",
-      title: issue.message?.trim() || issue.rule_id || "SkillSpector finding",
-      detail: [
-        issue.explanation?.trim(),
-        issue.file ? `${issue.file}${issue.start_line ? `, line ${issue.start_line}` : ""}` : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      title: issue.pattern?.trim() || issue.category?.trim() || issue.id || "SkillSpector finding",
+      detail: [issue.explanation?.trim(), where(issue.location)].filter(Boolean).join(" · "),
     }));
   const verdict = report.risk_assessment?.recommendation;
   if (verdict === "DO_NOT_INSTALL" && !extra.some((f) => f.severity === "block")) {
@@ -273,6 +267,12 @@ export function mergeScanner(
     ...(own.registry ? { registry: own.registry } : {}),
     score: report.risk_assessment?.score ?? 0,
   });
+}
+
+/** "SKILL.md, line 3", or "" when the report gives no place. */
+function where(location: ScannerIssue["location"]): string {
+  if (!location?.file) return "";
+  return location.start_line ? `${location.file}, line ${location.start_line}` : location.file;
 }
 
 /** Whether a check still stands for this skill: run on this exact text. */

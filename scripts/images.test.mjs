@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
 
-for (const workflow of ["agent-image.yml", "web-image.yml"]) {
+for (const workflow of ["agent-image.yml", "web-image.yml", "skill-check-image.yml"]) {
   test(`${workflow} builds for both processors on their own runners and joins them`, () => {
     const text = read(`.github/workflows/${workflow}`);
     assert.match(text, /arch: amd64\s+runner: ubuntu-latest/);

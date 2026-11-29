@@ -169,29 +169,29 @@ export function ChatPanel({
         <header className="flex h-[var(--chat-panel-header-height,3rem)] shrink-0 items-center gap-1 px-3">
           <div className="min-w-0 flex-1 truncate font-medium text-sm">{title}</div>
           {history && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8" aria-label="Chat history">
-                <HistoryIcon className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
-              <DropdownMenuLabel>Recent chats</DropdownMenuLabel>
-              {recent.length === 0 ? (
-                <p className="px-2 py-1.5 text-muted-foreground text-sm">No chats yet.</p>
-              ) : (
-                recent.map((t) => (
-                  <DropdownMenuItem
-                    key={t.id}
-                    onSelect={() => void controller.openThread(t.id)}
-                    className={cn(t.id === controller.activeThreadId && "bg-accent")}
-                  >
-                    <span className="truncate">{t.title}</span>
-                  </DropdownMenuItem>
-                ))
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="size-8" aria-label="Chat history">
+                  <HistoryIcon className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
+                <DropdownMenuLabel>Recent chats</DropdownMenuLabel>
+                {recent.length === 0 ? (
+                  <p className="px-2 py-1.5 text-muted-foreground text-sm">No chats yet.</p>
+                ) : (
+                  recent.map((t) => (
+                    <DropdownMenuItem
+                      key={t.id}
+                      onSelect={() => void controller.openThread(t.id)}
+                      className={cn(t.id === controller.activeThreadId && "bg-accent")}
+                    >
+                      <span className="truncate">{t.title}</span>
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           <Button
             variant="ghost"

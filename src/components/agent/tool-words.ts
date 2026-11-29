@@ -315,13 +315,17 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
       return { title: "Reading your team's skills", question: "", lines: [] };
     case "save_team_skill":
       return {
-        title: isText(given?.name) ? `Saving skill ${given.name} to your draft` : "Saving a skill to your draft",
+        title: isText(given?.name)
+          ? `Saving skill ${given.name} to your draft`
+          : "Saving a skill to your draft",
         question: "",
         lines: [],
       };
     case "remove_team_skill":
       return {
-        title: isText(given?.name) ? `Taking ${given.name} out of your draft` : "Taking a skill out of your draft",
+        title: isText(given?.name)
+          ? `Taking ${given.name} out of your draft`
+          : "Taking a skill out of your draft",
         question: "",
         lines: [],
       };

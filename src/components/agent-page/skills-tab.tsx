@@ -112,8 +112,8 @@ export function SkillsTab({
           )}
         </div>
         <p className="text-muted-foreground text-sm text-pretty">
-          Know-how the agent loads only when a job needs it. It reads each one&apos;s When To Use
-          on every message to decide.
+          Know-how the agent loads only when a job needs it. It reads each one&apos;s When To Use on
+          every message to decide.
         </p>
         {agent.content.skills.length === 0 ? (
           <p className={cn(LIST_ROW, "text-muted-foreground text-sm text-pretty")}>
@@ -153,7 +153,9 @@ export function SkillsTab({
 
       {builtIn.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-muted-foreground text-sm">Takewon&apos;s own, the same for every team</h2>
+          <h2 className="text-muted-foreground text-sm">
+            Takewon&apos;s own, the same for every team
+          </h2>
           <ItemList label="Takewon's own skills">
             {builtIn.map((skill) => (
               <ItemRow
@@ -191,7 +193,9 @@ function checkWords(check: SkillCheck | undefined, checking: boolean): string {
 function ChangeBadge({ change }: { change: "new" | "changed" | null }) {
   if (!change) return null;
   return (
-    <ItemBadge className="bg-amber-100 text-amber-900">{change === "new" ? "New" : "Changed"}</ItemBadge>
+    <ItemBadge className="bg-amber-100 text-amber-900">
+      {change === "new" ? "New" : "Changed"}
+    </ItemBadge>
   );
 }
 
@@ -279,7 +283,9 @@ function OneSkill({
         <section className="flex flex-col gap-1.5">
           <h3 className="text-sm font-medium">Pages It Brings</h3>
           <ul className="text-muted-foreground text-sm">
-            {skill.references?.map((ref) => <li key={ref.path}>{ref.path}</li>)}
+            {skill.references?.map((ref) => (
+              <li key={ref.path}>{ref.path}</li>
+            ))}
           </ul>
         </section>
       )}
@@ -306,7 +312,10 @@ function OneSkill({
                 Accept Warnings
               </Button>
             )}
-            <Button variant="secondary" onClick={() => onFocus({ kind: "change", skill: skill.name })}>
+            <Button
+              variant="secondary"
+              onClick={() => onFocus({ kind: "change", skill: skill.name })}
+            >
               <MessageCircle />
               Ask Takewon To Change It
             </Button>
@@ -350,13 +359,15 @@ function Findings({ check }: { check: SkillCheck }) {
             {finding.severity === "ok" ? (
               <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="Fine" />
             ) : finding.severity === "warning" ? (
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-label="Warning" />
+              <TriangleAlert
+                className="mt-0.5 size-4 shrink-0 text-amber-600"
+                aria-label="Warning"
+              />
             ) : (
               <ShieldX className="text-destructive mt-0.5 size-4 shrink-0" aria-label="Blocked" />
             )}
             <span className="text-pretty">
-              <span className="font-medium">{finding.title}.</span>{" "}
-              {finding.detail}
+              <span className="font-medium">{finding.title}.</span> {finding.detail}
             </span>
           </li>
         ))}
@@ -453,7 +464,9 @@ function Library({
 function LevelBadge({ level, warnings }: { level: Hit["level"]; warnings: number }) {
   if (level === "passed") return <ItemBadge dot="green">Passed</ItemBadge>;
   if (level === "warnings") {
-    return <ItemBadge dot="amber">{warnings === 1 ? "1 warning" : `${warnings} warnings`}</ItemBadge>;
+    return (
+      <ItemBadge dot="amber">{warnings === 1 ? "1 warning" : `${warnings} warnings`}</ItemBadge>
+    );
   }
   if (level === "blocked") return <ItemBadge dot="red">Blocked</ItemBadge>;
   return <ItemBadge dot="grey">Not read</ItemBadge>;
@@ -574,7 +587,9 @@ function LibraryCheck({
       {blocked ? (
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">Why it was blocked</h3>
-          <Findings check={{ ...check, findings: check.findings.filter((f) => f.severity !== "ok") }} />
+          <Findings
+            check={{ ...check, findings: check.findings.filter((f) => f.severity !== "ok") }}
+          />
         </section>
       ) : (
         <Findings check={check} />
@@ -589,9 +604,7 @@ function LibraryCheck({
         </p>
       )}
       {leftOut.length > 0 && (
-        <p className="text-muted-foreground text-sm text-pretty">
-          Left out: {leftOut.join(", ")}.
-        </p>
+        <p className="text-muted-foreground text-sm text-pretty">Left out: {leftOut.join(", ")}.</p>
       )}
 
       {showSkill && (
@@ -615,7 +628,11 @@ function LibraryCheck({
               {warnings ? "Accept Warnings And Add To Draft" : "Add To Draft"}
             </Button>
           )}
-          <Button variant="ghost" onClick={() => setShowSkill((shown) => !shown)} aria-expanded={showSkill}>
+          <Button
+            variant="ghost"
+            onClick={() => setShowSkill((shown) => !shown)}
+            aria-expanded={showSkill}
+          >
             Read The Skill
           </Button>
         </div>

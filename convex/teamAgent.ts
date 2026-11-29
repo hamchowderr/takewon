@@ -272,7 +272,10 @@ export const removeSkill = mutation({
     const { userId } = await requireMember(ctx, args.organizationId, MANAGER_ROLES);
     const { content } = await editedContent(ctx, args.organizationId);
     if (!content.skills.some((s) => s.name === args.name)) {
-      throw new ConvexError({ code: "not_found", message: `There is no skill called "${args.name}".` });
+      throw new ConvexError({
+        code: "not_found",
+        message: `There is no skill called "${args.name}".`,
+      });
     }
     await writeDraft(ctx, args.organizationId, userId, {
       ...content,
@@ -467,14 +470,18 @@ export const scanDraftSkill = internalAction({
       ...args,
       check: check.checkers.includes("skillspector")
         ? check
-        : { ...check, checkers: [...check.checkers, "skillspector"], findings: [
-            ...check.findings,
-            {
-              severity: "ok" as const,
-              title: "SkillSpector",
-              detail: "Could not be reached, so only Takewon's own check ran.",
-            },
-          ] },
+        : {
+            ...check,
+            checkers: [...check.checkers, "skillspector"],
+            findings: [
+              ...check.findings,
+              {
+                severity: "ok" as const,
+                title: "SkillSpector",
+                detail: "Could not be reached, so only Takewon's own check ran.",
+              },
+            ],
+          },
     });
   },
 });

@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
 import { ExternalLink } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { AgentAbilities } from "@/components/settings/agent-abilities";
@@ -23,6 +23,19 @@ import { SkillsTab } from "./skills-tab";
 import { type TryFocus, TryItPanel } from "./try-it-panel";
 import type { LoadedAgent } from "./types";
 
+/** Why Studio did not open: /api/agent-studio sends people back with `?studio=`. */
+const STUDIO_PROBLEMS: Record<string, string> = {
+  "not-allowed": "Only a team owner or admin on a self-hosted copy can open Studio.",
+  "no-address":
+    "Studio needs the agent server's address. Set AGENT_URL on the Convex backend, then try again.",
+  "no-secret":
+    "Studio needs a signed sign-in. Set MASTRA_JWT_SECRET on the web app and the agent server, then try again.",
+};
+
+// The address's `studio` note is read once; nothing changes it while the page is open.
+const noChanges = () => () => {};
+const studioNote = () => new URLSearchParams(window.location.search).get("studio");
+
 /**
  * The Agent page: Takewon as the team set it up. Its instructions, its skills (made by
  * Takewon in a chat, or added from the skills.sh library after the skill check), what it
@@ -37,6 +50,8 @@ export function AgentView() {
   const profile = useAgentProfile();
   // What the Try It panel is for: trying, or asking Takewon to make or change a skill.
   const [focus, setFocus] = useState<TryFocus>({ kind: "try" });
+  const studioProblem = useSyncExternalStore(noChanges, studioNote, () => null);
+  const studioOff = studio?.canOpen && profile.status === "ready" && !profile.profile.studio;
 
   return (
     <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
@@ -63,6 +78,19 @@ export function AgentView() {
           )}
         </div>
 
+        {studioProblem && STUDIO_PROBLEMS[studioProblem] && (
+          <p role="alert" className="bg-surface rounded-xl px-4 py-3 text-sm text-pretty">
+            {STUDIO_PROBLEMS[studioProblem]}
+          </p>
+        )}
+        {studioOff && (
+          <p className="text-muted-foreground text-sm text-pretty">
+            Mastra Studio is off on your agent server. Set{" "}
+            <code className="bg-muted rounded px-1 font-mono text-xs">AGENT_STUDIO=true</code> there
+            and restart it to open it from here. It changes the agent for every team on this copy.
+          </p>
+        )}
+
         {!agent || !studio ? (
           <div className="flex flex-col gap-3" aria-label="Loading the agent">
             <Skeleton className="h-16 w-full rounded-xl" />
@@ -83,7 +111,10 @@ export function AgentView() {
               ]}
             >
               <TabsContent value="instructions">
-                <InstructionsTab key={`${agent.published ?? 0}:${agent.draftAt ?? 0}`} agent={agent} />
+                <InstructionsTab
+                  key={`${agent.published ?? 0}:${agent.draftAt ?? 0}`}
+                  agent={agent}
+                />
               </TabsContent>
               <TabsContent value="skills">
                 <SkillsTab

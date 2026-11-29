@@ -14,10 +14,7 @@ import { Segmented } from "@/components/ui/segmented";
  * What the panel is for: trying the agent, asking Takewon to make a skill, or to change
  * one. All three chat with the same try Session, which makes nothing but the draft.
  */
-export type TryFocus =
-  | { kind: "try" }
-  | { kind: "make" }
-  | { kind: "change"; skill: string };
+export type TryFocus = { kind: "try" } | { kind: "make" } | { kind: "change"; skill: string };
 
 type Version = "draft" | "published";
 

@@ -81,7 +81,13 @@ const AGENT = {
   blocker: null,
   scanner: false,
   versions: [
-    { number: 2, note: "Shorter clips", byName: "Jordan Lee", at: Date.UTC(2026, 10, 28), skills: 1 },
+    {
+      number: 2,
+      note: "Shorter clips",
+      byName: "Jordan Lee",
+      at: Date.UTC(2026, 10, 28),
+      skills: 1,
+    },
     { number: 1, note: null, byName: "Jordan Lee", at: Date.UTC(2026, 10, 27), skills: 0 },
   ],
 };
@@ -465,6 +471,32 @@ describe("the Agent page", () => {
       await openTab("What It Can Do");
       const off = await screen.findByRole("list", { name: "Off on your agent server" });
       expect(within(off).getByText("WORKSPACE_BROWSER=true")).toBeInTheDocument();
+    });
+    test("with Studio off on the server, the owner is told how to switch it on", async () => {
+      answerQuery(api.agentStudio.access, {
+        edition: "self-hosted",
+        canOpen: true,
+        address: "https://agent.example.test/studio",
+      });
+      serve();
+      renderInApp(<AgentView />);
+      expect(await screen.findByText("AGENT_STUDIO=true")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /Open In Studio/ })).toBeNull();
+    });
+
+    test("says why Studio did not open when sent back", () => {
+      window.history.replaceState(null, "", "/agent?studio=not-allowed");
+      answerQuery(api.agentStudio.access, {
+        edition: "self-hosted",
+        canOpen: false,
+        address: null,
+      });
+      serve();
+      renderInApp(<AgentView />);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Only a team owner or admin on a self-hosted copy can open Studio.",
+      );
+      expect(screen.queryByText("AGENT_STUDIO=true")).toBeNull();
     });
   });
 

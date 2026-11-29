@@ -38,13 +38,13 @@ export function HistoryTab({ agent }: { agent: LoadedAgent }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted-foreground text-sm text-pretty">
-        Every version your team published. Putting one back fills the draft with it; nothing
-        changes for the agent until you publish.
+        Every version your team published. Putting one back fills the draft with it; nothing changes
+        for the agent until you publish.
       </p>
       {agent.versions.length === 0 ? (
         <p className={cn(LIST_ROW, "text-muted-foreground text-sm")}>
-          Nothing published yet. The agent uses Takewon&apos;s own setup until your team
-          publishes its first version.
+          Nothing published yet. The agent uses Takewon&apos;s own setup until your team publishes
+          its first version.
         </p>
       ) : (
         <ul aria-label="Versions" className={LIST_ROWS}>
@@ -110,7 +110,10 @@ function Changes({ number, published }: { number: number; published: number | nu
   }
   const lines = differences(older?.content ?? null, current?.content ?? null, published);
   return (
-    <ul aria-label={`What changed since version ${number}`} className="flex flex-col gap-1 pl-8 text-sm">
+    <ul
+      aria-label={`What changed since version ${number}`}
+      className="flex flex-col gap-1 pl-8 text-sm"
+    >
       {lines.map((line) => (
         <li key={line}>{line}</li>
       ))}

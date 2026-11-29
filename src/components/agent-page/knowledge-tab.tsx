@@ -28,7 +28,10 @@ export type AgentKnowledge = {
   clients: Array<{ clientId: string; pages: number; hasBrief: boolean }>;
 };
 
-type State = { status: "loading" } | { status: "ready"; knowledge: AgentKnowledge } | { status: "unreachable" };
+type State =
+  | { status: "loading" }
+  | { status: "ready"; knowledge: AgentKnowledge }
+  | { status: "unreachable" };
 
 /** The pages the agent searches before working for the team or one of its clients. */
 export function KnowledgeTab() {
@@ -98,8 +101,8 @@ export function KnowledgeTab() {
             <h3 className="text-muted-foreground text-sm">Your team</h3>
             {state.knowledge.team.length === 0 ? (
               <p className={cn(LIST_ROW, "text-muted-foreground text-sm text-pretty")}>
-                No pages yet. Add one for anything everyone should do the same way, such as how
-                you write titles or the music you use.
+                No pages yet. Add one for anything everyone should do the same way, such as how you
+                write titles or the music you use.
               </p>
             ) : (
               <ItemList label="Your team's pages">
@@ -134,7 +137,9 @@ export function KnowledgeTab() {
                     href={`/clients/${client.clientId}`}
                     icon={<Contact strokeWidth={1.5} aria-hidden="true" />}
                     meta={<MetaLine>{clientLine(client)}</MetaLine>}
-                    badges={<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />}
+                    badges={
+                      <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />
+                    }
                   />
                 ))}
               </ItemList>
@@ -191,7 +196,11 @@ function AddPage({ onDone }: { onDone: (added: boolean) => void }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className={cn(LIST_ROW, "flex flex-col gap-3")} aria-label="Add a page">
+    <form
+      onSubmit={onSubmit}
+      className={cn(LIST_ROW, "flex flex-col gap-3")}
+      aria-label="Add a page"
+    >
       <Input
         autoFocus
         aria-label="Page name"
