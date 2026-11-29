@@ -64,7 +64,7 @@ import { membersOf } from "./lib/members";
 import { hasFeature } from "./lib/plan";
 import { isMember, requireMember } from "./lib/authz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
-import { startRun } from "./lib/runner";
+import { startRun, startedForUpload } from "./lib/runner";
 import { withTeamSteps } from "./lib/teamSteps";
 import { deleteVersions, recordVersion } from "./lib/versions";
 import { deleteNotes, notesOf } from "./notes";
@@ -1598,6 +1598,9 @@ export const startFromUpload = internalMutation({
       const automation = await ctx.db.get(automationId);
       if (!automation || !automation.enabled) continue;
       if (!triggersOfKind(automation, "upload").some((each) => each.id === triggerId)) continue;
+      // Already started for this file by a folder it watches (the file was uploaded there).
+      const uploadId = ctx.db.normalizeId("uploads", String(args.trigger?.upload_id ?? ""));
+      if (uploadId && (await startedForUpload(ctx, automationId, uploadId, "folder"))) continue;
       await startRun(ctx, automation, "upload", args.trigger, null, { triggerId });
     }
   },
