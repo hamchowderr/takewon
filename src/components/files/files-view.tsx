@@ -646,7 +646,7 @@ export function FilesView() {
         <div
           data-dragging={draggingIn}
           aria-busy={refreshing}
-          className="data-[dragging=true]:border-primary data-[dragging=true]:bg-accent/40 overflow-hidden rounded-xl bg-surface transition-colors"
+          className="data-[dragging=true]:bg-accent/40 -my-2 rounded-xl transition-colors"
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
@@ -660,7 +660,7 @@ export function FilesView() {
             void upload(event.dataTransfer.files);
           }}
         >
-          <Table>
+          <Table rows="spaced">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10">

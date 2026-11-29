@@ -36,6 +36,14 @@ test("a folder opened before shows at once on the next visit", async ({ page }) 
     });
   }
   await expect(page.locator("[aria-busy='false']")).toBeVisible();
+  // Each row stands apart, like the Automations list: space between one row and the next.
+  const rows = page.locator("tbody > tr");
+  const boxes = await Promise.all(
+    (await rows.all()).map(async (row) => (await row.boundingBox())!),
+  );
+  const gaps = boxes.slice(1).map((box, at) => box.y - (boxes[at].y + boxes[at].height));
+  expect(gaps.length).toBeGreaterThan(5);
+  for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(6);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Files Starting Folders.png`, fullPage: true });
 
   // Away and back: the folders are on screen from the saved listing, then kept fresh.
