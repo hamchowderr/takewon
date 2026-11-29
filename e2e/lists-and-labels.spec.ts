@@ -177,8 +177,6 @@ test("lists, labels and the bars around them", async ({ page }) => {
   await pause(page);
   await page.keyboard.press("Escape");
   await page.goto("/help");
-  await expect(page.getByRole("radio", { name: /Automations And Runs/ })).toBeVisible();
-  await expect(page.getByRole("radio", { name: /Something Else/ })).toBeVisible();
 
   // The team switcher only switches teams.
   await page.getByRole("button", { name: "Reyes Media, switch team" }).click();

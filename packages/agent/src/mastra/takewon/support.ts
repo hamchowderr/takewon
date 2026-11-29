@@ -9,12 +9,12 @@ import { dash, dashFor, plainError } from "./convex";
  * support.test.ts fails when the two differ.
  */
 export const SUPPORT_CATEGORIES = [
-  ["automations", "Automations And Runs", "Something didn't start, stopped or failed."],
-  ["results", "Clips, Captions And Edits", "Something came out looking or sounding wrong."],
-  ["files", "Uploads And Files", "A file won't upload, play or show up."],
+  ["automations", "Automations and Runs", "Something didn't start, stopped or failed."],
+  ["results", "Clips, Captions and Edits", "Something came out looking or sounding wrong."],
+  ["files", "Uploads and Files", "A file won't upload, play or show up."],
   ["connections", "Connected Apps", "Slack, Discord, Telegram, n8n or an AI app."],
-  ["account", "Account And Team", "Signing in, members and invites."],
-  ["billing", "Plan And Billing", "Your trial, plan or a payment."],
+  ["account", "Account and Team", "Signing in, members and invites."],
+  ["billing", "Plan and Billing", "Your trial, plan or a payment."],
   ["idea", "An Idea", "Something you'd like Takewon to do."],
   ["other", "Something Else", "Anything that fits nowhere above."],
 ] as const;

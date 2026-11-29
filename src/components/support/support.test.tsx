@@ -46,22 +46,62 @@ beforeEach(() => {
 });
 
 describe("Get Help", () => {
-  test("with no questions yet, it opens on the form, guesses the category from the page and sends", async () => {
+  test("the front page offers the topics, Ask a Question and the other ways in", () => {
     place.pathname = "/help";
     place.search = "from=%2Fruns";
+    answerQuery(api.support.mine, []);
+    renderInApp(<HelpView />);
+    expect(screen.getByRole("heading", { name: "Get Help" })).toBeTruthy();
+    // No questions yet, so no list of them.
+    expect(screen.queryByRole("heading", { name: "Your Questions" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "What Do You Need Help With?" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "support@example.test" })).toBeTruthy();
+    // The how-to videos play right here, not on another site.
+    fireEvent.click(screen.getByRole("button", { name: /Watch the Videos/ }));
+    const videos = screen.getByRole("region", { name: "How-To Videos" });
+    expect(videos.querySelector("video")?.getAttribute("src")).toBe(
+      "https://takewon.com/watch/01-getting-set-up.mp4",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Approvals/ }));
+    expect(videos.querySelector("video")?.getAttribute("src")).toBe(
+      "https://takewon.com/watch/11-approvals.mp4",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Uploads and Files/ }));
+    expect(replaced).toHaveBeenCalledWith("/help?from=%2Fruns&new=1&topic=files", {
+      scroll: false,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Ask a Question" }));
+    expect(replaced).toHaveBeenCalledWith("/help?from=%2Fruns&new=1", { scroll: false });
+  });
+
+  test("a topic picked on the front page starts the form on it", () => {
+    place.pathname = "/help";
+    place.search = "from=%2Fruns&new=1&topic=billing";
+    answerQuery(api.support.mine, []);
+    renderInApp(<HelpView />);
+    expect(
+      screen.getByRole("radio", { name: /Plan and Billing/ }).getAttribute("aria-checked"),
+    ).toBe("true");
+  });
+
+  test("the form guesses the category from the page, says what goes with it, and sends", async () => {
+    place.pathname = "/help";
+    place.search = "from=%2Fruns&new=1";
     answerQuery(api.support.mine, []);
     const open = mutationOf(api.support.open);
     open.mockResolvedValue({ ticketId: "t9", number: 9, address: "/help?ticket=t9" });
     renderInApp(<HelpView />);
 
-    expect(screen.getByRole("link", { name: "support@example.test" })).toBeTruthy();
-    // Came from Runs, so it starts on Automations And Runs.
+    const sent = screen.getByRole("complementary", { name: "Sent with it" });
+    expect(sent.textContent).toContain(TEAM.name);
+    expect(sent.textContent).toContain("/runs");
+    // Came from Runs, so it starts on Automations and runs.
     expect(
-      screen.getByRole("radio", { name: /Automations And Runs/ }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: /Automations and Runs/ }).getAttribute("aria-checked"),
     ).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: /Uploads And Files/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Uploads and Files/ }));
     expect(
-      screen.getByRole("radio", { name: /Uploads And Files/ }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: /Uploads and Files/ }).getAttribute("aria-checked"),
     ).toBe("true");
 
     const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
@@ -90,7 +130,7 @@ describe("Get Help", () => {
 
   test("with no guess from the page, a category has to be picked before it sends", () => {
     place.pathname = "/help";
-    place.search = "";
+    place.search = "new=1";
     answerQuery(api.support.mine, []);
     renderInApp(<HelpView />);
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hi" } });
@@ -98,11 +138,11 @@ describe("Get Help", () => {
     const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     // Arrow keys move through the choices, like any radio group.
-    const first = screen.getByRole("radio", { name: /Automations And Runs/ });
+    const first = screen.getByRole("radio", { name: /Automations and Runs/ });
     expect(first.tabIndex).toBe(0);
     fireEvent.keyDown(first, { key: "ArrowDown" });
     expect(
-      screen.getByRole("radio", { name: /Clips, Captions And Edits/ }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: /Clips, Captions and Edits/ }).getAttribute("aria-checked"),
     ).toBe("true");
     expect(send.disabled).toBe(false);
   });
@@ -113,17 +153,33 @@ describe("Get Help", () => {
     answerQuery(api.support.mine, []);
     localStorage.removeItem("takewon-agent-open");
     renderInApp(<HelpView />);
-    fireEvent.click(screen.getByRole("button", { name: "Ask the assistant" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask the Assistant" }));
     expect(localStorage.getItem("takewon-agent-open")).toBe("1");
   });
 
-  test("lists questions with a new answer, and opening one shows it and counts it read", () => {
+  test("lists open questions with where each stands, and solved ones behind Solved", () => {
     place.pathname = "/help";
-    place.search = "ticket=t1";
+    place.search = "";
     answerQuery(api.support.mine, [
       request(),
       request({ id: "t2", subject: "Old one", status: "closed", unread: false }),
     ]);
+    renderInApp(<HelpView />);
+    expect(screen.getByRole("heading", { name: "Your Questions" })).toBeTruthy();
+    expect(screen.getByText("New Answer")).toBeTruthy();
+    expect(screen.getAllByText("Clips, Captions and Edits").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Old one")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Solved/ }));
+    expect(screen.getByText("Old one")).toBeTruthy();
+    expect(screen.getAllByText("Solved").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Old one/ }));
+    expect(replaced).toHaveBeenCalledWith("/help?ticket=t2", { scroll: false });
+  });
+
+  test("a question opens on its own page with its details, and counts as read", () => {
+    place.pathname = "/help";
+    place.search = "ticket=t1";
+    answerQuery(api.support.mine, [request()]);
     answerQuery(api.support.conversation, {
       ticket: request({ via: "assistant" }),
       messages,
@@ -131,15 +187,19 @@ describe("Get Help", () => {
     const markRead = mutationOf(api.support.markRead);
     renderInApp(<HelpView />);
 
-    expect(screen.getByText("New answer")).toBeTruthy();
-    expect(screen.getByText("Solved")).toBeTruthy();
-    expect(screen.getAllByText("Clips, Captions And Edits").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Captions are late" })).toBeTruthy();
     expect(screen.getByText("Fixed now.")).toBeTruthy();
     expect(markRead).toHaveBeenCalledWith({ ticketId: "t1" });
+    const about = screen.getByRole("complementary", { name: "About this question" });
+    expect(about.textContent).toContain("#7");
+    expect(about.textContent).toContain("Clips, Captions and Edits");
     expect(screen.getByText("Opened by the assistant in chat")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "This is solved" }));
+    fireEvent.click(screen.getByRole("button", { name: "This Is Solved" }));
     expect(mutationOf(api.support.close)).toHaveBeenCalledWith({ ticketId: "t1" });
+    // Back to the front page.
+    fireEvent.click(screen.getByRole("button", { name: "Get Help" }));
+    expect(replaced).toHaveBeenCalledWith("/help", { scroll: false });
   });
 
   test("writing again sends with Ctrl+Enter", async () => {
@@ -165,7 +225,7 @@ describe("Get Help", () => {
     answerQuery(api.support.mine, [request({ unread: false })]);
     answerQuery(api.support.canReportProblem, true);
     renderInApp(<HelpView />);
-    fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
+    fireEvent.click(screen.getByRole("button", { name: "Report a Problem" }));
     expect(replaced).toHaveBeenCalledWith("/help?new=problem", { scroll: false });
   });
 
@@ -175,10 +235,10 @@ describe("Get Help", () => {
     answerQuery(api.support.mine, [request({ unread: false })]);
     answerQuery(api.support.canReportProblem, true);
     renderInApp(<HelpView />);
-    expect(screen.getByRole("form", { name: "Report a problem" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Report a problem" })).toBeTruthy();
+    expect(screen.getByRole("form", { name: "Report a Problem" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Report a Problem" })).toBeTruthy();
     expect(
-      screen.getByRole("radio", { name: /Automations And Runs/ }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: /Automations and Runs/ }).getAttribute("aria-checked"),
     ).toBe("true");
     expect(screen.getByText(/steps of\s+your latest failed run/)).toBeTruthy();
   });
@@ -189,17 +249,17 @@ describe("Get Help", () => {
     answerQuery(api.support.mine, [request({ unread: false })]);
     answerQuery(api.support.canReportProblem, false);
     renderInApp(<HelpView />);
-    expect(screen.getByRole("button", { name: "New question" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ask a Question" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Report a Problem" })).toBeNull();
   });
 
-  test("a team member with no requests yet sees the question form", () => {
+  test("a team member with no requests yet can still ask, and is never told about problems", () => {
     place.pathname = "/help";
-    place.search = "";
+    place.search = "new=1";
     answerQuery(api.support.mine, []);
     answerQuery(api.support.canReportProblem, false);
     renderInApp(<HelpView />);
-    expect(screen.getByRole("form", { name: "Ask a new question" })).toBeTruthy();
+    expect(screen.getByRole("form", { name: "Ask a Question" })).toBeTruthy();
     expect(screen.queryByText(/Only a team owner or admin can report a problem/)).toBeNull();
   });
 
@@ -210,7 +270,7 @@ describe("Get Help", () => {
     answerQuery(api.support.canReportProblem, false);
     renderInApp(<HelpView />);
     expect(screen.getByText(/Only a team owner or admin can report a problem/)).toBeTruthy();
-    expect(screen.queryByRole("form", { name: "Report a problem" })).toBeNull();
+    expect(screen.queryByRole("form", { name: "Report a Problem" })).toBeNull();
   });
 
   test("a request the Factory fixed shows as Fixed to the customer", () => {
