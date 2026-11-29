@@ -75,12 +75,6 @@ test("shows linked automations together and grows the chain from there", async (
     page.getByTestId("chain-canvas").getByRole("article", { name: "Ready To Post" }),
   ).toContainText("This automation");
 
-  // The After this column on the editor leads to the chain too.
-  await page.getByRole("tab", { name: "Editor" }).click();
-  await page.goto(clipsUrl);
-  await page.getByRole("button", { name: /After this/ }).click();
-  await page.getByRole("button", { name: "See the whole chain" }).click();
-  await expect(page.getByTestId("chain-canvas")).toBeVisible();
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const sideways = await page.evaluate(

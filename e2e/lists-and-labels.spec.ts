@@ -101,6 +101,18 @@ test("lists, labels and the bars around them", async ({ page }) => {
   await pause(page);
   await page.keyboard.press("Escape");
 
+  // Another trigger is picked from the Add step list, and what runs after this automation
+  // lives on the Chain tab alone: neither has a button of its own on the canvas.
+  await expect(bar.getByRole("button", { name: "Add trigger" })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: /After this/ })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Add step" }).click();
+  const list = page.getByRole("complementary", { name: "Steps you can add" });
+  await expect(list.getByRole("heading", { name: "Triggers" })).toBeVisible();
+  await expect(list.getByRole("button", { name: "Another trigger", exact: true })).toBeVisible();
+  await shot(page, "Add Step With Triggers");
+  await pause(page);
+  await list.getByRole("button", { name: "Close the list of steps" }).click();
+
   // The automation's Runs tab: rows apart, each named by its day and time.
   await page.getByRole("tab", { name: "Runs" }).click();
   const tabRows = page.getByRole("list", { name: "Runs of this automation" }).locator("li");

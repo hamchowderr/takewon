@@ -11,7 +11,7 @@ import { renderInApp } from "@/test/render";
 import { ReactFlowProvider } from "@xyflow/react";
 
 import { chainNodeTypes, ChainView, chainLayout } from "./chain-view";
-import { FollowOnsPanel, useSetUp } from "./follow-ons";
+import { useSetUp } from "./follow-ons";
 
 const CLIPS = "auto_clips" as Id<"automations">;
 const BRAND = "auto_brand" as Id<"automations">;
@@ -161,21 +161,5 @@ describe("the chain view", () => {
     expect(automations.get(BACKUP)!.x).toBe(automations.get(BRAND)!.x);
     expect(automations.get(BACKUP)!.y).toBeGreaterThan(automations.get(BRAND)!.y);
     expect(suggestions[2]).toEqual([[BRAND, "ready-to-post"]]);
-  });
-
-  test("is reached from the After this column when the automation is linked", async () => {
-    let shown = false;
-    renderInApp(
-      <FollowOnsPanel
-        automationId={CLIPS}
-        automationName="Clips For Social"
-        followOns={{ following: [], suggestions: [] }}
-        onShowChain={() => {
-          shown = true;
-        }}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "See the whole chain" }));
-    expect(shown).toBe(true);
   });
 });

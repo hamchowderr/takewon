@@ -266,9 +266,9 @@ test("the first-step hint and the On switches stay clear at a small laptop size"
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const hint = page.getByTestId("canvas-first-step-hint");
   await expect(hint).toBeVisible();
-  await page.getByRole("button", { name: "Add trigger" }).click();
+  await addTrigger(page);
   await expect(page.locator(".react-flow__node-trigger")).toHaveCount(2);
-  await page.getByRole("button", { name: "Add trigger" }).click();
+  await addTrigger(page);
   await expect(page.locator(".react-flow__node-trigger")).toHaveCount(3);
   await page.waitForTimeout(800);
   const canvas = await box(page, "[data-testid=canvas]");
@@ -328,3 +328,12 @@ test("the first-step hint and the On switches stay clear at a small laptop size"
     expect(s.x + s.width).toBeLessThanOrEqual(Math.min(list.x + list.width, SIZES[0].width));
   }
 });
+
+/** Another trigger is picked from the same list as the steps, under Add step. */
+async function addTrigger(page: Page) {
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page
+    .getByRole("complementary", { name: "Steps you can add" })
+    .getByRole("button", { name: "Another trigger", exact: true })
+    .click();
+}
