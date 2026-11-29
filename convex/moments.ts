@@ -33,7 +33,7 @@ import { startingFileName } from "./lib/outputs";
 import { signAgentToken } from "./reviewAgent";
 
 /**
- * The "pick" stage of the Best moments and Chapters steps (see lib/moments.ts): gets each
+ * The "pick" stage of the Best Moments and Chapters steps (see lib/moments.ts): gets each
  * video's words, asks the agent server's model to pick from the transcript, and hands the
  * answers back to the run, which checks every pick against the words itself.
  *
