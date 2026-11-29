@@ -103,6 +103,7 @@ test("the settings menu is short, and every app lives under Integrations", async
   const tabs = page.getByRole("tablist", { name: "Agent" });
   await expect(tabs.getByRole("tab")).toHaveText([
     "Setup",
+    "Instructions And Skills",
     "What It Can Do",
     "Your Anthropic Key",
     "Studio",

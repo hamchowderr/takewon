@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { answerQuery, resetConvex } from "@/test/convex";
+import { answerQuery, mutationOf, resetConvex } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import type { AgentProfile } from "./agent-profile";
@@ -23,6 +23,24 @@ const SETTINGS = {
   agentModels: AGENT_MODELS.map(({ id, name, note }) => ({ id, name, note })),
   mostHouseRules: MAX_HOUSE_RULES_CHARS,
   anthropicKey: null,
+};
+
+const TEAM_AGENT = {
+  canEdit: true,
+  published: 2,
+  content: { instructions: "Clips no longer than 45 seconds.", skills: [] },
+  hasDraft: false,
+  draftAt: null,
+  versions: [
+    {
+      number: 2,
+      note: "Shorter clips",
+      byName: "Jordan Lee",
+      at: Date.UTC(2026, 10, 28),
+      skills: 0,
+    },
+    { number: 1, note: null, byName: "Jordan Lee", at: Date.UTC(2026, 10, 27), skills: 0 },
+  ],
 };
 
 // The hosted agent server: no sandbox, no browser.
@@ -54,6 +72,7 @@ describe("Settings → Agent", () => {
     resetConvex();
     window.history.replaceState(null, "", "/settings/agent");
     answerQuery(api.teamSettings.get, SETTINGS);
+    answerQuery(api.teamAgent.get, TEAM_AGENT);
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -63,7 +82,12 @@ describe("Settings → Agent", () => {
     renderInApp(<AgentSettings />);
     const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
     // No Studio for a hosted customer.
-    expect(tabs).toEqual(["Setup", "What It Can Do", "Your Anthropic Key"]);
+    expect(tabs).toEqual([
+      "Setup",
+      "Instructions And Skills",
+      "What It Can Do",
+      "Your Anthropic Key",
+    ]);
     expect(
       await screen.findByText(
         "Default is Claude Sonnet 5.5, the model your agent server is set up with.",
@@ -147,7 +171,76 @@ describe("Settings → Agent", () => {
     answerQuery(api.agentStudio.access, { edition: "self-hosted", canOpen: false, address: null });
     serveProfile(HOSTED_PROFILE);
     renderInApp(<AgentSettings />);
-    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(4));
     expect(screen.queryByRole("tab", { name: "Studio" })).toBeNull();
+  });
+
+  describe("Instructions And Skills", () => {
+    test("an owner adds a skill and publishes, with a note", async () => {
+      answerQuery(api.agentStudio.access, { edition: "hosted", canOpen: false, address: null });
+      serveProfile(HOSTED_PROFILE);
+      renderInApp(<AgentSettings />);
+      const user = userEvent.setup();
+      await openTab("Instructions And Skills");
+      expect(await screen.findByRole("status")).toHaveTextContent("The agent uses version 2.");
+      expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+      await user.click(screen.getByRole("button", { name: "Add Skill" }));
+      await user.type(screen.getByLabelText("Name"), "Hook Ideas");
+      await user.tab();
+      expect(screen.getByLabelText("Name")).toHaveValue("hook-ideas");
+      await user.type(screen.getByLabelText("When To Use"), "Use for hooks.");
+      await user.type(screen.getByLabelText("What To Do"), "Three hooks.");
+      await user.type(screen.getByLabelText("What changed"), "Hooks skill");
+      await user.click(screen.getByRole("button", { name: "Publish" }));
+
+      await waitFor(() =>
+        expect(mutationOf(api.teamAgent.publish)).toHaveBeenCalledWith({
+          organizationId: TEAM.id,
+          note: "Hooks skill",
+        }),
+      );
+      expect(mutationOf(api.teamAgent.saveDraft)).toHaveBeenCalledWith({
+        organizationId: TEAM.id,
+        content: {
+          instructions: "Clips no longer than 45 seconds.",
+          skills: [
+            { name: "hook-ideas", description: "Use for hooks.", instructions: "Three hooks." },
+          ],
+        },
+      });
+    });
+
+    test("an earlier version is put back into the draft, not published", async () => {
+      answerQuery(api.agentStudio.access, { edition: "hosted", canOpen: false, address: null });
+      serveProfile(HOSTED_PROFILE);
+      renderInApp(<AgentSettings />);
+      await openTab("Instructions And Skills");
+      const versions = await screen.findByRole("list", { name: "Versions" });
+      expect(within(versions).getByText("In use")).toBeInTheDocument();
+      expect(within(versions).queryByRole("button", { name: "Put Back Version 2" })).toBeNull();
+      await userEvent
+        .setup()
+        .click(within(versions).getByRole("button", { name: "Put Back Version 1" }));
+      await waitFor(() =>
+        expect(mutationOf(api.teamAgent.restore)).toHaveBeenCalledWith({
+          organizationId: TEAM.id,
+          number: 1,
+        }),
+      );
+      expect(mutationOf(api.teamAgent.publish)).not.toHaveBeenCalled();
+    });
+
+    test("a member reads it but cannot change it", async () => {
+      answerQuery(api.agentStudio.access, { edition: "hosted", canOpen: false, address: null });
+      answerQuery(api.teamAgent.get, { ...TEAM_AGENT, canEdit: false });
+      serveProfile(HOSTED_PROFILE);
+      renderInApp(<AgentSettings />);
+      await openTab("Instructions And Skills");
+      expect(await screen.findByRole("textbox", { name: "Instructions" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add Skill" })).toBeNull();
+      expect(screen.getByText("Only a team owner or admin can change this.")).toBeInTheDocument();
+    });
   });
 });

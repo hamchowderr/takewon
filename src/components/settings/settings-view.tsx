@@ -14,6 +14,7 @@ import { useActiveTeam } from "@/lib/team-context";
 
 import { AgentAbilities } from "./agent-abilities";
 import { AgentCard } from "./agent-card";
+import { AgentTeamCard } from "./agent-team-card";
 import { modelName, useAgentProfile } from "./agent-profile";
 import { AgentStudioCard } from "./agent-studio-card";
 import { AnthropicKeyCard } from "./anthropic-key-card";
@@ -99,6 +100,7 @@ export function AgentSettings() {
       label="Agent"
       tabs={[
         { id: "setup", label: "Setup" },
+        { id: "instructions", label: "Instructions And Skills" },
         { id: "abilities", label: "What It Can Do" },
         { id: "key", label: "Your Anthropic Key" },
         ...(studio.canOpen ? [{ id: "studio", label: "Studio" }] : []),
@@ -112,6 +114,9 @@ export function AgentSettings() {
           canEdit={settings.canEdit}
           defaultModel={defaultModel}
         />
+      </TabsContent>
+      <TabsContent value="instructions">
+        <AgentTeamCard />
       </TabsContent>
       <TabsContent value="abilities">
         <AgentAbilities state={profile} edition={studio.edition} canManageServer={studio.canOpen} />

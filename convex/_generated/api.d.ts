@@ -190,6 +190,7 @@ import type * as storyboards from "../storyboards.js";
 import type * as stuck from "../stuck.js";
 import type * as subtitleTranslation from "../subtitleTranslation.js";
 import type * as support from "../support.js";
+import type * as teamAgent from "../teamAgent.js";
 import type * as teamDeletion from "../teamDeletion.js";
 import type * as teamSettings from "../teamSettings.js";
 import type * as teamSteps from "../teamSteps.js";
@@ -398,6 +399,7 @@ declare const fullApi: ApiFromModules<{
   stuck: typeof stuck;
   subtitleTranslation: typeof subtitleTranslation;
   support: typeof support;
+  teamAgent: typeof teamAgent;
   teamDeletion: typeof teamDeletion;
   teamSettings: typeof teamSettings;
   teamSteps: typeof teamSteps;

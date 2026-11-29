@@ -242,7 +242,7 @@ export function AgentAbilities({
               label="Your team decides"
               items={[
                 "The model it runs on",
-                "House rules it always follows",
+                "Its instructions and skills, with every version kept",
                 "Default platforms for clips",
                 "Your own Anthropic key",
                 "Pages it keeps for your team and clients",

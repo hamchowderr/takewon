@@ -79,6 +79,8 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "automationFolders", index: "by_organization" },
   { table: "workflows", index: "by_organization" },
   { table: "teamSteps", index: "by_organization", batch: 50 },
+  { table: "teamAgents", index: "by_organization" },
+  { table: "teamAgentVersions", index: "by_organization_number", batch: 50 },
   { table: "runs", index: "by_organization" },
   { table: "runSteps", index: "by_organization_and_status" },
   { table: "jobs", index: "by_organization" },

@@ -1,6 +1,6 @@
-import type { Mastra } from "@mastra/core";
-import type { RequestContext } from "@mastra/core/request-context";
-import { resolveInstructionBlocks } from "@mastra/editor";
+import type { Mastra } from '@mastra/core';
+import type { RequestContext } from '@mastra/core/request-context';
+import { resolveInstructionBlocks } from '@mastra/editor';
 
 /**
  * The instructions last published for an agent in Studio's Editor, or undefined when
@@ -19,19 +19,19 @@ import { resolveInstructionBlocks } from "@mastra/editor";
 export async function publishedInstructions(
   mastra: Mastra | undefined,
   agentId: string,
-  requestContext: Pick<RequestContext, "toJSON">,
+  requestContext: Pick<RequestContext, 'toJSON'>,
 ): Promise<string | undefined> {
   if (!mastra?.getEditor()) return undefined;
   const storage = mastra.getStorage();
   if (!storage) return undefined;
   try {
-    const agents = await storage.getStore("agents");
-    const stored = await agents?.getByIdResolved(agentId, { status: "published" });
+    const agents = await storage.getStore('agents');
+    const stored = await agents?.getByIdResolved(agentId, { status: 'published' });
     if (!stored?.activeVersionId) return undefined;
     const { instructions } = stored;
     if (instructions == null) return undefined;
-    if (typeof instructions === "string") return instructions.trim() ? instructions : undefined;
-    const promptBlocksStorage = await storage.getStore("promptBlocks");
+    if (typeof instructions === 'string') return instructions.trim() ? instructions : undefined;
+    const promptBlocksStorage = await storage.getStore('promptBlocks');
     if (!promptBlocksStorage) return undefined;
     const text = await resolveInstructionBlocks(instructions, requestContext.toJSON(), {
       promptBlocksStorage,
@@ -40,7 +40,7 @@ export async function publishedInstructions(
   } catch (error) {
     mastra
       .getLogger()
-      ?.warn("Could not read the instructions published in Studio", { agentId, error });
+      ?.warn('Could not read the instructions published in Studio', { agentId, error });
     return undefined;
   }
 }
