@@ -15,6 +15,7 @@ const connected = {
   connectedAt: Date.UTC(2026, 10, 17, 18),
   connectedBy: "Jordan Lee",
   alertChannel: null,
+  myLink: null,
 };
 
 const channels = [
@@ -108,6 +109,28 @@ describe("the Slack card", () => {
     expect(screen.queryByLabelText("Bot User OAuth Token")).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Disconnect" }));
     expect(disconnect).toHaveBeenCalledWith({ organizationId: TEAM.id });
+  });
+
+  test("someone under another Slack email gets a code to send the app, and can unlink later", async () => {
+    answerQuery(api.slack.forTeam, { ...connected, canEdit: false });
+    actionOf(api.slackReview.channels).mockResolvedValue(channels);
+    const start = mutationOf(api.slack.startLink);
+    start.mockResolvedValue({ code: "A1B2C3D4E5", expiresAt: Date.now() + 900_000 });
+    const { unmount } = renderInApp(<SlackCard />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Link my Slack" }));
+    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    expect(await screen.findByText("link A1B2C3D4E5")).toBeInTheDocument();
+    unmount();
+
+    answerQuery(api.slack.forTeam, { ...connected, myLink: { linkedAt: Date.UTC(2026, 10, 28) } });
+    const unlink = mutationOf(api.slack.unlinkMe);
+    renderInApp(<SlackCard />);
+    expect(screen.getByText(/Linked by hand/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Unlink" }));
+    expect(unlink).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Your Slack account is unlinked"),
+    );
   });
 
   test("a member sees whether it is connected, and nothing to change", () => {

@@ -200,6 +200,26 @@ http.route({
   }),
 });
 
+// Someone sent "link <code>" to a team's Slack app: their Slack account is linked to the
+// member who made the code in Settings, for a Slack email that is not their email here.
+http.route({
+  path: "/slack/link",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const asked = await slackQuestion(request);
+    if (asked instanceof Response) return asked;
+    if (!asked.slackTeamId || !asked.slackUserId || !asked.code) {
+      return new Response("Missing slackTeamId, slackUserId or code", { status: 400 });
+    }
+    const answer = await ctx.runMutation(internal.slack.useLinkCode, {
+      code: asked.code,
+      slackTeamId: asked.slackTeamId,
+      slackUserId: asked.slackUserId,
+    });
+    return Response.json(answer);
+  }),
+});
+
 // Slack events the dashboard passes on from /api/slack/events: replies in a review's
 // Slack thread. Checked with the workspace's own signing secret, not the agent token.
 http.route({
@@ -623,12 +643,17 @@ http.route({
     const teamId = text("teamId");
     const serviceUrl = text("serviceUrl");
     // Teams always names an https address to post to; the browser tests' stand-in is local.
+    const postable =
+      serviceUrl.startsWith("https://") || serviceUrl.startsWith("http://127.0.0.1:");
+    const personalConversationId = text("personalConversationId");
     const found = await ctx.runAction(internal.microsoftTeamsChat.person, {
       tenantId,
       aadObjectId,
-      ...(teamId &&
-      (serviceUrl.startsWith("https://") || serviceUrl.startsWith("http://127.0.0.1:"))
+      ...(teamId && postable
         ? { team: { teamId, teamName: text("teamName") || "Team", serviceUrl } }
+        : {}),
+      ...(personalConversationId && postable
+        ? { personal: { conversationId: personalConversationId, serviceUrl } }
         : {}),
     });
     return Response.json(found);

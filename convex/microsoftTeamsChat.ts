@@ -45,6 +45,8 @@ export const person = internalAction({
     team: v.optional(
       v.object({ teamId: v.string(), teamName: v.string(), serviceUrl: v.string() }),
     ),
+    /** When they wrote in their 1:1 chat with the bot: where that chat is. */
+    personal: v.optional(v.object({ conversationId: v.string(), serviceUrl: v.string() })),
   },
   handler: async (ctx, args): Promise<TeamsPerson> => {
     const tenant: Doc<"teamsTenants"> | null = await ctx.runQuery(
@@ -66,6 +68,12 @@ export const person = internalAction({
       organizationId: tenant.organizationId,
     });
     if (!link) return { ok: false, reason: "not_linked" };
+    if (args.personal) {
+      await ctx.runMutation(internal.microsoftTeams.rememberPersonalChat, {
+        id: link._id,
+        ...args.personal,
+      });
+    }
     const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
       organizationId: link.organizationId,
     });

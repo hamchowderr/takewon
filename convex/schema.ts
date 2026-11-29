@@ -1311,8 +1311,23 @@ export default defineSchema({
     userId: v.string(),
     sessionToken: v.string(),
     sessionExpiresAt: v.number(),
+    // Linked on purpose with a code from Settings, because their Slack email is not the
+    // one they use here. Such a link is kept whatever their Slack email says.
+    linkedAt: v.optional(v.number()),
   })
     .index("by_slack_user", ["slackTeamId", "slackUserId"])
+    .index("by_organization", ["organizationId"])
+    .index("by_member", ["organizationId", "userId"]),
+
+  // A one-time code a member made in Settings to link their Slack account by hand: they
+  // send "link <code>" to the team's Slack app, which proves the Slack account is theirs.
+  slackLinkStarts: defineTable({
+    code: v.string(),
+    organizationId: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_code", ["code"])
     .index("by_organization", ["organizationId"]),
 
   // Discord servers a team added the dashboard's one Discord bot to. The bot itself is
@@ -1424,6 +1439,10 @@ export default defineSchema({
     linkedAt: v.number(),
     sessionToken: v.optional(v.string()),
     sessionExpiresAt: v.optional(v.number()),
+    // Their 1:1 chat with the bot, where their own alerts go. Kept from the first message
+    // they send the bot there, or made by the dashboard the first time it writes to them.
+    personalConversationId: v.optional(v.string()),
+    personalServiceUrl: v.optional(v.string()),
   })
     .index("by_aad_user", ["aadObjectId", "organizationId"])
     .index("by_member", ["organizationId", "userId"]),

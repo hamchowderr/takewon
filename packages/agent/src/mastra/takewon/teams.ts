@@ -60,7 +60,7 @@ export function useDashboardForTests(answer?: Ask): void {
 type Activity = {
   serviceUrl?: string;
   from?: { aadObjectId?: string };
-  conversation?: { tenantId?: string };
+  conversation?: { id?: string; tenantId?: string; conversationType?: string };
   channelData?: { tenant?: { id?: string }; team?: { id?: string; name?: string } };
 };
 
@@ -71,11 +71,19 @@ export function questionFor(raw: unknown): Record<string, string> | null {
   const aadObjectId = activity.from?.aadObjectId;
   if (!tenantId || !aadObjectId) return null;
   const team = activity.channelData?.team;
+  // A message in the person's own chat with the bot: that chat is where their alerts go.
+  const personal =
+    activity.conversation?.conversationType === "personal" && activity.conversation.id
+      ? activity.conversation.id
+      : null;
   return {
     tenantId,
     aadObjectId,
     ...(team?.id && activity.serviceUrl
       ? { teamId: team.id, teamName: team.name ?? "", serviceUrl: activity.serviceUrl }
+      : {}),
+    ...(personal && activity.serviceUrl
+      ? { personalConversationId: personal, serviceUrl: activity.serviceUrl }
       : {}),
   };
 }
@@ -104,10 +112,10 @@ const askReviewOfDashboard: AskReview = async (body) => {
   if (!site || !secret) return null;
   try {
     const response = await fetch(`${site}/teams/review-reply`, {
-      method: 'POST',
+      method: "POST",
       headers: {
         authorization: `Bearer ${signForDashboard(secret)}`,
-        'content-type': 'application/json',
+        "content-type": "application/json",
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
@@ -115,7 +123,7 @@ const askReviewOfDashboard: AskReview = async (body) => {
     if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
     return (await response.json()) as ReviewAnswer;
   } catch (error) {
-    console.error('[teams] could not reach the dashboard', error);
+    console.error("[teams] could not reach the dashboard", error);
     return null;
   }
 };
@@ -130,7 +138,6 @@ export function useReviewDashboardForTests(answer?: AskReview): void {
 type ThreadActivity = Activity & {
   id?: string;
   text?: string;
-  conversation?: { id?: string; tenantId?: string };
 };
 
 /**
@@ -139,10 +146,10 @@ type ThreadActivity = Activity & {
  */
 export function reviewQuestionFor(raw: unknown, text: string): Record<string, string> | null {
   const activity = (raw ?? {}) as ThreadActivity;
-  const conversation = activity.conversation?.id ?? '';
-  const at = conversation.indexOf(';messageid=');
+  const conversation = activity.conversation?.id ?? "";
+  const at = conversation.indexOf(";messageid=");
   if (at < 0) return null;
-  const rootActivityId = conversation.slice(at + ';messageid='.length);
+  const rootActivityId = conversation.slice(at + ";messageid=".length);
   const tenantId = activity.conversation?.tenantId ?? activity.channelData?.tenant?.id;
   const aadObjectId = activity.from?.aadObjectId;
   if (!rootActivityId || !activity.id || !tenantId || !aadObjectId) return null;
@@ -152,8 +159,8 @@ export function reviewQuestionFor(raw: unknown, text: string): Record<string, st
     conversationId: conversation.slice(0, at),
     rootActivityId,
     activityId: activity.id,
-    text: text || activity.text || '',
-    botName: env.TEAMS_APP_NAME || 'Takewon',
+    text: text || activity.text || "",
+    botName: env.TEAMS_APP_NAME || "Takewon",
   };
 }
 
@@ -179,7 +186,7 @@ async function asReviewReply(
  * left alone, so the agent still answers only when it is tagged.
  */
 export const teamsReviewRepliesOnly: ChannelHandler = async (thread, message) => {
-  if (!thread.id.startsWith('teams:')) return;
+  if (!thread.id.startsWith("teams:")) return;
   if (message.author.isBot || message.author.isMe) return;
   await asReviewReply(thread, message);
 };

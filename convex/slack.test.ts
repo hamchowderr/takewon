@@ -243,6 +243,110 @@ describe("what the agent server is told", () => {
   });
 });
 
+describe("linking a Slack account by hand", () => {
+  async function connected() {
+    const setup = await setUp();
+    await setup.owner.as.action(api.slack.connect, {
+      organizationId: setup.team,
+      botToken: TOKEN,
+      signingSecret: SIGNING,
+    });
+    // Maya's Slack is under her old studio email, not the one she uses in the dashboard.
+    slackUsers = { U0MAYA: { email: "maya@old-studio.test" } };
+    return setup;
+  }
+  const link = (
+    t: ReturnType<typeof backend>,
+    code: string,
+    slackUserId = "U0MAYA",
+    slackTeamId = "T0SALT",
+  ) => t.mutation(internal.slack.useLinkCode, { code, slackTeamId, slackUserId });
+
+  test("a member sends the code from Settings and is known by that Slack account from then on", async () => {
+    const { t, team, member } = await connected();
+    expect(
+      await t.action(internal.slack.person, { slackTeamId: "T0SALT", slackUserId: "U0MAYA" }),
+    ).toMatchObject({
+      ok: false,
+      reason: "not_member",
+    });
+    const { code } = await member.as.mutation(api.slack.startLink, { organizationId: team });
+    expect(code).toMatch(/^[A-F0-9]{10}$/);
+    expect(await link(t, code.toLowerCase())).toEqual({
+      ok: true,
+      message: "Linked. I know you as Maya Ortiz on the team now, so ask me anything.",
+    });
+    expect(
+      await t.action(internal.slack.person, { slackTeamId: "T0SALT", slackUserId: "U0MAYA" }),
+    ).toMatchObject({
+      ok: true,
+      name: "Maya Ortiz",
+    });
+    expect(await member.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      myLink: { linkedAt: expect.any(Number) },
+    });
+    // Still linked once the agent's day-long sign-in is renewed: the email is not asked again.
+    await t.run(async (ctx) => {
+      const row = (await ctx.db.query("slackPeople").first())!;
+      await ctx.db.patch(row._id, { sessionExpiresAt: 0 });
+    });
+    expect(
+      await t.action(internal.slack.person, { slackTeamId: "T0SALT", slackUserId: "U0MAYA" }),
+    ).toMatchObject({
+      ok: true,
+      name: "Maya Ortiz",
+    });
+    expect(
+      await t.query(internal.slack.linkedUserOf, {
+        organizationId: team,
+        slackTeamId: "T0SALT",
+        slackUserId: "U0MAYA",
+      }),
+    ).toBe(member.id);
+
+    await member.as.mutation(api.slack.unlinkMe, { organizationId: team });
+    expect(
+      await t.action(internal.slack.person, { slackTeamId: "T0SALT", slackUserId: "U0MAYA" }),
+    ).toMatchObject({
+      ok: false,
+      reason: "not_member",
+    });
+  });
+
+  test("a code works once, runs out, and only in the workspace of the team that made it", async () => {
+    const { t, team, member } = await connected();
+    const { code } = await member.as.mutation(api.slack.startLink, { organizationId: team });
+    expect(await link(t, code, "U0MAYA", "T0OTHER")).toMatchObject({ ok: false });
+    // Tried in the wrong place, the code is spent.
+    expect(await link(t, code)).toMatchObject({ ok: false });
+    expect(await link(t, "0000000000")).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Link my Slack"),
+    });
+    vi.useFakeTimers();
+    const late = await member.as.mutation(api.slack.startLink, { organizationId: team });
+    vi.advanceTimersByTime(16 * 60 * 1000);
+    expect(await link(t, late.code)).toMatchObject({ ok: false });
+    vi.useRealTimers();
+  });
+
+  test("the agent server's /slack/link needs the shared secret", async () => {
+    const { t, team, member } = await connected();
+    const { code } = await member.as.mutation(api.slack.startLink, { organizationId: team });
+    const call = async (secret: string) =>
+      await t.fetch("/slack/link", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${await agentToken(secret)}`,
+        },
+        body: JSON.stringify({ slackTeamId: "T0SALT", slackUserId: "U0MAYA", code }),
+      });
+    expect((await call("a-different-secret-of-32-characters!")).status).toBe(401);
+    expect(await (await call(SECRET)).json()).toMatchObject({ ok: true });
+  });
+});
+
 describe("the agent in Slack once nothing new can start", () => {
   test("a blocked team, or one whose trial is over, is told why, even someone found before", async () => {
     const { t, team, owner } = await setUp();

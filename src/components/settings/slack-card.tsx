@@ -175,6 +175,85 @@ function ReviewAlerts({
  * the team owns, made in one click from a filled-in manifest: no outside service, and
  * nothing to pay for.
  */
+/**
+ * For someone whose Slack profile email is not the one they use here: a one-time code to
+ * send to the team's Slack app, which then knows that Slack account is them.
+ */
+function MySlackLink({ linkedAt }: { linkedAt: number | null }) {
+  const team = useActiveTeam();
+  const startLink = useMutation(api.slack.startLink);
+  const unlinkMe = useMutation(api.slack.unlinkMe);
+  const [code, setCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onStart() {
+    setBusy(true);
+    try {
+      const made = await startLink({ organizationId: team.id });
+      setCode(made.code);
+    } catch (err) {
+      toast.error(errorMessage(err, "No code could be made. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onUnlink() {
+    setBusy(true);
+    try {
+      await unlinkMe({ organizationId: team.id });
+      setCode(null);
+      toast.success("Your Slack account is unlinked");
+    } catch (err) {
+      toast.error(errorMessage(err, "That could not be unlinked. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-2" aria-label="Your Slack account">
+      <p className="text-sm font-medium">Your Slack account</p>
+      {linkedAt ? (
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span>
+            Linked by hand
+            <span className="text-muted-foreground">
+              {" "}
+              ·{" "}
+              {new Date(linkedAt).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </span>
+          </span>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onUnlink}>
+            Unlink
+          </Button>
+        </div>
+      ) : code ? (
+        <p className="text-sm" data-slack-link-code>
+          Send <code className="bg-muted rounded px-1.5 py-0.5 font-mono">link {code}</code> to the
+          app in Slack within 15 minutes, in a direct message or by tagging it.
+        </p>
+      ) : (
+        <>
+          <p className="text-muted-foreground text-sm">
+            Is your Slack email different from the one you use here? Link your Slack account by hand
+            instead.
+          </p>
+          <div>
+            <Button size="sm" variant="outline" disabled={busy} onClick={onStart}>
+              Link my Slack
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function SlackCard() {
   const team = useActiveTeam();
   const slack = useQuery(api.slack.forTeam, { organizationId: team.id });
@@ -254,10 +333,12 @@ export function SlackCard() {
             </dd>
           </dl>
           <p className="text-muted-foreground text-sm">
-            The agent knows people by the email address on their Slack profile, and does only what
-            they could do here. Someone not on the team gets a note saying so.
+            The agent knows people by the email address on their Slack profile, or by the Slack
+            account they linked below, and does only what they could do here. Someone not on the
+            team gets a note saying so.
           </p>
           <ReviewAlerts channel={slack.alertChannel} canEdit={slack.canEdit} />
+          <MySlackLink linkedAt={slack.myLink?.linkedAt ?? null} />
           {slack.canEdit && (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => setEditing(true)} disabled={busy !== null}>

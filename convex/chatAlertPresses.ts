@@ -107,11 +107,19 @@ export const slackPress = internalAction({
       await tell("That approval is no longer in the dashboard.");
       return;
     }
-    const email = await emailOf(token, args.slackUserId);
     const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
       organizationId: connection.organizationId,
     });
-    const member = email ? team.members.find((one) => one.email.toLowerCase() === email) : null;
+    // Linked by hand in Settings, or else known by their Slack email.
+    const linkedUserId: string | null = await ctx.runQuery(internal.slack.linkedUserOf, {
+      organizationId: connection.organizationId,
+      slackTeamId: connection.slackTeamId,
+      slackUserId: args.slackUserId,
+    });
+    const linked = linkedUserId ? team.members.find((one) => one.userId === linkedUserId) : null;
+    const email = linked ? null : await emailOf(token, args.slackUserId);
+    const member =
+      linked ?? (email ? team.members.find((one) => one.email.toLowerCase() === email) : null);
     if (!member) {
       await tell(
         email
