@@ -29,6 +29,16 @@ const isTest = (file) => /\.test\.m?[jt]sx?$/.test(file) || /(^|\/)(test|e2e)\//
 // lists them. Tests and generated files are not counted.
 const SEAMS = {
   "convex/clients.ts": ["./paid/portal"],
+  "convex/mcp.ts": ["./lib/approvals.paid"],
+  "convex/runs.ts": ["./lib/approvals.paid"],
+  "packages/automation-core/src/index.ts": ["./approval.paid"],
+  "packages/automation-core/src/logic.ts": ["./approval.paid"],
+  "packages/automation-core/src/registry.ts": ["./approval.paid"],
+  "packages/automation-core/src/workflows.ts": ["./approval.paid"],
+  "src/components/automations/clips-run.tsx": ["./approval-status.paid"],
+  "src/components/automations/node-panel.tsx": ["./approval-panel.paid"],
+  "src/components/automations/run-steps.tsx": ["./approval-status.paid"],
+  "src/components/automations/workflow-bar.tsx": ["./approval-panel.paid"],
   "src/components/review/review-room.tsx": ["./share-dialog.paid"],
   "src/components/clients/client-view.tsx": ["./portal-settings.paid"],
   "src/app/share/[token]/page.tsx": ["@/components/review/shared-review.paid"],

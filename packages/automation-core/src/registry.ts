@@ -20,7 +20,7 @@ import { FOOTAGE_ACTIONS, FOOTAGE_DEFAULTS, FOOTAGE_SHAPES } from "./footage";
 import { FINISH_CHOICES } from "./chain";
 import { PLATFORMS } from "./clips";
 import type { AutomationNode } from "./graph";
-import { TIME_LIMIT_UNITS, TIME_UP_CHOICES } from "./approval";
+import { TIME_LIMIT_UNITS, TIME_UP_CHOICES } from "./approval.paid";
 import {
   CHECK_NAMES,
   CHECKS,

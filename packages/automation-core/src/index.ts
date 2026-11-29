@@ -22,7 +22,7 @@ export * from "./transfer";
 export * from "./history";
 export * from "./structured";
 export * from "./retry";
-export * from "./approval";
+export * from "./approval.paid";
 export * from "./agent-settings";
 export * from "./platform-guide";
 export * from "./motion-guide";

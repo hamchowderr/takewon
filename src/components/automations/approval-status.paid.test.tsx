@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
-import { type ApprovalView, ApprovalWaitingNote, decidedSentence } from "./approval-status";
+import { type ApprovalView, ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 
 const view = (over: Partial<ApprovalView>): ApprovalView => ({
   asked: [],

@@ -4,16 +4,8 @@ import {
   askedToDecide,
   mayDecide,
 } from "@takewon/automation-core";
-import { components } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
-
-export type TeamMembers = { userId: string; name: string; role: string }[];
-
-export async function membersOf(ctx: QueryCtx, organizationId: string): Promise<TeamMembers> {
-  const team = await ctx.runQuery(components.betterAuth.members.contactsFor, { organizationId });
-  return team.members;
-}
+import type { TeamMembers } from "./members";
 
 /**
  * What a person looking at an approval step needs to know: who is asked to decide, by

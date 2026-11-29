@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
+import type { AutomationNode } from "@takewon/automation-core";
 import { api } from "../_generated/api";
+import { automationProblem } from "../automations";
 import { hasFeature, licenseEdition, requireFeature } from "../lib/plan";
 import { addPerson, addTeam, backend } from "../test.setup";
 
@@ -45,5 +47,17 @@ describe("the paid-feature gate", () => {
         showTeamComments: false,
       }),
     ).rejects.toThrow(/Client Review needs a Takewon licence key/);
+  });
+
+  test("with gates on, an Approval step may not name reviewers, but a plain one still runs", () => {
+    const approval = (input: Record<string, unknown>): AutomationNode[] => [
+      { id: "approval", kind: "approval", input, position: { x: 0, y: 0 } } as AutomationNode,
+    ];
+    const problem = (input: Record<string, unknown>) =>
+      automationProblem({ kind: "webhook" }, approval(input), [], {});
+    expect(problem({ reviewers: ["ana"] })).toBeNull();
+    process.env.LICENSE_GATES = "on";
+    expect(problem({ reviewers: ["ana"] })).toMatch(/named reviewers needs a Takewon licence key/);
+    expect(problem({})).toBeNull();
   });
 });
