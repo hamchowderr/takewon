@@ -116,12 +116,12 @@ async function clientComment(
   setup: Awaited<ReturnType<typeof setUp>>,
   room: Awaited<ReturnType<typeof openRoom>>,
 ) {
-  const token = await setup.jordan.as.mutation(api.reviewShares.set, {
+  const token = await setup.jordan.as.mutation(api.paid.reviewShares.set, {
     reviewId: room.reviewId,
     allowVerdict: true,
     showTeamComments: false,
   });
-  return await setup.t.mutation(api.sharedReview.comment, {
+  return await setup.t.mutation(api.paid.sharedReview.comment, {
     token,
     guestId: "riley-browser-0001",
     name: "Riley",

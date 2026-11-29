@@ -1,12 +1,12 @@
 # Licensing
 
-Takewon's own code is source-available, not open source. Anyone can read it, change it and run it for their own business or for personal use under the Sustainable Use License, version 1.0 ([LICENSE](../LICENSE)). Code in files with `.paid.` in the file name, or `.paid` in a folder name, is under the Takewon License ([LICENSE_PAID.md](../LICENSE_PAID.md)) and needs a paid licence key or a hosted plan to use in production. The pattern is the one n8n uses with its `.ee.` files.
+Takewon's own code is source-available, not open source. Anyone can read it, change it and run it for their own business or for personal use under the Sustainable Use License, version 1.0 ([LICENSE](../LICENSE)). Code in files with `.paid.` in the file name, `.paid` in a folder name, or in a folder named `paid` (such as `convex/paid/`, because Convex function files can have only one dot), is under the Takewon License ([LICENSE_PAID.md](../LICENSE_PAID.md)) and needs a paid licence key or a hosted plan to use in production. The pattern is the one n8n uses with its `.ee.` files.
 
 The NCA Toolkit, the engine Takewon drives, is a separate program under its own licence (GPL-2.0) and stays free and open source.
 
 Releases published before this change were licensed under the AGPL-3.0-or-later. Those copies stay available under the AGPL; the new terms apply from the first release after the change.
 
-Outside contributions need the [contributor licence agreement](../CONTRIBUTOR_LICENSE_AGREEMENT.md).
+Outside contributions need the [contributor licence agreement](../CONTRIBUTOR_LICENSE_AGREEMENT.md). Which features are paid and where their code lives: [Paid Code](paid-code.md).
 
 ## Review of toolkit material inside this repository
 

@@ -339,7 +339,7 @@ Dolt does not sign in with a DoltHub API token; it needs a credential key file i
 
 Takewon is source-available, not open source. The core is under the Sustainable Use License, version 1.0: you may read, change and run it for your own business or for personal use, and share it free of charge for non-commercial purposes. You may not sell it, host it for others as a paid service or remove its notices. See [LICENSE](LICENSE).
 
-Files with `.paid.` in the file name, or `.paid` in a folder name, are under the Takewon License ([LICENSE_PAID.md](LICENSE_PAID.md)) and need a paid licence key or a hosted plan to use in production. This is the same split n8n uses with its `.ee.` files.
+Files with `.paid.` in the file name, `.paid` in a folder name, or in a folder named `paid`, are under the Takewon License ([LICENSE_PAID.md](LICENSE_PAID.md)) and need a paid licence key or a hosted plan to use in production. This is the same split n8n uses with its `.ee.` files.
 
 Releases published before this change keep the licence they were published under (see [NOTICE](NOTICE)).
 

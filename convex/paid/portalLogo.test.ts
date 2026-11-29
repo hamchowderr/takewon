@@ -1,10 +1,10 @@
 import { uploadRef } from "@takewon/automation-core";
 import { afterEach, describe, expect, test } from "vitest";
 
-import { api } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { addPerson, addTeam, backend } from "./test.setup";
-import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
+import { api } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { addPerson, addTeam, backend } from "../test.setup";
+import { connectToolkit, fakeToolkitStorage } from "../test.toolkit";
 
 // Found while recording the explainer videos (2026-11-22): a portal visitor is not signed
 // in, so an uploaded logo never showed and the portal fell back to the letter mark.
@@ -44,7 +44,7 @@ async function agency() {
   const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
   await connectToolkit(t, team, owner.id);
   const acme = await owner.as.mutation(api.clients.create, { organizationId: team, name: "Acme" });
-  const token = await owner.as.mutation(api.portal.set, {
+  const token = await owner.as.mutation(api.paid.portal.set, {
     clientId: acme,
     allowVerdict: true,
     showTeamComments: false,
@@ -63,9 +63,9 @@ describe("the agency's uploaded logo in a client's portal", () => {
     await setLogo(owner, team, uploadRef(logo));
     const key = (await t.run((ctx) => ctx.db.get(logo)))!.key;
 
-    const view = await t.query(api.portal.view, { token });
+    const view = await t.query(api.paid.portal.view, { token });
     expect(view?.agency.logo).toBe(uploadRef(logo));
-    const link = await t.action(api.portal.logoLink, { token });
+    const link = await t.action(api.paid.portal.logoLink, { token });
     expect(link).toEqual(expect.any(String));
     expect(decodeURIComponent(new URL(link!).pathname)).toContain(key);
   });
@@ -77,25 +77,25 @@ describe("the agency's uploaded logo in a client's portal", () => {
     // Signed out, the team's own file links still refuse.
     await expect(t.action(api.storage.linkFor, { uploadId: logo })).rejects.toThrow();
     // A made-up or wrong secret gets nothing.
-    expect(await t.action(api.portal.logoLink, { token: "b".repeat(64) })).toBeNull();
-    expect(await t.action(api.portal.logoLink, { token: "not-a-token" })).toBeNull();
+    expect(await t.action(api.paid.portal.logoLink, { token: "b".repeat(64) })).toBeNull();
+    expect(await t.action(api.paid.portal.logoLink, { token: "not-a-token" })).toBeNull();
   });
 
   test("stops when the portal is switched off", async () => {
     const { t, team, owner, acme, token } = await agency();
     await setLogo(owner, team, uploadRef(await upload(t, owner, team, "Northlight.png")));
-    await owner.as.mutation(api.portal.stop, { clientId: acme });
-    expect(await t.action(api.portal.logoLink, { token })).toBeNull();
+    await owner.as.mutation(api.paid.portal.stop, { clientId: acme });
+    expect(await t.action(api.paid.portal.logoLink, { token })).toBeNull();
   });
 
   test("gives nothing for a logo that is a web address or an upload since removed", async () => {
     const { t, team, owner, token } = await agency();
     await setLogo(owner, team, "https://files.example/northlight.png");
-    expect(await t.action(api.portal.logoLink, { token })).toBeNull();
+    expect(await t.action(api.paid.portal.logoLink, { token })).toBeNull();
     const logo = await upload(t, owner, team, "Northlight.png");
     await setLogo(owner, team, uploadRef(logo));
     await t.run((ctx) => ctx.db.delete(logo));
-    expect(await t.action(api.portal.logoLink, { token })).toBeNull();
+    expect(await t.action(api.paid.portal.logoLink, { token })).toBeNull();
   });
 
   test("never signs another team's file, even when the brand points at it", async () => {
@@ -113,6 +113,6 @@ describe("the agency's uploaded logo in a client's portal", () => {
         .first();
       await ctx.db.patch(settings!._id, { brand: { logo: uploadRef(theirs) } });
     });
-    expect(await t.action(api.portal.logoLink, { token })).toBeNull();
+    expect(await t.action(api.paid.portal.logoLink, { token })).toBeNull();
   });
 });

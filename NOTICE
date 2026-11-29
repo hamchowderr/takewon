@@ -1,7 +1,8 @@
 Takewon
 Copyright (c) 2026 Otaku Solutions
 Licensed under the Sustainable Use License, version 1.0. Source files with ".paid." in
-their file name or ".paid" in a folder name are under the Takewon License instead
+their file name, ".paid" in a folder name, or in a folder named "paid" are under the
+Takewon License instead
 (LICENSE_PAID.md). See LICENSE. Third-party material listed below keeps its own licence.
 Releases published before this change were licensed under the AGPL-3.0-or-later and
 stay available under it.

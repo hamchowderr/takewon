@@ -50,10 +50,10 @@ function Row({
  * switching it off kills the link for good.
  */
 export function PortalSettings({ clientId }: { clientId: Id<"clients"> }) {
-  const portal = useQuery(api.portal.forClient, { clientId });
-  const set = useMutation(api.portal.set);
-  const stop = useMutation(api.portal.stop);
-  const newLink = useMutation(api.portal.newLink);
+  const portal = useQuery(api.paid.portal.forClient, { clientId });
+  const set = useMutation(api.paid.portal.set);
+  const stop = useMutation(api.paid.portal.stop);
+  const newLink = useMutation(api.paid.portal.newLink);
   const [draft, setDraft] = useState<Settings>({ allowVerdict: true, showTeamComments: false });
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { PortalProject } from "@/components/portal/portal-view";
+import { PortalProject } from "@/components/portal.paid/portal-view";
 
 export const metadata: Metadata = { title: "Project", robots: { index: false, follow: false } };
 export const instant = false;

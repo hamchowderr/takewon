@@ -20,7 +20,22 @@ const tracked = execFileSync("git", ["ls-files", "-co", "--exclude-standard"], {
 const TEXT =
   /\.(m?[jt]sx?|json|md|mdx|ya?ml|toml|css|html|txt|sh|rs)$|(^|\/)(LICENSE|NOTICE|Dockerfile)$/;
 const textFiles = tracked.filter((file) => TEXT.test(file) && file !== "pnpm-lock.yaml");
-const isPaid = (file) => /(^|\/)[^/]*\.paid(\.[^/]*)?(\/|$)/.test(file);
+const isPaid = (file) =>
+  /(^|\/)[^/]*\.paid(\.[^/]*)?(\/|$)/.test(file) || /(^|\/)paid\//.test(file);
+const isTest = (file) => /\.test\.m?[jt]sx?$/.test(file) || /(^|\/)(test|e2e)\//.test(file);
+
+// The only places core code may reach into paid code. Each one is a seam that keeps working
+// (or hides the paid part) when the copy's edition has no paid features; docs/paid-code.md
+// lists them. Tests and generated files are not counted.
+const SEAMS = {
+  "convex/clients.ts": ["./paid/portal"],
+  "src/components/review/review-room.tsx": ["./share-dialog.paid"],
+  "src/components/clients/client-view.tsx": ["./portal-settings.paid"],
+  "src/app/share/[token]/page.tsx": ["@/components/review/shared-review.paid"],
+  "src/app/portal/[token]/page.tsx": ["@/components/portal.paid/portal-view"],
+  "src/app/portal/[token]/[projectId]/page.tsx": ["@/components/portal.paid/portal-view"],
+};
+const GENERATED = /^convex\/_generated\//;
 
 // Files allowed to name the AGPL: they say earlier releases were under it.
 const HISTORY = new Set(["NOTICE", "docs/licensing.md", "scripts/licence.test.mjs"]);
@@ -39,7 +54,10 @@ test("LICENSE is the Sustainable Use License, with Otaku Solutions as licensor",
 test("LICENSE_PAID.md is the Takewon License and covers the .paid. files", () => {
   const text = read("LICENSE_PAID.md");
   assert.match(text, /^# The Takewon License/);
-  assert.match(text, /"\.paid\." in its file name or "\.paid" in a\s+folder name/);
+  assert.match(
+    text,
+    /"\.paid\." in its file name or "\.paid" in a\s+folder name, and every source code file in a\s+folder named "paid"/,
+  );
   assert.match(text, /Otaku Solutions/);
 });
 
@@ -115,9 +133,26 @@ test("paid code never imports the toolkit-derived recipes", () => {
   assert.deepEqual(importers, []);
 });
 
+test("core code reaches paid code only through the listed seams", () => {
+  const IMPORT = /(?:from\s+|import\(\s*|require\(\s*)["']([^"']+)["']/g;
+  const found = {};
+  for (const file of textFiles) {
+    if (!/\.m?[jt]sx?$/.test(file) || isPaid(file) || isTest(file) || GENERATED.test(file))
+      continue;
+    for (const [, target] of read(file).matchAll(IMPORT)) {
+      if (/\.paid(\.|\/|$)|(^|\/)paid(\/|$)/.test(target)) (found[file] ??= []).push(target);
+    }
+  }
+  for (const list of Object.values(found)) list.sort();
+  const seams = Object.fromEntries(Object.entries(SEAMS).map(([f, l]) => [f, [...l].sort()]));
+  assert.deepEqual(found, seams);
+});
+
 test("the .paid. name check matches files and folders", () => {
   assert.ok(isPaid("convex/sharing.paid.ts"));
   assert.ok(isPaid("src/components/review.paid/panel.tsx"));
   assert.ok(!isPaid("src/components/paid-plans.tsx"));
   assert.ok(!isPaid("convex/repaid.ts"));
+  assert.ok(isPaid("convex/paid/portal.ts"));
+  assert.ok(!isPaid("convex/unpaid/portal.ts"));
 });

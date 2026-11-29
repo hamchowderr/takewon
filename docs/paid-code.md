@@ -1,0 +1,50 @@
+# Paid Code
+
+Takewon's core is under the Sustainable Use License. A few features are paid: their code is in `.paid.` files, `.paid` folders and folders named `paid`, under the Takewon License ([LICENSE_PAID.md](../LICENSE_PAID.md)). This page says which features those are, where their code lives, and how the core reaches them. See [licensing.md](licensing.md) for the licences themselves.
+
+## Editions
+
+The list of features and editions is one package, `@takewon/license` (`packages/license/src/features.ts`), used by the backend, the web app and, later, the licence keys.
+
+| Edition    | Key               | Includes                                                                                                                 |
+| ---------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Community  | none              | Every editing step, automations, webhooks, MCP, the agent. One person per team, one team per person, no limit on people. |
+| Registered | free, by email    | Community, plus Automation Folders and Run History Search.                                                               |
+| Paid       | one-time paid key | Registered, plus Team Members And Sharing, More Than One Team, Approvals and Client Review.                              |
+| Hosted     | a monthly plan    | What the plan includes, on app.takewon.com.                                                                              |
+
+## The gate
+
+`convex/lib/plan.ts` decides what a copy may use. `requireFeature("client_review")` refuses a paid feature the copy's edition does not include, with the message "Client Review needs a Takewon licence key."
+
+Licence keys are not sold yet, so nothing is locked: while the Convex setting `LICENSE_GATES` is unset, every feature is on. `LICENSE_GATES=on` makes a copy without a key run as Community, to try the gates before keys ship.
+
+## Where each paid feature lives
+
+| Feature                  | Paid code                                                                                                                                                                                                                                                                | State                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Client Review            | `convex/paid/` (`portal`, `reviewShares`, `sharedReview`, `sharedPresence`), `convex/lib/clientLinks.paid.ts`, `src/components/portal.paid/`, `src/components/review/shared-review.paid.tsx`, `share-dialog.paid.tsx`, `src/components/clients/portal-settings.paid.tsx` | Moved. Turning on a review link or a client portal goes through the gate. |
+| Approvals                | `packages/automation-core/src/approval.ts`, `convex/lib/approvals.ts`, `convex/chatAlertPresses.ts`, `src/components/automations/approval-panel.tsx`, `approval-status.tsx`; the approval step is also wired into the runner, runs, reviews, MCP and chat alerts         | To move next.                                                             |
+| Team Members And Sharing | Team invitations: the accept page and screen, the invite parts of the team card, the invitation email, `convex/betterAuth/members.ts`                                                                                                                                    | To move.                                                                  |
+| More Than One Team       | Creating a second team: the create-team form, `teams.mine`, `access.takeNewTeam`                                                                                                                                                                                         | To move.                                                                  |
+
+Clients and projects inside a team stay core. So do chat review posts, except client feedback.
+
+## Seams
+
+Core code reaches paid code only at these places, and `scripts/licence.test.mjs` fails when a new one appears without being added here and to its list. Tests and generated files are not counted.
+
+| Core file                                                                        | Paid code it uses                        | Why                                            |
+| -------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------- |
+| `convex/clients.ts`                                                              | `removePortal` from `convex/paid/portal` | Deleting a client also removes its portal.     |
+| `src/components/review/review-room.tsx`                                          | `share-dialog.paid`                      | The Share button in a review room.             |
+| `src/components/clients/client-view.tsx`                                         | `portal-settings.paid`                   | The client portal settings on a client's page. |
+| `src/app/share/[token]/page.tsx`                                                 | `shared-review.paid`                     | The page a client opens from a review link.    |
+| `src/app/portal/[token]/page.tsx`, `src/app/portal/[token]/[projectId]/page.tsx` | `portal.paid/portal-view`                | The client portal pages.                       |
+
+## Adding paid code
+
+- Name the file `name.paid.ts(x)`, or put it in a `.paid` folder. Convex function files can have only one dot, so paid Convex functions go in `convex/paid/` and are called as `api.paid.<file>.<name>`.
+- Call `requireFeature(...)` in the mutations and actions that turn the feature on.
+- Keep the core working without it: reach it through a seam that hides the paid part, and list the seam above.
+- No licence header in paid files; the folder or file name is what puts them under the Takewon License.

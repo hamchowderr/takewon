@@ -3,7 +3,7 @@
 Copyright (c) 2026 Otaku Solutions.
 
 This licence covers every source code file in Takewon that contains ".paid." in its file name or ".paid" in a
-folder name (the "Paid Software").
+folder name, and every source code file in a folder named "paid" (the "Paid Software").
 
 The Paid Software may only be used in production if you (and any entity that you represent) hold a valid
 Takewon paid licence key, or a hosted Takewon plan, that covers your usage. Subject to the foregoing

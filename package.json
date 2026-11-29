@@ -32,6 +32,7 @@
     "@convex-dev/workpool": "0.5.0",
     "@takewon/automation-core": "workspace:*",
     "@takewon/email": "workspace:*",
+    "@takewon/license": "workspace:*",
     "@takewon/review-core": "workspace:*",
     "@takewon/step-catalog": "workspace:*",
     "@takewon/timeline-export": "workspace:*",

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
-import { type Agency, AgencyMark, brandStyle } from "@/components/portal/agency-mark";
+import { type Agency, AgencyMark, brandStyle } from "@/components/portal.paid/agency-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,7 @@ import { ClipList, type Here, HereNow } from "./review-room";
 import { type Typist, useTypingSignal } from "./typing";
 import { readStored, writeStored } from "@/lib/stored";
 
-type Room = NonNullable<ReturnType<typeof useQuery<typeof api.sharedReview.room>>>;
+type Room = NonNullable<ReturnType<typeof useQuery<typeof api.paid.sharedReview.room>>>;
 type Clip = Room["clips"][number];
 
 // Who the client is, kept in their browser: a random id, so they can delete what they
@@ -85,8 +85,8 @@ function useGuest(): Guest | null {
 
 /** Keeps the client in the review's room while the page is open, and lists who else is. */
 function useGuestPresence(token: string, guest: Guest | null): Here[] {
-  const heartbeat = useMutation(api.sharedPresence.heartbeat);
-  const disconnect = useMutation(api.sharedPresence.disconnect);
+  const heartbeat = useMutation(api.paid.sharedPresence.heartbeat);
+  const disconnect = useMutation(api.paid.sharedPresence.disconnect);
   const [roomToken, setRoomToken] = useState<string | null>(null);
   const guestId = guest?.id;
   const name = guest?.name;
@@ -114,7 +114,7 @@ function useGuestPresence(token: string, guest: Guest | null): Here[] {
   }, [token, guestId, name, heartbeat, disconnect]);
 
   const here = useQuery(
-    api.sharedPresence.here,
+    api.paid.sharedPresence.here,
     guestId && roomToken ? { token, guestId, roomToken } : "skip",
   );
   return here ?? [];
@@ -122,7 +122,7 @@ function useGuestPresence(token: string, guest: Guest | null): Here[] {
 
 /** The team's mark, its uploaded logo asked for with the share link's secret. */
 function RoomMark({ token, agency, small }: { token: string; agency: Agency; small?: boolean }) {
-  const logoLink = useAction(api.sharedReview.logoLink);
+  const logoLink = useAction(api.paid.sharedReview.logoLink);
   return <AgencyMark agency={agency} small={small} getLink={() => logoLink({ token })} />;
 }
 
@@ -199,14 +199,14 @@ function Workspace({
   const [duration, setDuration] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [active, setActive] = useState<string | null>(null);
-  const all = useQuery(api.sharedReview.comments, {
+  const all = useQuery(api.paid.sharedReview.comments, {
     token,
     clipId: clip._id,
     guestId: guest.id,
   });
-  const comment = useMutation(api.sharedReview.comment);
-  const removeComment = useMutation(api.sharedReview.removeComment);
-  const sayTyping = useMutation(api.sharedPresence.typing);
+  const comment = useMutation(api.paid.sharedReview.comment);
+  const removeComment = useMutation(api.paid.sharedReview.removeComment);
+  const sayTyping = useMutation(api.paid.sharedPresence.typing);
   const signal = useTypingSignal(
     (place) =>
       void sayTyping({ token, guestId: guest.id, name: guest.name, typing: place }).catch(() => {}),
@@ -380,7 +380,7 @@ function Verdict({
   /** On a phone: two big buttons side by side along the bottom. */
   narrow?: boolean;
 }) {
-  const give = useMutation(api.sharedReview.verdict);
+  const give = useMutation(api.paid.sharedReview.verdict);
   const [busy, setBusy] = useState(false);
   if (room.status !== "open") {
     return (
@@ -442,8 +442,8 @@ function Verdict({
 
 /** A review as a client sees it through its share link, with no account. */
 export function SharedReview({ token, backHref }: { token: string; backHref?: string }) {
-  const room = useQuery(api.sharedReview.room, { token });
-  const ended = useQuery(api.sharedReview.ended, room === null ? { token } : "skip");
+  const room = useQuery(api.paid.sharedReview.room, { token });
+  const ended = useQuery(api.paid.sharedReview.ended, room === null ? { token } : "skip");
   const guest = useGuest();
   const here = useGuestPresence(token, guest);
   const [clipId, setClipId] = useState<Id<"reviewClips"> | null>(null);

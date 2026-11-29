@@ -5,9 +5,9 @@ Copyright (c) 2026 Otaku Solutions
 Portions of this software are licensed as follows:
 
 - Content of branches other than the main branch is not licensed.
-- Source code files that contain ".paid." in their file name, or ".paid" in a folder name, are NOT licensed
-  under the Sustainable Use License. To use them you must hold a valid Takewon paid licence that allows it,
-  as set out in "LICENSE_PAID.md".
+- Source code files that contain ".paid." in their file name, or ".paid" in a folder name, and source code
+  files in a folder named "paid", are NOT licensed under the Sustainable Use License. To use them you must
+  hold a valid Takewon paid licence that allows it, as set out in "LICENSE_PAID.md".
 - Files listed in "NOTICE" as third-party material, and all third-party components incorporated into
   Takewon, are licensed under the original licence of their owner.
 - Content outside of the above mentioned files or restrictions is available under the "Sustainable Use
