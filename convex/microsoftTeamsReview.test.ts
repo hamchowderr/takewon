@@ -131,12 +131,12 @@ async function teamsReply(t: ReturnType<typeof backend>, body: Record<string, st
 /** A client's comment on the clip, which becomes a thread in the channel. */
 async function clientComment(setup: Awaited<ReturnType<typeof setUp>>) {
   const { reviewId, clipId } = await openRoom(setup);
-  const token = await setup.jordan.as.mutation(api.reviewShares.set, {
+  const token = await setup.jordan.as.mutation(api.paid.reviewShares.set, {
     reviewId,
     allowVerdict: true,
     showTeamComments: false,
   });
-  const rootId = await setup.t.mutation(api.sharedReview.comment, {
+  const rootId = await setup.t.mutation(api.paid.sharedReview.comment, {
     token,
     guestId: "riley-browser-0001",
     name: "Riley",
@@ -172,7 +172,7 @@ describe("what the Teams channel hears", () => {
       version: 1,
       parentId: rootId,
     });
-    await t.mutation(api.sharedReview.comment, {
+    await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",

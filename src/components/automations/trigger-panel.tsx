@@ -58,7 +58,7 @@ export function newTriggerKind(existing: { trigger: Trigger }[]): Trigger {
 function defaultFor(kind: TriggerKind): Trigger {
   if (kind === "schedule") return { kind, schedule: { mode: "interval", minutes: 60 } };
   if (kind === "upload") return { kind, fileType: "video" };
-  if (kind === "folder") return { kind, prefix: "incoming/", fileType: "video" };
+  if (kind === "folder") return { kind, prefix: "Source Videos/", fileType: "video" };
   if (kind === "finished") return { kind, automationId: "", when: "done" };
   if (kind === "slot") return { kind, status: "approved", slotKind: "any" };
   return { kind: kind as "manual" | "webhook" };

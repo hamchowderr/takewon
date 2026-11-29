@@ -1,9 +1,9 @@
 import { Presence } from "@convex-dev/presence";
 import { v } from "convex/values";
-import { components } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
-import { type RoomData, type Typing, typingValidator } from "./lib/typing";
+import { components } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
+import { type RoomData, type Typing, typingValidator } from "../lib/typing";
 import { findShare, guestAuthor, guestName, requireShare } from "./sharedReview";
 
 // A client's place in the review room, through the share link: they show up for the team

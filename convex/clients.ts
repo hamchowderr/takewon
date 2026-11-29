@@ -7,7 +7,7 @@ import { MANAGER_ROLES, isMember, requireMember } from "./lib/authz";
 import { checkedBrand, checkedMusic } from "./lib/brand";
 import { brandAndMusicOf } from "./lib/queue";
 import { brandValidator, musicValidator } from "./schema";
-import { removePortal } from "./portal";
+import { removePortal } from "./paid/portal";
 
 /** The most clients one team keeps, and the longest name one can have. */
 export const MAX_CLIENTS = 200;

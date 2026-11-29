@@ -1,4 +1,5 @@
 import { teamFolder } from "@takewon/automation-core";
+import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -125,7 +126,7 @@ export const bringIn = mutation({
     }
 
     // The key ends as the downloaded file does; the toolkit says which it was (onLinkJobFinished).
-    const key = `uploads/${crypto.randomUUID()}/video.mp4`;
+    const key = `${LINKS_FOLDER}${crypto.randomUUID()}.mp4`;
     const queued = await enqueueJob(ctx, {
       organizationId: args.organizationId,
       stepId: "media-download",
@@ -305,17 +306,32 @@ export const detailsRead = internalMutation({
   args: { uploadId: v.id("uploads") },
   handler: async (ctx, args) => {
     const upload = await ctx.db.get(args.uploadId);
-    if (upload?.status === "ready") await studyIfAsked(ctx, upload);
+    if (upload?.status !== "ready") return;
+    if (await studyIfAsked(ctx, upload)) return;
+    // Downloaded under a made-up name; it takes its title on the site, such as
+    // "Uploads/Links/Morning routine 5 tips.webm". Not while its look is being studied.
+    if (upload.source === "link" && PLACEHOLDER_KEY.test(upload.key)) {
+      const to = await freeUploadKey(ctx, upload.organizationId, LINKS_FOLDER, upload.fileName);
+      await ctx.scheduler.runAfter(0, internal.files.followRenamedFiles, {
+        organizationId: upload.organizationId,
+        moves: [{ from: upload.key, to }],
+      });
+    }
   },
 });
 
-async function studyIfAsked(ctx: MutationCtx, upload: Doc<"uploads">): Promise<void> {
-  if (upload.source !== "link") return;
+const LINKS_FOLDER = "Uploads/Links/";
+// The name a link's video is downloaded under before its title is known.
+const PLACEHOLDER_KEY = /^Uploads\/Links\/[0-9a-f-]{36}\.[a-z0-9]+$/;
+
+/** Starts studying the video's look when it was brought in for that; true when it was. */
+async function studyIfAsked(ctx: MutationCtx, upload: Doc<"uploads">): Promise<boolean> {
+  if (upload.source !== "link") return false;
   const found = await ctx.db
     .query("linkImports")
     .withIndex("by_upload", (q) => q.eq("uploadId", upload._id))
     .first();
-  if (!found || found.forLook !== "waiting") return;
+  if (!found || found.forLook !== "waiting") return false;
   try {
     await beginStudy(ctx, upload, found.createdBy);
     await ctx.db.patch(found._id, { forLook: "started" });
@@ -326,4 +342,5 @@ async function studyIfAsked(ctx: MutationCtx, upload: Doc<"uploads">): Promise<v
         : "Its look could not be studied.";
     await ctx.db.patch(found._id, { forLook: "failed", error: said });
   }
+  return true;
 }

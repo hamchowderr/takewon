@@ -1,7 +1,7 @@
 import { cleanDrawing, COMMENT_LIMIT } from "@takewon/review-core";
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import { components, internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
 import {
   action,
   internalQuery,
@@ -9,12 +9,12 @@ import {
   type MutationCtx,
   query,
   type QueryCtx,
-} from "./_generated/server";
-import { notify } from "./lib/alerts";
-import { clientBrand, signLogo, teamLogoFile } from "./lib/clientLinks";
-import { drawingValidator } from "./lib/drawing";
-import { CLIP_LIMIT, shareEnded } from "./lib/reviews";
-import { toReviewChannels } from "./lib/reviewChannels";
+} from "../_generated/server";
+import { notify } from "../lib/alerts";
+import { clientBrand, signLogo, teamLogoFile } from "../lib/clientLinks.paid";
+import { drawingValidator } from "../lib/drawing";
+import { CLIP_LIMIT, shareEnded } from "../lib/reviews";
+import { toReviewChannels } from "../lib/reviewChannels";
 
 // The client's side of a review's share link (/share/<token>). Nobody here is signed in:
 // the secret in the link is the only key, and every function checks it first. A client
@@ -337,6 +337,6 @@ export const logoLink = action({
   args: { token: v.string() },
   returns: v.union(v.string(), v.null()),
   handler: async (ctx, args): Promise<string | null> => {
-    return await signLogo(ctx, await ctx.runQuery(internal.sharedReview.logoTarget, args));
+    return await signLogo(ctx, await ctx.runQuery(internal.paid.sharedReview.logoTarget, args));
   },
 });

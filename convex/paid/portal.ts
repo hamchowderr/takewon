@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import { components, internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
 import {
   action,
   internalQuery,
@@ -8,11 +8,12 @@ import {
   type MutationCtx,
   query,
   type QueryCtx,
-} from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
-import { clientBrand, signDownload, signLogo, teamLogoFile } from "./lib/clientLinks";
-import { packageOf } from "./lib/packages";
-import { sharesOf } from "./lib/reviews";
+} from "../_generated/server";
+import { isMember, requireMember } from "../lib/authz";
+import { requireFeature } from "../lib/plan";
+import { clientBrand, signDownload, signLogo, teamLogoFile } from "../lib/clientLinks.paid";
+import { packageOf } from "../lib/packages";
+import { sharesOf } from "../lib/reviews";
 
 // A client's portal: one link (/portal/<token>) where someone outside the team sees only
 // their own projects, in the team's logo and colours, and opens each project's review
@@ -94,6 +95,7 @@ export const forClient = query({
 export const set = mutation({
   args: { clientId: v.id("clients"), allowVerdict: v.boolean(), showTeamComments: v.boolean() },
   handler: async (ctx, args) => {
+    requireFeature("client_review");
     const client = await ctx.db.get(args.clientId);
     if (!client) throw new ConvexError({ code: "not_found", message: "That client is gone." });
     const { userId } = await requireMember(ctx, client.organizationId);
@@ -135,6 +137,7 @@ export const stop = mutation({
 export const newLink = mutation({
   args: { clientId: v.id("clients") },
   handler: async (ctx, args) => {
+    requireFeature("client_review");
     const client = await ctx.db.get(args.clientId);
     if (!client) throw new ConvexError({ code: "not_found", message: "That client is gone." });
     await requireMember(ctx, client.organizationId);
@@ -295,7 +298,7 @@ export const logoLink = action({
   args: { token: v.string() },
   returns: v.union(v.string(), v.null()),
   handler: async (ctx, args): Promise<string | null> => {
-    return await signLogo(ctx, await ctx.runQuery(internal.portal.logoTarget, args));
+    return await signLogo(ctx, await ctx.runQuery(internal.paid.portal.logoTarget, args));
   },
 });
 
@@ -324,7 +327,7 @@ export const downloadLink = action({
   args: { token: v.string(), projectId: v.string(), slotId: v.string() },
   returns: v.union(v.string(), v.null()),
   handler: async (ctx, args): Promise<string | null> => {
-    const piece = await ctx.runQuery(internal.portal.finishedPiece, args);
+    const piece = await ctx.runQuery(internal.paid.portal.finishedPiece, args);
     if (!piece) return null;
     const ending = /\.[A-Za-z0-9]{1,5}$/.exec(new URL(piece.url).pathname)?.[0] ?? "";
     const name = `${piece.label.replace(/[\\/:*?"<>|]/g, "-").trim() || "Download"}${ending}`;

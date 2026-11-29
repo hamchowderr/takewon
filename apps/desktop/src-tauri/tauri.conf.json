@@ -21,8 +21,8 @@
     "category": "Productivity",
     "shortDescription": "Your content, social media ready.",
     "longDescription": "Takewon in its own window. Sign in to your Takewon, hosted or on your own server.",
-    "copyright": "Otaku Solutions. Licensed AGPL-3.0-or-later.",
-    "license": "AGPL-3.0-or-later",
+    "copyright": "Otaku Solutions. Sustainable Use License; paid features under the Takewon License.",
+    "license": "LicenseRef-Sustainable-Use-1.0",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

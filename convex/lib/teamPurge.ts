@@ -92,6 +92,7 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "chatAlertMessages", index: "by_organization" },
   { table: "uploads", index: "by_organization" },
   { table: "bucketFiles", index: "by_organization_and_key" },
+  { table: "folderListings", index: "by_organization_and_prefix" },
   { table: "libraryItems", index: "by_organization" },
   { table: "libraryFrames", index: "by_organization", batch: 20 },
   { table: "transcriptPieces", index: "by_organization", batch: 20 },

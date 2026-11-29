@@ -52,7 +52,7 @@ import { CommentPanel } from "./comment-panel";
 import { useFrameDrawing } from "./frame-drawing";
 import { type Typist, useTypingSignal } from "./typing";
 import { AGENT_PERSON, Face, type Person } from "./person";
-import { ShareDialog } from "./share-dialog";
+import { ShareDialog } from "./share-dialog.paid";
 
 type Review = NonNullable<ReturnType<typeof useQuery<typeof api.reviews.get>>>;
 type Clip = Review["clips"][number];
