@@ -42,6 +42,7 @@ test.describe.configure({ mode: "serial" });
 
 let jordan: Page;
 let maya: Page;
+let teamId: string;
 
 test.beforeAll(async ({ browser }) => {
   jordan = await signUp(browser, "Jordan Lee", emailOf("jordan"));
@@ -57,6 +58,7 @@ test.beforeAll(async ({ browser }) => {
   await expect(jordan.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   const [team] = await auth<{ id: string }[]>(jordan, "organization/list");
+  teamId = team.id;
   maya = await signUp(browser, "Maya Ortiz", emailOf("maya"));
   const invitation = await auth<{ id: string }>(jordan, "organization/invite-member", {
     email: emailOf("maya"),
@@ -115,4 +117,53 @@ test("a member sees the team's settings but cannot change them", async () => {
   await expect(card(maya).getByRole("checkbox", { name: "TikTok" })).toBeDisabled();
   await expect(card(maya).getByRole("button", { name: "Save" })).toHaveCount(0);
   await expect(card(maya).getByText("Only a team owner or admin can change this.")).toBeVisible();
+});
+
+test("What It Can Do lists what this agent server has, what it asks first and what it can't", async () => {
+  await jordan.goto("/settings/agent");
+  await jordan.getByRole("tab", { name: "What It Can Do" }).click();
+  const can = jordan.getByRole("list", { name: "It can", exact: true });
+  await expect(can.getByText("Build And Change Automations")).toBeVisible();
+  await expect(can.getByText("Try Them On Your Files")).toBeVisible();
+  // The test agent server has no sandbox, so there is no browser and no Code helper.
+  await expect(can.getByText("Use A Browser")).toHaveCount(0);
+  // A self-hosted owner runs the server, so is told what is off and how to switch it on.
+  const off = jordan.getByRole("list", { name: "Off on your agent server" });
+  await expect(off.getByText("Use A Browser")).toBeVisible();
+  await expect(
+    jordan.getByRole("list", { name: "It asks you first" }).getByText(/changing one/),
+  ).toBeVisible();
+  await expect(
+    jordan.getByRole("list", { name: "It can't" }).getByText(/Delete your files/),
+  ).toBeVisible();
+  // The Setup tab names the model a team on Default gets.
+  await jordan.getByRole("tab", { name: "Setup" }).click();
+  await card(jordan).getByRole("combobox", { name: "Model" }).click();
+  await jordan.getByRole("option", { name: "Default" }).click();
+  await expect(card(jordan).getByText(/^Default is Claude Sonnet 5\.5/)).toBeVisible();
+});
+
+test("the owner of a self-hosted copy opens Mastra Studio, already signed in", async () => {
+  await jordan.goto("/settings/agent?tab=studio");
+  await expect(jordan.getByText(/applies to every team on this copy/)).toBeVisible();
+  const [studio] = await Promise.all([
+    jordan.context().waitForEvent("page"),
+    jordan.getByRole("link", { name: /Open Studio/ }).click(),
+  ]);
+  await studio.waitForLoadState();
+  await expect(studio).toHaveURL(/127\.0\.0\.1:4111\/studio/);
+  // Studio keeps the token in memory and takes it out of the address bar.
+  await expect(studio).not.toHaveURL(/auth_header/);
+  // Its own calls to the agent server go through signed in, so it lists the agent.
+  await studio.goto(studio.url().replace(/\/studio\/?.*$/, "/studio/agents"));
+  await expect(studio.getByText("Automation builder").first()).toBeVisible({ timeout: 30_000 });
+  await studio.close();
+});
+
+test("a member has no Studio, and the dashboard refuses to sign them into it", async () => {
+  await maya.goto("/settings/agent");
+  await expect(maya.getByRole("tab", { name: "What It Can Do" })).toBeVisible();
+  await expect(maya.getByRole("tab", { name: "Studio" })).toHaveCount(0);
+  await maya.goto(`/api/agent-studio?team=${teamId}`);
+  await expect(maya).toHaveURL(/\/settings\/agent\?tab=studio&studio=not-allowed/);
 });

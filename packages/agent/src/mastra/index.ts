@@ -27,7 +27,7 @@ import {
   WORKSPACE_ROOT,
 } from './lib/agent-controller';
 import { createServerAuth } from './lib/auth';
-import { hideWelcomePage } from './lib/public-pages';
+import { hideWelcomePage, STUDIO_BASE } from './lib/public-pages';
 import { chatKnowledge, syncChatKnowledge } from './lib/chat-knowledge';
 import { doltConfigured, ensureDatabase } from './lib/dolt';
 import { features } from './lib/features';
@@ -152,15 +152,20 @@ const apiRoutes = [
 
 const serverConfig = {
   apiRoutes,
+  // Studio (built into the image with `mastra build --studio`) lives under /studio, so the
+  // server's own routes keep the root. It only answers with AGENT_STUDIO on (above).
+  studioBase: STUDIO_BASE,
   // With auth on, the Knowledge routes refuse a caller whose Knowledge principals aren't
   // set. The only callers holding a token are the web proxy, which forwards none of these
   // routes, and operators with the shared secret, who can mint a token for any user
   // anyway, so each one reads the whole instance. Without auth the routes read
   // everything regardless (local dev only).
   middleware: [
-    // Studio isn't served here, so on a signed-in server nothing outside /api and our own
-    // routes is a page.
-    ...(auth ? [hideWelcomePage(apiRoutes.map((route) => route.path))] : []),
+    // On a signed-in server nothing outside /api and our own routes is a page, except
+    // Studio at /studio when AGENT_STUDIO is on.
+    ...(auth
+      ? [hideWelcomePage(apiRoutes.map((route) => route.path), { studio: env.AGENT_STUDIO })]
+      : []),
     {
       path: '/api/knowledge/*',
       handler: async (c: KnowledgeRouteContext, next: () => Promise<void>) => {

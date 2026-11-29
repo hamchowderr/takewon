@@ -103,6 +103,8 @@ export default defineConfig({
         ANTHROPIC_BASE_URL: `${AIMOCK}/v1`,
         OPENAI_BASE_URL: `${AIMOCK}/v1`,
         CHAT_MODEL: "anthropic/claude-sonnet-5-5",
+        // Mastra Studio at /studio, which Settings → Agent opens signed in.
+        AGENT_STUDIO: "true",
         ANTHROPIC_API_KEY: (RECORD && process.env.ANTHROPIC_API_KEY) || "stand-in",
         OPENAI_API_KEY: "stand-in",
         // test-results/ is emptied by Playwright as it starts, so the database lives elsewhere.

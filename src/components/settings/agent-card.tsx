@@ -51,11 +51,14 @@ export function AgentCard({
   models,
   mostHouseRules,
   canEdit,
+  defaultModel = null,
 }: {
   agent: AgentSettings;
   models: ModelOption[];
   mostHouseRules: number;
   canEdit: boolean;
+  /** The agent server's own model by name, once it has said; null until then. */
+  defaultModel?: string | null;
 }) {
   const team = useActiveTeam();
   const setAgent = useMutation(api.teamSettings.setAgent);
@@ -101,7 +104,10 @@ export function AgentCard({
             <FieldContent>
               <FieldLabel htmlFor="agent-model">Model</FieldLabel>
               <FieldDescription>
-                {chosen?.note ?? "The model your agent server is set up with."}
+                {chosen?.note ??
+                  (defaultModel
+                    ? `Default is ${defaultModel}, the model your agent server is set up with.`
+                    : "The model your agent server is set up with.")}
               </FieldDescription>
             </FieldContent>
             <Select
