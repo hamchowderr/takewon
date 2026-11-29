@@ -274,13 +274,23 @@ export function FilesView() {
     };
   }, [connected, list, prefix, team.id, version]);
 
+  // The folder as it was last read, shown at once while the bucket is read again.
+  const saved = useQuery(
+    api.files.savedListing,
+    storage ? { organizationId: team.id, prefix } : "skip",
+  );
+  const live = loaded?.prefix === prefix ? loaded.listing : null;
+  // Still reading the bucket, with the last listing on screen.
+  const refreshing = !live && !!saved;
   const listing = useMemo(() => {
-    if (loaded?.prefix !== prefix) return null;
+    const base: Listing | null =
+      live ?? (saved && storage ? { bucket: storage.bucket ?? "", ...saved, next: null } : null);
+    if (!base) return null;
     const fresh = new Map(uploads?.map((upload) => [upload._id, upload.details]));
     const outside = new Map(readSince?.map((row) => [row.key, row.details]));
     return {
-      ...loaded.listing,
-      files: loaded.listing.files.map((file) =>
+      ...base,
+      files: base.files.map((file) =>
         file.details
           ? file
           : {
@@ -289,7 +299,7 @@ export function FilesView() {
             },
       ),
     };
-  }, [loaded, prefix, uploads, readSince]);
+  }, [live, saved, storage, uploads, readSince]);
   const error = failed?.prefix === prefix ? failed.message : null;
   const selected = selection.prefix === prefix ? selection.keys : new Set<string>();
   const refresh = () => setVersion((current) => current + 1);
@@ -623,7 +633,7 @@ export function FilesView() {
         </ul>
       )}
 
-      {error && !listing ? (
+      {error && !live ? (
         <div className="flex flex-col items-start gap-3 rounded-xl bg-surface p-6">
           <p className="text-muted-foreground text-sm">{error}</p>
           <Button size="sm" variant="outline" onClick={refresh}>
@@ -635,6 +645,7 @@ export function FilesView() {
       ) : (
         <div
           data-dragging={draggingIn}
+          aria-busy={refreshing}
           className="data-[dragging=true]:border-primary data-[dragging=true]:bg-accent/40 overflow-hidden rounded-xl bg-surface transition-colors"
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes("Files")) return;

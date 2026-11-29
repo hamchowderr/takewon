@@ -12,9 +12,14 @@ import { FilesPage } from "./files-page";
 beforeEach(() => {
   place.pathname = "/files";
   place.search = "";
-  answerQuery(api.storage.get, { bucket: "takewon", publicUrl: null, baseUrl: "https://t.example" });
+  answerQuery(api.storage.get, {
+    bucket: "takewon",
+    publicUrl: null,
+    baseUrl: "https://t.example",
+  });
   answerQuery(api.storage.listUploads, []);
   answerQuery(api.files.detailsIn, []);
+  answerQuery(api.files.savedListing, null);
   actionOf(api.files.list).mockResolvedValue({
     bucket: "takewon",
     folders: [{ key: "Finished/", name: "Finished" }],
@@ -65,5 +70,31 @@ describe("Files", () => {
     renderInApp(<FilesPage />);
     await userEvent.setup().click(screen.getByRole("tab", { name: "All Files" }));
     expect(replaced).toHaveBeenLastCalledWith("/files", { scroll: false });
+  });
+
+  test("shows the folder as it was last read at once, while the bucket is read again", async () => {
+    answerQuery(api.files.savedListing, {
+      folders: [{ key: "Uploads/", name: "Uploads" }],
+      files: [],
+      next: null,
+      readAt: 1,
+    });
+    // The bucket has not answered yet.
+    actionOf(api.files.list).mockReturnValue(new Promise(() => {}));
+    renderInApp(<FilesPage />);
+    expect(await screen.findByText("Uploads")).toBeInTheDocument();
+    expect(screen.queryByText("Finished")).not.toBeInTheDocument();
+  });
+
+  test("swaps in the fresh listing once the bucket answers", async () => {
+    answerQuery(api.files.savedListing, {
+      folders: [{ key: "Uploads/", name: "Uploads" }],
+      files: [],
+      next: null,
+      readAt: 1,
+    });
+    renderInApp(<FilesPage />);
+    expect(await screen.findByText("Finished")).toBeInTheDocument();
+    expect(screen.queryByText("Uploads")).not.toBeInTheDocument();
   });
 });

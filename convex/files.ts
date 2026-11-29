@@ -32,7 +32,7 @@ import {
   titleFromFileName,
 } from "@takewon/automation-core";
 import { callStep, getStep } from "@takewon/step-catalog";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -80,8 +80,11 @@ const CHUNK = 200;
 const fail = (code: string, message: string) => new ConvexError({ code, message });
 
 async function bucketOf(ctx: ActionCtx, organizationId: string): Promise<Bucket> {
-  await ctx.runQuery(internal.storage.authorize, { organizationId, managersOnly: false });
-  const storage = await ctx.runQuery(internal.storage.load, { organizationId });
+  // Side by side: each is a round trip to the backend, and the folder waits on both.
+  const [, storage] = await Promise.all([
+    ctx.runQuery(internal.storage.authorize, { organizationId, managersOnly: false }),
+    ctx.runQuery(internal.storage.load, { organizationId }),
+  ]);
   if (!storage) throw fail("no_storage", "Connect your toolkit first.");
   return await bucketFor(storage);
 }
@@ -151,16 +154,30 @@ const fileValidator = v.object({
   ),
 });
 
+// A file as kept for the next visit (folderListings): everything but its details.
+const keptFileValidator = v.object({
+  key: v.string(),
+  name: v.string(),
+  size: v.number(),
+  lastModified: v.number(),
+  kind: fileValidator.fields.kind,
+  uploadId: fileValidator.fields.uploadId,
+  platform: fileValidator.fields.platform,
+  usedAs: fileValidator.fields.usedAs,
+});
+
 /** One folder of the bucket: the folders and files straight inside it. */
+const listingValidator = v.object({
+  bucket: v.string(),
+  folders: v.array(v.object({ key: v.string(), name: v.string() })),
+  files: v.array(fileValidator),
+  next: v.union(v.null(), v.string()),
+});
+
 export const list = action({
   args: { organizationId: v.string(), prefix: v.string(), token: v.optional(v.string()) },
-  returns: v.object({
-    bucket: v.string(),
-    folders: v.array(v.object({ key: v.string(), name: v.string() })),
-    files: v.array(fileValidator),
-    next: v.union(v.null(), v.string()),
-  }),
-  handler: async (ctx, args) => {
+  returns: listingValidator,
+  handler: async (ctx, args): Promise<Infer<typeof listingValidator>> => {
     const config = await bucketOf(ctx, args.organizationId);
     let page;
     try {
@@ -173,41 +190,49 @@ export const list = action({
     }
     // The empty object that marks a folder is the folder itself, not a file inside it.
     const objects = page.objects.filter((object) => object.key !== args.prefix);
-    const known: Record<
-      string,
+    const toRead = objects
+      .filter((object) => object.size > 0 && fileFamily(object.key) !== "other")
+      .map(({ key, etag }) => ({ key, etag }));
+    // The three lookups do not depend on each other, so they run side by side. A file that
+    // came through this app is skipped by claimOutside, which checks uploads itself.
+    const [known, outside, platforms]: [
+      Record<
+        string,
+        {
+          uploadId: Id<"uploads">;
+          details: Doc<"uploads">["details"] | null;
+          usedAs: BrandFileKey | null;
+        }
+      >,
       {
-        uploadId: Id<"uploads">;
-        details: Doc<"uploads">["details"] | null;
-        usedAs: BrandFileKey | null;
-      }
-    > = await ctx.runQuery(internal.files.uploadsAt, {
-      organizationId: args.organizationId,
-      keys: objects.map((object) => object.key),
-    });
-    // A file that did not come through this app has not been read yet. Hand back what an
-    // earlier visit read, and have the toolkit read the rest; they show up as they finish.
-    const outside: {
-      details: Record<string, Doc<"uploads">["details"]>;
-      fresh: { key: string; etag: string }[];
-    } = await ctx.runMutation(internal.files.claimOutside, {
-      organizationId: args.organizationId,
-      files: objects
-        .filter(
-          (object) => !known[object.key] && object.size > 0 && fileFamily(object.key) !== "other",
-        )
-        .map(({ key, etag }) => ({ key, etag })),
-    });
-    const platforms: Record<string, string> = await ctx.runQuery(internal.files.platformsAt, {
-      organizationId: args.organizationId,
-      keys: objects.filter((object) => fileFamily(object.key) === "video").map((o) => o.key),
-    });
-    for (const file of outside.fresh) {
-      await backgroundPool.enqueueAction(ctx, internal.files.readOutside, {
+        details: Record<string, Doc<"uploads">["details"]>;
+        fresh: { key: string; etag: string }[];
+      },
+      Record<string, string>,
+    ] = await Promise.all([
+      ctx.runQuery(internal.files.uploadsAt, {
         organizationId: args.organizationId,
-        ...file,
-      });
+        keys: objects.map((object) => object.key),
+      }),
+      // A file that did not come through this app has not been read yet. Hand back what an
+      // earlier visit read, and have the toolkit read the rest; they show up as they finish.
+      ctx.runMutation(internal.files.claimOutside, {
+        organizationId: args.organizationId,
+        files: toRead,
+      }),
+      ctx.runQuery(internal.files.platformsAt, {
+        organizationId: args.organizationId,
+        keys: objects.filter((object) => fileFamily(object.key) === "video").map((o) => o.key),
+      }),
+    ]);
+    if (outside.fresh.length > 0) {
+      await backgroundPool.enqueueActionBatch(
+        ctx,
+        internal.files.readOutside,
+        outside.fresh.map((file) => ({ organizationId: args.organizationId, ...file })),
+      );
     }
-    return {
+    const listing = {
       bucket: config.bucket,
       folders: page.folders.map((key) => ({ key, name: baseName(key) })),
       files: objects.map((object) => ({
@@ -223,6 +248,66 @@ export const list = action({
       })),
       next: page.next,
     };
+    // The first page is kept, so the next visit shows it at once (savedListing).
+    if (!args.token) {
+      await ctx.runMutation(internal.files.keepListing, {
+        organizationId: args.organizationId,
+        prefix: args.prefix,
+        folders: listing.folders,
+        files: listing.files.slice(0, KEPT_FILES).map(({ details: _details, ...file }) => file),
+        next: listing.next,
+      });
+    }
+    return listing;
+  },
+});
+
+// The most files of one folder kept for the next visit. Past it, "Load more" reads the rest.
+const KEPT_FILES = 500;
+
+/**
+ * The folder as it was last read, for showing at once while it is read again. Null for a
+ * folder not opened before. Files come without their details; the page adds them from the
+ * team's uploads and detailsIn, which are live anyway.
+ */
+export const savedListing = query({
+  args: { organizationId: v.string(), prefix: v.string() },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId);
+    const row = await ctx.db
+      .query("folderListings")
+      .withIndex("by_organization_and_prefix", (q) =>
+        q.eq("organizationId", args.organizationId).eq("prefix", args.prefix),
+      )
+      .unique();
+    if (!row) return null;
+    return {
+      folders: row.folders,
+      files: row.files.map((file) => ({ ...file, details: null })),
+      next: row.next,
+      readAt: row.readAt,
+    };
+  },
+});
+
+export const keepListing = internalMutation({
+  args: {
+    organizationId: v.string(),
+    prefix: v.string(),
+    folders: v.array(v.object({ key: v.string(), name: v.string() })),
+    files: v.array(keptFileValidator),
+    next: v.union(v.null(), v.string()),
+  },
+  handler: async (ctx, args) => {
+    const row = await ctx.db
+      .query("folderListings")
+      .withIndex("by_organization_and_prefix", (q) =>
+        q.eq("organizationId", args.organizationId).eq("prefix", args.prefix),
+      )
+      .unique();
+    const fields = { ...args, readAt: Date.now() };
+    if (row) await ctx.db.replace(row._id, fields);
+    else await ctx.db.insert("folderListings", fields);
   },
 });
 
@@ -552,8 +637,9 @@ const READ_PER_VISIT = 25;
 const READ_AGAIN_AFTER_MS = 60 * 60 * 1000;
 
 /**
- * For files that did not come through this app: returns the details already read, and
- * marks the ones still to read as taken so two visits never read the same file twice.
+ * For files that did not come through this app (uploads are skipped): returns the details
+ * already read, and marks the ones still to read as taken so two visits never read the same
+ * file twice.
  */
 export const claimOutside = internalMutation({
   args: {
@@ -569,6 +655,14 @@ export const claimOutside = internalMutation({
       .first();
     const now = Date.now();
     for (const file of args.files) {
+      // A file that came through this app keeps its details on its upload.
+      const upload = await ctx.db
+        .query("uploads")
+        .withIndex("by_organization_and_key", (q) =>
+          q.eq("organizationId", args.organizationId).eq("key", file.key),
+        )
+        .first();
+      if (upload) continue;
       const row = await ctx.db
         .query("bucketFiles")
         .withIndex("by_organization_and_key", (q) =>
