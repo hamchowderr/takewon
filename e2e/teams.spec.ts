@@ -112,6 +112,9 @@ test("links the organization; alerts with Approve and review activity go both wa
   await expect(page.getByRole("combobox", { name: "Alerts" })).toHaveText(
     `${TEAMS_TEAM.name} › Edits`,
   );
+  // Your own alerts (mentions, answers) go to your own chat with the app, and it says so.
+  await expect(page.locator("[data-teams-personal-chat]")).toContainText("come to your chat with");
+  await page.screenshot({ path: test.info().outputPath("teams-settings.png"), fullPage: true });
 
   // Settings, Notifications now has a Teams column.
   await page.goto("/settings/notifications");
