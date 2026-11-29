@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
+import { uploadPageUrl } from "./chatUploads";
 import { placeOf, teamsDialogLink } from "./lib/chatUploadPlaces";
 import { addPerson, addTeam, backend } from "./test.setup";
 import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
@@ -435,5 +436,16 @@ describe("where a chat is", () => {
     expect(link.origin + link.pathname).toBe("https://teams.microsoft.com/l/task/app-1");
     expect(link.searchParams.get("url")).toBe("https://dash.test/upload/abc");
     expect(link.searchParams.get("fallbackUrl")).toBe("https://dash.test/upload/abc");
+  });
+
+  test("a preview behind Vercel's sign-in lets the page open inside the chat app", () => {
+    process.env.SITE_URL = "https://preview.example";
+    expect(uploadPageUrl("abc")).toBe("https://preview.example/upload/abc");
+    process.env.VERCEL_PREVIEW_BYPASS_SECRET = "pass";
+    const link = new URL(uploadPageUrl("abc"));
+    expect(link.pathname).toBe("/upload/abc");
+    expect(link.searchParams.get("x-vercel-protection-bypass")).toBe("pass");
+    expect(link.searchParams.get("x-vercel-set-bypass-cookie")).toBe("samesitenone");
+    delete process.env.VERCEL_PREVIEW_BYPASS_SECRET;
   });
 });

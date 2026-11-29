@@ -66,9 +66,20 @@ export function newToken(): string {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** The page's address for a token. */
+/**
+ * The page's address for a token. A preview build behind Vercel's sign-in sets
+ * VERCEL_PREVIEW_BYPASS_SECRET, so the page also opens inside a chat app's own window
+ * (Telegram's pop-up), which is not signed in to Vercel. Never set on a live copy.
+ */
 export function uploadPageUrl(token: string): string {
-  return `${(process.env.SITE_URL ?? "").replace(/\/+$/, "")}/upload/${token}`;
+  const page = `${(process.env.SITE_URL ?? "").replace(/\/+$/, "")}/upload/${token}`;
+  const bypass = process.env.VERCEL_PREVIEW_BYPASS_SECRET?.trim();
+  if (!bypass) return page;
+  const query = new URLSearchParams({
+    "x-vercel-protection-bypass": bypass,
+    "x-vercel-set-bypass-cookie": "samesitenone",
+  });
+  return `${page}?${query}`;
 }
 
 async function linkOf(ctx: QueryCtx, token: string): Promise<Doc<"chatUploadLinks"> | null> {
