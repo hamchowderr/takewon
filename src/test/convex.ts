@@ -64,7 +64,18 @@ export function resetConvex() {
   for (const key of Object.keys(routeParams)) delete routeParams[key];
 }
 
+/** Where a screen pointed its own Convex client (the Discord Activity does). */
+export const convexClients: string[] = [];
+
 export const convexReact = {
+  ConvexReactClient: class {
+    constructor(address: string) {
+      convexClients.push(address);
+    }
+  },
+  ConvexProvider({ children }: { children: unknown }) {
+    return children;
+  },
   useQuery(query: FunctionReference<"query">, args: Record<string, unknown> | "skip") {
     if (args === "skip") return undefined;
     const answer = queries.get(getFunctionName(query));

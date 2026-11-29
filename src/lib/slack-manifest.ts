@@ -1,4 +1,5 @@
 import { PRODUCT_NAME } from "@takewon/automation-core";
+import { SLACK_BOT_SCOPES } from "@convex/lib/slackApp";
 
 /** Where a team's Slack app sends everything: the dashboard's own address. */
 export function slackEventsUrl(origin: string): string {
@@ -27,35 +28,31 @@ export function slackManifest(origin: string) {
         messages_tab_read_only_enabled: false,
       },
       bot_user: { display_name: name, always_online: true },
+      // The upload page the agent sends opens in Slack's side panel (a Work Object embed)
+      // rather than the browser. A team's own app may use embeds in its own workspace.
+      rich_previews: {
+        is_active: true,
+        entity_types: ["slack#/entities/file"],
+        domain_allowlist: [new URL(origin).host],
+      },
     },
     oauth_config: {
       scopes: {
-        bot: [
-          // Being tagged, and the messages around it, in channels and DMs.
-          "app_mentions:read",
-          "channels:history",
-          "groups:history",
-          "im:history",
-          "im:read",
-          "im:write",
-          // Answering, and posting review activity to the channel the team picks.
-          "chat:write",
-          // Copying a teammate's review reply under their own name and picture.
-          "chat:write.customize",
-          "channels:read",
-          "groups:read",
-          "channels:join",
-          "reactions:write",
-          // Telling who wrote: their email address is how the dashboard knows them.
-          "users:read",
-          "users:read.email",
-        ],
+        // The same list the dashboard's own Slack app asks for (convex/lib/slackApp.ts).
+        bot: [...SLACK_BOT_SCOPES],
       },
     },
     settings: {
       event_subscriptions: {
         request_url: url,
-        bot_events: ["app_mention", "message.channels", "message.groups", "message.im"],
+        bot_events: [
+          "app_mention",
+          "message.channels",
+          "message.groups",
+          "message.im",
+          // Someone opened the upload page's card: Slack asks what to show in the panel.
+          "entity_details_requested",
+        ],
       },
       interactivity: { is_enabled: true, request_url: url },
       org_deploy_enabled: false,

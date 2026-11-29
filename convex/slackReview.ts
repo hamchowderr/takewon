@@ -5,6 +5,7 @@ import type { Doc } from "./_generated/dataModel";
 import { action, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { decryptSecret } from "./lib/crypto";
+import { signingSecretOf } from "./lib/slackApp";
 import {
   canPostAsOthers,
   channelsOf,
@@ -346,7 +347,7 @@ export const takeEvent = internalAction({
       { slackTeamId: parsed.team_id },
     );
     if (!connection) return 404;
-    const secret = await decryptSecret(connection.signingSecretCipher);
+    const secret = await signingSecretOf(connection);
     if (!(await slackSigned(secret, args))) return 401;
 
     const event = parsed.event ?? {};
@@ -370,11 +371,19 @@ export const takeEvent = internalAction({
     if (!thread || thread.organizationId !== connection.organizationId) return 200;
 
     const token = await decryptSecret(connection.botTokenCipher);
-    const email = await emailOf(token, event.user);
     const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
       organizationId: connection.organizationId,
     });
-    const member = email ? team.members.find((one) => one.email.toLowerCase() === email) : null;
+    // Linked by hand in Settings, or else known by their Slack email.
+    const linkedUserId: string | null = await ctx.runQuery(internal.slack.linkedUserOf, {
+      organizationId: connection.organizationId,
+      slackTeamId: connection.slackTeamId,
+      slackUserId: event.user,
+    });
+    const linked = linkedUserId ? team.members.find((one) => one.userId === linkedUserId) : null;
+    const email = linked ? null : await emailOf(token, event.user);
+    const member =
+      linked ?? (email ? team.members.find((one) => one.email.toLowerCase() === email) : null);
     if (!member) {
       await postEphemeral(token, {
         channel: event.channel,

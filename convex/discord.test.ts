@@ -259,7 +259,12 @@ describe("who the agent server is told wrote", () => {
     await comeBack(t, url, "c10", { user: JORDAN, guild: SERVER });
     expect(
       await (await askPerson(t, { guildId: SERVER.id, discordUserId: MAYA.id })).json(),
-    ).toEqual({ ok: false, reason: "not_linked" });
+    ).toEqual({
+      ok: false,
+      reason: "not_linked",
+      // The answer links to connecting their Discord in one go.
+      connectUrl: `http://localhost:3000/link/discord?team=${encodeURIComponent(team)}`,
+    });
     expect(
       await (
         await askPerson(t, { guildId: "300000000000000099", discordUserId: JORDAN.id })

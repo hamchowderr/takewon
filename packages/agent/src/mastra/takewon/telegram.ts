@@ -6,7 +6,6 @@ import { LONG_CACHE_KEY } from '../lib/cost';
 import { TURN_USER_KEY } from '../lib/turn-user';
 import { rememberSession } from './session-store';
 import { convexSiteUrl, dashboardSecret, signForDashboard } from './slack';
-import { hearVoiceNotes } from './voice-notes';
 
 /**
  * The agent in Telegram, on the dashboard's ONE Telegram bot (TELEGRAM_BOT_TOKEN and
@@ -24,7 +23,9 @@ import { hearVoiceNotes } from './voice-notes';
 
 export type TelegramPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: 'not_connected' | 'not_linked' }
+  | { ok: false; reason: 'not_connected' }
+  // `connectUrl`: where they link their Telegram to their account in one go.
+  | { ok: false; reason: 'not_linked'; connectUrl?: string }
   | { ok: false; reason: 'refused'; message: string };
 
 export type LinkAnswer = {
@@ -85,7 +86,9 @@ export function refusalText(person: TelegramPerson | null): string {
     case 'refused':
       return person.message;
     case 'not_linked':
-      return `I only work for people on the team who linked their Telegram. ${SETTINGS_HINT}`;
+      return person.connectUrl
+        ? `I don't know who you are on the team yet. Connect your Telegram here, then write to me again: ${person.connectUrl}`
+        : `I only work for people on the team who linked their Telegram. ${SETTINGS_HINT}`;
     default:
       return 'This group is not linked to a team in the dashboard. A team owner can add me from Settings, under Telegram.';
   }
@@ -145,8 +148,6 @@ export const asTheTelegramWriter: ChannelHandler = async (thread, message: Messa
   ctx.requestContext.set(TURN_USER_KEY, resourceId);
   // Chat-app messages come minutes apart: keep the prompt cached an hour (lib/cost.ts).
   ctx.requestContext.set(LONG_CACHE_KEY, true);
-  // A voice note is read as the words said in it, by the team's own toolkit.
-  await hearVoiceNotes(thread, message, person.organizationId);
   await next(thread, message);
 };
 
