@@ -67,11 +67,21 @@ test("a carousel is picked, drawn, swiped through and drawn again", async ({ pag
   await page.goto("/library");
   await page.getByLabel("Choose files to upload").setInputFiles("e2e/fixtures/clip.webm");
   await expect(page.getByLabel(/^Open V\d+ clip$/)).toBeVisible({ timeout: 30_000 });
-  const upload = JSON.parse(
-    execSync("npx convex data libraryItems --limit 1 --order desc --format jsonl", {
-      encoding: "utf8",
-    }).trim(),
-  ) as { _id: string; organizationId: string; createdBy: string };
+  // The upload itself, by its page: its transcript files join the library just after it.
+  await page
+    .getByLabel(/^Open V\d+ clip$/)
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/library\/[a-z0-9]+$/);
+  const uploadId = new URL(page.url()).pathname.split("/").pop()!;
+  const upload = execSync("npx convex data libraryItems --limit 50 --order desc --format jsonl", {
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { _id: string; organizationId: string; createdBy: string })
+    .find((item) => item._id === uploadId)!;
+  expect(upload).toBeTruthy();
   execSync(
     `npx convex run carousels:makeAs '${JSON.stringify({
       organizationId: upload.organizationId,
