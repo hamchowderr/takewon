@@ -11,7 +11,7 @@ const clip = (n: number) => `${BUCKET}/${JOB}_output_${n}.mp4`;
 const captioned = (n: number) => `${BUCKET}/${JOB}${n}_captioned.mp4`;
 
 /**
- * A team whose "Shorts" automation ran on claude-interview.mp4: Best moments cut two clips
+ * A team whose "Shorts" automation ran on claude-interview.mp4: Best Moments cut two clips
  * for TikTok, and Add captions captioned both.
  */
 async function team() {

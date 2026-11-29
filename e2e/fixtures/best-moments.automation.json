@@ -1,0 +1,15 @@
+{
+  "format": "takewon-automation",
+  "version": 1,
+  "name": "Best Moments",
+  "trigger": { "kind": "webhook" },
+  "nodes": [
+    {
+      "id": "moments",
+      "kind": "moments",
+      "input": { "platform": "TikTok", "count": 3, "minSeconds": 3, "maxSeconds": 15 },
+      "position": { "x": 0, "y": 0 }
+    }
+  ],
+  "edges": []
+}
