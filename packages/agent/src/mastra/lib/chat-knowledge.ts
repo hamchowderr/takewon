@@ -24,9 +24,9 @@
 import { knowledgeMemoryScopes } from '@mastra/core/knowledge';
 import { fastembed } from '@mastra/fastembed';
 import { env } from '../../lib/env';
-import { dash, dashFor, NotConnected } from '../ncat/convex';
-import { screenKey } from '../ncat/screen';
-import { type DashSession, sessionOf } from '../ncat/session-store';
+import { dash, dashFor, NotConnected } from '../takewon/convex';
+import { screenKey } from '../takewon/screen';
+import { type DashSession, sessionOf } from '../takewon/session-store';
 import { createChatKnowledge, folderSource, syncNotes } from './knowledge';
 import { getSharedStore, getSharedVector } from './memory';
 import { TURN_USER_KEY } from './turn-user';

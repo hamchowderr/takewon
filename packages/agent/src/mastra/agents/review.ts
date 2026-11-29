@@ -3,7 +3,7 @@ import { env } from "../../lib/env";
 
 /**
  * The agent as a teammate in a review room: someone writes "@Agent" in a comment on a
- * clip and this answers in that thread (ncat/review.ts). It is told everything it needs in
+ * clip and this answers in that thread (takewon/review.ts). It is told everything it needs in
  * the question itself and has no tools, so a comment can never change anything.
  */
 export const REVIEW_INSTRUCTIONS = `You are the agent inside Takewon, a video automation app, answering in a team's review room. The team is looking at a clip their automation made, leaving notes pinned to moments, and someone tagged you in a comment.

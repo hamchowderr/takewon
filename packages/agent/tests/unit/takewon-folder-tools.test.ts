@@ -1,17 +1,17 @@
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
   folderKey,
   listFolder,
   makeFolder,
   moveFiles,
-  NCAT_EDIT_TOOLS,
-  NCAT_READ_TOOLS,
-  ncatTools,
+  TAKEWON_EDIT_TOOLS,
+  TAKEWON_READ_TOOLS,
+  takewonTools,
   renameFile,
-} from "../../src/mastra/ncat/tools";
+} from "../../src/mastra/takewon/tools";
 import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
 
 /**
@@ -157,9 +157,9 @@ describe("move_files and rename_file", () => {
 
 describe("asking first", () => {
   it("looks without asking, makes folders as an edit, and asks every time to move or rename", () => {
-    expect(ncatTools.list_folder).toBe(listFolder);
-    expect(NCAT_READ_TOOLS).toContain("list_folder");
-    expect(NCAT_EDIT_TOOLS).toContain("make_folder");
+    expect(takewonTools.list_folder).toBe(listFolder);
+    expect(TAKEWON_READ_TOOLS).toContain("list_folder");
+    expect(TAKEWON_EDIT_TOOLS).toContain("make_folder");
     expect(resolveToolCategory("list_folder")).toBe("read");
     expect(resolveToolCategory("make_folder")).toBe("edit");
     expect(resolveToolCategory("move_files")).toBeNull();

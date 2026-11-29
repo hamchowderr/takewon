@@ -51,7 +51,7 @@ export function isThreadReply(body: string): boolean {
 }
 
 /** Our alert buttons' action ids start with this; the agent's own buttons do not. */
-const ALERT_ACTION_PREFIX = "ncat_alert_";
+const ALERT_ACTION_PREFIX = "takewon_alert_";
 
 /**
  * Whether a Slack request is a press of an alert button (Approve, Send back) on a

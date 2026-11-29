@@ -6,7 +6,7 @@ import {
   rememberSession,
   sessionOf,
   workingAutomationOf,
-} from '../../src/mastra/ncat/session-store';
+} from '../../src/mastra/takewon/session-store';
 
 const hand = (automationId: string | null) => ({
   convexToken: 'token',

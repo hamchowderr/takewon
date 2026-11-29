@@ -1,8 +1,8 @@
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
-import { checkRun, listUploads, runReport, tryAutomation } from "../../src/mastra/ncat/tools";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
+import { checkRun, listUploads, runReport, tryAutomation } from "../../src/mastra/takewon/tools";
 
 /**
  * The tools the agent uses to try an automation before it offers to switch it on. Convex

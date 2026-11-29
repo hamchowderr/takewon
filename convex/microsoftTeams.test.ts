@@ -536,12 +536,12 @@ describe("an approval in Teams", () => {
         type: "Action.Submit",
         title: "Approve",
         style: "positive",
-        data: { actionId: "ncat_alert_approve", value: step._id },
+        data: { actionId: "takewon_alert_approve", value: step._id },
       },
       {
         type: "Action.Submit",
         title: "Send back",
-        data: { actionId: "ncat_alert_send_back", value: step._id },
+        data: { actionId: "takewon_alert_send_back", value: step._id },
       },
       expect.objectContaining({ type: "Action.OpenUrl", title: "Open the run" }),
     ]);

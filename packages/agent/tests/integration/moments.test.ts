@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createNcatRoutes } from "../../src/mastra/ncat/routes";
+import { createTakewonRoutes } from "../../src/mastra/takewon/routes";
 import {
   clockTime,
   dashboardUsage,
@@ -8,17 +8,17 @@ import {
   momentsPrompt,
   momentsRequest,
   pickModel,
-} from "../../src/mastra/ncat/moments";
-import { useTeamKeysForTests } from "../../src/mastra/ncat/team-key";
+} from "../../src/mastra/takewon/moments";
+import { useTeamKeysForTests } from "../../src/mastra/takewon/team-key";
 import { ctx, find } from "../helpers/route-harness";
 
 /**
- * POST /ncat/moments: the dashboard's Best moments and Chapters steps send a transcript and
+ * POST /takewon/moments: the dashboard's Best moments and Chapters steps send a transcript and
  * get back the model's picks as text. The model is the stand-in (AIMock); its answers are
  * near the top of fixtures/chat.json.
  */
 
-const route = find(createNcatRoutes(), "/ncat/moments", "POST");
+const route = find(createTakewonRoutes(), "/takewon/moments", "POST");
 
 const MOMENTS = {
   kind: "moments",

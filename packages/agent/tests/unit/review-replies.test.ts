@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const env = vi.hoisted(() => ({}) as Record<string, string | undefined>);
 vi.mock("../../src/lib/env", () => ({ env }));
 
-import { chatChannels, onReviewMessage } from "../../src/mastra/ncat/channels";
+import { chatChannels, onReviewMessage } from "../../src/mastra/takewon/channels";
 import {
   discordThreadOf,
   onReviewReply,
   type ReplyAnswer,
   useDashboardForTests,
-} from "../../src/mastra/ncat/review-replies";
+} from "../../src/mastra/takewon/review-replies";
 
 // Replies in a review's Discord thread: each plain message in a Discord thread is handed
 // to the dashboard, which keeps the ones in its review threads. The agent never answers.

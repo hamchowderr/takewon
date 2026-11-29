@@ -23,8 +23,8 @@ import {
   actionByPlatform,
   onChatAlertButton,
   onReviewMessage,
-} from "../../src/mastra/ncat/channels";
-import { forgetSessions, sessionOf } from "../../src/mastra/ncat/session-store";
+} from "../../src/mastra/takewon/channels";
+import { forgetSessions, sessionOf } from "../../src/mastra/takewon/session-store";
 import {
   asTheTeamsWriter,
   onTeamsAlertButton,
@@ -37,7 +37,7 @@ import {
   useDashboardForTests,
   usePressDashboardForTests,
   useReviewDashboardForTests,
-} from "../../src/mastra/ncat/teams";
+} from "../../src/mastra/takewon/teams";
 
 // The agent in Microsoft Teams, on the dashboard's one bot: who wrote (their Microsoft
 // account and organization), which Teams team it was in, and that the agent acts as them.
@@ -204,7 +204,7 @@ describe("Approve and Send back pressed on a Teams alert card", () => {
       asked.push(body);
       return { ok: true, message: "Approved." };
     });
-    const { event, post } = pressed("ncat_alert_approve");
+    const { event, post } = pressed("takewon_alert_approve");
     const next = vi.fn(async () => undefined);
     await onTeamsAlertButton(event, next, {} as never);
     expect(asked).toEqual([
@@ -219,7 +219,7 @@ describe("Approve and Send back pressed on a Teams alert card", () => {
       ok: false,
       message: "Someone has already decided this.",
     }));
-    const { event, post } = pressed("ncat_alert_send_back");
+    const { event, post } = pressed("takewon_alert_send_back");
     await onTeamsAlertButton(event, vi.fn(), {} as never);
     expect(post).toHaveBeenCalledWith("Someone has already decided this.");
   });
@@ -229,7 +229,7 @@ describe("Approve and Send back pressed on a Teams alert card", () => {
     usePressDashboardForTests(asked);
     for (const [actionId, threadId] of [
       ["tool_approve", "teams:abc:def"],
-      ["ncat_alert_approve", "discord:1:2"],
+      ["takewon_alert_approve", "discord:1:2"],
     ]) {
       const next = vi.fn(async () => undefined);
       await onTeamsAlertButton(pressed(actionId, threadId).event, next, {} as never);
@@ -251,7 +251,7 @@ describe("Approve and Send back pressed on a Teams alert card", () => {
     const asked = vi.fn(async () => ({ ok: true, message: 'Approved.' }));
     usePressDashboardForTests(asked);
     const next = vi.fn(async () => undefined);
-    await actionByPlatform(pressed('ncat_alert_approve').event, next, {} as never);
+    await actionByPlatform(pressed('takewon_alert_approve').event, next, {} as never);
     expect(asked).toHaveBeenCalledOnce();
     expect(next).not.toHaveBeenCalled();
   });

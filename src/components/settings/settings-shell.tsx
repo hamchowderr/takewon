@@ -163,7 +163,7 @@ export function SettingRow({
 }
 
 /** Told whenever a settings tab changes the address, so every reader of it looks again. */
-const TAB_CHANGED = "ncat:settings-tab";
+const TAB_CHANGED = "takewon:settings-tab";
 
 function watchAddress(onChange: () => void) {
   window.addEventListener(TAB_CHANGED, onChange);

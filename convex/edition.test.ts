@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { onOperatorToolkit } from "./lib/edition";
 
 afterEach(() => {
-  delete process.env.NCAT_EDITION;
+  delete process.env.TAKEWON_EDITION;
   delete process.env.HOSTED_TOOLKIT_URL;
 });
 
@@ -17,13 +17,13 @@ describe("whose toolkit it is", () => {
   });
 
   test("a hosted team on its own toolkit looks after it itself", () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     process.env.HOSTED_TOOLKIT_URL = "https://media.example";
     expect(onOperatorToolkit("https://toolkit.theirs.example")).toBe(false);
   });
 
   test("on the hosted edition with no lent address, every toolkit counts as ours", () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     expect(onOperatorToolkit("https://toolkit.theirs.example")).toBe(true);
   });
 

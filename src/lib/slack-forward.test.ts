@@ -126,8 +126,8 @@ describe("alert buttons pressed in Slack", () => {
     }).toString();
 
   test("knows our Approve and Send back presses from the agent's own buttons", () => {
-    expect(isAlertAction(press("ncat_alert_approve"))).toBe(true);
-    expect(isAlertAction(press("ncat_alert_send_back"))).toBe(true);
+    expect(isAlertAction(press("takewon_alert_approve"))).toBe(true);
+    expect(isAlertAction(press("takewon_alert_send_back"))).toBe(true);
     expect(isAlertAction(press("tool_approve:call_1"))).toBe(false);
     expect(isAlertAction('{"type":"event_callback"}')).toBe(false);
     expect(isAlertAction("payload=not-json")).toBe(false);
@@ -139,7 +139,7 @@ describe("alert buttons pressed in Slack", () => {
       seen.push({ url, headers: new Headers(init.headers), body: String(init.body) });
       return new Response(null, { status: 200 });
     });
-    const body = press("ncat_alert_approve");
+    const body = press("takewon_alert_approve");
     const handedOn: Promise<unknown>[] = [];
     const answer = await forwardSlack(
       new Request("https://dash.test/api/slack/events", {
@@ -170,7 +170,7 @@ describe("alert buttons pressed in Slack", () => {
       new Request("https://dash.test/api/slack/events", {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: press("ncat_alert_send_back"),
+        body: press("takewon_alert_send_back"),
       }),
       "http://agent.test",
       "https://convex.test",

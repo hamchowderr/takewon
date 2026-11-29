@@ -63,12 +63,12 @@ function stubs(agent?: (body: Record<string, unknown>) => Response) {
       put.push(decodeURIComponent(new URL(url).pathname.slice(1)));
       return new Response(null, { status: 200 });
     }
-    if (url === `${AGENT_URL}/ncat/record`) {
+    if (url === `${AGENT_URL}/takewon/record`) {
       return agent
         ? agent(body)
         : Response.json({ steps: STEPS, rehearsed: true, durationMs: 8200, frames: 120 });
     }
-    if (url === `${AGENT_URL}/ncat/find-page`) {
+    if (url === `${AGENT_URL}/takewon/find-page`) {
       const seen = sent.filter((call) => call.url === url).length;
       return Response.json({
         steps: [
@@ -80,10 +80,10 @@ function stubs(agent?: (body: Record<string, unknown>) => Response) {
         preview: btoa("a picture of the page"),
       });
     }
-    if (url === `${AGENT_URL}/ncat/sign-in/start`) {
+    if (url === `${AGENT_URL}/takewon/sign-in/start`) {
       return Response.json({ sessionId: "session_1", liveViewUrl: "https://live.example/s1" });
     }
-    if (url === `${AGENT_URL}/ncat/sign-in/finish`) return Response.json({ ok: true });
+    if (url === `${AGENT_URL}/takewon/sign-in/finish`) return Response.json({ ok: true });
     return new Response(JSON.stringify({ code: 202, job_id: "tk-1" }), { status: 202 });
   });
   return { sent, put };
@@ -184,7 +184,7 @@ describe("recording a take", () => {
     });
     await run();
 
-    const asked = sent.find((call) => call.url === `${AGENT_URL}/ncat/record`)!;
+    const asked = sent.find((call) => call.url === `${AGENT_URL}/takewon/record`)!;
     expect(asked.body).toMatchObject({
       line: "Here are the plans.",
       url: "https://example.com/",
@@ -234,7 +234,7 @@ describe("recording a take", () => {
       again: true,
     });
     await run();
-    const calls = sent.filter((call) => call.url === `${AGENT_URL}/ncat/record`);
+    const calls = sent.filter((call) => call.url === `${AGENT_URL}/takewon/record`);
     expect(calls).toHaveLength(2);
     expect(calls[1].body).toMatchObject({ steps: STEPS, url: "https://example.com/" });
     expect((await rows())[0].status).toBe("done");
@@ -304,7 +304,7 @@ describe("a take with no page address", () => {
       notes: "The yearly plans",
     });
     await run();
-    const asked = sent.filter((call) => call.url === `${AGENT_URL}/ncat/find-page`);
+    const asked = sent.filter((call) => call.url === `${AGENT_URL}/takewon/find-page`);
     expect(asked).toHaveLength(1);
     expect(asked[0].body).toMatchObject({
       line: "Here are the plans.",
@@ -314,7 +314,7 @@ describe("a take with no page address", () => {
       script: "Hi there.",
     });
     // Found, not recorded: nothing goes to the recorder until the person says so.
-    expect(sent.some((call) => call.url === `${AGENT_URL}/ncat/record`)).toBe(false);
+    expect(sent.some((call) => call.url === `${AGENT_URL}/takewon/record`)).toBe(false);
     const [found] = await rows();
     expect(found).toMatchObject({
       status: "found",
@@ -331,7 +331,7 @@ describe("a take with no page address", () => {
       findAnother: true,
     });
     await run();
-    const again = sent.filter((call) => call.url === `${AGENT_URL}/ncat/find-page`);
+    const again = sent.filter((call) => call.url === `${AGENT_URL}/takewon/find-page`);
     expect(again[1].body.avoid).toEqual(["https://example.com/pricing-1"]);
     const [second] = await rows();
     expect(second.url).toBe("https://example.com/pricing-2");
@@ -339,7 +339,7 @@ describe("a take with no page address", () => {
     // "Record this" plays the clicks found, on the page found.
     await maya.as.mutation(api.pageRecordings.record, { takeId: shown._id, again: true });
     await run();
-    const recorded = sent.find((call) => call.url === `${AGENT_URL}/ncat/record`)!;
+    const recorded = sent.find((call) => call.url === `${AGENT_URL}/takewon/record`)!;
     expect(recorded.body.url).toBe("https://example.com/pricing-2");
     expect(recorded.body.steps).toEqual(second.steps);
     const [done] = await rows();
@@ -372,7 +372,7 @@ describe("a take about the person's own site", () => {
     vi.stubGlobal(
       "fetch",
       ((original) => async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input) === `${AGENT_URL}/ncat/find-page` && first) {
+        if (String(input) === `${AGENT_URL}/takewon/find-page` && first) {
           first = false;
           return Response.json(
             { error: "Which site is this about? Give its address.", code: "need_site" },
@@ -390,7 +390,7 @@ describe("a take about the person's own site", () => {
       problem: "Which site is this about? Give its address.",
     });
     // Nothing is recorded while the take waits for an answer.
-    expect(sent.some((call) => call.url === `${AGENT_URL}/ncat/record`)).toBe(false);
+    expect(sent.some((call) => call.url === `${AGENT_URL}/takewon/record`)).toBe(false);
 
     await expect(
       maya.as.mutation(api.pageRecordings.record, {
@@ -404,7 +404,7 @@ describe("a take about the person's own site", () => {
       site: { url: "example.com", share: true },
     });
     await run();
-    const searches = sent.filter((call) => call.url === `${AGENT_URL}/ncat/find-page`);
+    const searches = sent.filter((call) => call.url === `${AGENT_URL}/takewon/find-page`);
     expect(searches.at(-1)!.body.site).toEqual({
       url: "https://example.com/",
       share: true,
@@ -417,7 +417,7 @@ describe("a take about the person's own site", () => {
     await maya.as.mutation(api.pageRecordings.record, { takeId: shown._id, findAnother: true });
     await run();
     expect(
-      sent.filter((call) => call.url === `${AGENT_URL}/ncat/find-page`).at(-1)!.body.site,
+      sent.filter((call) => call.url === `${AGENT_URL}/takewon/find-page`).at(-1)!.body.site,
     ).toBe(null);
   });
 });
@@ -432,7 +432,7 @@ describe("sites the agent keeps for a person", () => {
       about: "Our shop",
     });
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
-    const kept = sent.find((call) => call.url === `${AGENT_URL}/ncat/knowledge/site`)!;
+    const kept = sent.find((call) => call.url === `${AGENT_URL}/takewon/knowledge/site`)!;
     expect(kept.body).toEqual({
       organizationId: team,
       url: "https://example.com/",
@@ -469,7 +469,7 @@ describe("saved sign-ins", () => {
       url: "app.example.com/login",
     });
     expect(started.liveViewUrl).toBe("https://live.example/s1");
-    const start = sent.find((call) => call.url === `${AGENT_URL}/ncat/sign-in/start`)!;
+    const start = sent.find((call) => call.url === `${AGENT_URL}/takewon/sign-in/start`)!;
     expect(String(start.body.profile)).toMatch(/^takewon-[A-Za-z0-9_-]+$/);
     expect(start.body.url).toBe("https://app.example.com/login");
 
@@ -492,7 +492,7 @@ describe("saved sign-ins", () => {
       signInId: started.signInId,
     });
     await run();
-    const asked = sent.find((call) => call.url === `${AGENT_URL}/ncat/record`)!;
+    const asked = sent.find((call) => call.url === `${AGENT_URL}/takewon/record`)!;
     expect(asked.body.profile).toBe(start.body.profile);
 
     await maya.as.mutation(api.pageRecordings.removeSignIn, { signInId: started.signInId });
@@ -563,7 +563,7 @@ describe("saved sign-ins", () => {
       shared: false,
     });
     await run();
-    expect(sent.some((call) => call.url === `${AGENT_URL}/ncat/record`)).toBe(false);
+    expect(sent.some((call) => call.url === `${AGENT_URL}/takewon/record`)).toBe(false);
     const [row] = await t.run((ctx) => ctx.db.query("takeRecordings").collect());
     expect(row.status).toBe("failed");
     expect(row.problem).toMatch(/no longer shared with you/);

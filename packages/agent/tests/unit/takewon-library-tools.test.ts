@@ -1,10 +1,10 @@
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { findInLibrary, libraryFile, runOnLibraryFile } from "../../src/mastra/ncat/library";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
-import { NCAT_INSTRUCTIONS, NCAT_READ_TOOLS, ncatTools } from "../../src/mastra/ncat/tools";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { findInLibrary, libraryFile, runOnLibraryFile } from "../../src/mastra/takewon/library";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
+import { TAKEWON_INSTRUCTIONS, TAKEWON_READ_TOOLS, takewonTools } from "../../src/mastra/takewon/tools";
 
 /**
  * The agent's way into the content library: find a file by what was said, its name or its
@@ -123,9 +123,9 @@ describe("library_file", () => {
   });
 
   it("only looks, and the instructions send lineage questions to it", () => {
-    expect(NCAT_READ_TOOLS).toContain("library_file");
-    expect(Object.keys(ncatTools)).toContain("library_file");
-    expect(NCAT_INSTRUCTIONS).toContain("use library_file");
+    expect(TAKEWON_READ_TOOLS).toContain("library_file");
+    expect(Object.keys(takewonTools)).toContain("library_file");
+    expect(TAKEWON_INSTRUCTIONS).toContain("use library_file");
   });
 });
 
@@ -156,7 +156,7 @@ describe("find_in_library", () => {
   });
 
   it("only looks, so it runs without asking", () => {
-    expect(NCAT_READ_TOOLS).toContain("find_in_library");
+    expect(TAKEWON_READ_TOOLS).toContain("find_in_library");
     expect(resolveToolCategory("find_in_library")).toBe("read");
   });
 });
@@ -184,9 +184,9 @@ describe("run_on_library_file", () => {
 
 describe("the agent knows about the library", () => {
   it("has both tools and is told how short IDs work", () => {
-    expect(Object.keys(ncatTools)).toEqual(
+    expect(Object.keys(takewonTools)).toEqual(
       expect.arrayContaining(["find_in_library", "run_on_library_file"]),
     );
-    expect(NCAT_INSTRUCTIONS).toContain("caption C99");
+    expect(TAKEWON_INSTRUCTIONS).toContain("caption C99");
   });
 });

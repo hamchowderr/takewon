@@ -1,7 +1,7 @@
 // Page recordings: a storyboard take marked "Page recording" made into a video of a web
 // page by the agent. Someone gives the page and, if they like, what to show and a saved
 // sign-in; the recording waits its turn in recordingPool (one at a time), the agent server
-// works out the clicks and records them (packages/agent/src/mastra/ncat/page-recording.ts),
+// works out the clicks and records them (packages/agent/src/mastra/takewon/page-recording.ts),
 // the toolkit turns the video into MP4, and it is kept in the team's folder like an upload
 // and put into the take. The clicks are kept, so the take can be recorded again the same
 // way after the page changes, with no AI.
@@ -493,7 +493,7 @@ async function findThePage(ctx: ActionCtx, found: Making, agentUrl: string, secr
   let answer: FoundAnswer | null = null;
   let status = 0;
   try {
-    const response = await fetch(new URL("/ncat/find-page", agentUrl), {
+    const response = await fetch(new URL("/takewon/find-page", agentUrl), {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -589,7 +589,7 @@ export const make = internalAction({
       let answer: AgentAnswer | null = null;
       let status = 0;
       try {
-        const response = await fetch(new URL("/ncat/record", agentUrl), {
+        const response = await fetch(new URL("/takewon/record", agentUrl), {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -916,7 +916,7 @@ export const startSignIn = action({
     const found = await ctx.runQuery(internal.pageRecordings.signInFor, { signInId });
     let opened: { sessionId: string; liveViewUrl: string };
     try {
-      const answer = await askAgent("/ncat/sign-in/start", found!.userId, {
+      const answer = await askAgent("/takewon/sign-in/start", found!.userId, {
         organizationId: args.organizationId,
         profile,
         url,
@@ -957,7 +957,7 @@ export const finishSignIn = action({
     if (!found.signIn.sessionId) {
       return fail("invalid_input", "Open the sign-in browser first.");
     }
-    await askAgent("/ncat/sign-in/finish", found.userId, { sessionId: found.signIn.sessionId });
+    await askAgent("/takewon/sign-in/finish", found.userId, { sessionId: found.signIn.sessionId });
     await ctx.runMutation(internal.pageRecordings.signInSaved, args);
     return null;
   },

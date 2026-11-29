@@ -5,8 +5,8 @@ import { createChatAgent } from '../../src/mastra/agents/chat';
 import { createChatAgentController } from '../../src/mastra/lib/agent-controller';
 import { features } from '../../src/mastra/lib/features';
 import { stableSection, turnContextSections } from '../../src/mastra/lib/turn-context';
-import { forgetSessions, rememberSession } from '../../src/mastra/ncat/session-store';
-import { useTeamKeysForTests } from '../../src/mastra/ncat/team-key';
+import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
+import { useTeamKeysForTests } from '../../src/mastra/takewon/team-key';
 import { createControllerRoutes } from '../../src/mastra/routes/controller';
 import type { ChatServerDeps } from '../../src/mastra/routes/types';
 import { ctx, deps, find } from '../helpers/route-harness';
@@ -164,7 +164,7 @@ describe('what a turn costs (lib/cost.ts, AIMock)', () => {
   });
 });
 
-describe("a team's own Anthropic key (ncat/team-key.ts, AIMock)", () => {
+describe("a team's own Anthropic key (takewon/team-key.ts, AIMock)", () => {
   afterEach(() => {
     useTeamKeysForTests();
     forgetSessions();

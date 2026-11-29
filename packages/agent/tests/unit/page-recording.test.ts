@@ -22,8 +22,8 @@ import {
   useBrowserForTests,
   usePaceForTests,
   useSiteWriterForTests,
-} from "../../src/mastra/ncat/page-recording";
-import { createNcatRoutes } from "../../src/mastra/ncat/routes";
+} from "../../src/mastra/takewon/page-recording";
+import { createTakewonRoutes } from "../../src/mastra/takewon/routes";
 import {
   describeStep,
   PAGE_HELPERS,
@@ -31,7 +31,7 @@ import {
   refOfTarget,
   targetOfRef,
   walkSteps,
-} from "../../src/mastra/ncat/walkthrough";
+} from "../../src/mastra/takewon/walkthrough";
 import { ctx, find } from "../helpers/route-harness";
 
 /**
@@ -324,8 +324,8 @@ describe("recording a take", () => {
   });
 });
 
-describe("POST /ncat/record", () => {
-  const route = find(createNcatRoutes(), "/ncat/record", "POST");
+describe("POST /takewon/record", () => {
+  const route = find(createTakewonRoutes(), "/takewon/record", "POST");
   const BODY = {
     organizationId: "team_1",
     line: "Here are the plans.",
@@ -461,8 +461,8 @@ describe("finding the page when a take has none", () => {
     expect(pages).toEqual(["https://example.com/pricing"]);
   });
 
-  it("POST /ncat/find-page refuses an unsigned call and a body it cannot read", async () => {
-    const route = find(createNcatRoutes(), "/ncat/find-page", "POST");
+  it("POST /takewon/find-page refuses an unsigned call and a body it cannot read", async () => {
+    const route = find(createTakewonRoutes(), "/takewon/find-page", "POST");
     const unsigned = ctx({ body: { organizationId: "team_1", line: "Plans." } });
     await route.handler(unsigned.c);
     expect(unsigned.captured.status).toBe(401);
@@ -546,8 +546,8 @@ describe("sites the person gives, kept in Knowledge", () => {
     );
   });
 
-  it("POST /ncat/knowledge/site keeps the site for the signed-in person", async () => {
-    const route = find(createNcatRoutes(), "/ncat/knowledge/site", "POST");
+  it("POST /takewon/knowledge/site keeps the site for the signed-in person", async () => {
+    const route = find(createTakewonRoutes(), "/takewon/knowledge/site", "POST");
     const unsigned = ctx({ body: { organizationId: "team_1", url: "https://example.com" } });
     await route.handler(unsigned.c);
     expect(unsigned.captured.status).toBe(401);

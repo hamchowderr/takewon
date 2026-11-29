@@ -1,15 +1,15 @@
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
   MOTION_INSTRUCTIONS,
   motionGuide,
-  NCAT_INSTRUCTIONS,
-  NCAT_READ_TOOLS,
-  ncatTools,
-} from "../../src/mastra/ncat/tools";
+  TAKEWON_INSTRUCTIONS,
+  TAKEWON_READ_TOOLS,
+  takewonTools,
+} from "../../src/mastra/takewon/tools";
 
 /** Motion graphics: when the agent adds the steps, where the style lives, and motion_guide. */
 const USER = "u-motion";
@@ -49,15 +49,15 @@ describe("motion_guide", () => {
   });
 
   it("is a look-only tool the agent can call without an approval card", () => {
-    expect(ncatTools.motion_guide).toBe(motionGuide);
-    expect(NCAT_READ_TOOLS).toContain("motion_guide");
+    expect(takewonTools.motion_guide).toBe(motionGuide);
+    expect(TAKEWON_READ_TOOLS).toContain("motion_guide");
     expect(resolveToolCategory("motion_guide")).toBe("read");
   });
 });
 
 describe("what the agent knows about motion graphics", () => {
   it("is part of the agent's instructions", () => {
-    expect(NCAT_INSTRUCTIONS).toContain(MOTION_INSTRUCTIONS);
+    expect(TAKEWON_INSTRUCTIONS).toContain(MOTION_INSTRUCTIONS);
   });
 
   it("puts Chapters before the motion steps, and picture steps such as Add B-Roll before motion", () => {

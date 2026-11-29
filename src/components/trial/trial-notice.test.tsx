@@ -7,7 +7,7 @@ import { daysLeftLabel } from "@/lib/trial";
 
 import { AgentResting, TeamPaused, TrialDays, TrialEnded, useAccessRefusal } from "./trial-notice";
 
-const BUY = "https://ncat-site.vercel.app/#early";
+const BUY = "https://takewon.com/#early";
 
 describe("the free trial on screen", () => {
   test("counts the days left along the top, with where to buy", () => {

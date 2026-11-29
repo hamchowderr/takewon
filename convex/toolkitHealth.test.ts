@@ -19,7 +19,7 @@ const REPORT = {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.HOSTED_TOOLKIT_URL;
-  delete process.env.NCAT_EDITION;
+  delete process.env.TAKEWON_EDITION;
 });
 
 async function setUp({ toolkit = true } = {}) {
@@ -131,7 +131,7 @@ describe("a toolkit run for the team", () => {
 
   test("on the hosted edition no team sees it", async () => {
     const { team, maya } = await setUp();
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     expect(await maya.as.query(api.toolkitHealth.shown, { organizationId: team })).toBe(false);
   });
 

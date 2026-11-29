@@ -64,7 +64,7 @@ function fakeToolkit({ download = "ok" as "ok" | "sign-in" | "photos" } = {}) {
         return done([{ file_url: "https://files.example/out/sheet.png" }]);
       }
       if (url.endsWith("/v1/media/look")) return done({ media: { duration: 30, cuts: [5, 10] } });
-      if (url === `${AGENT_URL}/ncat/look`) {
+      if (url === `${AGENT_URL}/takewon/look`) {
         return new Response(JSON.stringify({ answer: JSON.stringify({ fill: "crop" }) }));
       }
       return new Response("not found", { status: 404 });

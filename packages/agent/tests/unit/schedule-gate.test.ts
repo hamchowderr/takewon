@@ -4,8 +4,8 @@ import {
   ownerOf,
   scheduleHooks,
   useDashboardForTests,
-} from '../../src/mastra/ncat/schedule-gate';
-import { forgetSessions, rememberSession } from '../../src/mastra/ncat/session-store';
+} from '../../src/mastra/takewon/schedule-gate';
+import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
 
 // The agent's own schedules fire with nobody watching, so each fire asks the dashboard
 // first: none once the team's trial is over, or the team or person is blocked.

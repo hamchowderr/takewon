@@ -128,7 +128,7 @@ const SETTINGS_ICONS: Record<SettingsSlug, React.ComponentType<{ className?: str
   editors: Film,
 };
 
-const LAST_APP_PAGE = "ncat:last-app-page";
+const LAST_APP_PAGE = "takewon:last-app-page";
 
 /**
  * Remembers the last page outside settings, so "Back to app" returns there, the way

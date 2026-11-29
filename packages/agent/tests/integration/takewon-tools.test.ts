@@ -3,8 +3,8 @@ import { Mastra } from '@mastra/core/mastra';
 import { InMemoryStore } from '@mastra/core/storage';
 import { getFunctionName } from 'convex/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { type DashClient, useDashClientForTests } from '../../src/mastra/ncat/convex';
-import { forgetSessions, rememberSession } from '../../src/mastra/ncat/session-store';
+import { type DashClient, useDashClientForTests } from '../../src/mastra/takewon/convex';
+import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
 
 /**
  * The dashboard's own tools, driven end to end through the stand-in model (AIMock):
@@ -18,7 +18,7 @@ import { forgetSessions, rememberSession } from '../../src/mastra/ncat/session-s
 
 const AIMOCK = 'http://127.0.0.1:4010';
 const CATCH_ALL = 'reference assistant';
-const USER = 'u-ncat';
+const USER = 'u-takewon';
 
 type Entry = {
   path: string;
@@ -151,7 +151,7 @@ describe("the dashboard's tools through the stand-in model", () => {
     const { journal, asked, events } = await runFlow(
       'List my automations and say which are switched on.',
     );
-    expectOwnFixtures(journal, ['toolu_ncat_overview']);
+    expectOwnFixtures(journal, ['toolu_takewon_overview']);
     expect(asked).toEqual([]);
     expect(calls).toEqual([
       { kind: 'query', name: 'automations:list', args: { organizationId: 'team_1' } },
@@ -161,7 +161,7 @@ describe("the dashboard's tools through the stand-in model", () => {
 
   it('asks before making an automation and before building it, then builds the new one', async () => {
     const { journal, asked } = await runFlow(BUILD);
-    expectOwnFixtures(journal, ['toolu_ncat_create', 'toolu_ncat_build']);
+    expectOwnFixtures(journal, ['toolu_takewon_create', 'toolu_takewon_build']);
     expect(asked).toEqual(['create_automation', 'change_automation']);
     expect(calls.map((call) => call.name)).toEqual(['automations:create', 'automations:change']);
     expect(calls[0]?.args).toEqual({ organizationId: 'team_1', name: 'Clips from new recordings' });
@@ -184,7 +184,7 @@ describe("the dashboard's tools through the stand-in model", () => {
     const { journal, asked } = await runFlow(
       'Add captions to the clips before they go for approval.',
     );
-    expectOwnFixtures(journal, ['toolu_ncat_add_captions']);
+    expectOwnFixtures(journal, ['toolu_takewon_add_captions']);
     expect(asked).toEqual(['change_automation']);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.args.automationId).toBe('auto_open');
@@ -192,7 +192,7 @@ describe("the dashboard's tools through the stand-in model", () => {
 
   it('makes nothing when the person declines', async () => {
     const { journal, asked, events } = await runFlow(BUILD, 'decline');
-    expectOwnFixtures(journal, ['toolu_ncat_create']);
+    expectOwnFixtures(journal, ['toolu_takewon_create']);
     expect(asked).toEqual(['create_automation']);
     expect(calls).toEqual([]);
     expect(JSON.stringify(events)).toContain('I did not make it, since you declined.');

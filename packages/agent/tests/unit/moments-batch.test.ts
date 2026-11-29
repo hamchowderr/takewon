@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, it } from "vitest";
-import { MOMENTS_EFFORT, MOMENTS_INSTRUCTIONS } from "../../src/mastra/ncat/moments";
+import { MOMENTS_EFFORT, MOMENTS_INSTRUCTIONS } from "../../src/mastra/takewon/moments";
 import {
   batchAnswers,
   batchCheck,
@@ -8,9 +8,9 @@ import {
   batchSubmission,
   submitBatch,
   useAnthropicForTests,
-} from "../../src/mastra/ncat/moments-batch";
+} from "../../src/mastra/takewon/moments-batch";
 
-/** Best moments and Chapters through the Message Batches API, at half price (ncat/moments-batch.ts). */
+/** Best moments and Chapters through the Message Batches API, at half price (takewon/moments-batch.ts). */
 
 const request = batchSubmission.parse({
   requests: [

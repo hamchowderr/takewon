@@ -1,17 +1,17 @@
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveToolCategory as categoryOf } from "../../src/mastra/lib/tool-categories";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
   describeWorkflow,
-  NCAT_EDIT_TOOLS,
-  NCAT_INSTRUCTIONS,
-  NCAT_READ_TOOLS,
-  ncatTools,
+  TAKEWON_EDIT_TOOLS,
+  TAKEWON_INSTRUCTIONS,
+  TAKEWON_READ_TOOLS,
+  takewonTools,
   setUpWorkflow,
   switchWorkflow,
-} from "../../src/mastra/ncat/tools";
+} from "../../src/mastra/takewon/tools";
 
 /** The tools that make a chain of automations one workflow with one review. */
 const USER = "u-workflow";
@@ -74,11 +74,11 @@ describe("workflow tools", () => {
   });
 
   it("reads without asking, asks before a change, and asks every time before switching", () => {
-    expect(ncatTools.describe_workflow).toBe(describeWorkflow);
-    expect(NCAT_READ_TOOLS).toContain("describe_workflow");
-    expect(NCAT_EDIT_TOOLS).toContain("set_up_workflow");
+    expect(takewonTools.describe_workflow).toBe(describeWorkflow);
+    expect(TAKEWON_READ_TOOLS).toContain("describe_workflow");
+    expect(TAKEWON_EDIT_TOOLS).toContain("set_up_workflow");
     expect(categoryOf("set_up_workflow")).toBe("edit");
     expect(categoryOf("switch_workflow")).toBeNull();
-    expect(NCAT_INSTRUCTIONS).toContain("set_up_workflow");
+    expect(TAKEWON_INSTRUCTIONS).toContain("set_up_workflow");
   });
 });

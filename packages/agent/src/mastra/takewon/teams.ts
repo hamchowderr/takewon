@@ -242,7 +242,7 @@ export function teamsAdapter() {
 // them. Every other button (the agent's own tool approvals) goes to the default handler.
 
 /** Our alert buttons' action ids. Kept in step with convex/lib/chatAlerts/teams.ts. */
-const ALERT_PREFIX = "ncat_alert_";
+const ALERT_PREFIX = "takewon_alert_";
 
 export type PressAnswer = { ok: boolean; message: string };
 type AskPress = (body: Record<string, string>) => Promise<PressAnswer | null>;

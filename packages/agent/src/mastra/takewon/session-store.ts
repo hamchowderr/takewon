@@ -2,7 +2,7 @@
  * What the dashboard last told us about each signed-in person: the token that lets us
  * act in Convex as them, the team they have open and the automation on their screen.
  *
- * The web app posts this to POST /ncat/session just before it forwards a chat request
+ * The web app posts this to POST /takewon/session just before it forwards a chat request
  * (src/lib/agent-session.ts in the web app), so a tool that runs during that turn finds it
  * here. Nothing is written to disk: a token lives a few minutes and a restart only means
  * the next chat request sends it again.

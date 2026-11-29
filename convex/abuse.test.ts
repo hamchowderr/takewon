@@ -16,7 +16,7 @@ import { addPerson, addTeam, backend } from "./test.setup";
 const DAY = 24 * 60 * 60 * 1000;
 
 afterEach(() => {
-  delete process.env.NCAT_EDITION;
+  delete process.env.TAKEWON_EDITION;
   delete process.env.TRIAL_DAYS;
   delete process.env.TRIALS_PER_NETWORK;
   delete process.env.BLOCKED_EMAIL_DOMAINS;
@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 async function setUp(edition: "hosted" | "self-hosted" = "hosted") {
-  process.env.NCAT_EDITION = edition;
+  process.env.TAKEWON_EDITION = edition;
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -190,7 +190,7 @@ describe("a trial is a person's, not a team's", () => {
       networkKey: "net_home",
     });
     expect(await t.run((ctx) => ctx.db.query("signUps").collect())).toEqual([]);
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     await t.mutation(internal.access.recordSignUp, {
       userId: "u1",
       email: "Maya+x@Studio.Example",
@@ -394,7 +394,7 @@ describe("signing up on the hosted edition", () => {
   }
 
   test("a throwaway email service is refused before anything else", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const runMutation = vi.fn();
     const options = await hooks(runMutation);
     await expect(
@@ -404,7 +404,7 @@ describe("signing up on the hosted edition", () => {
   });
 
   test("a burst of sign-ups is refused with when to try again", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const options = await hooks(async () => "Too many accounts have been made from here.");
     await expect(
       options.databaseHooks.user.create.before({ email: "maya@studio.example" } as never, null),
@@ -412,7 +412,7 @@ describe("signing up on the hosted edition", () => {
   });
 
   test("nothing is checked on a self-hosted copy", async () => {
-    process.env.NCAT_EDITION = "self-hosted";
+    process.env.TAKEWON_EDITION = "self-hosted";
     const runMutation = vi.fn();
     const options = await hooks(runMutation);
     await options.databaseHooks.user.create.before({ email: "x@mailinator.com" } as never, null);
@@ -421,7 +421,7 @@ describe("signing up on the hosted edition", () => {
 
   test("email confirmation is on by itself once the hosted edition can send email", async () => {
     const { requireEmailVerification } = await import("./lib/signInOptions");
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     expect(requireEmailVerification({})).toBe(false);
     expect(requireEmailVerification({ TOSEND_API_KEY: "k", EMAIL_FROM: "a@b.example" })).toBe(true);
     expect(
@@ -431,7 +431,7 @@ describe("signing up on the hosted edition", () => {
         REQUIRE_EMAIL_VERIFICATION: "false",
       }),
     ).toBe(false);
-    process.env.NCAT_EDITION = "self-hosted";
+    process.env.TAKEWON_EDITION = "self-hosted";
     expect(requireEmailVerification({ TOSEND_API_KEY: "k", EMAIL_FROM: "a@b.example" })).toBe(
       false,
     );

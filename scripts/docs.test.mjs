@@ -7,6 +7,7 @@
 // - The wording rules the docs must follow.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,7 +70,7 @@ test("every setting the code reads is named in docs/self-hosting.md", () => {
   const files = [
     ...filesUnder("convex", isSource),
     ...filesUnder("src", isSource),
-    ...filesUnder("packages/agent/src/mastra/ncat", isSource),
+    ...filesUnder("packages/agent/src/mastra/takewon", isSource),
   ];
   const wanted = new Set(AGENT_SETTINGS);
   for (const file of files) for (const name of settingsReadIn(read(file))) wanted.add(name);
@@ -216,4 +217,24 @@ test("each MCP server in .mcp.json is a vendor's own and is explained in AGENTS.
   }
   // Agents never get the production database through this file.
   assert.ok(!mcpServers.convex.args.some((arg) => /production/.test(arg)));
+});
+
+test("no names from before the rename to Takewon are left", () => {
+  // The NCA Toolkit's own projects (its MCP server and engine) keep their names.
+  const old = new RegExp(`(?<![a-z])${"n" + "cat"}(?!-mcp\\b|-engine\\b)`, "i");
+  const skip = new Set(["pnpm-lock.yaml", "convex/lib/disposableDomains.ts"]);
+  const files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" })
+    .split("\n")
+    .filter((path) => path && !skip.has(path) && existsSync(join(root, path)))
+    .filter((path) => statSync(join(root, path)).isFile());
+  const found = [];
+  for (const path of files) {
+    if (old.test(path)) found.push(path);
+    const text = readFileSync(join(root, path), "utf8");
+    if (text.includes("\0")) continue;
+    text.split("\n").forEach((line, i) => {
+      if (old.test(line)) found.push(`${path}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(found, [], "names from before the rename: use takewon");
 });

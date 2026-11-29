@@ -151,14 +151,14 @@ test("links the organization; alerts with Approve and review activity go both wa
     .poll(
       async () =>
         (await posts()).some((post) =>
-          cardOf(post)?.actions.some((action) => action.data?.actionId === "ncat_alert_approve"),
+          cardOf(post)?.actions.some((action) => action.data?.actionId === "takewon_alert_approve"),
         ),
       { timeout: 60_000 },
     )
     .toBe(true);
   const all = await posts();
   const index = all.findIndex((post) =>
-    cardOf(post)?.actions.some((action) => action.data?.actionId === "ncat_alert_approve"),
+    cardOf(post)?.actions.some((action) => action.data?.actionId === "takewon_alert_approve"),
   );
   const approval = all[index];
   expect(approval.path).toContain(encodeURIComponent("19:edits@thread.tacv2"));

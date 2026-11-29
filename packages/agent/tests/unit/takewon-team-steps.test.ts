@@ -1,9 +1,9 @@
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
-import { checkJob, saveTeamStep, tryTeamStep } from "../../src/mastra/ncat/team-steps";
-import { NCAT_READ_TOOLS, ncatTools } from "../../src/mastra/ncat/tools";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
+import { checkJob, saveTeamStep, tryTeamStep } from "../../src/mastra/takewon/team-steps";
+import { TAKEWON_READ_TOOLS, takewonTools } from "../../src/mastra/takewon/tools";
 
 /** The tools the agent writes, tries and saves a team's own FFmpeg step with. */
 const USER = "u-team-steps";
@@ -118,11 +118,11 @@ describe("saving it", () => {
 
 describe("the agent's tool list", () => {
   it("has the three tools; trying and saving ask first, checking does not", () => {
-    expect(Object.keys(ncatTools)).toEqual(
+    expect(Object.keys(takewonTools)).toEqual(
       expect.arrayContaining(["try_team_step", "check_job", "save_team_step"]),
     );
-    expect(NCAT_READ_TOOLS).toContain("check_job");
-    expect(NCAT_READ_TOOLS).not.toContain("try_team_step");
-    expect(NCAT_READ_TOOLS).not.toContain("save_team_step");
+    expect(TAKEWON_READ_TOOLS).toContain("check_job");
+    expect(TAKEWON_READ_TOOLS).not.toContain("try_team_step");
+    expect(TAKEWON_READ_TOOLS).not.toContain("save_team_step");
   });
 });

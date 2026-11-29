@@ -1,13 +1,13 @@
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type DashClient, useDashClientForTests } from "../../src/mastra/ncat/convex";
-import { forgetSessions, rememberSession } from "../../src/mastra/ncat/session-store";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
-  NCAT_EDIT_TOOLS,
-  NCAT_INSTRUCTIONS,
-  ncatTools,
+  TAKEWON_EDIT_TOOLS,
+  TAKEWON_INSTRUCTIONS,
+  takewonTools,
   setUpFollowOn,
-} from "../../src/mastra/ncat/tools";
+} from "../../src/mastra/takewon/tools";
 
 /** The tool that builds a ready-made follow-on after an automation. Convex is stood in for. */
 const USER = "u-follow";
@@ -60,9 +60,9 @@ describe("set_up_follow_on", () => {
   });
 
   it("is offered as an edit, and the agent is told when to suggest follow-ons", () => {
-    expect(ncatTools.set_up_follow_on).toBe(setUpFollowOn);
-    expect(NCAT_EDIT_TOOLS).toContain("set_up_follow_on");
-    expect(NCAT_INSTRUCTIONS).toContain("followOns");
-    expect(NCAT_INSTRUCTIONS).toContain("Never set one up without being asked");
+    expect(takewonTools.set_up_follow_on).toBe(setUpFollowOn);
+    expect(TAKEWON_EDIT_TOOLS).toContain("set_up_follow_on");
+    expect(TAKEWON_INSTRUCTIONS).toContain("followOns");
+    expect(TAKEWON_INSTRUCTIONS).toContain("Never set one up without being asked");
   });
 });

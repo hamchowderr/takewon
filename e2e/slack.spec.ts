@@ -321,8 +321,8 @@ test("the approval waiting comes to Jordan as a Slack message, and Approve there
     value: string;
   }[];
   expect(buttons.map((button) => button.action_id)).toEqual([
-    "ncat_alert_approve",
-    "ncat_alert_send_back",
+    "takewon_alert_approve",
+    "takewon_alert_send_back",
   ]);
 
   // Jordan presses Approve in Slack: Slack posts the press, signed, to the dashboard.
@@ -332,7 +332,7 @@ test("the approval waiting comes to Jordan as a Slack message, and Approve there
       team: { id: slackTeam },
       user: { id: "U0JORDAN" },
       container: { channel_id: message.channel, message_ts: message.ts },
-      actions: [{ action_id: "ncat_alert_approve", value: buttons[0].value }],
+      actions: [{ action_id: "takewon_alert_approve", value: buttons[0].value }],
     }),
   }).toString();
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -354,7 +354,7 @@ test("the approval waiting comes to Jordan as a Slack message, and Approve there
   await expect
     .poll(async () => (await same()).blocks ?? "", { timeout: 30_000 })
     .toContain("Approved by Jordan Lee.");
-  expect((await same()).blocks).not.toContain("ncat_alert_");
+  expect((await same()).blocks).not.toContain("takewon_alert_");
   expect((await same()).text).toBe("Approved by Jordan Lee.");
 });
 

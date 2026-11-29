@@ -75,12 +75,12 @@ function fakeServers(
         // Named by where the clip starts, so the name does not depend on which job is sent first.
         return done([{ file_url: clipUrl(clipStart(body)) }]);
       }
-      if (url.startsWith(`${AGENT_URL}/ncat/moments/batch`)) {
+      if (url.startsWith(`${AGENT_URL}/takewon/moments/batch`)) {
         return batches
           ? batches(url.slice(AGENT_URL.length), body)
           : new Response(JSON.stringify({ error: "cannot batch" }), { status: 409 });
       }
-      if (url === `${AGENT_URL}/ncat/moments`) {
+      if (url === `${AGENT_URL}/takewon/moments`) {
         const answer = answers[Math.min(asked++, answers.length - 1)];
         return new Response(JSON.stringify(typeof answer === "string" ? { answer } : answer), {
           status: 200,
@@ -223,7 +223,7 @@ describe("Best moments", () => {
       response_type: "cloud",
     });
     // The model got the transcript with times, the settings and the house rules.
-    const question = sent.find((one) => one.url === `${AGENT_URL}/ncat/moments`)!;
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
     expect(question.body).toMatchObject({
       kind: "moments",
       settings: { count: 2, minSeconds: 3, maxSeconds: 30, platform: "TikTok" },
@@ -284,7 +284,7 @@ describe("Best moments", () => {
       if (!started.ok) throw new Error(started.message);
     });
     await settled(t);
-    const question = sent.find((one) => one.url === `${AGENT_URL}/ncat/moments`)!;
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
     expect(question.body.brief).toBe("Fast pacing. Keep the pricing story whole.");
   });
 
@@ -293,7 +293,7 @@ describe("Best moments", () => {
     const { t, start } = await setUp([momentsNode()]);
     await start();
     await settled(t);
-    const question = sent.find((one) => one.url === `${AGENT_URL}/ncat/moments`)!;
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
     expect(question.body).not.toHaveProperty("brief");
   });
 
@@ -325,7 +325,7 @@ describe("Best moments", () => {
           String(one.body.media_url).includes("/uploads/"),
       ),
     ).toHaveLength(1);
-    const questions = sent.filter((one) => one.url === `${AGENT_URL}/ncat/moments`);
+    const questions = sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`);
     expect((questions[1].body.avoid as unknown[]).length).toBe(2);
   });
 
@@ -470,7 +470,7 @@ describe("what a pick costs", () => {
     chapters: [{ title: "Welcome", opening: "Welcome back to the show", bullets: [] }],
   });
   const chaptersNode: Node = { id: "chapters", kind: "chapters", input: { bullets: 0 } };
-  const live = (sent: Sent[]) => sent.filter((one) => one.url === `${AGENT_URL}/ncat/moments`);
+  const live = (sent: Sent[]) => sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`);
 
   test("the same question again is answered from the saved answer, not the model", async () => {
     const sent = fakeServers([chaptersAnswer]);
@@ -523,7 +523,7 @@ describe("what a pick costs", () => {
     let checks = 0;
     let submitted: { id: string }[] = [];
     const sent = fakeServers([], (path, body) => {
-      if (path === "/ncat/moments/batch") {
+      if (path === "/takewon/moments/batch") {
         submitted = body.requests as { id: string }[];
         return new Response(JSON.stringify({ batchId: "msgbatch_1" }), { status: 200 });
       }
@@ -565,7 +565,7 @@ describe("what a pick costs", () => {
 
   test("a question the batch could not answer is asked the usual way", async () => {
     const sent = fakeServers([chaptersAnswer], (path, body) =>
-      path === "/ncat/moments/batch"
+      path === "/takewon/moments/batch"
         ? new Response(JSON.stringify({ batchId: "msgbatch_2" }), { status: 200 })
         : new Response(
             JSON.stringify({
@@ -600,7 +600,7 @@ describe("the run's limit for AI", () => {
     chapters: [{ title: "Welcome", opening: "Welcome back to the show", bullets: [] }],
   });
   const chaptersNode: Node = { id: "chapters", kind: "chapters", input: { bullets: 0 } };
-  const live = (sent: Sent[]) => sent.filter((one) => one.url === `${AGENT_URL}/ncat/moments`);
+  const live = (sent: Sent[]) => sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`);
   // 100,000 tokens in and 10,000 out on Sonnet 5.5: $0.20 + $0.10.
   const used = {
     model: "anthropic/claude-sonnet-5-5",
@@ -673,7 +673,7 @@ describe("the run's limit for AI", () => {
   test("a batch answer is kept at half price", async () => {
     let submitted: { id: string }[] = [];
     fakeServers([], (path, body) => {
-      if (path === "/ncat/moments/batch") {
+      if (path === "/takewon/moments/batch") {
         submitted = body.requests as { id: string }[];
         return new Response(JSON.stringify({ batchId: "msgbatch_9" }), { status: 200 });
       }

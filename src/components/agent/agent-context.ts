@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useActiveTeam } from "@/lib/team-context";
 
 // The same name the server reads in src/lib/agent-session.ts.
-const CONTEXT_COOKIE = "ncat_agent_context";
+const CONTEXT_COOKIE = "takewon_agent_context";
 
 /** The automation on screen, read from the address. */
 function openAutomationId(pathname: string): string | null {

@@ -11,14 +11,14 @@ import { addPerson, addTeam, backend } from "./test.setup";
 const DAY = 24 * 60 * 60 * 1000;
 
 afterEach(() => {
-  delete process.env.NCAT_EDITION;
+  delete process.env.TAKEWON_EDITION;
   delete process.env.TRIAL_DAYS;
   delete process.env.BUY_URL;
   vi.useRealTimers();
 });
 
 async function setUp(edition: "hosted" | "self-hosted" = "hosted") {
-  process.env.NCAT_EDITION = edition;
+  process.env.TAKEWON_EDITION = edition;
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -56,13 +56,13 @@ async function setUp(edition: "hosted" | "self-hosted" = "hosted") {
 
 describe("how long a trial lasts", () => {
   test("3 days on the hosted edition, none on a self-hosted copy", () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     expect(DEFAULT_TRIAL_DAYS).toBe(3);
     expect(trialDays({})).toBe(3);
     expect(trialDays({ TRIAL_DAYS: "7" })).toBe(7);
     expect(trialDays({ TRIAL_DAYS: "0" })).toBeNull();
     expect(trialDays({ TRIAL_DAYS: "soon" })).toBeNull();
-    process.env.NCAT_EDITION = "self-hosted";
+    process.env.TAKEWON_EDITION = "self-hosted";
     expect(trialDays({ TRIAL_DAYS: "3" })).toBeNull();
   });
 
@@ -93,7 +93,7 @@ describe("a new team's trial", () => {
     const { t, team } = await setUp("self-hosted");
     await t.mutation(internal.trial.begin, { organizationId: team });
     expect(await t.run((ctx) => ctx.db.query("teamTrials").collect())).toHaveLength(0);
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     await t.mutation(internal.trial.begin, { organizationId: team });
     await t.mutation(internal.trial.begin, { organizationId: team });
     expect(await t.run((ctx) => ctx.db.query("teamTrials").collect())).toHaveLength(1);
@@ -116,7 +116,7 @@ describe("a new team's trial", () => {
 describe("when the trial is over", () => {
   async function ended() {
     const setup = await setUp();
-    process.env.BUY_URL = "https://ncat-site.vercel.app/#early";
+    process.env.BUY_URL = "https://takewon.com/#early";
     await setup.t.mutation(internal.trial.begin, { organizationId: setup.team });
     await setup.t.run(async (ctx) => {
       const [trial] = await ctx.db.query("teamTrials").collect();
@@ -138,7 +138,7 @@ describe("when the trial is over", () => {
     expect(trial).toMatchObject({
       kind: "ended",
       daysLeft: 0,
-      buyUrl: "https://ncat-site.vercel.app/#early",
+      buyUrl: "https://takewon.com/#early",
     });
   });
 

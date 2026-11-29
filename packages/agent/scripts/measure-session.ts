@@ -20,7 +20,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const scratch = mkdtempSync(path.join(tmpdir(), "ncat-session-cost-"));
+const scratch = mkdtempSync(path.join(tmpdir(), "takewon-session-cost-"));
 process.env.NODE_ENV ??= "development";
 process.env.USE_AIMOCK = "false";
 process.env.CHAT_MODEL ??= "anthropic/claude-sonnet-5-5";
@@ -149,7 +149,7 @@ const corePath = "../../automation-core/src/index.ts";
 // biome-ignore lint/suspicious/noExplicitAny: loaded untyped, see above
 const core: any = await import(corePath);
 const { getFunctionName } = await import("convex/server");
-const { useDashClientForTests } = await import("../src/mastra/ncat/convex");
+const { useDashClientForTests } = await import("../src/mastra/takewon/convex");
 
 type Draft = {
   name: string;
@@ -270,7 +270,7 @@ useDashClientForTests(() => standIn as never);
 
 const { InMemoryStore } = await import("@mastra/core/storage");
 const ac = await import("../src/mastra/lib/agent-controller");
-const { rememberSession } = await import("../src/mastra/ncat/session-store");
+const { rememberSession } = await import("../src/mastra/takewon/session-store");
 
 const SESSIONS: Record<string, { turns: string[]; answer: string }> = {
   // Someone builds an automation with the agent, tries it and switches it on.

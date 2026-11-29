@@ -195,7 +195,7 @@ const envSchema = z
     // its Observer); see lib/memory.ts + agents/chat.ts.
 
     // The dashboard's Convex deployment. The agent calls it as the signed-in person
-    // (mastra/ncat/convex.ts); without it the dashboard tools say they are not connected.
+    // (mastra/takewon/convex.ts); without it the dashboard tools say they are not connected.
     CONVEX_URL: z.string().url().optional(),
     // Where the deployment's HTTP actions answer. Left out, it is worked out from
     // CONVEX_URL (.convex.cloud becomes .convex.site; a local backend's port plus one).

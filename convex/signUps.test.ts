@@ -13,7 +13,7 @@ import { addPerson, addTeam, backend } from "./test.setup";
 // only its owner (the first account) and people invited to a team can make an account.
 afterEach(() => {
   delete process.env.SIGN_UPS;
-  delete process.env.NCAT_EDITION;
+  delete process.env.TAKEWON_EDITION;
 });
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -107,7 +107,7 @@ describe("who may make an account", () => {
 
   test("on the hosted Takewon, a stranger is sent to the beta form instead", async () => {
     process.env.SIGN_UPS = "invite-only";
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
     expect(await t.query(internal.access.signUpRefusal, { email: "stranger@example.test" })).toBe(
@@ -129,7 +129,7 @@ describe("who may make an account", () => {
   });
 
   test("open sign-ups never point at the beta form", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
     expect((await t.query(api.settings.get, {})).betaFormUrl).toBeNull();
@@ -158,7 +158,7 @@ describe("beta testers on an invite-only copy", () => {
 
   test("someone invited from Admin, Beta Testers may make their account, however they type it", async () => {
     process.env.SIGN_UPS = "invite-only";
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
     await tester(t, "jo@studio.example", "invited");
@@ -172,7 +172,7 @@ describe("beta testers on an invite-only copy", () => {
 
   test("someone who only filled in the beta form waits for the invite", async () => {
     process.env.SIGN_UPS = "invite-only";
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
     await tester(t, "jo@studio.example", "applied");

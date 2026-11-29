@@ -10,7 +10,7 @@ const env = vi.hoisted(() => ({
 vi.mock("../../src/lib/env", () => ({ env }));
 
 import { TURN_USER_KEY } from "../../src/mastra/lib/turn-user";
-import { forgetSessions, sessionOf } from "../../src/mastra/ncat/session-store";
+import { forgetSessions, sessionOf } from "../../src/mastra/takewon/session-store";
 import {
   asTheWriter,
   convexSiteUrl,
@@ -20,7 +20,7 @@ import {
   teamIdOfBody,
   useDashboardForTests,
   verifySlackRequest,
-} from "../../src/mastra/ncat/slack";
+} from "../../src/mastra/takewon/slack";
 
 // The agent in Slack: which workspace a request is from, whether it is really from that
 // workspace's own app, and who on the team the agent works for when someone writes to it.
