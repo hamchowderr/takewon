@@ -50,10 +50,8 @@ test("each clip Best Moments picks shows its virality score, highest first", asy
   await expect(page.getByRole("tabpanel").getByText("Done", { exact: true })).toBeVisible({
     timeout: 120_000,
   });
-  await page
-    .getByRole("link", { name: /^View run/ })
-    .first()
-    .click();
+  const runLink = page.getByRole("link", { name: /^Open the run from/ }).first();
+  await page.goto((await runLink.getAttribute("href"))!);
   await expect(page).toHaveURL(/\/runs\//);
 
   const picks = page.getByRole("region", { name: "Best Moments" });
