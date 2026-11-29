@@ -230,7 +230,8 @@ function CookiesForm({
               autoComplete="off"
               value={text}
               onChange={(event) => setText(event.target.value)}
-              className="font-mono text-xs"
+              // Fixed size, lines wrapped: a pasted file's long lines must not widen the dialog.
+              className="field-sizing-fixed h-36 min-w-0 font-mono text-xs break-all"
             />
             <input
               ref={file}

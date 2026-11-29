@@ -124,7 +124,16 @@ test("Site Sign-Ins sits beside Paste a link, and the old address lands there", 
   await page.goto("/library");
   await page.getByText("Site Sign-Ins").first().click();
   const dialog = page.getByRole("dialog", { name: "Site Sign-Ins" });
-  await expect(dialog.getByLabel("cookies.txt", { exact: true })).toBeVisible();
+  const cookies = dialog.getByLabel("cookies.txt", { exact: true });
+  await expect(cookies).toBeVisible();
+  // A pasted file's long lines wrap inside the dialog instead of pushing past its edge.
+  await cookies.fill(`.youtube.com\tTRUE\t/\tTRUE\t0\tLONG\t${"x".repeat(400)}`);
+  await page.waitForTimeout(300);
+  const edge = await dialog.evaluate((element) => element.clientWidth);
+  const box = (await cookies.boundingBox())!;
+  const left = (await dialog.boundingBox())!.x;
+  expect(box.x + box.width - left).toBeLessThanOrEqual(edge);
+  await cookies.fill("");
   await pause(page, 2000);
   await shot(page, "5 Site Sign-Ins In The Library");
   await page.keyboard.press("Escape");
