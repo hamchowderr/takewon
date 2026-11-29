@@ -6,7 +6,7 @@ The NCA Toolkit, the engine Takewon drives, is a separate program under its own 
 
 Releases published before this change were licensed under the AGPL-3.0-or-later. Those copies stay available under the AGPL; the new terms apply from the first release after the change.
 
-Outside contributions need the [contributor licence agreement](../CONTRIBUTOR_LICENSE_AGREEMENT.md). Which features are paid and where their code lives: [Paid Code](paid-code.md).
+Takewon takes bug reports and ideas as GitHub issues, not outside pull requests, so all of its code is written by Otaku Solutions. Which features are paid and where their code lives: [Paid Code](paid-code.md).
 
 ## Review of toolkit material inside this repository
 
@@ -31,4 +31,4 @@ All dependencies are MIT, Apache-2.0, BSD, ISC or similar, with these to note:
 - `dompurify` (MPL-2.0 or Apache-2.0): used under Apache-2.0.
 - `@better-auth-ui/*` show no licence field in their package metadata; Better Auth UI is MIT (see `src/components/auth/LICENSE-better-auth-ui`). `css-value` and `khroma` also show none in their metadata; their own licence files say MIT.
 
-A lawyer reads LICENSE, LICENSE_PAID.md, the contributor agreement and this page before the first paid key is sold.
+A lawyer reads LICENSE, LICENSE_PAID.md and this page before the first paid key is sold.

@@ -343,4 +343,4 @@ Files with `.paid.` in the file name, `.paid` in a folder name, or in a folder n
 
 Releases published before this change keep the licence they were published under (see [NOTICE](NOTICE)).
 
-Takewon talks to the NCA Toolkit over its web API; it does not include the toolkit's code. The toolkit is a separate program under its own licence (GPL-2.0) and stays free. A few small pieces of toolkit material used here are listed in [NOTICE](NOTICE) and reviewed in [docs/licensing.md](docs/licensing.md). Outside contributions need the [contributor licence agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md).
+Takewon talks to the NCA Toolkit over its web API; it does not include the toolkit's code. The toolkit is a separate program under its own licence (GPL-2.0) and stays free. A few small pieces of toolkit material used here are listed in [NOTICE](NOTICE) and reviewed in [docs/licensing.md](docs/licensing.md).
