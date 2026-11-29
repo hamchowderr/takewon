@@ -5,12 +5,7 @@ import type { Doc } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { finishedFiles } from "./lib/exports";
-import {
-  handOutputNames,
-  outputNamesOf,
-  outputPlatformsOf,
-  startingFileName,
-} from "./lib/outputs";
+import { handOutputNames, outputNamesOf, outputPlatformsOf, startingFileName } from "./lib/outputs";
 
 /** Steps that hand on the files they were given rather than making new ones. */
 const PASSES_ON = new Set(["approval", "if", "wait"]);

@@ -508,7 +508,11 @@ describe("what a pick costs", () => {
     await t.run(async (ctx) => {
       const settings = (await ctx.db.query("teamSettings").first())!;
       await ctx.db.patch(settings._id, {
-        agent: { model: "anthropic/claude-opus-5-5", houseRules: "Never all capitals.", platforms: [] },
+        agent: {
+          model: "anthropic/claude-opus-5-5",
+          houseRules: "Never all capitals.",
+          platforms: [],
+        },
       } as never);
     });
     await start();

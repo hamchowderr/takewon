@@ -151,11 +151,15 @@ describe("the team's folder", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
 
     expect(toolkit.files.has(`teams/${salt}/`)).toBe(true);
-    expect(toolkit.files.has(`teams/${salt}/${old}`)).toBe(true);
     expect(toolkit.files.has(old)).toBe(false);
-    // The record keeps its key, which now reads from inside the team's folder.
+    // Brought into the team's folder, then into Uploads under its own name; the record
+    // follows it, and the old random-ID folders are gone.
+    expect(toolkit.files.has(`teams/${salt}/Uploads/talk.mp4`)).toBe(true);
+    expect([...toolkit.files.keys()].some((key) => key.startsWith(`teams/${salt}/uploads/`))).toBe(
+      false,
+    );
     const uploads = await t.run((ctx) => ctx.db.query("uploads").collect());
-    expect(uploads.map((upload) => upload.key)).toEqual([old]);
+    expect(uploads.map((upload) => upload.key)).toEqual(["Uploads/talk.mp4"]);
 
     // Running it again changes nothing.
     expect(await t.action(internal.files.settleTeamFolder, { organizationId: salt })).toEqual({

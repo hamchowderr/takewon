@@ -77,7 +77,10 @@ export const consentFor = query({
       .query("oauthClient")
       .withIndex("clientId", (q) => q.eq("clientId", args.clientId))
       .unique();
-    return { consentId: consent._id, clientName: client?.name || hostOf(args.clientId) || "An app" };
+    return {
+      consentId: consent._id,
+      clientName: client?.name || hostOf(args.clientId) || "An app",
+    };
   },
 });
 
