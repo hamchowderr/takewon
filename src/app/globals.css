@@ -41,6 +41,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
   --color-selected: var(--selected);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -55,6 +56,8 @@
   --card: oklch(1 0 0);
   /* Quiet tone that groups things in place of a box line. */
   --surface: oklch(0.973 0 0);
+  /* A row that opens something, under the pointer: plainly darker than surface. */
+  --surface-hover: oklch(0.95 0 0);
   /* The tone of a picked row: clearly a step past surface and hover. */
   --selected: oklch(0.935 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -97,6 +100,7 @@
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --surface: oklch(0.19 0 0);
+  --surface-hover: oklch(0.24 0 0);
   --selected: oklch(0.3 0 0);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);

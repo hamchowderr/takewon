@@ -316,8 +316,9 @@ describe("the Agent page", () => {
       await user.type(screen.getByLabelText("Search the library"), "thumbnail");
       await user.click(screen.getByRole("button", { name: "Search" }));
       const hits = await screen.findByRole("list", { name: "Library skills" });
-      expect(within(hits).getByText("1 warning")).toBeInTheDocument();
-      await user.click(within(hits).getByRole("button", { name: /thumbnail-text/ }));
+      expect(within(hits).getByText("Check: 1 warning")).toBeInTheDocument();
+      expect(screen.getByText(/^Not added yet\. Open one to read it/)).toBeInTheDocument();
+      await user.click(within(hits).getByRole("button", { name: "See thumbnail-text" }));
 
       expect(await screen.findByText("Low risk, 1 warning")).toBeInTheDocument();
       expect(screen.getByText("22")).toBeInTheDocument();

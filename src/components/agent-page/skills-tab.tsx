@@ -440,36 +440,57 @@ function Library({
         <p className={cn(LIST_ROW, "text-muted-foreground text-sm")}>Nothing found for that.</p>
       )}
       {hits && hits.length > 0 && (
-        <ItemList label="Library skills">
-          {hits.map((hit) => (
-            <ItemRow
-              key={`${hit.source}/${hit.skillId}`}
-              name={hit.name}
-              onOpen={() => onOpen(hit.source, hit.skillId)}
-              meta={
-                <MetaLine className="line-clamp-2">
-                  {hit.description || `${hit.source} on skills.sh`}
-                  {hit.installs ? `${hit.installs.toLocaleString()} installs` : null}
-                </MetaLine>
-              }
-              badges={<LevelBadge level={hit.level} warnings={hit.warnings} />}
-            />
-          ))}
-        </ItemList>
+        <>
+          <p className="text-muted-foreground text-sm text-pretty">
+            Not added yet. Open one to read it and what the check found, then add it to your draft.
+          </p>
+          <ItemList label="Library skills">
+            {hits.map((hit) => (
+              <ItemRow
+                key={`${hit.source}/${hit.skillId}`}
+                name={hit.name}
+                onOpen={() => onOpen(hit.source, hit.skillId)}
+                openLabel={`See ${hit.name}`}
+                meta={
+                  <>
+                    {hit.description && (
+                      <p className="text-muted-foreground line-clamp-2 text-[0.8125rem] leading-5 text-pretty">
+                        {hit.description}
+                      </p>
+                    )}
+                    <MetaLine>
+                      {hit.source}
+                      {hit.installs ? `${hit.installs.toLocaleString()} installs` : null}
+                    </MetaLine>
+                  </>
+                }
+                badges={
+                  <>
+                    <LevelBadge level={hit.level} warnings={hit.warnings} />
+                    <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />
+                  </>
+                }
+              />
+            ))}
+          </ItemList>
+        </>
       )}
     </div>
   );
 }
 
 function LevelBadge({ level, warnings }: { level: Hit["level"]; warnings: number }) {
-  if (level === "passed") return <ItemBadge dot="green">Passed</ItemBadge>;
+  // The check's verdict, said as one: on its own "1 warning" read like a state of the team.
+  if (level === "passed") return <ItemBadge dot="green">Check passed</ItemBadge>;
   if (level === "warnings") {
     return (
-      <ItemBadge dot="amber">{warnings === 1 ? "1 warning" : `${warnings} warnings`}</ItemBadge>
+      <ItemBadge dot="amber">
+        {warnings === 1 ? "Check: 1 warning" : `Check: ${warnings} warnings`}
+      </ItemBadge>
     );
   }
-  if (level === "blocked") return <ItemBadge dot="red">Blocked</ItemBadge>;
-  return <ItemBadge dot="grey">Not read</ItemBadge>;
+  if (level === "blocked") return <ItemBadge dot="red">Blocked by the check</ItemBadge>;
+  return <ItemBadge dot="grey">Not checked yet</ItemBadge>;
 }
 
 type Preview = { skill: TeamSkill & { check: SkillCheck }; leftOut: string[] };
