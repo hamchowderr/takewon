@@ -3,10 +3,10 @@
  *
  * Browser extensions export cookies as a cookies.txt file (Netscape format: seven fields
  * split by tabs) or as JSON. A paste can also lose its tabs on the way, which leaves
- * spaces. All of these are read and written back out as a clean cookies.txt per site, the
- * format the toolkit's downloader takes. Anything else is turned away with the line it
- * stopped at, so a bad paste never gets stored. Used by the server and, to check a paste
- * as it is typed, by the Site Sign-Ins window.
+ * spaces, or arrive as one header line. All of these are read, mended where needed, and
+ * written back out as a clean cookies.txt per site, the format the toolkit's downloader
+ * takes, so people never have to fix a paste by hand. Used by the server and, to check a
+ * paste as it is typed, by the Site Sign-Ins window.
  */
 
 export type Cookie = {
@@ -28,8 +28,10 @@ export type ReadCookies =
       bySite: Record<string, string>;
       /** Sites in the paste whose every cookie has already run out; not kept. */
       runOut: string[];
+      /** Lines that were not cookies at all, left out. */
+      skipped: number;
     }
-  | { ok: false; problem: string };
+  | { ok: false; problem: string; needsSite?: true };
 
 const HEADER = "# Netscape HTTP Cookie File";
 
@@ -83,9 +85,11 @@ export function siteForLink(url: string): string | null {
 const HOST = /^\.?[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 const YES_NO = /^(TRUE|FALSE)$/i;
 
-function line(problem: string, number: number) {
-  return { ok: false as const, problem: `Line ${number} is not a cookie: ${problem}` };
-}
+/** What to tell someone whose paste held nothing we could use. */
+export const NOTHING_USABLE =
+  "There are no cookies in that. Open the site you are signed in to, click the Get cookies.txt LOCALLY extension, press Copy, then paste here.";
+const ALL_RUN_OUT =
+  "These cookies have run out. Sign in to the site again in your browser, then copy its cookies again.";
 
 /** One cookies.txt line as its seven fields, mending tabs that turned into spaces. */
 function fieldsOf(text: string): string[] {
@@ -96,47 +100,33 @@ function fieldsOf(text: string): string[] {
   return tabbed;
 }
 
-function readNetscape(text: string): Cookie[] | { ok: false; problem: string } {
-  const cookies: Cookie[] = [];
-  const lines = text.split(/\r?\n/);
-  for (let index = 0; index < lines.length; index++) {
-    const number = index + 1;
-    let raw = lines[index].trim();
-    let httpOnly = false;
-    if (raw.startsWith("#HttpOnly_")) {
-      raw = raw.slice("#HttpOnly_".length);
-      httpOnly = true;
-    }
-    if (!raw || raw.startsWith("#")) continue;
-    const fields = fieldsOf(raw);
-    if (fields.length < 7) {
-      return line(
-        "it needs seven parts (site, TRUE or FALSE, path, TRUE or FALSE, when it runs out, name, value).",
-        number,
-      );
-    }
-    const [host, subdomains, path, secure, expires, name, value] = fields;
-    if (!HOST.test(host)) return line(`"${host.slice(0, 40)}" is not a site.`, number);
-    if (!YES_NO.test(subdomains) || !YES_NO.test(secure)) {
-      return line("its second and fourth parts must be TRUE or FALSE.", number);
-    }
-    if (!path.startsWith("/")) return line("its third part must be a path such as /.", number);
-    if (!/^\d+(\.\d+)?$/.test(expires)) {
-      return line("its fifth part must be when it runs out, as a number.", number);
-    }
-    if (!name) return line("it has no name.", number);
-    cookies.push({
-      host: host.toLowerCase(),
-      subdomains: /^TRUE$/i.test(subdomains),
-      path,
-      secure: /^TRUE$/i.test(secure),
-      expires: Math.floor(Number(expires)),
-      name,
-      value,
-      httpOnly,
-    });
+/**
+ * A cookies.txt line, mended where it can be: a site with no dot rule, a missing path or a
+ * date that is not a number are filled in the way browsers would. Null for a line that is
+ * not a cookie at all (it is left out; the rest still count).
+ */
+function cookieOfLine(text: string): Cookie | null {
+  let raw = text.trim();
+  let httpOnly = false;
+  if (raw.startsWith("#HttpOnly_")) {
+    raw = raw.slice("#HttpOnly_".length);
+    httpOnly = true;
   }
-  return cookies;
+  if (!raw || raw.startsWith("#")) return null;
+  const fields = fieldsOf(raw);
+  if (fields.length < 7) return null;
+  const [host, subdomains, path, secure, expires, name, value] = fields;
+  if (!HOST.test(host) || !name) return null;
+  return {
+    host: host.toLowerCase(),
+    subdomains: YES_NO.test(subdomains) ? /^TRUE$/i.test(subdomains) : host.startsWith("."),
+    path: path.startsWith("/") ? path : "/",
+    secure: YES_NO.test(secure) ? /^TRUE$/i.test(secure) : true,
+    expires: /^\d+(\.\d+)?$/.test(expires) ? Math.floor(Number(expires)) : 0,
+    name,
+    value,
+    httpOnly,
+  };
 }
 
 type JsonCookie = {
@@ -152,40 +142,58 @@ type JsonCookie = {
   httpOnly?: unknown;
 };
 
-function readJson(text: string): Cookie[] | { ok: false; problem: string } {
+function cookieOfJson(item: unknown): Cookie | null {
+  const one = (item ?? {}) as JsonCookie;
+  const host = typeof one.domain === "string" ? one.domain.trim() : "";
+  if (!HOST.test(host) || typeof one.name !== "string" || !one.name) return null;
+  const when = typeof one.expirationDate === "number" ? one.expirationDate : one.expires;
+  return {
+    host: host.toLowerCase(),
+    subdomains: one.hostOnly === true ? false : host.startsWith("."),
+    path: typeof one.path === "string" && one.path.startsWith("/") ? one.path : "/",
+    secure: one.secure !== false,
+    expires: one.session === true || typeof when !== "number" ? 0 : Math.floor(when),
+    name: one.name,
+    value: typeof one.value === "string" ? one.value : String(one.value ?? ""),
+    httpOnly: one.httpOnly === true,
+  };
+}
+
+/** JSON as exporters write it: a list of cookies, or an object holding one. */
+function jsonCookies(text: string): Cookie[] | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return {
-      ok: false,
-      problem: "That looks like JSON, but it is cut off or broken. Copy it again in full.",
-    };
+    return null;
   }
-  const list = Array.isArray(parsed) ? parsed : [parsed];
-  const cookies: Cookie[] = [];
-  for (const [index, item] of list.entries()) {
-    const one = (item ?? {}) as JsonCookie;
-    const host = typeof one.domain === "string" ? one.domain : "";
-    if (!HOST.test(host) || typeof one.name !== "string" || !one.name) {
-      return {
-        ok: false,
-        problem: `Cookie ${index + 1} in the JSON has no site or no name.`,
-      };
-    }
-    const when = typeof one.expirationDate === "number" ? one.expirationDate : one.expires;
-    cookies.push({
-      host: host.toLowerCase(),
-      subdomains: one.hostOnly === true ? false : host.startsWith("."),
-      path: typeof one.path === "string" && one.path.startsWith("/") ? one.path : "/",
-      secure: one.secure === true,
-      expires: one.session === true || typeof when !== "number" ? 0 : Math.floor(when),
-      name: one.name,
-      value: typeof one.value === "string" ? one.value : String(one.value ?? ""),
-      httpOnly: one.httpOnly === true,
+  const list = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray((parsed as { cookies?: unknown })?.cookies)
+      ? (parsed as { cookies: unknown[] }).cookies
+      : [parsed];
+  return list.map(cookieOfJson).filter((cookie): cookie is Cookie => cookie !== null);
+}
+
+/**
+ * Cookies copied as one header line ("SID=abc; HSID=def", maybe after "Cookie:"), which
+ * do not say which site they are for. Null when the text is not that.
+ */
+function headerPairs(text: string): [string, string][] | null {
+  const line = text.replace(/^cookie:\s*/i, "").trim();
+  if (line.includes("\n") || line.includes("\t")) return null;
+  const pairs = line
+    .split(";")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const at = part.indexOf("=");
+      return at > 0
+        ? ([part.slice(0, at).trim(), part.slice(at + 1).trim()] as [string, string])
+        : null;
     });
-  }
-  return cookies;
+  if (pairs.length === 0 || pairs.some((pair) => pair === null || /\s/.test(pair[0]))) return null;
+  return pairs as [string, string][];
 }
 
 function written(cookie: Cookie): string {
@@ -203,45 +211,76 @@ function written(cookie: Cookie): string {
   return fields.join("\t");
 }
 
-/** Reads a paste, checks it, and gives back a clean cookies.txt per site. */
-export function readCookies(text: string, now = Date.now()): ReadCookies {
-  const trimmed = text.trim();
+/** A site name as someone types it ("https://www.YouTube.com/") made into "youtube.com". */
+export function typedSite(typed: string): string | null {
+  const host = typed
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z]+:\/\//, "")
+    .split(/[/?#]/)[0];
+  return HOST.test(host) ? siteOfHost(host) : null;
+}
+
+/**
+ * Reads a paste and gives back a clean cookies.txt per site. Whatever can be read is kept
+ * and mended; lines that are not cookies are left out (`skipped`). Cookies copied as a
+ * header line need to be told their site (`site`); without it the answer asks for one.
+ */
+export function readCookies(
+  text: string,
+  { now = Date.now(), site }: { now?: number; site?: string } = {},
+): ReadCookies {
+  const trimmed = text.trim().replace(/^﻿/, "");
   if (!trimmed) return { ok: false, problem: "Paste the cookies first." };
-  if (!trimmed.includes("\n") && /^[^\s=;]+=[^;]*(;\s*[^\s=;]+=[^;]*)+;?$/.test(trimmed)) {
-    return {
-      ok: false,
-      problem:
-        "That is a header string, which does not say which site each cookie is for. In the extension, set Export Format to Netscape, then copy again.",
-    };
+
+  let cookies: Cookie[];
+  let skipped = 0;
+  const pairs = headerPairs(trimmed);
+  if (pairs) {
+    const host = site ? typedSite(site) : null;
+    if (!host) {
+      return {
+        ok: false,
+        needsSite: true,
+        problem: "These cookies don't say which site they are for. Type the site below.",
+      };
+    }
+    cookies = pairs.map(([name, value]) => ({
+      host: `.${host}`,
+      subdomains: true,
+      path: "/",
+      secure: true,
+      expires: 0,
+      name,
+      value,
+      httpOnly: false,
+    }));
+  } else if (/^[[{]/.test(trimmed) && jsonCookies(trimmed) !== null) {
+    cookies = jsonCookies(trimmed)!;
+  } else {
+    cookies = [];
+    for (const raw of trimmed.split(/\r?\n/)) {
+      const cookie = cookieOfLine(raw);
+      if (cookie) cookies.push(cookie);
+      else if (raw.trim() && !raw.trim().startsWith("#")) skipped++;
+    }
   }
-  const read = /^[[{]/.test(trimmed) ? readJson(trimmed) : readNetscape(trimmed);
-  if (!Array.isArray(read)) return read;
-  if (read.length === 0) {
-    return {
-      ok: false,
-      problem: "There are no cookies in it. Export them again while you are signed in to the site.",
-    };
-  }
+  if (cookies.length === 0) return { ok: false, problem: NOTHING_USABLE };
+
   const bySite = new Map<string, Cookie[]>();
-  for (const cookie of read) {
-    const site = siteOfHost(cookie.host);
-    bySite.set(site, [...(bySite.get(site) ?? []), cookie]);
+  for (const cookie of cookies) {
+    const one = siteOfHost(cookie.host);
+    bySite.set(one, [...(bySite.get(one) ?? []), cookie]);
   }
   const kept: Record<string, string> = {};
   const runOut: string[] = [];
-  for (const site of [...bySite.keys()].sort()) {
+  for (const one of [...bySite.keys()].sort()) {
     const live = bySite
-      .get(site)!
+      .get(one)!
       .filter((cookie) => cookie.expires === 0 || cookie.expires * 1000 > now);
-    if (live.length === 0) runOut.push(site);
-    else kept[site] = `${HEADER}\n${live.map(written).join("\n")}\n`;
+    if (live.length === 0) runOut.push(one);
+    else kept[one] = `${HEADER}\n${live.map(written).join("\n")}\n`;
   }
-  if (Object.keys(kept).length === 0) {
-    return {
-      ok: false,
-      problem:
-        "Every cookie in it has already run out. Sign in to the site again, then export new ones.",
-    };
-  }
-  return { ok: true, bySite: kept, runOut };
+  if (Object.keys(kept).length === 0) return { ok: false, problem: ALL_RUN_OUT };
+  return { ok: true, bySite: kept, runOut, skipped };
 }

@@ -533,8 +533,8 @@ export default defineSchema({
         }),
       ),
     ),
-    // Before siteCookies: one encrypted file for every site. Split into siteCookies the
-    // next time the team saves or removes cookies; until then still sent for its sites.
+    // Before siteCookies: one encrypted file for every site. Never read or written now;
+    // videoCookies:splitOld moves any left into siteCookies, then this field goes.
     videoCookies: v.optional(
       v.object({
         cipher: v.string(),

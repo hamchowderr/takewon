@@ -1,7 +1,13 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { action, type ActionCtx, internalMutation, internalQuery } from "./_generated/server";
+import {
+  action,
+  type ActionCtx,
+  internalAction,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { readCookies, siteForLink } from "./lib/cookiesTxt";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
@@ -28,7 +34,7 @@ type Entry = NonNullable<Doc<"teamSettings">["siteCookies"]>[number];
 
 /** The sites a cookies.txt file is for, or null when it is not one (links.test.ts). */
 export function cookieSites(text: string): string[] | null {
-  const read = readCookies(text, 0);
+  const read = readCookies(text, { now: 0 });
   return read.ok ? Object.keys(read.bySite) : null;
 }
 
@@ -45,10 +51,7 @@ export const stored = internalQuery({
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
-    return {
-      sites: settings?.siteCookies ?? [],
-      old: settings?.videoCookies ?? null,
-    };
+    return settings?.siteCookies ?? [];
   },
 });
 
@@ -77,37 +80,18 @@ export const write = internalMutation({
   },
 });
 
-/**
- * The team's cookies by site, with any saved before cookies were kept per site split into
- * their sites (the newer of the two wins for a site in both).
- */
 async function currentEntries(ctx: ActionCtx, organizationId: string): Promise<Entry[]> {
-  const { sites, old } = await ctx.runQuery(internal.videoCookies.stored, { organizationId });
-  const entries = new Map(sites.map((entry) => [entry.site, entry]));
-  if (old) {
-    const read = readCookies(await decryptSecret(old.cipher));
-    if (read.ok) {
-      for (const [site, text] of Object.entries(read.bySite)) {
-        if (entries.has(site)) continue;
-        entries.set(site, {
-          site,
-          cipher: await encryptSecret(text),
-          setBy: old.setBy,
-          setAt: old.setAt,
-        });
-      }
-    }
-  }
-  return [...entries.values()].sort((a, b) => a.site.localeCompare(b.site));
+  return await ctx.runQuery(internal.videoCookies.stored, { organizationId });
 }
 
 /**
  * Adds the sites in a paste, or updates them; the team's other sites stay as they are.
- * Refuses anything that is not cookies, naming the line it stopped at. Owners and admins.
+ * The paste is mended where it can be (lib/cookiesTxt.ts); `site` names the site of
+ * cookies copied as one header line. Owners and admins.
  */
 export const set = action({
-  args: { organizationId: v.string(), text: v.string() },
-  handler: async (ctx, args): Promise<{ sites: string[]; runOut: string[] }> => {
+  args: { organizationId: v.string(), text: v.string(), site: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<{ sites: string[]; runOut: string[]; skipped: number }> => {
     const { userId } = await ctx.runQuery(internal.videoCookies.authorize, {
       organizationId: args.organizationId,
     });
@@ -117,7 +101,7 @@ export const set = action({
         message: "That is too much at once. Export the cookies of one site at a time.",
       });
     }
-    const read = readCookies(args.text);
+    const read = readCookies(args.text, { site: args.site });
     if (!read.ok) throw new ConvexError({ code: "invalid_input", message: read.problem });
     const entries = new Map(
       (await currentEntries(ctx, args.organizationId)).map((entry) => [entry.site, entry]),
@@ -138,7 +122,7 @@ export const set = action({
       organizationId: args.organizationId,
       siteCookies,
     });
-    return { sites: Object.keys(read.bySite), runOut: read.runOut };
+    return { sites: Object.keys(read.bySite), runOut: read.runOut, skipped: read.skipped };
   },
 });
 
@@ -174,10 +158,7 @@ export const forJob = internalQuery({
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
     const entry = settings?.siteCookies?.find((one) => one.site === site);
-    if (entry) return entry.cipher;
-    // Saved before cookies were kept per site: the whole file, for the sites it holds.
-    const old = settings?.videoCookies;
-    return old?.sites.includes(site) ? old.cipher : null;
+    return entry?.cipher ?? null;
   },
 });
 
@@ -185,12 +166,50 @@ export const forJob = internalQuery({
 export function siteSignIns(
   settings: Doc<"teamSettings"> | null | undefined,
 ): { site: string; setAt: number }[] {
-  const shown = new Map<string, number>();
-  for (const site of settings?.videoCookies?.sites ?? []) {
-    shown.set(site, settings!.videoCookies!.setAt);
-  }
-  for (const entry of settings?.siteCookies ?? []) shown.set(entry.site, entry.setAt);
-  return [...shown.entries()]
-    .map(([site, setAt]) => ({ site, setAt }))
-    .sort((a, b) => a.site.localeCompare(b.site));
+  return (settings?.siteCookies ?? []).map(({ site, setAt }) => ({ site, setAt }));
 }
+
+/** Teams still holding cookies saved as one file, before they were kept per site. */
+export const withOldCookies = internalQuery({
+  args: {},
+  handler: async (ctx) =>
+    (await ctx.db.query("teamSettings").collect())
+      .filter((settings) => settings.videoCookies)
+      .map((settings) => ({
+        organizationId: settings.organizationId,
+        old: settings.videoCookies!,
+        sites: settings.siteCookies ?? [],
+      })),
+});
+
+/**
+ * Moves cookies saved as one file into per-site storage, each site encrypted on its own,
+ * and deletes the file. Run once after this is deployed:
+ * `npx convex run videoCookies:splitOld`. Nothing reads the old file any more.
+ */
+export const splitOld = internalAction({
+  args: {},
+  handler: async (ctx): Promise<{ teams: number }> => {
+    const teams = await ctx.runQuery(internal.videoCookies.withOldCookies, {});
+    for (const { organizationId, old, sites } of teams) {
+      const entries = new Map(sites.map((entry) => [entry.site, entry]));
+      const read = readCookies(await decryptSecret(old.cipher));
+      if (read.ok) {
+        for (const [site, text] of Object.entries(read.bySite)) {
+          if (entries.has(site)) continue;
+          entries.set(site, {
+            site,
+            cipher: await encryptSecret(text),
+            setBy: old.setBy,
+            setAt: old.setAt,
+          });
+        }
+      }
+      await ctx.runMutation(internal.videoCookies.write, {
+        organizationId,
+        siteCookies: [...entries.values()].sort((a, b) => a.site.localeCompare(b.site)),
+      });
+    }
+    return { teams: teams.length };
+  },
+});

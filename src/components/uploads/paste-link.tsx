@@ -126,7 +126,7 @@ export function LinkRow({ link }: { link: LinkShown }) {
       <p className="text-sm text-pretty">
         <span className="font-medium">{link.site}</span>{" "}
         <span className="text-destructive">
-          <WithSettingsLink text={link.error ?? ""} />
+          <WithSettingsLink text={link.error ?? ""} site={link.site} />
         </span>
       </p>
       <Button variant="outline" size="sm" onClick={putAway}>
@@ -140,14 +140,14 @@ export function LinkRow({ link }: { link: LinkShown }) {
 const OLD_PLACE = "Settings, Video Links";
 
 /** A message that sends the reader to Site Sign-Ins opens it right there, one click away. */
-function WithSettingsLink({ text }: { text: string }) {
+function WithSettingsLink({ text, site }: { text: string; site?: string }) {
   const name = text.includes(SITE_SIGN_INS) ? SITE_SIGN_INS : OLD_PLACE;
   const at = text.indexOf(name);
   if (at === -1) return <>{text}</>;
   return (
     <>
       {text.slice(0, at)}
-      <SiteSignInsButton />
+      <SiteSignInsButton forSite={site} />
       {text.slice(at + name.length)}
     </>
   );

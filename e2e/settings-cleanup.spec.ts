@@ -124,7 +124,7 @@ test("Site Sign-Ins sits beside Paste a link, and the old address lands there", 
   await page.goto("/library");
   await page.getByText("Site Sign-Ins").first().click();
   const dialog = page.getByRole("dialog", { name: "Site Sign-Ins" });
-  const cookies = dialog.getByLabel("cookies.txt", { exact: true });
+  const cookies = dialog.getByLabel("Cookies", { exact: true });
   await expect(cookies).toBeVisible();
   // A pasted file's long lines wrap inside the dialog instead of pushing past its edge.
   await cookies.fill(`.youtube.com\tTRUE\t/\tTRUE\t0\tLONG\t${"x".repeat(400)}`);

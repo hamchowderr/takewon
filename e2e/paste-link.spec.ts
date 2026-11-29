@@ -63,17 +63,19 @@ test("a pasted link comes into the Library, and cookies get past a sign-in", asy
   });
   await page.locator('[data-link="failed"]').getByRole("button", { name: "Site Sign-Ins" }).click();
   const signIns = page.getByRole("dialog", { name: "Site Sign-Ins" });
-  await signIns.getByLabel("cookies.txt", { exact: true }).fill(COOKIES);
+  await signIns.getByLabel("Cookies", { exact: true }).fill(COOKIES);
   await signIns.getByRole("button", { name: "Save cookies" }).click();
   const sites = signIns.getByRole("list", { name: "Sites with cookies" });
   await expect(sites.getByText("youtube.com")).toBeVisible();
-  // A second site is added beside the first, not in its place; a bad paste is caught first.
-  const box = signIns.getByLabel("cookies.txt", { exact: true });
-  await box.fill("SID=abc; HSID=def");
-  await expect(signIns.getByText(/That is a header string/)).toBeVisible();
+  // A second site is added beside the first, not in its place; a paste with no cookies in
+  // it says what to do.
+  const box = signIns.getByLabel("Cookies", { exact: true });
+  await box.fill("hello there");
+  await expect(signIns.getByText(/There are no cookies in that/)).toBeVisible();
   await expect(signIns.getByRole("button", { name: "Save cookies" })).toBeDisabled();
-  await box.fill(".vimeo.com  TRUE  /  TRUE  0  vuid  xyz");
-  await expect(signIns.getByText("Ready to save for vimeo.com.")).toBeVisible();
+  // Tabs lost on the way are mended, and a stray line is left out.
+  await box.fill("my cookies:\n.vimeo.com  TRUE  /  TRUE  0  vuid  xyz");
+  await expect(signIns.getByText("Ready for vimeo.com.")).toBeVisible();
   await signIns.getByRole("button", { name: "Save cookies" }).click();
   await expect(sites.getByText("vimeo.com")).toBeVisible();
   await expect(sites.getByText("youtube.com")).toBeVisible();

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { encryptSecret } from "./lib/crypto";
 import { failureWords, keyFromLink, readLink } from "./links";
 import { cookieSites } from "./videoCookies";
@@ -260,13 +260,13 @@ describe("the team's cookies for video sites", () => {
     ).rejects.toThrow();
     await expect(
       ines.as.action(api.videoCookies.set, { organizationId: team, text: "hello there" }),
-    ).rejects.toThrow(/Line 1 is not a cookie/);
+    ).rejects.toThrow(/There are no cookies in that/);
 
     const saved = await ines.as.action(api.videoCookies.set, {
       organizationId: team,
       text: COOKIES,
     });
-    expect(saved).toEqual({ sites: ["vimeo.com", "youtube.com"], runOut: [] });
+    expect(saved).toEqual({ sites: ["vimeo.com", "youtube.com"], runOut: [], skipped: 0 });
     const seen = await maya.as.query(api.teamSettings.get, { organizationId: team });
     expect(seen.siteSignIns).toEqual([
       { site: "vimeo.com", setAt: expect.any(Number) },
@@ -330,7 +330,7 @@ describe("the team's cookies for video sites", () => {
     expect(byLink["https://www.tiktok.com/@a/video/1"]).toBeUndefined();
   });
 
-  test("cookies saved as one file before are still sent, and split by site on the next save", async () => {
+  test("cookies saved as one file before are moved to per-site storage, and the file deleted", async () => {
     const sent = fakeToolkit();
     const { t, team, ines } = await setUp();
     await t.run(async (ctx) => {
@@ -345,24 +345,27 @@ describe("the team's cookies for video sites", () => {
         },
       });
     });
+    // The old file is never read: nothing goes with a download until it is moved.
     await ines.as.mutation(api.jobs.run, {
       organizationId: team,
       stepId: "media-download",
       input: { media_url: "https://vimeo.com/1" },
     });
     await settled(t);
-    expect(downloads(sent)[0].body.cookie).toBe(COOKIES);
+    expect(downloads(sent)[0].body.cookie).toBeUndefined();
 
-    const reddit =
-      "# Netscape HTTP Cookie File\n.reddit.com\tTRUE\t/\tTRUE\t0\treddit_session\tr1\n";
-    await ines.as.action(api.videoCookies.set, { organizationId: team, text: reddit });
+    expect(await t.action(internal.videoCookies.splitOld, {})).toEqual({ teams: 1 });
     const stored = await t.run(async (ctx) => (await ctx.db.query("teamSettings").first())!);
     expect(stored.videoCookies).toBeUndefined();
-    expect(stored.siteCookies?.map((entry) => entry.site)).toEqual([
-      "reddit.com",
-      "vimeo.com",
-      "youtube.com",
-    ]);
+    expect(stored.siteCookies?.map((entry) => entry.site)).toEqual(["vimeo.com", "youtube.com"]);
+    await ines.as.mutation(api.jobs.run, {
+      organizationId: team,
+      stepId: "media-download",
+      input: { media_url: "https://vimeo.com/2" },
+    });
+    await settled(t);
+    expect(downloads(sent)[1].body.cookie).toBe(VIMEO_FILE);
+    expect(await t.action(internal.videoCookies.splitOld, {})).toEqual({ teams: 0 });
   });
 
   test("a download step run by hand gets them too, unless it was given its own", async () => {
