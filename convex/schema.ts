@@ -1062,6 +1062,12 @@ export default defineSchema({
           end: v.number(),
           title: v.string(),
           why: v.string(),
+          // Its virality score, 0 to 99, and the four ratings it is made of, each 1 to 10
+          // (viralityScore in automation-core). Missing on moments picked before scores.
+          score: v.optional(v.number()),
+          scoreParts: v.optional(
+            v.object({ hook: v.number(), flow: v.number(), value: v.number(), fit: v.number() }),
+          ),
           text: v.string(),
         }),
       ),
@@ -1191,7 +1197,7 @@ export default defineSchema({
 
   // A video's words with when each is said, from a transcript made with word timestamps,
   // kept so the same video is not transcribed again (Find more moments, Chapters after
-  // Best moments). `source` is the file's address without its query, so a fresh signed
+  // Best Moments). `source` is the file's address without its query, so a fresh signed
   // link to the same file still finds it. t: the word, s: start, e: end, in seconds.
   spokenWords: defineTable({
     organizationId: v.string(),
@@ -1210,7 +1216,7 @@ export default defineSchema({
     savedAt: v.number(),
   }).index("by_source", ["organizationId", "source"]),
 
-  // The model's answer to a Best moments or Chapters question, kept so the same question
+  // The model's answer to a Best Moments or Chapters question, kept so the same question
   // (the same transcript, settings and house rules) is not paid for twice. `question` is
   // the question's SHA-256. Forgotten after 30 days (crons.ts).
   pickAnswers: defineTable({
@@ -1234,7 +1240,7 @@ export default defineSchema({
     .index("by_step", ["runStepId"])
     .index("by_organization", ["organizationId"]),
 
-  // A moment a Best moments step cut from a video, so a later run on the same video can
+  // A moment a Best Moments step cut from a video, so a later run on the same video can
   // find new ones instead of the same again.
   pickedMoments: defineTable({
     organizationId: v.string(),
