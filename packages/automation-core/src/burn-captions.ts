@@ -58,7 +58,7 @@ export function burnRequest(videoUrl: string, captionsUrl: string): Record<strin
 }
 
 // ---------------------------------------------------------------------------------------
-// Words already known. Every upload is transcribed once (and Best moments keeps the words
+// Words already known. Every upload is transcribed once (and Best Moments keeps the words
 // of what it heard), so a caption job for that video, or for a clip cut from it, sends
 // those words along and the toolkit does not transcribe the video again.
 
