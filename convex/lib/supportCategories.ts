@@ -6,24 +6,24 @@
 export const SUPPORT_CATEGORIES = [
   {
     id: "automations",
-    title: "Automations and runs",
+    title: "Automations and Runs",
     hint: "Something didn't start, stopped or failed.",
   },
   {
     id: "results",
-    title: "Clips, captions and edits",
+    title: "Clips, Captions and Edits",
     hint: "Something came out looking or sounding wrong.",
   },
-  { id: "files", title: "Uploads and files", hint: "A file won't upload, play or show up." },
+  { id: "files", title: "Uploads and Files", hint: "A file won't upload, play or show up." },
   {
     id: "connections",
-    title: "Connected apps",
+    title: "Connected Apps",
     hint: "Slack, Discord, Telegram, n8n or an AI app.",
   },
-  { id: "account", title: "Account and team", hint: "Signing in, members and invites." },
-  { id: "billing", title: "Plan and billing", hint: "Your trial, plan or a payment." },
-  { id: "idea", title: "An idea", hint: "Something you'd like Takewon to do." },
-  { id: "other", title: "Something else", hint: "Anything that fits nowhere above." },
+  { id: "account", title: "Account and Team", hint: "Signing in, members and invites." },
+  { id: "billing", title: "Plan and Billing", hint: "Your trial, plan or a payment." },
+  { id: "idea", title: "An Idea", hint: "Something you'd like Takewon to do." },
+  { id: "other", title: "Something Else", hint: "Anything that fits nowhere above." },
 ] as const;
 
 export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number]["id"];

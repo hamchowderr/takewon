@@ -87,13 +87,17 @@ test("a customer asks from Get Help, which keeps the page they came from", async
   await ana.getByRole("link", { name: "Get Help" }).click();
   await expect(ana).toHaveURL(/\/help\?from=%2Fruns/);
   await expect(ana.getByRole("heading", { name: "Get Help" })).toBeVisible();
+  await expect(ana.getByRole("heading", { name: "What Do You Need Help With?" })).toBeVisible();
+  await shot(ana, "Get Help Front Page");
+  await ana.getByRole("button", { name: "Ask a Question" }).click();
+  await expect(ana.getByRole("heading", { name: "Ask a Question" })).toBeVisible();
   // They came from Runs, so the form starts on that category; they pick a closer one.
-  await expect(ana.getByRole("radio", { name: /Automations and runs/ })).toHaveAttribute(
+  await expect(ana.getByRole("radio", { name: /Automations and Runs/ })).toHaveAttribute(
     "aria-checked",
     "true",
   );
   await pause(ana);
-  await ana.getByRole("radio", { name: /Clips, captions and edits/ }).click();
+  await ana.getByRole("radio", { name: /Clips, Captions and Edits/ }).click();
   await ana.getByLabel("Subject").fill("Captions are a second late");
   await ana
     .getByLabel("Details")
@@ -103,8 +107,9 @@ test("a customer asks from Get Help, which keeps the page they came from", async
   await shot(ana, "Get Help New Question");
   await ana.getByRole("button", { name: "Send" }).click();
   await expect(ana).toHaveURL(/ticket=/);
-  await expect(ana.getByText("Waiting for an answer")).toBeVisible();
-  await expect(ana.getByText("Clips, captions and edits").first()).toBeVisible();
+  await expect(ana.getByText("Waiting for an Answer")).toBeVisible();
+  await expect(ana.getByText("Clips, Captions and Edits").first()).toBeVisible();
+  await shot(ana, "Get Help Question Page");
   await expect(thread(ana).getByText("It started today.", { exact: false })).toBeVisible();
   await pause(ana);
   // Away from the question: had it stayed open, the answer would count as read at once.
@@ -121,7 +126,7 @@ test("the operator sees it under Admin with who asked and from where, and answer
   await expect(operator.getByRole("heading", { name: "Support", exact: true })).toBeVisible();
   // Only that category's questions.
   await operator.getByRole("combobox", { name: "Category" }).click();
-  await operator.getByRole("option", { name: /Clips, captions and edits/ }).click();
+  await operator.getByRole("option", { name: /Clips, Captions and Edits/ }).click();
   await expect(operator).toHaveURL(/category=results/);
   await expect(operator.getByText("Needs an answer").first()).toBeVisible();
   // The newest is at the top.
@@ -159,7 +164,8 @@ test("the answer shows beside Get Help; the private note never reaches the custo
   await expect(help).toContainText("1");
   await shot(ana, "Get Help New Answer In Menu");
   await help.click();
-  await expect(ana.getByText("New answer")).toBeVisible();
+  await expect(ana.getByText("New Answer")).toBeVisible();
+  await shot(ana, "Get Help With A Question");
   await ana.getByRole("button", { name: /Captions are a second late/ }).click();
   await expect(thread(ana).getByText("run the clip again", { exact: false })).toBeVisible();
   await expect(ana.getByText(/old timing/)).toHaveCount(0);
@@ -168,7 +174,7 @@ test("the answer shows beside Get Help; the private note never reaches the custo
   await expect(ana.getByRole("link", { name: /Get Help/ })).not.toContainText("1");
   await pause(ana);
 
-  await ana.getByRole("button", { name: "This is solved" }).click();
+  await ana.getByRole("button", { name: "This Is Solved" }).click();
   await expect(ana.getByText("Solved").first()).toBeVisible();
   await pause(ana);
 
@@ -284,7 +290,7 @@ test("the assistant shows a help request in full and sends it only on a yes", as
   await expect(agent.getByText("Send this to support?")).toBeVisible({ timeout: 15_000 });
   const card = agent.locator("[data-help-request]");
   await expect(card.getByText("The Clips step fails on my podcast")).toBeVisible();
-  await expect(card.getByText("Automations and runs")).toBeVisible();
+  await expect(card.getByText("Automations and Runs")).toBeVisible();
   await expect(card.getByText(/failed the same way/)).toBeVisible();
   await shot(ana, "Assistant Asks Before Sending A Help Request");
   await pause(ana);

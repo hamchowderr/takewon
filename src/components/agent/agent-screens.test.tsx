@@ -109,7 +109,7 @@ describe("the card that asks first", () => {
     expect(view?.title).toBe("Send this to support?");
     const { container } = render(<>{view?.body}</>);
     expect(container.textContent).toContain("The Clips step keeps failing");
-    expect(container.textContent).toContain("Automations and runs");
+    expect(container.textContent).toContain("Automations and Runs");
     expect(container.textContent).toContain("I tried it again with the assistant.");
     expect(container.textContent).not.toContain("automations,");
   });
