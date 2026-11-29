@@ -565,6 +565,7 @@ fn found_here(app: &AppHandle) -> Vec<sources::Found> {
         home,
         paths.document_dir().ok(),
         paths.video_dir().ok(),
+        paths.download_dir().ok(),
         paths.config_dir().ok(),
         paths.local_data_dir().ok(),
     ))

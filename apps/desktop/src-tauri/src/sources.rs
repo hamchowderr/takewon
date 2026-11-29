@@ -49,6 +49,8 @@ pub struct Places {
     pub home: PathBuf,
     pub documents: Option<PathBuf>,
     pub videos: Option<PathBuf>,
+    /// The Downloads folder, where browsers and web editors such as Descript save.
+    pub downloads: Option<PathBuf>,
     /// Roaming app settings (Windows %APPDATA%; Mac Application Support; Linux ~/.config).
     pub config: Option<PathBuf>,
     /// Local app data (Windows %LOCALAPPDATA%).
@@ -66,6 +68,7 @@ impl Places {
         home: PathBuf,
         documents: Option<PathBuf>,
         videos: Option<PathBuf>,
+        downloads: Option<PathBuf>,
         config: Option<PathBuf>,
         local: Option<PathBuf>,
     ) -> Self {
@@ -95,6 +98,7 @@ impl Places {
             home,
             documents,
             videos,
+            downloads,
             config,
             local,
             onedrive,
@@ -254,6 +258,18 @@ pub fn find(places: &Places) -> Vec<Found> {
         }
     }
 
+    // CapCut's exports: Videos/CapCut (Movies/CapCut on a Mac) unless another folder is
+    // picked when exporting; that one can be added under Another folder.
+    if let Some(videos) = &places.videos {
+        found.extend(folder_source("capcut", "CapCut", videos.join("CapCut")));
+    }
+
+    // Downloads: what browsers save, and editors that export through the browser, such as
+    // Descript.
+    if let Some(downloads) = &places.downloads {
+        found.extend(folder_source("downloads", "Downloads", downloads.clone()));
+    }
+
     // Google Drive for desktop: a drive letter with My Drive in it (streamed), a mirrored My
     // Drive in the user folder, or on a Mac its File Provider folder. Only looked for when
     // Drive for desktop has its settings on this computer, so other drives are left alone.
@@ -376,6 +392,7 @@ mod tests {
             home: root.to_path_buf(),
             documents: Some(root.join("Documents")),
             videos: Some(root.join("Videos")),
+            downloads: Some(root.join("Downloads")),
             config: Some(root.join("AppData/Roaming")),
             local: Some(root.join("AppData/Local")),
             onedrive: vec![],
@@ -409,6 +426,20 @@ mod tests {
         assert_eq!(found[0].kind, Kind::Folder);
         assert_eq!(found[0].media, Some(2));
         assert_eq!(found[0].name, "Zoom");
+    }
+
+    #[test]
+    fn finds_capcut_exports_and_downloads() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join("Videos/CapCut")).unwrap();
+        fs::write(root.path().join("Videos/CapCut/0101.mp4"), b"v").unwrap();
+        fs::create_dir_all(root.path().join("Downloads")).unwrap();
+        fs::write(root.path().join("Downloads/Episode 4.mp4"), b"v").unwrap();
+        fs::write(root.path().join("Downloads/invoice.pdf"), b"p").unwrap();
+        let found = find(&places(root.path()));
+        assert_eq!(ids(&found), vec!["capcut", "downloads"]);
+        assert!(found.iter().all(|one| one.kind == Kind::Folder));
+        assert_eq!(found[1].media, Some(1));
     }
 
     #[test]

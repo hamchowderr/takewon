@@ -57,6 +57,8 @@ export const FROM_COMPUTER = [
   "Zoom",
   "OBS",
   "Screen Recordings",
+  "CapCut",
+  "Downloads",
   "Google Drive",
   "OneDrive",
   "Dropbox",

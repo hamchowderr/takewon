@@ -1,6 +1,7 @@
 "use client";
 
-import { FolderOpen, FolderPlus, Laptop, MonitorPlay, X } from "lucide-react";
+import { Download, FolderOpen, FolderPlus, Laptop, MonitorPlay, X } from "lucide-react";
+import Image from "next/image";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -63,6 +64,20 @@ function SourceTile({ id }: { id: string }) {
     obs: { tile: "bg-[#302E31] text-white", mark: <ObsLogo className="size-5" /> },
     captures: { tile: "bg-muted", mark: <MonitorPlay className="size-5" /> },
     "screen-recordings": { tile: "bg-muted", mark: <MonitorPlay className="size-5" /> },
+    // CapCut's app icon, white on black; the file is drawn black on white.
+    capcut: {
+      tile: "bg-black",
+      mark: (
+        <Image
+          src="/logos/editors/capcut.svg"
+          alt=""
+          width={36}
+          height={36}
+          className="size-9 rounded-lg invert"
+        />
+      ),
+    },
+    downloads: { tile: "bg-muted", mark: <Download className="size-5" /> },
     "google-drive": {
       tile: "bg-muted text-[#4285F4]",
       mark: <GoogleDriveLogo className="size-5" />,
@@ -161,7 +176,7 @@ export function useFromThisComputer() {
           folder,
           downloadOnline: false,
         });
-        toast.success(`New files in ${insideName(folder, source.path)} will come into Uploads.`);
+        // No toast: the folder shows in the list at once, and a toast would cover the window.
       }),
     setDownload: (source: FoundSource, watch: DesktopWatch, on: boolean) =>
       act(watch.automationId, () =>
@@ -355,7 +370,8 @@ export function FromThisComputerButton() {
         From this computer
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        {/* Never taller than the window: a long list scrolls inside it. */}
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Bring in from this computer</DialogTitle>
             <DialogDescription>

@@ -52,6 +52,17 @@ describe("files from this computer", () => {
     expect((await t.run((ctx) => ctx.db.get(obs.uploadId)))?.key).toBe(
       "Uploads/OBS/2026-11-28 21-04-11.mkv",
     );
+
+    const capcut = await owner.as.action(api.storage.startUpload, {
+      organizationId: team,
+      fileName: "Launch teaser.mp4",
+      contentType: "video/mp4",
+      size: 9000,
+      fromComputer: "CapCut",
+    });
+    expect((await t.run((ctx) => ctx.db.get(capcut.uploadId)))?.key).toBe(
+      "Uploads/CapCut/Launch teaser.mp4",
+    );
   });
 
   test("a file the team already has is not brought in again", async () => {

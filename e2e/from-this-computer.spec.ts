@@ -14,6 +14,8 @@ const BRIDGE = `(() => {
   const OBS = { id: "obs", name: "OBS", kind: "folder", path: "C:\\\\Users\\\\Lena\\\\Videos", media: 14, onlineOnly: false };
   const DRIVE = { id: "google-drive", name: "Google Drive", kind: "drive", path: "G:\\\\My Drive", media: null, onlineOnly: true };
   const DROPBOX = { id: "dropbox", name: "Dropbox", kind: "drive", path: "C:\\\\Users\\\\Lena\\\\Dropbox", media: null, onlineOnly: false };
+  const CAPCUT = { id: "capcut", name: "CapCut", kind: "folder", path: "C:\\\\Users\\\\Lena\\\\Videos\\\\CapCut", media: 5, onlineOnly: false };
+  const DOWNLOADS = { id: "downloads", name: "Downloads", kind: "folder", path: "C:\\\\Users\\\\Lena\\\\Downloads", media: 31, onlineOnly: false };
   const ONEDRIVE = { id: "onedrive", name: "OneDrive", kind: "drive", path: "C:\\\\Users\\\\Lena\\\\OneDrive", media: null, onlineOnly: true };
   const RECORDING = {
     path: ZOOM.path + "\\\\2026-11-28 10.00.00 Weekly call\\\\video1.mp4",
@@ -27,10 +29,10 @@ const BRIDGE = `(() => {
   window.__TAURI_INTERNALS__ = {
     invoke: async (command, args = {}) => {
       const now = state();
-      if (command === "found_sources") return [ZOOM, OBS, DRIVE, ONEDRIVE, DROPBOX];
+      if (command === "found_sources") return [ZOOM, OBS, CAPCUT, DOWNLOADS, DRIVE, ONEDRIVE, DROPBOX];
       if (command === "watched_folders") return now.watches;
       if (command === "watch_source") {
-        const source = [ZOOM, OBS, DRIVE, ONEDRIVE, DROPBOX].find((one) => one.id === args.sourceId);
+        const source = [ZOOM, OBS, CAPCUT, DOWNLOADS, DRIVE, ONEDRIVE, DROPBOX].find((one) => one.id === args.sourceId);
         const folder = args.folder || source.path;
         const watch = {
           automationId: source.kind === "folder" ? "source:" + source.id : "source:" + source.id + ":" + folder,
@@ -94,6 +96,12 @@ test("ticking Zoom brings its new recording into Uploads/Zoom", async ({ page })
   await expect(window.getByText("2 videos, sounds and pictures there now")).toBeVisible();
   await expect(window.getByText("G:\\My Drive")).toBeVisible();
   await expect(window.getByText("C:\\Users\\Lena\\OneDrive")).toBeVisible();
+  await expect(
+    window.getByRole("switch", { name: "Bring in new files from CapCut" }),
+  ).toBeVisible();
+  await expect(
+    window.getByRole("switch", { name: "Bring in new files from Downloads" }),
+  ).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/1 What It Found.png` });
 
   // A folder inside Google Drive.
@@ -109,6 +117,8 @@ test("ticking Zoom brings its new recording into Uploads/Zoom", async ({ page })
   await expect(zoom).toHaveAttribute("aria-checked", "true");
   // Every row, switch and button stays inside the window, however long a path is.
   const edge = await window.boundingBox();
+  // And the window itself fits on the screen, however many places were found.
+  expect(edge && edge.y >= 0 && edge.y + edge.height <= 820).toBe(true);
   for (const part of await window.locator("li, [role='switch'], button").all()) {
     const box = await part.boundingBox();
     if (!edge || !box) continue;
