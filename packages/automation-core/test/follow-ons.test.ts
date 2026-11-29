@@ -105,16 +105,16 @@ describe("ready-made follow-ons", () => {
 
   it("say on their card what they run after", () => {
     expect(followedNames(byId("lyric-video-vertical"))).toEqual([
-      "Lyric video with highlighted words",
+      "Lyric Video With Highlighted Words",
     ]);
     expect(followsLine(byId("lyric-video-vertical"))).toBe(
-      "Runs after Lyric video with highlighted words",
+      "Runs after Lyric Video With Highlighted Words",
     );
     expect(followsLine(byId("thumbnail-choices-after"))).toBe(
-      "Runs after Talking head with B-Roll or Captioned video with your end card",
+      "Runs after Talking Head With B-Roll or Captioned Video With Your End Card",
     );
     expect(followsLine(byId("backup-follow-speaker"))).toBe(
-      "Runs if Vertical that follows the speaker fails",
+      "Runs if Vertical That Follows The Speaker fails",
     );
     expect(followsLine(byId("caption-uploads"))).toBeNull();
   });

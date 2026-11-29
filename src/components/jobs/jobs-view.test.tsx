@@ -28,7 +28,7 @@ describe("the Jobs page", () => {
     answerQuery(api.jobs.list, [job("j1"), job("j2", { status: "failed", outputs: [] })]);
     renderInApp(<JobsView />);
     const first = document.querySelector("[data-job='j1']") as HTMLElement;
-    expect(first).toHaveTextContent("Started 5 minutes ago");
+    expect(first).toHaveTextContent(/Started (Today|Yesterday) at \d{1,2}:\d{2} [AP]M/);
     expect(first).toHaveTextContent("Took 12s");
     expect(within(first).getByTitle("2 files made")).toBeInTheDocument();
     expect(within(first).getByText("Done")).toBeInTheDocument();

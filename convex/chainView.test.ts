@@ -24,7 +24,7 @@ describe("the chain view", () => {
       ctx.db.insert("runs", {
         organizationId: team,
         automationId: clips,
-        automationName: "Clips for social",
+        automationName: "Clips For Social",
         status: "done",
         triggerKind: "manual",
         trigger: {},

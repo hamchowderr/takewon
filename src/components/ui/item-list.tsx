@@ -15,6 +15,16 @@ import { cn } from "@/lib/utils";
 import { PickList } from "./pick-list";
 
 /**
+ * The one list look: rows as soft rounded cards with 8px between them. Every list of
+ * things on a page uses these (or ItemList/ItemRow, or Table with rows="spaced"), so a
+ * list never sits in one grey box or between rules. lists-look.test.ts guards it.
+ */
+export const LIST_ROWS = "flex flex-col gap-2";
+export const LIST_ROW = "bg-surface rounded-xl px-4 py-3";
+/** LIST_ROW for a row that opens something: it darkens under the pointer. */
+export const LIST_ROW_LINK = "bg-surface hover:bg-muted rounded-xl px-4 py-3 transition-colors";
+
+/**
  * A list of items as soft rounded rows, the way an automation tool lists its workflows:
  * a name with a line of facts under it, badges and a menu on the right, folders first,
  * and pages at the bottom.
@@ -29,7 +39,7 @@ export function ItemList({
   className?: string;
 }) {
   return (
-    <ul aria-label={label} data-item-list className={cn("reveal flex flex-col gap-2", className)}>
+    <ul aria-label={label} data-item-list className={cn("reveal", LIST_ROWS, className)}>
       {children}
     </ul>
   );
@@ -97,7 +107,8 @@ export function ItemRow({
     <li
       {...data}
       className={cn(
-        "group/row bg-surface hover:bg-muted relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-4 py-3 transition-colors",
+        "group/row relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2",
+        LIST_ROW_LINK,
         selected && "row-selected",
         className,
       )}

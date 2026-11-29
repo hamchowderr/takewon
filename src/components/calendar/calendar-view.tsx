@@ -23,7 +23,7 @@ import {
   viewTitle,
   visibleDays,
 } from "./dates";
-import { CalendarTourButton, StartCalendarTour } from "./calendar-tour";
+import { StartCalendarTour } from "./calendar-tour";
 import { type Dragged, type Entry, entriesByDay } from "./entries";
 import { MonthGrid, WeekGrid } from "./grids";
 import { movePostLocally, setDueLocally } from "./optimistic";
@@ -175,7 +175,6 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
             What goes out when, what is due, and when your automations run. Drag to plan.
           </p>
         </div>
-        <CalendarTourButton />
       </div>
       <div className="flex flex-col gap-4 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-3">

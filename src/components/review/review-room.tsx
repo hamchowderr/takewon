@@ -21,7 +21,7 @@ import { toast } from "sonner";
 
 import { fileNameOf, isVideoUrl } from "@/components/jobs/media-preview";
 import { Badge } from "@/components/ui/badge";
-import { PageTourButton, StartPageTour } from "@/components/tours/page-tour";
+import { StartPageTour } from "@/components/tours/page-tour";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -701,7 +701,6 @@ function OpenRoom({
 
           <div className={cn("flex items-center gap-2", narrow ? "-mr-2 gap-0" : "flex-wrap")}>
             <StartPageTour tourId="review-room" />
-            <PageTourButton tourId="review-room" compact={narrow} />
             {review.clientVerdict && !narrow && <ClientVerdict verdict={review.clientVerdict} />}
             <ShareDialog reviewId={reviewId} compact={narrow} />
             {review.status === "open" ? (

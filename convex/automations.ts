@@ -614,7 +614,7 @@ async function makeFollowOn(
     .withIndex("by_organization", (q) => q.eq("organizationId", automation.organizationId))
     .take(500);
   // Two of the same follow-on, after different automations, are told apart by name.
-  const taken = team.some((other) => other.name === starter.name);
+  const taken = team.some((other) => other.name.toLowerCase() === starter.name.toLowerCase());
   const name = (taken ? `${starter.name} after ${automation.name}` : starter.name).slice(0, 80);
   const content = {
     name,

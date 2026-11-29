@@ -34,6 +34,7 @@ export function FlowStrip({
   edges,
   size = "md",
   maxColumns,
+  oneRow = false,
   className,
 }: {
   trigger: Trigger;
@@ -42,6 +43,12 @@ export function FlowStrip({
   size?: "sm" | "md";
   /** At most this many columns of steps; the rest are counted in a last "+n" tile. */
   maxColumns?: number;
+  /**
+   * One tile per column, so the strip is always one tile tall: steps side by side show as
+   * the first with a small count of how many sit together. Lists use it so every row is
+   * the same height however the automation branches.
+   */
+  oneRow?: boolean;
   className?: string;
 }) {
   const TriggerIcon = TRIGGER_ICONS[trigger.kind];
@@ -68,11 +75,29 @@ export function FlowStrip({
         <Fragment key={index}>
           <span className={cn("bg-border h-px shrink-0", line)} aria-hidden="true" />
           <span className="flex flex-col gap-1">
-            {column.map((node) => {
+            {(oneRow ? column.slice(0, 1) : column).map((node) => {
               const look = nodeLook(node);
+              const together = oneRow && column.length > 1 ? column.length : 0;
               return (
-                <span key={node.id} className={cn(tile, box)} title={nodeTitle(node)}>
+                <span
+                  key={node.id}
+                  className={cn(tile, box, together > 0 && "w-auto gap-1 px-1.5")}
+                  title={
+                    together > 0
+                      ? column.map((each) => nodeTitle(each)).join(", ")
+                      : nodeTitle(node)
+                  }
+                  {...(together > 0 ? { "data-together": together } : {})}
+                >
                   <look.icon className={cn(icon, look.tint)} strokeWidth={1.7} aria-hidden="true" />
+                  {together > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="text-muted-foreground text-[0.6875rem] leading-none font-medium tabular-nums"
+                    >
+                      ×{together}
+                    </span>
+                  )}
                 </span>
               );
             })}

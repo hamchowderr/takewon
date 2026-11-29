@@ -10,7 +10,6 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import { AppTile, type ConnectedApp, EditorTiles } from "@/components/brand-logos";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PageTourButton } from "@/components/tours/page-tour";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
@@ -78,8 +77,6 @@ export function SettingsShell({ children }: { children: ReactNode }) {
             <h1 className="text-2xl font-semibold tracking-tight">{page.title}</h1>
             <p className="text-muted-foreground text-sm text-pretty">{page.description}</p>
           </div>
-          {/* Pages with a tour of their own can take it again from here. */}
-          {slug === "brand" && <PageTourButton tourId="brand" className="self-start" />}
         </header>
       )}
       {children}

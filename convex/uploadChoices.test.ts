@@ -114,8 +114,8 @@ describe("automations on a file", () => {
     const before = await maya.as.query(api.library.runsOnFile, { itemId: item._id });
     expect(before?.runs).toEqual([]);
     expect(before?.suggested.map((each) => each.name)).toEqual([
-      "Coaching session pack",
-      "Sermon, webinar or lecture pack",
+      "Coaching Session Pack",
+      "Sermon, Webinar Or Lecture Pack",
     ]);
 
     // Pressing Run starts it on this file, recorded against the upload.
@@ -143,14 +143,14 @@ describe("automations on a file", () => {
     expect(after?.runs).toEqual([
       expect.objectContaining({
         _id: runId,
-        automationName: "Coaching session pack",
+        automationName: "Coaching Session Pack",
         byHand: true,
         followed: false,
         made: 1,
       }),
     ]);
     // It ran, so it is no longer suggested.
-    expect(after?.suggested.map((each) => each.name)).toEqual(["Sermon, webinar or lecture pack"]);
+    expect(after?.suggested.map((each) => each.name)).toEqual(["Sermon, Webinar Or Lecture Pack"]);
     expect(
       (await maya.as.query(api.library.runsOnUpload, { uploadId }))?.runs.map((run) => run._id),
     ).toEqual([runId]);

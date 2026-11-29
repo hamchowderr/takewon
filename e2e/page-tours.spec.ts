@@ -10,7 +10,7 @@ import type { Tour } from "../src/components/ui/tour";
 
 // Each page's own guided tour, in a real browser against a real local backend: it starts
 // on someone's first visit, every card keeps clear of what it points at, it is remembered
-// once finished, and "Take the Tour" starts it again. On a phone too.
+// once finished, and "Take The Tour" starts it again. On a phone too.
 
 const stamp = Date.now().toString(36);
 const TOOLKIT = "http://127.0.0.1:8767";
@@ -94,14 +94,23 @@ async function walk(page: Page, tour: Tour) {
   ).toBeVisible();
 }
 
-/** Finished, a tour stays away on the next visit, and "Take the Tour" brings it back. */
+/**
+ * Finished, a tour stays away on the next visit, and "Take The Tour" in the bar along the
+ * top brings it back: a button of its own, or an item under Watch How when the page also
+ * has a video.
+ */
 async function takeAgain(page: Page, tour: Tour) {
   await page.reload();
-  const button = page.getByRole("button", { name: "Take the Tour" });
+  const button = page.getByRole("button", { name: /^(Take The Tour|Watch How)$/ });
+  await expect(button).toHaveCount(1);
   await expect(button).toBeVisible();
   await page.waitForTimeout(1000);
   await expect(page.locator("[data-tour-card]")).toHaveCount(0);
+  const both = (await button.textContent())?.includes("Watch How");
   await button.click();
+  if (both) {
+    await page.getByRole("menuitem", { name: "Take The Tour" }).click();
+  }
   await expect(page.locator("[data-tour-card]")).toContainText(String(tour.steps[0].title));
   await page.locator("[data-tour-card]").getByRole("button", { name: "Close the tour" }).click();
   await expect(page.locator("[data-tour-card]")).toHaveCount(0);
