@@ -17,7 +17,18 @@ import {
   showNotes,
   youtubeChapters,
 } from "@takewon/automation-core";
-import { Check, CircleAlert, CircleCheck, Copy, Download, ListPlus } from "lucide-react";
+import {
+  Check,
+  CircleAlert,
+  CircleCheck,
+  Copy,
+  Download,
+  Gem,
+  ListPlus,
+  Magnet,
+  Target,
+  Waves,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -479,23 +490,35 @@ function ViralityScore({ score }: { score: number }) {
   );
 }
 
-/** What the score is made of: "Hook 9 · Flow 8 · Value 8 · Fit 7", each out of 10. */
+const PARTS = [
+  { key: "hook", name: "Hook", icon: Magnet },
+  { key: "flow", name: "Flow", icon: Waves },
+  { key: "value", name: "Value", icon: Gem },
+  { key: "fit", name: "Fit", icon: Target },
+] as const;
+
+/**
+ * What the score is made of: Hook, Flow, Value and Fit, each out of 10, each with its own
+ * icon and tinted like the score (green from 8, amber from 6).
+ */
 function ScoreBreakdown({ parts }: { parts: ScoreParts }) {
-  const items: [string, number][] = [
-    ["Hook", parts.hook],
-    ["Flow", parts.flow],
-    ["Value", parts.value],
-    ["Fit", parts.fit],
-  ];
   return (
-    <p className="text-muted-foreground text-xs tabular-nums" aria-label="Score, out of 10 each">
-      {items.map(([name, value], i) => (
-        <span key={name}>
-          {i > 0 && " · "}
-          {name} <span className="text-foreground font-medium">{value}</span>
-        </span>
-      ))}
-    </p>
+    <ul aria-label="What the score is made of" className="grid grid-cols-2 gap-1">
+      {PARTS.map(({ key, name, icon: Icon }) => {
+        const value = parts[key];
+        return (
+          <li
+            key={key}
+            aria-label={`${name} ${value} out of 10`}
+            className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ${BAND_STYLE[scoreBand(value * 10)]}`}
+          >
+            <Icon aria-hidden className="size-3.5 shrink-0" />
+            <span className="font-medium">{name}</span>
+            <span className="ml-auto font-semibold tabular-nums">{value}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

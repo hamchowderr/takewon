@@ -62,9 +62,7 @@ test("each clip Best moments picks shows its virality score, highest first", asy
   // The model's third pick ran past the 15-second limit, so two clips are kept.
   await expect(picks.getByText(/highest virality score first/)).toBeVisible();
   await expect(picks.getByText(/1 came out too long or too short/)).toBeVisible();
-  await expect(
-    picks.getByText(/^Hook \d+ · Flow \d+ · Value \d+ · Fit \d+$/).first(),
-  ).toBeVisible();
+  await expect(picks.getByRole("listitem", { name: /^Hook \d+ out of 10$/ }).first()).toBeVisible();
   const values = async () =>
     (await scores.evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).map(
       (label) => Number(/(\d+) out/.exec(label ?? "")?.[1]),

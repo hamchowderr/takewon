@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/test/render";
@@ -88,8 +88,20 @@ describe("what Best moments picked", () => {
     renderInApp(<PicksPanel run={runWith(SCORED)} busy={false} onFindMore={vi.fn()} />);
     expect(screen.getByRole("img", { name: "Virality score 85 out of 99" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "Virality score 53 out of 99" })).toBeTruthy();
-    const card = screen.getByText("Never quote on the first call").closest("li")!;
-    expect(card.textContent).toContain("Hook 9 · Flow 8 · Value 9 · Fit 8");
+    const parts = screen.getAllByRole("list", { name: "What the score is made of" })[0];
+    for (const name of ["Hook 9", "Flow 8", "Value 9", "Fit 8"]) {
+      const part = within(parts).getByRole("listitem", { name: `${name} out of 10` });
+      // Each has its own icon, tinted by how strong it is.
+      expect(part.querySelector("svg")).toBeTruthy();
+      expect(part.className).toContain("emerald");
+    }
+    const weak = screen.getAllByRole("list", { name: "What the score is made of" })[1];
+    expect(within(weak).getByRole("listitem", { name: "Hook 5 out of 10" }).className).toContain(
+      "bg-muted",
+    );
+    expect(within(weak).getByRole("listitem", { name: "Flow 6 out of 10" }).className).toContain(
+      "amber",
+    );
     expect(screen.getByText(/highest virality score first/)).toBeTruthy();
   });
 
