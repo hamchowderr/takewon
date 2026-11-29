@@ -1,4 +1,5 @@
 import {
+  BRAND_FOLDER,
   MAX_FILE_BYTES,
   MAX_FILE_TEXT,
   MAX_PARTS,
@@ -7,6 +8,7 @@ import {
   readUploadRef,
   uploadKind,
   type PartsPlan,
+  UPLOADS_FOLDER,
 } from "@takewon/automation-core";
 import { callStep, getStep } from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
@@ -29,7 +31,6 @@ import {
   bucketOf,
   completeParts,
   presign,
-  safeName,
   signParts,
   startPartsUpload,
   storageConnection,
@@ -37,6 +38,7 @@ import {
   type StoredOn,
 } from "./lib/bucket";
 import { addUploadToLibrary, deleteLibraryItem } from "./lib/library";
+import { freeUploadKey } from "./lib/uploadKeys";
 import { fileDetailsValidator } from "./schema";
 
 const UPLOAD_LINK_SECONDS = 60 * 60;
@@ -140,7 +142,12 @@ export const startUpload = action({
     });
     if (!storage) throw new ConvexError({ code: "no_storage", message: NO_STORAGE });
     // Inside the team's own folder, like every key (see lib/bucket.ts).
-    const key = `uploads/${crypto.randomUUID()}/${safeName(args.fileName)}`;
+    // Its own name, in Uploads (brand files in Brand), never on top of another file.
+    const key: string = await ctx.runQuery(internal.storage.freeKey, {
+      organizationId: args.organizationId,
+      folder: args.purpose === "brand" ? BRAND_FOLDER : UPLOADS_FOLDER,
+      fileName: args.fileName,
+    });
     const contentType = args.contentType || "application/octet-stream";
     const plan = await prepareSend(await bucketOf(storage), key, args.size, contentType);
     const uploadId = await ctx.runMutation(internal.storage.recordUpload, {
@@ -660,4 +667,12 @@ export const forgetOldStorageSettings = internalMutation({
     for (const row of rows) await db.delete(row._id);
     return rows.length;
   },
+});
+
+/** A free key for a new upload in `folder` (lib/uploadKeys.ts). */
+export const freeKey = internalQuery({
+  args: { organizationId: v.string(), folder: v.string(), fileName: v.string() },
+  returns: v.string(),
+  handler: async (ctx, args) =>
+    await freeUploadKey(ctx, args.organizationId, args.folder, args.fileName),
 });

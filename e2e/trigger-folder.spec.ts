@@ -30,9 +30,9 @@ test("the watched folder is picked from the bucket", async ({ page }) => {
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await page.locator(".react-flow__node-trigger").click();
 
-  // The starter watches incoming/, shown by name with nothing to type.
+  // The starter watches Source Videos/, one of the folders every team starts with.
   const panel = page.locator("aside");
-  await expect(panel.getByText("Your files/incoming/")).toBeVisible();
+  await expect(panel.getByText("Your files/Source Videos/")).toBeVisible();
   await expect(panel.getByRole("textbox")).toHaveCount(0);
 
   // Walks to podcast/raw/ and watches it.

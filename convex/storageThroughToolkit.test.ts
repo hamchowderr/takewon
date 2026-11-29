@@ -110,7 +110,7 @@ describe("files go through the toolkit", () => {
     });
     const upload = await t.run((ctx) => ctx.db.get(uploadId));
     // Kept from inside the team's folder; the toolkit is asked for the bucket's full key.
-    expect(upload?.key).toMatch(/^uploads\/[0-9a-f-]+\/Big-Talk\.mp4$/);
+    expect(upload?.key).toMatch(/^Uploads\/Big Talk\.mp4$/);
     expect(uploadUrl).toBe(
       `https://r2.example/test-bucket/teams/${team}/${upload?.key}?method=PUT&expires=3600&signature=fake`,
     );

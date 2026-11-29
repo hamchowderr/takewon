@@ -203,7 +203,7 @@ const TRIGGERS: NodeType[] = [
         prefix: {
           type: "string",
           description:
-            'The folder to watch, for example "incoming/". Empty watches the whole bucket.',
+            'The folder to watch, for example "Source Videos/". Empty watches the whole bucket.',
         },
         fileType,
         layout: {
