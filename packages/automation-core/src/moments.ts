@@ -258,6 +258,41 @@ export interface MomentPick {
   end?: string;
   title: string;
   why: string;
+  /** How the model rated the moment, when it did. */
+  parts?: ScoreParts;
+}
+
+/**
+ * What a moment's virality score is made of, each 1 to 10. Hook, flow and value follow
+ * OpusClip's published factors; fit takes the place of its "trend", which a model reading
+ * only the transcript cannot know: it rates the moment against the platform and the
+ * subjects the team asked for.
+ */
+export interface ScoreParts {
+  /** Does the opening make someone stop scrolling? */
+  hook: number;
+  /** Does it make one point from start to finish and end where it lands? */
+  flow: number;
+  /** Does it teach, move or entertain someone who saw nothing else? */
+  value: number;
+  /** Does it suit the platform and what the team asked for? */
+  fit: number;
+}
+
+export const SCORE_PARTS = ["hook", "flow", "value", "fit"] as const;
+
+/**
+ * The virality score, 0 to 99 as OpusClip shows it: the four parts averaged and scaled,
+ * with the hook counted twice because most viewers leave in the first seconds.
+ */
+export function viralityScore(parts: ScoreParts): number {
+  const total = parts.hook * 2 + parts.flow + parts.value + parts.fit;
+  return Math.max(0, Math.min(99, Math.round((total / 50) * 99)));
+}
+
+/** How a score reads: "Strong" from 80, "Good" from 60, else "Fair". */
+export function scoreBand(score: number): "strong" | "good" | "fair" {
+  return score >= 80 ? "strong" : score >= 60 ? "good" : "fair";
 }
 
 /** A moment that was found in the transcript, with the clip's edges. */
@@ -266,6 +301,9 @@ export interface Moment {
   end: number;
   title: string;
   why: string;
+  /** Its virality score, 0 to 99, when the model rated it. */
+  score?: number;
+  scoreParts?: ScoreParts;
   /** The words of the clip, from the transcript. */
   text: string;
 }
@@ -319,7 +357,9 @@ export function snapMoment(
 /**
  * Turns the model's picks into clips: each quote found word for word, its edges snapped,
  * and kept only when it fits the length asked for and does not overlap a moment already
- * kept or one in `avoid`. The model's order is kept (its best first), up to the count.
+ * kept or one in `avoid`. Rated picks go highest score first (a tie keeps the model's
+ * order), so the best ones win an overlap and the count; unrated picks keep the model's
+ * order (its best first), after the rated ones.
  */
 export function planMoments(
   words: Word[],
@@ -332,7 +372,10 @@ export function planMoments(
   const moments: Moment[] = [];
   // A little slack so rounding never drops a clip that is a hair over.
   const slack = 0.05;
-  for (const pick of picks) {
+  const ranked = picks
+    .map((pick, index) => ({ pick, index, score: pick.parts ? viralityScore(pick.parts) : -1 }))
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+  for (const { pick, score } of ranked) {
     if (moments.length >= settings.count) break;
     const found = findPick(words, pick, settings.maxSeconds);
     if (!found) {
@@ -346,7 +389,11 @@ export function planMoments(
       continue;
     }
     const span = { start: snapped.start, end: snapped.end };
-    if ([...avoid, ...moments].some((other) => overlaps(span, other))) {
+    // Two clips next to each other may both pad into the gap between them; that shares a
+    // moment of silence, not any words, so it is not an overlap.
+    const shared = settings.padding * 2 + slack;
+    const inner = { start: span.start + shared / 2, end: span.end - shared / 2 };
+    if ([...avoid, ...moments].some((other) => overlaps(inner, other))) {
       dropped.overlapping++;
       continue;
     }
@@ -354,6 +401,7 @@ export function planMoments(
       ...span,
       title: pick.title.trim().slice(0, 120) || `Moment ${moments.length + 1}`,
       why: pick.why.trim().slice(0, 300),
+      ...(pick.parts && score >= 0 ? { score, scoreParts: pick.parts } : {}),
       text: words
         .slice(snapped.first, snapped.last + 1)
         .map((word) => word.text)
@@ -549,6 +597,19 @@ function jsonObjectsIn(text: string): string[] {
 
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
 
+/** A model's rating of one moment, kept only when all four parts are numbers. */
+function scorePartsFrom(value: unknown): ScoreParts | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const parts: Partial<ScoreParts> = {};
+  for (const key of SCORE_PARTS) {
+    const n = typeof raw[key] === "string" ? Number(raw[key]) : raw[key];
+    if (typeof n !== "number" || !Number.isFinite(n)) return undefined;
+    parts[key] = Math.round(Math.max(1, Math.min(10, n)));
+  }
+  return parts as ScoreParts;
+}
+
 /** The moments in a model answer, keeping only well-formed ones. */
 export function momentPicksFrom(answer: unknown): MomentPick[] {
   const list = (answer as { moments?: unknown } | null)?.moments;
@@ -558,12 +619,14 @@ export function momentPicksFrom(answer: unknown): MomentPick[] {
       const raw = item as { quote?: unknown; start?: unknown; end?: unknown } | null;
       const start = str(raw?.start, 1000);
       const end = str(raw?.end, 1000);
+      const parts = scorePartsFrom((item as { score?: unknown })?.score);
       return {
         quote: str(raw?.quote, 8000),
         ...(start.trim() ? { start } : {}),
         ...(end.trim() ? { end } : {}),
         title: str((item as { title?: unknown })?.title, 200),
         why: str((item as { why?: unknown })?.why, 500),
+        ...(parts ? { parts } : {}),
       };
     })
     .filter((pick) => pick.quote.trim() !== "" || (pick.start && pick.end))

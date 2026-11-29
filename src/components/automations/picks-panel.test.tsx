@@ -59,6 +59,18 @@ const MOMENTS: Partial<Step> = {
   ] as unknown as Step["jobs"],
 };
 
+const SCORED: Partial<Step> = {
+  ...MOMENTS,
+  moments: [
+    {
+      ...MOMENTS.moments![0],
+      score: 85,
+      scoreParts: { hook: 9, flow: 8, value: 9, fit: 8 },
+    },
+    { ...MOMENTS.moments![1], score: 53, scoreParts: { hook: 5, flow: 6, value: 5, fit: 6 } },
+  ],
+};
+
 describe("what Best moments picked", () => {
   test("shows each moment with its clip, its times and why it was picked", () => {
     renderInApp(<PicksPanel run={runWith(MOMENTS)} busy={false} onFindMore={vi.fn()} />);
@@ -70,6 +82,38 @@ describe("what Best moments picked", () => {
       "https://files.example/out/moment-1.mp4",
     );
     expect(screen.getByText("This clip could not be cut")).toBeTruthy();
+  });
+
+  test("shows each clip's virality score and what it is made of", () => {
+    renderInApp(<PicksPanel run={runWith(SCORED)} busy={false} onFindMore={vi.fn()} />);
+    expect(screen.getByRole("img", { name: "Virality score 85 out of 99" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Virality score 53 out of 99" })).toBeTruthy();
+    const card = screen.getByText("Never quote on the first call").closest("li")!;
+    expect(card.textContent).toContain("Hook 9 · Flow 8 · Value 9 · Fit 8");
+    expect(screen.getByText(/highest virality score first/)).toBeTruthy();
+  });
+
+  test("sorts clips by score, or in the order they are said, keeping each clip", () => {
+    renderInApp(<PicksPanel run={runWith(SCORED)} busy={false} onFindMore={vi.fn()} />);
+    const titles = () =>
+      [...document.querySelectorAll("li p.font-medium")].map((p) => p.textContent);
+    expect(titles()).toEqual(["1. Never quote on the first call", "2. Creators charge too little"]);
+    fireEvent.click(screen.getByRole("button", { name: "Video order" }));
+    expect(titles()).toEqual(["1. Creators charge too little", "2. Never quote on the first call"]);
+    expect(screen.getByText(/in the order they are said/)).toBeTruthy();
+    // The clip stays with its moment when the order changes.
+    const first = document.querySelector("li")!;
+    expect(first.textContent).toContain("This clip could not be cut");
+    expect(first.querySelector("video")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Highest score" }));
+    expect(titles()[0]).toBe("1. Never quote on the first call");
+  });
+
+  test("shows no score or sort for moments picked before scores", () => {
+    renderInApp(<PicksPanel run={runWith(MOMENTS)} busy={false} onFindMore={vi.fn()} />);
+    expect(screen.queryByRole("img", { name: /Virality score/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Video order" })).toBeNull();
+    expect(screen.getByText(/best first/)).toBeTruthy();
   });
 
   test("shows TikTok clips tall, in the shape they were cut", () => {

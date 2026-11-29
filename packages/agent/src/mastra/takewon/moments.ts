@@ -239,7 +239,15 @@ function momentsAsk(request: MomentsRequest): string {
     }
     lines.push(
       "",
-      'Answer as {"moments":[{"start":"…","end":"…","title":"…","why":"…"}]}: start is the moment\'s first 5 to 12 words and end is its last 5 to 12 words, each copied exactly from the transcript; the clip runs from the first word of start to the last word of end, so pick end where the moment really finishes, not after its first sentence. title is a short title for the clip, at most 8 words; why is one sentence on why it works.',
+      "",
+      `Rate each moment from 1 to 10 on four things, as a short-video editor would before posting it on ${s.platform || "social media"}:`,
+      "- hook: do its first seconds make someone stop scrolling, and do they say what the clip is about?",
+      "- flow: does it make one point or tell one story from start to finish, and end where it lands?",
+      "- value: does it teach, move or entertain someone who has seen nothing else of the recording?",
+      `- fit: does it suit ${s.platform || "the platform"}${s.topics.trim() || s.lookFor.trim() ? " and what the team asked for above" : ""}?`,
+      "Be strict and use the whole range: most moments are a 5 to 7, and a 9 or 10 is rare. Rate each moment on its own, not against the others. List the moments best first by these ratings.",
+      "",
+      'Answer as {"moments":[{"start":"…","end":"…","title":"…","why":"…","score":{"hook":7,"flow":8,"value":6,"fit":7}}]}: start is the moment\'s first 5 to 12 words and end is its last 5 to 12 words, each copied exactly from the transcript; the clip runs from the first word of start to the last word of end, so pick end where the moment really finishes, not after its first sentence. title is a short title for the clip, at most 8 words; why is one sentence on why it works.',
     );
   } else if (request.kind === "motion") {
     const s = request.settings;

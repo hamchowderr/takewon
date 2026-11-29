@@ -51,9 +51,10 @@ describe("the agent picking moments for the dashboard", () => {
     await route.handler(c);
     expect(captured.status).toBe(200);
     const answer = JSON.parse((captured.body as { answer: string }).answer) as {
-      moments: { quote: string }[];
+      moments: { quote: string; score: Record<string, number> }[];
     };
     expect(answer.moments[0].quote).toBe("The one rule I keep for every client call.");
+    expect(answer.moments[0].score).toEqual({ hook: 9, flow: 8, value: 8, fit: 7 });
   });
 
   it("says which model answered and what it used, for the run's AI limit", async () => {
@@ -169,7 +170,15 @@ describe("the moments prompt", () => {
     expect(prompt).toContain("pick nothing that overlaps them: 0:30 to 0:52.");
     // Marked by first and last words: a long transcript made models quote only a clip's
     // opening line, which came out seconds long.
-    expect(prompt).toContain('{"moments":[{"start":"…","end":"…","title":"…","why":"…"}]}');
+    expect(prompt).toContain(
+      '{"moments":[{"start":"…","end":"…","title":"…","why":"…","score":{"hook":7,"flow":8,"value":6,"fit":7}}]}',
+    );
+    // Each moment is rated the way OpusClip's virality score is built: hook, flow, value,
+    // and fit in place of trend, which a transcript cannot show.
+    expect(prompt).toContain("Rate each moment from 1 to 10 on four things");
+    expect(prompt).toContain("- hook: do its first seconds make someone stop scrolling");
+    expect(prompt).toContain("- fit: does it suit TikTok and what the team asked for above?");
+    expect(prompt).toContain("most moments are a 5 to 7, and a 9 or 10 is rare");
     expect(prompt).toContain("not after its first sentence");
     // The recording and transcript come first, so they can be cached across questions.
     expect(prompt.startsWith(`The recording: "Pricing talk", 2:05 long.\n\nThe transcript:\n${MOMENTS.transcript}`)).toBe(true);

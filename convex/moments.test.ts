@@ -248,6 +248,39 @@ describe("Best moments", () => {
     expect(run.hasCuts).toBe(true);
   });
 
+  test("keeps each moment's virality score, highest first, and cuts each clip for its moment", async () => {
+    fakeServers([
+      JSON.stringify({
+        moments: [
+          {
+            quote: "Most creators charge far too little",
+            title: "Charge more",
+            why: "Lands.",
+            score: { hook: 6, flow: 6, value: 6, fit: 6 },
+          },
+          {
+            quote: "Never quote a price on the first call",
+            title: "The one rule",
+            why: "Lands.",
+            score: { hook: 9, flow: 8, value: 9, fit: 8 },
+          },
+        ],
+      }),
+    ]);
+    const { t, start, runOf } = await setUp([momentsNode()]);
+    const runId = await start();
+    await settled(t);
+
+    const step = (await runOf(runId))!.steps.find((one) => one.nodeId === "moments")!;
+    expect(step.moments?.map((moment) => [moment.title, moment.score])).toEqual([
+      ["The one rule", 85],
+      ["Charge more", 59],
+    ]);
+    expect(step.moments?.[0].scoreParts).toEqual({ hook: 9, flow: 8, value: 9, fit: 8 });
+    // The clips follow the moments' order, so each card shows its own clip.
+    expect(step.outputs).toEqual(step.moments!.map((one) => clipUrl(one.start)));
+  });
+
   test("the model gets the brief of the video the run started from, or of the file it was made from", async () => {
     const sent = fakeServers([answerWith("Never quote a price on the first call")]);
     const { t, team, maya } = await setUp([momentsNode()]);
@@ -508,7 +541,11 @@ describe("what a pick costs", () => {
     await t.run(async (ctx) => {
       const settings = (await ctx.db.query("teamSettings").first())!;
       await ctx.db.patch(settings._id, {
-        agent: { model: "anthropic/claude-opus-5-5", houseRules: "Never all capitals.", platforms: [] },
+        agent: {
+          model: "anthropic/claude-opus-5-5",
+          houseRules: "Never all capitals.",
+          platforms: [],
+        },
       } as never);
     });
     await start();
