@@ -301,6 +301,33 @@ export const PRESET_GROUPS = [
 export type PresetGroup = (typeof PRESET_GROUPS)[number];
 
 /** A look a team can change after picking it. */
+/**
+ * Designs the toolkit draws a lower third, title or chapter in (its motion `design`); the
+ * first of each is the toolkit's own when none is set. Layout only: colour and font still
+ * come from the brand.
+ */
+export const TITLE_DESIGNS = {
+  lower_third: ["bar", "box", "line", "pill", "news"],
+  title: ["stack", "box", "outline", "underline", "frame"],
+  chapter: ["band", "corner", "line"],
+} as const;
+export type TitlePieceType = keyof typeof TITLE_DESIGNS;
+export type TitleDesigns = { [K in TitlePieceType]?: (typeof TITLE_DESIGNS)[K][number] };
+export const TITLE_PIECE_TYPES = Object.keys(TITLE_DESIGNS) as TitlePieceType[];
+
+/** Only the designs each piece really has. */
+export function tidyTitleDesigns(value: unknown): TitleDesigns | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const out: Record<string, string> = {};
+  for (const type of TITLE_PIECE_TYPES) {
+    const design = (value as Record<string, unknown>)[type];
+    if ((TITLE_DESIGNS[type] as readonly string[]).includes(design as string)) {
+      out[type] = design as string;
+    }
+  }
+  return Object.keys(out).length ? (out as TitleDesigns) : undefined;
+}
+
 export interface MotionStyle {
   look: MotionLook;
   busy: MotionBusy;
@@ -311,6 +338,8 @@ export interface MotionStyle {
   sound: SoundLevel;
   /** Whether the AI plan may show things that are typical but not said (a helmet for "gear"). */
   showsUnsaid: boolean;
+  /** How lower thirds, titles and chapters are laid out (from a titles kit). Left out: the toolkit's own. */
+  designs?: TitleDesigns;
 }
 
 export interface MotionPreset {
@@ -700,6 +729,7 @@ export function tidyMotionSetup(
           sound: oneOf(SOUND_LEVELS, style.sound, base.style.sound),
           showsUnsaid:
             typeof style.showsUnsaid === "boolean" ? style.showsUnsaid : base.style.showsUnsaid,
+          ...(tidyTitleDesigns(style.designs) ? { designs: tidyTitleDesigns(style.designs) } : {}),
         },
         hostName: text(input.hostName, 60, "name"),
         hostRole: text(input.hostRole, 60, "role"),
@@ -720,7 +750,13 @@ export function tidyMotionSetup(
 export function motionSetupFor(team: MotionSetup, presetId: unknown): MotionSetup {
   const picked = getPreset(presetId);
   if (!picked || picked.id === team.preset) return team;
-  return { ...team, preset: picked.id, style: picked.style };
+  // Another preset's style, still in the team's title designs (they come from its kit).
+  const designs = team.style.designs;
+  return {
+    ...team,
+    preset: picked.id,
+    style: { ...picked.style, ...(designs ? { designs } : {}) },
+  };
 }
 
 /** The setup as a short text for a model or the agent. */
@@ -1086,6 +1122,12 @@ export function planSoundsByRules(input: SoundRulesInput): PlacedSound[] {
     .map((one) => ({ ...one, at: round2(one.at) }));
 }
 
+/** The design a team's style gives a piece of this type, if any. */
+const designOf = (designs: TitleDesigns | undefined, type: MotionPieceType) =>
+  designs && (TITLE_PIECE_TYPES as string[]).includes(type)
+    ? designs[type as TitlePieceType]
+    : undefined;
+
 /** The toolkit request (/v1/video/motion) that lays a plan over one video. */
 export function motionRequest(
   url: string,
@@ -1113,6 +1155,9 @@ export function motionRequest(
         ? { items: piece.items.slice(0, 6).map((item) => item.slice(0, 60)) }
         : {}),
       ...(piece.shape ? { shape: piece.shape } : {}),
+      ...(designOf(setup.style.designs, piece.type)
+        ? { design: designOf(setup.style.designs, piece.type) }
+        : {}),
     })),
     sounds: plan.sounds,
     ...(plan.outlines?.length ? { outlines: plan.outlines } : {}),

@@ -21,6 +21,7 @@ import {
   planSoundsByRules,
   spokenNumbers,
   tidyMotionSetup,
+  tidyTitleDesigns,
   type MotionSetup,
   type Word,
   motionStepSettings,
@@ -300,6 +301,39 @@ describe("the toolkit request", () => {
       sound_volume: 0.55,
       piece_sounds: true,
     });
+  });
+
+  it("sends a titles kit's design on lower thirds, titles and chapters only", () => {
+    const request = motionRequest(
+      "u",
+      {
+        pieces: [
+          { type: "lower_third", start: 1, duration: 4, title: "Ana", subtitle: "Host" },
+          { type: "title", start: 6, duration: 2.8, title: "Why" },
+          { type: "stat", start: 9, duration: 3, title: "40%" },
+        ],
+        sounds: [],
+      },
+      setup({}, { designs: { lower_third: "pill", title: "frame" } }),
+      {},
+    );
+    const pieces = request.pieces as { type: string; design?: string }[];
+    expect(pieces.map((piece) => piece.design)).toEqual(["pill", "frame", undefined]);
+  });
+
+  it("keeps only designs a piece type has, and keeps them when a step picks another preset", () => {
+    expect(tidyTitleDesigns({ lower_third: "band", title: "box", chapter: "nope" })).toEqual({
+      title: "box",
+    });
+    expect(tidyTitleDesigns("box")).toBeUndefined();
+    const other = MOTION_PRESETS.find((preset) => preset.id !== NO_MOTION_SETUP.preset)!;
+    const team = setup({}, { designs: { chapter: "corner" } });
+    expect(motionSetupFor(team, other.id).style.designs).toEqual({ chapter: "corner" });
+    const tidy = tidyMotionSetup({
+      ...team,
+      style: { ...team.style, designs: { chapter: "x" } as never },
+    });
+    expect(tidy.ok && tidy.setup.style.designs).toBeFalsy();
   });
 
   it("drops a brand colour or font the toolkit would refuse", () => {

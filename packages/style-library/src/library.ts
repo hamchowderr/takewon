@@ -1,5 +1,6 @@
 import { BUILTIN_CAPTION_KITS, BUILTIN_CAPTION_STYLES } from "./builtin/caption-kits";
 import { BUILTIN_MORE_CAPTION_STYLES } from "./builtin/caption-styles-more";
+import { BUILTIN_TITLE_DESIGNS, BUILTIN_TITLES_KITS } from "./builtin/titles-kits";
 import { BUILTIN_CAMERA_MOVES, BUILTIN_PIECES } from "./builtin/pieces";
 import { BUILTIN_CAPTION_LOOKS, BUILTIN_MOTION_PRESETS, BUILTIN_SOUNDS } from "./builtin/styles";
 import { savedId } from "./ids";
@@ -8,6 +9,7 @@ import type { KitKind, OwnerLevel, StyleEntry, StyleKind } from "./types";
 /** Every entry Takewon ships, in the order the page shows them. */
 export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_PIECES,
+  ...BUILTIN_TITLE_DESIGNS,
   ...BUILTIN_CAMERA_MOVES,
   ...BUILTIN_MOTION_PRESETS,
   ...BUILTIN_CAPTION_LOOKS,
@@ -15,6 +17,7 @@ export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_MORE_CAPTION_STYLES,
   ...BUILTIN_SOUNDS,
   ...BUILTIN_CAPTION_KITS,
+  ...BUILTIN_TITLES_KITS,
 ];
 
 const BY_ID = new Map(BUILTIN_ENTRIES.map((entry) => [entry.id, entry]));

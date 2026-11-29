@@ -327,6 +327,14 @@ export const motionSetupValidator = v.object({
     ending: v.string(),
     sound: v.string(),
     showsUnsaid: v.boolean(),
+    // How lower thirds, titles and chapters are laid out, from a titles kit.
+    designs: v.optional(
+      v.object({
+        lower_third: v.optional(v.string()),
+        title: v.optional(v.string()),
+        chapter: v.optional(v.string()),
+      }),
+    ),
   }),
   hostName: v.string(),
   hostRole: v.string(),
@@ -2979,7 +2987,9 @@ export default defineSchema({
     version: v.number(),
     // Settings by kind, as the package's StyleEntry body.
     body: v.any(),
-    preview: v.optional(v.object({ poster: v.optional(v.string()), video: v.optional(v.string()) })),
+    preview: v.optional(
+      v.object({ poster: v.optional(v.string()), video: v.optional(v.string()) }),
+    ),
     assets: v.optional(v.array(v.object({ name: v.string(), licence: v.string() }))),
     createdBy: v.string(),
     approvedBy: v.optional(v.string()),

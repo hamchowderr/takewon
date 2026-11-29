@@ -11,3 +11,10 @@ export {
   withCaptionKit,
 } from "./builtin/caption-kits";
 export { BUILTIN_MORE_CAPTION_STYLES, MORE_CAPTION_STYLES } from "./builtin/caption-styles-more";
+export {
+  BUILTIN_TITLE_DESIGNS,
+  BUILTIN_TITLES_KITS,
+  type TitlesKitItem,
+  titleDesignId,
+  withTitlesKit,
+} from "./builtin/titles-kits";
