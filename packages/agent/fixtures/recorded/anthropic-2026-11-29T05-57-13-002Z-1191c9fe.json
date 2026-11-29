@@ -1,0 +1,28 @@
+{
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "The recording: \"pricing-talk.webm\", 0:40 long.\n\nThe transcript:\n[0:00] Welcome back to the station, everyone.\n[0:03] Today we talk about pricing your edits.\n[0:06] Never quote a price on the first call.\n[0:10] Ask what the video has to do for them first, then price the result, not the hours.\n[0:17] Most creators charge far too little for their work.\n[0:21] I doubled my rate last spring and lost one client out of twelve.\n[0:27] Anyway, that is about it for the intro.\n[0:31] So send me your questions and we will get to them next week.Pick up to 6 moments to post as clips on TikTok, best first. The team will use the best 3.\nEach moment runs 3 to 15 seconds: judge it from the times of the lines it covers. Moments never overlap.\nA good moment stands on its own for someone who has not seen the rest: it opens with a line that makes people stay, makes one clear point or tells one story, and ends when that point lands, not in the middle of a thought.\n\n\nRate each moment from 1 to 10 on four things, as a short-video editor would before posting it on TikTok:\n- hook: do its first seconds make someone stop scrolling, and do they say what the clip is about?\n- flow: does it make one point or tell one story from start to finish, and end where it lands?\n- value: does it teach, move or entertain someone who has seen nothing else of the recording?\n- fit: does it suit TikTok?\nBe strict and use the whole range: most moments are a 5 to 7, and a 9 or 10 is rare. Rate each moment on its own, not against the others. List the moments best first by these ratings.\n\nAnswer as {\"moments\":[{\"start\":\"…\",\"end\":\"…\",\"title\":\"…\",\"why\":\"…\",\"score\":{\"hook\":7,\"flow\":8,\"value\":6,\"fit\":7}}]}: start is the moment's first 5 to 12 words and end is its last 5 to 12 words, each copied exactly from the transcript; the clip runs from the first word of start to the last word of end, so pick end where the moment really finishes, not after its first sentence. title is a short title for the clip, at most 8 words; why is one sentence on why it works.",
+        "model": "claude-sonnet-5-5",
+        "turnIndex": 0,
+        "hasToolResult": false
+      },
+      "response": {
+        "usage": {
+          "input_tokens": 945,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 323
+        },
+        "content": "{\"moments\":[{\"start\":\"Never quote a price on the first call.\",\"end\":\"price the result, not the hours.\",\"title\":\"Never quote a price on the first call\",\"why\":\"A bold rule up front followed by the reason, a clear and useful tip that stands alone.\",\"score\":{\"hook\":8,\"flow\":8,\"value\":8,\"fit\":7}},{\"start\":\"Most creators charge far too little for their work.\",\"end\":\"lost one client out of twelve.\",\"title\":\"I doubled my rate and lost one client\",\"why\":\"A relatable claim backed by a personal result that makes the point land.\",\"score\":{\"hook\":7,\"flow\":8,\"value\":7,\"fit\":7}},{\"start\":\"Never quote a price on the first call.\",\"end\":\"lost one client out of twelve.\",\"title\":\"Pricing your edits: the rules that worked\",\"why\":\"Combines the rule, the reasoning and the proof into one short, self-contained piece of advice.\",\"score\":{\"hook\":7,\"flow\":7,\"value\":8,\"fit\":7}}]}"
+      },
+      "metadata": {
+        "systemHash": "fcefbb07"
+      }
+    }
+  ]
+}
