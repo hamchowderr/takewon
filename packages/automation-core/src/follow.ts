@@ -11,14 +11,14 @@ import { FAILURE_WAY } from "./logic";
 /** The step that reframes a video to follow whoever is talking (toolkit /v1/video/reframe). */
 export const FOLLOW_SPEAKER_STEP = "video-reframe";
 
-/** A step that cuts clips for a platform: Clips for a platform, or Best moments. */
+/** A step that cuts clips for a platform: Clips for a platform, or Best Moments. */
 export const cutsClips = (node: AutomationNode | undefined): node is AutomationNode =>
   node?.kind === "clips" || node?.kind === "moments";
 
 const isFollow = (node: AutomationNode | undefined) =>
   node?.kind === "step" && node.stepId === FOLLOW_SPEAKER_STEP && !node.off;
 
-/** True when the Clips or Best moments step `clipsId` hands its clips to Follow the speaker. */
+/** True when the Clips or Best Moments step `clipsId` hands its clips to Follow the speaker. */
 export function clipsKeepShape(
   clipsId: string,
   nodes: AutomationNode[],
