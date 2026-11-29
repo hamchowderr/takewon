@@ -185,4 +185,20 @@ test("lists, labels and the bars around them", async ({ page }) => {
   await expect(page.getByRole("menuitem", { name: /Settings|Invite/ })).toHaveCount(0);
   await shot(page, "Team Switcher");
   await pause(page);
+  await page.keyboard.press("Escape");
+
+  // Lists in Settings are spaced soft rows too, like every list in the app.
+  await page.goto("/settings/integrations");
+  const apps = page.getByRole("list", { name: "Chat" }).getByRole("listitem");
+  await expect(apps.first()).toBeVisible();
+  for (const gap of await gaps(apps)) expect(gap).toBeGreaterThanOrEqual(6);
+  await shot(page, "Settings Integrations Spaced Rows");
+  await pause(page);
+  await page.goto("/settings/team");
+  const people = page.getByRole("list", { name: "People on the team" }).getByRole("listitem");
+  await expect(people.first()).toBeVisible();
+  const personTone = await people.first().evaluate((row) => getComputedStyle(row).backgroundColor);
+  expect(personTone).not.toBe("rgba(0, 0, 0, 0)");
+  await shot(page, "Settings Team Spaced Rows");
+  await pause(page);
 });
