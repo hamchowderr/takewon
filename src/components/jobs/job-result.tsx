@@ -4,7 +4,10 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useQuery } from "convex/react";
 
+import { siteForLink } from "@convex/lib/cookiesTxt";
+
 import { FailureText } from "@/components/failure-text";
+import { WithSettingsLink } from "@/components/uploads/paste-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDuration } from "@/lib/catalog";
 
@@ -41,9 +44,18 @@ export function JobResult({ jobId }: { jobId: Id<"jobs"> }) {
         </p>
       )}
 
-      {job.status === "failed" && (
-        <FailureText className="text-destructive text-sm" text={job.error} />
-      )}
+      {job.status === "failed" &&
+        (job.link ? (
+          // Already in plain words, and the place it names opens right there.
+          <p className="text-sm text-pretty">
+            <WithSettingsLink
+              text={job.error ?? ""}
+              site={siteForLink(job.link.url) ?? undefined}
+            />
+          </p>
+        ) : (
+          <FailureText className="text-destructive text-sm" text={job.error} />
+        ))}
 
       {job.outputs.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">

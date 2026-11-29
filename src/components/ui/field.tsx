@@ -54,7 +54,9 @@ function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
 const fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:text-destructive", {
   variants: {
     orientation: {
-      vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
+      // A text box is as wide as what goes in it, not the whole column (Chowderr, 2026-11-28).
+      vertical:
+        "flex-col *:w-full [&>.sr-only]:w-auto *:data-[slot=input]:max-w-md *:data-[slot=input-group]:max-w-md *:data-[slot=select-trigger]:max-w-md *:[button[role=combobox]]:max-w-md",
       horizontal:
         "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
       responsive:

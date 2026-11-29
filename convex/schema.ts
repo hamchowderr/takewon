@@ -557,8 +557,20 @@ export default defineSchema({
     anthropicKey: v.optional(
       v.object({ cipher: v.string(), hint: v.string(), setBy: v.string(), setAt: v.number() }),
     ),
-    // The team's browser cookies for video sites (videoCookies.ts), sent with each video
-    // brought in from a link, to get past sign-in walls. Kept encrypted; shown by site only.
+    // The team's browser cookies for video sites (Site Sign-Ins, videoCookies.ts), one
+    // entry per site, each kept encrypted and sent only with a download from that site.
+    siteCookies: v.optional(
+      v.array(
+        v.object({
+          site: v.string(),
+          cipher: v.string(),
+          setBy: v.string(),
+          setAt: v.number(),
+        }),
+      ),
+    ),
+    // Before siteCookies: one encrypted file for every site. Never read or written now;
+    // videoCookies:splitOld moves any left into siteCookies, then this field goes.
     videoCookies: v.optional(
       v.object({
         cipher: v.string(),
@@ -1008,6 +1020,12 @@ export default defineSchema({
           end: v.number(),
           title: v.string(),
           why: v.string(),
+          // Its virality score, 0 to 99, and the four ratings it is made of, each 1 to 10
+          // (viralityScore in automation-core). Missing on moments picked before scores.
+          score: v.optional(v.number()),
+          scoreParts: v.optional(
+            v.object({ hook: v.number(), flow: v.number(), value: v.number(), fit: v.number() }),
+          ),
           text: v.string(),
         }),
       ),
@@ -1166,7 +1184,7 @@ export default defineSchema({
 
   // A video's words with when each is said, from a transcript made with word timestamps,
   // kept so the same video is not transcribed again (Find more moments, Chapters after
-  // Best moments). `source` is the file's address without its query, so a fresh signed
+  // Best Moments). `source` is the file's address without its query, so a fresh signed
   // link to the same file still finds it. t: the word, s: start, e: end, in seconds.
   spokenWords: defineTable({
     organizationId: v.string(),
@@ -1185,7 +1203,7 @@ export default defineSchema({
     savedAt: v.number(),
   }).index("by_source", ["organizationId", "source"]),
 
-  // The model's answer to a Best moments or Chapters question, kept so the same question
+  // The model's answer to a Best Moments or Chapters question, kept so the same question
   // (the same transcript, settings and house rules) is not paid for twice. `question` is
   // the question's SHA-256. Forgotten after 30 days (crons.ts).
   pickAnswers: defineTable({
@@ -1209,7 +1227,7 @@ export default defineSchema({
     .index("by_step", ["runStepId"])
     .index("by_organization", ["organizationId"]),
 
-  // A moment a Best moments step cut from a video, so a later run on the same video can
+  // A moment a Best Moments step cut from a video, so a later run on the same video can
   // find new ones instead of the same again.
   pickedMoments: defineTable({
     organizationId: v.string(),
@@ -2686,6 +2704,8 @@ export default defineSchema({
     storedOn: v.optional(storedOnValidator),
     // The upload it is, for an uploaded file.
     uploadId: v.optional(v.id("uploads")),
+    // The page a video brought in from a link came from, to name its site ("From YouTube").
+    sourceUrl: v.optional(v.string()),
     // The service an upload came from (the upload's source), for the Library's From filter.
     // Missing for one sent from a computer, and on files added before 2026-11-24.
     importedFrom: v.optional(

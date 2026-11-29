@@ -109,6 +109,7 @@ type NewItem = {
   key?: string;
   url?: string;
   uploadId?: Id<"uploads">;
+  sourceUrl?: string;
   runId?: Id<"runs">;
   automationName?: string;
   platform?: string;
@@ -177,6 +178,7 @@ export async function addUploadToLibrary(
     key: upload.key,
     uploadId: upload._id,
     ...(upload.source ? { importedFrom: upload.source } : {}),
+    ...(upload.sourceUrl ? { sourceUrl: upload.sourceUrl } : {}),
     ...(upload.details ? { details: upload.details } : {}),
     createdBy: upload.createdBy,
   });

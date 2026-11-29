@@ -453,7 +453,7 @@ async function startNode(
         run,
         step,
         byNode,
-        "No cuts reached this step. Put it after a step that cuts the recording, such as Clips for a platform or Best moments.",
+        "No cuts reached this step. Put it after a step that cuts the recording, such as Clips for a platform or Best Moments.",
       );
       return;
     }

@@ -30,10 +30,10 @@ const MOMENTS = {
   position: { x: 0, y: 0 },
 };
 
-describe("the Best moments step's settings", () => {
+describe("the Best Moments step's settings", () => {
   test("shows the usual count and length, and the platform's limit", () => {
     panel(MOMENTS);
-    expect(screen.getAllByText("Best moments").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Best Moments").length).toBeGreaterThan(0);
     expect((screen.getByLabelText("Clips per video") as HTMLInputElement).value).toBe("5");
     expect((document.getElementById("node-moments-min") as HTMLInputElement).value).toBe("15");
     expect((document.getElementById("node-moments-max") as HTMLInputElement).value).toBe("60");
