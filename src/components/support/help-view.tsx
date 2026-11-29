@@ -402,7 +402,7 @@ function OtherWays({ email }: { email: string | null }) {
   const [watching, setWatching] = useState(false);
   return (
     <section aria-labelledby="other-ways" className="grid gap-6" data-other-ways>
-      <SectionHeading id="other-ways" title="Other Ways to Get Help" />
+      <SectionHeading id="other-ways" title="Other Ways to Reach Us" />
       <div className="grid gap-x-10 gap-y-8 sm:grid-cols-3">
         <Way
           icon={Bot}

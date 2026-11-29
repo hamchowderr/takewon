@@ -18,7 +18,10 @@ const RECORD = process.env.RECORD_VIDEO;
 const SHOTS = process.env.SHOTS;
 const pause = (page: Page) => page.waitForTimeout(RECORD ? 1200 : 0);
 const shot = async (page: Page, name: string) => {
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  if (!SHOTS) return;
+  // Past the page's fade-in, so the picture is of this page and not the last one.
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
 async function signUp(browser: Browser, name: string, email: string, team: string) {
@@ -166,6 +169,21 @@ test("the answer shows beside Get Help; the private note never reaches the custo
   await help.click();
   await expect(ana.getByText("New Answer")).toBeVisible();
   await shot(ana, "Get Help With A Question");
+  // The how-to videos play right on the page.
+  await ana.getByRole("button", { name: "Watch the Videos" }).click();
+  const videos = ana.getByRole("region", { name: "How-To Videos" });
+  await expect(videos.locator("video")).toHaveAttribute("src", /01-getting-set-up\.mp4$/);
+  await videos.getByRole("button", { name: /Approvals/ }).click();
+  await expect(videos.locator("video")).toHaveAttribute("src", /11-approvals\.mp4$/);
+  if (SHOTS) {
+    await videos.scrollIntoViewIfNeeded();
+    await shot(ana, "Get Help How-To Videos");
+    await ana.setViewportSize({ width: 390, height: 844 });
+    await ana.evaluate(() => document.querySelector("[data-page-frame]")?.scrollTo(0, 0));
+    await shot(ana, "Get Help On A Phone");
+    await ana.setViewportSize({ width: 1440, height: 900 });
+  }
+  await ana.getByRole("button", { name: "Hide the Videos" }).click();
   await ana.getByRole("button", { name: /Captions are a second late/ }).click();
   await expect(thread(ana).getByText("run the clip again", { exact: false })).toBeVisible();
   await expect(ana.getByText(/old timing/)).toHaveCount(0);
@@ -324,7 +342,7 @@ test("an AI app's request reaches the inbox, filed and marked as opened by an AI
     .click();
   await expect(operator.getByText("Opened by an AI app")).toBeVisible();
   await expect(operator.getByRole("combobox", { name: "Category" }).last()).toContainText(
-    "Connected apps",
+    "Connected Apps",
   );
   await shot(operator, "Support Inbox Request From An AI App");
   await pause(operator);
