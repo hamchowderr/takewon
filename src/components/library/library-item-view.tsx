@@ -779,7 +779,20 @@ export function LibraryItemView({
                   <dl className="flex flex-col gap-2.5">
                     <ClientFact itemId={item._id} teamId={team.id} client={item.client} />
                     <Fact label="Kind">{KIND_LABELS[item.kind]}</Fact>
-                    <Fact label="Source">{sourceLabel(item)}</Fact>
+                    <Fact label="Source">
+                      {item.sourceUrl ? (
+                        <a
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline underline-offset-2"
+                        >
+                          {sourceLabel(item)}
+                        </a>
+                      ) : (
+                        sourceLabel(item)
+                      )}
+                    </Fact>
                     {item.platform && (
                       <Fact label="Made for">
                         <PlatformTag platform={item.platform} />

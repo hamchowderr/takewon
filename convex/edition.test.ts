@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 
-import { onOperatorToolkit } from "./lib/edition";
+import { isOurs } from "./toolkitConnections";
+import { onOperatorToolkit, sameToolkit } from "./lib/edition";
 
 afterEach(() => {
   delete process.env.TAKEWON_EDITION;
@@ -14,6 +15,22 @@ describe("whose toolkit it is", () => {
     process.env.HOSTED_TOOLKIT_URL = "https://media.example/";
     expect(onOperatorToolkit("https://media.example")).toBe(true);
     expect(onOperatorToolkit("https://MEDIA.example/v1")).toBe(true);
+  });
+
+  // The platform owner's own team had saved the lent toolkit as http:// while the lent
+  // address is https://, and Settings told him it was his own toolkit.
+  test("the lent toolkit saved over http is still ours", () => {
+    process.env.HOSTED_TOOLKIT_URL = "https://media.example";
+    expect(onOperatorToolkit("http://media.example")).toBe(true);
+    expect(isOurs("http://media.example")).toBe(true);
+    expect(isOurs("https://media.example:443/")).toBe(true);
+  });
+
+  test("another server, or another port on it, is not ours", () => {
+    process.env.HOSTED_TOOLKIT_URL = "https://media.example";
+    expect(isOurs("https://media.other.example")).toBe(false);
+    expect(isOurs("http://media.example:8080")).toBe(false);
+    expect(sameToolkit("http://a.example:8080", "https://a.example:8080/x")).toBe(true);
   });
 
   test("a hosted team on its own toolkit looks after it itself", () => {
