@@ -75,7 +75,12 @@ test("posts are planned on the calendar, fill repeating slots, and move by dragg
   await pick(side.getByLabel("Where"), "Instagram");
   await side.getByRole("button", { name: "Add Slot" }).click();
   await expect(side.getByText("Mondays at 10:00")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Open slot for Instagram/ }).first()).toBeVisible();
+  // Late in a month the next Monday can fall in the next one, past this month's last week.
+  const openSlot = page.getByRole("button", { name: /Open slot for Instagram/ }).first();
+  await openSlot
+    .waitFor({ timeout: 5_000 })
+    .catch(() => page.getByRole("button", { name: "Next Month" }).click());
+  await expect(openSlot).toBeVisible();
 
   // A queued post takes the next Monday.
   await side.getByRole("button", { name: "Not Scheduled" }).click();
