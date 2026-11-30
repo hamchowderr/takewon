@@ -24,8 +24,11 @@ import {
   waitSentence,
   approvalShort,
   waitsForRun,
+  editStyleSettings,
+  STRENGTH_LABELS,
 } from "@takewon/automation-core";
 import { CAROUSEL_LAYOUTS, getStep, type StepCategory } from "@takewon/step-catalog";
+import { builtinEntry } from "@takewon/style-library";
 import {
   BaseEdge,
   type Edge,
@@ -53,6 +56,7 @@ import {
   Image as ImageIcon,
   type LucideIcon,
   Music,
+  Palette,
   PictureInPicture2,
   Plus,
   Scissors,
@@ -149,6 +153,14 @@ const CATEGORY_TINTS: Record<StepCategory, string> = {
 };
 export const TRIGGER_TINT = "text-rose-600 dark:text-rose-400";
 const LOGIC_TINT = "text-indigo-600 dark:text-indigo-400";
+
+/** "Boardroom, Normal": the style an Edit In A Style step uses, and how strongly. */
+export function editStyleLine(input: Record<string, unknown> | undefined): string {
+  const { style, strength } = editStyleSettings(input ?? {});
+  if (!style) return "Pick a style";
+  const name = style.startsWith("builtin:") ? builtinEntry(style)?.name : "Saved style";
+  return `${name ?? "Style no longer there"}, ${STRENGTH_LABELS[strength]}`;
+}
 
 /** The icon, colour and second line for a step, shared by the canvas and the small previews. */
 export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">): {
@@ -281,6 +293,13 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
       icon: Workflow,
       tint: LOGIC_TINT,
       kind: waitsForRun(node) ? "Waits for it to finish" : "Starts it and carries on",
+    };
+  }
+  if (node.kind === "edit-style") {
+    return {
+      icon: Palette,
+      tint: "text-amber-600 dark:text-amber-400",
+      kind: editStyleLine(node.input),
     };
   }
   if (node.kind === "export") {

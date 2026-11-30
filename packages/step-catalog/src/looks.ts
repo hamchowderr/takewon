@@ -242,3 +242,78 @@ export const savedLookStep: StepDefinition = defineStep({
     return lookRequest(filled.video_url, filled.shape ? { ...look, shape: filled.shape } : look);
   },
 }) as unknown as StepDefinition;
+
+/**
+ * # Grade The Colour
+ *
+ * Changes only the colour of a video: brightness, contrast, saturation and warmth, the same
+ * four numbers a saved look holds, with its shape and size left as they are. An edit style
+ * fills these in for the steps after an Edit In A Style step.
+ */
+export const COLOUR_GRADE_STEP = "recipe-colour-grade";
+
+/** The compose request that grades one video's colour and copies its sound. */
+export function gradeRequest(videoUrl: string, look: FrameLook): Record<string, unknown> {
+  const grade = gradeFilter(look);
+  return {
+    inputs: [{ file_url: videoUrl }],
+    filters: [{ filter: `[0:v]${grade ? `${grade},` : ""}format=yuv420p[v]` }],
+    outputs: [
+      {
+        options: [
+          { option: "-map", argument: "[v]" },
+          { option: "-map", argument: "0:a?" },
+          { option: "-c:v", argument: "libx264" },
+          { option: "-crf", argument: 21 },
+          { option: "-preset", argument: "veryfast" },
+          { option: "-c:a", argument: "copy" },
+          { option: "-movflags", argument: "+faststart" },
+          { option: "-f", argument: "mp4" },
+        ],
+      },
+    ],
+  };
+}
+
+export const colourGradeStep: StepDefinition = defineStep({
+  id: COLOUR_GRADE_STEP,
+  category: "recipe",
+  title: "Grade The Colour",
+  description:
+    "Changes the colour of a video and nothing else: brighter or darker, more or less contrast, more or less colour, warmer or cooler. Its shape, size and sound stay as they are. The same plain rules every time, no AI.",
+  endpoint: "/v1/ffmpeg/compose",
+  method: "POST",
+  output: "files",
+  primaryInput: "video_url",
+  input: z.object({
+    video_url: z.string().url().describe("The video"),
+    brightness: z.coerce
+      .number()
+      .min(-0.3)
+      .max(0.3)
+      .default(0)
+      .describe("Brightness, from -0.3 (darker) to 0.3 (brighter); 0 leaves it"),
+    contrast: z.coerce
+      .number()
+      .min(0.6)
+      .max(1.6)
+      .default(1)
+      .describe("Contrast, from 0.6 (flatter) to 1.6 (punchier); 1 leaves it"),
+    saturation: z.coerce
+      .number()
+      .min(0)
+      .max(2)
+      .default(1)
+      .describe("Colour, from 0 (black and white) to 2 (vivid); 1 leaves it"),
+    warmth: z.coerce
+      .number()
+      .min(-1)
+      .max(1)
+      .default(0)
+      .describe("Warmth, from -1 (cool, blue) to 1 (warm, orange); 0 leaves it"),
+  }),
+  toRequest: (blanks) => {
+    const { video_url, ...grade } = blanks as { video_url: string };
+    return gradeRequest(video_url, frameLookOf({ ...grade, shape: "vertical" }));
+  },
+}) as unknown as StepDefinition;

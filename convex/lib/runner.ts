@@ -2,6 +2,7 @@ import {
   CAROUSEL_FRAME_LAYOUTS,
   carouselNodeSettings,
   branchOf,
+  EDIT_STYLE_KIND,
   FIRST_TRIGGER,
   explainFailure,
   approvalLimitMs,
@@ -94,6 +95,7 @@ import { finishSyncChecks, startSyncChecks } from "./cleanup";
 import { finishFootageCheck, startFootageCheck } from "./footage";
 import { startSubtitles } from "./subtitles";
 import { fillProjectSlots } from "./projects";
+import { withEditStyles } from "./editStyles";
 import { brandOf, enqueueJob, pump } from "./queue";
 import { closeReviewForStep, openReviewForApproval } from "./reviews";
 import { refusalFor } from "./access";
@@ -185,7 +187,22 @@ export async function startRun(
   // A project's client wins over the automation's own, so the run is for the right client.
   const clientId = project ? project.clientId : automation.clientId;
   // A workflow's review, when the automation is part of one, is added to the run's steps.
-  const graph = await workflowRunGraph(ctx, automation, nodes, edges, options.test !== undefined);
+  const workflowGraph = await workflowRunGraph(
+    ctx,
+    automation,
+    nodes,
+    edges,
+    options.test !== undefined,
+  );
+  // An Edit In A Style step's style fills the steps after it, in the run's own copy.
+  const styled = await withEditStyles(
+    ctx,
+    automation.organizationId,
+    clientId,
+    workflowGraph.nodes,
+    workflowGraph.edges,
+  );
+  const graph = { ...workflowGraph, nodes: styled.nodes };
   const uploadId = await uploadOfRun(ctx, trigger, parent?.runId);
 
   const runId = await ctx.db.insert("runs", {
@@ -208,6 +225,7 @@ export async function startRun(
     ...(graph.workflowId ? { workflowId: graph.workflowId } : {}),
     ...(options.callbackUrl ? { callbackUrl: options.callbackUrl } : {}),
     ...(uploadId ? { uploadId } : {}),
+    ...(styled.used.length > 0 ? { editStyles: styled.used } : {}),
     ...(project
       ? {
           projectId: project.projectId,
@@ -469,6 +487,17 @@ async function startNode(
 
   if (node.kind === "automation") {
     await startAutomationStep(ctx, run, node, step, byNode, incomingFiles(node, run, byNode));
+    return;
+  }
+
+  if (node.kind === EDIT_STYLE_KIND) {
+    // Its style was laid onto the steps after it when the run started; it hands its files on.
+    await ctx.db.patch(step._id, {
+      status: "done",
+      outputs: incomingFiles(node, run, byNode),
+      startedAt: now,
+      finishedAt: now,
+    });
     return;
   }
 

@@ -36,6 +36,8 @@ export const nodeValidator = v.object({
     v.literal("subtitles"),
     // Posts the files that reach it, with the run's details, to an address.
     v.literal("send"),
+    // Edit In A Style: its edit style is laid onto the steps after it as a run starts.
+    v.literal("edit-style"),
   ),
   stepId: v.optional(v.string()),
   label: v.optional(v.string()),
@@ -819,6 +821,18 @@ export default defineSchema({
     // The person who pressed "Run now"; null when a trigger started it.
     startedBy: v.union(v.null(), v.string()),
     finishedAt: v.union(v.null(), v.number()),
+    // The edit styles its Edit In A Style steps laid on, each with the version used.
+    editStyles: v.optional(
+      v.array(
+        v.object({
+          nodeId: v.string(),
+          id: v.string(),
+          name: v.string(),
+          version: v.number(),
+          strength: v.union(v.literal("light"), v.literal("normal"), v.literal("strong")),
+        }),
+      ),
+    ),
     // How many times steps in this run have tried again after failing.
     retries: v.optional(v.number()),
     // How many times someone picked this run up where it stopped after it failed.
