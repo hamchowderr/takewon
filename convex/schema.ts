@@ -26,6 +26,8 @@ export const nodeValidator = v.object({
     v.literal("sound-effects"),
     // Has the AI plan which motion graphics go where, for the Add Motion Graphics after it.
     v.literal("motion-plan"),
+    // Writes a carousel from what each video says (AI), then draws it in the team's brand.
+    v.literal("carousel"),
     // Takes long pauses and retakes out of each recording; can split out its hook takes.
     v.literal("cleanup"),
     // Measures each video before editing and stops or warns when one has a problem.
@@ -480,6 +482,15 @@ export default defineSchema({
     dropboxImportId: v.optional(v.id("dropboxImports")),
     // Set when the job brings a video from a pasted link into the team's folder.
     linkImportId: v.optional(v.id("linkImports")),
+    // A carousel drawn outside a run (Edit Slides, the agent, an MCP client): what its files
+    // are called in the library and what they were made from, once they are drawn.
+    carouselFor: v.optional(
+      v.object({
+        title: v.string(),
+        parentId: v.optional(v.id("libraryItems")),
+        clientId: v.optional(v.id("clients")),
+      }),
+    ),
     // When the daily clean-up looked at the job's in-between files and took away the ones
     // nothing points to (inBetweenFiles.ts). Left out: not looked at yet.
     outputsClearedAt: v.optional(v.number()),
@@ -941,6 +952,8 @@ export default defineSchema({
         v.literal("send"),
         v.literal("hear"),
         v.literal("translate"),
+        // A Carousel From A Video step taking a picture from each video for its slides.
+        v.literal("frames"),
         // A "cleanup" step checking each cleaned file's lip sync against the recording.
         v.literal("sync"),
       ),
@@ -2793,6 +2806,9 @@ export default defineSchema({
     platform: v.optional(v.string()),
     // The file it was made from, such as the episode a clip was cut from.
     parentId: v.optional(v.id("libraryItems")),
+    // Part of a carousel: the job that drew it, and which part it is (1, 2, … a slide, 0 the
+    // PDF, -1 the zip of every slide). The job's settings hold the slides as text.
+    carousel: v.optional(v.object({ jobId: v.id("jobs"), page: v.number() })),
     // The client it is for: copied from the run that made it (or the file it was made
     // from), or set by hand. Left out for the team's own files.
     clientId: v.optional(v.id("clients")),
@@ -2842,6 +2858,7 @@ export default defineSchema({
     .index("by_organization_and_url", ["organizationId", "url"])
     .index("by_upload", ["uploadId"])
     .index("by_parent", ["parentId"])
+    .index("by_carousel", ["carousel.jobId"])
     .index("by_run", ["runId"])
     .index("by_client", ["clientId"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["organizationId"] }),

@@ -29,6 +29,7 @@ import {
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { bucketForFile, bucketOf, presign, storageConnection, type StoredOn } from "./lib/bucket";
+import { carouselPartsOf } from "./lib/carousel";
 import { finishedFiles } from "./lib/exports";
 import {
   addLibraryItem,
@@ -363,6 +364,8 @@ export const get = query({
           }
         : null,
       runId: item.runId ?? null,
+      // Part of a carousel: its slides, PDF and zip are shown together (carousels.forItem).
+      inCarousel: item.carousel !== undefined,
       automationId: item.runId ? ((await ctx.db.get(item.runId))?.automationId ?? null) : null,
       transcriptError:
         item.transcript?.status === "failed" ? (item.transcript.error ?? null) : null,
@@ -707,6 +710,7 @@ async function addRunFiles(
   // A file the run handed straight back (an approval of the upload) is not a new file.
   const started = new Set(startingFiles(run.trigger));
   const clientId = run.clientId ?? parent?.clientId;
+  const carousels = await carouselPartsOf(ctx, steps);
   for (const link of finishedFiles(run, steps)) {
     if (started.has(link)) continue;
     const key = kept.get(link);
@@ -724,6 +728,7 @@ async function addRunFiles(
       ...(platforms[link] ? { platform: platforms[link] } : {}),
       ...(parentId ? { parentId } : {}),
       ...(clientId ? { clientId } : {}),
+      ...(carousels.has(link) ? { carousel: carousels.get(link)! } : {}),
       createdBy: null,
     });
   }

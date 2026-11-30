@@ -1,5 +1,10 @@
 import { PRODUCT_NAME, readShortId } from "@takewon/automation-core";
-import { getStep } from "@takewon/step-catalog";
+import {
+  CAROUSEL_LAYOUT_IDS,
+  CAROUSEL_LAYOUTS,
+  type CarouselLayout,
+  getStep,
+} from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -55,7 +60,7 @@ import { withTeamSteps } from "./lib/teamSteps";
  */
 
 const INSTRUCTIONS =
-  "This is Takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video.";
+  "This is Takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video. make_carousel draws an Instagram or LinkedIn carousel from slides you write, in the team's brand, and check_carousel says when it is in the Library.";
 
 const SERVER_INFO = { name: "takewon", title: PRODUCT_NAME, version: "2.0.0" };
 
@@ -613,6 +618,73 @@ const TOOLS: McpTool[] = [
       takes: { type: "integer" },
       skipped: { type: "array", items: { type: "integer" } },
       plain: { type: "array", items: { type: "integer" } },
+      address: { type: "string" },
+    }),
+  },
+  {
+    name: "make_carousel",
+    title: "Draw a carousel",
+    description: `Draws an Instagram or LinkedIn carousel from slides written as text, in the team's brand colour, font and logo (or a client's, when it sums up that client's file). It joins the Library as one image per slide, a PDF for LinkedIn and a zip of the slides. It takes about a minute: check_carousel says when it is done. Write the slides yourself: start with a hook that makes people swipe, one idea a slide in few words, 5 to 10 slides, and a CTA last. ${CAROUSEL_LAYOUTS.map((one) => `${one.id}: ${one.description}`).join(" ")}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        slides: {
+          type: "string",
+          maxLength: 20000,
+          description:
+            "One slide a block, with a blank line between. The first line is the title; start it with Hook:, Point:, List:, Quote:, Number: or CTA:. Lines starting with '- ' are list points; '— Name' under a quote says who said it; 'Picture: https://…' adds a picture.",
+        },
+        layout: {
+          type: "string",
+          enum: [...CAROUSEL_LAYOUT_IDS],
+          description: "The look; headline when left out.",
+        },
+        size: {
+          type: "string",
+          enum: ["4:5", "1:1"],
+          description: "4:5 (Instagram's tall) unless asked for square.",
+        },
+        title: {
+          type: "string",
+          maxLength: 150,
+          description: "A short name for it in the Library.",
+        },
+        name: {
+          type: "string",
+          maxLength: 60,
+          description: "The person's name, shown on the slides.",
+        },
+        handle: { type: "string", maxLength: 60, description: "Their handle, like @anaruiz." },
+        from: { type: "string", description: "The short ID of the file it sums up, like V12." },
+      },
+      required: ["slides"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    destructive: false,
+    icons: icon("gallery-horizontal"),
+    outputSchema: shape({
+      job_id: { type: "string" },
+      status: { type: "string", enum: ["drawing", "failed", "done"] },
+    }),
+  },
+  {
+    name: "check_carousel",
+    title: "Check a carousel",
+    description:
+      "How a carousel make_carousel started is going: still drawing, failed and why, or done with each file's short ID (the slides in order, then the PDF, then the zip) and its address.",
+    inputSchema: {
+      type: "object",
+      properties: { job_id: { type: "string", description: "As make_carousel gave it." } },
+      required: ["job_id"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    icons: icon("gallery-horizontal"),
+    outputSchema: shape({
+      status: { type: "string", enum: ["drawing", "failed", "done"] },
+      error: { type: "string" },
+      files: { type: "array", items: { type: "string" } },
       address: { type: "string" },
     }),
   },
@@ -1663,6 +1735,45 @@ async function callTool(
           skipped: started.skipped,
           plain: started.plain,
           address: storyboardLink(id),
+        };
+      }
+      case "make_carousel": {
+        const slides = text(args.slides);
+        if (!slides) throw new ToolSaid("slides is needed: the slides written as text.");
+        const from = text(args.from);
+        const [fromItemId] = from
+          ? await ctx.runQuery(internal.mcp.libraryByShortId, { organizationId, shortIds: [from] })
+          : [];
+        const layout = text(args.layout);
+        const { jobId } = await ctx.runMutation(internal.carousels.makeAs, {
+          organizationId,
+          userId,
+          slides,
+          ...(layout && (CAROUSEL_LAYOUT_IDS as readonly string[]).includes(layout)
+            ? { layout: layout as CarouselLayout }
+            : {}),
+          ...(args.size === "1:1" || args.size === "4:5" ? { size: args.size } : {}),
+          ...(text(args.title) ? { title: text(args.title)! } : {}),
+          ...(text(args.name) ? { name: text(args.name)! } : {}),
+          ...(text(args.handle) ? { handle: text(args.handle)! } : {}),
+          ...(fromItemId ? { fromItemId } : {}),
+        });
+        return { job_id: jobId, status: "drawing" };
+      }
+      case "check_carousel": {
+        const jobId = text(args.job_id);
+        if (!jobId) throw new ToolSaid("job_id is needed, as make_carousel gave it.");
+        const progress = await ctx.runMutation(internal.carousels.progressAs, {
+          organizationId,
+          userId,
+          jobId,
+        });
+        if (progress.status === "failed") return { status: "failed", error: progress.error };
+        if (progress.status === "drawing") return { status: "drawing" };
+        return {
+          status: "done",
+          files: progress.shortIds,
+          address: `${site()}/library/${progress.itemId}`,
         };
       }
       case "ask_for_help": {

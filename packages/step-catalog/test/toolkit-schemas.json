@@ -2001,6 +2001,174 @@
     ],
     "additionalProperties": false
   },
+  "/v1/image/carousel": {
+    "type": "object",
+    "properties": {
+      "slides": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "hook",
+                "point",
+                "list",
+                "quote",
+                "number",
+                "cta"
+              ]
+            },
+            "kicker": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "body": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "string",
+                "maxLength": 120
+              }
+            },
+            "number": {
+              "type": "string",
+              "maxLength": 12
+            },
+            "who": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "image": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "layout": {
+        "type": "string",
+        "enum": [
+          "headline",
+          "frame-above",
+          "full-bleed",
+          "notebook",
+          "magazine",
+          "minimal-dark"
+        ]
+      },
+      "size": {
+        "type": "string",
+        "enum": [
+          "4:5",
+          "1:1"
+        ]
+      },
+      "brand": {
+        "type": "object",
+        "properties": {
+          "primary": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "background": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "text": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "heading_font": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9 ._-]{1,60}$"
+          },
+          "body_font": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9 ._-]{1,60}$"
+          },
+          "logo": {
+            "type": "string",
+            "format": "uri"
+          },
+          "headshot": {
+            "type": "string",
+            "format": "uri"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "handle": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "additionalProperties": false
+      },
+      "show": {
+        "type": "object",
+        "properties": {
+          "footer": {
+            "type": "boolean"
+          },
+          "numbers": {
+            "type": "boolean"
+          },
+          "progress": {
+            "type": "boolean"
+          },
+          "swipe": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "formats": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "enum": [
+            "png",
+            "pdf",
+            "zip"
+          ]
+        }
+      },
+      "webhook_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "slides"
+    ],
+    "additionalProperties": false
+  },
   "/v1/video/sync/check": {
     "additionalProperties": false,
     "properties": {
