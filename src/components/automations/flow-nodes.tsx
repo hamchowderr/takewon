@@ -341,7 +341,7 @@ const caption =
   "pointer-events-none absolute top-full left-1/2 mt-2 grid w-44 -translate-x-1/2 text-center leading-tight";
 const handle = "!size-2.5 !border-2 !border-background !bg-muted-foreground";
 const plus =
-  "nodrag bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute left-full ml-10 flex -translate-y-1/2 items-center justify-center rounded-md shadow-xs outline-none before:absolute before:right-full before:h-px before:w-10 before:bg-[var(--xy-edge-stroke-default,#b1b1b7)] focus-visible:ring-3";
+  "nodrag bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute left-full ml-10 flex -translate-y-1/2 items-center justify-center rounded-md shadow-xs outline-none before:absolute before:right-full before:h-px before:w-10 before:bg-[var(--xy-edge-stroke-default,#b1b1b7)] focus-visible:ring-3 pointer-coarse:after:absolute pointer-coarse:after:-inset-3";
 /** How far down the tile each way out of an If sits, in percent: Yes above, No below. */
 const WAY_TOP = [28, 72];
 /** How far down the tile the way out for when a step fails sits, in percent. */
@@ -587,7 +587,7 @@ function FlowEdge({
             aria-label="Add a step here"
             onClick={() => insert(source, target)}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
-            className="nodrag nopan bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 pointer-events-auto absolute flex size-5 items-center justify-center rounded-md shadow-xs opacity-70 outline-none transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-3"
+            className="nodrag nopan bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 pointer-events-auto absolute flex size-5 items-center justify-center rounded-md shadow-xs opacity-70 outline-none pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-4 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-3"
           >
             <Plus className="size-3" aria-hidden="true" />
           </button>

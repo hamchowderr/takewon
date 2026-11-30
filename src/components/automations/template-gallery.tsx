@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { FlowStrip } from "./flow-strip";
 
 const card =
-  "hover:bg-muted focus-visible:ring-ring/50 flex flex-col gap-3 rounded-xl bg-surface p-4 text-left outline-none transition-colors focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-60";
+  "min-w-0 hover:bg-muted focus-visible:ring-ring/50 flex flex-col gap-3 rounded-xl bg-surface p-4 text-left outline-none transition-colors focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-60";
 
 export function TemplateCard({
   starter,
@@ -93,10 +93,13 @@ export function TemplateGallery({
     .filter((c) => c.starters.length > 0);
 
   return (
-    <div className="grid gap-6">
-      <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-6">
+      <div className="grid grid-cols-1 gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1 sm:max-w-sm" data-tour-step-id="tour-new-search">
+          <div
+            className="relative min-w-0 flex-1 basis-56 sm:max-w-sm"
+            data-tour-step-id="tour-new-search"
+          >
             <Search
               className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
               aria-hidden="true"
@@ -155,11 +158,15 @@ export function TemplateGallery({
         </p>
       ) : (
         shown.map((c) => (
-          <section key={c.id} className="reveal grid gap-3" aria-labelledby={`starters-${c.id}`}>
+          <section
+            key={c.id}
+            className="reveal grid grid-cols-1 gap-3"
+            aria-labelledby={`starters-${c.id}`}
+          >
             <h3 id={`starters-${c.id}`} className="text-sm font-medium">
               {c.label} <span className="text-muted-foreground">{c.starters.length}</span>
             </h3>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {c.starters.map((starter) => (
                 <TemplateCard
                   key={starter.id}

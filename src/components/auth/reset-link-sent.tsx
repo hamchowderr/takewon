@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldDescription } from "@/components/ui/field"
+import { useStandalone } from "@/hooks/use-narrow"
 import { cn } from "cn"
 import { OpenEmailButton } from "./open-email-button"
 import { useIsHydrated } from "./use-is-hydrated"
@@ -32,6 +33,7 @@ export function ResetLinkSent({ className }: ResetLinkSentProps) {
   const { basePaths, localization, redirectTo, viewPaths, Link } = useAuth()
 
   const isHydrated = useIsHydrated()
+  const standalone = useStandalone()
   const [email, setEmail] = useState(
     (isHydrated && sessionStorage.getItem(RESET_LINK_SENT_STORAGE_KEY)) || ""
   )
@@ -55,6 +57,14 @@ export function ResetLinkSent({ className }: ResetLinkSentProps) {
               ? localization.auth.resetLinkSentTo.replace("{{email}}", email)
               : localization.auth.passwordResetEmailSent}
           </FieldDescription>
+
+          {/* From the Home Screen, the email's link opens the browser, not this app. */}
+          {standalone && (
+            <FieldDescription>
+              The link opens in your browser. Set your new password there, then come back to
+              this app and sign in with it.
+            </FieldDescription>
+          )}
 
           {email && <OpenEmailButton email={email} />}
         </div>
