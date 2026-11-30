@@ -122,17 +122,21 @@ test("example videos are studied and make the board", async ({ page }) => {
   await page.getByRole("button", { name: "Test and connect" }).click();
   await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
+  // The agent's answer is played back from a recording made on this clip under this name
+  // (packages/agent/fixtures/recorded), as in e2e/looks.spec.ts.
   await page.goto("/library");
   await page.getByLabel("Choose files to upload").setInputFiles({
-    name: "Launch reel.webm",
+    name: "Crew interview reel.webm",
     mimeType: "video/webm",
     buffer: fs.readFileSync("e2e/fixtures/clip.webm"),
   });
-  await expect(page.getByLabel(/^Open V\d+ Launch reel$/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByLabel(/^Open V\d+ Crew interview reel$/)).toBeVisible({
+    timeout: 120_000,
+  });
 
   await page.goto("/brand/style-setup");
   await page.getByRole("radio", { name: "Example videos" }).click();
-  await page.getByRole("checkbox", { name: "Launch reel.webm" }).click();
+  await page.getByRole("checkbox", { name: "Crew interview reel.webm" }).click();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Example Videos.png`, fullPage: true });
   // The video's size is read just after it goes up; until then the study says to wait.
   await expect(async () => {
@@ -144,6 +148,8 @@ test("example videos are studied and make the board", async ({ page }) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Studying Example Videos.png` });
   const colours = page.getByLabel("Colours");
   await expect(colours).toBeVisible({ timeout: 180_000 });
+  // The clip has no captions or grade, and no cuts in its 6 seconds: a medium pace, the one
+  // thing it sets.
   await expect(page.getByText("From your example videos").first()).toBeVisible();
   if (SHOTS) {
     await page.screenshot({ path: `${SHOTS}/Style Board From Example Videos.png`, fullPage: true });
