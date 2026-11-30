@@ -100,10 +100,10 @@ describe("the Effects page", () => {
   });
 
   test("says what an empty tab is for", async () => {
-    place.search = "tab=kits";
+    place.search = "tab=looks";
     library();
     renderInApp(<EffectsView />);
-    expect(screen.getByText(/No kits yet/)).toBeVisible();
+    expect(screen.getByText(/No looks yet/)).toBeVisible();
   });
 
   test("lists Takewon's twelve edit styles on their tab", () => {

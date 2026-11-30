@@ -163,6 +163,7 @@ const KINDS = [
   "wait",
   "automation",
   "moments",
+  "carousel",
   "chapters",
   "broll",
   "broll-plan",

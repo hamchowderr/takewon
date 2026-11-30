@@ -65,7 +65,7 @@ describe("the ready-made list", () => {
     renderInApp(<TemplateGallery onPick={() => {}} />);
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: /^After another automation 10$/ }));
+      .click(screen.getByRole("button", { name: /^After another automation 11$/ }));
     expect(screen.getByText("Backup When Following The Speaker Fails")).toBeInTheDocument();
     expect(screen.getByText("Caption The Cleaned-Up Recording")).toBeInTheDocument();
     expect(screen.getByText("Runs after Clean Up Pauses And Retakes")).toBeInTheDocument();

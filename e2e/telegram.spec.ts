@@ -10,6 +10,9 @@ import { expect, type Page, test } from "./test";
 // adds the bot to a group, is told tagging it there needs privacy mode off, and picks the
 // group for review activity.
 
+const CONVEX = "http://127.0.0.1:3210";
+// The Telegram stand-in (e2e/telegram-stand-in.mjs), which keeps what the bot sent.
+const TELEGRAM_API = "http://127.0.0.1:8774";
 const CONVEX_SITE = "http://127.0.0.1:3211";
 const stamp = Date.now().toString(36);
 const telegramUser = String(5_000_000 + Math.floor(Math.random() * 1_000_000));
@@ -85,7 +88,11 @@ test("links a Telegram from Settings, then a group for review activity", async (
       telegramUserId: telegramUser,
       isGroup: "false",
     }),
-  ).toEqual({ ok: false, reason: "not_linked" });
+  ).toEqual({
+    ok: false,
+    reason: "not_linked",
+    connectUrl: "http://localhost:3000/link/telegram",
+  });
 
   const code = await codeFrom(page, "Link my Telegram", "start");
   await expect(page.getByRole("status")).toHaveText(/press Start in Telegram/);
@@ -115,12 +122,76 @@ test("links a Telegram from Settings, then a group for review activity", async (
   ).toBe("expired");
 
   // Now the agent works for them when they write to the bot.
-  const person = await asAgent<{ ok: boolean; name: string }>("/telegram/person", {
+  const person = await asAgent<{
+    ok: boolean;
+    name: string;
+    organizationId: string;
+    convexToken: string;
+  }>("/telegram/person", {
     chatId: telegramUser,
     telegramUserId: telegramUser,
     isGroup: "false",
   });
   expect(person).toMatchObject({ ok: true, name: "Harbour Owner" });
+
+  // They want to send the agent a video: it asks for an upload page in their chat, as
+  // them, and Telegram gets a button that opens it as a Mini App.
+  const made = await fetch(`${CONVEX}/api/mutation`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${person.convexToken}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      path: "chatUploads:makeLink",
+      args: { organizationId: person.organizationId, chatRef: `telegram:${telegramUser}` },
+      format: "json",
+    }),
+  });
+  const link = (await made.json()) as { status: string; value: { url: string } };
+  expect(link.status).toBe("success");
+  await expect
+    .poll(async () => {
+      const sent = (await (await fetch(`${TELEGRAM_API}/stand-in/sent`)).json()) as {
+        method: string;
+        body: { chat_id?: string; reply_markup?: unknown };
+      }[];
+      return sent.find(
+        (call) => call.method === "sendMessage" && call.body.chat_id === telegramUser,
+      )?.body.reply_markup;
+    })
+    .toEqual({ inline_keyboard: [[{ text: "Choose files", web_app: { url: link.value.url } }]] });
+
+  // The page needs no sign-in: a new browser opens it and sends a file to the team.
+  const phone = await page.context().browser()!.newPage();
+  await phone.goto(link.value.url);
+  await expect(
+    phone.getByRole("heading", { name: `Send files to Harbour Films ${stamp}` }),
+  ).toBeVisible();
+  await phone.screenshot({ path: "test-results/chat-upload-page.png" });
+  await phone.getByLabel("Files to send").setInputFiles({
+    name: "Harbour teaser.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.alloc(64 * 1024),
+  });
+  const sentFile = phone.getByRole("list", { name: "Files sent" });
+  await expect(sentFile.getByText(/In the Library as /)).toBeVisible({ timeout: 30_000 });
+  await phone.screenshot({ path: "test-results/chat-upload-sent.png" });
+  await phone.close();
+  // The chat hears it arrived, and it is in the team's Library.
+  await expect
+    .poll(async () => {
+      const sent = (await (await fetch(`${TELEGRAM_API}/stand-in/sent`)).json()) as {
+        method: string;
+        body: { chat_id?: string; text?: string };
+      }[];
+      return sent.some(
+        (call) =>
+          call.body.chat_id === telegramUser &&
+          /^Got Harbour teaser\.mp4/.test(call.body.text ?? ""),
+      );
+    })
+    .toBe(true);
+  await page.goto("/library");
+  await expect(page.getByRole("link", { name: "Open V1 Harbour teaser" })).toBeVisible();
+  await expect(page.getByText("From Telegram").first()).toBeVisible();
 
   // Notifications now offers Telegram for each kind of news.
   await page.goto("/settings/notifications");

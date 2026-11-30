@@ -482,6 +482,17 @@ const WORKFLOWS: Starter[] = [
     ],
   },
   {
+    id: "carousel-from-video",
+    category: "pictures",
+    name: "Carousel From A Video",
+    description:
+      "Upload a video or a podcast episode. The AI writes a carousel from what you said, a hook, your points and a call to action, and it is drawn in your brand colour, font and logo: a PNG for each slide for Instagram and one PDF for a LinkedIn document post. Every slide is checked against your words.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "any" },
+    nodes: [{ id: "carousel_1", kind: "carousel", input: {}, position: { x: 0, y: 0 } }],
+    edges: [],
+  },
+  {
     id: "talking-head-broll",
     category: "clips",
     name: "Talking Head With B-Roll",
@@ -848,6 +859,18 @@ const FOLLOW_ONS: Starter[] = [
       step("title_1", "recipe-title-on-picture", 1),
     ],
     edges: chain("frames_1", "title_1"),
+  },
+  {
+    id: "branded-thumbnails-after",
+    category: "after",
+    name: "Branded Thumbnails For Finished Videos",
+    description:
+      "Starts when a finished video is made. You get three YouTube thumbnails from its best frames, with the person cut out, the video's name in your brand font and colour, and your logo, to pick one from.",
+    group: "workflow",
+    trigger: after(),
+    follows: ["talking-head-broll", "clip-with-end-card"],
+    nodes: [step("thumbnails_1", "image-thumbnail", 0)],
+    edges: [],
   },
 ];
 

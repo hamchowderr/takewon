@@ -65,6 +65,7 @@ import { CleanupMain } from "./cleanup-settings";
 import { EditStyleMain } from "./edit-style-settings";
 import { FootageMain } from "./footage-settings";
 import { SubtitleLanguagesPicker } from "./subtitle-languages-picker";
+import { CarouselMain } from "./carousel-settings";
 import { MotionMain, MotionPlanMain, SoundEffectsMain } from "./motion-settings";
 import { PlatformPicker } from "./platform-picker";
 import { useTeamStepsVersion } from "@/lib/team-steps-sync";
@@ -274,6 +275,7 @@ export function NodePanel({
   }
   if (
     node.kind === "moments" ||
+    node.kind === "carousel" ||
     node.kind === "chapters" ||
     node.kind === "broll" ||
     node.kind === "broll-plan" ||
@@ -457,6 +459,10 @@ export function NodePanel({
           feedsFollow={feedsFollow}
           onChange={(input) => onChange({ input })}
         />
+      )}
+
+      {node.kind === "carousel" && (
+        <CarouselMain key={node.id} node={node} onChange={(input) => onChange({ input })} />
       )}
 
       {node.kind === "chapters" && (
