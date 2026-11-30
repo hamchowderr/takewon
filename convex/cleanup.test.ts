@@ -40,7 +40,31 @@ const UGC = segmentsOf(
 
 type Sent = { url: string; body: Record<string, unknown> };
 
-function fakeToolkit(segments: unknown, silences: unknown = []) {
+/** The toolkit's lip-sync answer for one file: every join in sync, or the second one late. */
+function syncAnswer(late = false) {
+  return {
+    in_sync: !late,
+    checked: 2,
+    off: late ? 1 : 0,
+    worst_ms: late ? 167 : 33,
+    joins: [
+      { at: 0, source: 1, checked: true, voice_late_ms: 0, in_sync: true },
+      {
+        at: 4.2,
+        source: 9,
+        checked: true,
+        voice_late_ms: late ? 167 : 33,
+        in_sync: !late,
+      },
+    ],
+  };
+}
+
+function fakeToolkit(
+  segments: unknown,
+  silences: unknown = [],
+  sync: ((body: Record<string, unknown>) => unknown) | null = () => syncAnswer(),
+) {
   const sent: Sent[] = [];
   let made = 0;
   vi.stubGlobal(
@@ -63,6 +87,7 @@ function fakeToolkit(segments: unknown, silences: unknown = []) {
         made += 1;
         return done([{ file_url: `https://files.example/out/clean-${made}.mp4` }]);
       }
+      if (url.endsWith("/v1/video/sync/check") && sync) return done(sync(body));
       return new Response("not found", { status: 404 });
     }),
   );
@@ -303,6 +328,94 @@ describe("Clean Up Pauses And Retakes", () => {
     expect(run.status).toBe("done");
     const step = run.steps.find((one) => one.nodeId === "cleanup")!;
     expect(step.cleaned![0].pauses).toBe(1);
+  });
+
+  test("checks each file's lip sync against the recording, and keeps what it found", async () => {
+    // The body's second join came out late; the hooks are fine.
+    const sent = fakeToolkit(UGC, [], (body) =>
+      syncAnswer(String(body.video_url).endsWith("clean-3.mp4")),
+    );
+    const { t, start, runOf } = await setUp({ creator: "Jane Doe" });
+    const runId = await start();
+    await settled(t);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    const step = run.steps.find((one) => one.nodeId === "cleanup")!;
+    const checks = sent.filter((one) => one.url.endsWith("/v1/video/sync/check"));
+    expect(checks).toHaveLength(3);
+    // Each check names its cut file and the recording, and the stretches kept on the frames
+    // it was cut on; with no J-cut there is no lead to skip.
+    for (const check of checks) {
+      expect(check.body).toMatchObject({ source_url: FILE, rate: 30 });
+      expect(String(check.body.video_url)).toMatch(/clean-\d\.mp4$/);
+      expect(check.body).not.toHaveProperty("lead_frames");
+      const segments = check.body.segments as { start: number; end: number; output: number }[];
+      expect(segments.length).toBeGreaterThan(0);
+      expect(segments[0].output).toBe(0);
+    }
+    // The files are still the cut ones, with their codes, in order.
+    expect(step.outputs).toHaveLength(3);
+    const byFile = new Map(
+      step.outputs.map((url, index) => [url, step.cleaned![0].sync![index]] as const),
+    );
+    expect(byFile.get("https://files.example/out/clean-3.mp4")).toEqual({
+      inSync: false,
+      checked: 2,
+      off: [{ at: 4.2, lateMs: 167 }],
+      worstMs: 167,
+    });
+    expect(byFile.get("https://files.example/out/clean-1.mp4")).toMatchObject({
+      inSync: true,
+      off: [],
+    });
+    const steps = await t.run(async (ctx) =>
+      ctx.db
+        .query("runSteps")
+        .withIndex("by_run", (q) => q.eq("runId", runId))
+        .collect(),
+    );
+    const stored = steps.find((one) => one.nodeId === "cleanup")!;
+    expect(stored.labels!.map((one) => one.label)).toEqual(["hook01", "hook02", "body"]);
+    expect(stored.stage).toBe("sync");
+    expect(stored.syncChecks).toBeUndefined();
+  });
+
+  test("with J-cuts, leads each join's sound and skips the lead when checking", async () => {
+    const plain = segmentsOf(["So here is my morning routine.", "Then I go for a run."], 3);
+    const sent = fakeToolkit(plain, [{ start: "00:00:03.700", end: "00:00:06.600" }]);
+    const { t, start, runOf } = await setUp({ hooks: "none", jcut: 4 });
+    const runId = await start();
+    await settled(t);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    const cut = sent.find((one) => one.url.endsWith("/v1/ffmpeg/compose"))!;
+    const filters = (cut.body.filters as { filter: string }[]).map((one) => one.filter);
+    // Picture and sound joined separately, the second picture starting 4 frames into its stretch.
+    expect(filters).toContain("[cv0][cv1]concat=n=2:v=1:a=0[v]");
+    expect(filters).toContain("[ca0][ca1]concat=n=2:v=0:a=1[a]");
+    const [first, second] = keptFrames(cut.body);
+    const sound = filters
+      .map((filter) => /\[pa1\]atrim=start_sample=(\d+)/.exec(filter))
+      .find(Boolean)!;
+    expect(second[0]).toBe(Number(sound[1]) / 1600 + 4);
+    expect(first[0]).toBe(0);
+    const check = sent.find((one) => one.url.endsWith("/v1/video/sync/check"))!;
+    expect(check.body.lead_frames).toBe(4);
+    const step = run.steps.find((one) => one.nodeId === "cleanup")!;
+    expect(step.cleaned![0]).toMatchObject({ jcut: 4 });
+  });
+
+  test("a toolkit that can't check lip sync still finishes the step", async () => {
+    const plain = segmentsOf(["One line here.", "Another line there."], 3);
+    fakeToolkit(plain, [], null);
+    const { t, start, runOf } = await setUp({ hooks: "none" });
+    const runId = await start();
+    await settled(t);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    const step = run.steps.find((one) => one.nodeId === "cleanup")!;
+    expect(step.outputs).toEqual(["https://files.example/out/clean-1.mp4"]);
+    expect(step.cleaned![0].sync).toEqual([null]);
   });
 
   test("says so when no speech is heard", async () => {

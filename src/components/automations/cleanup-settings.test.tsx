@@ -62,6 +62,35 @@ describe("the Clean Up Pauses And Retakes step", () => {
     expect(onChange).toHaveBeenLastCalledWith({ input: { retakes: false } });
   });
 
+  test("J-cuts are off until switched on, then lead by 4 frames, changeable", async () => {
+    const user = userEvent.setup();
+    const onChange = panel(CLEANUP);
+    const jcut = screen.getByRole("switch", {
+      name: "Hear the next line just before the cut (J-cut)",
+    });
+    expect(jcut).not.toBeChecked();
+    expect(screen.queryByRole("textbox", { name: "Voice leads by" })).not.toBeInTheDocument();
+    await user.click(jcut);
+    expect(onChange).toHaveBeenLastCalledWith({ input: { jcut: 4 } });
+  });
+
+  test("shows the J-cut lead when on, and saves a new one", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({ ...CLEANUP, input: { jcut: 4 } });
+    expect(
+      screen.getByRole("switch", { name: "Hear the next line just before the cut (J-cut)" }),
+    ).toBeChecked();
+    const lead = screen.getByRole("textbox", { name: "Voice leads by" });
+    expect(lead).toHaveValue("4");
+    await user.clear(lead);
+    await user.type(lead, "6");
+    expect(onChange).toHaveBeenLastCalledWith({ input: { jcut: 6 } });
+    await user.click(
+      screen.getByRole("switch", { name: "Hear the next line just before the cut (J-cut)" }),
+    );
+    expect(onChange).toHaveBeenLastCalledWith({ input: {} });
+  });
+
   test("asks how many hooks only when the first takes are hooks", () => {
     panel({ ...CLEANUP, input: { hooks: "count", hookCount: 4 } });
     expect(screen.getByRole("textbox", { name: "How many hooks" })).toHaveValue("4");
@@ -124,5 +153,95 @@ describe("a finished cleanup on the run page", () => {
       "href",
       "https://files.example/body.mp4",
     );
+  });
+
+  const finished = (cleaned: Record<string, unknown>, files: string[]) =>
+    ({
+      _id: "run_1",
+      status: "done",
+      testOf: undefined,
+      edges: [],
+      nodes: [{ id: "cleanup", kind: "cleanup", input: {}, position: { x: 0, y: 0 } }],
+      steps: [
+        {
+          _id: "s1",
+          nodeId: "cleanup",
+          status: "done",
+          stage: "sync",
+          outputs: files,
+          jobs: [],
+          cleaned: [
+            {
+              source: "https://files.example/raw.mp4",
+              before: 60,
+              after: 45,
+              pauses: 4,
+              pauseSeconds: 10,
+              retakes: 1,
+              retakeSeconds: 5,
+              hooks: 0,
+              ...cleaned,
+            },
+          ],
+        },
+      ],
+    }) as unknown as RunDetails;
+
+  test("says lip sync was checked and all in sync, with the J-cut used", () => {
+    renderInApp(
+      <PicksPanel
+        run={finished(
+          {
+            labels: [null],
+            jcut: 4,
+            sync: [{ inSync: true, checked: 6, off: [], worstMs: 33 }],
+          },
+          ["https://files.example/clean.mp4"],
+        )}
+        busy={false}
+        onFindMore={vi.fn()}
+      />,
+    );
+    const section = screen.getByRole("region", { name: "Clean Up Pauses And Retakes" });
+    expect(within(section).getByText("Lip sync checked at 6 joins: all in sync.")).toBeVisible();
+    expect(within(section).getByText(/J-cuts, voice 4 frames ahead/)).toBeVisible();
+    expect(within(section).getByRole("link", { name: "Cleaned video" })).toHaveAttribute(
+      "href",
+      "https://files.example/clean.mp4",
+    );
+  });
+
+  test("names each file with a join that is off, and where", () => {
+    renderInApp(
+      <PicksPanel
+        run={finished(
+          {
+            hooks: 1,
+            labels: ["hook01", "body"],
+            sync: [
+              { inSync: true, checked: 1, off: [], worstMs: 0 },
+              { inSync: false, checked: 5, off: [{ at: 42.3, lateMs: 167 }], worstMs: 167 },
+            ],
+          },
+          ["https://files.example/h1.mp4", "https://files.example/body.mp4"],
+        )}
+        busy={false}
+        onFindMore={vi.fn()}
+      />,
+    );
+    const list = screen.getByRole("list", { name: "Lip sync" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("Body: Voice 167 ms behind the lips at 0:42.")).toBeVisible();
+  });
+
+  test("says when the toolkit could not check lip sync", () => {
+    renderInApp(
+      <PicksPanel
+        run={finished({ labels: [null], sync: [null] }, ["https://files.example/clean.mp4"])}
+        busy={false}
+        onFindMore={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Lip sync was not checked/)).toBeVisible();
   });
 });

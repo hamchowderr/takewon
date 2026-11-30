@@ -941,6 +941,8 @@ export default defineSchema({
         v.literal("send"),
         v.literal("hear"),
         v.literal("translate"),
+        // A "cleanup" step checking each cleaned file's lip sync against the recording.
+        v.literal("sync"),
       ),
     ),
     // For "Caption video" with a caption language, or Translate Subtitles: its videos have
@@ -1091,6 +1093,35 @@ export default defineSchema({
           labels: v.array(v.union(v.string(), v.null())),
           // Who filmed it: from the step, or the creator's folder the file was dropped in.
           creator: v.optional(v.string()),
+          // Frames each join's sound led its picture by (J-cuts), when on.
+          jcut: v.optional(v.number()),
+          // The lip-sync check of each file made, in the order of `labels`; null when it
+          // could not be run (an older toolkit).
+          sync: v.optional(
+            v.array(
+              v.union(
+                v.null(),
+                v.object({
+                  inSync: v.union(v.boolean(), v.null()),
+                  checked: v.number(),
+                  off: v.array(v.object({ at: v.number(), lateMs: v.number() })),
+                  worstMs: v.union(v.number(), v.null()),
+                }),
+              ),
+            ),
+          ),
+        }),
+      ),
+    ),
+    // For a "cleanup" step: the lip-sync check each made file is sent once it is cut, in
+    // the order of the step's render jobs, and the files and codes kept while it runs.
+    syncChecks: v.optional(
+      v.array(
+        v.object({
+          source: v.string(),
+          segments: v.array(v.object({ start: v.number(), end: v.number(), output: v.number() })),
+          rate: v.number(),
+          lead_frames: v.optional(v.number()),
         }),
       ),
     ),
