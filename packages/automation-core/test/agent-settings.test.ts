@@ -19,6 +19,15 @@ describe("a team's agent settings", () => {
   });
 
   test("refuse an unlisted model, rules that are too long, and unknown platforms", () => {
+    // A model of the team's ChatGPT plan is allowed only when the caller says it's there.
+    expect(agentSettingsProblem({ ...NO_AGENT_SETTINGS, model: "chatgpt/gpt-6.2-sol" })).toMatch(
+      /models listed/,
+    );
+    expect(
+      agentSettingsProblem({ ...NO_AGENT_SETTINGS, model: "chatgpt/gpt-6.2-sol" }, [
+        "chatgpt/gpt-6.2-sol",
+      ]),
+    ).toBeNull();
     expect(agentSettingsProblem({ ...NO_AGENT_SETTINGS, model: "openai/gpt-9" })).toMatch(
       /models listed/,
     );

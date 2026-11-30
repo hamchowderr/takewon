@@ -3,7 +3,13 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { startRun } from "./lib/runner";
-import { DEFAULT_TRIAL_DAYS, TRIAL_ENDED_MESSAGE, daysLeft, trialDays } from "./lib/trial";
+import {
+  DEFAULT_TRIAL_DAYS,
+  TRIAL_ENDED_MESSAGE,
+  daysLeft,
+  trialDays,
+  trialsOn,
+} from "./lib/trial";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 // The 3-day free trial on the hosted dashboard: no card, it starts when the team is made,
@@ -19,6 +25,7 @@ afterEach(() => {
 
 async function setUp(edition: "hosted" | "self-hosted" = "hosted") {
   process.env.TAKEWON_EDITION = edition;
+  process.env.TRIAL_DAYS = "3";
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -55,10 +62,14 @@ async function setUp(edition: "hosted" | "self-hosted" = "hosted") {
 }
 
 describe("how long a trial lasts", () => {
-  test("3 days on the hosted edition, none on a self-hosted copy", () => {
+  test("off unless TRIAL_DAYS is set, and never on a self-hosted copy", () => {
     process.env.TAKEWON_EDITION = "hosted";
+    // Takewon is a closed beta: nobody is on a trial until TRIAL_DAYS turns them on.
+    expect(trialDays({})).toBeNull();
+    expect(trialsOn({})).toBe(false);
     expect(DEFAULT_TRIAL_DAYS).toBe(3);
-    expect(trialDays({})).toBe(3);
+    expect(trialDays({ TRIAL_DAYS: "3" })).toBe(3);
+    expect(trialsOn({ TRIAL_DAYS: "3" })).toBe(true);
     expect(trialDays({ TRIAL_DAYS: "7" })).toBe(7);
     expect(trialDays({ TRIAL_DAYS: "0" })).toBeNull();
     expect(trialDays({ TRIAL_DAYS: "soon" })).toBeNull();
@@ -94,6 +105,7 @@ describe("a new team's trial", () => {
     await t.mutation(internal.trial.begin, { organizationId: team });
     expect(await t.run((ctx) => ctx.db.query("teamTrials").collect())).toHaveLength(0);
     process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     await t.mutation(internal.trial.begin, { organizationId: team });
     await t.mutation(internal.trial.begin, { organizationId: team });
     expect(await t.run((ctx) => ctx.db.query("teamTrials").collect())).toHaveLength(1);
@@ -161,6 +173,27 @@ describe("when the trial is over", () => {
     expect(await status()).toMatchObject({ kind: "trial", daysLeft: 2 });
     expect((await start()).ok).toBe(true);
     expect(await t.mutation(internal.trial.extend, { organizationId: team, days: 0 })).toBeNull();
+  });
+
+  test("once trials are turned off, a trial that ended stops limiting the team", async () => {
+    const { t, team, maya, start, status } = await ended();
+    delete process.env.TRIAL_DAYS;
+    expect(await status()).toEqual({ kind: "none" });
+    expect((await start()).ok).toBe(true);
+    expect(await maya.as.query(api.access.mine, { organizationId: team })).toBeNull();
+    // The row is kept, so the trial means something again once trials are back on.
+    expect(await t.run((ctx) => ctx.db.query("teamTrials").collect())).toHaveLength(1);
+    process.env.TRIAL_DAYS = "3";
+    expect(await status()).toMatchObject({ kind: "ended" });
+  });
+
+  test("with trials off, a new team gets none and runs start", async () => {
+    const { t, team, start, status } = await setUp();
+    delete process.env.TRIAL_DAYS;
+    await t.mutation(internal.trial.begin, { organizationId: team });
+    expect(await t.run((ctx) => ctx.db.query("teamTrials").collect())).toHaveLength(0);
+    expect(await status()).toEqual({ kind: "none" });
+    expect((await start()).ok).toBe(true);
   });
 
   test("a BUY_URL that is not a web address is not shown", async () => {

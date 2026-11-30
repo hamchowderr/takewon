@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import { turnTrialsOn } from "./trial.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 // A team's own Slack app: an owner connects it with the bot token and signing secret,
@@ -370,6 +371,7 @@ describe("the agent in Slack once nothing new can start", () => {
       message: expect.stringMatching(/paused/),
     });
     await t.mutation(internal.blocks.unblockTeam, { organizationId: team });
+    turnTrialsOn();
     await t.run((ctx) =>
       ctx.db.insert("teamTrials", { organizationId: team, startedAt: 0, endsAt: 1 }),
     );

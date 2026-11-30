@@ -34,9 +34,20 @@ export const MAX_HOUSE_RULES_CHARS = 2000;
 
 export const NO_AGENT_SETTINGS: AgentSettings = { model: null, houseRules: "", platforms: [] };
 
-/** Why these settings cannot be saved, or null when they can. */
-export function agentSettingsProblem(settings: AgentSettings): string | null {
-  if (settings.model !== null && !AGENT_MODELS.some((model) => model.id === settings.model)) {
+/**
+ * Why these settings cannot be saved, or null when they can. `moreModels` are ids the team
+ * may also pick beyond AGENT_MODELS: on a self-hosted copy, the models of the ChatGPT plan
+ * someone signed in with (`chatgpt/<model>`).
+ */
+export function agentSettingsProblem(
+  settings: AgentSettings,
+  moreModels: readonly string[] = [],
+): string | null {
+  if (
+    settings.model !== null &&
+    !AGENT_MODELS.some((model) => model.id === settings.model) &&
+    !moreModels.includes(settings.model)
+  ) {
     return "Choose one of the models listed.";
   }
   if (settings.houseRules.length > MAX_HOUSE_RULES_CHARS) {
