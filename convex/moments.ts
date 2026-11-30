@@ -6,6 +6,8 @@ import {
   costOfUsage,
   guessCost,
   brollSettings,
+  carouselAsk,
+  carouselNodeSettings,
   chapterSettings,
   MAX_CUTAWAYS,
   nearestUpstreamOfKind,
@@ -73,7 +75,8 @@ export const loadPick = internalQuery({
       (node.kind !== "moments" &&
         node.kind !== "chapters" &&
         node.kind !== "broll-plan" &&
-        node.kind !== "motion-plan")
+        node.kind !== "motion-plan" &&
+        node.kind !== "carousel")
     ) {
       return null;
     }
@@ -560,7 +563,9 @@ export const pick = internalAction({
             ? brollPlanSettings(loaded.input, loaded.carriedOutBy, duration)
             : loaded.kind === "motion-plan" && loaded.motion
               ? motionPlanSettings(loaded.motion.setup, duration, loaded.input, loaded.motion.level)
-              : loaded.kind === "moments"
+              : loaded.kind === "carousel"
+                ? carouselAsk(carouselNodeSettings(loaded.input))
+                : loaded.kind === "moments"
                 ? (() => {
                     const s = momentSettings(loaded.input);
                     return {

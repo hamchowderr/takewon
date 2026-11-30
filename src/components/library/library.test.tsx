@@ -346,6 +346,41 @@ describe("a library file", () => {
     expect(within(made).getByText("C1")).toBeTruthy();
   });
 
+  test("shows the thumbnails made from it a version to a row, apart from other files", async () => {
+    const thumb = (id: string, shortId: string, platform: string, version: number) =>
+      item(id, shortId, `Episode 4 thumbnail ${platform} v${version}`, {
+        kind: "image",
+        source: "automation",
+        parent: { _id: "i1", shortId: "V1", title: "Episode 4" },
+        thumbnail: { platform, version },
+      });
+    answerQuery(api.library.get, {
+      ...DETAIL,
+      children: [
+        CLIP,
+        thumb("t1", "I1", "YouTube", 1),
+        thumb("t2", "I2", "TikTok", 1),
+        thumb("t3", "I3", "YouTube", 2),
+      ],
+    });
+    renderInApp(<LibraryItemView itemId={"i1" as never} />);
+    expect(screen.getByRole("tab", { name: /^Made from this/ }).textContent).toContain("1");
+    openTab("Thumbnails");
+    const shown = screen.getByRole("region", { name: "Thumbnails" });
+    expect(
+      within(shown)
+        .getAllByRole("heading")
+        .map((one) => one.textContent),
+    ).toEqual(["Version 1", "Version 2"]);
+    expect(
+      within(shown).getByRole("link", { name: "Open the TikTok thumbnail, version 1" }),
+    ).toHaveAttribute("href", "/library/t2");
+    expect(
+      await within(shown).findByRole("link", { name: "Download the YouTube thumbnail, version 2" }),
+    ).toHaveAttribute("href", "https://r2.example/t3");
+    expect(within(shown).queryByText("C1")).toBeNull();
+  });
+
   test("shows the words as SRT or VTT, ready to copy", async () => {
     answerQuery(api.library.get, {
       ...DETAIL,

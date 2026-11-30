@@ -22,6 +22,7 @@ const DASHBOARD_VIEWS: ApprovalViews = Object.fromEntries(
     "storyboard_from_upload",
     "match_storyboard_takes",
     "make_storyboard_video",
+    "make_carousel",
   ].map((name) => [
     name,
     ({ args }) => {

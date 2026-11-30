@@ -22,6 +22,11 @@ reviewed in docs/licensing.md:
 
 packages/agent/LICENSE-mastra-chat-kit covers code from mastra-chat-kit (MIT).
 
+packages/style-library/LICENSE-subtle covers the caption styles in
+packages/style-library/src/builtin/caption-styles-more.ts, which started from the caption
+style files of subtle (https://github.com/0xpratzyy/subtle, MIT). They were rewritten as
+Takewon caption settings under new names; no subtle code is used.
+
 src/components/auth/LICENSE-better-auth-ui covers the sign-in screens and account cards
 from Better Auth UI (https://better-auth-ui.com, MIT), in src/components/auth and
 src/lib/auth.
