@@ -1539,6 +1539,58 @@
           "additionalProperties": false
         }
       },
+      "speaker": {
+        "type": "array",
+        "maxItems": 50,
+        "items": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "number",
+              "minimum": 0
+            },
+            "duration": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "echo",
+                "focus",
+                "lineup",
+                "layers",
+                "double"
+              ]
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "target": {
+              "type": "string",
+              "enum": [
+                "room",
+                "speaker"
+              ]
+            },
+            "image": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "style",
+            "start"
+          ],
+          "additionalProperties": false
+        }
+      },
       "sound_volume": {
         "type": "number",
         "minimum": 0,
