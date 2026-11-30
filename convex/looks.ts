@@ -32,7 +32,7 @@ import {
 import { cutsOf } from "./broll";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { captionSetupOf } from "./lib/captions";
-import { teamLooksOf } from "./lib/looks";
+import { forgetLutFile, teamLooksOf } from "./lib/looks";
 import { DEFAULT_PARALLEL_JOBS, enqueueJob, pump } from "./lib/queue";
 import { signAgentToken } from "./reviewAgent";
 
@@ -68,6 +68,7 @@ function lookView(look: Doc<"teamLooks">) {
     notes: look.notes,
     sourceName: look.sourceName,
     sheetUrl: look.sheetUrl ?? null,
+    lut: Boolean(look.frame.lut),
     summary: lookSummary({ frame: look.frame, shotSeconds: look.shotSeconds ?? null }),
     at: look.at,
   };
@@ -481,13 +482,17 @@ async function addCaptionStyle(
   }
 }
 
-/** Removes a saved look. Its caption style stays, with the team's other caption styles. */
+/**
+ * Removes a saved look, and its LUT file if it was one. Its caption style stays, with the
+ * team's other caption styles.
+ */
 export const remove = mutation({
   args: { organizationId: v.string(), lookId: v.id("teamLooks") },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId, MANAGER_ROLES);
     const look = await ctx.db.get(args.lookId);
     if (!look || look.organizationId !== args.organizationId) return;
+    await forgetLutFile(ctx, look.lutFile);
     await ctx.db.delete(look._id);
   },
 });

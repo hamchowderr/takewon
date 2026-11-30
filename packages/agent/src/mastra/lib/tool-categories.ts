@@ -1,5 +1,6 @@
 import type { ToolCategory } from '@mastra/core/agent-controller';
 import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
+import { COMPUTER_READ_TOOLS } from '../takewon/computer-link';
 import { TAKEWON_EDIT_TOOLS, TAKEWON_READ_TOOLS } from '../takewon/tools';
 import { FIRECRAWL_TOOLS } from './firecrawl';
 import { START_THREAD_TOOL } from './work-thread-info';
@@ -91,6 +92,10 @@ const CATEGORIES: Record<string, ToolCategory> = {
   // automation on or off, and moving or renaming the team's files, ask every time.
   ...Object.fromEntries(TAKEWON_READ_TOOLS.map((name) => [name, 'read' as const])),
   ...Object.fromEntries(TAKEWON_EDIT_TOOLS.map((name) => [name, 'edit' as const])),
+  // The person's computer (takewon/computer-link.ts): computer_status only says whether the
+  // desktop app is connected. The rest (pick files, watch a folder, save for an editor,
+  // open a saved file) act on their computer, have no category, and ask every time.
+  ...Object.fromEntries(COMPUTER_READ_TOOLS.map((name) => [name, 'read' as const])),
   // Read: looks things up, changes nothing.
   getWeather: 'read',
   // Knowledge (lib/chat-knowledge.ts): searching, reading and listing pages change nothing.
@@ -205,6 +210,8 @@ export const AUTO_ALLOWED_TOOLS = [
   ...BROWSER_AUTO_ALLOWED_TOOLS,
   // Looking at the dashboard changes nothing, so it never needs a card.
   ...TAKEWON_READ_TOOLS,
+  // Nor does asking whether the desktop app is connected.
+  ...COMPUTER_READ_TOOLS,
   // Nor does looking in Knowledge or loading one of the agent's skills.
   'knowledge_search',
   'knowledge_read',

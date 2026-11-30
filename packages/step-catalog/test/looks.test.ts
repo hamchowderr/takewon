@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   composeProblem,
   contactSheetRequest,
+  cubeProblem,
   frameLookOf,
   getStep,
   gradeFilter,
@@ -15,6 +16,7 @@ import {
   LOOK_CLIP_SECONDS,
   lookClipRequest,
   lookFilter,
+  lutLinkOf,
   NEUTRAL_FRAME,
   SAVED_LOOK_STEP,
   COLOUR_GRADE_STEP,
@@ -115,6 +117,79 @@ describe("reading a look", () => {
 const runFile = promisify(execFile);
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
 
+/** A .cube table of `side` points that swaps red and blue, or leaves colours alone. */
+function cube(side = 2, swap = false) {
+  const lines = ['TITLE "Test"', `LUT_3D_SIZE ${side}`];
+  const steps = Array.from({ length: side }, (_, i) => (i / (side - 1)).toFixed(6));
+  for (const b of steps)
+    for (const g of steps)
+      for (const r of steps) {
+        lines.push(swap ? `${b} ${g} ${r}` : `${r} ${g} ${b}`);
+      }
+  return `${lines.join("\n")}\n`;
+}
+
+const LUT = "https://media.example.com/api/storage/2b1c-film";
+
+describe("a look with the team's own LUT", () => {
+  it("grades with the LUT first, then the look's other colour settings", () => {
+    const look = frameLookOf({ ...NEUTRAL_FRAME, contrast: 1.2, lut: LUT });
+    expect(look.lut).toBe(LUT);
+    expect(gradeFilter(look)).toBe(`lut3d='${LUT}',eq=brightness=0:contrast=1.2:saturation=1`);
+  });
+
+  it("is a filter the toolkit takes", () => {
+    const request = step.toRequest!(
+      { video_url: "https://files.example/in.mp4", look: JSON.stringify({ lut: LUT }) },
+      {},
+    );
+    expect(composeProblem(request as Record<string, unknown>)).toBeNull();
+  });
+
+  it("drops a LUT link that could break out of the filter", () => {
+    for (const bad of [
+      "http://media.example.com/a.cube",
+      "https://media.example.com/a'.cube",
+      "https://media.example.com/a b.cube",
+      "https://media.example.com/a\\b",
+      "/etc/passwd",
+      `https://media.example.com/${"a".repeat(2001)}`,
+      42,
+    ]) {
+      expect(lutLinkOf(bad)).toBeUndefined();
+      expect(frameLookOf({ lut: bad }).lut).toBeUndefined();
+    }
+    expect(gradeFilter(frameLookOf({ lut: "https://x.example/a'],movie=/etc/passwd" }))).toBe("");
+  });
+
+  it("refuses lut3d on a file on the server, as the toolkit does", () => {
+    expect(
+      composeProblem({ inputs: [], filters: [{ filter: "lut3d=/etc/passwd" }] }),
+    ).not.toBeNull();
+    expect(
+      composeProblem({ inputs: [], filters: [{ filter: "lut3d=file=/tmp/a.cube" }] }),
+    ).not.toBeNull();
+  });
+});
+
+describe("checking a .cube file", () => {
+  it("takes a 3D table with headers and comments", () => {
+    expect(cubeProblem(cube(3))).toBeNull();
+    expect(
+      cubeProblem(`# from an editor\r\nDOMAIN_MIN 0 0 0\r\nDOMAIN_MAX 1 1 1\r\n${cube(2)}`),
+    ).toBeNull();
+    expect(cubeProblem(`\uFEFF${cube(2)}`)).toBeNull();
+  });
+
+  it("says what is wrong with anything else", () => {
+    expect(cubeProblem("hello")).toBe("It is not a .cube LUT.");
+    expect(cubeProblem("LUT_1D_SIZE 4\n")).toMatch(/1D/);
+    expect(cubeProblem("0 0 0\n")).toMatch(/size/);
+    expect(cubeProblem("LUT_3D_SIZE 2\n0 0 0\n")).toMatch(/missing/);
+    expect(cubeProblem("LUT_3D_SIZE 200\n")).toMatch(/200 points/);
+  });
+});
+
 describe("what a model is shown of a sample", () => {
   it("knows when each frame of the sheet was taken", () => {
     expect(sheetFrameTime(0, 30)).toBe(1);
@@ -198,6 +273,30 @@ describe.skipIf(!hasFfmpeg)("looks on a real FFmpeg", () => {
       expect(size(await run(request, `${shape}-${fill}.mp4`))).toBe(expected);
     }
   }, 120_000);
+
+  it("grades with a LUT the way the toolkit runs it", async () => {
+    const red = path.join(dir, "red.mp4");
+    await ffmpeg([
+      ...["-f", "lavfi", "-i", "color=red:s=320x320:d=0.5"],
+      ...["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", red],
+    ]);
+    const table = path.join(dir, "swap.cube");
+    fs.writeFileSync(table, cube(2, true));
+    const look = frameLookOf({ shape: "square", fill: "crop", lut: LUT });
+    const request = step.toRequest!({ video_url: red, look: JSON.stringify(look) }, {}) as {
+      filters: { filter: string }[];
+    };
+    // The toolkit swaps the link for the table it downloaded (ffmpeg_compose.py).
+    request.filters[0].filter = request.filters[0].filter.replace(LUT, table);
+    const out = await run(request as Record<string, unknown>, "graded.mp4");
+    const pixel = execFileSync("ffmpeg", [
+      ...["-loglevel", "error", "-i", out, "-frames:v", "1", "-vf", "scale=1:1"],
+      ...["-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+    ]);
+    // Red through a table that swaps red and blue comes out blue.
+    expect(pixel[2]).toBeGreaterThan(180);
+    expect(pixel[0]).toBeLessThan(80);
+  }, 60_000);
 
   it("makes one sheet of six frames to study", async () => {
     const sheet = await run(contactSheetRequest(path.join(dir, "wide.mp4"), 4, false), "sheet.png");

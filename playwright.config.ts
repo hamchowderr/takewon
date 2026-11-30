@@ -85,7 +85,14 @@ export default defineConfig({
     {
       // Starts a local backend, pushes the functions to it, and keeps it running.
       command: "npx convex dev",
-      env: { CONVEX_AGENT_MODE: "anonymous" },
+      env: {
+        CONVEX_AGENT_MODE: "anonymous",
+        // Convex stops a query or mutation after 1 second. On a busy two-core CI runner,
+        // with the agent server, the toolkit stand-in and the app all working at once,
+        // even a one-read query can wait past that, and the page shows "This page didn't
+        // load". The local backend gives them 5 seconds instead.
+        DATABASE_UDF_USER_TIMEOUT_SECONDS: "5",
+      },
       url: `${CONVEX}/version`,
       reuseExistingServer: true,
       timeout: 180_000,

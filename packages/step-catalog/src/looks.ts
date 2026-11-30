@@ -42,6 +42,11 @@ export interface FrameLook {
   saturation: number;
   /** -1 (cool, blue) to 1 (warm, orange); 0 leaves it. */
   warmth: number;
+  /**
+   * A link to the team's own colour table (a .cube LUT), applied before the other colour
+   * settings. The toolkit downloads it and checks it is a .cube table.
+   */
+  lut?: string;
 }
 
 export const NEUTRAL_FRAME: FrameLook = {
@@ -65,6 +70,7 @@ const clamp = (value: unknown, low: number, high: number, fallback: number) => {
  */
 export function frameLookOf(value: unknown): FrameLook {
   const look = (value ?? {}) as Record<string, unknown>;
+  const lut = lutLinkOf(look.lut);
   return {
     shape: LOOK_SHAPES.includes(look.shape as LookShape)
       ? (look.shape as LookShape)
@@ -74,12 +80,68 @@ export function frameLookOf(value: unknown): FrameLook {
     contrast: clamp(look.contrast, 0.6, 1.6, 1),
     saturation: clamp(look.saturation, 0, 2, 1),
     warmth: clamp(look.warmth, -1, 1, 0),
+    ...(lut ? { lut } : {}),
   };
+}
+
+/**
+ * A LUT link a look may hold: https, no longer than 2,000 characters, and only characters
+ * that can't end the quoted link in the filter (no quotes, spaces or backslashes).
+ */
+const LUT_LINK = /^https:\/\/[A-Za-z0-9.-]+(:\d+)?\/[A-Za-z0-9._~\/?=&%+-]*$/;
+
+/** The look's LUT link when it is one a filter can carry safely, or nothing. */
+export function lutLinkOf(value: unknown): string | undefined {
+  return typeof value === "string" && value.length <= 2000 && LUT_LINK.test(value)
+    ? value
+    : undefined;
+}
+
+/** The largest LUT editors export: 65 points a side, about 7 MB of text. */
+export const LUT_LARGEST_SIDE = 65;
+export const LUT_LARGEST_BYTES = 12 * 1024 * 1024;
+
+/**
+ * Why a file is not a 3D .cube colour table, in plain words, or null when it is one. The
+ * same check the toolkit makes once it downloads the table, so a bad file is turned away
+ * when it is added, not when a run first uses it.
+ */
+export function cubeProblem(text: string): string | null {
+  let side: number | null = null;
+  let points = 0;
+  const point = /^-?[\d.eE+-]+\s+-?[\d.eE+-]+\s+-?[\d.eE+-]+$/;
+  const header =
+    /^(TITLE\s.*|DOMAIN_MIN(\s+-?[\d.eE+-]+){3}|DOMAIN_MAX(\s+-?[\d.eE+-]+){3}|LUT_IN_VIDEO_RANGE|LUT_OUT_VIDEO_RANGE)$/;
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n|\r/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (line.startsWith("LUT_3D_SIZE")) {
+      const parts = line.split(/\s+/);
+      if (parts.length !== 2 || !/^\d+$/.test(parts[1])) return "Its size can't be read.";
+      side = Number(parts[1]);
+      if (side < 2 || side > LUT_LARGEST_SIDE) {
+        return `It is ${side} points a side. Use one of 2 to ${LUT_LARGEST_SIDE}.`;
+      }
+      continue;
+    }
+    if (line.startsWith("LUT_1D_SIZE")) return "That is a 1D table. Use a 3D .cube LUT.";
+    if (point.test(line)) {
+      points += 1;
+      continue;
+    }
+    if (header.test(line)) continue;
+    return "It is not a .cube LUT.";
+  }
+  if (side === null) return "It does not say its size (LUT_3D_SIZE).";
+  if (points !== side ** 3) return "Some of its colours are missing.";
+  return null;
 }
 
 /** The colour filters for a look, or nothing when it leaves the colour as it is. */
 export function gradeFilter(look: FrameLook): string {
   const parts: string[] = [];
+  const lut = lutLinkOf(look.lut);
+  if (lut) parts.push(`lut3d='${lut}'`);
   if (look.brightness !== 0 || look.contrast !== 1 || look.saturation !== 1) {
     parts.push(
       `eq=brightness=${look.brightness}:contrast=${look.contrast}:saturation=${look.saturation}`,
@@ -206,7 +268,7 @@ export const savedLookStep: StepDefinition = defineStep({
   category: "recipe",
   title: "Match A Saved Look",
   description:
-    "Puts the video into one of your saved looks: the same shape, the same way of filling it and the same colour as the video the look was copied from. The same plain rules every time, no AI.",
+    "Puts the video into one of your saved looks: the same shape, the same way of filling it and the same colour as the video the look was copied from, or the colour of your own LUT. The same plain rules every time, no AI.",
   endpoint: "/v1/ffmpeg/compose",
   method: "POST",
   output: "files",

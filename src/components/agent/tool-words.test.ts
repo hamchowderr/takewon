@@ -56,6 +56,11 @@ const KNOWN_TOOL_IDS = [
   "firecrawl_scrape",
   "getWeather",
   "searchKnowledge",
+  "computer_status",
+  "computer_choose_files",
+  "computer_watch_folder",
+  "computer_save_for_editor",
+  "computer_open_saved",
 ];
 
 describe("what the agent's tools are called", () => {
@@ -155,6 +160,56 @@ describe("what the agent's tools are called", () => {
     expect(toolWords("switch_automation", { on: false })?.question).toBe(
       "Switch this automation off?",
     );
+  });
+});
+
+describe("the agent on this computer", () => {
+  test("each card says what happens on the computer, in plain words", () => {
+    expect(toolWords("computer_choose_files", { folder: "Interviews" })).toEqual({
+      title: "Choosing files on this computer",
+      question: "Open your file picker?",
+      lines: [
+        "You choose which files to send. Nothing else on this computer is read.",
+        "They go to Uploads/Interviews.",
+      ],
+    });
+    expect(toolWords("computer_watch_folder", { automationId: "a1" }).question).toBe(
+      "Open your folder picker?",
+    );
+    const save = toolWords("computer_save_for_editor", { runId: "r1", open: "resolve" });
+    expect(save.question).toBe("Save this run and open it in DaVinci Resolve?");
+    expect(save.lines).toContain("Then the timeline opens in DaVinci Resolve.");
+    expect(toolWords("computer_save_for_editor", { runId: "r1" }).question).toBe(
+      "Save this run to this computer?",
+    );
+    expect(
+      toolWords("computer_open_saved", { path: "C:\\Videos\\Takewon\\Weekly\\Weekly.xml" }),
+    ).toMatchObject({ question: "Open this file?", lines: ["Weekly.xml"] });
+    expect(
+      toolWords("computer_open_saved", { path: "/Users/sam/Weekly.fcpxml", show: true }),
+    ).toMatchObject({
+      question: "Show this file in its folder?",
+      lines: ["Weekly.fcpxml"],
+    });
+  });
+
+  test("what came back is said plainly", () => {
+    expect(resultWords("computer_status", { connected: false, watchedFolders: [] })).toEqual([
+      "The desktop app is not open.",
+    ]);
+    expect(resultWords("computer_choose_files", { sent: [{}, {}], failed: ["b.mp4"] })).toEqual([
+      "Sent 2 files",
+      "Could not send: b.mp4",
+    ]);
+    expect(resultWords("computer_choose_files", { sent: [], failed: [] })).toEqual([
+      "Nothing was chosen.",
+    ]);
+    expect(
+      resultWords("computer_save_for_editor", {
+        folder: "C:\\Videos\\Takewon\\Weekly",
+        opened: "Weekly.xml",
+      }),
+    ).toEqual(["Saved to C:\\Videos\\Takewon\\Weekly", "Opened Weekly.xml"]);
   });
 });
 
