@@ -16,7 +16,13 @@ import {
   findMarkers,
   findRetakes,
   isTakeLabel,
+  jcutLeads,
+  keptFrames,
+  MAX_JCUT,
   planCleanup,
+  readSyncCheck,
+  syncCheckRequest,
+  syncSentence,
   type Word,
 } from "../src";
 
@@ -63,6 +69,7 @@ describe("cleanupSettings", () => {
       hooks: "count",
       hookCount: 9,
       creator: "Jane",
+      jcut: 0,
     });
     expect(cleanupSettings({ hooks: "nonsense" }).hooks).toBe("said");
   });
@@ -251,87 +258,205 @@ describe("labels and rates", () => {
   });
 });
 
+describe("J-cuts", () => {
+  it("are off unless asked for, and kept to 0 to 10 frames", () => {
+    expect(CLEANUP_DEFAULTS.jcut).toBe(0);
+    expect(cleanupSettings({}).jcut).toBe(0);
+    expect(cleanupSettings({ jcut: 4 }).jcut).toBe(4);
+    expect(cleanupSettings({ jcut: 3.6 }).jcut).toBe(4);
+    expect(cleanupSettings({ jcut: 99 }).jcut).toBe(MAX_JCUT);
+    expect(cleanupSettings({ jcut: -2 }).jcut).toBe(0);
+    expect(cleanupSettings({ jcut: "4" }).jcut).toBe(0);
+  });
+
+  it("lead every join but the first, never by more than half a stretch", () => {
+    const frames: [number, number][] = [
+      [0, 59],
+      [90, 95],
+      [120, 200],
+    ];
+    expect(jcutLeads(frames, 0)).toEqual([0, 0, 0]);
+    // The middle stretch is 6 frames long, so the joins either side of it lead by 3 at most.
+    expect(jcutLeads(frames, 4)).toEqual([0, 3, 3]);
+    expect(jcutLeads([[0, 100]], 4)).toEqual([0]);
+  });
+
+  it("cut the picture later than the sound at each join, the same length overall", () => {
+    const part = {
+      keep: [
+        { start: 1, end: 3 },
+        { start: 5, end: 7 },
+      ],
+    };
+    const request = cleanupRequest("https://x/take.mp4", part, 30, 4) as {
+      filters: { filter: string }[];
+    };
+    const filters = request.filters.map((one) => one.filter);
+    // Read from 1 s: frames 0-59 and 120-179.
+    expect(filters).toContain("[pv0]trim=start_frame=0:end_frame=64,setpts=PTS-STARTPTS[cv0]");
+    expect(filters).toContain("[pv1]trim=start_frame=124:end_frame=180,setpts=PTS-STARTPTS[cv1]");
+    expect(filters).toContain(
+      "[pa0]atrim=start_sample=0:end_sample=96000,asetpts=PTS-STARTPTS[ca0]",
+    );
+    expect(filters).toContain(
+      "[pa1]atrim=start_sample=192000:end_sample=288000,asetpts=PTS-STARTPTS[ca1]",
+    );
+    expect(filters).toContain("[cv0][cv1]concat=n=2:v=1:a=0[v]");
+    expect(filters).toContain("[ca0][ca1]concat=n=2:v=0:a=1[a]");
+  });
+
+  it("asks the toolkit to check lip sync at every join, skipping the lead", () => {
+    const part = {
+      keep: [
+        { start: 1, end: 3 },
+        { start: 5, end: 7 },
+      ],
+    };
+    expect(keptFrames(part, 30).frames).toEqual([
+      [0, 59],
+      [120, 179],
+    ]);
+    expect(syncCheckRequest("https://x/clean.mp4", "https://x/take.mp4", part, 30, 4)).toEqual({
+      video_url: "https://x/clean.mp4",
+      source_url: "https://x/take.mp4",
+      segments: [
+        { start: 1, end: 3, output: 0 },
+        { start: 5, end: 7, output: 2 },
+      ],
+      rate: 30,
+      lead_frames: 4,
+    });
+    expect(
+      syncCheckRequest("https://x/clean.mp4", "https://x/take.mp4", part, 30),
+    ).not.toHaveProperty("lead_frames");
+  });
+});
+
+describe("the lip-sync answer", () => {
+  const answer = {
+    in_sync: false,
+    checked: 3,
+    off: 1,
+    worst_ms: 167,
+    joins: [
+      { at: 0, checked: true, voice_late_ms: 0, in_sync: true },
+      { at: 42.3, checked: true, voice_late_ms: 167, in_sync: false },
+      { at: 70, checked: false, voice_late_ms: null, in_sync: null, reason: "too short" },
+      { at: 81, checked: true, voice_late_ms: 33, in_sync: true },
+    ],
+  };
+
+  it("keeps the joins that are off", () => {
+    expect(readSyncCheck({ response: answer })).toEqual({
+      inSync: false,
+      checked: 3,
+      off: [{ at: 42.3, lateMs: 167 }],
+      worstMs: 167,
+    });
+    expect(readSyncCheck(null)).toBeNull();
+    expect(readSyncCheck({ response: "failed" })).toBeNull();
+  });
+
+  it("says it plainly", () => {
+    expect(syncSentence(readSyncCheck(answer)!)).toBe("Voice 167 ms behind the lips at 0:42.");
+    expect(syncSentence({ inSync: true, checked: 12, off: [], worstMs: 33 })).toBe(
+      "Lip sync checked at 12 joins: all in sync.",
+    );
+    expect(
+      syncSentence({ inSync: false, checked: 2, off: [{ at: 125, lateMs: -60 }], worstMs: -60 }),
+    ).toBe("Voice 60 ms ahead of the lips at 2:05.");
+    expect(syncSentence({ inSync: null, checked: 0, off: [], worstMs: null })).toMatch(
+      /could not be checked/,
+    );
+  });
+});
+
 describe("cleanupRequest on real FFmpeg", () => {
   const dir = mkdtempSync(join(tmpdir(), "cleanup-"));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("keeps only the chosen stretches, with picture and sound the same length", async () => {
-    const source = join(dir, "take.mp4");
-    // 12 s of a moving test picture with a tone that is silent from 3 s to 8 s.
-    await run("ffmpeg", [
-      "-y",
-      "-f",
-      "lavfi",
-      "-i",
-      "testsrc2=size=320x240:rate=30:duration=12",
-      "-f",
-      "lavfi",
-      "-i",
-      "sine=frequency=440:duration=12",
-      "-filter_complex",
-      "[1:a]volume='if(between(t,3,8),0,1)':eval=frame[a]",
-      "-map",
-      "0:v",
-      "-map",
-      "[a]",
-      "-c:v",
-      "libx264",
-      "-preset",
-      "ultrafast",
-      "-c:a",
-      "aac",
-      "-shortest",
-      source,
-    ]);
-    const request = cleanupRequest(
-      source,
-      {
-        keep: [
-          { start: 0.5, end: 3.1 },
-          { start: 7.9, end: 11 },
-        ],
-      },
-      29.97,
-    ) as {
-      inputs: { file_url: string; options: { option: string; argument?: string | number }[] }[];
-      filters: { filter: string }[];
-      outputs: { options: { option: string; argument?: string | number }[] }[];
-    };
-    const flat = (options: { option: string; argument?: string | number }[]) =>
-      options.flatMap((item) =>
-        item.argument === undefined ? [item.option] : [item.option, String(item.argument)],
-      );
-    const out = join(dir, "clean.mp4");
-    await run("ffmpeg", [
-      "-y",
-      ...flat(request.inputs[0].options),
-      "-i",
-      request.inputs[0].file_url,
-      "-filter_complex",
-      request.filters.map((filter) => filter.filter).join(";"),
-      ...flat(request.outputs[0].options).filter((part) => part !== "mp4" && part !== "-f"),
-      out,
-    ]);
-    const probe = async (stream: string) =>
-      Number(
-        (
-          await run("ffprobe", [
-            "-v",
-            "error",
-            "-select_streams",
-            stream,
-            "-show_entries",
-            "stream=duration",
-            "-of",
-            "csv=p=0",
-            out,
-          ])
-        ).stdout.trim(),
-      );
-    const video = await probe("v:0");
-    const audio = await probe("a:0");
-    expect(video).toBeCloseTo(2.6 + 3.1, 1);
-    expect(audio).toBeCloseTo(2.6 + 3.1, 1);
-    expect(Math.abs(video - audio)).toBeLessThan(0.05);
-  }, 60_000);
+  it.each([0, 4])(
+    "keeps only the chosen stretches, picture and sound the same length (J-cut %i)",
+    async (jcut) => {
+      const source = join(dir, "take.mp4");
+      // 12 s of a moving test picture with a tone that is silent from 3 s to 8 s.
+      await run("ffmpeg", [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=320x240:rate=30:duration=12",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=12",
+        "-filter_complex",
+        "[1:a]volume='if(between(t,3,8),0,1)':eval=frame[a]",
+        "-map",
+        "0:v",
+        "-map",
+        "[a]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-c:a",
+        "aac",
+        "-shortest",
+        source,
+      ]);
+      const request = cleanupRequest(
+        source,
+        {
+          keep: [
+            { start: 0.5, end: 3.1 },
+            { start: 7.9, end: 11 },
+          ],
+        },
+        29.97,
+        jcut,
+      ) as {
+        inputs: { file_url: string; options: { option: string; argument?: string | number }[] }[];
+        filters: { filter: string }[];
+        outputs: { options: { option: string; argument?: string | number }[] }[];
+      };
+      const flat = (options: { option: string; argument?: string | number }[]) =>
+        options.flatMap((item) =>
+          item.argument === undefined ? [item.option] : [item.option, String(item.argument)],
+        );
+      const out = join(dir, `clean-${jcut}.mp4`);
+      await run("ffmpeg", [
+        "-y",
+        ...flat(request.inputs[0].options),
+        "-i",
+        request.inputs[0].file_url,
+        "-filter_complex",
+        request.filters.map((filter) => filter.filter).join(";"),
+        ...flat(request.outputs[0].options).filter((part) => part !== "mp4" && part !== "-f"),
+        out,
+      ]);
+      const probe = async (stream: string) =>
+        Number(
+          (
+            await run("ffprobe", [
+              "-v",
+              "error",
+              "-select_streams",
+              stream,
+              "-show_entries",
+              "stream=duration",
+              "-of",
+              "csv=p=0",
+              out,
+            ])
+          ).stdout.trim(),
+        );
+      const video = await probe("v:0");
+      const audio = await probe("a:0");
+      expect(video).toBeCloseTo(2.6 + 3.1, 1);
+      expect(audio).toBeCloseTo(2.6 + 3.1, 1);
+      expect(Math.abs(video - audio)).toBeLessThan(0.05);
+    },
+    60_000,
+  );
 });

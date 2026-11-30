@@ -2,6 +2,7 @@
 
 import {
   type AutomationEdge,
+  carouselNodeSettings,
   type AutomationNode,
   type Brand,
   BRANCH_LABELS,
@@ -23,8 +24,11 @@ import {
   waitSentence,
   approvalShort,
   waitsForRun,
+  editStyleSettings,
+  STRENGTH_LABELS,
 } from "@takewon/automation-core";
-import { getStep, type StepCategory } from "@takewon/step-catalog";
+import { CAROUSEL_LAYOUTS, getStep, type StepCategory } from "@takewon/step-catalog";
+import { builtinEntry } from "@takewon/style-library";
 import {
   BaseEdge,
   type Edge,
@@ -52,6 +56,7 @@ import {
   Image as ImageIcon,
   type LucideIcon,
   Music,
+  Palette,
   PictureInPicture2,
   Plus,
   Scissors,
@@ -65,6 +70,7 @@ import {
   ListOrdered,
   AudioLines,
   ClipboardList,
+  GalleryHorizontal,
   PanelsTopLeft,
   Terminal,
   TriangleAlert,
@@ -148,6 +154,14 @@ const CATEGORY_TINTS: Record<StepCategory, string> = {
 export const TRIGGER_TINT = "text-rose-600 dark:text-rose-400";
 const LOGIC_TINT = "text-indigo-600 dark:text-indigo-400";
 
+/** "Boardroom, Normal": the style an Edit In A Style step uses, and how strongly. */
+export function editStyleLine(input: Record<string, unknown> | undefined): string {
+  const { style, strength } = editStyleSettings(input ?? {});
+  if (!style) return "Pick a style";
+  const name = style.startsWith("builtin:") ? builtinEntry(style)?.name : "Saved style";
+  return `${name ?? "Style no longer there"}, ${STRENGTH_LABELS[strength]}`;
+}
+
 /** The icon, colour and second line for a step, shared by the canvas and the small previews. */
 export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">): {
   icon: LucideIcon;
@@ -197,6 +211,14 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
       icon: Bot,
       tint: "text-orange-600 dark:text-orange-400",
       kind: "AI picks the moments",
+    };
+  }
+  if (node.kind === "carousel") {
+    const layout = CAROUSEL_LAYOUTS.find((one) => one.id === carouselNodeSettings(node.input).layout);
+    return {
+      icon: GalleryHorizontal,
+      tint: "text-orange-600 dark:text-orange-400",
+      kind: `AI writes it, ${layout?.title ?? "Headline"}`,
     };
   }
   if (node.kind === "chapters") {
@@ -273,6 +295,13 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
       kind: waitsForRun(node) ? "Waits for it to finish" : "Starts it and carries on",
     };
   }
+  if (node.kind === "edit-style") {
+    return {
+      icon: Palette,
+      tint: "text-amber-600 dark:text-amber-400",
+      kind: editStyleLine(node.input),
+    };
+  }
   if (node.kind === "export") {
     return {
       icon: Clapperboard,
@@ -331,7 +360,7 @@ const caption =
   "pointer-events-none absolute top-full left-1/2 mt-2 grid w-44 -translate-x-1/2 text-center leading-tight";
 const handle = "!size-2.5 !border-2 !border-background !bg-muted-foreground";
 const plus =
-  "nodrag bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute left-full ml-10 flex -translate-y-1/2 items-center justify-center rounded-md shadow-xs outline-none before:absolute before:right-full before:h-px before:w-10 before:bg-[var(--xy-edge-stroke-default,#b1b1b7)] focus-visible:ring-3";
+  "nodrag bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute left-full ml-10 flex -translate-y-1/2 items-center justify-center rounded-md shadow-xs outline-none before:absolute before:right-full before:h-px before:w-10 before:bg-[var(--xy-edge-stroke-default,#b1b1b7)] focus-visible:ring-3 pointer-coarse:after:absolute pointer-coarse:after:-inset-3";
 /** How far down the tile each way out of an If sits, in percent: Yes above, No below. */
 const WAY_TOP = [28, 72];
 /** How far down the tile the way out for when a step fails sits, in percent. */
@@ -577,7 +606,7 @@ function FlowEdge({
             aria-label="Add a step here"
             onClick={() => insert(source, target)}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
-            className="nodrag nopan bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 pointer-events-auto absolute flex size-5 items-center justify-center rounded-md shadow-xs opacity-70 outline-none transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-3"
+            className="nodrag nopan bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 pointer-events-auto absolute flex size-5 items-center justify-center rounded-md shadow-xs opacity-70 outline-none pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-4 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-3"
           >
             <Plus className="size-3" aria-hidden="true" />
           </button>

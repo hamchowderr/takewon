@@ -1,0 +1,196 @@
+import {
+  CAROUSEL_LAYOUT_IDS,
+  type CarouselLayout,
+  type CarouselSize,
+  MAX_CAROUSEL_SLIDES,
+  type Slide,
+} from "@takewon/step-catalog";
+import { findQuote, type Word } from "./moments";
+
+/**
+ * The Carousel From A Video step: the AI reads each video's transcript and writes a
+ * carousel from what was said (a hook, the points, a call to action), then the toolkit
+ * draws it in the team's brand. Like Best moments, the AI only writes from the words: each
+ * slide quotes what it was made from, and a slide whose quote is not in the transcript
+ * word for word is left out. A quote slide's words must be said exactly, and a number
+ * slide's figure must be in what was said. The call to action comes from the step's own
+ * settings, not the AI.
+ */
+
+export const CAROUSEL_FRAME_LAYOUTS: readonly CarouselLayout[] = ["frame-above", "full-bleed"];
+
+export interface CarouselNodeSettings {
+  /** Slides in all, hook and call to action included. */
+  count: number;
+  layout: CarouselLayout;
+  size: CarouselSize;
+  /** The last slide's words; empty for no last slide. */
+  cta: string;
+  handle: string;
+  name: string;
+  lookFor: string;
+}
+
+export const MIN_CAROUSEL_SLIDES = 3;
+export const CAROUSEL_NODE_MAX = 12;
+
+export const CAROUSEL_DEFAULTS: CarouselNodeSettings = {
+  count: 7,
+  layout: "headline",
+  size: "4:5",
+  cta: "Follow for more",
+  handle: "",
+  name: "",
+  lookFor: "",
+};
+
+const text = (value: unknown, max: number, fallback: string) =>
+  typeof value === "string" ? value.trim().slice(0, max) : fallback;
+
+/** The step's settings, with anything missing or out of range set to its default. */
+export function carouselNodeSettings(input: Record<string, unknown>): CarouselNodeSettings {
+  const count =
+    typeof input.count === "number" && Number.isFinite(input.count)
+      ? Math.round(input.count)
+      : CAROUSEL_DEFAULTS.count;
+  return {
+    count: Math.max(MIN_CAROUSEL_SLIDES, Math.min(CAROUSEL_NODE_MAX, count)),
+    layout: (CAROUSEL_LAYOUT_IDS as readonly string[]).includes(input.layout as string)
+      ? (input.layout as CarouselLayout)
+      : CAROUSEL_DEFAULTS.layout,
+    size: input.size === "1:1" ? "1:1" : "4:5",
+    cta: text(input.cta, 200, CAROUSEL_DEFAULTS.cta),
+    handle: text(input.handle, 60, ""),
+    name: text(input.name, 60, ""),
+    lookFor: text(input.lookFor, 1000, ""),
+  };
+}
+
+/** What the AI is asked for, beside the transcript. */
+export function carouselAsk(settings: CarouselNodeSettings) {
+  return {
+    // The hook and the slides between it and the call to action.
+    slides: settings.count - (settings.cta ? 1 : 0),
+    lookFor: settings.lookFor,
+  };
+}
+
+/** One slide as the AI wrote it, before it is checked. */
+export interface CarouselPick {
+  kind: "hook" | "point" | "list" | "quote" | "number";
+  title: string;
+  body: string;
+  items: string[];
+  number: string;
+  /** The words said that the slide was made from. */
+  said: string;
+}
+
+const str = (value: unknown, max: number) =>
+  typeof value === "string" ? value.trim().slice(0, max) : "";
+const KINDS = new Set(["hook", "point", "list", "quote", "number"]);
+
+/** The slides in the AI's answer, keeping only well-formed ones, hook first. */
+export function carouselPicksFrom(answer: unknown): CarouselPick[] {
+  const raw = (answer ?? {}) as { hook?: unknown; slides?: unknown };
+  const read = (item: unknown, kind?: CarouselPick["kind"]): CarouselPick | null => {
+    const one = (item ?? {}) as Record<string, unknown>;
+    const picked =
+      kind ?? (KINDS.has(one.kind as string) ? (one.kind as CarouselPick["kind"]) : "point");
+    const pick: CarouselPick = {
+      kind: picked,
+      title: str(one.title, 200),
+      body: str(one.body, 500),
+      items: Array.isArray(one.items)
+        ? one.items
+            .map((entry) => str(entry, 120))
+            .filter(Boolean)
+            .slice(0, 6)
+        : [],
+      number: str(one.number, 12),
+      said: str(one.said, 2000),
+    };
+    return pick.said && (pick.title || pick.items.length > 0 || pick.number) ? pick : null;
+  };
+  const hook = raw.hook ? read(raw.hook, "hook") : null;
+  const rest = Array.isArray(raw.slides)
+    ? raw.slides
+        .map((item) => read(item))
+        .filter((pick): pick is CarouselPick => pick !== null && pick.kind !== "hook")
+    : [];
+  return [...(hook ? [hook] : []), ...rest].slice(0, MAX_CAROUSEL_SLIDES * 2);
+}
+
+/** A planned slide, with where in the video it was said. */
+export interface PlannedSlide extends Slide {
+  /** Seconds into the video the words it was made from start; missing for the last slide. */
+  at?: number;
+}
+
+const digits = (value: string) => value.replace(/[^0-9]/g, "");
+
+/**
+ * The slides that hold up against the transcript, and how many did not. The call to
+ * action from the settings goes last. Null slides when there is no hook or too few slides.
+ */
+export function carouselFromPicks(
+  words: Word[],
+  picks: CarouselPick[],
+  settings: CarouselNodeSettings,
+): { slides: PlannedSlide[]; dropped: number } {
+  const room = settings.count - (settings.cta ? 1 : 0);
+  const kept: PlannedSlide[] = [];
+  let dropped = 0;
+  for (const pick of picks) {
+    if (kept.length >= room) break;
+    const found = findQuote(words, pick.said);
+    const saidWords = found ? words.slice(found.first, found.last + 1) : [];
+    const said = saidWords.map((word) => word.text).join(" ");
+    const ok =
+      found !== null &&
+      // A quote slide shows words as said, so they must be said exactly.
+      (pick.kind !== "quote" || findQuote(saidWords, pick.title) !== null) &&
+      // A number slide's figure must be one that was said.
+      (pick.kind !== "number" ||
+        (digits(pick.number) !== "" && digits(said).includes(digits(pick.number)))) &&
+      (pick.kind !== "list" || pick.items.length > 0) &&
+      (pick.kind === "hook") === (kept.length === 0);
+    if (!ok) {
+      dropped++;
+      continue;
+    }
+    const slide: PlannedSlide = { kind: pick.kind, at: saidWords[0]!.start };
+    if (pick.title) slide.title = pick.title;
+    if (pick.body && pick.kind !== "quote") slide.body = pick.body;
+    if (pick.kind === "list") slide.items = pick.items;
+    if (pick.kind === "number") slide.number = pick.number;
+    if (pick.kind === "quote" && settings.name) slide.who = settings.name;
+    kept.push(slide);
+  }
+  if (settings.cta) {
+    kept.push({
+      kind: "cta",
+      title: settings.cta,
+      ...(settings.handle ? { body: settings.handle } : {}),
+    });
+  }
+  return { slides: kept, dropped };
+}
+
+/** Why no carousel could be made from these slides, or null when it can. */
+export function carouselShortfall(slides: PlannedSlide[]): string | null {
+  const written = slides.filter((slide) => slide.kind !== "cta");
+  if (written.length === 0 || written[0]!.kind !== "hook") {
+    return "No hook could be checked against what was said, so no carousel was made.";
+  }
+  if (written.length < 2) {
+    return "Too few slides could be checked against what was said to make a carousel.";
+  }
+  return null;
+}
+
+/** A slide as the toolkit takes it, without where it was said. */
+export function drawnSlide(slide: PlannedSlide): Slide {
+  const { at: _at, ...rest } = slide;
+  return rest;
+}

@@ -205,13 +205,18 @@ export function SettingsTabs({
     <Tabs value={open} onValueChange={choose} className="gap-8">
       {/* One tab has nothing to switch to, so it shows no tabs at all. */}
       {tabs.length > 1 && (
-        <TabsList variant="line" aria-label={label} className="-ml-3">
+        // On a phone the tabs go onto a second row rather than running off the side.
+        <TabsList
+          variant="line"
+          aria-label={label}
+          className="-ml-3 max-w-[calc(100%+0.75rem)] flex-wrap justify-start gap-y-3 group-data-horizontal/tabs:h-auto"
+        >
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.id}
               value={tab.id}
               // No box around a focused tab: the underline and darker text show it instead.
-              className="focus-visible:text-foreground flex-none focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none focus-visible:after:opacity-100"
+              className="focus-visible:text-foreground h-8 pointer-coarse:h-10 flex-none focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none focus-visible:after:opacity-100"
             >
               {tab.label}
               {tab.mark}

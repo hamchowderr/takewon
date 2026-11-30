@@ -1,0 +1,86 @@
+import {
+  applyEditStyles,
+  type AutomationEdge,
+  type AutomationNode,
+  EDIT_STYLE_KIND,
+  type EditStrength,
+  type EditStyleRecipe,
+  editStyleSettings,
+} from "@takewon/automation-core";
+import { builtinEntry, editStyleRecipe, parseId, type StyleEntry } from "@takewon/style-library";
+
+import type { Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
+import { savedEntry } from "../styleLibrary";
+import { brandOf } from "./queue";
+
+/** The style a run used, kept on the run so it shows which one and which version. */
+export interface UsedEditStyle {
+  nodeId: string;
+  id: string;
+  name: string;
+  version: number;
+  strength: EditStrength;
+}
+
+/** One entry by id: Takewon's own, or one the team saved (never another team's). */
+export async function editStyleEntryOf(
+  ctx: QueryCtx,
+  organizationId: string,
+  id: string,
+): Promise<StyleEntry | null> {
+  const parsed = parseId(id);
+  if (!parsed) return null;
+  if (parsed.source === "builtin") return builtinEntry(id);
+  const docId = ctx.db.normalizeId("styleEntries", parsed.id);
+  const doc = docId ? await ctx.db.get(docId) : null;
+  if (!doc || doc.organizationId !== organizationId || doc.status !== "approved") return null;
+  return savedEntry(doc);
+}
+
+/**
+ * The run's steps with each Edit In A Style step's style laid on, and the styles used.
+ * A style that cannot be found (deleted, or not the team's) leaves the steps as they are.
+ */
+export async function withEditStyles(
+  ctx: QueryCtx,
+  organizationId: string,
+  clientId: Id<"clients"> | undefined,
+  nodes: AutomationNode[],
+  edges: AutomationEdge[],
+): Promise<{ nodes: AutomationNode[]; used: UsedEditStyle[] }> {
+  const styleNodes = nodes.filter((node) => node.kind === EDIT_STYLE_KIND && !node.off);
+  if (styleNodes.length === 0) return { nodes, used: [] };
+
+  const recipes: Record<string, { recipe: EditStyleRecipe; strength: EditStrength }> = {};
+  const used: UsedEditStyle[] = [];
+  for (const node of styleNodes) {
+    const { style, strength } = editStyleSettings(node.input ?? {});
+    const entry = style ? await editStyleEntryOf(ctx, organizationId, style) : null;
+    if (!entry || entry.kind !== "edit_style") continue;
+    // References inside a saved style (a saved look, a saved caption style) are looked up first.
+    const refs = new Map<string, StyleEntry | null>();
+    for (const item of (entry.body.items as { ref?: unknown }[] | undefined) ?? []) {
+      if (typeof item?.ref === "string" && !refs.has(item.ref)) {
+        refs.set(item.ref, await editStyleEntryOf(ctx, organizationId, item.ref));
+      }
+    }
+    recipes[node.id] = {
+      recipe: editStyleRecipe(entry, (id) => refs.get(id) ?? null),
+      strength,
+    };
+    used.push({
+      nodeId: node.id,
+      id: entry.id,
+      name: entry.name,
+      version: entry.version,
+      strength,
+    });
+  }
+  if (used.length === 0) return { nodes, used };
+  const brand = await brandOf(ctx, organizationId, clientId);
+  return {
+    nodes: applyEditStyles(nodes, edges, recipes, { hasMusic: Boolean(brand.music) }),
+    used,
+  };
+}

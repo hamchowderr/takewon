@@ -2,7 +2,7 @@ import { api } from "@convex/_generated/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
-import { answerQuery, mutationOf } from "@/test/convex";
+import { answerQuery, mutationOf, place, replaced } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
 import { JobsView } from "./jobs-view";
@@ -103,6 +103,42 @@ describe("the Jobs page", () => {
     answerQuery(api.jobs.list, []);
     renderInApp(<JobsView />);
     expect(screen.getByRole("link", { name: "Browse steps" })).toHaveAttribute("href", "/steps");
+  });
+
+  test("shows steps run by hand at first, and Everything on asking, kept in the address", () => {
+    place.pathname = "/jobs";
+    answerQuery(api.jobs.list, ({ show }: Record<string, unknown>) =>
+      show === "all" ? [job("j1"), job("j2", { madeFor: "run", run: null })] : [job("j1")],
+    );
+    renderInApp(<JobsView />);
+    expect(screen.getByRole("tab", { name: "Run By Hand" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText(/Steps you ran by hand/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("href", "/runs");
+    expect(document.querySelector("[data-job='j2']")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Everything" }));
+    expect(replaced).toHaveBeenCalledWith("/jobs?show=all");
+  });
+
+  test("in Everything, a step an automation ran links to its run", () => {
+    place.pathname = "/jobs";
+    place.search = "show=all";
+    answerQuery(api.jobs.list, [
+      job("j1", {
+        madeFor: "run",
+        run: { runId: "r1", automationId: "a1", automationName: "Weekly clips" },
+      }),
+      job("j2", { madeFor: "library", run: null }),
+    ]);
+    renderInApp(<JobsView />);
+    const first = document.querySelector("[data-job='j1']") as HTMLElement;
+    expect(
+      within(first).getByRole("link", { name: "Part of a run of Weekly clips" }),
+    ).toHaveAttribute("href", "/automations/a1/runs/r1");
+    const second = document.querySelector("[data-job='j2']") as HTMLElement;
+    expect(second).toHaveTextContent("Made for your Library");
   });
 
   test("a video from a pasted link is named by its platform, says why it failed, and is tried again", async () => {

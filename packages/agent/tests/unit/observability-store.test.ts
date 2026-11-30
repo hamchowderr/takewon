@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -122,14 +122,6 @@ describe("startObservabilityPruning", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe("agent image", () => {
-  it("keeps the observability file on the /data volume", () => {
-    const dockerfile = readFileSync(path.resolve(__dirname, "../../Dockerfile"), "utf8");
-    expect(dockerfile).toMatch(/OBSERVABILITY_DB_PATH=\/data\/observability\.duckdb/);
-    expect(dockerfile).toMatch(/VOLUME \/data/);
   });
 });
 

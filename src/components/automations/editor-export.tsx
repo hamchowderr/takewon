@@ -26,14 +26,11 @@ import {
   saveToDesktop,
   showOnDesktop,
 } from "@/lib/desktop";
+import { saveFile, saveFiles } from "@/lib/save-file";
 
-/** Saves a file on the person's computer. */
+/** Saves a file on the person's computer, or hands it to the share sheet on a phone. */
 function saveBlob(name: string, blob: Blob) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  void saveFile(name, blob);
 }
 
 const save = (name: string, text: string) =>
@@ -57,16 +54,19 @@ export function clipName(url: string, index: number, names: Record<string, strin
  */
 async function saveClips(clips: string[], names: Record<string, string>) {
   let opened = 0;
+  const fetched: { name: string; blob: Blob }[] = [];
   for (const [index, url] of clips.entries()) {
     try {
       const response = await fetch(url);
       if (!response.ok) throw new Error(String(response.status));
-      saveBlob(clipName(url, index, names), await response.blob());
+      fetched.push({ name: clipName(url, index, names), blob: await response.blob() });
     } catch {
       window.open(url, "_blank", "noopener");
       opened++;
     }
   }
+  // On a phone the clips go to the share sheet together, where "Save Video" puts them in Photos.
+  await saveFiles(fetched);
   if (opened > 0) {
     toast.info(
       `${opened} ${opened === 1 ? "clip" : "clips"} opened in a new tab. Save ${opened === 1 ? "it" : "them"} from there.`,

@@ -192,6 +192,11 @@ const envSchema = z
     // (see mastra.ai/models). Thread auto-titles derive a cheap model from this same
     // provider automatically (lib/memory.ts). Override to run a cheap model in dev.
     CHAT_MODEL: z.string().default('anthropic/claude-sonnet-4-6'),
+    // Optional: a model that watches video, for Copy its look (takewon/look.ts), such as
+    // `vercel/google/gemini-3.8-flash` with AI_GATEWAY_API_KEY. It watches a small copy of
+    // the sample instead of reading six frames. Unset: CHAT_MODEL reads the frames.
+    LOOK_MODEL: z.string().optional(),
+    AI_GATEWAY_API_KEY: z.string().optional(),
 
     // Observational memory is ALWAYS on (core to the kit) — no env toggle; what the
     // workspace carries has its own switches below. OM and the agent's workspace are gated OFF when NODE_ENV is 'test'

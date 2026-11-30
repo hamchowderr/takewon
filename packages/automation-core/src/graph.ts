@@ -12,7 +12,8 @@ export interface AutomationNode {
    * "export" makes the timeline files that open the run's cuts in a video editor; "if"
    * sends each file one of two ways; "wait" holds the run for a length of time;
    * "automation" runs another of the team's automations on its files (chain.ts);
-   * "moments" picks the best moments of each video and cuts them as clips; "chapters"
+   * "moments" picks the best moments of each video and cuts them as clips; "carousel"
+   * writes a carousel from what each video says and draws it (carousel.ts); "chapters"
    * groups a long video into chapters (both moments.ts); "broll" lays cutaway footage over
    * each video, and "broll-plan" has the AI say where and what to show first (broll.ts);
    * "motion-plan" has the AI say which pieces go where first,
@@ -21,7 +22,9 @@ export interface AutomationNode {
    * split its hook takes into files of their own (cleanup.ts); "footage-check" measures
    * each video and stops or warns before editing when one has a problem (footage.ts);
    * "subtitles" writes each video's subtitles in other languages (translated-captions.ts);
-   * "send" posts the files that reach it, with the run's details, to an address (send.ts).
+   * "send" posts the files that reach it, with the run's details, to an address (send.ts);
+   * "edit-style" does no work itself: its edit style is laid onto the steps after it when
+   * a run starts (edit-style.ts).
    */
   kind:
     | "step"
@@ -32,6 +35,7 @@ export interface AutomationNode {
     | "wait"
     | "automation"
     | "moments"
+    | "carousel"
     | "chapters"
     | "broll"
     | "broll-plan"
@@ -41,7 +45,8 @@ export interface AutomationNode {
     | "cleanup"
     | "footage-check"
     | "subtitles"
-    | "send";
+    | "send"
+    | "edit-style";
   /** Catalog step id, for kind "step". */
   stepId?: string;
   /** Optional name shown on the canvas instead of the step title. */

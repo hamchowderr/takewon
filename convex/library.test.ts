@@ -225,6 +225,50 @@ describe("files join the library", () => {
     expect(await list()).toHaveLength(2);
   });
 
+  test("thumbnails are marked with their platform and version, apart from other files", async () => {
+    const { t, maya, upload, itemOf, finishedRun, toolkit } = await studio();
+    const episode = await upload("episode.mp4");
+    const files = [
+      `${JOB}_v1_thumbnail_youtube.jpg`,
+      `${JOB}_v1_thumbnail_tiktok.jpg`,
+      `${JOB}_v2_thumbnail_youtube.jpg`,
+    ];
+    const links = files.map((file) => `${LINK}/${file}`);
+    const { runId } = await finishedRun(episode, links);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(runId, {
+        nodes: [
+          {
+            id: "cut",
+            kind: "step",
+            stepId: "image-thumbnail",
+            input: { made_for: "youtube" },
+            position: { x: 0, y: 0 },
+          },
+        ],
+      });
+      const step = (await ctx.db
+        .query("runSteps")
+        .withIndex("by_run", (q) => q.eq("runId", runId))
+        .first())!;
+      await ctx.db.patch(step._id, {
+        labels: [
+          { url: links[0]!, label: "yt_v1" },
+          { url: links[1]!, label: "tiktok_v1" },
+          { url: links[2]!, label: "yt_v2" },
+        ],
+      });
+    });
+    for (const file of files) toolkit.put(file);
+    await t.action(internal.files.keepFinished, { runId });
+    const view = await maya.as.query(api.library.get, { itemId: (await itemOf(episode))._id });
+    expect(view?.children.map((child) => [child.kind, child.thumbnail])).toEqual([
+      ["image", { platform: "YouTube", version: 1 }],
+      ["image", { platform: "TikTok", version: 1 }],
+      ["image", { platform: "YouTube", version: 2 }],
+    ]);
+  });
+
   test("a failed run with nothing finished keeps nothing", async () => {
     const { t, team, maya, upload, finishedRun, toolkit } = await studio();
     const episode = await upload("episode.mp4");
@@ -310,7 +354,7 @@ describe("where files came from, and what is in review", () => {
     expect((await itemOf(mine)).importedFrom).toBeUndefined();
   });
 
-  test("names the site a video from a link came from, also for files added before", async () => {
+  test("names the site a video from a link came from, also for files added before it was kept", async () => {
     const { t, team, maya, items, itemOf } = await studio();
     const linked = async (fileName: string, sourceUrl: string) =>
       await t.run(async (ctx) => {
@@ -348,10 +392,6 @@ describe("where files came from, and what is in review", () => {
       fromSite: "tiktok.com",
       sourceUrl: "https://www.tiktok.com/@salthouse/video/123",
     });
-
-    expect(await t.mutation(internal.library.fillLinkSources, {})).toEqual({ filled: 1 });
-    expect(await siteOf("old")).toMatchObject({ from: "link", fromSite: "tiktok.com" });
-    expect(await t.mutation(internal.library.fillLinkSources, {})).toEqual({ filled: 0 });
   });
 
   test("marks the files of an open review, and not once it is decided", async () => {

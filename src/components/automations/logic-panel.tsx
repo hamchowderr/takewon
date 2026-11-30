@@ -241,6 +241,10 @@ function SendSettings({
         type="url"
         value={url}
         placeholder="https://n8n.example.com/webhook/clips"
+        inputMode="url"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         autoComplete="off"
         className="font-mono text-xs"
         aria-invalid={problem !== null}
