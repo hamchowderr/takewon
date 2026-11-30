@@ -39,6 +39,10 @@ export const captionSettings = z.object({
   spacing: z.number().int().optional(),
   angle: z.number().int().optional(),
   shadow_offset: z.number().int().optional(),
+  box: z.boolean().optional().describe("Each line sits on a solid box instead of an outline"),
+  box_color: z.string().optional().describe("Hex color of the box"),
+  box_padding: z.number().int().optional().describe("Pixels of box around the words"),
+  pop: z.boolean().optional().describe("Captions grow in as they appear"),
 });
 
 export const videoCaption = defineStep({

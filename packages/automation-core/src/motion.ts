@@ -8,6 +8,8 @@
  * graphics" to an automation, the AI's plan is used instead of these rules (aiPlan on the
  * plan step's run step).
  */
+import { TOOLKIT_SOUNDS, type ToolkitSound } from "@takewon/step-catalog";
+
 import { type Chapter, findQuote, quoteKeys, type Word } from "./moments";
 
 // ---------------------------------------------------------------------------------------
@@ -301,6 +303,63 @@ export const PRESET_GROUPS = [
 export type PresetGroup = (typeof PRESET_GROUPS)[number];
 
 /** A look a team can change after picking it. */
+/**
+ * Designs the toolkit draws a lower third, title, chapter, follow card, quote or logo in (its
+ * motion `design`); the first of each is the toolkit's own when none is set. Layout only:
+ * colour and font still come from the brand.
+ */
+export const TITLE_DESIGNS = {
+  lower_third: ["bar", "box", "line", "pill", "news"],
+  title: ["stack", "box", "outline", "underline", "frame"],
+  chapter: ["band", "corner", "line"],
+  follow: ["card", "dark", "pill", "full"],
+  quote: ["card", "big", "accent", "line"],
+  logo: ["corner", "sting", "center"],
+} as const;
+/** Every piece type that has designs. */
+export type DesignedPieceType = keyof typeof TITLE_DESIGNS;
+export type TitleDesigns = { [K in DesignedPieceType]?: (typeof TITLE_DESIGNS)[K][number] };
+export const DESIGNED_PIECE_TYPES = Object.keys(TITLE_DESIGNS) as DesignedPieceType[];
+/** The pieces a titles kit lays out (follow cards and quotes have kits of their own). */
+export const TITLE_PIECE_TYPES = [
+  "lower_third",
+  "title",
+  "chapter",
+] as const satisfies readonly DesignedPieceType[];
+export type TitlePieceType = (typeof TITLE_PIECE_TYPES)[number];
+
+/** Only the designs each piece really has. */
+export function tidyTitleDesigns(value: unknown): TitleDesigns | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const out: Record<string, string> = {};
+  for (const type of DESIGNED_PIECE_TYPES) {
+    const design = (value as Record<string, unknown>)[type];
+    if ((TITLE_DESIGNS[type] as readonly string[]).includes(design as string)) {
+      out[type] = design as string;
+    }
+  }
+  return Object.keys(out).length ? (out as TitleDesigns) : undefined;
+}
+
+/**
+ * A sound kit's swaps: for each of the nine sounds styles use, the toolkit sound played
+ * instead. Left out, a sound plays as it is.
+ */
+export type SoundSet = Partial<Record<MotionSound, ToolkitSound>>;
+
+/** Only swaps from one of the nine to a sound the toolkit has. */
+export function tidySoundSet(value: unknown): SoundSet | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const out: SoundSet = {};
+  for (const sound of MOTION_SOUNDS) {
+    const swap = (value as Record<string, unknown>)[sound];
+    if (TOOLKIT_SOUNDS.includes(swap as ToolkitSound) && swap !== sound) {
+      out[sound] = swap as ToolkitSound;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export interface MotionStyle {
   look: MotionLook;
   busy: MotionBusy;
@@ -311,6 +370,10 @@ export interface MotionStyle {
   sound: SoundLevel;
   /** Whether the AI plan may show things that are typical but not said (a helmet for "gear"). */
   showsUnsaid: boolean;
+  /** How lower thirds, titles and chapters are laid out (from a titles kit). Left out: the toolkit's own. */
+  designs?: TitleDesigns;
+  /** The sounds played in place of the usual ones (from a sound kit). Left out: the usual. */
+  soundSet?: SoundSet;
 }
 
 export interface MotionPreset {
@@ -700,6 +763,8 @@ export function tidyMotionSetup(
           sound: oneOf(SOUND_LEVELS, style.sound, base.style.sound),
           showsUnsaid:
             typeof style.showsUnsaid === "boolean" ? style.showsUnsaid : base.style.showsUnsaid,
+          ...(tidyTitleDesigns(style.designs) ? { designs: tidyTitleDesigns(style.designs) } : {}),
+          ...(tidySoundSet(style.soundSet) ? { soundSet: tidySoundSet(style.soundSet) } : {}),
         },
         hostName: text(input.hostName, 60, "name"),
         hostRole: text(input.hostRole, 60, "role"),
@@ -720,7 +785,13 @@ export function tidyMotionSetup(
 export function motionSetupFor(team: MotionSetup, presetId: unknown): MotionSetup {
   const picked = getPreset(presetId);
   if (!picked || picked.id === team.preset) return team;
-  return { ...team, preset: picked.id, style: picked.style };
+  // Another preset's style, still in the team's title designs and sounds (they come from its kits).
+  const { designs, soundSet } = team.style;
+  return {
+    ...team,
+    preset: picked.id,
+    style: { ...picked.style, ...(designs ? { designs } : {}), ...(soundSet ? { soundSet } : {}) },
+  };
 }
 
 /** The setup as a short text for a model or the agent. */
@@ -1066,7 +1137,14 @@ export function planMotionByRules(input: RulesInput): MotionPlan {
   if (style.opening === "title" && title && on.has("title") && duration >= 4) {
     add({ type: "title", start: 0.2, duration: length("title"), title });
   } else if (style.opening === "logo" && input.logo && duration >= 3) {
-    add({ type: "logo", start: 0.2, duration: length("logo"), image: input.logo });
+    // A sting opens the video on the logo alone, so it starts at once and stays short.
+    const sting = style.designs?.logo === "sting";
+    add({
+      type: "logo",
+      start: sting ? 0 : 0.2,
+      duration: sting ? Math.min(2.2, duration) : length("logo"),
+      image: input.logo,
+    });
   }
 
   // The speaker's name, a moment after they first talk.
@@ -1183,6 +1261,17 @@ export function planSoundsByRules(input: SoundRulesInput): PlacedSound[] {
     .map((one) => ({ ...one, at: round2(one.at) }));
 }
 
+/** The design a team's style gives a piece of this type, if any. */
+const designOf = (
+  designs: TitleDesigns | undefined,
+  piece: Pick<PlacedPiece, "type" | "start">,
+) => {
+  if (!designs || !(DESIGNED_PIECE_TYPES as string[]).includes(piece.type)) return undefined;
+  const design = designs[piece.type as DesignedPieceType];
+  // A sting is only for the opening logo; a logo later on keeps the toolkit's own design.
+  return design === "sting" && piece.start > 0.5 ? undefined : design;
+};
+
 /** The toolkit request (/v1/video/motion) that lays a plan over one video. */
 export function motionRequest(
   url: string,
@@ -1195,6 +1284,16 @@ export function motionRequest(
   const style: Record<string, string> = { look: setup.style.look };
   if (brand.color && /^#[0-9a-f]{6}$/i.test(brand.color)) style.accent = brand.color;
   if (brand.font && /^[A-Za-z0-9 ._-]{1,60}$/.test(brand.font)) style.font = brand.font;
+  // A sound kit swaps each sound, including the one a piece brings when it names none.
+  const swaps = setup.style.soundSet ?? {};
+  const swap = (sound: MotionSound): MotionSound | ToolkitSound => swaps[sound] ?? sound;
+  const pieceSounds = options.pieceSounds ?? true;
+  const pieceSound = (piece: PlacedPiece) => {
+    if (piece.sound === null) return { sound: null };
+    if (piece.sound !== undefined) return { sound: swap(piece.sound) };
+    const usual = pieceSounds ? pieceInfo(piece.type)?.sound : null;
+    return usual && swaps[usual] ? { sound: swaps[usual] } : {};
+  };
   return {
     video_url: url,
     pieces: plan.pieces.map((piece) => ({
@@ -1204,20 +1303,23 @@ export function motionRequest(
       ...(piece.title ? { title: piece.title.slice(0, 200) } : {}),
       ...(piece.subtitle ? { subtitle: piece.subtitle.slice(0, 200) } : {}),
       ...(piece.image ? { image: piece.image } : {}),
-      ...(piece.sound !== undefined ? { sound: piece.sound } : {}),
+      ...pieceSound(piece),
       ...(piece.layer === "behind" ? { layer: "behind" } : {}),
       ...(piece.items?.length
         ? { items: piece.items.slice(0, 6).map((item) => item.slice(0, 60)) }
         : {}),
       ...(piece.shape ? { shape: piece.shape } : {}),
+      ...(designOf(setup.style.designs, piece)
+        ? { design: designOf(setup.style.designs, piece) }
+        : {}),
     })),
-    sounds: plan.sounds,
+    sounds: plan.sounds.map((one) => (swaps[one.sound] ? { ...one, sound: swap(one.sound) } : one)),
     ...(plan.outlines?.length ? { outlines: plan.outlines } : {}),
     ...(plan.zooms?.length ? { zooms: plan.zooms } : {}),
     ...(plan.speaker?.length ? { speaker: plan.speaker } : {}),
     style,
     sound_volume: SOUND_VOLUME[level],
-    piece_sounds: options.pieceSounds ?? true,
+    piece_sounds: pieceSounds,
   };
 }
 

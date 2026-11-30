@@ -301,6 +301,10 @@ const captionLookValidator = v.object({
   position: v.optional(
     v.union(v.literal("top_center"), v.literal("middle_center"), v.literal("bottom_center")),
   ),
+  box: v.optional(v.boolean()),
+  box_color: v.optional(v.string()),
+  box_padding: v.optional(v.number()),
+  pop: v.optional(v.boolean()),
 });
 
 /** A team's captions: misheard words and how to write them, saved looks, a look per shape. */
@@ -325,6 +329,19 @@ export const motionSetupValidator = v.object({
     ending: v.string(),
     sound: v.string(),
     showsUnsaid: v.boolean(),
+    // How lower thirds, titles and chapters are laid out, from a titles kit.
+    designs: v.optional(
+      v.object({
+        lower_third: v.optional(v.string()),
+        title: v.optional(v.string()),
+        chapter: v.optional(v.string()),
+        follow: v.optional(v.string()),
+        quote: v.optional(v.string()),
+        logo: v.optional(v.string()),
+      }),
+    ),
+    // A sound kit's swaps: one of the nine usual sounds -> the toolkit sound played instead.
+    soundSet: v.optional(v.record(v.string(), v.string())),
   }),
   hostName: v.string(),
   hostRole: v.string(),
@@ -3062,6 +3079,11 @@ export default defineSchema({
     ),
     sheetJobId: v.id("jobs"),
     cutsJobId: v.optional(v.id("jobs")),
+    // A small copy of the sample, for a model that watches video (LOOK_MODEL on the agent).
+    clipJobId: v.optional(v.id("jobs")),
+    clipUrl: v.optional(v.string()),
+    // The caption's spot cropped as raw pixels, to measure its exact colours.
+    measureJobId: v.optional(v.id("jobs")),
     width: v.number(),
     height: v.number(),
     duration: v.number(),
@@ -3076,6 +3098,48 @@ export default defineSchema({
   // A team's saved looks, which the Match A Saved Look step puts videos into with plain
   // FFmpeg. `frame` is a FrameLook (step-catalog looks.ts); its captions are a team
   // caption style of the same name, kept with the team's other caption styles.
+  // The Style Library's saved entries (packages/style-library): effects, styles and kits a
+  // person, team or client made. Takewon's own entries are in code, not here. Steps point at
+  // an entry by "saved:<id>"; a person's entries are theirs within this team only.
+  styleEntries: defineTable({
+    organizationId: v.string(),
+    level: v.union(v.literal("profile"), v.literal("team"), v.literal("client")),
+    userId: v.optional(v.string()),
+    clientId: v.optional(v.id("clients")),
+    kind: v.string(),
+    kitKind: v.optional(v.string()),
+    name: v.string(),
+    summary: v.string(),
+    whenToUse: v.string(),
+    whenNotTo: v.string(),
+    tags: v.array(v.string()),
+    status: v.union(v.literal("draft"), v.literal("approved")),
+    version: v.number(),
+    // Settings by kind, as the package's StyleEntry body.
+    body: v.any(),
+    preview: v.optional(
+      v.object({ poster: v.optional(v.string()), video: v.optional(v.string()) }),
+    ),
+    assets: v.optional(v.array(v.object({ name: v.string(), licence: v.string() }))),
+    createdBy: v.string(),
+    approvedBy: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_organization_and_kind", ["organizationId", "kind"]),
+  // Every earlier version of a saved entry, so one can be put back and a run can name the
+  // version it used.
+  styleEntryVersions: defineTable({
+    organizationId: v.string(),
+    entryId: v.id("styleEntries"),
+    version: v.number(),
+    name: v.string(),
+    body: v.any(),
+    savedBy: v.string(),
+    at: v.number(),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_entry_and_version", ["entryId", "version"]),
   teamLooks: defineTable({
     organizationId: v.string(),
     name: v.string(),

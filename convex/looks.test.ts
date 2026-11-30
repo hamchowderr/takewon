@@ -1,3 +1,4 @@
+import { measureSize } from "@takewon/automation-core";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -9,6 +10,8 @@ const TOOLKIT = "https://toolkit.example";
 const AGENT_URL = "https://agent.example";
 const SHEET = "https://files.example/out/sheet.png";
 const SAMPLE = "https://files.example/signed/cafe-sample.mp4";
+const CLIP = "https://files.example/out/small-copy.mp4";
+const SPOT_PIXELS = "https://files.example/out/spot.raw";
 
 const LOOK_ANSWER = JSON.stringify({
   fill: "blur",
@@ -32,8 +35,29 @@ const LOOK_ANSWER = JSON.stringify({
 
 type Sent = { url: string; body: Record<string, unknown> };
 
+/** A caption crop as raw pixels: a dark green box, a light word and dimmer words. */
+function spotPixels(width: number, height: number) {
+  const bytes = new Uint8Array(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const stroke = y > 3 && y < height - 4 && x % 5 < 2;
+      const colour = !stroke
+        ? [0x20, 0x37, 0x2b]
+        : x < width * 0.3
+          ? [0xd9, 0xe3, 0xdd]
+          : [0x6e, 0x80, 0x73];
+      bytes.set(colour, (y * width + x) * 3);
+    }
+  }
+  return bytes;
+}
+
 /** A stand-in toolkit that answers each job at once, and a stand-in agent server. */
-function fakeServers(answer: unknown = { answer: LOOK_ANSWER }, sheetFails = false) {
+function fakeServers(
+  answer: unknown = { answer: LOOK_ANSWER },
+  sheetFails = false,
+  pixels: Uint8Array | null = null,
+) {
   const sent: Sent[] = [];
   vi.stubGlobal(
     "fetch",
@@ -48,8 +72,16 @@ function fakeServers(answer: unknown = { answer: LOOK_ANSWER }, sheetFails = fal
         if (sheetFails) return new Response("no frames", { status: 400 });
         const output = (body.outputs as { options: { argument?: unknown }[] }[])[0].options;
         const isSheet = output.some((one) => one.argument === "image2");
-        return done([{ file_url: isSheet ? SHEET : "https://files.example/out/looked.mp4" }]);
+        if (output.some((one) => one.argument === "rawvideo")) {
+          return pixels ? done([{ file_url: SPOT_PIXELS }]) : new Response("no", { status: 400 });
+        }
+        const isClip = output.some((one) => one.argument === "+faststart");
+        return done([
+          { file_url: isSheet ? SHEET : isClip ? CLIP : "https://files.example/out/looked.mp4" },
+        ]);
       }
+      if (url === SPOT_PIXELS && pixels)
+        return new Response(pixels.slice().buffer, { status: 200 });
       if (url.endsWith("/v1/media/look"))
         return done({ media: { duration: 30, cuts: [3, 6, 9, 12, 15, 18, 21, 24, 27] } });
       if (url === `${AGENT_URL}/takewon/look`) {
@@ -151,6 +183,60 @@ describe("copying a look from a sample", () => {
       position: "middle_center",
       word_color: "#22DD88",
     });
+  });
+
+  test("sends the small copy, and measures the caption's colours where the model saw it", async () => {
+    const answer = JSON.parse(LOOK_ANSWER) as { captions: Record<string, unknown> };
+    answer.captions = {
+      ...answer.captions,
+      font: "serif",
+      box: true,
+      box_color: "#004400",
+      dimmed: true,
+      at: 4.5,
+      box_2d: [677, 278, 734, 722],
+    };
+    const spot = { at: 4.5, box: [677, 278, 734, 722] as [number, number, number, number] };
+    const size = measureSize(spot, 1080, 1920);
+    const sent = fakeServers(
+      { answer: JSON.stringify(answer) },
+      false,
+      spotPixels(size.width, size.height),
+    );
+    const { t, team, ines, uploadId } = await setUp();
+    await ines.as.mutation(api.looks.study, { organizationId: team, uploadId });
+    await settled(t);
+
+    const asked = sent.filter((one) => one.url === `${AGENT_URL}/takewon/look`);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].body).toMatchObject({ sheet: SHEET, video: CLIP });
+    const crop = sent.find((one) => JSON.stringify(one.body).includes("rawvideo"))!;
+    expect(JSON.stringify(crop.body)).toContain('"argument":4.5');
+    expect((crop.body.inputs as { file_url: string }[])[0].file_url).toBe(SAMPLE);
+    expect(sent.some((one) => one.url === SPOT_PIXELS)).toBe(true);
+
+    const shown = await ines.as.query(api.looks.list, { organizationId: team });
+    expect(shown.study?.status).toBe("ready");
+    expect(shown.study?.proposal?.captions).toMatchObject({
+      font_family: "Libre Baskerville",
+      box: true,
+      box_color: "#20372B",
+      style: "highlight",
+      line_color: "#6E8073",
+      word_color: "#D9E3DD",
+    });
+  });
+
+  test("a caption spot that cannot be cropped still shows the look, in the model's colours", async () => {
+    const answer = JSON.parse(LOOK_ANSWER) as { captions: Record<string, unknown> };
+    answer.captions = { ...answer.captions, frame: 2, box_2d: [600, 100, 700, 900] };
+    fakeServers({ answer: JSON.stringify(answer) });
+    const { t, team, ines, uploadId } = await setUp();
+    await ines.as.mutation(api.looks.study, { organizationId: team, uploadId });
+    await settled(t);
+    const shown = await ines.as.query(api.looks.list, { organizationId: team });
+    expect(shown.study?.status).toBe("ready");
+    expect(shown.study?.proposal?.captions).toMatchObject({ word_color: "#22DD88" });
   });
 
   test("saving names the look and keeps its captions as a caption style for its shape", async () => {
@@ -401,6 +487,21 @@ describe("Match A Saved Look on the Steps page", () => {
     const compose = sent.find((one) => one.url.endsWith("/v1/ffmpeg/compose"))!;
     expect((compose.body.filters as { filter: string }[])[0].filter).toBe(
       "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,colorbalance=rm=0.15:bm=-0.15,setsar=1,format=yuv420p[v]",
+    );
+  });
+
+  test("a looks kit of Takewon's own can be named when the team has no look by that name", async () => {
+    const sent = fakeServers();
+    const { t, team, ines } = await setUp();
+    await ines.as.mutation(api.jobs.run, {
+      organizationId: team,
+      stepId: "recipe-saved-look",
+      input: { video_url: "https://files.example/in.mp4", look: "moody film", shape: "wide" },
+    });
+    await settled(t);
+    const compose = sent.find((one) => one.url.endsWith("/v1/ffmpeg/compose"))!;
+    expect((compose.body.filters as { filter: string }[])[0].filter).toBe(
+      "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,eq=brightness=-0.06:contrast=1.15:saturation=0.8,colorbalance=rm=-0.03:bm=0.03,setsar=1,format=yuv420p[v]",
     );
   });
 });
