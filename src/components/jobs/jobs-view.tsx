@@ -96,7 +96,7 @@ export function JobsView() {
             aria-selected={show === each}
             onClick={() => choose(each)}
             className={cn(
-              "focus-visible:ring-ring/50 inline-flex h-8 items-center rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
+              "focus-visible:ring-ring/50 inline-flex h-8 pointer-coarse:h-11 items-center rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
               show === each
                 ? "bg-foreground text-background"
                 : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
