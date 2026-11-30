@@ -11,6 +11,7 @@ import { type ChatFeatures, features as defaultFeatures } from '../lib/features'
 import { putImage } from '../lib/image-store';
 import { liveScorers } from '../lib/live-scorers';
 import { CostRouteProcessor } from '../lib/cost';
+import { isPlanModel, planModel, planTokenForTurn } from '../takewon/chatgpt-plan';
 import { onTeamKey, teamKeyForTurn } from '../takewon/team-key';
 import { chatSkillsFor } from '../takewon/team-skills';
 import { createDefaultMemory } from '../lib/memory';
@@ -20,6 +21,7 @@ import { CACHE_BREAKPOINT, TurnContextProcessor } from '../lib/turn-context';
 import { turnRequestContextSchema } from '../lib/turn-keys';
 import { chatWorkspaceFor } from '../lib/workspace';
 import { screenStateProcessor } from '../takewon/screen';
+import { COMPUTER_INSTRUCTIONS, computerTools } from '../takewon/computer-link';
 import { TAKEWON_INSTRUCTIONS, takewonTools } from '../takewon/tools';
 import { listSchedules, startSchedule, stopSchedule } from '../tools/schedule';
 
@@ -228,7 +230,7 @@ export function chatInstructions(f: ChatFeatures): string {
     '- Keep responses tight and skimmable. Use markdown (lists, code blocks) where it helps.',
     '- Never fabricate tool results; only state what the tools return.',
   ];
-  return `${TAKEWON_INSTRUCTIONS}\n\nGeneral:\n${lines.join('\n')}`;
+  return `${TAKEWON_INSTRUCTIONS}\n\n${COMPUTER_INSTRUCTIONS}\n\nGeneral:\n${lines.join('\n')}`;
 }
 
 /**
@@ -245,6 +247,8 @@ export function chatTools(f: ChatFeatures) {
     ...(f.demoTools ? { getWeather } : {}),
     ...(f.generateImage ? { generateImage } : {}),
     ...takewonTools,
+    // The person's own computer, through the desktop app (takewon/computer-link.ts).
+    ...computerTools,
     setGoal,
     // Keyed by their ids: the key is the name the model is offered and that approvals,
     // categories and the instructions use, so it must match `start_schedule` etc.
@@ -325,6 +329,13 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
       const controller = requestContext.get('controller') as
         { session?: { modelId?: string } } | undefined;
       const modelId = controller?.session?.modelId || env.CHAT_MODEL;
+      // A model on the team's ChatGPT plan (takewon/chatgpt-plan.ts), while it still has a
+      // sign-in; without one the turn runs on the server's own model.
+      if (isPlanModel(modelId)) {
+        const token = await planTokenForTurn(requestContext);
+        if (token) return planModel(modelId, token);
+        return onTeamKey(env.CHAT_MODEL, await teamKeyForTurn(requestContext));
+      }
       return onTeamKey(modelId, await teamKeyForTurn(requestContext));
     },
     // Native goal mechanism (flagship controller demo). Configuring `goal` auto-registers

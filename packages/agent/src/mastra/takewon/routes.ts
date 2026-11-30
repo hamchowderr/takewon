@@ -52,6 +52,7 @@ import { TEAM_KEY, teamKey } from "./team-key";
 import { features } from "../lib/features";
 import { agentProfile } from "./profile";
 import { personOf, rememberSession, SCREEN_KINDS } from "./session-store";
+import { finishJob, jobResult, nextJob } from "./computer-link";
 
 const body = z.object({
   convexToken: z.string().min(20).max(8000),
@@ -81,6 +82,33 @@ export const createTakewonRoutes = () => [
     method: "GET",
     handler: async (c) =>
       c.json(agentProfile(features, { defaultModel: env.CHAT_MODEL, studio: env.AGENT_STUDIO })),
+  }),
+  // GET /takewon/computer/next: the desktop app's page asks for its next job on the
+  // person's computer and waits up to 25 seconds (./computer-link.ts). Signed as the
+  // person by the dashboard's proxy, so a page only ever takes its own person's jobs.
+  registerApiRoute("/takewon/computer/next", {
+    method: "GET",
+    handler: async (c) => {
+      const userId = resourceIdOf(c);
+      if (!userId) {
+        return c.json({ error: "Set MASTRA_JWT_SECRET on the agent server and the web app." }, 401);
+      }
+      const job = await nextJob(userId, undefined, c.req.raw.signal);
+      return c.json({ job });
+    },
+  }),
+  // POST /takewon/computer/result: the page's answer to a job it took.
+  registerApiRoute("/takewon/computer/result", {
+    method: "POST",
+    handler: async (c) => {
+      const userId = resourceIdOf(c);
+      if (!userId) {
+        return c.json({ error: "Set MASTRA_JWT_SECRET on the agent server and the web app." }, 401);
+      }
+      const parsed = jobResult.safeParse(await c.req.json().catch(() => undefined));
+      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
+      return c.json({ ok: finishJob(userId, parsed.data) });
+    },
   }),
   registerApiRoute("/takewon/session", {
     method: "POST",

@@ -79,7 +79,24 @@ export const convexReact = {
   useQuery(query: FunctionReference<"query">, args: Record<string, unknown> | "skip") {
     if (args === "skip") return undefined;
     const answer = queries.get(getFunctionName(query));
-    return typeof answer === "function" ? answer(args) : answer;
+    const value = typeof answer === "function" ? answer(args) : answer;
+    // Convex throws a failed query's error into the screen.
+    if (value instanceof Error) throw value;
+    return value;
+  },
+  /** The object form, which hands a failed query back as `{ status: "error" }`. */
+  useQuery_experimental({
+    query,
+    args,
+  }: {
+    query: FunctionReference<"query">;
+    args: Record<string, unknown> | "skip";
+  }) {
+    if (args === "skip") return { status: "pending" };
+    const answer = queries.get(getFunctionName(query));
+    const value = typeof answer === "function" ? answer(args) : answer;
+    if (value instanceof Error) return { status: "error", error: value };
+    return value === undefined ? { status: "pending" } : { status: "success", data: value };
   },
   /**
    * A paginated query answers with its rows, or with `{ results, status }` to show more
