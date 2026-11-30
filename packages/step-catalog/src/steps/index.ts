@@ -94,4 +94,12 @@ export {
   videoThumbnail,
   videoTrim,
 };
-export { TOOLKIT_SOUNDS, type ToolkitSound } from "./video/motion";
+export {
+  BLOCK_FIELD_KINDS,
+  type BlockFieldKind,
+  type BlockFieldValue,
+  blockSchema,
+  TOOLKIT_SOUNDS,
+  type ToolkitBlock,
+  type ToolkitSound,
+} from "./video/motion";

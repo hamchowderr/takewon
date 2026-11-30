@@ -97,6 +97,46 @@ export type ToolkitSound = (typeof TOOLKIT_SOUNDS)[number];
 const SOUNDS = TOOLKIT_SOUNDS;
 const text = z.string().max(200);
 
+/** The kinds of fill-in field a block can have (the toolkit's blocks.py FIELD_KINDS). */
+export const BLOCK_FIELD_KINDS = [
+  "text",
+  "number",
+  "color",
+  "font",
+  "image",
+  "items",
+  "logo",
+] as const;
+export type BlockFieldKind = (typeof BLOCK_FIELD_KINDS)[number];
+
+/**
+ * A motion piece sent as its own HTML: one <style> at the top level, plain CSS animation,
+ * `{{field}}` fill-ins. The toolkit checks it (no scripts, nothing fetched) before drawing
+ * it, so a new effect needs no toolkit release. See docs/video/motion.md "Blocks" there.
+ */
+export const blockSchema = z.object({
+  name: z.string().max(80).optional(),
+  html: z.string().min(1).max(200_000),
+  /** Its length when none is given, in seconds. */
+  seconds: z.number().min(0.3).max(600).optional(),
+  /** The sound it plays as it comes in; none when left out. */
+  sound: z.enum(SOUNDS).nullable().optional(),
+  fields: z
+    .array(
+      z.object({
+        name: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+        kind: z.enum(BLOCK_FIELD_KINDS).optional(),
+        label: z.string().max(80).optional(),
+        default: z.union([z.string(), z.number(), z.array(z.string())]).optional(),
+        optional: z.boolean().optional(),
+      }),
+    )
+    .max(40)
+    .default([]),
+});
+export type ToolkitBlock = z.input<typeof blockSchema>;
+export type BlockFieldValue = string | number | string[];
+
 /**
  * Only in Chowderr's toolkit fork (docs/video/motion.md there). Not listed as a step: the
  * Add Motion Graphics and Add Sound Effects steps place the pieces and sounds and send this.
@@ -117,7 +157,15 @@ export const videoMotion = defineStep({
     pieces: z
       .array(
         z.object({
-          type: z.enum(PIECE_TYPES),
+          // "block": a piece sent as its own HTML in `block`, filled in from `fields`.
+          type: z.enum([...PIECE_TYPES, "block"]),
+          block: blockSchema.optional(),
+          fields: z
+            .record(
+              z.string(),
+              z.union([z.string().max(2000), z.number(), z.array(z.string().max(200)).max(12)]),
+            )
+            .optional(),
           start: z.number().min(0),
           duration: z.number().positive().optional(),
           title: text.optional(),

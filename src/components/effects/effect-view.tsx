@@ -6,14 +6,20 @@ import {
   builtinEntry,
   editStyleRecipe,
   KIND_LABELS,
+  PREVIEW_SECONDS,
+  previewPlan,
   type StyleEntry,
 } from "@takewon/style-library";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { entryHref, INPUT_WORDS, listWords, NEED_WORDS, ownerWord, PLACE_WORDS } from "./effects";
@@ -66,6 +72,79 @@ function StylePieces({ ids }: { ids: string[] }) {
   );
 }
 
+/**
+ * The effect drawn on a few seconds of the team's newest video. Kinds that cannot be
+ * previewed yet, and effects that need pictures, show nothing.
+ */
+function EffectPreview({ entry }: { entry: StyleEntry }) {
+  const team = useActiveTeam();
+  const preview = useQuery(api.stylePreviews.latest, { organizationId: team.id, id: entry.id });
+  const make = useMutation(api.stylePreviews.make);
+  const [asking, setAsking] = useState(false);
+  if (!previewPlan(entry, "https://check.example").ok) return null;
+
+  const start = async () => {
+    setAsking(true);
+    try {
+      await make({ organizationId: team.id, id: entry.id });
+    } catch (caught) {
+      toast.error(errorMessage(caught, "The preview could not be started. Try again."));
+    } finally {
+      setAsking(false);
+    }
+  };
+  const working = asking || preview?.status === "working";
+  const old = preview?.status === "ready" && preview.version !== entry.version;
+
+  return (
+    <section className="flex flex-col gap-2" aria-label="Preview">
+      {preview === undefined ? (
+        <Skeleton className="aspect-video w-full rounded-xl" />
+      ) : working ? (
+        <div className="bg-surface flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-xl px-6 text-center">
+          <p className="text-sm font-medium">Drawing it on your video</p>
+          <p className="text-muted-foreground text-sm">
+            {preview?.sourceName ? `${PREVIEW_SECONDS} seconds of ${preview.sourceName}. ` : ""}
+            This takes about a minute.
+          </p>
+        </div>
+      ) : preview?.status === "ready" && preview.videoUrl ? (
+        <video
+          key={preview.videoUrl}
+          src={preview.videoUrl}
+          controls
+          loop
+          playsInline
+          preload="metadata"
+          className="aspect-video w-full rounded-xl bg-black object-contain"
+          aria-label={`${entry.name} on ${preview.sourceName}`}
+        />
+      ) : null}
+      {preview?.status === "failed" && preview.error && (
+        <p className="text-destructive text-sm">{preview.error}</p>
+      )}
+      {!working && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant={preview?.status === "ready" && !old ? "outline" : "default"}
+            size="sm"
+            onClick={start}
+          >
+            {preview?.status === "ready" ? "Preview it again" : "Preview it on your video"}
+          </Button>
+          <span className="text-muted-foreground text-xs">
+            {old
+              ? "This effect changed since this preview."
+              : preview?.status === "ready"
+                ? `On ${PREVIEW_SECONDS} seconds of ${preview.sourceName}.`
+                : `Drawn on ${PREVIEW_SECONDS} seconds of your newest video.`}
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** What each part of the edit looks like in an edit style, one line each. */
 function EditStyleParts({ entry }: { entry: StyleEntry }) {
   const lines = recipeText(entry.name, editStyleRecipe(entry, builtinEntry), "normal")
@@ -99,6 +178,7 @@ function EntryPage({ entry, clients }: { entry: StyleEntry; clients: Record<stri
         </p>
       </div>
       <p className="text-base">{entry.summary}</p>
+      <EffectPreview entry={entry} />
       <Part title="When to use it">{entry.whenToUse}</Part>
       {entry.whenNotTo && <Part title="When to leave it out">{entry.whenNotTo}</Part>}
       {placed && <HowItShows body={entry.body} />}

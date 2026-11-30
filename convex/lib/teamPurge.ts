@@ -115,6 +115,7 @@ export const PURGE_TABLES: PurgeTable[] = [
       return "done";
     },
   },
+  { table: "stylePreviews", index: "by_organization_and_entry" },
   { table: "styleEntryVersions", index: "by_organization" },
   { table: "styleEntries", index: "by_organization" },
   { table: "stockKeys", index: "by_organization" },

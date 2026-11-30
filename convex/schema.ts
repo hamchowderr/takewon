@@ -494,6 +494,8 @@ export default defineSchema({
     zoomImportId: v.optional(v.id("zoomImports")),
     // A sample being studied for its look: its sheet of frames or cuts.
     lookStudyId: v.optional(v.id("lookStudies")),
+    // A preview of an effect: the cut of the team's video, or the effect drawn on it.
+    stylePreviewId: v.optional(v.id("stylePreviews")),
     // Set when the job brings a Google Meet recording into the team's folder.
     googleMeetImportId: v.optional(v.id("googleMeetImports")),
     microsoftImportId: v.optional(v.id("microsoftImports")),
@@ -3112,6 +3114,23 @@ export default defineSchema({
   // A sample video being studied for its look, once: the toolkit takes
   // a sheet of frames and finds its cuts, then the model looks at the sheet one time and
   // its answer waits here as a proposal until someone names and saves it.
+  // The latest previews of Style Library effects, drawn on a few seconds of one of the
+  // team's videos (stylePreviews.ts): a cut job, then a draw job.
+  stylePreviews: defineTable({
+    organizationId: v.string(),
+    entryId: v.string(),
+    version: v.number(),
+    uploadId: v.id("uploads"),
+    sourceName: v.string(),
+    status: v.union(v.literal("working"), v.literal("ready"), v.literal("failed")),
+    cutJobId: v.id("jobs"),
+    drawJobId: v.optional(v.id("jobs")),
+    videoUrl: v.optional(v.string()),
+    error: v.optional(v.string()),
+    createdBy: v.string(),
+    at: v.number(),
+  }).index("by_organization_and_entry", ["organizationId", "entryId"]),
+
   lookStudies: defineTable({
     organizationId: v.string(),
     uploadId: v.id("uploads"),

@@ -1412,8 +1412,159 @@
                 "phone",
                 "orbit",
                 "ransom",
-                "waveform"
+                "waveform",
+                "block"
               ]
+            },
+            "block": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "html": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200000
+                },
+                "seconds": {
+                  "type": "number",
+                  "minimum": 0.3,
+                  "maximum": 600
+                },
+                "sound": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "accelerating-cinematic-riser",
+                    "aggressive-braam",
+                    "airy-shimmer-riser",
+                    "bamboo-swoosh-3",
+                    "bright-notification-chime",
+                    "bubble-pop-ui-tap",
+                    "camera-shutter-snap",
+                    "cinematic-braam",
+                    "cinematic-tension-riser",
+                    "clean-mouth-pop",
+                    "click",
+                    "cute-ui-confirm",
+                    "deep-bass-thump",
+                    "digital-click",
+                    "digital-glitch-hit",
+                    "ding",
+                    "drop-1",
+                    "fast-ascend-riser",
+                    "fast-cloth-swish",
+                    "fast-cloth-whoosh",
+                    "filtered-sci-fi-riser",
+                    "glass-ding",
+                    "glitchy-digital-hit",
+                    "glitchy-robotic-whoosh",
+                    "hit-4",
+                    "impact",
+                    "light-rope-whoosh",
+                    "low-bubble-pop",
+                    "mouse-click-crisp",
+                    "muffled-sub-drop",
+                    "party-popper-pop-with-air-rush",
+                    "plastic-swipe-whoosh",
+                    "pop",
+                    "punch-swish",
+                    "riser",
+                    "sci-fi-glitch-blip",
+                    "sci-fi-success-chime",
+                    "select-1",
+                    "short-pop",
+                    "slide",
+                    "sliding-trailer-whoosh",
+                    "soft-ui-button-click",
+                    "soft-ui-tap",
+                    "space-swoosh",
+                    "swipe-ui-transition",
+                    "thud",
+                    "tick-1",
+                    "tick",
+                    "toggle-1",
+                    "ui-click",
+                    "warm-piano-bell",
+                    "whoosh",
+                    null
+                  ]
+                },
+                "fields": {
+                  "type": "array",
+                  "maxItems": 40,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "text",
+                          "number",
+                          "color",
+                          "font",
+                          "image",
+                          "items",
+                          "logo"
+                        ]
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "default": {
+                        "type": [
+                          "string",
+                          "number",
+                          "array"
+                        ]
+                      },
+                      "optional": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "html"
+              ],
+              "additionalProperties": false
+            },
+            "fields": {
+              "type": "object",
+              "maxProperties": 40,
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  }
+                ]
+              }
             },
             "start": {
               "type": "number",

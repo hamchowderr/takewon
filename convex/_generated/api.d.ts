@@ -206,6 +206,7 @@ import type * as storyboardVideos from "../storyboardVideos.js";
 import type * as storyboards from "../storyboards.js";
 import type * as stuck from "../stuck.js";
 import type * as styleLibrary from "../styleLibrary.js";
+import type * as stylePreviews from "../stylePreviews.js";
 import type * as styleSetup from "../styleSetup.js";
 import type * as subtitleTranslation from "../subtitleTranslation.js";
 import type * as support from "../support.js";
@@ -433,6 +434,7 @@ declare const fullApi: ApiFromModules<{
   storyboards: typeof storyboards;
   stuck: typeof stuck;
   styleLibrary: typeof styleLibrary;
+  stylePreviews: typeof stylePreviews;
   styleSetup: typeof styleSetup;
   subtitleTranslation: typeof subtitleTranslation;
   support: typeof support;

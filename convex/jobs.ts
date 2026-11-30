@@ -35,6 +35,7 @@ import { toolkitPool } from "./lib/pools";
 import { onJobFinished } from "./lib/runner";
 import { COULD_NOT_BRING_IN, onLinkJobFinished, shownFailure, siteOf } from "./links";
 import { onLookJobFinished } from "./looks";
+import { onStylePreviewJob } from "./stylePreviews";
 import { wordsForJob } from "./lib/disclosure";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
 import { UploadLinkError, withUploadLinks } from "./storage";
@@ -535,6 +536,8 @@ export const finish = internalMutation({
     );
     // A sample being studied for its look.
     await onLookJobFinished(ctx, job);
+    // A preview of an effect: its cut sends the draw, and the draw ends it.
+    await onStylePreviewJob(ctx, (await ctx.db.get(job._id))!);
     // A take of a storyboard's video, or the join of its takes.
     await onStoryboardVideoJob(ctx, (await ctx.db.get(job._id))!);
     // A carousel drawn outside a run: its slides join the library.
@@ -623,6 +626,7 @@ export const giveUp = internalMutation({
     );
     await onLinkJobFinished(ctx, job, null, "The toolkit never reported a result for this job.");
     await onLookJobFinished(ctx, job);
+    await onStylePreviewJob(ctx, (await ctx.db.get(job._id))!);
     await onStoryboardVideoJob(ctx, (await ctx.db.get(job._id))!);
     if (job.libraryItemId) {
       await ctx.scheduler.runAfter(0, internal.library.readTranscript, { jobId: job._id });

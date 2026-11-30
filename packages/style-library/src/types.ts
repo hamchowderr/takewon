@@ -11,6 +11,8 @@
  * "Library Entry Shape.md"; keep the two in step.
  */
 
+import type { ToolkitBlock } from "@takewon/step-catalog";
+
 export const STYLE_KINDS = [
   "piece",
   "transition",
@@ -111,4 +113,9 @@ export interface PieceBody {
   sound: string | null;
   inputs: PieceInput[];
   needs?: PieceNeed[];
+  /**
+   * Its own HTML, drawn by the toolkit as a block (`toolkit.type` is then "block"). Built-in
+   * pieces leave it out and are drawn by the toolkit's own code.
+   */
+  block?: ToolkitBlock;
 }
