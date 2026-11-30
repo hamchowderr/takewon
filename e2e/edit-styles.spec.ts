@@ -78,6 +78,31 @@ test("edits every upload in a style picked from the library", async ({ page }) =
   await pause(1500);
 });
 
+test("the team picks its default edit style on the Effects page", async ({ page }) => {
+  await signUp(page, "Lena Ortiz", `lena.styles.${stamp}@example.test`, "Ortiz Media");
+  await page.goto("/effects?tab=edit-styles");
+  const bar = page.getByRole("region", { name: "Your team's default" });
+  await expect(bar).toContainText("Pick the style an Edit In A Style step uses");
+  await bar.getByRole("combobox", { name: "Default style" }).click();
+  await page.getByRole("option", { name: "Fireside" }).click();
+  await expect(bar).toContainText("picks no style uses Fireside, Normal.");
+  await bar.getByRole("radio", { name: "Light" }).click();
+  await expect(bar).toContainText("Fireside, Light.");
+  await expect(page.locator('[data-entry="builtin:edit_style/fireside"]')).toContainText(
+    "Your team's default",
+  );
+  if (SHOTS)
+    await page.screenshot({ path: `${SHOTS}/Team Default Style.png`, animations: "disabled" });
+  await pause(1500);
+
+  // Another style's page makes it the default instead.
+  await page.goto(`/effects/view?id=${encodeURIComponent("builtin:edit_style/rapid-fire")}`);
+  await page.getByRole("button", { name: "Make it the team's default" }).click();
+  await expect(page.getByText(/Your team's default, Normal\./)).toBeVisible();
+  if (SHOTS)
+    await page.screenshot({ path: `${SHOTS}/Make It The Default.png`, animations: "disabled" });
+});
+
 test("the style picker fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signUp(page, "Ari Stone", `ari.styles.${stamp}@example.test`, "Stone Clips");

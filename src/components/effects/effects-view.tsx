@@ -22,8 +22,17 @@ import {
   ownerMatches,
   ownerWord,
 } from "./effects";
+import { TeamEditStyle, useTeamEditStyleId } from "./team-edit-style";
 
-function EntryCard({ entry, clients }: { entry: StyleEntry; clients: Record<string, string> }) {
+function EntryCard({
+  entry,
+  clients,
+  isDefault,
+}: {
+  entry: StyleEntry;
+  clients: Record<string, string>;
+  isDefault: boolean;
+}) {
   const owner = ownerWord(entry, clients);
   return (
     <li data-entry={entry.id}>
@@ -40,6 +49,7 @@ function EntryCard({ entry, clients }: { entry: StyleEntry; clients: Record<stri
         </span>
         <span className="text-muted-foreground text-xs">
           {entry.status === "draft" ? "Waiting for approval" : KIND_LABELS[entry.kind]}
+          {isDefault && " · Your team's default"}
         </span>
         <span className="text-muted-foreground line-clamp-2 text-sm">{entry.summary}</span>
       </Link>
@@ -60,6 +70,7 @@ export function EffectsView() {
   const tab = LIBRARY_TABS.find((one) => one.id === params.get("tab")) ?? LIBRARY_TABS[0]!;
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState<OwnerFilter>("all");
+  const defaultStyle = useTeamEditStyleId();
 
   const entries = useMemo(() => library?.entries ?? [], [library]);
   const counts = useMemo(
@@ -139,6 +150,10 @@ export function EffectsView() {
         />
       </div>
 
+      {tab.id === "edit-styles" && library !== undefined && (
+        <TeamEditStyle styles={entries.filter((entry) => entry.kind === "edit_style")} />
+      )}
+
       {library === undefined ? (
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           <Skeleton className="h-28 rounded-xl" />
@@ -154,7 +169,12 @@ export function EffectsView() {
       ) : (
         <ul className="reveal grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label={tab.label}>
           {shown.map((entry) => (
-            <EntryCard key={entry.id} entry={entry} clients={library.clients} />
+            <EntryCard
+              key={entry.id}
+              entry={entry}
+              clients={library.clients}
+              isDefault={entry.id === defaultStyle}
+            />
           ))}
         </ul>
       )}

@@ -677,6 +677,14 @@ export default defineSchema({
     captions: v.optional(captionSetupValidator),
     // How motion graphics and sound effects look and sound (Settings > Motion).
     motion: v.optional(motionSetupValidator),
+    // The edit style an Edit In A Style step uses when it picks none (set on the Effects
+    // page), and how strongly.
+    editStyle: v.optional(
+      v.object({
+        id: v.string(),
+        strength: v.union(v.literal("light"), v.literal("normal"), v.literal("strong")),
+      }),
+    ),
     // The team's own Anthropic API key, when it brings one: the agent and the AI steps then
     // run on the team's Anthropic account (anthropicKey.ts). Kept encrypted; only the agent
     // server reads it back, never a member's browser.
