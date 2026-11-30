@@ -183,6 +183,10 @@ const envSchema = z
     DOLT_PASSWORD: z.string().optional(),
     DOLT_DATABASE: z.string().optional(),
 
+    // Where a model on a team's ChatGPT plan (`chatgpt/<model>`, takewon/chatgpt-plan.ts) is
+    // called: OpenAI's API, with the plan's access token. Override only for a stand-in.
+    CHATGPT_API_URL: z.string().url().default('https://api.openai.com/v1'),
+
     ANTHROPIC_API_KEY: z.string().optional(),
     OPENAI_API_KEY: z.string().optional(),
     GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),

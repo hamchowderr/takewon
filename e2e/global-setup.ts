@@ -70,6 +70,9 @@ export default async function globalSetup() {
     ["DROPBOX_AUTH_URL", DROPBOX],
     ["DROPBOX_API_URL", DROPBOX],
     ["DROPBOX_CONTENT_URL", DROPBOX],
+    // Sign in with ChatGPT, as the ChatGPT stand-in (e2e/chatgpt-stand-in.mjs) plays it.
+    ["CHATGPT_AUTH_URL", "http://127.0.0.1:8776"],
+    ["CHATGPT_API_URL", "http://127.0.0.1:8776/v1"],
   ]) {
     execSync(`npx convex env set ${name} ${value}`, { stdio: "ignore" });
   }

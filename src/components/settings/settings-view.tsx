@@ -15,6 +15,7 @@ import { useActiveTeam } from "@/lib/team-context";
 import { AgentCard } from "./agent-card";
 import { modelName, useAgentProfile } from "./agent-profile";
 import { AnthropicKeyCard } from "./anthropic-key-card";
+import { ChatGptPlanCard } from "./chatgpt-plan-card";
 import { BrandCard } from "./brand-card";
 import { CaptionsCard } from "./captions-card";
 import { EditorsCard } from "./editors-card";
@@ -97,6 +98,8 @@ export function AgentSettings() {
       tabs={[
         { id: "setup", label: "Setup" },
         { id: "key", label: "Your Anthropic Key" },
+        // Self-hosted copies only: the hosted app never offers plan usage.
+        ...(settings.chatgptPlanOffered ? [{ id: "chatgpt", label: "Your ChatGPT Plan" }] : []),
       ]}
     >
       <TabsContent value="setup">
@@ -111,6 +114,11 @@ export function AgentSettings() {
       <TabsContent value="key">
         <AnthropicKeyCard anthropicKey={settings.anthropicKey} canEdit={settings.canEdit} />
       </TabsContent>
+      {settings.chatgptPlanOffered && (
+        <TabsContent value="chatgpt">
+          <ChatGptPlanCard plan={settings.chatgptPlan} canEdit={settings.canEdit} />
+        </TabsContent>
+      )}
     </SettingsTabs>
   );
 }
