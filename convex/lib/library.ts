@@ -115,6 +115,8 @@ type NewItem = {
   platform?: string;
   thumbnail?: Doc<"libraryItems">["thumbnail"];
   parentId?: Id<"libraryItems">;
+  clientId?: Id<"clients">;
+  carousel?: Doc<"libraryItems">["carousel"];
   details?: Doc<"libraryItems">["details"];
   createdBy: string | null;
 };

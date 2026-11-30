@@ -1,4 +1,4 @@
-import { getStep, userInputSchema } from "@takewon/step-catalog";
+import { CAROUSEL_STEP, carouselPage, getStep, userInputSchema } from "@takewon/step-catalog";
 
 import { isTakeLabel } from "./cleanup";
 import { madeWords } from "./made-words";
@@ -104,6 +104,16 @@ export function nameFiles(
   bases?: string[],
   platforms?: Record<string, string>,
 ): string[] {
+  // A carousel's files are its slides, in order, and the PDF of them all.
+  if (stepId === CAROUSEL_STEP) {
+    return files.map((file) => {
+      const own = fileNameOfLink(file);
+      if (!isMachineName(own)) return own;
+      const page = carouselPage(file);
+      if (page === -1) return `${stem} carousel slides`;
+      return page ? `${stem} carousel slide ${page}` : `${stem} carousel`;
+    });
+  }
   // The platform goes before the step's words, unless the file is named after one that
   // already says it.
   const words = files.map((file, at) => {

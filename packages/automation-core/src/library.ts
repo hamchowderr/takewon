@@ -8,7 +8,7 @@ export type LibraryKind = "video" | "audio" | "image" | "other";
 
 /**
  * Where a library file came from. Only "upload" and "automation" are made today; the
- * others are for the ways to start that come later (a recording, a link, a voice note).
+ * others are for the ways to start that come later (a recording, a link).
  */
 export type LibrarySource = "upload" | "automation";
 

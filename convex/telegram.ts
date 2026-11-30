@@ -12,6 +12,7 @@ import {
 } from "./_generated/server";
 import { createAuth } from "./auth";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { connectPageUrl } from "./lib/chatConnect";
 import { botHearsGroup, botUsername, telegramReady } from "./lib/chatAlerts/telegram";
 
 /**
@@ -339,7 +340,9 @@ export const rememberSession = internalMutation({
 
 export type TelegramPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: "not_connected" | "not_linked" }
+  | { ok: false; reason: "not_connected" }
+  // `connectUrl`: where they link their Telegram in one go.
+  | { ok: false; reason: "not_linked"; connectUrl: string }
   // The team's trial is over, the team or person is blocked, or they have sent a great
   // many messages in a short time. `message` says which, for the person.
   | { ok: false; reason: "refused"; message: string };
@@ -372,13 +375,18 @@ export const person = internalAction({
       : null;
     const link = pickLink(links, group, args.isGroup);
     if (link === "not_connected") return { ok: false, reason: "not_connected" };
-    if (!link) return { ok: false, reason: "not_linked" };
+    const notLinked = {
+      ok: false as const,
+      reason: "not_linked" as const,
+      connectUrl: connectPageUrl("telegram", group?.organizationId ?? link?.organizationId),
+    };
+    if (!link) return notLinked;
 
     const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
       organizationId: link.organizationId,
     });
     const member = team.members.find((one) => one.userId === link.userId);
-    if (!member) return { ok: false, reason: "not_linked" };
+    if (!member) return notLinked;
     // Checked before every reply: each one spends AI tokens.
     const answer = await ctx.runMutation(internal.access.channelTurn, {
       organizationId: link.organizationId,

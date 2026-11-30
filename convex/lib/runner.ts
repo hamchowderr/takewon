@@ -1,4 +1,6 @@
 import {
+  CAROUSEL_FRAME_LAYOUTS,
+  carouselNodeSettings,
   branchOf,
   FIRST_TRIGGER,
   explainFailure,
@@ -86,7 +88,9 @@ import { finishCheck, knownDetails, startIf, startWait } from "./logic";
 import { finishListening, listenRequest, startListening, wordsFor } from "./moments";
 import { type DisclosureNote, hearFirst } from "./disclosure";
 import { finishLaying, finishLooking } from "./broll";
+import { finishCarouselFrames } from "./carousel";
 import { finishMotionListening, isMotionKind, isPlaceKind } from "./motion";
+import { finishSyncChecks, startSyncChecks } from "./cleanup";
 import { finishFootageCheck, startFootageCheck } from "./footage";
 import { startSubtitles } from "./subtitles";
 import { fillProjectSlots } from "./projects";
@@ -399,11 +403,18 @@ async function startNode(
     node.kind === "chapters" ||
     node.kind === "broll" ||
     node.kind === "broll-plan" ||
-    node.kind === "motion-plan"
+    node.kind === "motion-plan" ||
+    node.kind === "carousel"
   ) {
     // Chapters reads speech, so an audio file will do; moments are cut from a video, and
     // B-Roll is laid over one.
-    const kind = node.kind === "chapters" ? "media" : "video";
+    // A carousel needs only speech too, unless its slides show pictures from the video.
+    const kind =
+      node.kind === "chapters" ||
+      (node.kind === "carousel" &&
+        !CAROUSEL_FRAME_LAYOUTS.includes(carouselNodeSettings(node.input).layout))
+        ? "media"
+        : "video";
     await startListening(ctx, run, node, step, byNode, filesFor(kind, node, run, byNode));
     return;
   }
@@ -1463,6 +1474,14 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
   }
   if (jobs.some((job) => job.status === "queued" || job.status === "running")) return;
 
+  // Clean Up Pauses And Retakes' lip-sync checks: a failed one is not tried again and
+  // never fails the step, whose files are already made.
+  if (step.stage === "sync") {
+    await finishSyncChecks(ctx, step, jobs);
+    await advance(ctx, run._id);
+    return;
+  }
+
   // A job that failed gets another go before the step is given up on.
   const failures = jobs.filter((job) => job.status === "failed");
   if (failures.length > 0 && (await bookRetry(ctx, run, step, failures))) return;
@@ -1493,6 +1512,22 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
         jobs,
       );
     } else await finishListening(ctx, run, step, jobs);
+    await advance(ctx, run._id);
+    return;
+  }
+
+  if (step.stage === "frames") {
+    const steps = await ctx.db
+      .query("runSteps")
+      .withIndex("by_run", (q) => q.eq("runId", run._id))
+      .take(200);
+    await finishCarouselFrames(
+      ctx,
+      run,
+      step,
+      new Map(steps.map((other) => [other.nodeId, other])),
+      jobs,
+    );
     await advance(ctx, run._id);
     return;
   }
@@ -1570,9 +1605,19 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
     // Add Motion Graphics and Add Sound Effects keep the videos that had nothing to draw,
     // unchanged, in `outputs` while the rest render.
     const keptAsIs = kind && isMotionKind(kind) && step.stage === "render" ? step.outputs : [];
+    const outputs = [...keptAsIs, ...jobs.flatMap((job) => job.outputs)];
+    // Clean Up Pauses And Retakes checks each file's lip sync before it is done.
+    if (
+      kind === "cleanup" &&
+      step.stage === "render" &&
+      (await startSyncChecks(ctx, run, step, jobs, { outputs, labels }))
+    ) {
+      await advance(ctx, run._id);
+      return;
+    }
     await ctx.db.patch(runStepId, {
       status: "done",
-      outputs: [...keptAsIs, ...jobs.flatMap((job) => job.outputs)],
+      outputs,
       finishedAt: Date.now(),
       retryError: undefined,
       ...(labels.length > 0 ? { labels } : {}),

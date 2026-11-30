@@ -43,6 +43,7 @@ import { followedMessage } from "@/components/library/followed";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
+import { CarouselView } from "./carousel-view";
 import { FileRuns } from "./file-runs";
 import { Thumbnails } from "./thumbnails";
 import { SubtitleText, TranscriptDownload } from "./transcript-files";
@@ -443,44 +444,45 @@ export function LibraryItemView({
     });
   }
 
-  const player =
-    item.kind === "video" ? (
-      url ? (
-        <video
+  const player = item.inCarousel ? (
+    <CarouselView itemId={item._id} organizationId={team.id} />
+  ) : item.kind === "video" ? (
+    url ? (
+      <video
+        ref={media}
+        src={url}
+        controls
+        playsInline
+        preload="metadata"
+        onTimeUpdate={(event) => setNow(event.currentTarget.currentTime)}
+        className="max-h-[60dvh] w-full rounded-xl bg-black lg:max-h-[calc(100dvh-16rem)]"
+        data-testid="library-player"
+      />
+    ) : (
+      <div className="bg-muted aspect-video w-full animate-pulse rounded-xl" />
+    )
+  ) : item.kind === "audio" ? (
+    <div className="bg-surface flex aspect-[3/1] w-full flex-col items-center justify-center gap-5 rounded-xl p-6">
+      <AudioLines className="text-muted-foreground size-10" aria-hidden="true" />
+      {url && (
+        <audio
           ref={media}
           src={url}
           controls
-          playsInline
           preload="metadata"
           onTimeUpdate={(event) => setNow(event.currentTarget.currentTime)}
-          className="max-h-[60dvh] w-full rounded-xl bg-black lg:max-h-[calc(100dvh-16rem)]"
+          className="w-full max-w-lg"
           data-testid="library-player"
         />
-      ) : (
-        <div className="bg-muted aspect-video w-full animate-pulse rounded-xl" />
-      )
-    ) : item.kind === "audio" ? (
-      <div className="bg-surface flex aspect-[3/1] w-full flex-col items-center justify-center gap-5 rounded-xl p-6">
-        <AudioLines className="text-muted-foreground size-10" aria-hidden="true" />
-        {url && (
-          <audio
-            ref={media}
-            src={url}
-            controls
-            preload="metadata"
-            onTimeUpdate={(event) => setNow(event.currentTarget.currentTime)}
-            className="w-full max-w-lg"
-            data-testid="library-player"
-          />
-        )}
-      </div>
-    ) : (
-      <UploadFrame
-        kind={item.kind}
-        url={url}
-        className="max-h-[calc(100dvh-16rem)] min-h-60 rounded-xl [aspect-ratio:auto]"
-      />
-    );
+      )}
+    </div>
+  ) : (
+    <UploadFrame
+      kind={item.kind}
+      url={url}
+      className="max-h-[calc(100dvh-16rem)] min-h-60 rounded-xl [aspect-ratio:auto]"
+    />
+  );
 
   return (
     <div className="flex flex-col gap-5">

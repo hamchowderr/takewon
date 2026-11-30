@@ -87,6 +87,19 @@ describe("new background", () => {
     const json = userInputJsonSchema(motion) as { properties: Record<string, unknown> };
     expect(json.properties.mask_url).toBeUndefined();
     expect(json.properties.zooms).toBeDefined();
+    expect(json.properties.speaker).toBeDefined();
+  });
+
+  it("checks the motion step's speaker effects", () => {
+    const motion = getStep("video-motion")!;
+    const base = { video_url: "https://x.test/a.mp4" };
+    expect(
+      motion.input.safeParse({ ...base, speaker: [{ style: "focus", start: 1, duration: 2 }] })
+        .success,
+    ).toBe(true);
+    expect(
+      motion.input.safeParse({ ...base, speaker: [{ style: "melt", start: 1 }] }).success,
+    ).toBe(false);
   });
 });
 

@@ -30,6 +30,7 @@ import {
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { bucketForFile, bucketOf, presign, storageConnection, type StoredOn } from "./lib/bucket";
+import { carouselPartsOf } from "./lib/carousel";
 import { finishedFiles } from "./lib/exports";
 import {
   addLibraryItem,
@@ -46,6 +47,7 @@ import {
   startingItemOf,
 } from "./lib/library";
 import { startingFiles } from "./lib/chain";
+import { libraryKindValidator } from "./schema";
 import { outputNamesOf, outputPlatformsOf } from "./lib/outputs";
 import { enqueueJob } from "./lib/queue";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
@@ -368,6 +370,8 @@ export const get = query({
           }
         : null,
       runId: item.runId ?? null,
+      // Part of a carousel: its slides, PDF and zip are shown together (carousels.forItem).
+      inCarousel: item.carousel !== undefined,
       automationId: item.runId ? ((await ctx.db.get(item.runId))?.automationId ?? null) : null,
       transcriptError:
         item.transcript?.status === "failed" ? (item.transcript.error ?? null) : null,
@@ -713,6 +717,7 @@ async function addRunFiles(
   // A file the run handed straight back (an approval of the upload) is not a new file.
   const started = new Set(startingFiles(run.trigger));
   const clientId = run.clientId ?? parent?.clientId;
+  const carousels = await carouselPartsOf(ctx, steps);
   for (const link of finishedFiles(run, steps)) {
     if (started.has(link)) continue;
     const key = kept.get(link);
@@ -731,6 +736,7 @@ async function addRunFiles(
       ...(thumbnails.has(link) ? { thumbnail: thumbnails.get(link) } : {}),
       ...(parentId ? { parentId } : {}),
       ...(clientId ? { clientId } : {}),
+      ...(carousels.has(link) ? { carousel: carousels.get(link)! } : {}),
       createdBy: null,
     });
   }
@@ -861,6 +867,80 @@ export const previewLinks = action({
       fail("too_many", `Ask for up to ${MAX_AT_ONCE} files at a time.`);
     }
     return await linksFor(ctx, args.organizationId, args.itemIds, PREVIEW_LINK_SECONDS);
+  },
+});
+
+/** Library files by short ID, for sharing in a chat app. Members of the team only. */
+export const sharedByShortIds = internalQuery({
+  args: { organizationId: v.string(), shortIds: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId);
+    const found: {
+      itemId: Id<"libraryItems">;
+      shortId: string;
+      title: string;
+      kind: "video" | "audio" | "image" | "other";
+      size: number | null;
+    }[] = [];
+    for (const raw of new Set(args.shortIds)) {
+      const shortId = readShortId(raw);
+      if (!shortId) continue;
+      const item = await ctx.db
+        .query("libraryItems")
+        .withIndex("by_organization_and_shortId", (q) =>
+          q.eq("organizationId", args.organizationId).eq("shortId", shortId),
+        )
+        .first();
+      if (!item) continue;
+      found.push({
+        itemId: item._id,
+        shortId: item.shortId,
+        title: item.title,
+        kind: item.kind,
+        size: item.details?.filesize ?? null,
+      });
+    }
+    return found;
+  },
+});
+
+/**
+ * Library files to share in a chat app, by short ID ("C99"): what each is, and a link to
+ * the file itself in the team's storage, signed for a week, that plays in any browser
+ * with no sign-in. The agent attaches the file in the chat when it fits the app's limit.
+ */
+export const shareLinks = action({
+  args: { organizationId: v.string(), shortIds: v.array(v.string()) },
+  returns: v.array(
+    v.object({
+      shortId: v.string(),
+      title: v.string(),
+      kind: libraryKindValidator,
+      size: v.union(v.number(), v.null()),
+      url: v.string(),
+      expiresAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    if (args.shortIds.length > 10) fail("too_many", "Share up to 10 files at a time.");
+    const items: {
+      itemId: Id<"libraryItems">;
+      shortId: string;
+      title: string;
+      kind: "video" | "audio" | "image" | "other";
+      size: number | null;
+    }[] = await ctx.runQuery(internal.library.sharedByShortIds, args);
+    const links = await linksFor(
+      ctx,
+      args.organizationId,
+      items.map((item) => item.itemId),
+      READ_LINK_SECONDS,
+    );
+    const expiresAt = Date.now() + READ_LINK_SECONDS * 1000;
+    return items.flatMap(({ itemId, ...item }) => {
+      const link = links.find((one) => one.itemId === itemId);
+      return link ? [{ ...item, url: link.url, expiresAt }] : [];
+    });
   },
 });
 
