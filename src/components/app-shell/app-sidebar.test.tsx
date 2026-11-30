@@ -8,7 +8,7 @@ import { TeamContext } from "@/lib/team-context";
 import { answerQuery } from "@/test/convex";
 import { TEAM } from "@/test/render";
 
-import { AppSidebar } from "./app-sidebar";
+import { AppSidebar, navItemFor } from "./app-sidebar";
 
 function sidebar({ open = true } = {}) {
   render(
@@ -105,5 +105,13 @@ describe("the Admin pages in the menu", () => {
     sidebar();
     expect(screen.queryByText("Platform Admin")).toBeNull();
     expect(screen.queryByRole("link", { name: "Sent Emails" })).toBeNull();
+  });
+});
+
+describe("a page reached from elsewhere", () => {
+  test("Style Setup is named in the top bar instead of passing for Home", () => {
+    expect(navItemFor("/brand/style-setup").title).toBe("Style Setup");
+    expect(navItemFor("/").title).toBe("Home");
+    expect(navItemFor("/steps/video-trim").title).toBe("Steps");
   });
 });

@@ -280,7 +280,7 @@ export const brandValidator = v.object({
   outro: v.optional(v.string()),
 });
 
-const captionLookValidator = v.object({
+export const captionLookValidator = v.object({
   style: v.optional(
     v.union(
       v.literal("highlight"),

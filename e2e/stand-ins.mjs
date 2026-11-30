@@ -219,6 +219,13 @@ async function compose(body) {
   return outputs.map((file) => ({ file_url: `${FILES}/stand-in/made/${basename(file)}` }));
 }
 
+const SITE_PAGE = `<!doctype html><html><head><title>Okafor Ads</title>
+<link rel="icon" type="image/svg+xml" href="/stand-in/icon.svg">
+<link rel="stylesheet" href="/stand-in/site.css"></head>
+<body><h1>Okafor Ads</h1><a href="https://www.tiktok.com/@okaforads">TikTok</a></body></html>`;
+const SITE_CSS =
+  ":root{--primary:#e4572e;--ink:#111111;--bg:#ffffff} body{font-family:Lato,sans-serif;color:var(--ink);background:var(--bg)} h1{font-family:Oswald}";
+
 // Every name serves the same short clip, and every .jpg the same still of it.
 createServer((request, response) => {
   // An upload from the browser: the bucket takes the bytes (and allows the PUT first).
@@ -242,6 +249,17 @@ createServer((request, response) => {
         })
         .end();
     });
+    return;
+  }
+  // A small brand website for the style setup to read: a page and its stylesheet.
+  if (request.url === "/stand-in/site") {
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    response.end(SITE_PAGE);
+    return;
+  }
+  if (request.url === "/stand-in/site.css") {
+    response.writeHead(200, { "Content-Type": "text/css" });
+    response.end(SITE_CSS);
     return;
   }
   // What the stand-in transcribe "heard", in Whisper's shape, as the toolkit uploads it.

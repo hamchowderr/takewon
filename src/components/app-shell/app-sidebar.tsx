@@ -106,8 +106,13 @@ export const navMain: NavItem[] = [...navEveryday, ...navBuilder];
 /** Get Help sits at the bottom of the menu, apart from the pages above. */
 const HELP: NavItem = { title: "Get Help", url: "/help", icon: LifeBuoy };
 
+/** Pages reached from somewhere else (Style Setup from Brand settings): named, not in the menu. */
+const OFF_MENU: NavItem[] = [{ title: "Style Setup", url: "/brand/style-setup", icon: Palette }];
+
 export function navItemFor(pathname: string) {
   if (pathname === HELP.url || pathname.startsWith(`${HELP.url}/`)) return HELP;
+  const off = OFF_MENU.find((item) => pathname === item.url || pathname.startsWith(`${item.url}/`));
+  if (off) return off;
   return navMain.find((item) => item.url !== "/" && pathname.startsWith(item.url)) ?? navMain[0];
 }
 
