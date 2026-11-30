@@ -62,6 +62,7 @@ import { ChaptersMain, MomentsMain, MomentsMore } from "./moments-settings";
 import { BrollMain, BrollMore, BrollPlanMain } from "./broll-settings";
 import { CaptionLanguagePicker } from "./caption-language-picker";
 import { CleanupMain } from "./cleanup-settings";
+import { EditStyleMain } from "./edit-style-settings";
 import { FootageMain } from "./footage-settings";
 import { SubtitleLanguagesPicker } from "./subtitle-languages-picker";
 import { CarouselMain } from "./carousel-settings";
@@ -499,6 +500,10 @@ export function NodePanel({
 
       {node.kind === "cleanup" && (
         <CleanupMain key={node.id} node={node} onChange={(input) => onChange({ input })} />
+      )}
+
+      {node.kind === "edit-style" && (
+        <EditStyleMain key={node.id} node={node} onChange={(input) => onChange({ input })} />
       )}
 
       {node.kind === "footage-check" && (

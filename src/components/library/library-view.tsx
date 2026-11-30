@@ -584,7 +584,8 @@ export function LibraryView() {
       <StartPageTour tourId="library" ready={library !== undefined} />
       <UploadInput uploader={uploader} />
       <div className="flex flex-wrap items-start gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {/* At least 20rem of words, or the buttons move under them on a phone. */}
+        <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Library</h1>
           <p className="text-muted-foreground text-sm">
             Your videos, sounds and pictures: what you upload and what your automations make, with

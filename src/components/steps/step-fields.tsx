@@ -196,6 +196,9 @@ export function FileChoice({
         type="url"
         inputMode="url"
         placeholder="https://"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         autoComplete="off"

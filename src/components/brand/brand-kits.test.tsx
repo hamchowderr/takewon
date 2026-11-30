@@ -87,6 +87,10 @@ describe("a brand kit", () => {
     renderInApp(<KitEditor />);
     expect(screen.getByRole("heading", { name: "Salt House Brand Kit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save brand kit" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Set up my style" })).toHaveAttribute(
+      "href",
+      "/brand/style-setup",
+    );
 
     await user.type(screen.getByLabelText("Background colour"), "#000000");
     await user.clear(screen.getByLabelText("Body font"));
@@ -166,6 +170,7 @@ describe("a brand kit", () => {
     renderInApp(<KitEditor />);
     expect(screen.getByLabelText("Main colour")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save brand kit" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Set up my style" })).toBeNull();
     expect(
       screen.getByText("Only a team owner or admin can change your team's kit."),
     ).toBeInTheDocument();

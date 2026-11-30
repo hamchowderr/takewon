@@ -43,12 +43,15 @@ import {
   MIN_BROLL_SECONDS,
 } from "./broll";
 import { MAX_CHAPTERS, MAX_MOMENTS, MAX_PADDING, MOMENT_DEFAULTS, MOMENT_EDGES } from "./moments";
+import { EDIT_STRENGTHS, EDIT_STYLE_KIND } from "./edit-style";
 import {
+  MOTION_BUSY,
   MOTION_PRESETS,
   SOUND_LEVELS,
   SPEAKER_EFFECT_GAP,
   SPEAKER_EFFECT_STYLES,
   SPEAKER_EFFECTS,
+  STYLE_BUSY,
   STYLE_SOUNDS,
   TEAM_STYLE,
 } from "./motion";
@@ -73,7 +76,7 @@ export interface NodeType {
   /**
    * Stable name: "trigger:upload", "approval", "clips", "moments", "chapters", "broll",
    * "broll-plan", "motion", "sound-effects", "cleanup", "footage-check", "subtitles", "export",
-   * "if", "wait", "send", "automation", or "step:<catalog id>".
+   * "if", "wait", "send", "automation", "edit-style", or "step:<catalog id>".
    * Never rename one that has shipped.
    */
   type: string;
@@ -695,6 +698,12 @@ const MOTION: NodeType = {
         default: "",
         description: "The opening title. Empty uses the name of the file that started the run.",
       },
+      busy: {
+        type: "string",
+        enum: [STYLE_BUSY, ...MOTION_BUSY],
+        default: STYLE_BUSY,
+        description: `How many pieces. ${STYLE_BUSY}: as the style says. light, medium or busy.`,
+      },
       sounds: {
         type: "string",
         enum: [STYLE_SOUNDS, ...SOUND_LEVELS],
@@ -1000,6 +1009,37 @@ const SEND: NodeType = {
   ask: ["url"],
 };
 
+const EDIT_STYLE: NodeType = {
+  type: EDIT_STYLE_KIND,
+  role: "action",
+  group: "ready-made",
+  title: "Edit In A Style",
+  description:
+    "Edits each video in one style from the Effects page: how tightly pauses are cut, the captions, motion graphics, B-Roll, colour and sound. The steps after it follow the style unless you changed a setting on them yourself, and steps for parts the style leaves out are skipped. Your brand kit still gives the colours, fonts, logo and music. Put it straight after the trigger.",
+  takes: "files",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      style: {
+        type: "string",
+        default: "",
+        description:
+          "The edit style's id, such as builtin:edit_style/boardroom, or a saved style's id. Empty: the steps after it keep their own settings.",
+      },
+      strength: {
+        type: "string",
+        enum: [...EDIT_STRENGTHS],
+        default: "normal",
+        description:
+          "light: gentler cuts, fewer graphics and cutaways, quieter sounds. normal: the style as made. strong: tighter cuts, more graphics and cutaways, louder sounds.",
+      },
+    },
+  },
+  automatic: null,
+  ask: ["style"],
+};
+
 const EXPORT: NodeType = {
   type: "export",
   role: "action",
@@ -1090,6 +1130,7 @@ export const NODE_TYPES: NodeType[] = [
   WAIT,
   SEND,
   RUN_AUTOMATION,
+  EDIT_STYLE,
   ...allSteps.map(stepType),
   APPROVAL,
 ].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
@@ -1161,7 +1202,8 @@ export function savedKind(type: string): Pick<AutomationNode, "kind" | "stepId">
     type === "if" ||
     type === "wait" ||
     type === "send" ||
-    type === "automation"
+    type === "automation" ||
+    type === "edit-style"
   ) {
     return { kind: type };
   }

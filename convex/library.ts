@@ -116,25 +116,6 @@ function linkSourceOf(sourceUrl: string | undefined) {
   };
 }
 
-/**
- * Copies the page a video was brought in from onto its library file, for files added
- * before the library kept it, so the Library names their site. Run once; safe to run again.
- */
-export const fillLinkSources = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    let filled = 0;
-    for await (const item of ctx.db.query("libraryItems")) {
-      if (item.source !== "upload" || item.sourceUrl || !item.uploadId) continue;
-      const upload = await ctx.db.get(item.uploadId);
-      if (upload?.source !== "link" || !upload.sourceUrl) continue;
-      await ctx.db.patch(item._id, { sourceUrl: upload.sourceUrl, importedFrom: "link" });
-      filled += 1;
-    }
-    return { filled };
-  },
-});
-
 /** A library file as the page lists it. `byId` resolves its parent without another read. */
 function summaryOf(
   item: Doc<"libraryItems">,

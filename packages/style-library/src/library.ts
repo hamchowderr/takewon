@@ -15,6 +15,7 @@ import { BUILTIN_JOIN_TRANSITIONS, BUILTIN_TRANSITIONS_KITS } from "./builtin/tr
 import { BUILTIN_CAMERA_MOVES, BUILTIN_PIECES } from "./builtin/pieces";
 import { BUILTIN_KITS } from "./builtin/kits";
 import { BUILTIN_CAPTION_LOOKS, BUILTIN_MOTION_PRESETS, BUILTIN_SOUNDS } from "./builtin/styles";
+import { BUILTIN_EDIT_STYLES } from "./builtin/edit_styles";
 import { savedId } from "./ids";
 import type { KitKind, OwnerLevel, StyleEntry, StyleKind } from "./types";
 
@@ -46,6 +47,7 @@ export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_PROGRESS_KITS,
   ...BUILTIN_AUDIOGRAM_KITS,
   ...BUILTIN_KITS,
+  ...BUILTIN_EDIT_STYLES,
 ];
 
 const BY_ID = new Map(BUILTIN_ENTRIES.map((entry) => [entry.id, entry]));

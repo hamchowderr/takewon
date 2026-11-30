@@ -68,6 +68,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { useActiveTeam } from "@/lib/team-context";
 import { useFileLink } from "@/lib/use-brand-upload";
+import { useQuietQuery } from "@/lib/use-quiet-query";
 
 import { useUnseenAlerts } from "@/components/inbox/alert-notices";
 import { adminRouteFor, adminRoutes } from "@/components/admin/admin-routes";
@@ -106,8 +107,13 @@ export const navMain: NavItem[] = [...navEveryday, ...navBuilder];
 /** Get Help sits at the bottom of the menu, apart from the pages above. */
 const HELP: NavItem = { title: "Get Help", url: "/help", icon: LifeBuoy };
 
+/** Pages reached from somewhere else (Style Setup from the team's brand kit): named, not in the menu. */
+const OFF_MENU: NavItem[] = [{ title: "Style Setup", url: "/brand/style-setup", icon: Palette }];
+
 export function navItemFor(pathname: string) {
   if (pathname === HELP.url || pathname.startsWith(`${HELP.url}/`)) return HELP;
+  const off = OFF_MENU.find((item) => pathname === item.url || pathname.startsWith(`${item.url}/`));
+  if (off) return off;
   return navMain.find((item) => item.url !== "/" && pathname.startsWith(item.url)) ?? navMain[0];
 }
 
@@ -194,7 +200,7 @@ function MenuCount({ count, label }: { count: number; label: string }) {
 
 /** Questions support hasn't read yet, beside Support under Admin. */
 function SupportCount() {
-  return <MenuCount count={useQuery(api.support.staffUnread, {}) ?? 0} label="unread" />;
+  return <MenuCount count={useQuietQuery(api.support.staffUnread, {}) ?? 0} label="unread" />;
 }
 
 /**
@@ -203,7 +209,7 @@ function SupportCount() {
  * answers the person hasn't read.
  */
 function GetHelp({ pathname }: { pathname: string }) {
-  const unread = useQuery(api.support.unread, {}) ?? 0;
+  const unread = useQuietQuery(api.support.unread, {}) ?? 0;
   const here = pathname.startsWith("/help");
   const href = here ? "/help" : `/help?from=${encodeURIComponent(pathname)}`;
   return (
@@ -224,7 +230,7 @@ function GetHelp({ pathname }: { pathname: string }) {
 /** The team's logo once it has one in Settings, and a plain mark until then. */
 function TeamMark() {
   const team = useActiveTeam();
-  const logo = useQuery(api.teamSettings.get, { organizationId: team.id })?.brand.logo;
+  const logo = useQuietQuery(api.teamSettings.get, { organizationId: team.id })?.brand.logo;
   const link = useFileLink(logo);
   if (link) {
     return (
@@ -257,12 +263,12 @@ export function AppSidebar({
   const inSettings = isSettingsPath(pathname);
   const team = useActiveTeam();
   // Teams on a toolkit run for them have no server to watch, so no Toolkit page.
-  const toolkitShown = useQuery(api.toolkitHealth.shown, { organizationId: team.id });
+  const toolkitShown = useQuietQuery(api.toolkitHealth.shown, { organizationId: team.id });
   const builder =
     toolkitShown === false ? navBuilder.filter((item) => item.url !== "/toolkit") : navBuilder;
   // Only whoever runs this copy sees the Platform Admin pages. "Platform" keeps them apart
   // from a team's own admin role; the code calls this person the operator.
-  const operator = useQuery(api.operator.me, {}) === true;
+  const operator = useQuietQuery(api.operator.me, {}) === true;
   const activeUrl = adminRouteFor(pathname)?.url ?? navItemFor(pathname).url;
 
   return (

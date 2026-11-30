@@ -208,6 +208,9 @@ function SendEmailForm() {
                 inputMode="url"
                 onChange={(event) => setButtonUrl(event.target.value)}
                 placeholder="https://app.takewon.com/library"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
               />
             </Field>
           </div>

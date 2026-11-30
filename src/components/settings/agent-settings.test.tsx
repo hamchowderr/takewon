@@ -23,6 +23,9 @@ const SETTINGS = {
   agentModels: AGENT_MODELS.map(({ id, name, note }) => ({ id, name, note })),
   mostHouseRules: MAX_HOUSE_RULES_CHARS,
   anthropicKey: null,
+  // As on the hosted edition: no signing in with ChatGPT.
+  chatgptPlanOffered: false,
+  chatgptPlan: null,
 };
 
 const TEAM_AGENT = {
@@ -169,10 +172,45 @@ describe("Settings → Agent", () => {
 
   test("a member on a self-hosted copy gets no Studio tab", async () => {
     answerQuery(api.agentStudio.access, { edition: "self-hosted", canOpen: false, address: null });
+    answerQuery(api.teamSettings.get, { ...SETTINGS, chatgptPlanOffered: true });
     serveProfile(HOSTED_PROFILE);
     renderInApp(<AgentSettings />);
-    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(5));
     expect(screen.queryByRole("tab", { name: "Studio" })).toBeNull();
+  });
+
+  test("a self-hosted copy signs in with ChatGPT, and the plan's models are picked under Setup", async () => {
+    answerQuery(api.agentStudio.access, { edition: "self-hosted", canOpen: false, address: null });
+    answerQuery(api.teamSettings.get, {
+      ...SETTINGS,
+      chatgptPlanOffered: true,
+      chatgptPlan: {
+        email: "jordan@example.com",
+        setAt: Date.UTC(2026, 10, 29),
+        models: [{ slug: "gpt-6.2-sol", name: "GPT-6.2" }],
+      },
+      agentModels: [
+        ...SETTINGS.agentModels,
+        {
+          id: "chatgpt/gpt-6.2-sol",
+          name: "GPT-6.2 (ChatGPT plan)",
+          note: "Runs on your ChatGPT plan and counts toward its usage limits.",
+        },
+      ],
+    });
+    serveProfile(HOSTED_PROFILE);
+    renderInApp(<AgentSettings />);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toContain("Your ChatGPT Plan");
+    await openTab("Your ChatGPT Plan");
+    expect(await screen.findByText("Signed in as jordan@example.com")).toBeInTheDocument();
+
+    await openTab("Setup");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Model" }));
+    await user.click(await screen.findByRole("option", { name: "GPT-6.2 (ChatGPT plan)" }));
+    expect(
+      screen.getByText("Runs on your ChatGPT plan and counts toward its usage limits."),
+    ).toBeInTheDocument();
   });
 
   describe("Instructions And Skills", () => {

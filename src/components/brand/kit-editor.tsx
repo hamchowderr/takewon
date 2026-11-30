@@ -551,6 +551,11 @@ export function KitEditor({ clientId }: { clientId?: Id<"clients"> }) {
             <Link href={`/clients/${clientId}`}>Open client</Link>
           </Button>
         )}
+        {!clientId && loaded?.canEdit && (
+          <Button asChild variant="secondary" size="sm" className="ml-auto">
+            <Link href="/brand/style-setup">Set up my style</Link>
+          </Button>
+        )}
       </div>
       {loaded === undefined ? (
         <div className="flex flex-col gap-3">

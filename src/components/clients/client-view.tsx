@@ -139,7 +139,7 @@ function Header({ client }: { client: Loaded }) {
           if (event.key === "Enter") event.currentTarget.blur();
           if (event.key === "Escape") setName(client.name);
         }}
-        className="h-9 max-w-sm flex-1 border-transparent px-1.5 text-xl font-semibold tracking-tight shadow-none md:text-xl hover:border-input"
+        className="h-9 max-w-sm min-w-40 flex-1 border-transparent px-1.5 text-xl font-semibold tracking-tight shadow-none md:text-xl hover:border-input"
       />
       {client.canDelete && (
         <div className="ml-auto">

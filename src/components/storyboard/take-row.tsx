@@ -132,6 +132,10 @@ function PartFile({ take, part, where }: { take: Take; part: Part; where: Where 
           <Input
             aria-label={`${label} file link`}
             placeholder="https://…"
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={link}
             autoFocus
             onChange={(event) => setLink(event.target.value)}
