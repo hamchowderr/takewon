@@ -129,6 +129,10 @@ function AddFile({ slot }: { slot: Slot }) {
         <Input
           aria-label="File link"
           placeholder="https://…"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={link}
           onChange={(event) => setLink(event.target.value)}
         />

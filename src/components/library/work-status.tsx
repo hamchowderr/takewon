@@ -59,7 +59,7 @@ export function WorkChip({ work, className }: { work: Work; className?: string }
       data-state={work.state}
       className={cn(
         shared,
-        "hover:brightness-95 focus-visible:ring-ring/50 outline-none focus-visible:ring-2",
+        "pointer-coarse:min-h-10 hover:brightness-95 focus-visible:ring-ring/50 outline-none focus-visible:ring-2",
       )}
     >
       {body}

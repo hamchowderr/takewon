@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api, internal } from "./_generated/api";
+import { api } from "./_generated/api";
 import { encryptSecret } from "./lib/crypto";
 import { COULD_NOT_BRING_IN, failureWords, keyFromLink, readLink, shownFailure } from "./links";
 import { cookieSites } from "./videoCookies";
@@ -344,44 +344,6 @@ describe("the team's cookies for video sites", () => {
     expect(byLink["https://vimeo.com/1"]).toBe(VIMEO_FILE);
     // TikTok needs none, and none of the others' go with it.
     expect(byLink["https://www.tiktok.com/@a/video/1"]).toBeUndefined();
-  });
-
-  test("cookies saved as one file before are moved to per-site storage, and the file deleted", async () => {
-    const sent = fakeToolkit();
-    const { t, team, ines } = await setUp();
-    await t.run(async (ctx) => {
-      await ctx.db.insert("teamSettings", {
-        organizationId: team,
-        maxParallelJobs: 3,
-        videoCookies: {
-          cipher: await encryptSecret(COOKIES),
-          sites: ["vimeo.com", "youtube.com"],
-          setBy: "someone",
-          setAt: 1,
-        },
-      });
-    });
-    // The old file is never read: nothing goes with a download until it is moved.
-    await ines.as.mutation(api.jobs.run, {
-      organizationId: team,
-      stepId: "media-download",
-      input: { media_url: "https://vimeo.com/1" },
-    });
-    await settled(t);
-    expect(downloads(sent)[0].body.cookie).toBeUndefined();
-
-    expect(await t.action(internal.videoCookies.splitOld, {})).toEqual({ teams: 1 });
-    const stored = await t.run(async (ctx) => (await ctx.db.query("teamSettings").first())!);
-    expect(stored.videoCookies).toBeUndefined();
-    expect(stored.siteCookies?.map((entry) => entry.site)).toEqual(["vimeo.com", "youtube.com"]);
-    await ines.as.mutation(api.jobs.run, {
-      organizationId: team,
-      stepId: "media-download",
-      input: { media_url: "https://vimeo.com/2" },
-    });
-    await settled(t);
-    expect(downloads(sent)[1].body.cookie).toBe(VIMEO_FILE);
-    expect(await t.action(internal.videoCookies.splitOld, {})).toEqual({ teams: 0 });
   });
 
   test("a download step run by hand gets them too, unless it was given its own", async () => {

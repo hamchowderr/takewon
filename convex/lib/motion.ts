@@ -6,6 +6,7 @@ import {
   type MotionSetup,
   motionRequest,
   motionSetupFor,
+  withStepBusy,
   motionStepLevel,
   motionStepSettings,
   withStepEffects,
@@ -76,7 +77,10 @@ export async function motionPlanOf(
   );
   const settings = motionStepSettings(carried?.input ?? {});
   const team = await motionSetupOf(ctx, organizationId);
-  const setup = motionSetupFor(team, settings.style === TEAM_STYLE ? undefined : settings.style);
+  const setup = withStepBusy(
+    motionSetupFor(team, settings.style === TEAM_STYLE ? undefined : settings.style),
+    settings,
+  );
   return { setup, level: motionStepLevel(setup, settings) };
 }
 
@@ -183,7 +187,10 @@ export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Do
     let request: Record<string, unknown>;
     if (node.kind === "motion") {
       const settings = motionStepSettings(node.input);
-      const setup = motionSetupFor(team, settings.style === "team" ? undefined : settings.style);
+      const setup = withStepBusy(
+        motionSetupFor(team, settings.style === "team" ? undefined : settings.style),
+        settings,
+      );
       noteSetup = setup;
       const title = settings.title || titleFromFileName(fileName);
       plan = planMotionByRules({

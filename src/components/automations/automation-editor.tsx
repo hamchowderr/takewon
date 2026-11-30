@@ -791,7 +791,8 @@ function Editor({ automation }: { automation: Loaded }) {
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
-            className="h-9 max-w-xs text-base font-semibold"
+            // On a phone the name takes the rest of the row beside the back arrow.
+            className="h-9 max-w-xs text-base font-semibold pointer-coarse:h-11 max-sm:max-w-none max-sm:min-w-0 max-sm:flex-1 max-sm:basis-48"
           />
           <StartPageTour tourId="automation-editor" />
           <TabsList data-tour-step-id="tour-editor-tabs">
@@ -1044,7 +1045,7 @@ function Editor({ automation }: { automation: Loaded }) {
               </CanvasBar>
               <div
                 ref={canvasRef}
-                className="bg-background relative mx-2 mb-2 h-96 min-h-0 overflow-hidden rounded-lg lg:h-auto lg:flex-1"
+                className="bg-background relative mx-2 mb-2 h-96 max-h-[max(14rem,calc(100svh-8rem))] min-h-0 overflow-hidden rounded-lg lg:h-auto lg:flex-1"
                 data-testid="canvas"
                 data-tour-step-id="tour-editor-canvas"
               >
@@ -1255,6 +1256,7 @@ function Editor({ automation }: { automation: Loaded }) {
                       {(selected.data.node.kind === "step" ||
                         selected.data.node.kind === "clips" ||
                         selected.data.node.kind === "moments" ||
+                        selected.data.node.kind === "carousel" ||
                         selected.data.node.kind === "chapters" ||
                         selected.data.node.kind === "broll" ||
                         selected.data.node.kind === "broll-plan" ||

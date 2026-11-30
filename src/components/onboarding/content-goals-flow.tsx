@@ -1,5 +1,6 @@
 "use client";
 
+import { useStandalone } from "@/hooks/use-narrow";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import {
@@ -267,6 +268,10 @@ export function ContentGoalsFlow({
               <Input
                 value={website}
                 placeholder="https://example.com"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 aria-describedby="website-hint"
                 onChange={(event) => setWebsite(event.target.value)}
               />
@@ -499,6 +504,7 @@ const MEETING_APPS = [
  * like an upload. Each opens its page in a new tab, so setting up stays where it is.
  */
 function MeetingApps() {
+  const standalone = useStandalone();
   return (
     <section aria-labelledby="meeting-apps" className="grid gap-3">
       <div className="grid gap-1">
@@ -514,9 +520,13 @@ function MeetingApps() {
           <li key={app}>
             <a
               href={`/settings/integrations/${app}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Connect ${name} (opens in a new tab)`}
+              {...(standalone
+                ? { "aria-label": `Connect ${name}` }
+                : {
+                    target: "_blank",
+                    rel: "noreferrer",
+                    "aria-label": `Connect ${name} (opens in a new tab)`,
+                  })}
               className="bg-surface hover:bg-muted flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors"
             >
               <AppTile app={tile} small />

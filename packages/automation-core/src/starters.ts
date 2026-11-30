@@ -174,6 +174,42 @@ const AD_MIDDLE = AD_SHAPES.length - 0.5;
 
 const WORKFLOWS: Starter[] = [
   {
+    id: "edit-in-a-style",
+    category: "clips",
+    name: "Edit In A Style",
+    description:
+      "Pick an edit style from the Effects page, such as Boardroom or Rapid Fire, and each video you upload is edited in it: the pauses cut, then the captions, motion graphics, cutaways, colour and sound the style uses. Parts a style leaves out are skipped, and any setting you change on a step yourself wins.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "video" },
+    nodes: [
+      {
+        id: "style_1",
+        kind: "edit-style",
+        input: { style: "builtin:edit_style/keynote" },
+        position: { x: 0, y: 0 },
+      },
+      { ...cleanup(), position: { x: NODE_GAP, y: 0 } },
+      { id: "broll_1", kind: "broll", input: {}, position: { x: 2 * NODE_GAP, y: 0 } },
+      { id: "motion_plan_1", kind: "motion-plan", input: {}, position: { x: 3 * NODE_GAP, y: 0 } },
+      { id: "motion_1", kind: "motion", input: {}, position: { x: 4 * NODE_GAP, y: 0 } },
+      step("caption_1", "video-caption", 5),
+      step("grade_1", "recipe-colour-grade", 6),
+      step("music_1", "recipe-background-music", 7),
+      step("loudness_1", "recipe-loudness", 8),
+    ],
+    edges: chain(
+      "style_1",
+      "cleanup_1",
+      "broll_1",
+      "motion_plan_1",
+      "motion_1",
+      "caption_1",
+      "grade_1",
+      "music_1",
+      "loudness_1",
+    ),
+  },
+  {
     id: "clean-up-recording",
     category: "clips",
     name: "Clean Up Pauses And Retakes",
@@ -444,6 +480,17 @@ const WORKFLOWS: Starter[] = [
       ...chain("chapters_1", "moments_1", "caption_1"),
       ...chain("chapters_1", "transcribe_1"),
     ],
+  },
+  {
+    id: "carousel-from-video",
+    category: "pictures",
+    name: "Carousel From A Video",
+    description:
+      "Upload a video or a podcast episode. The AI writes a carousel from what you said, a hook, your points and a call to action, and it is drawn in your brand colour, font and logo: a PNG for each slide for Instagram and one PDF for a LinkedIn document post. Every slide is checked against your words.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "any" },
+    nodes: [{ id: "carousel_1", kind: "carousel", input: {}, position: { x: 0, y: 0 } }],
+    edges: [],
   },
   {
     id: "talking-head-broll",
@@ -813,6 +860,18 @@ const FOLLOW_ONS: Starter[] = [
     ],
     edges: chain("frames_1", "title_1"),
   },
+  {
+    id: "branded-thumbnails-after",
+    category: "after",
+    name: "Branded Thumbnails For Finished Videos",
+    description:
+      "Starts when a finished video is made. You get three YouTube thumbnails from its best frames, with the person cut out, the video's name in your brand font and colour, and your logo, to pick one from.",
+    group: "workflow",
+    trigger: after(),
+    follows: ["talking-head-broll", "clip-with-end-card"],
+    nodes: [step("thumbnails_1", "image-thumbnail", 0)],
+    edges: [],
+  },
 ];
 
 const IMAGE_FIRST = new Set(["image_url", "background_url"]);
@@ -852,6 +911,7 @@ const RECIPE_CATEGORY: Record<string, StarterCategory> = {
   "recipe-song-teasers": "music",
   "recipe-beat-cut": "music",
   "recipe-split-shots": "clips",
+  "recipe-progress-bar": "clips",
   [SEPARATE_MIC_STEP]: "audio",
 };
 

@@ -15,6 +15,8 @@ import {
   type ScoreParts,
   scoreBand,
   showNotes,
+  type SyncResult,
+  syncSentence,
   youtubeChapters,
 } from "@takewon/automation-core";
 import {
@@ -173,8 +175,9 @@ function takeName(label: string | null): string {
  */
 function CleanupSection({ title, step }: { title: string; step: RunStep }) {
   const cleaned = step.cleaned ?? [];
-  // The step's files, in the order its plans were made.
-  const files = step.jobs.flatMap((job) => job.outputs);
+  // The step's files, in the order its plans were made. Once the step is done they are its
+  // outputs; while it runs, its cutting jobs' files.
+  const files = step.outputs?.length ? step.outputs : step.jobs.flatMap((job) => job.outputs);
   let at = 0;
   return (
     <section aria-label={title} className="bg-surface rounded-xl">
@@ -190,7 +193,9 @@ function CleanupSection({ title, step }: { title: string; step: RunStep }) {
               <p className="text-sm">{cleanupSentence(one)}</p>
               <p className="text-muted-foreground text-xs tabular-nums">
                 {length(one.before)} down to {length(one.after)}
+                {one.jcut ? ` · J-cuts, voice ${one.jcut} frames ahead` : ""}
               </p>
+              <LipSync labels={one.labels} sync={one.sync} />
               <div className="flex flex-wrap gap-1.5">
                 {made.map(({ label, url }, index) =>
                   url ? (
@@ -218,6 +223,51 @@ function CleanupSection({ title, step }: { title: string; step: RunStep }) {
         })}
       </ul>
     </section>
+  );
+}
+
+/**
+ * What the lip-sync check said about a cleanup's files: one line when every file was in
+ * sync, otherwise each file's joins that were off, named by the file.
+ */
+function LipSync({
+  labels,
+  sync,
+}: {
+  labels: (string | null)[];
+  sync?: (SyncResult | null)[] | null;
+}) {
+  if (!sync || sync.length === 0) return null;
+  const checked = sync.filter((one): one is SyncResult => one !== null && one.checked > 0);
+  if (checked.length === 0) {
+    return (
+      <p className="text-muted-foreground text-xs">
+        {sync.some((one) => one !== null)
+          ? syncSentence({ inSync: null, checked: 0, off: [], worstMs: null })
+          : "Lip sync was not checked: this toolkit can’t check it yet."}
+      </p>
+    );
+  }
+  const off = sync
+    .map((one, index) => ({ one, name: takeName(labels[index] ?? null) }))
+    .filter(({ one }) => one && one.off.length > 0);
+  if (off.length === 0) {
+    const joins = checked.reduce((sum, one) => sum + one.checked, 0);
+    return (
+      <p className="text-xs text-emerald-700 dark:text-emerald-400">
+        {syncSentence({ inSync: true, checked: joins, off: [], worstMs: null })}
+      </p>
+    );
+  }
+  return (
+    <ul className="grid gap-0.5 text-xs text-amber-700 dark:text-amber-400" aria-label="Lip sync">
+      {off.map(({ one, name }) => (
+        <li key={name}>
+          {sync.length > 1 ? `${name}: ` : ""}
+          {syncSentence(one!)}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -424,6 +474,7 @@ function MomentsSection({
             <li key={`${moment.source}-${moment.start}`} className="bg-background rounded-lg">
               {clip ? (
                 <video
+                  playsInline
                   src={clip}
                   controls
                   preload="metadata"

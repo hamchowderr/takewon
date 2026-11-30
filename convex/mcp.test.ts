@@ -181,6 +181,8 @@ describe("the MCP server", () => {
       ["storyboard_from_upload", false],
       ["match_storyboard_takes", false],
       ["make_storyboard_video", false],
+      ["make_carousel", false],
+      ["check_carousel", true],
       ["ask_for_help", false],
     ]);
     // Directories ask for explicit hints: anything that changes, stops or sends counts as
@@ -208,10 +210,50 @@ describe("the MCP server", () => {
       "set_up_follow_on",
       "storyboard_from_upload",
       "make_storyboard_video",
+      "make_carousel",
     ]);
     expect(hello.body.result.capabilities.extensions).toEqual({
       "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
       "io.modelcontextprotocol/skills": {},
+    });
+  });
+
+  test("draws a carousel from slides written as text, from a file in the Library", async () => {
+    const { t, team, owner, key } = await setUp();
+    await t.run((ctx) =>
+      ctx.db.insert("libraryItems", {
+        organizationId: team,
+        shortId: "V3",
+        kind: "video",
+        source: "upload",
+        title: "Episode 9",
+        searchText: "V3 Episode 9",
+        tags: [],
+        createdBy: owner.id,
+      }),
+    );
+    const refused = await call(t, key, "make_carousel", { slides: "List: Nothing" });
+    expect(refused).toMatchObject({ isError: true, text: expect.stringMatching(/no points/) });
+    const missing = await call(t, key, "make_carousel", { slides: "Hook: Hi", from: "V404" });
+    expect(missing).toMatchObject({ isError: true, text: expect.stringMatching(/no file V404/) });
+
+    const made = await call(t, key, "make_carousel", {
+      slides: "Hook: Charge more\n\nAsk first\n\nCTA: Follow",
+      layout: "notebook",
+      size: "1:1",
+      from: "V3",
+    });
+    expect(made.isError).toBe(false);
+    expect(made.data.status).toBe("drawing");
+    const job = await t.run((ctx) => ctx.db.get(made.data.job_id as Id<"jobs">));
+    expect(job?.input).toMatchObject({ layout: "notebook", size: "1:1" });
+    expect(job?.carouselFor?.title).toBe("Episode 9");
+    expect((await call(t, key, "check_carousel", { job_id: made.data.job_id })).data).toEqual({
+      status: "drawing",
+    });
+    expect(await call(t, key, "check_carousel", { job_id: "nonsense" })).toMatchObject({
+      isError: true,
+      text: expect.stringMatching(/no such carousel/),
     });
   });
 

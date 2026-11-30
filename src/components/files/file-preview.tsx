@@ -74,6 +74,7 @@ export function FilePreview({
               <Skeleton className="aspect-video w-full rounded-none" />
             ) : file.kind === "video" ? (
               <video
+                playsInline
                 src={url}
                 controls
                 preload="metadata"

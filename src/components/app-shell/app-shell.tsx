@@ -18,6 +18,7 @@ import {
   TrialEnded,
   useAccessRefusal,
 } from "@/components/trial/trial-notice";
+import { OfflineNotice } from "./offline-notice";
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { showAgent, useAgentOpen } from "@/lib/agent-open";
 import { TeamContext } from "@/lib/team-context";
@@ -103,8 +104,17 @@ function Shell({
         <AppSidebar teamName={state.team.name} edition={edition} user={state.user} />
         {/* The page scrolls inside its own frame, so the bar along the top always stays put
           and a page can fill exactly the height that is left. */}
-        <SidebarInset className={cn("min-w-0 md:overflow-hidden", agentOpen && "max-lg:hidden")}>
-          <header className="flex h-16 shrink-0 items-center gap-2 px-4">
+        {/* Round screen corners, the notch on a phone on its side and the bar along the
+          bottom of an iPhone are kept clear (safe-area insets; zero everywhere else). */}
+        <SidebarInset
+          className={cn(
+            "min-w-0 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:overflow-hidden",
+            agentOpen && "max-lg:hidden",
+          )}
+        >
+          {/* On a phone the page itself scrolls, so the bar stays pinned along the top; on a
+            phone on its side it is shorter, to leave the little height there is to the page. */}
+          <header className="bg-background flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 px-4 pt-[env(safe-area-inset-top)] max-md:sticky max-md:top-0 max-md:z-20 [@media(max-height:30rem)]:h-[calc(3rem+env(safe-area-inset-top))]">
             <MenuButton />
             {/* Settings name their page in the menu and the page itself, so the bar says nothing. */}
             {!isSettingsPath(pathname) && (
@@ -122,10 +132,11 @@ function Shell({
               {!agentOpen && <AgentTrigger className="-mr-1" />}
             </div>
           </header>
+          <OfflineNotice />
           <div data-page-frame className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <PageTourSlot value={setPageTour}>
               <PageTransition key={pathname}>
-                <div className="flex flex-1 flex-col gap-4 p-4 pt-0 md:gap-6">
+                <div className="flex flex-1 flex-col gap-4 p-4 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] md:gap-6">
                   <TeamPaused organizationId={state.team.id} />
                   <TrialEnded organizationId={state.team.id} />
                   {watching && (
@@ -152,7 +163,7 @@ function Shell({
           aria-hidden={!agentOpen}
           data-state={agentOpen ? "open" : "closed"}
           className={cn(
-            "bg-sidebar text-sidebar-foreground h-svh flex-col overflow-hidden md:flex md:shrink-0 md:py-2",
+            "bg-sidebar text-sidebar-foreground h-svh flex-col overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))] md:flex md:shrink-0 md:py-2",
             "motion-safe:md:transition-[width] motion-safe:md:duration-300 motion-safe:md:ease-[cubic-bezier(0.16,1,0.3,1)]",
             agentOpen ? "flex min-w-0 flex-1 lg:w-[26rem] lg:flex-none" : "hidden md:w-0 md:py-0",
           )}

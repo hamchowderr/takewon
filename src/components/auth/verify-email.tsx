@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldDescription } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
+import { useStandalone } from "@/hooks/use-narrow"
 import { cn } from "cn"
 import { OpenEmailButton } from "./open-email-button"
 import { useIsHydrated } from "./use-is-hydrated"
@@ -45,6 +46,7 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
   } = useAuth()
 
   const isHydrated = useIsHydrated()
+  const standalone = useStandalone()
   const [email, setEmail] = useState(
     (isHydrated && sessionStorage.getItem("better-auth-ui.verify-email")) || ""
   )
@@ -91,6 +93,15 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
           <FieldDescription>
             {localization.auth.checkYourEmail}
           </FieldDescription>
+
+          {/* Opened from the Home Screen, the link in the email opens the browser, which
+            keeps its sign-in apart from the app's: so the app says to come back here. */}
+          {standalone && (
+            <FieldDescription>
+              The link opens in your browser. Once it says you are confirmed, come back to
+              this app and sign in.
+            </FieldDescription>
+          )}
 
           {email && (
             <div className="flex flex-col gap-3">
