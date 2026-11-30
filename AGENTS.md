@@ -30,7 +30,7 @@ Updating: pin `TOOLKIT_IMAGE`, `AGENT_IMAGE` and `WEB_IMAGE` to `sha-<commit>`, 
 
 ## Keeping the docs true
 
-`pnpm test` runs `scripts/docs.test.mjs`, which fails when a setting the code reads is missing from docs/self-hosting.md, when a setting in `deploy/compose.yml` is missing from `deploy/.env.example`, or when a link between the docs is broken. When you add a setting, document it there in the same change.
+When you add a setting the code reads, document it in docs/self-hosting.md (and in `deploy/.env.example` if `deploy/compose.yml` reads it) in the same change.
 
 ## CI
 

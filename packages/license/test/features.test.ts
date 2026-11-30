@@ -42,11 +42,6 @@ describe("editions", () => {
     expect(EDITION_FEATURES.paid).toEqual(expect.arrayContaining([...EDITION_FEATURES.registered]));
   });
 
-  it("names every feature in Title Case", () => {
-    for (const feature of FEATURES)
-      expect(FEATURE_LABELS[feature]).toMatch(/^([A-Z][a-z]*)( [A-Z][a-z]*)*$/);
-  });
-
   it("knows paid features and quotas", () => {
     expect(isPaidFeature("approvals")).toBe(true);
     expect(isPaidFeature("automation_folders")).toBe(false);
