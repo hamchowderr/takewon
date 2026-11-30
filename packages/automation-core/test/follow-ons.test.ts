@@ -16,7 +16,7 @@ const followOns = STARTERS.filter(isFollowOn);
 const byId = (id: string) => STARTERS.find((starter) => starter.id === id)!;
 
 describe("ready-made follow-ons", () => {
-  it("are the ten that carry on from another automation, in their own category", () => {
+  it("are the eleven that carry on from another automation, in their own category", () => {
     expect(followOns.map((starter) => starter.id)).toEqual([
       "brand-every-clip",
       "ready-to-post",
@@ -28,6 +28,7 @@ describe("ready-made follow-ons", () => {
       "episode-video-youtube",
       "lyric-video-vertical",
       "thumbnail-choices-after",
+      "branded-thumbnails-after",
     ]);
     for (const starter of followOns) {
       expect(starter.category, starter.id).toBe("after");

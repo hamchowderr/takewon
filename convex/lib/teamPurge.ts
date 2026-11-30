@@ -105,6 +105,8 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "librarySettings", index: "by_organization" },
   { table: "lookStudies", index: "by_organization" },
   { table: "teamLooks", index: "by_organization" },
+  { table: "styleEntryVersions", index: "by_organization" },
+  { table: "styleEntries", index: "by_organization" },
   { table: "stockKeys", index: "by_organization" },
   { table: "reviews", index: "by_organization" },
   { table: "reviewClips", index: "by_organization" },

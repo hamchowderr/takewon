@@ -11,6 +11,8 @@ import {
   PUNCH_STYLES,
   SOUND_LEVEL_LABELS,
   SOUND_LEVELS,
+  SPEAKER_EFFECTS,
+  type SpeakerEffectStyle,
   soundStepSettings,
   STYLE_SOUNDS,
   TEAM_STYLE,
@@ -25,6 +27,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -78,6 +81,12 @@ const EFFECTS = [
     name: "punchIns",
     label: "Punch-ins",
     description: "The camera moves as each keyword or number lands.",
+  },
+  {
+    name: "speakerEffects",
+    label: "Speaker effects",
+    description:
+      "On the bigger moments, such as numbers and quotes, you are copied, pulled into focus or turned into a double exposure. They take turns and stay a few seconds apart.",
   },
 ] as const;
 
@@ -178,7 +187,14 @@ export function MotionMain({
           <FieldContent>
             <FieldLabel htmlFor={`node-${node.id}-${effect.name}`}>{effect.label}</FieldLabel>
             <FieldDescription>{effect.description}</FieldDescription>
-            {effect.name !== "behind" && settings[effect.name] ? (
+            {effect.name === "speakerEffects" && settings.speakerEffects ? (
+              <SpeakerPicks
+                id={`node-${node.id}-speaker`}
+                picked={node.input.speakerStyles}
+                onChange={(styles) => set("speakerStyles", styles.length ? styles : undefined)}
+              />
+            ) : null}
+            {(effect.name === "outline" || effect.name === "punchIns") && settings[effect.name] ? (
               <EffectStyle
                 id={`node-${node.id}-${EFFECT_STYLES[effect.name].name}`}
                 label={EFFECT_STYLES[effect.name].label}
@@ -191,6 +207,53 @@ export function MotionMain({
         </Field>
       ))}
     </FieldGroup>
+  );
+}
+
+/** Which speaker effects take turns; none ticked means all of them. */
+function SpeakerPicks({
+  id,
+  picked,
+  onChange,
+}: {
+  id: string;
+  picked: unknown;
+  onChange: (styles: SpeakerEffectStyle[]) => void;
+}) {
+  const ticked = new Set(Array.isArray(picked) ? (picked as string[]) : []);
+  const all = ticked.size === 0;
+  return (
+    <div className="mt-2 flex flex-col gap-2" role="group" aria-label="Which speaker effects">
+      {SPEAKER_EFFECTS.map((effect) => {
+        const boxId = `${id}-${effect.style}`;
+        return (
+          <div key={effect.style} className="flex items-start gap-2">
+            <Checkbox
+              id={boxId}
+              checked={all || ticked.has(effect.style)}
+              onCheckedChange={(on) => {
+                const next = new Set(all ? SPEAKER_EFFECTS.map((one) => one.style) : ticked);
+                if (on) next.add(effect.style);
+                else next.delete(effect.style);
+                // The last one stays: turn the switch off for none.
+                if (next.size === 0) return;
+                const styles = SPEAKER_EFFECTS.map((one) => one.style).filter((style) =>
+                  next.has(style),
+                );
+                // Every one ticked is the same as none: all of them.
+                onChange(styles.length === SPEAKER_EFFECTS.length ? [] : styles);
+              }}
+            />
+            <div className="flex flex-col gap-0.5">
+              <FieldLabel htmlFor={boxId} className="text-sm">
+                {effect.title}
+              </FieldLabel>
+              <span className="text-muted-foreground text-xs">{effect.description}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

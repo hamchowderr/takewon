@@ -41,6 +41,7 @@
     "@takewon/license": "workspace:*",
     "@takewon/review-core": "workspace:*",
     "@takewon/step-catalog": "workspace:*",
+    "@takewon/style-library": "workspace:*",
     "@takewon/timeline-export": "workspace:*",
     "@tanstack/react-form": "^1.33.5",
     "@tanstack/react-query": "^5.108.3",

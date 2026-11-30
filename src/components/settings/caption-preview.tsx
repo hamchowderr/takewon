@@ -44,7 +44,12 @@ export function CaptionPreview({
   font?: string;
 }) {
   const frame = { width: FRAMES[shape].width * zoom, height: FRAMES[shape].height * zoom };
-  const { text, size, place } = captionText(look, frame.height / SHAPE_HEIGHT[shape], shape, font);
+  const { text, box, size, place } = captionText(
+    look,
+    frame.height / SHAPE_HEIGHT[shape],
+    shape,
+    font,
+  );
   const words = sampleLine(look);
   const said = look.style === "word_by_word" ? 0 : Math.min(1, words.length - 1);
 
@@ -59,7 +64,7 @@ export function CaptionPreview({
       )}
       style={{ width: frame.width, height: frame.height }}
     >
-      <CaptionLine look={look} words={words} said={said} text={text} size={size} />
+      <CaptionLine look={look} words={words} said={said} text={text} box={box} size={size} />
     </div>
   );
 }
@@ -71,8 +76,12 @@ export function CaptionPreview({
  */
 function captionText(look: CaptionLook, scale: number, shape: CaptionShape, font?: string) {
   const size = (look.font_size ?? SHAPE_HEIGHT[shape] * 0.05) * scale;
-  const outline = (look.outline_width ?? 1) * scale * 2;
-  const shadow = (look.shadow_offset ?? 0) * scale * 2;
+  // On a box the letters have no outline: the box takes the outline's place, as in the toolkit.
+  const outline = look.box ? 0 : (look.outline_width ?? 1) * scale * 2;
+  const shadow = look.box ? 0 : (look.shadow_offset ?? 0) * scale * 2;
+  const pad =
+    (look.box_padding ??
+      Math.max(4, Math.round((look.font_size ?? SHAPE_HEIGHT[shape] * 0.05) * 0.2))) * scale;
   const text: CSSProperties = {
     fontFamily: look.font_family ?? font ?? "Arial, sans-serif",
     fontSize: `${size}px`,
@@ -84,13 +93,22 @@ function captionText(look: CaptionLook, scale: number, shape: CaptionShape, font
     paintOrder: "stroke fill",
     textShadow: shadow > 0 ? `${shadow}px ${shadow}px 0 rgb(0 0 0 / 0.6)` : undefined,
   };
+  // A box round each line, the way the toolkit draws it (one box per line, not per block).
+  const box: CSSProperties | undefined = look.box
+    ? {
+        backgroundColor: look.box_color ?? "#000000",
+        padding: `${pad / 2}px ${pad}px`,
+        boxDecorationBreak: "clone",
+        WebkitBoxDecorationBreak: "clone",
+      }
+    : undefined;
   const place =
     look.position === "top_center"
       ? "justify-start pt-[12%]"
       : look.position === "middle_center"
         ? "justify-center"
         : "justify-end pb-[12%]";
-  return { text, size, place };
+  return { text, box, size, place };
 }
 
 /** One caption line, the word being said (`said`) picked out by the look's effect. */
@@ -99,36 +117,45 @@ function CaptionLine({
   words,
   said,
   text,
+  box,
   size,
 }: {
   look: CaptionLook;
   words: string[];
   said: number;
   text: CSSProperties;
+  box?: CSSProperties;
   size: number;
 }) {
   const accent = look.word_color ?? "#FFFF00";
+  const spans = words.map((word, index) => {
+    const style: CSSProperties = {};
+    if (index === said) {
+      if (look.style === "highlight") style.color = accent;
+      if (look.style === "underline") {
+        style.textDecoration = "underline";
+        style.textDecorationThickness = `${Math.max(1, size / 10)}px`;
+        style.textUnderlineOffset = `${size / 8}px`;
+      }
+    }
+    // Karaoke has filled in every word up to the one being said.
+    if (look.style === "karaoke" && index <= said) style.color = accent;
+    return (
+      <span key={index} style={style}>
+        {index > 0 ? " " : ""}
+        {word}
+      </span>
+    );
+  });
   return (
     <p className="max-w-full text-balance break-words" style={text}>
-      {words.map((word, index) => {
-        const style: CSSProperties = {};
-        if (index === said) {
-          if (look.style === "highlight") style.color = accent;
-          if (look.style === "underline") {
-            style.textDecoration = "underline";
-            style.textDecorationThickness = `${Math.max(1, size / 10)}px`;
-            style.textUnderlineOffset = `${size / 8}px`;
-          }
-        }
-        // Karaoke has filled in every word up to the one being said.
-        if (look.style === "karaoke" && index <= said) style.color = accent;
-        return (
-          <span key={index} style={style}>
-            {index > 0 ? " " : ""}
-            {word}
-          </span>
-        );
-      })}
+      {box ? (
+        <span data-caption-box="" style={box}>
+          {spans}
+        </span>
+      ) : (
+        spans
+      )}
     </p>
   );
 }
@@ -227,7 +254,12 @@ export function CaptionLivePreview({
     return () => watch.disconnect();
   }, []);
 
-  const { text, size, place } = captionText(look, height / SHAPE_HEIGHT.vertical, "vertical", font);
+  const {
+    text,
+    box: lineBox,
+    size,
+    place,
+  } = captionText(look, height / SHAPE_HEIGHT.vertical, "vertical", font);
   const shown = captionAt(look, segments, time);
 
   return (
@@ -256,6 +288,7 @@ export function CaptionLivePreview({
             words={line}
             said={shown.said[index] ?? -1}
             text={text}
+            box={lineBox}
             size={size}
           />
         ))}

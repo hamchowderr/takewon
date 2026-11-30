@@ -2,6 +2,7 @@
 
 import {
   type AutomationEdge,
+  carouselNodeSettings,
   type AutomationNode,
   type Brand,
   BRANCH_LABELS,
@@ -24,7 +25,7 @@ import {
   approvalShort,
   waitsForRun,
 } from "@takewon/automation-core";
-import { getStep, type StepCategory } from "@takewon/step-catalog";
+import { CAROUSEL_LAYOUTS, getStep, type StepCategory } from "@takewon/step-catalog";
 import {
   BaseEdge,
   type Edge,
@@ -65,6 +66,7 @@ import {
   ListOrdered,
   AudioLines,
   ClipboardList,
+  GalleryHorizontal,
   PanelsTopLeft,
   Terminal,
   TriangleAlert,
@@ -197,6 +199,14 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
       icon: Bot,
       tint: "text-orange-600 dark:text-orange-400",
       kind: "AI picks the moments",
+    };
+  }
+  if (node.kind === "carousel") {
+    const layout = CAROUSEL_LAYOUTS.find((one) => one.id === carouselNodeSettings(node.input).layout);
+    return {
+      icon: GalleryHorizontal,
+      tint: "text-orange-600 dark:text-orange-400",
+      kind: `AI writes it, ${layout?.title ?? "Headline"}`,
     };
   }
   if (node.kind === "chapters") {
