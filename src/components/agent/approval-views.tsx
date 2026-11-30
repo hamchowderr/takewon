@@ -27,6 +27,7 @@ const DASHBOARD_VIEWS: ApprovalViews = Object.fromEntries(
     "computer_save_for_editor",
     "computer_open_saved",
     "make_carousel",
+    "preview_style",
   ].map((name) => [
     name,
     ({ args }) => {
