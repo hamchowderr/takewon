@@ -479,10 +479,10 @@ importers:
       '@takewon/automation-core':
         specifier: workspace:*
         version: link:../automation-core
-    devDependencies:
       '@takewon/step-catalog':
         specifier: workspace:*
         version: link:../step-catalog
+    devDependencies:
       typescript:
         specifier: ^5
         version: 5.9.3
