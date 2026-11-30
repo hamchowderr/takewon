@@ -60,8 +60,16 @@ export function EditStyleMain({
   const styles = (library?.entries ?? BUILTIN_EDIT_STYLES).filter(
     (entry) => entry.kind === "edit_style" && entry.status === "approved",
   );
-  const { style, strength } = editStyleSettings(node.input);
-  const picked = styles.find((entry) => entry.id === style) ?? null;
+  const own = editStyleSettings(node.input);
+  const teamDefault = useQuery(api.editStyleDefault.get, { organizationId: team.id })?.style;
+  const style = own.style;
+  const chosen = styles.find((entry) => entry.id === style) ?? null;
+  // With no style picked, the step uses the team's default, at the team's strength unless
+  // the step sets its own (as the run does, convex/lib/editStyles.ts).
+  const fallback = !style && teamDefault ? styles.find((one) => one.id === teamDefault.id) : null;
+  const picked = chosen ?? fallback ?? null;
+  const strength =
+    fallback && node.input.strength === undefined ? teamDefault!.strength : own.strength;
   const lookup = (id: string) => library?.entries.find((entry) => entry.id === id) ?? null;
   const set = (name: string, value: unknown) => onChange(setOrClear(node.input, name, value));
 
@@ -69,9 +77,11 @@ export function EditStyleMain({
     <FieldGroup>
       <Field>
         <FieldLabel htmlFor={`node-${node.id}-style`}>Style</FieldLabel>
-        <Select value={picked ? style : ""} onValueChange={(value) => set("style", value)}>
+        <Select value={chosen ? style : ""} onValueChange={(value) => set("style", value)}>
           <SelectTrigger id={`node-${node.id}-style`} className="w-full">
-            <SelectValue placeholder="Pick a style">{picked?.name}</SelectValue>
+            <SelectValue placeholder={fallback ? "Your team's default" : "Pick a style"}>
+              {chosen?.name}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             {groupedStyles(styles).map(({ group, entries }) => (
@@ -87,10 +97,15 @@ export function EditStyleMain({
           </SelectContent>
         </Select>
         <FieldDescription>
-          {picked ? (
-            picked.summary
+          {chosen ? (
+            chosen.summary
           ) : style ? (
             "This style is no longer in your library. Pick another."
+          ) : fallback ? (
+            <>
+              Uses your team&apos;s default, {fallback.name}. Pick a style to use another here, or
+              change the default on the <Link href="/effects?tab=edit-styles">Effects</Link> page.
+            </>
           ) : (
             <>
               See every style on the <Link href="/effects?tab=edit-styles">Effects</Link> page.
@@ -103,7 +118,9 @@ export function EditStyleMain({
         <Segmented<EditStrength>
           aria-label="How strongly"
           value={strength}
-          onValueChange={(value) => set("strength", value === "normal" ? undefined : value)}
+          onValueChange={(value) =>
+            set("strength", value === "normal" && !fallback ? undefined : value)
+          }
           options={STRENGTH_OPTIONS}
         />
         <FieldDescription>{STRENGTH_WORDS[strength]}</FieldDescription>

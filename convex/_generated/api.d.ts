@@ -38,6 +38,7 @@ import type * as discord from "../discord.js";
 import type * as discordActivity from "../discordActivity.js";
 import type * as discordReview from "../discordReview.js";
 import type * as dropbox from "../dropbox.js";
+import type * as editStyleDefault from "../editStyleDefault.js";
 import type * as email from "../email.js";
 import type * as factory from "../factory.js";
 import type * as factoryHttp from "../factoryHttp.js";
@@ -261,6 +262,7 @@ declare const fullApi: ApiFromModules<{
   discordActivity: typeof discordActivity;
   discordReview: typeof discordReview;
   dropbox: typeof dropbox;
+  editStyleDefault: typeof editStyleDefault;
   email: typeof email;
   factory: typeof factory;
   factoryHttp: typeof factoryHttp;

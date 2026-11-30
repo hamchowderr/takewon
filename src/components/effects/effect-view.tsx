@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { entryHref, INPUT_WORDS, listWords, NEED_WORDS, ownerWord, PLACE_WORDS } from "./effects";
+import { MakeDefault } from "./team-edit-style";
 
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -82,6 +83,9 @@ function EditStyleParts({ entry }: { entry: StyleEntry }) {
         Use it with the Edit In A Style step, or start from the Edit In A Style ready-made on the
         Automations page. Light and Strong make it gentler or harder.
       </p>
+      <div className="pt-3">
+        <MakeDefault entry={entry} />
+      </div>
     </Part>
   );
 }

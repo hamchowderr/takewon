@@ -20,8 +20,13 @@ const ourTalk: StyleEntry = {
   owner: { level: "team", organizationId: TEAM.id },
 };
 
-function panel(input: Record<string, unknown> = {}, extra: StyleEntry[] = []) {
+function panel(
+  input: Record<string, unknown> = {},
+  extra: StyleEntry[] = [],
+  teamDefault: { id: string; name: string; strength: string } | null = null,
+) {
   answerQuery(api.styleLibrary.list, { entries: [...BUILTIN_ENTRIES, ...extra], clients: {} });
+  answerQuery(api.editStyleDefault.get, { style: teamDefault, canEdit: true });
   const onChange = vi.fn();
   const node: PanelNode = { id: "style_1", kind: "edit-style", input };
   renderInApp(
@@ -85,9 +90,24 @@ describe("the Edit In A Style step", () => {
   });
 
   test("shows its style and strength on the canvas", () => {
-    expect(nodeLook({ kind: "edit-style", input: {} }).kind).toBe("Pick a style");
+    expect(nodeLook({ kind: "edit-style", input: {} }).kind).toBe("Your team's default style");
     expect(editStyleLine({ style: "builtin:edit_style/rapid-fire", strength: "light" })).toBe(
       "Rapid Fire, Light",
     );
+  });
+
+  test("with no style picked, uses the team's default and says so", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({}, [], {
+      id: "builtin:edit_style/boardroom",
+      name: "Boardroom",
+      strength: "strong",
+    });
+    expect(screen.getByText(/Uses your team's default, Boardroom\./)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Strong" })).toBeChecked();
+    expect(screen.getByText(/Cut: pauses over 0.35s/)).toBeInTheDocument();
+    // Normal on such a step is kept, so the team's Strong does not come back.
+    await user.click(screen.getByRole("radio", { name: "Normal" }));
+    expect(onChange).toHaveBeenLastCalledWith({ input: { strength: "normal" } });
   });
 });
