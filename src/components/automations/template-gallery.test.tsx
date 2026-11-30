@@ -20,7 +20,7 @@ describe("the ready-made automations", () => {
     for (const starter of STARTERS) {
       expect(screen.getAllByText(starter.name, { exact: true }).length).toBeGreaterThan(0);
     }
-    expect(screen.getByRole("button", { name: /^All 90$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^All 93$/ })).toBeTruthy();
   });
 
   test("narrows to one category", () => {
@@ -30,8 +30,8 @@ describe("the ready-made automations", () => {
       "true",
     );
     expect(screen.getAllByRole("heading")).toHaveLength(1);
-    expect(screen.getByText("Lyric video with highlighted words")).toBeTruthy();
-    expect(screen.queryByText("Clips for social")).toBeNull();
+    expect(screen.getByText("Lyric Video With Highlighted Words")).toBeTruthy();
+    expect(screen.queryByText("Clips For Social")).toBeNull();
   });
 
   test("finds one by words in its name or description", () => {
@@ -39,7 +39,7 @@ describe("the ready-made automations", () => {
     fireEvent.change(screen.getByLabelText("Find a ready-made automation"), {
       target: { value: "podcast" },
     });
-    expect(screen.getByText("Podcast master and transcript")).toBeTruthy();
+    expect(screen.getByText("Podcast Master And Transcript")).toBeTruthy();
     expect(screen.queryByText("Add a logo")).toBeNull();
     fireEvent.change(screen.getByLabelText("Find a ready-made automation"), {
       target: { value: "zzzz" },
@@ -52,7 +52,7 @@ describe("the ready-made automations", () => {
     renderInApp(<TemplateGallery onPick={vi.fn()} />);
     // Ready To Post runs after this one, but only the one card is named by it.
     expect(
-      screen.getAllByRole("button", { name: /Vertical and captioned from a watched folder/ }),
+      screen.getAllByRole("button", { name: /Vertical And Captioned From A Watched Folder/ }),
     ).toHaveLength(1);
     const readyToPost = screen.getByRole("button", { name: /Ready To Post/ });
     expect(readyToPost.getAttribute("aria-describedby")).toBeTruthy();
@@ -63,7 +63,7 @@ describe("the ready-made automations", () => {
     const onPick = vi.fn();
     renderInApp(<TemplateGallery onPick={onPick} />);
     const music = screen.getByRole("region", { name: /^Music/ });
-    fireEvent.click(within(music).getByText("Music release pack"));
+    fireEvent.click(within(music).getByText("Music Release Pack"));
     expect(onPick).toHaveBeenCalledWith(STARTERS.find((s) => s.id === "music-release-pack"));
     fireEvent.click(screen.getByText("Empty canvas"));
     expect(onPick).toHaveBeenLastCalledWith(null);
@@ -72,14 +72,14 @@ describe("the ready-made automations", () => {
   test("lists the follow-the-speaker automations under Clips and shapes", () => {
     renderInApp(<TemplateGallery onPick={vi.fn()} />);
     const clips = screen.getByRole("region", { name: /^Clips and shapes/ });
-    expect(within(clips).getByText("Clips that follow the speaker")).toBeTruthy();
-    expect(within(clips).getByText("Vertical that follows the speaker")).toBeTruthy();
+    expect(within(clips).getByText("Clips That Follow The Speaker")).toBeTruthy();
+    expect(within(clips).getByText("Vertical That Follows The Speaker")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Find a ready-made automation"), {
       target: { value: "speaker" },
     });
     expect(cards().map((card) => card.textContent)).toEqual([
-      expect.stringContaining("Clips that follow the speaker"),
-      expect.stringContaining("Vertical that follows the speaker"),
+      expect.stringContaining("Clips That Follow The Speaker"),
+      expect.stringContaining("Vertical That Follows The Speaker"),
       // Its backup is found too, under After another automation.
       expect.stringContaining("Backup When Following The Speaker Fails"),
       expect.stringContaining("Backup When Clips Can't Follow The Speaker"),

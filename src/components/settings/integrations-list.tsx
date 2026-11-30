@@ -2,7 +2,7 @@
 
 import { api } from "@convex/_generated/api";
 import { useQuery } from "convex/react";
-import { ChevronRight, Link2, Mail, Plug } from "lucide-react";
+import { ChevronRight, Mail, Plug } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -11,8 +11,21 @@ import { TabsContent } from "@/components/ui/tabs";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
+import { EmailCard } from "./email-card";
+import { McpSettings } from "./mcp-settings";
 import { INTEGRATION_GROUPS, type IntegrationSlug, settingsHref } from "./settings-pages";
 import { SettingsTabs } from "./settings-shell";
+import { LIST_ROW_LINK, LIST_ROWS } from "@/components/ui/item-list";
+
+/**
+ * A tab holding one app shows that app's page right in the tab, so there is nothing more
+ * to click: AI Apps shows MCP, Sending Email shows Email. Dropbox keeps its own page, as
+ * it has tabs of its own (which would fight this page's for the address).
+ */
+const SHOWN_IN_TAB: Partial<Record<IntegrationSlug, () => ReactNode>> = {
+  mcp: McpSettings,
+  email: EmailCard,
+};
 
 /** Where an app stands for this team: connected, not yet, or not set up on this dashboard. */
 export type AppState = "connected" | "off" | "unavailable";
@@ -26,7 +39,6 @@ const STATE_TEXT: Record<AppState, string | null> = {
 
 /** Apps without a logo of their own get a quiet icon on the same soft tile. */
 const PLAIN_ICONS: Partial<Record<IntegrationSlug, ReactNode>> = {
-  "video-links": <Link2 className="size-4" />,
   mcp: <Plug className="size-4" />,
   email: <Mail className="size-4" />,
 };
@@ -113,51 +125,80 @@ export function IntegrationsList() {
         ) : undefined,
       }))}
     >
-      {INTEGRATION_GROUPS.map((group) => (
-        <TabsContent key={group.id} value={group.id}>
-          <ul className="-mx-3 flex flex-col" aria-label={group.label}>
-            {group.apps.map((app) => {
-              const state = states[app.slug];
-              const text = state ? STATE_TEXT[state] : null;
-              return (
-                <li key={app.slug}>
-                  <Link
-                    href={settingsHref(app.slug)}
-                    data-integration={app.slug}
-                    className="hover:bg-muted focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg px-3 py-2.5 outline-none transition-colors focus-visible:ring-3"
-                  >
-                    <AppMark slug={app.slug} />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-sm font-medium">{app.title}</span>
-                      <span className="text-muted-foreground truncate text-sm">
-                        {app.description}
-                      </span>
+      {INTEGRATION_GROUPS.map((group) => {
+        const only = group.apps.length === 1 ? group.apps[0] : null;
+        const Shown = only ? SHOWN_IN_TAB[only.slug] : undefined;
+        if (only && Shown) {
+          return (
+            <TabsContent key={group.id} value={group.id}>
+              <section aria-label={only.title} className="flex flex-col gap-8">
+                <div className="flex items-center gap-3" data-integration={only.slug}>
+                  <AppMark slug={only.slug} />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <h2 className="text-sm font-medium">{only.title}</h2>
+                    <p className="text-muted-foreground text-sm">{only.description}</p>
+                  </div>
+                  {states[only.slug] === "connected" && (
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs">
+                      <ConnectedDot />
+                      Connected
                     </span>
-                    {text && (
-                      <span
-                        data-state={state}
-                        className={cn(
-                          "shrink-0 text-xs",
-                          state === "connected"
-                            ? "text-foreground flex items-center gap-1.5"
-                            : "text-muted-foreground",
+                  )}
+                </div>
+                <Shown />
+              </section>
+            </TabsContent>
+          );
+        }
+        return (
+          <TabsContent key={group.id} value={group.id}>
+            <ul className={LIST_ROWS} aria-label={group.label}>
+              {group.apps.map((app) => {
+                const state = states[app.slug];
+                const text = state ? STATE_TEXT[state] : null;
+                return (
+                  <li key={app.slug}>
+                    <Link
+                      href={settingsHref(app.slug)}
+                      data-integration={app.slug}
+                      className={`${LIST_ROW_LINK} focus-visible:ring-ring/50 flex items-center gap-3 outline-none focus-visible:ring-3`}
+                    >
+                      <AppMark slug={app.slug} />
+                      {/* On a phone the state goes under the words instead of squeezing them. */}
+                      <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                        <span className="flex min-w-0 flex-col gap-0.5 sm:flex-1">
+                          <span className="text-sm font-medium">{app.title}</span>
+                          <span className="text-muted-foreground line-clamp-2 text-sm sm:truncate">
+                            {app.description}
+                          </span>
+                        </span>
+                        {text && (
+                          <span
+                            data-state={state}
+                            className={cn(
+                              "shrink-0 text-xs",
+                              state === "connected"
+                                ? "text-foreground flex items-center gap-1.5"
+                                : "text-muted-foreground",
+                            )}
+                          >
+                            {state === "connected" && <ConnectedDot />}
+                            {text}
+                          </span>
                         )}
-                      >
-                        {state === "connected" && <ConnectedDot />}
-                        {text}
                       </span>
-                    )}
-                    <ChevronRight
-                      className="text-muted-foreground size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </TabsContent>
-      ))}
+                      <ChevronRight
+                        className="text-muted-foreground size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </TabsContent>
+        );
+      })}
     </SettingsTabs>
   );
 }

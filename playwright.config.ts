@@ -27,6 +27,10 @@ export default defineConfig({
   use: {
     baseURL: APP,
     viewport: { width: 1440, height: 900 },
+    // The app's service worker (offline page) would take page loads over from the browser,
+    // and Playwright's page.route stand-ins never see what a service worker fetches.
+    // Its files and headers are checked directly in mobile-layout.spec.ts.
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM }
@@ -69,6 +73,11 @@ export default defineConfig({
       reuseExistingServer: true,
     },
     {
+      command: "node e2e/chatgpt-stand-in.mjs",
+      url: "http://127.0.0.1:8776/health",
+      reuseExistingServer: true,
+    },
+    {
       command: "node e2e/slack-stand-in.mjs",
       url: "http://127.0.0.1:8768/stand-in/posted",
       reuseExistingServer: true,
@@ -76,7 +85,14 @@ export default defineConfig({
     {
       // Starts a local backend, pushes the functions to it, and keeps it running.
       command: "npx convex dev",
-      env: { CONVEX_AGENT_MODE: "anonymous" },
+      env: {
+        CONVEX_AGENT_MODE: "anonymous",
+        // Convex stops a query or mutation after 1 second. On a busy two-core CI runner,
+        // with the agent server, the toolkit stand-in and the app all working at once,
+        // even a one-read query can wait past that, and the page shows "This page didn't
+        // load". The local backend gives them 5 seconds instead.
+        DATABASE_UDF_USER_TIMEOUT_SECONDS: "5",
+      },
       url: `${CONVEX}/version`,
       reuseExistingServer: true,
       timeout: 180_000,
@@ -103,6 +119,10 @@ export default defineConfig({
         ANTHROPIC_BASE_URL: `${AIMOCK}/v1`,
         OPENAI_BASE_URL: `${AIMOCK}/v1`,
         CHAT_MODEL: "anthropic/claude-sonnet-5-5",
+        // Mastra Studio at /studio, which Settings → Agent opens signed in.
+        AGENT_STUDIO: "true",
+        // Studio calls the address it was opened at, as in the image.
+        MASTRA_AUTO_DETECT_URL: "true",
         ANTHROPIC_API_KEY: (RECORD && process.env.ANTHROPIC_API_KEY) || "stand-in",
         OPENAI_API_KEY: "stand-in",
         // test-results/ is emptied by Playwright as it starts, so the database lives elsewhere.
@@ -119,6 +139,9 @@ export default defineConfig({
         NEXT_PUBLIC_CONVEX_URL: CONVEX,
         NEXT_PUBLIC_CONVEX_SITE_URL: CONVEX_SITE,
         NEXT_PUBLIC_SITE_URL: APP,
+        // Signs the app's own calls to the agent server (Settings → Agent reads what it
+        // has, and opens Studio signed in).
+        MASTRA_JWT_SECRET: AGENT_SECRET,
       },
       url: `${APP}/sign-in`,
       reuseExistingServer: true,

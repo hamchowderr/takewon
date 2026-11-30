@@ -261,6 +261,96 @@ describe("an automation with more than one trigger", () => {
     ]);
   });
 
+  describe("a file uploaded into a folder the automation also watches", () => {
+    async function watchingDrop() {
+      const set = await setUp();
+      const { t, team, maya, automationId } = set;
+      await maya.as.mutation(api.automations.change, {
+        automationId,
+        operations: [
+          {
+            op: "addTrigger",
+            trigger: { kind: "folder", prefix: "drop/", fileType: "video" },
+            starts: ["transcribe"],
+          },
+        ],
+      });
+      await maya.as.mutation(api.automations.setEnabled, { automationId, enabled: true });
+      const uploadId = await t.run((ctx) =>
+        ctx.db.insert("uploads", {
+          organizationId: team,
+          key: "drop/interview.mp4",
+          fileName: "interview.mp4",
+          contentType: "video/mp4",
+          size: 1000,
+          status: "ready",
+          createdBy: maya.id,
+        }),
+      );
+      const asUpload = () =>
+        t.mutation(internal.automations.startFromUpload, {
+          starts: [{ automationId, triggerId: "__trigger" }],
+          trigger: { file_url: FILE, upload_id: uploadId },
+        });
+      const asFolder = (key = "drop/interview.mp4") =>
+        t.mutation(internal.watch.start, {
+          automationId,
+          triggerId: "__trigger_3",
+          trigger: { file_url: FILE, file_name: key.split("/").pop(), key, size: 1000 },
+        });
+      return { ...set, uploadId, asUpload, asFolder };
+    }
+
+    test("starts once when the upload comes first", async () => {
+      const { runsOf, uploadId, asUpload, asFolder } = await watchingDrop();
+      await asUpload();
+      await asFolder();
+      const runs = await runsOf();
+      expect(runs.map((run) => [run.triggerKind, run.uploadId])).toEqual([["upload", uploadId]]);
+    });
+
+    test("starts once when the folder sees it first, and that run works on the upload", async () => {
+      const { runsOf, uploadId, asUpload, asFolder } = await watchingDrop();
+      await asFolder();
+      await asUpload();
+      const runs = await runsOf();
+      expect(runs.map((run) => [run.triggerKind, run.uploadId])).toEqual([["folder", uploadId]]);
+      expect(runs[0]!.trigger).toMatchObject({ upload_id: uploadId });
+    });
+
+    test("a file put in the folder some other way still starts", async () => {
+      const { runsOf, asFolder } = await watchingDrop();
+      await asFolder("drop/from-the-camera.mp4");
+      const runs = await runsOf();
+      expect(runs.map((run) => [run.triggerKind, run.uploadId ?? null])).toEqual([
+        ["folder", null],
+      ]);
+    });
+
+    test("another automation watching the folder still starts for the upload", async () => {
+      const { t, runsOf, automationId, uploadId, asUpload } = await watchingDrop();
+      const automation = (await t.run((ctx) => ctx.db.get(automationId)))!;
+      const { _id, _creationTime, ...copy } = automation;
+      const otherId = await t.run((ctx) =>
+        ctx.db.insert("automations", { ...copy, name: "Folder only", hookToken: "token-2" }),
+      );
+      await asUpload();
+      await t.mutation(internal.watch.start, {
+        automationId: otherId,
+        triggerId: "__trigger_3",
+        trigger: { file_url: FILE, file_name: "interview.mp4", key: "drop/interview.mp4", size: 1 },
+      });
+      expect(await runsOf()).toHaveLength(1);
+      const other = await t.run((ctx) =>
+        ctx.db
+          .query("runs")
+          .withIndex("by_automation", (q) => q.eq("automationId", otherId))
+          .collect(),
+      );
+      expect(other.map((run) => [run.triggerKind, run.uploadId])).toEqual([["folder", uploadId]]);
+    });
+  });
+
   test("a follower whose second trigger waits for another automation starts that branch", async () => {
     const { t, team, maya, automationId, runsOf } = await setUp();
     const leader = await t.run((ctx) =>

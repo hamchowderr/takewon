@@ -7,7 +7,7 @@
       "response": {
         "content": "[[[\"Abrimos\", [1]], [\"la\", []], [\"cafetería\", [3]], [\"en\", []], [\"primavera.\", [4, 5]]], [[\"Nadie\", [0]], [\"vino.\", [1]]]]"
       },
-      "_comment": "NCAT TRANSLATE CAPTIONS WORD BY WORD (src/mastra/ncat/translate.ts). Caption video with a caption language: each translated word names the spoken words it stands for."
+      "_comment": "TAKEWON TRANSLATE CAPTIONS WORD BY WORD (src/mastra/takewon/translate.ts). Caption video with a caption language: each translated word names the spoken words it stands for."
     },
     {
       "match": {
@@ -16,7 +16,7 @@
       "response": {
         "content": "[\"Abrimos la cafetería la primavera pasada.\", \"Nadie vino la primera semana.\"]"
       },
-      "_comment": "NCAT TRANSLATE SUBTITLES (src/mastra/ncat/translate.ts). The dashboard sends a video's subtitle lines, once per language."
+      "_comment": "TAKEWON TRANSLATE SUBTITLES (src/mastra/takewon/translate.ts). The dashboard sends a video's subtitle lines, once per language."
     },
     {
       "match": {
@@ -25,7 +25,7 @@
       "response": {
         "content": "{\"chapters\": [{\"title\": \"Why this course\"}, {\"title\": \"Uploading your video\"}], \"scenes\": [{\"n\": 2, \"scene\": \"panel\"}, {\"n\": 3, \"scene\": \"circle\"}]}"
       },
-      "_comment": "NCAT SUGGEST SCENES (src/mastra/ncat/scenes.ts). The dashboard asks for scenes and chapter names for a storyboard."
+      "_comment": "TAKEWON SUGGEST SCENES (src/mastra/takewon/scenes.ts). The dashboard asks for scenes and chapter names for a storyboard."
     },
     {
       "match": {
@@ -34,7 +34,7 @@
       "response": {
         "content": "{\"fill\": \"blur\", \"brightness\": 0, \"contrast\": 1.15, \"saturation\": 1.2, \"warmth\": 0.3, \"captions\": {\"effect\": \"highlight\", \"position\": \"middle\", \"size\": \"large\", \"bold\": true, \"all_caps\": true, \"words_per_line\": 3, \"text_color\": \"#FFFFFF\", \"word_color\": \"#22DD88\", \"outline_color\": \"#000000\", \"outline\": true}, \"notes\": \"A warm, punchy talking head over a blurred copy of itself, with big centred captions.\"}"
       },
-      "_comment": "NCAT COPY A LOOK (src/mastra/ncat/look.ts). The dashboard sends a sheet of frames from a sample video, once, for Settings -> Looks."
+      "_comment": "TAKEWON COPY A LOOK (src/mastra/takewon/look.ts). The dashboard sends a sheet of frames from a sample video, once, for Settings -> Looks."
     },
     {
       "match": {
@@ -43,7 +43,7 @@
       "response": {
         "content": "At 0:02 the logo sits in the bottom right at about a tenth of the frame width, and against the bright sky it is hard to read. I would make it larger and give it a dark backing. That lives in the automation: in the Add logo step, raise the size and turn on the shadow, or ask me in the agent chat on that automation to make the change."
       },
-      "_comment": "NCAT REVIEW ROOM (src/mastra/ncat/review.ts). Someone tagged @Agent in a comment on a clip."
+      "_comment": "TAKEWON REVIEW ROOM (src/mastra/takewon/review.ts). Someone tagged @Agent in a comment on a clip."
     },
     {
       "match": {
@@ -58,9 +58,9 @@
         "userMessage": "[0:04] The one rule I keep for every client call."
       },
       "response": {
-        "content": "{\"moments\": [{\"quote\": \"The one rule I keep for every client call.\", \"title\": \"My one client-call rule\", \"why\": \"Opens on a promise and pays it off.\"}]}"
+        "content": "{\"moments\": [{\"quote\": \"The one rule I keep for every client call.\", \"title\": \"My one client-call rule\", \"why\": \"Opens on a promise and pays it off.\", \"score\": {\"hook\": 9, \"flow\": 8, \"value\": 8, \"fit\": 7}}]}"
       },
-      "_comment": "NCAT BEST MOMENTS (src/mastra/ncat/moments.ts). The dashboard asks for moments from a transcript."
+      "_comment": "TAKEWON BEST MOMENTS (src/mastra/takewon/moments.ts). The dashboard asks for moments from a transcript."
     },
     {
       "match": {
@@ -78,17 +78,17 @@
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_overview",
+            "id": "toolu_takewon_overview",
             "name": "dash_overview",
             "arguments": {}
           }
         ]
       },
-      "_comment": "TAKEWON (src/mastra/ncat). The agent's own tools: look, read, change, make. Everything below this block is the kit's own demo and test script."
+      "_comment": "TAKEWON (src/mastra/takewon). The agent's own tools: look, read, change, make. Everything below this block is the kit's own demo and test script."
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_overview"
+        "toolCallId": "toolu_takewon_overview"
       },
       "response": {
         "content": "Those are the automations your team has. The ones marked on start by themselves; the rest wait until you switch them on."
@@ -102,7 +102,7 @@
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_describe",
+            "id": "toolu_takewon_describe",
             "name": "describe_automation",
             "arguments": {}
           }
@@ -111,7 +111,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_describe"
+        "toolCallId": "toolu_takewon_describe"
       },
       "response": {
         "content": "That is how it reads today: what starts it comes first, then each step in the order it runs. Tell me what you want changed and I will make the change for you to approve."
@@ -125,7 +125,7 @@
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_check",
+            "id": "toolu_takewon_check",
             "name": "describe_automation",
             "arguments": {}
           }
@@ -134,7 +134,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_check"
+        "toolCallId": "toolu_takewon_check"
       },
       "response": {
         "content": "I read it through. Anything that would stop it running is listed in the result above; if nothing is listed, it is ready to switch on."
@@ -148,7 +148,7 @@
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_add_captions",
+            "id": "toolu_takewon_add_captions",
             "name": "change_automation",
             "arguments": {
               "operations": [
@@ -170,7 +170,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_add_captions",
+        "toolCallId": "toolu_takewon_add_captions",
         "toolResultContains": "not approved"
       },
       "response": {
@@ -179,7 +179,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_add_captions"
+        "toolCallId": "toolu_takewon_add_captions"
       },
       "response": {
         "content": "Done. Each clip now gets captions burned in before it waits for approval."
@@ -187,13 +187,13 @@
     },
     {
       "match": {
-        "userMessage": "Build an automation that makes short clips with captions from each new recording I upload.",
+        "userMessage": "Build an automation that makes short Instagram Reels clips with captions from each new recording I upload.",
         "hasToolResult": false
       },
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_create",
+            "id": "toolu_takewon_create",
             "name": "create_automation",
             "arguments": {
               "name": "Clips from new recordings"
@@ -204,7 +204,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_create",
+        "toolCallId": "toolu_takewon_create",
         "toolResultContains": "not approved"
       },
       "response": {
@@ -213,12 +213,12 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_create"
+        "toolCallId": "toolu_takewon_create"
       },
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_build",
+            "id": "toolu_takewon_build",
             "name": "change_automation",
             "arguments": {
               "operations": [
@@ -254,7 +254,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_build",
+        "toolCallId": "toolu_takewon_build",
         "toolResultContains": "not approved"
       },
       "response": {
@@ -263,10 +263,46 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_build"
+        "toolCallId": "toolu_takewon_build"
       },
       "response": {
         "content": "It is built and switched off for now. Each new video your team uploads starts it, it cuts the video into clips sized for Instagram Reels, then it waits for someone to approve them. Find it in [Automations](/automations), and tell me when you want it switched on."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "Thanks, that is all for now.",
+        "hasToolResult": false
+      },
+      "response": {
+        "content": "Glad to help. Ask me any time you want something built or changed."
+      },
+      "_comment": "TAKEWON EVALS (evals/takewon-jobs.ts): the job that needs no tool."
+    },
+    {
+      "match": {
+        "userMessage": "Team agent test: write hooks for my latest clip.",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "toolu_takewon_team_skill",
+            "name": "skill",
+            "arguments": {
+              "name": "hook-ideas"
+            }
+          }
+        ]
+      },
+      "_comment": "A TEAM'S OWN AGENT (tests/integration/team-agent.test.ts): the team published instructions and a hook-ideas skill in Settings -> Agent -> Instructions And Skills; the agent loads the skill."
+    },
+    {
+      "match": {
+        "toolCallId": "toolu_takewon_team_skill"
+      },
+      "response": {
+        "content": "Here are three hooks, each a question under eight words."
       }
     },
     {
@@ -1830,7 +1866,7 @@
       }
     },
     {
-      "_comment": "WHAT IS ON SCREEN (ncat/screen.ts): tests/integration/screen-state.test.ts checks that the screen state signal reaches the model with the person's question.",
+      "_comment": "WHAT IS ON SCREEN (takewon/screen.ts): tests/integration/screen-state.test.ts checks that the screen state signal reaches the model with the person's question.",
       "match": {
         "userMessage": "Screen test: what do I have open?"
       },

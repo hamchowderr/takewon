@@ -23,8 +23,6 @@ import { MAX_TRIGGERS, type MoreTrigger, tidyTriggers } from "./triggers";
 import type { StarterTrigger } from "./starters";
 
 export const AUTOMATION_FILE_FORMAT = "takewon-automation";
-/** What files exported before the rename to Takewon say. They still import. */
-export const OLD_AUTOMATION_FILE_FORMAT = "ncat-dash-automation";
 export const AUTOMATION_FILE_VERSION = 1;
 /** The ending of an exported file's name. */
 export const AUTOMATION_FILE_ENDING = ".automation.json";
@@ -165,6 +163,7 @@ const KINDS = [
   "wait",
   "automation",
   "moments",
+  "carousel",
   "chapters",
   "broll",
   "broll-plan",
@@ -175,6 +174,7 @@ const KINDS = [
   "footage-check",
   "subtitles",
   "send",
+  "edit-style",
 ];
 const MAX_DEPTH = 12;
 // Names the database accepts for a setting: plain text that does not start with $ or _.
@@ -395,10 +395,7 @@ function readEdges(value: unknown, nodes: AutomationNode[]): AutomationEdge[] | 
  * `notes` says, in plain words, what was changed or left out on the way.
  */
 export function readAutomationFile(value: unknown): ReadAutomationFile {
-  if (
-    !isObject(value) ||
-    (value.format !== AUTOMATION_FILE_FORMAT && value.format !== OLD_AUTOMATION_FILE_FORMAT)
-  ) {
+  if (!isObject(value) || value.format !== AUTOMATION_FILE_FORMAT) {
     return { ok: false, message: NOT_A_FILE };
   }
   if (typeof value.version !== "number" || value.version > AUTOMATION_FILE_VERSION) {

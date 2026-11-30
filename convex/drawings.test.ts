@@ -75,13 +75,13 @@ describe("a drawing on the frame", () => {
 
   test("can be sent by a client through the share link, and the team sees it", async () => {
     const { t, maya, reviewId, clipId } = await room();
-    const token = await maya.as.mutation(api.reviewShares.set, {
+    const token = await maya.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: true,
       showTeamComments: false,
     });
     const guestId = "riley-browser-0001";
-    await t.mutation(api.sharedReview.comment, {
+    await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId,
       name: "Riley Client",
@@ -91,7 +91,7 @@ describe("a drawing on the frame", () => {
       version: 1,
       drawing: [{ tool: "arrow", color: "blue", points: [0.9, 0.9, 0.5, 0.5] }],
     });
-    const [mine] = await t.query(api.sharedReview.comments, { token, clipId, guestId });
+    const [mine] = await t.query(api.paid.sharedReview.comments, { token, clipId, guestId });
     expect(mine.drawing).toEqual([{ tool: "arrow", color: "blue", points: [0.9, 0.9, 0.5, 0.5] }]);
     const [seen] = await maya.as.query(api.reviews.comments, { clipId });
     expect(seen.drawing).toEqual(mine.drawing);

@@ -39,6 +39,7 @@ import { CAPTION_EXAMPLE_WORDS } from "./caption-example-words";
 import { CaptionLivePreview, CaptionPreview } from "./caption-preview";
 import { EXAMPLES, ExamplePane, useExample, WithExample } from "./example-pane";
 import { SettingRow, SettingsSection, SettingsTabs } from "./settings-shell";
+import { useTouch } from "@/hooks/use-narrow";
 
 function same(a: CaptionSetup, b: CaptionSetup) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -73,7 +74,7 @@ function CaptionExample({
   builtIn: CaptionStyle[];
   font?: string;
 }) {
-  if (!style || !look) return <ExamplePane src={null} label="Point at a style to see it." />;
+  if (!style || !look) return <ExamplePane src={null} label="Pick a style to see it." />;
   const asBuilt = builtIn.find((each) => each.name === style.name);
   // The rendered clip is only true to the style when nothing changes how it looks: a brand
   // font is used by built-in looks, which name none, so that is drawn live too.
@@ -110,6 +111,7 @@ export function CaptionsCard({
   font?: string;
   canEdit: boolean;
 }) {
+  const touch = useTouch();
   const team = useActiveTeam();
   const setCaptions = useMutation(api.teamSettings.setCaptions);
   // What this person has changed and not saved yet; null shows what is saved.
@@ -126,8 +128,14 @@ export function CaptionsCard({
   const { example, hover } = useExample<string>();
   const [trying, setTrying] = useState<Partial<CaptionLook> | null>(null);
   const pointed = example ? (all.find((style) => style.name === example) ?? null) : null;
-  const exampleStyle = pointed ?? opened;
-  const exampleLook = pointed ? pointed.look : opened ? { ...opened.look, ...trying } : null;
+  // With nothing pointed at or open, the first built-in one plays: a phone has no pointer,
+  // so the example would otherwise stand empty above the styles.
+  const exampleStyle = pointed ?? opened ?? builtIn[0] ?? null;
+  const exampleLook = pointed
+    ? pointed.look
+    : opened
+      ? { ...opened.look, ...trying }
+      : (builtIn[0]?.look ?? null);
   const ownIndex = shown.styles.findIndex((style) => style.name === open);
   const shapeStyle = (shape: CaptionShape) => {
     const picked = shown.byShape[shape];
@@ -215,7 +223,11 @@ export function CaptionsCard({
             }
           >
             <SettingsSection
-              description="Point at one to see it play, pick one to change it. Copy a built-in one to make your own."
+              description={
+                touch
+                  ? "Tap one to see it play and pick it. Copy a built-in one to make your own."
+                  : "Point at one to see it play, or pick one to change it. Copy a built-in one to make your own."
+              }
               aria-label="Styles"
             >
               <div className="flex flex-wrap gap-1">
@@ -548,6 +560,22 @@ function StyleEditor({
           />
           All capitals
         </label>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Switch
+            checked={Boolean(look.box)}
+            disabled={!canEdit}
+            onCheckedChange={(box) => set({ box })}
+          />
+          On a box
+        </label>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Switch
+            checked={Boolean(look.pop)}
+            disabled={!canEdit}
+            onCheckedChange={(pop) => set({ pop })}
+          />
+          Pop in
+        </label>
 
         <Collapsible>
           <CollapsibleTrigger className="group text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded-md py-1 text-sm font-medium outline-none focus-visible:underline">
@@ -604,6 +632,16 @@ function StyleEditor({
                 disabled={!canEdit}
                 onChange={(line_color) => set({ line_color })}
               />
+              {look.box && (
+                <ColourField
+                  label="Box colour"
+                  id={id("box-colour")}
+                  value={look.box_color}
+                  fallback="#000000"
+                  disabled={!canEdit}
+                  onChange={(box_color) => set({ box_color })}
+                />
+              )}
               <ColourField
                 label="Outline colour"
                 id={id("outline-colour")}

@@ -4,6 +4,8 @@ import {
   LOOK_FILLS,
   type LookFill,
   type LookShape,
+  SHEET_FRAMES,
+  sheetFrameTime,
 } from "@takewon/step-catalog";
 
 import {
@@ -42,6 +44,49 @@ export interface LookProposal {
   shotSeconds: number | null;
   /** One or two sentences on the look, from the model, for the team to read. */
   notes: string;
+  /**
+   * Where a caption sits on one frame of the sample, from the model, so the toolkit can
+   * measure its exact colours there before the look is shown. Left out when not known.
+   */
+  captionSpot?: CaptionSpot;
+}
+
+/** A spot on one frame: seconds into the sample, and a box as [top, left, bottom, right] in thousandths. */
+export interface CaptionSpot {
+  at: number;
+  box: [number, number, number, number];
+}
+
+/**
+ * Fonts the toolkit ships, by the kind of letter a model can tell apart. A named font the
+ * toolkit has is used as it is; otherwise the kind picks one, and a sans picks none (the
+ * brand font, or the toolkit's own).
+ */
+export const CAPTION_FONTS = [
+  "Libre Baskerville",
+  "Playfair Display",
+  "Roboto",
+  "Oswald",
+  "Nunito",
+  "The Bold Font",
+  "Luckiest Guy",
+  "Permanent Marker",
+  "Pacifico",
+] as const;
+const FONT_FOR_KIND: Record<string, string | undefined> = {
+  serif: "Libre Baskerville",
+  condensed: "Oswald",
+  rounded: "Nunito",
+  handwritten: "Permanent Marker",
+  display: "Luckiest Guy",
+};
+
+function fontOf(name: unknown, kind: unknown): string | undefined {
+  if (typeof name === "string") {
+    const found = CAPTION_FONTS.find((font) => font.toLowerCase() === name.trim().toLowerCase());
+    if (found) return found;
+  }
+  return typeof kind === "string" ? FONT_FOR_KIND[kind.trim().toLowerCase()] : undefined;
 }
 
 export const MAX_LOOKS = 30;
@@ -90,8 +135,45 @@ function captionsOf(value: unknown, shape: LookShape): CaptionLook | null {
     outline_color: colour(said.outline_color, "#000000"),
     outline_width: said.outline === false ? 0 : 3,
   };
+  const font = fontOf(said.font_name, said.font);
+  if (font) look.font_family = font;
+  if (said.box === true) {
+    look.box = true;
+    look.box_color = colour(said.box_color, "#000000");
+    look.outline_width = 0;
+    delete look.outline_color;
+  }
+  if (said.pop === true) look.pop = true;
+  // Words not yet said drawn dimmer than the one being said: a highlight in two tones.
+  if (said.dimmed === true && look.style !== "word_by_word") look.style = "highlight";
   if (look.style === "classic") delete look.word_color;
   return captionLookProblem(look) ? null : look;
+}
+
+const inRange = (value: unknown, low: number, high: number): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= low && value <= high;
+
+/**
+ * Where the model saw a caption, as a spot on one frame of the sample. The model names a
+ * time in seconds when it watched the video, or one of the six frames of the sheet when it
+ * looked at that; the box is [top, left, bottom, right] in thousandths of the frame.
+ */
+function captionSpotOf(value: unknown, facts: LookFacts): CaptionSpot | null {
+  if (!value || typeof value !== "object") return null;
+  const said = value as Record<string, unknown>;
+  const box = said.box_2d;
+  if (!Array.isArray(box) || box.length !== 4 || !box.every((n) => inRange(n, 0, 1000))) {
+    return null;
+  }
+  const [top, left, bottom, right] = box.map((n) => Math.round(n as number));
+  if (bottom - top < 10 || right - left < 20) return null;
+  let at: number | null = null;
+  if (inRange(said.at, 0, facts.duration)) at = said.at;
+  else if (inRange(said.frame, 1, SHEET_FRAMES) && Number.isInteger(said.frame)) {
+    at = sheetFrameTime(said.frame - 1, facts.duration);
+  }
+  if (at === null) return null;
+  return { at: Math.round(at * 100) / 100, box: [top!, left!, bottom!, right!] };
 }
 
 /**
@@ -117,11 +199,14 @@ export function readLookAnswer(text: string, facts: LookFacts): LookProposal | n
     fill: choice<LookFill>(said.fill, LOOK_FILLS, "crop"),
   });
   const notes = typeof said.notes === "string" ? said.notes.trim().slice(0, 400) : "";
+  const captions = captionsOf(said.captions, shape);
+  const spot = captions ? captionSpotOf(said.captions, facts) : null;
   return {
     frame,
-    captions: captionsOf(said.captions, shape),
+    captions,
     shotSeconds: facts.shotSeconds,
     notes,
+    ...(spot ? { captionSpot: spot } : {}),
   };
 }
 
@@ -140,6 +225,7 @@ const FILL_WORDS: Record<LookFill, string> = {
 /** The colour of a look in a few plain words, or "colour left as it is". */
 export function gradeWords(frame: FrameLook): string {
   const words: string[] = [];
+  if (frame.lut) words.push("graded with your LUT");
   if (frame.brightness >= 0.03) words.push("brighter");
   if (frame.brightness <= -0.03) words.push("darker");
   if (frame.contrast >= 1.05) words.push("punchier");

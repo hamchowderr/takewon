@@ -4,10 +4,12 @@ import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
 import { settingsUrl } from "./discord";
+import { activityStorageHost, discordUserFromCode } from "./discordActivity";
 import { fromAgent } from "./lib/agentToken";
 import { decryptSecret } from "./lib/crypto";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
 import { hookTokenOf, MAX_HOOK_KEY } from "./lib/hooks";
+import { getTicket, listTickets, ticketFixed } from "./factoryHttp";
 import { noStream, openaiAppsChallenge, serverCard } from "./mcp";
 import { authorizationServer, serve } from "./mcpHttp";
 import { settingsUrl as googleMeetSettingsUrl } from "./googleMeet";
@@ -18,6 +20,7 @@ import { settingsUrl as dropboxSettingsUrl } from "./dropbox";
 import { settingsUrl as zoomSettingsUrl } from "./zoom";
 import { preflight, protectedResource } from "./oauth";
 import { hasBetaSecret, readBetaSignUp } from "./lib/betaSignUp";
+import { slackSettingsUrl } from "./lib/slackApp";
 
 const http = httpRouter();
 
@@ -199,6 +202,26 @@ http.route({
   }),
 });
 
+// Someone sent "link <code>" to a team's Slack app: their Slack account is linked to the
+// member who made the code in Settings, for a Slack email that is not their email here.
+http.route({
+  path: "/slack/link",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const asked = await slackQuestion(request);
+    if (asked instanceof Response) return asked;
+    if (!asked.slackTeamId || !asked.slackUserId || !asked.code) {
+      return new Response("Missing slackTeamId, slackUserId or code", { status: 400 });
+    }
+    const answer = await ctx.runMutation(internal.slack.useLinkCode, {
+      code: asked.code,
+      slackTeamId: asked.slackTeamId,
+      slackUserId: asked.slackUserId,
+    });
+    return Response.json(answer);
+  }),
+});
+
 // Slack events the dashboard passes on from /api/slack/events: replies in a review's
 // Slack thread. Checked with the workspace's own signing secret, not the agent token.
 http.route({
@@ -206,6 +229,38 @@ http.route({
   method: "POST",
   handler: httpAction(async (ctx, request) => {
     const status = await ctx.runAction(internal.slackReview.takeEvent, {
+      body: await request.text(),
+      timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
+      signature: request.headers.get("x-slack-signature") ?? "",
+      now: Date.now(),
+    });
+    return new Response(null, { status });
+  }),
+});
+
+// Someone opened the upload page's card in Slack: Slack asks what its side panel shows.
+// Passed on from /api/slack/events; checked with the workspace's own signing secret.
+http.route({
+  path: "/slack/entity-details",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const status = await ctx.runAction(internal.chatUploads.takeEntityDetails, {
+      body: await request.text(),
+      timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
+      signature: request.headers.get("x-slack-signature") ?? "",
+      now: Date.now(),
+    });
+    return new Response(null, { status });
+  }),
+});
+
+// A video or recording sent to the Slack app: copied into the team's bucket. Passed on
+// from /api/slack/events; checked with the workspace's own signing secret.
+http.route({
+  path: "/slack/files",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const status = await ctx.runAction(internal.slackFiles.takeEvent, {
       body: await request.text(),
       timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
       signature: request.headers.get("x-slack-signature") ?? "",
@@ -436,36 +491,6 @@ http.route({
   }),
 });
 
-// The agent server sends a voice note someone sent it in Slack or Discord, and gets its
-// words back. It has already found who sent it, and on which team (?organizationId=).
-// Only a caller holding MASTRA_JWT_SECRET is answered.
-http.route({
-  path: "/agent/voice-note",
-  method: "POST",
-  handler: httpAction(async (ctx, request) => {
-    if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
-    const organizationId = new URL(request.url).searchParams.get("organizationId") ?? "";
-    if (!organizationId || organizationId.length > 200) {
-      return new Response("Missing organizationId", { status: 400 });
-    }
-    const contentType = request.headers.get("content-type") ?? "";
-    const audio = await request.arrayBuffer();
-    try {
-      const { text } = await ctx.runAction(internal.voiceNotes.transcribeAudio, {
-        organizationId,
-        audio,
-        contentType,
-      });
-      return Response.json({ text });
-    } catch (error) {
-      const data = (error as { data?: { message?: unknown } }).data;
-      const message =
-        typeof data?.message === "string" ? data.message : "The voice note could not be read.";
-      return Response.json({ error: message }, { status: 422 });
-    }
-  }),
-});
-
 // The agent server asks for a team's own Anthropic key here, to run that team's chats and
 // AI steps on it (anthropicKey.ts). 404 when the team has none. Only a caller holding
 // MASTRA_JWT_SECRET is answered.
@@ -481,6 +506,61 @@ http.route({
     });
     if (!cipher) return new Response("No key", { status: 404 });
     return Response.json({ key: await decryptSecret(cipher) });
+  }),
+});
+
+// The agent server asks here for an access token to the team's ChatGPT plan, to run a
+// turn on one of the plan's models (chatgptPlan.ts). 404 when the team has no sign-in, and
+// always on the hosted edition. Only a caller holding MASTRA_JWT_SECRET is answered.
+http.route({
+  path: "/agent/chatgpt-plan",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const asked = await slackQuestion(request);
+    if (asked instanceof Response) return asked;
+    if (!asked.organizationId) return new Response("Missing organizationId", { status: 400 });
+    const plan = await ctx.runAction(internal.chatgptPlan.tokenFor, {
+      organizationId: asked.organizationId,
+    });
+    if (!plan) return new Response("No ChatGPT plan", { status: 404 });
+    return Response.json(plan);
+  }),
+});
+
+// The upload page as a Discord Activity (discordActivity.ts) reaches these through
+// Discord's proxy (/.proxy/actions/...): what it needs to start, then the key to the
+// person's open upload link once Discord has signed them in.
+http.route({
+  path: "/discord/activity-config",
+  method: "GET",
+  handler: httpAction(async () => {
+    const clientId = process.env.DISCORD_CLIENT_ID ?? null;
+    return Response.json({ clientId, storageHost: activityStorageHost() });
+  }),
+});
+
+http.route({
+  path: "/discord/activity-key",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    let asked: { code?: unknown; channelId?: unknown };
+    try {
+      asked = (await request.json()) as typeof asked;
+    } catch {
+      return new Response("Bad JSON", { status: 400 });
+    }
+    if (typeof asked.code !== "string" || typeof asked.channelId !== "string") {
+      return new Response("Missing code or channel", { status: 400 });
+    }
+    const discordUserId = await discordUserFromCode(asked.code);
+    if (!discordUserId) {
+      return Response.json({ message: "Discord did not sign you in. Close this and try again." });
+    }
+    const answer = await ctx.runMutation(internal.discordActivity.keyFor, {
+      discordUserId,
+      channelId: asked.channelId.slice(0, 40),
+    });
+    return Response.json(answer);
   }),
 });
 
@@ -505,6 +585,25 @@ http.route({
         ...(url.searchParams.get("guild_id") ? { guildId: url.searchParams.get("guild_id")! } : {}),
       });
     }
+    return new Response(null, { status: 302, headers: { location } });
+  }),
+});
+
+// Slack sends people back here after they add the dashboard's Slack app, or sign in
+// with Slack to link their account (slackOAuth.ts).
+http.route({
+  path: "/slack/callback",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const url = new URL(request.url);
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    const location =
+      code && state
+        ? await ctx.runAction(internal.slackOAuth.finish, { code, state })
+        : slackSettingsUrl(
+            url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
+          );
     return new Response(null, { status: 302, headers: { location } });
   }),
 });
@@ -622,12 +721,17 @@ http.route({
     const teamId = text("teamId");
     const serviceUrl = text("serviceUrl");
     // Teams always names an https address to post to; the browser tests' stand-in is local.
+    const postable =
+      serviceUrl.startsWith("https://") || serviceUrl.startsWith("http://127.0.0.1:");
+    const personalConversationId = text("personalConversationId");
     const found = await ctx.runAction(internal.microsoftTeamsChat.person, {
       tenantId,
       aadObjectId,
-      ...(teamId &&
-      (serviceUrl.startsWith("https://") || serviceUrl.startsWith("http://127.0.0.1:"))
+      ...(teamId && postable
         ? { team: { teamId, teamName: text("teamName") || "Team", serviceUrl } }
+        : {}),
+      ...(personalConversationId && postable
+        ? { personal: { conversationId: personalConversationId, serviceUrl } }
         : {}),
     });
     return Response.json(found);
@@ -1125,5 +1229,11 @@ http.route({
     return new Response("OK", { status: 200 });
   }),
 });
+
+// The Factory reads support requests a platform admin sent it and reports them fixed
+// (convex/factoryHttp.ts, docs/factory.md).
+http.route({ path: "/factory/tickets", method: "GET", handler: listTickets });
+http.route({ pathPrefix: "/factory/tickets/", method: "GET", handler: getTicket });
+http.route({ pathPrefix: "/factory/tickets/", method: "POST", handler: ticketFixed });
 
 export default http;

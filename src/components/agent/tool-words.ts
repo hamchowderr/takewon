@@ -1,4 +1,6 @@
+import { categoryTitle } from "@convex/lib/supportCategories";
 import { getNodeType } from "@takewon/automation-core";
+import { CAROUSEL_LAYOUTS } from "@takewon/step-catalog";
 
 /**
  * What the agent's dashboard tools are doing, in plain words. The chat shows these in
@@ -209,6 +211,59 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         ],
       };
     }
+    case "computer_status":
+      return { title: "Checking this computer", question: "", lines: [] };
+    case "computer_choose_files":
+      return {
+        title: "Choosing files on this computer",
+        question: "Open your file picker?",
+        lines: [
+          "You choose which files to send. Nothing else on this computer is read.",
+          `They go to ${isText(given?.folder) ? `Uploads/${given.folder.replace(/^Uploads\/?/i, "")}` : "Uploads"}.`,
+        ],
+      };
+    case "computer_watch_folder":
+      return {
+        title: "Choosing a folder on this computer",
+        question: "Open your folder picker?",
+        lines: [
+          "New files in the folder you choose start this automation while the desktop app is open.",
+        ],
+      };
+    case "computer_save_for_editor": {
+      const editor = EDITOR_NAMES[String(given?.open)];
+      return {
+        title: "Saving files to this computer",
+        question: editor
+          ? `Save this run and open it in ${editor}?`
+          : "Save this run to this computer?",
+        lines: [
+          "The timelines, the original recording and the finished clips go in one folder in Videos/Takewon.",
+          ...(editor ? [`Then the timeline opens in ${editor}.`] : []),
+        ],
+      };
+    }
+    case "computer_open_saved":
+      return {
+        title: given?.show ? "Showing a file" : "Opening a file",
+        question: given?.show ? "Show this file in its folder?" : "Open this file?",
+        lines: [
+          isText(given?.path)
+            ? (given.path.split(/[\\/]/).pop() ?? given.path)
+            : "A file Takewon saved",
+        ],
+      };
+    case "ask_for_help":
+      return {
+        title: "Asking support",
+        question: "Send this to support?",
+        lines: [
+          ...(isText(given?.subject) ? [given.subject] : []),
+          ...(isText(given?.category) && categoryTitle(given.category)
+            ? [`About: ${categoryTitle(given.category)}`]
+            : []),
+        ],
+      };
     case "rename_file":
       return {
         title: "Renaming a file",
@@ -247,6 +302,8 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
       };
     case "read_storyboard":
       return { title: "Reading the storyboard", question: "", lines: [] };
+    case "check_carousel":
+      return { title: "Checking the carousel", question: "", lines: [] };
     case "write_storyboard": {
       const script = isText(given?.script) ? given.script : "";
       const takes = script.split("\n").filter((line) => line.trim().startsWith("[")).length;
@@ -293,6 +350,22 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
           "Every take in its scene, joined in order and kept in your Library",
         ],
       };
+    case "make_carousel": {
+      const count = isText(given?.slides)
+        ? given.slides.split(/\n\s*\n|\n-{3,}\n/).filter((block) => block.trim()).length
+        : 0;
+      return {
+        title: "Drawing a carousel",
+        question: "Draw this carousel?",
+        lines: [
+          count > 0 ? `${count} ${count === 1 ? "slide" : "slides"}` : "The slides written for it",
+          `${isText(given?.layout) && Object.hasOwn(LOOK_TITLES, given.layout) ? LOOK_TITLES[given.layout] : "Headline"} look, ${given?.size === "1:1" ? "square" : "4:5"}, in your brand`,
+          isText(given?.from)
+            ? `Kept in your Library with ${given.from}, with a PDF and a zip`
+            : "Kept in your Library, with a PDF and a zip",
+        ],
+      };
+    }
     default:
       return { title: plainTitle(name), question: "", lines: [] };
   }
@@ -347,6 +420,11 @@ const PLAIN_PREFIXES: [prefix: string, title: string][] = [
 ];
 
 /** A plain line for any tool, so a tool id never reaches the person. */
+/** Carousel looks by name, as the layout picker shows them. */
+const LOOK_TITLES: Record<string, string> = Object.fromEntries(
+  CAROUSEL_LAYOUTS.map((one) => [one.id, one.title]),
+);
+
 export function plainTitle(name: string | undefined): string {
   if (!name) return "Working on it";
   if (Object.hasOwn(PLAIN_TITLES, name)) return PLAIN_TITLES[name];
@@ -398,6 +476,26 @@ export function resultWords(name: string | undefined, result: unknown): string[]
     const made = Array.isArray(value.made) ? value.made.filter(isText) : [];
     return made.length ? [`Made ${made.map(folderText).join(", ")}`] : ["It was already there."];
   }
+  if (name === "computer_status") {
+    return value.connected ? ["The desktop app is connected."] : ["The desktop app is not open."];
+  }
+  if (name === "computer_choose_files") {
+    const sent = Array.isArray(value.sent) ? value.sent.length : 0;
+    const failed = Array.isArray(value.failed) ? value.failed.filter(isText) : [];
+    return [
+      sent ? `Sent ${count(sent, "file", "files")}` : "Nothing was chosen.",
+      ...(failed.length ? [`Could not send: ${failed.join(", ")}`] : []),
+    ];
+  }
+  if (name === "computer_save_for_editor" && isText(value.folder)) {
+    return [
+      `Saved to ${value.folder}`,
+      ...(isText(value.opened) ? [`Opened ${value.opened}`] : []),
+    ];
+  }
+  if (name === "ask_for_help" && typeof value.number === "number") {
+    return [`Sent as request #${value.number}`];
+  }
   if (name === "move_files" && typeof value.moved === "number") {
     return [`Moved ${count(value.moved, "file", "files")}`];
   }
@@ -407,6 +505,16 @@ export function resultWords(name: string | undefined, result: unknown): string[]
   }
   if (name === "try_automation" && typeof value.fileName === "string") {
     return [`Started on ${value.fileName}`];
+  }
+  if (name === "make_carousel" || name === "check_carousel") {
+    if (value.status === "done") {
+      const files = Array.isArray(value.files) ? value.files.filter(isText) : [];
+      return files.length ? [`Drawn as ${files.join(", ")}`] : ["It is drawn."];
+    }
+    if (value.status === "failed") {
+      return [`It failed${isText(value.error) ? `: ${String(value.error).slice(0, 200)}` : "."}`];
+    }
+    return ["Drawing."];
   }
   if (name === "check_job") {
     if (value.status === "done") {
@@ -467,6 +575,13 @@ export function errorWords(error: string): string {
 }
 
 const isText = (item: unknown): item is string => typeof item === "string" && item.length > 0;
+
+/** The editors a run can be opened in from this computer, by the id the agent passes. */
+const EDITOR_NAMES: Record<string, string> = {
+  premiere: "Premiere Pro",
+  resolve: "DaVinci Resolve",
+  finalcut: "Final Cut Pro",
+};
 
 /** "TikTok", "TikTok and X", "TikTok, X and LinkedIn". */
 function listWords(items: string[]): string {

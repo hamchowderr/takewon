@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { settingsUrl } from "./discord";
+import { turnTrialsOn } from "./trial.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 // The dashboard's one Discord bot: an owner adds it to the team's Discord server from
@@ -259,7 +260,12 @@ describe("who the agent server is told wrote", () => {
     await comeBack(t, url, "c10", { user: JORDAN, guild: SERVER });
     expect(
       await (await askPerson(t, { guildId: SERVER.id, discordUserId: MAYA.id })).json(),
-    ).toEqual({ ok: false, reason: "not_linked" });
+    ).toEqual({
+      ok: false,
+      reason: "not_linked",
+      // The answer links to connecting their Discord in one go.
+      connectUrl: `http://localhost:3000/link/discord?team=${encodeURIComponent(team)}`,
+    });
     expect(
       await (
         await askPerson(t, { guildId: "300000000000000099", discordUserId: JORDAN.id })
@@ -276,6 +282,7 @@ describe("the agent in Discord once nothing new can start", () => {
       kind: "server",
     });
     await comeBack(t, url, "c11", { user: JORDAN, guild: SERVER });
+    turnTrialsOn();
     await t.run((ctx) =>
       ctx.db.insert("teamTrials", { organizationId: team, startedAt: 0, endsAt: 1 }),
     );

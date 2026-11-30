@@ -29,14 +29,15 @@ import { readPauses } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { finishCarouselPick } from "./carousel";
 import { motionPlanOf } from "./motion";
 import { advance, enqueueAll, failStep, incomingFiles } from "./runner";
 
 /**
- * The Best moments and Chapters steps in a run. Both start the same way: each video is
+ * The Best Moments and Chapters steps in a run. Both start the same way: each video is
  * transcribed on the team's toolkit with word timestamps ("listen"; a video transcribed
  * before is not done again), then the model picks from the transcript ("pick", in
- * convex/moments.ts, which calls the agent server). Best moments then cuts what was
+ * convex/moments.ts, which calls the agent server). Best Moments then cuts what was
  * picked ("cut") like Clips for a platform does; Chapters is done once they are placed.
  */
 
@@ -220,7 +221,7 @@ export interface PickAnswer {
 
 /**
  * Last stage of the pick: places the model's picks on each video's words, keeps what fits
- * and, for Best moments, queues one cut per moment. Chapters is done here.
+ * and, for Best Moments, queues one cut per moment. Chapters is done here.
  */
 export async function finishPicking(
   ctx: MutationCtx,
@@ -237,6 +238,11 @@ export async function finishPicking(
     (job): job is Doc<"jobs"> => job !== null,
   );
   const heard = new Map(heardFrom(jobs).map((one) => [one.url, one]));
+
+  if (node.kind === "carousel") {
+    await finishCarouselPick(ctx, run, step, node, byNode, answers);
+    return;
+  }
 
   if (node.kind === "broll-plan") {
     const plan: { source: string; cutaways: BrollMoment[] }[] = [];

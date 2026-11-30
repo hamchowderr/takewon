@@ -49,7 +49,7 @@ test("a new team's home shows getting set up, fits the window, and leaves templa
 
   // Templates are not on Home: they live on the Automations page.
   await expect(page.getByRole("region", { name: /Ready-made/ })).toHaveCount(0);
-  await expect(page.getByText("Podcast master and transcript")).toHaveCount(0);
+  await expect(page.getByText("Podcast Master And Transcript")).toHaveCount(0);
 
   // Home fits the window: no scroll bar on a laptop screen, and never sideways.
   const frame = page.locator("[data-page-frame]");
@@ -81,20 +81,20 @@ test("a new team's home shows getting set up, fits the window, and leaves templa
   // Getting started points to every template, on one page, by category, and searchable.
   await setup.getByRole("link", { name: /Switch on an automation/ }).click();
   await expect(page).toHaveURL(/\/automations\/new$/);
-  await expect(page.getByRole("button", { name: /^All 90$/ })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: /^All 93$/ })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await page.getByRole("button", { name: /^Music \d+$/ }).click();
-  await expect(page.getByText("Lyric video with highlighted words")).toBeVisible();
-  await expect(page.getByText("Clips for social")).toHaveCount(0);
-  await page.getByRole("button", { name: /^All 90$/ }).click();
+  await expect(page.getByText("Lyric Video With Highlighted Words")).toBeVisible();
+  await expect(page.getByText("Clips For Social")).toHaveCount(0);
+  await page.getByRole("button", { name: /^All 93$/ }).click();
   await page.getByLabel("Find a ready-made automation").fill("loudness");
   await expect(page.getByText("Even out loudness for platforms")).toBeVisible();
   await page.getByLabel("Find a ready-made automation").fill("");
 
   // Starting one there opens it on the canvas.
-  await page.getByText("Podcast master and transcript").click();
+  await page.getByText("Podcast Master And Transcript").click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await expect(page.locator(".react-flow__node-step")).toHaveCount(2);
 });

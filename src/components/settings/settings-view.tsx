@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,8 +12,13 @@ import { TabsContent } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
+import { AgentAbilities } from "./agent-abilities";
 import { AgentCard } from "./agent-card";
+import { AgentTeamCard } from "./agent-team-card";
+import { modelName, useAgentProfile } from "./agent-profile";
+import { AgentStudioCard } from "./agent-studio-card";
 import { AnthropicKeyCard } from "./anthropic-key-card";
+import { ChatGptPlanCard } from "./chatgpt-plan-card";
 import { BrandCard } from "./brand-card";
 import { CaptionsCard } from "./captions-card";
 import { EditorsCard } from "./editors-card";
@@ -76,29 +81,62 @@ export function EditorsSettings() {
   return <EditorsCard editors={settings.editors} canEdit={settings.canEdit} />;
 }
 
-/** The agent's model, house rules and default platforms. */
+/**
+ * Settings → Agent: what the team sets (model, house rules, default platforms, its own
+ * Anthropic key), what the agent can and can't do on this copy, and, for whoever runs the
+ * copy, Mastra Studio for everything deeper.
+ */
 export function AgentSettings() {
   const settings = useTeamSettings();
-  if (!settings) return <SettingsLoading />;
+  const team = useActiveTeam();
+  const studio = useQuery(api.agentStudio.access, { organizationId: team.id });
+  const profile = useAgentProfile();
+  if (!settings || !studio) return <SettingsLoading />;
+  const defaultModel =
+    profile.status === "ready"
+      ? modelName(profile.profile.defaultModel, settings.agentModels)
+      : null;
   return (
     <SettingsTabs
       label="Agent"
       tabs={[
-        { id: "rules", label: "Model And Rules" },
+        { id: "setup", label: "Setup" },
+        { id: "instructions", label: "Instructions And Skills" },
+        { id: "abilities", label: "What It Can Do" },
         { id: "key", label: "Your Anthropic Key" },
+        // Self-hosted copies only: the hosted app never offers plan usage.
+        ...(settings.chatgptPlanOffered ? [{ id: "chatgpt", label: "Your ChatGPT Plan" }] : []),
+        ...(studio.canOpen ? [{ id: "studio", label: "Studio" }] : []),
       ]}
     >
-      <TabsContent value="rules">
+      <TabsContent value="setup">
         <AgentCard
           agent={settings.agent}
           models={settings.agentModels}
           mostHouseRules={settings.mostHouseRules}
           canEdit={settings.canEdit}
+          defaultModel={defaultModel}
         />
+      </TabsContent>
+      <TabsContent value="instructions">
+        <AgentTeamCard />
+      </TabsContent>
+      <TabsContent value="abilities">
+        <AgentAbilities state={profile} edition={studio.edition} canManageServer={studio.canOpen} />
       </TabsContent>
       <TabsContent value="key">
         <AnthropicKeyCard anthropicKey={settings.anthropicKey} canEdit={settings.canEdit} />
       </TabsContent>
+      {settings.chatgptPlanOffered && (
+        <TabsContent value="chatgpt">
+          <ChatGptPlanCard plan={settings.chatgptPlan} canEdit={settings.canEdit} />
+        </TabsContent>
+      )}
+      {studio.canOpen && (
+        <TabsContent value="studio">
+          <AgentStudioCard state={profile} address={studio.address} />
+        </TabsContent>
+      )}
     </SettingsTabs>
   );
 }
@@ -254,7 +292,7 @@ function RunsForms({ settings }: { settings: Loaded }) {
         <SettingRow
           label="Limit for AI per run"
           htmlFor="ai-limit"
-          description={`Best moments, Chapters, B-Roll plans and AI motion plans ask the AI once for each video. A step that could take a run past this stops before asking. Blank for no limit, or $${settings.aiLimitRange.min.toFixed(2)} to $${settings.aiLimitRange.max}.`}
+          description={`Best Moments, Chapters, B-Roll plans and AI motion plans ask the AI once for each video. A step that could take a run past this stops before asking. Blank for no limit, or $${settings.aiLimitRange.min.toFixed(2)} to $${settings.aiLimitRange.max}.`}
         >
           <div className="relative">
             <span className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm">

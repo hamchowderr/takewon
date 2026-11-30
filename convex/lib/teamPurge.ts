@@ -1,5 +1,6 @@
-import type { TableNames } from "../_generated/dataModel";
+import type { Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { forgetLutFile } from "./looks";
 
 /**
  * Every table that holds a team's data, and how to find the team's rows in it: an index
@@ -79,6 +80,9 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "automationFolders", index: "by_organization" },
   { table: "workflows", index: "by_organization" },
   { table: "teamSteps", index: "by_organization", batch: 50 },
+  { table: "teamAgents", index: "by_organization" },
+  { table: "chatgptSignIns", index: "by_organization" },
+  { table: "teamAgentVersions", index: "by_organization_number", batch: 50 },
   { table: "runs", index: "by_organization" },
   { table: "runSteps", index: "by_organization_and_status" },
   { table: "jobs", index: "by_organization" },
@@ -92,6 +96,7 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "chatAlertMessages", index: "by_organization" },
   { table: "uploads", index: "by_organization" },
   { table: "bucketFiles", index: "by_organization_and_key" },
+  { table: "folderListings", index: "by_organization_and_prefix" },
   { table: "libraryItems", index: "by_organization" },
   { table: "libraryFrames", index: "by_organization", batch: 20 },
   { table: "transcriptPieces", index: "by_organization", batch: 20 },
@@ -100,7 +105,19 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "libraryCounters", index: "by_organization_and_letter" },
   { table: "librarySettings", index: "by_organization" },
   { table: "lookStudies", index: "by_organization" },
-  { table: "teamLooks", index: "by_organization" },
+  {
+    table: "teamLooks",
+    index: "by_organization",
+    dependents: async (ctx, id) => {
+      // A look made from the team's own LUT keeps the file in this backend's storage.
+      const look = await ctx.db.get(id as Id<"teamLooks">);
+      await forgetLutFile(ctx, look?.lutFile);
+      return "done";
+    },
+  },
+  { table: "stylePreviews", index: "by_organization_and_entry" },
+  { table: "styleEntryVersions", index: "by_organization" },
+  { table: "styleEntries", index: "by_organization" },
   { table: "stockKeys", index: "by_organization" },
   { table: "reviews", index: "by_organization" },
   { table: "reviewClips", index: "by_organization" },
@@ -124,6 +141,9 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "slackConnections", index: "by_organization" },
   { table: "slackThreads", index: "by_organization" },
   { table: "slackPeople", index: "by_organization" },
+  { table: "slackLinkStarts", index: "by_organization" },
+  { table: "chatUploadLinks", index: "by_organization" },
+  { table: "slackFileCopies", index: "by_organization" },
   { table: "discordServers", index: "by_organization" },
   { table: "discordReviewThreads", index: "by_organization" },
   { table: "discordPeople", index: "by_member" },

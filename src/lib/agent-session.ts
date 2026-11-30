@@ -2,7 +2,7 @@ import { getToken } from "@/lib/auth-server";
 import { signServerToken } from "@/lib/mastra-proxy";
 
 /** The cookie the browser keeps up to date with the team and automation on screen. */
-export const AGENT_CONTEXT_COOKIE = "ncat_agent_context";
+export const AGENT_CONTEXT_COOKIE = "takewon_agent_context";
 
 /** The one thing the page on screen is about (src/components/agent/agent-context.ts). */
 export type AgentScreen = { kind: string; id: string };
@@ -53,7 +53,7 @@ function subjectOf(token: string): string | null {
  * recalls of earlier chats) under this id. With the person's id alone, someone on two
  * teams would carry one team's notes into the other's chats; with the team in it, each
  * team's chats and notes stay apart. With no team open it is the person alone. The
- * agent server reads the person back with `personOf` (packages/agent ncat/session-store.ts).
+ * agent server reads the person back with `personOf` (packages/agent takewon/session-store.ts).
  */
 export function chatOwnerId(userId: string, organizationId: string | null): string {
   return organizationId ? `${userId}~${organizationId}` : userId;
@@ -107,7 +107,7 @@ export async function agentUserFor(request: Request): Promise<string | null> {
   if (last?.sent === sending && Date.now() - last.at < FRESH_MS) return owner;
 
   try {
-    const response = await fetch(`${SERVER_URL}/ncat/session`, {
+    const response = await fetch(`${SERVER_URL}/takewon/session`, {
       method: "POST",
       headers: {
         "content-type": "application/json",

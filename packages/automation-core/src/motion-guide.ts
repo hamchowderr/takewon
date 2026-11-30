@@ -29,7 +29,7 @@ export function motionGuideText(): string {
   }).filter(Boolean);
   return [
     "## Preset styles",
-    'Set a Motion Graphics step\'s style to one of these ids to use it for that step only. Left as the team style, the step uses the style picked in Settings > Motion.',
+    "Set a Motion Graphics step's style to one of these ids to use it for that step only. Left as the team style, the step uses the style picked in Settings > Motion.",
     ...groups,
     "",
     "## Pieces",

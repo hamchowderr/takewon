@@ -2,20 +2,20 @@ import { InMemoryStore } from '@mastra/core/storage';
 import { getFunctionName } from 'convex/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createChatAgentController } from '../../src/mastra/lib/agent-controller';
-import { type DashClient, useDashClientForTests } from '../../src/mastra/ncat/convex';
-import { screenKey, screenSignal } from '../../src/mastra/ncat/screen';
+import { type DashClient, useDashClientForTests } from '../../src/mastra/takewon/convex';
+import { screenKey, screenSignal } from '../../src/mastra/takewon/screen';
 import {
   type DashScreen,
   forgetSessions,
   rememberSession,
-} from '../../src/mastra/ncat/session-store';
+} from '../../src/mastra/takewon/session-store';
 import { createControllerRoutes } from '../../src/mastra/routes/controller';
 import type { ChatServerDeps } from '../../src/mastra/routes/types';
 import { ctx, deps, find } from '../helpers/route-harness';
 
 /**
  * What the person has open in the dashboard reaches the agent as a `screen` state signal
- * (ncat/screen.ts): described as the person through `agentScreen.describe`, sent again
+ * (takewon/screen.ts): described as the person through `agentScreen.describe`, sent again
  * only when the screen changes.
  */
 

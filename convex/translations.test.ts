@@ -21,7 +21,8 @@ function fakeAgent(answer?: (body: Sent["body"], call: number) => Response) {
       const url = String(input);
       const body = JSON.parse(String(init?.body ?? "{}")) as Sent["body"];
       sent.push({ url, body });
-      if (url !== `${AGENT_URL}/ncat/translate`) return new Response("not found", { status: 404 });
+      if (url !== `${AGENT_URL}/takewon/translate`)
+        return new Response("not found", { status: 404 });
       if (answer) return answer(body, sent.length);
       return Response.json({
         answer: JSON.stringify(body.lines.map((line) => `[${body.language}] ${line}`)),

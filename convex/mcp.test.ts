@@ -3,6 +3,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { startRun } from "./lib/runner";
 import { agentToken } from "./agentToken.testkit";
+import { turnTrialsOn } from "./trial.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 type Backend = ReturnType<typeof backend>;
@@ -127,7 +128,7 @@ async function call(t: Backend, key: string, name: string, args: Record<string, 
 describe("the MCP server", () => {
   test("answers only agents that signed in: no token, a made-up one or an old-style key is turned away", async () => {
     const { t, key } = await setUp();
-    for (const sent of [null, "madeup", "ncat_0123456789abcdefghijklmnopqrstuvwxyzABCDEF"]) {
+    for (const sent of [null, "madeup", "takewon_0123456789abcdefghijklmnopqrstuvwxyzABCDEF"]) {
       const turned = await rpc(t, sent, "tools/list");
       expect(turned.status).toBe(401);
       expect(JSON.stringify(turned.body)).not.toMatch(/key/i);
@@ -181,6 +182,9 @@ describe("the MCP server", () => {
       ["storyboard_from_upload", false],
       ["match_storyboard_takes", false],
       ["make_storyboard_video", false],
+      ["make_carousel", false],
+      ["check_carousel", true],
+      ["ask_for_help", false],
     ]);
     // Directories ask for explicit hints: anything that changes, stops or sends counts as
     // destructive; only adding a new draft is not.
@@ -207,11 +211,81 @@ describe("the MCP server", () => {
       "set_up_follow_on",
       "storyboard_from_upload",
       "make_storyboard_video",
+      "make_carousel",
     ]);
     expect(hello.body.result.capabilities.extensions).toEqual({
       "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
       "io.modelcontextprotocol/skills": {},
     });
+  });
+
+  test("draws a carousel from slides written as text, from a file in the Library", async () => {
+    const { t, team, owner, key } = await setUp();
+    await t.run((ctx) =>
+      ctx.db.insert("libraryItems", {
+        organizationId: team,
+        shortId: "V3",
+        kind: "video",
+        source: "upload",
+        title: "Episode 9",
+        searchText: "V3 Episode 9",
+        tags: [],
+        createdBy: owner.id,
+      }),
+    );
+    const refused = await call(t, key, "make_carousel", { slides: "List: Nothing" });
+    expect(refused).toMatchObject({ isError: true, text: expect.stringMatching(/no points/) });
+    const missing = await call(t, key, "make_carousel", { slides: "Hook: Hi", from: "V404" });
+    expect(missing).toMatchObject({ isError: true, text: expect.stringMatching(/no file V404/) });
+
+    const made = await call(t, key, "make_carousel", {
+      slides: "Hook: Charge more\n\nAsk first\n\nCTA: Follow",
+      layout: "notebook",
+      size: "1:1",
+      from: "V3",
+    });
+    expect(made.isError).toBe(false);
+    expect(made.data.status).toBe("drawing");
+    const job = await t.run((ctx) => ctx.db.get(made.data.job_id as Id<"jobs">));
+    expect(job?.input).toMatchObject({ layout: "notebook", size: "1:1" });
+    expect(job?.carouselFor?.title).toBe("Episode 9");
+    expect((await call(t, key, "check_carousel", { job_id: made.data.job_id })).data).toEqual({
+      status: "drawing",
+    });
+    expect(await call(t, key, "check_carousel", { job_id: "nonsense" })).toMatchObject({
+      isError: true,
+      text: expect.stringMatching(/no such carousel/),
+    });
+  });
+
+  test("asks Takewon support as the person, filed under the category given", async () => {
+    const { t, key } = await setUp();
+    const asked = await call(t, key, "ask_for_help", {
+      subject: "The Clips step keeps failing",
+      message: "Weekly clips failed twice on episode 12.",
+      category: "automations",
+    });
+    expect(asked.isError).toBe(false);
+    expect(asked.data).toMatchObject({
+      number: 1,
+      address: expect.stringMatching(/\/help\?ticket=/),
+    });
+    const ticket = await t.run(async (ctx) => {
+      const { support } = await import("./lib/support");
+      return (await support.listByStatus(ctx, "open"))[0];
+    });
+    expect(ticket).toMatchObject({
+      subject: "The Clips step keeps failing",
+      requesterName: "Maya Ortiz",
+      category: "automations",
+      via: "mcp",
+    });
+    const empty = await call(t, key, "ask_for_help", {
+      subject: " ",
+      message: "x",
+      category: "other",
+    });
+    expect(empty).toMatchObject({ isError: true, text: expect.stringMatching(/subject/) });
   });
 
   test("lists the team's automations and uploads, and only the team's", async () => {
@@ -529,6 +603,7 @@ describe("the MCP server once nothing new can start", () => {
     expect(typeof blocked.body.id).toBe("number");
 
     await t.mutation(internal.blocks.unblockTeam, { organizationId: team });
+    turnTrialsOn();
     await t.run((ctx) =>
       ctx.db.insert("teamTrials", { organizationId: team, startedAt: 0, endsAt: 1 }),
     );

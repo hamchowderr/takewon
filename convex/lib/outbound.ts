@@ -42,7 +42,10 @@ const ADDRESS_IN_NAME = /(^|[.-])(\d{1,3}[.-]){3}\d{1,3}\.(nip\.io|sslip\.io|xip
 
 function privateV4(address: string): boolean {
   const parts = address.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+  ) {
     return false;
   }
   const [a, b] = parts;

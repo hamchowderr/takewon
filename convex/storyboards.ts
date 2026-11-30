@@ -1064,7 +1064,7 @@ export const suggestScenes = action({
     }
     let answer: string | null = null;
     try {
-      const response = await fetch(new URL("/ncat/scenes", url), {
+      const response = await fetch(new URL("/takewon/scenes", url), {
         method: "POST",
         headers: {
           "content-type": "application/json",

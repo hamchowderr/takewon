@@ -371,7 +371,7 @@ export const answer = internalAction({
 
     const look = await lookAt(loaded.toolkit, loaded.question);
     try {
-      const response = await fetch(new URL("/ncat/review-reply", url), {
+      const response = await fetch(new URL("/takewon/review-reply", url), {
         method: "POST",
         headers: {
           "content-type": "application/json",

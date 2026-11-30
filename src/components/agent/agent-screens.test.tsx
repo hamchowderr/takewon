@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
 afterEach(() => {
   cleanup();
-  document.cookie = "ncat_agent_context=; path=/; max-age=0";
+  document.cookie = "takewon_agent_context=; path=/; max-age=0";
 });
 
 describe("a line for something the agent did", () => {
@@ -77,8 +77,14 @@ describe("the card that asks first", () => {
 
   test("covers every tool that changes something", () => {
     expect(Object.keys(APPROVAL_VIEWS).sort()).toEqual([
+      "ask_for_help",
       "change_automation",
+      "computer_choose_files",
+      "computer_open_saved",
+      "computer_save_for_editor",
+      "computer_watch_folder",
       "create_automation",
+      "make_carousel",
       "make_folder",
       "make_storyboard_video",
       "match_storyboard_takes",
@@ -93,6 +99,24 @@ describe("the card that asks first", () => {
       "try_team_step",
       "write_storyboard",
     ]);
+  });
+
+  test("shows a help request the way support will read it before it goes", () => {
+    const view = APPROVAL_VIEWS.ask_for_help?.({
+      toolCallId: "call_9",
+      toolName: "ask_for_help",
+      args: {
+        subject: "The Clips step keeps failing",
+        message: "Weekly clips failed twice.\nI tried it again with the assistant.",
+        category: "automations",
+      },
+    } as never);
+    expect(view?.title).toBe("Send this to support?");
+    const { container } = render(<>{view?.body}</>);
+    expect(container.textContent).toContain("The Clips step keeps failing");
+    expect(container.textContent).toContain("Automations and Runs");
+    expect(container.textContent).toContain("I tried it again with the assistant.");
+    expect(container.textContent).not.toContain("automations,");
   });
 
   test("asks before trying an automation, in plain words", () => {
@@ -132,7 +156,7 @@ describe("telling the agent what is on screen", () => {
       </TeamContext.Provider>,
     );
   const sent = () => {
-    const raw = document.cookie.split("; ").find((part) => part.startsWith("ncat_agent_context="));
+    const raw = document.cookie.split("; ").find((part) => part.startsWith("takewon_agent_context="));
     return raw ? JSON.parse(decodeURIComponent(raw.split("=")[1] ?? "")) : null;
   };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
+import { siteName } from "@convex/lib/cookiesTxt";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction } from "convex/react";
 import { Star } from "lucide-react";
@@ -68,7 +69,17 @@ export const KIND_LABELS: Record<LibraryKind, string> = {
   other: "File",
 };
 
-export type LibraryFrom = "computer" | "zoom" | "google_meet" | "microsoft" | "dropbox" | "link";
+export type LibraryFrom =
+  | "computer"
+  | "zoom"
+  | "google_meet"
+  | "microsoft"
+  | "dropbox"
+  | "link"
+  | "slack"
+  | "discord"
+  | "telegram"
+  | "teams_chat";
 
 /** Each place an upload can come from, as the From filter and the files name it. */
 export const FROM_LABELS: Record<LibraryFrom, string> = {
@@ -77,7 +88,11 @@ export const FROM_LABELS: Record<LibraryFrom, string> = {
   google_meet: "Google Meet",
   microsoft: "Microsoft Teams",
   dropbox: "Dropbox",
-  link: "Pasted link",
+  link: "Links",
+  slack: "Slack",
+  discord: "Discord",
+  telegram: "Telegram",
+  teams_chat: "Teams chat",
 };
 
 /** Where a file came from, in a few words. */
@@ -86,9 +101,14 @@ export function sourceLabel(item: {
   kind: LibraryKind;
   automationName: string | null;
   from?: LibraryFrom | null;
+  fromSite?: string | null;
 }): string {
   if (item.source === "upload") {
-    return !item.from || item.from === "computer" ? "Uploaded" : `From ${FROM_LABELS[item.from]}`;
+    if (!item.from || item.from === "computer") return "Uploaded";
+    // A video from a link is named by its site: "From YouTube".
+    if (item.from === "link")
+      return item.fromSite ? `From ${siteName(item.fromSite)}` : "From a link";
+    return `From ${FROM_LABELS[item.from]}`;
   }
   return item.automationName ? `Made by ${item.automationName}` : "Made by an automation";
 }
@@ -149,7 +169,7 @@ export function StarRating({
           role="radio"
           aria-checked={value === star}
           aria-label={star === 1 ? "1 star" : `${star} stars`}
-          className="focus-visible:ring-ring/50 rounded p-0.5 outline-none focus-visible:ring-2"
+          className="focus-visible:ring-ring/50 rounded p-0.5 outline-none focus-visible:ring-2 pointer-coarse:p-2.5"
           onPointerEnter={() => setHover(star)}
           onClick={() => onChange(value === star ? null : star)}
         >

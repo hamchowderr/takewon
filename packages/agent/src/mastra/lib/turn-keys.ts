@@ -12,8 +12,8 @@ import { TURN_USER_KEY } from './turn-user';
  * builds the context from its own checked fields (routes/controller.ts), the person is
  * the signed token's subject, and the chat apps set theirs when a message comes in. The
  * web app forwards only the chat routes, so nothing from a browser reaches the agent's
- * own endpoints. The team and the screen are kept per person by POST /ncat/session,
- * which is signed the same way (ncat/session-store.ts).
+ * own endpoints. The team and the screen are kept per person by POST /takewon/session,
+ * which is signed the same way (takewon/session-store.ts).
  *
  * Mastra and the AgentController add keys of their own (the controller, the browser,
  * mastra__ ones), so others are allowed through untouched.

@@ -1,3 +1,4 @@
+import { onCarouselJob } from "./lib/carousel";
 import { onStoryboardVideoJob } from "./lib/storyboardVideos";
 import { onTipPreviewJob } from "./trialTips";
 import {
@@ -14,7 +15,7 @@ import { callStep, getStep, jobStatus, StepSetupError, ToolkitError } from "@tak
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalAction,
   internalMutation,
@@ -32,8 +33,9 @@ import { collectUrls, handOutputNames, outputNamesOf } from "./lib/outputs";
 import { brandOf, enqueueJob, pump, waitReason } from "./lib/queue";
 import { toolkitPool } from "./lib/pools";
 import { onJobFinished } from "./lib/runner";
-import { onLinkJobFinished } from "./links";
+import { COULD_NOT_BRING_IN, onLinkJobFinished, shownFailure, siteOf } from "./links";
 import { onLookJobFinished } from "./looks";
+import { onStylePreviewJob } from "./stylePreviews";
 import { wordsForJob } from "./lib/disclosure";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
 import { UploadLinkError, withUploadLinks } from "./storage";
@@ -56,7 +58,18 @@ const MAX_RESULT_CHARS = 700_000;
 /** What the browser may see: everything except the webhook token. */
 type Wait = Awaited<ReturnType<typeof waitReason>>;
 
-function toPublic(job: Doc<"jobs">, wait: Wait = null) {
+/** A video brought in from a pasted link, as the Jobs page names it; null for other jobs. */
+type LinkJob = { url: string; site: string; error: string | null } | null;
+
+/** The link a download job is bringing in, with its failure in plain words. */
+async function linkJobOf(ctx: QueryCtx, job: Doc<"jobs">): Promise<LinkJob> {
+  if (!job.linkImportId) return null;
+  const row = await ctx.db.get(job.linkImportId);
+  if (!row) return null;
+  return { url: row.url, site: siteOf(row.url), error: shownFailure(row.error ?? null) };
+}
+
+function toPublic(job: Doc<"jobs">, wait: Wait = null, link: LinkJob = null) {
   return {
     // Why a job not yet sent is still waiting, when it is.
     waiting: job.status === "queued" && job.dispatchedAt === undefined ? wait : null,
@@ -67,9 +80,12 @@ function toPublic(job: Doc<"jobs">, wait: Wait = null) {
     status: job.status,
     result: job.result,
     outputs: job.outputs,
-    error: job.error,
+    // A link's download never shows the downloader's own words (links.ts failureWords).
+    error: link && job.status === "failed" ? (link.error ?? COULD_NOT_BRING_IN) : job.error,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
+    // Set for a video brought in from a pasted link: named by its site on the Jobs page.
+    link: link ? { url: link.url, site: link.site } : null,
   };
 }
 
@@ -101,30 +117,81 @@ export const run = mutation({
   },
 });
 
-/** A team's most recent jobs, newest first. */
+/** What started a job that was not a step run by hand, for the Jobs page. */
+type MadeFor = "run" | "library" | "look" | "storyboard" | "preview";
+
+function madeForOf(job: Doc<"jobs">): MadeFor | null {
+  if (job.runStepId) return "run";
+  if (job.libraryItemId) return "library";
+  if (job.lookStudyId) return "look";
+  if (job.storyboardVideoId) return "storyboard";
+  if (job.tipPreviewId) return "preview";
+  return null;
+}
+
+/**
+ * A team's most recent jobs, newest first. `show: "hand"` keeps only the steps someone ran
+ * by hand on the Steps page; a step an automation ran is on that run's page, and the Jobs
+ * page links there. Left out, every job shows.
+ */
 export const list = query({
-  args: { organizationId: v.string() },
+  args: {
+    organizationId: v.string(),
+    show: v.optional(v.union(v.literal("hand"), v.literal("all"))),
+  },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
-    const jobs = await ctx.db
+    const recent = await ctx.db
       .query("jobs")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .order("desc")
-      .take(100);
-    const wait = jobs.some((job) => job.status === "queued" && job.dispatchedAt === undefined)
-      ? await waitReason(ctx, args.organizationId)
-      : null;
+      .take(args.show === "hand" ? 300 : 100);
     // Meeting recordings being brought in show in Settings and Uploads, not with step jobs.
-    return jobs
+    // A video brought in from a pasted link shows here, named by its site.
+    const jobs = recent
       .filter(
         (job) =>
           !job.zoomImportId &&
           !job.googleMeetImportId &&
           !job.microsoftImportId &&
           !job.dropboxImportId &&
-          !job.linkImportId,
+          (args.show !== "hand" || madeForOf(job) === null),
       )
-      .map((job) => toPublic(job, wait));
+      .slice(0, 100);
+    const wait = jobs.some((job) => job.status === "queued" && job.dispatchedAt === undefined)
+      ? await waitReason(ctx, args.organizationId)
+      : null;
+    // The run each automation's step belongs to, read once per run.
+    const runs = new Map<string, { runId: Id<"runs">; automationId: Id<"automations"> } | null>();
+    const names = new Map<string, string | null>();
+    const out = [];
+    for (const job of jobs) {
+      const madeFor = madeForOf(job);
+      let run: {
+        runId: Id<"runs">;
+        automationId: Id<"automations">;
+        automationName: string | null;
+      } | null = null;
+      if (job.runStepId) {
+        let found = runs.get(job.runStepId);
+        if (found === undefined) {
+          const step = await ctx.db.get(job.runStepId);
+          const row = step ? await ctx.db.get(step.runId) : null;
+          found = row ? { runId: row._id, automationId: row.automationId } : null;
+          runs.set(job.runStepId, found);
+        }
+        if (found) {
+          let name = names.get(found.automationId);
+          if (name === undefined) {
+            name = (await ctx.db.get(found.automationId))?.name ?? null;
+            names.set(found.automationId, name);
+          }
+          run = { ...found, automationName: name };
+        }
+      }
+      out.push({ ...toPublic(job, wait, await linkJobOf(ctx, job)), madeFor, run });
+    }
+    return out;
   },
 });
 
@@ -135,7 +202,11 @@ export const get = query({
     if (!job) return null;
     await requireMember(ctx, job.organizationId);
     const waiting = job.status === "queued" && job.dispatchedAt === undefined;
-    return toPublic(job, waiting ? await waitReason(ctx, job.organizationId) : null);
+    return toPublic(
+      job,
+      waiting ? await waitReason(ctx, job.organizationId) : null,
+      await linkJobOf(ctx, job),
+    );
   },
 });
 
@@ -257,8 +328,8 @@ async function withMicrosoftLink(
 }
 
 /**
- * A download from a video site gets the team's cookies for video sites (Settings → Video
- * Links) only now, as it is sent, unless the step was given cookies of its own.
+ * A download from a video site gets the team's cookies for that site (Site Sign-Ins) only
+ * now, as it is sent, unless the step was given cookies of its own.
  */
 async function withVideoCookies(
   ctx: ActionCtx,
@@ -267,8 +338,11 @@ async function withVideoCookies(
 ): Promise<unknown> {
   if (job.stepId !== "media-download" || !input || typeof input !== "object") return input;
   if ((input as { cookie?: unknown }).cookie) return input;
+  const url = (input as { media_url?: unknown }).media_url;
+  if (typeof url !== "string") return input;
   const cipher: string | null = await ctx.runQuery(internal.videoCookies.forJob, {
     organizationId: job.organizationId,
+    url,
   });
   return cipher ? { ...input, cookie: await decryptSecret(cipher) } : input;
 }
@@ -462,8 +536,12 @@ export const finish = internalMutation({
     );
     // A sample being studied for its look.
     await onLookJobFinished(ctx, job);
+    // A preview of an effect: its cut sends the draw, and the draw ends it.
+    await onStylePreviewJob(ctx, (await ctx.db.get(job._id))!);
     // A take of a storyboard's video, or the join of its takes.
     await onStoryboardVideoJob(ctx, (await ctx.db.get(job._id))!);
+    // A carousel drawn outside a run: its slides join the library.
+    await onCarouselJob(ctx, (await ctx.db.get(job._id))!);
     // A moving preview of a clip for the "clips ready" trial tip.
     await onTipPreviewJob(ctx, (await ctx.db.get(job._id))!);
     // A library file being made searchable: keep what was said in it.
@@ -548,6 +626,7 @@ export const giveUp = internalMutation({
     );
     await onLinkJobFinished(ctx, job, null, "The toolkit never reported a result for this job.");
     await onLookJobFinished(ctx, job);
+    await onStylePreviewJob(ctx, (await ctx.db.get(job._id))!);
     await onStoryboardVideoJob(ctx, (await ctx.db.get(job._id))!);
     if (job.libraryItemId) {
       await ctx.scheduler.runAfter(0, internal.library.readTranscript, { jobId: job._id });

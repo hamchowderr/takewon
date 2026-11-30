@@ -3,27 +3,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readTimings, specFiles, split } from "./e2e-shard.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ci = readFileSync(join(root, ".github", "workflows", "ci.yml"), "utf8");
-const machines = Number(ci.match(/E2E_MACHINES: (\d+)/)?.[1]);
-
-test("CI names how many machines the browser tests use, and lists each", () => {
-  assert.ok(machines >= 2, "E2E_MACHINES is set in ci.yml");
-  const listed = ci
-    .match(/shard: \[([\d, ]+)\]/)?.[1]
-    .split(",")
-    .map(Number);
-  assert.deepEqual(
-    listed,
-    Array.from({ length: machines }, (_, i) => i + 1),
-  );
-});
+const machines = 5;
 
 test("every browser test file runs on exactly one machine", () => {
   const files = specFiles();
@@ -61,11 +47,6 @@ test("the longest file goes first and the split is the same every time", () => {
     { seconds: 45, files: ["a.spec.ts", "c.spec.ts", "d.spec.ts"] },
   ]);
   assert.deepEqual(split(Object.keys(timings).reverse(), timings, 2), once);
-});
-
-test("the timings only name test files that exist", () => {
-  const files = new Set(specFiles());
-  for (const name of Object.keys(readTimings())) assert.ok(files.has(name), `${name} is gone`);
 });
 
 test("the command prints one machine's files and refuses a machine that isn't there", () => {

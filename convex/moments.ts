@@ -6,6 +6,8 @@ import {
   costOfUsage,
   guessCost,
   brollSettings,
+  carouselAsk,
+  carouselNodeSettings,
   chapterSettings,
   MAX_CUTAWAYS,
   nearestUpstreamOfKind,
@@ -33,7 +35,7 @@ import { startingFileName } from "./lib/outputs";
 import { signAgentToken } from "./reviewAgent";
 
 /**
- * The "pick" stage of the Best moments and Chapters steps (see lib/moments.ts): gets each
+ * The "pick" stage of the Best Moments and Chapters steps (see lib/moments.ts): gets each
  * video's words, asks the agent server's model to pick from the transcript, and hands the
  * answers back to the run, which checks every pick against the words itself.
  *
@@ -41,7 +43,7 @@ import { signAgentToken } from "./reviewAgent";
  * - The same question asked again (same transcript, settings and house rules, such as a
  *   run tried again or a rerun on the same upload) is answered from `pickAnswers`.
  * - A run nobody is watching (a trigger started it, not a person, and it is not a test)
- *   sends its questions as one batch at half the price (agent ncat/moments-batch.ts), and
+ *   sends its questions as one batch at half the price (agent takewon/moments-batch.ts), and
  *   `checkBatch` looks for the answers, sooner at first and then less often. If the agent
  *   server cannot batch, or the batch fails or takes over a day, the pick asks the usual
  *   way.
@@ -73,7 +75,8 @@ export const loadPick = internalQuery({
       (node.kind !== "moments" &&
         node.kind !== "chapters" &&
         node.kind !== "broll-plan" &&
-        node.kind !== "motion-plan")
+        node.kind !== "motion-plan" &&
+        node.kind !== "carousel")
     ) {
       return null;
     }
@@ -456,7 +459,7 @@ async function sendBatch(
 ): Promise<string | null> {
   if (questions.length === 0 || questions.length > MAX_BATCH) return null;
   const response = await postToAgent(
-    "/ncat/moments/batch",
+    "/takewon/moments/batch",
     { organizationId, requests: questions.map(({ key, body }) => ({ id: key, request: body })) },
     askedBy,
   );
@@ -502,7 +505,7 @@ async function askModel(
   }
   let response: Response;
   try {
-    response = await fetch(new URL("/ncat/moments", url), {
+    response = await fetch(new URL("/takewon/moments", url), {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -560,7 +563,9 @@ export const pick = internalAction({
             ? brollPlanSettings(loaded.input, loaded.carriedOutBy, duration)
             : loaded.kind === "motion-plan" && loaded.motion
               ? motionPlanSettings(loaded.motion.setup, duration, loaded.input, loaded.motion.level)
-              : loaded.kind === "moments"
+              : loaded.kind === "carousel"
+                ? carouselAsk(carouselNodeSettings(loaded.input))
+                : loaded.kind === "moments"
                 ? (() => {
                     const s = momentSettings(loaded.input);
                     return {
@@ -672,7 +677,7 @@ export const checkBatch = internalAction({
       return;
     }
     const response = await postToAgent(
-      "/ncat/moments/batch/answers",
+      "/takewon/moments/batch/answers",
       { batchId: batch.batchId, organizationId: batch.organizationId },
       "automation",
     );

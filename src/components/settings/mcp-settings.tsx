@@ -7,6 +7,7 @@ import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { LIST_ROW, LIST_ROWS } from "@/components/ui/item-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
@@ -359,9 +360,9 @@ function Connected() {
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">Nothing is connected yet.</p>
       ) : (
-        <ul className="flex flex-col gap-1 text-sm" aria-label="Connected apps">
+        <ul className={`${LIST_ROWS} text-sm`} aria-label="Connected apps">
           {rows.map((row) => (
-            <li key={row.id} className="flex items-center justify-between gap-3 py-1.5">
+            <li key={row.id} className={`${LIST_ROW} flex items-center justify-between gap-3`}>
               <span className="min-w-0">
                 <span className="font-medium">{row.name}</span>
                 <span className="text-muted-foreground"> · {row.detail}</span>

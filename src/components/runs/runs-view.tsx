@@ -21,7 +21,7 @@ import { RUN_TRIGGER_LABELS } from "@/lib/automations";
 import { errorMessage, formatDuration } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
-import { exactly, timeAgo } from "@/lib/when";
+import { dayAndTime, exactly } from "@/lib/when";
 
 type Row = FunctionReturnType<typeof api.runs.listForTeam>["runs"][number];
 type Show = "all" | "failed";
@@ -120,13 +120,13 @@ export function RunsView() {
                 aria-selected={active}
                 onClick={() => choose(each)}
                 className={cn(
-                  "focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
+                  "focus-visible:ring-ring/50 inline-flex h-8 pointer-coarse:h-11 items-center gap-1.5 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
                   active
                     ? "bg-foreground text-background"
                     : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                {each === "all" ? "All runs" : "Failed"}
+                {each === "all" ? "All Runs" : "Failed"}
                 {count > 0 && (
                   <span
                     className={cn(
@@ -246,7 +246,7 @@ function RunRow({
             <span className="truncate">
               {run.startedWith ?? RUN_TRIGGER_LABELS[run.triggerKind]}
             </span>
-            <span title={exactly(run.startedAt)}>Started {timeAgo(run.startedAt)}</span>
+            <span title={exactly(run.startedAt)}>Started {dayAndTime(run.startedAt)}</span>
             {run.finishedAt && <span>Took {formatDuration(run.finishedAt - run.startedAt)}</span>}
           </MetaLine>
           {failed && (reason || run.failedStep) && (

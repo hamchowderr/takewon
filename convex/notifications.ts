@@ -12,6 +12,7 @@ import {
   preferenceOf,
   wants,
 } from "./lib/notifications";
+import { trialsOn } from "./lib/trial";
 
 // Each member's own notification settings, per team: for every kind of news, whether it
 // shows under the bell and whether it is emailed, and whether emails come as they happen
@@ -54,7 +55,7 @@ export const get = query({
       .query("teamTrials")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .unique();
-    const onTrial = trial !== null && trial.paidAt === undefined;
+    const onTrial = trialsOn() && trial !== null && trial.paidAt === undefined;
     return {
       emailProblem:
         problem && (problem.kind === "complaint" || problem.permanent)

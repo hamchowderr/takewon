@@ -17,30 +17,7 @@ import {
   ItemTitle
 } from "@/components/ui/item"
 import { Spinner } from "@/components/ui/spinner"
-
-// The Convex adapter hands times back as numbers, not Date objects, so either is taken.
-function timeAgo(date: Date | number | string) {
-  const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000)
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
-
-  const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-    ["year", 31_536_000],
-    ["month", 2_592_000],
-    ["week", 604_800],
-    ["day", 86_400],
-    ["hour", 3600],
-    ["minute", 60],
-    ["second", 1]
-  ]
-
-  for (const [unit, threshold] of UNITS) {
-    if (seconds >= threshold) {
-      return rtf.format(-Math.floor(seconds / threshold), unit)
-    }
-  }
-
-  return rtf.format(0, "second")
-}
+import { dayAndTime } from "@/lib/when"
 
 export type ActiveSessionProps = {
   activeSession: Session
@@ -88,8 +65,9 @@ export function ActiveSession({ activeSession }: ActiveSessionProps) {
             {localization.settings.currentSession}
           </Badge>
         ) : (
-          <ItemDescription className="capitalize">
-            {timeAgo(activeSession.createdAt)}
+          <ItemDescription>
+            {/* The Convex adapter hands times back as numbers, not Date objects. */}
+            Signed in {dayAndTime(new Date(activeSession.createdAt).getTime())}
           </ItemDescription>
         )}
       </ItemContent>

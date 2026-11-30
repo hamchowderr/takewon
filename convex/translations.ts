@@ -223,7 +223,7 @@ async function askModel(
   }
   let response: Response;
   try {
-    response = await fetch(new URL("/ncat/translate", url), {
+    response = await fetch(new URL("/takewon/translate", url), {
       method: "POST",
       headers: {
         "content-type": "application/json",

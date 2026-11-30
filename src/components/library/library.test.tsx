@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { actionOf, answerQuery, mutationOf, toastSuccess } from "@/test/convex";
+import { actionOf, answerQuery, mutationOf, place, replaced, toastSuccess } from "@/test/convex";
 import { pick, renderInApp } from "@/test/render";
 
 import { LibraryItemView } from "./library-item-view";
@@ -207,6 +207,22 @@ describe("the Library page", () => {
     expect(tiles()).toHaveLength(4);
   });
 
+  test("names a video from a link by its site, never as a pasted link", () => {
+    const short = item("i5", "V3", "Launch teaser", { from: "link", fromSite: "youtube.com" });
+    const reel = item("i6", "V4", "Studio reel", { from: "link", fromSite: "example.org" });
+    const older = item("i7", "V5", "Old link", { from: "link", fromSite: null });
+    answerQuery(api.library.list, { ...LIBRARY, items: [EPISODE, short, reel, older] });
+    renderInApp(<LibraryView />);
+    fireEvent.click(screen.getByRole("button", { name: "Tiles" }));
+    const tile = (title: string) =>
+      screen.getAllByTestId("library-tile").find((one) => one.textContent?.includes(title))!;
+    expect(tile("Launch teaser").textContent).toContain("From YouTube");
+    expect(tile("Studio reel").textContent).toContain("From example.org");
+    expect(tile("Old link").textContent).toContain("From a link");
+    expect(document.body.textContent).not.toMatch(/Pasted link/i);
+    expect(screen.getByRole("button", { name: "From" })).toBeTruthy();
+  });
+
   test("leaves the From filter out while every upload came from a computer", () => {
     renderInApp(<LibraryView />);
     expect(screen.queryByRole("button", { name: "From" })).toBeNull();
@@ -264,6 +280,49 @@ function openWords() {
   if (tab) fireEvent.mouseDown(tab, { button: 0 });
 }
 
+describe("the Library's Recently Made tab", () => {
+  beforeEach(() => {
+    place.pathname = "/library";
+    place.search = "";
+    answerQuery(api.automations.list, [{ _id: "auto_1", name: "Shorts" }]);
+    answerQuery(api.outputs.byRun, []);
+    answerQuery(api.outputs.byHand, []);
+  });
+
+  test("opens on All Content", () => {
+    renderInApp(<LibraryView />);
+    expect(screen.getByRole("tab", { name: "All Content" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.queryByRole("combobox", { name: "Made by" })).not.toBeInTheDocument();
+  });
+
+  test("shows what automations and steps made, by run", async () => {
+    place.search = "?tab=made";
+    renderInApp(<LibraryView />);
+    expect(screen.getByRole("tab", { name: "Recently Made" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("combobox", { name: "Made by" })).toBeInTheDocument();
+    expect(await screen.findByText(/No files yet/)).toBeInTheDocument();
+  });
+
+  test("keeps the open tab in the address", async () => {
+    renderInApp(<LibraryView />);
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Recently Made" }));
+    expect(replaced).toHaveBeenLastCalledWith("/library?tab=made", { scroll: false });
+  });
+
+  test("going back to All Content clears the tab from the address", async () => {
+    place.search = "?tab=made";
+    renderInApp(<LibraryView />);
+    await userEvent.setup().click(screen.getByRole("tab", { name: "All Content" }));
+    expect(replaced).toHaveBeenLastCalledWith("/library", { scroll: false });
+  });
+});
+
 describe("a library file", () => {
   beforeEach(() => {
     answerQuery(api.library.get, DETAIL);
@@ -285,6 +344,41 @@ describe("a library file", () => {
     openTab(/^Made from this/);
     const made = screen.getByRole("region", { name: "Made from this" });
     expect(within(made).getByText("C1")).toBeTruthy();
+  });
+
+  test("shows the thumbnails made from it a version to a row, apart from other files", async () => {
+    const thumb = (id: string, shortId: string, platform: string, version: number) =>
+      item(id, shortId, `Episode 4 thumbnail ${platform} v${version}`, {
+        kind: "image",
+        source: "automation",
+        parent: { _id: "i1", shortId: "V1", title: "Episode 4" },
+        thumbnail: { platform, version },
+      });
+    answerQuery(api.library.get, {
+      ...DETAIL,
+      children: [
+        CLIP,
+        thumb("t1", "I1", "YouTube", 1),
+        thumb("t2", "I2", "TikTok", 1),
+        thumb("t3", "I3", "YouTube", 2),
+      ],
+    });
+    renderInApp(<LibraryItemView itemId={"i1" as never} />);
+    expect(screen.getByRole("tab", { name: /^Made from this/ }).textContent).toContain("1");
+    openTab("Thumbnails");
+    const shown = screen.getByRole("region", { name: "Thumbnails" });
+    expect(
+      within(shown)
+        .getAllByRole("heading")
+        .map((one) => one.textContent),
+    ).toEqual(["Version 1", "Version 2"]);
+    expect(
+      within(shown).getByRole("link", { name: "Open the TikTok thumbnail, version 1" }),
+    ).toHaveAttribute("href", "/library/t2");
+    expect(
+      await within(shown).findByRole("link", { name: "Download the YouTube thumbnail, version 2" }),
+    ).toHaveAttribute("href", "https://r2.example/t3");
+    expect(within(shown).queryByText("C1")).toBeNull();
   });
 
   test("shows the words as SRT or VTT, ready to copy", async () => {

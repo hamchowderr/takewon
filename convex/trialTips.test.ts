@@ -13,13 +13,15 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 afterEach(() => {
-  delete process.env.NCAT_EDITION;
+  delete process.env.TAKEWON_EDITION;
+  delete process.env.TRIAL_DAYS;
 });
 
 type Backend = ReturnType<typeof backend>;
 
 async function freshTrial(t: Backend) {
-  process.env.NCAT_EDITION = "hosted";
+  process.env.TAKEWON_EDITION = "hosted";
+  process.env.TRIAL_DAYS = "3";
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
   await t.mutation(internal.trial.begin, { organizationId: team, ownerId: maya.id });
@@ -98,7 +100,8 @@ describe("when tips are booked", () => {
   });
 
   test("a fresh trial books them; a second team sharing the owner's trial books none", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     const t = backend();
     const first = await addTeam(t, "Salt House");
     const second = await addTeam(t, "Second Studio");

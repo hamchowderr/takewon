@@ -1,7 +1,7 @@
 /**
  * Sites the agent should know: a person's own website, given when setting up or when a
  * page recording asks "Which site is this about?". They live in the agent's Knowledge
- * (packages/agent/src/mastra/ncat/page-recording.ts, `saveSite`), not here: in the
+ * (packages/agent/src/mastra/takewon/page-recording.ts, `saveSite`), not here: in the
  * person's own pages by default, and in the team's pages too when they share it.
  */
 import { ConvexError, v } from "convex/values";
@@ -69,7 +69,7 @@ export const keep = internalAction({
     const agentUrl = process.env.AGENT_URL;
     const secret = process.env.MASTRA_JWT_SECRET;
     if (!agentUrl || !secret) return null;
-    const response = await fetch(new URL("/ncat/knowledge/site", agentUrl), {
+    const response = await fetch(new URL("/takewon/knowledge/site", agentUrl), {
       method: "POST",
       headers: {
         "content-type": "application/json",

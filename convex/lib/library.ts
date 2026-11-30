@@ -31,6 +31,10 @@ const FOLDER_SOURCES: [string, LibraryFrom][] = [
   ["uploads/Microsoft Teams/", "microsoft"],
   ["uploads/Microsoft/", "microsoft"],
   ["uploads/Dropbox/", "dropbox"],
+  ["Uploads/Zoom/", "zoom"],
+  ["Uploads/Google Meet/", "google_meet"],
+  ["Uploads/Microsoft Teams/", "microsoft"],
+  ["Uploads/Dropbox/", "dropbox"],
 ];
 
 /** Where an uploaded file came from; null for a file an automation made. */
@@ -105,10 +109,14 @@ type NewItem = {
   key?: string;
   url?: string;
   uploadId?: Id<"uploads">;
+  sourceUrl?: string;
   runId?: Id<"runs">;
   automationName?: string;
   platform?: string;
+  thumbnail?: Doc<"libraryItems">["thumbnail"];
   parentId?: Id<"libraryItems">;
+  clientId?: Id<"clients">;
+  carousel?: Doc<"libraryItems">["carousel"];
   details?: Doc<"libraryItems">["details"];
   createdBy: string | null;
 };
@@ -173,6 +181,7 @@ export async function addUploadToLibrary(
     key: upload.key,
     uploadId: upload._id,
     ...(upload.source ? { importedFrom: upload.source } : {}),
+    ...(upload.sourceUrl ? { sourceUrl: upload.sourceUrl } : {}),
     ...(upload.details ? { details: upload.details } : {}),
     createdBy: upload.createdBy,
   });

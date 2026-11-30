@@ -7,9 +7,9 @@ import type { ChatAlert, ChatSender, ChatTarget, SentMessage } from "./index";
  * to decide (`telegram.decide`). Once decided, the message is changed to say so.
  */
 
-/** What a press of Approve or Send back sends back, as "ncat_approve:<runStepId>". */
-export const APPROVE_PREFIX = "ncat_approve:";
-export const SEND_BACK_PREFIX = "ncat_send_back:";
+/** What a press of Approve or Send back sends back, as "takewon_approve:<runStepId>". */
+export const APPROVE_PREFIX = "takewon_approve:";
+export const SEND_BACK_PREFIX = "takewon_send_back:";
 
 /** Whether this dashboard has a Telegram bot set up. */
 export function telegramReady(): boolean {

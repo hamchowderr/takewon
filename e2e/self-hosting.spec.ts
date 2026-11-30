@@ -113,7 +113,7 @@ test("shows the toolkit's load, fixes a share link, and picks a failed run up", 
   await page.waitForTimeout(1500);
 
   // Both finished, each picked up once, and the run page says so.
-  await page.getByRole("tab", { name: "All runs" }).click();
+  await page.getByRole("tab", { name: "All Runs" }).click();
   await expect(page.locator("li[data-run]").filter({ hasText: "Picked up once" })).toHaveCount(2);
   await expect(page.locator("li[data-run]").filter({ hasText: "Done" })).toHaveCount(2, {
     timeout: 30_000,

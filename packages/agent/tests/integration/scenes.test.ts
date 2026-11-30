@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { scenesPrompt, scenesRequest } from "../../src/mastra/ncat/scenes";
-import { createNcatRoutes } from "../../src/mastra/ncat/routes";
+import { scenesPrompt, scenesRequest } from "../../src/mastra/takewon/scenes";
+import { createTakewonRoutes } from "../../src/mastra/takewon/routes";
 import { ctx, find } from "../helpers/route-harness";
 
 /**
- * POST /ncat/scenes: when someone presses "Suggest scenes" on a storyboard, the dashboard
+ * POST /takewon/scenes: when someone presses "Suggest scenes" on a storyboard, the dashboard
  * sends its chapters and numbered lines and gets back, as text, the lines better shown
  * another way and a name for each chapter. The model is the stand-in (AIMock); its answer
  * is at the top of fixtures/chat.json.
  */
 
-const route = find(createNcatRoutes(), "/ncat/scenes", "POST");
+const route = find(createTakewonRoutes(), "/takewon/scenes", "POST");
 
 const ASKED = {
   name: "Drafted from scenes-lesson.mp4",

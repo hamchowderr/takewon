@@ -1,8 +1,8 @@
 import { createHmac } from "node:crypto";
 
 // Kept in step with convex/lib/clientIp.ts, which checks what this adds.
-export const CLIENT_IP_HEADER = "x-ncat-client-ip";
-export const CLIENT_IP_SIGNATURE_HEADER = "x-ncat-client-ip-signature";
+export const CLIENT_IP_HEADER = "x-takewon-client-ip";
+export const CLIENT_IP_SIGNATURE_HEADER = "x-takewon-client-ip-signature";
 
 /** The visitor's address, as Vercel (or another proxy in front) saw it. */
 export function clientIpOf(headers: Headers): string | null {

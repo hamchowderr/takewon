@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { PortalView } from "@/components/portal/portal-view";
+import { PortalView } from "@/components/portal.paid/portal-view";
 
 // A client opens this from a link the team sent; nobody signs in here.
 export const metadata: Metadata = { title: "Projects", robots: { index: false, follow: false } };

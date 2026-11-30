@@ -88,6 +88,7 @@ export function MediaPreview({ url, compact = false }: { url: string; compact?: 
     >
       {VIDEO.test(url) ? (
         <video
+          playsInline
           src={url}
           controls
           preload="metadata"

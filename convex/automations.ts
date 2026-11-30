@@ -1,4 +1,5 @@
 import {
+  approvalSettings,
   applyOperations,
   type AutomationDraft,
   automationFileName,
@@ -59,10 +60,11 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { membersOf } from "./lib/approvals";
+import { membersOf } from "./lib/members";
+import { hasFeature } from "./lib/plan";
 import { isMember, requireMember } from "./lib/authz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
-import { startRun } from "./lib/runner";
+import { startRun, startedForUpload } from "./lib/runner";
 import { withTeamSteps } from "./lib/teamSteps";
 import { deleteVersions, recordVersion } from "./lib/versions";
 import { deleteNotes, notesOf } from "./notes";
@@ -192,6 +194,14 @@ export function automationProblem(
     }
     const logic = logicProblem(node);
     if (logic) return `${title}: ${logic}`;
+    // Anyone can approve their own runs; asking named teammates is the paid Approvals feature.
+    if (
+      node.kind === "approval" &&
+      approvalSettings(node.input).reviewers.length > 0 &&
+      !hasFeature("approvals")
+    ) {
+      return `${title}: asking named reviewers needs a Takewon licence key.`;
+    }
   }
   const all = { trigger, ...more, nodes, edges } as AutomationDraft;
   for (const each of triggersOf(all)) {
@@ -604,7 +614,7 @@ async function makeFollowOn(
     .withIndex("by_organization", (q) => q.eq("organizationId", automation.organizationId))
     .take(500);
   // Two of the same follow-on, after different automations, are told apart by name.
-  const taken = team.some((other) => other.name === starter.name);
+  const taken = team.some((other) => other.name.toLowerCase() === starter.name.toLowerCase());
   const name = (taken ? `${starter.name} after ${automation.name}` : starter.name).slice(0, 80);
   const content = {
     name,
@@ -1368,6 +1378,7 @@ export const testStep = mutation({
       "broll",
       "broll-plan",
       "motion-plan",
+      "carousel",
       "motion",
       "sound-effects",
       "cleanup",
@@ -1588,6 +1599,9 @@ export const startFromUpload = internalMutation({
       const automation = await ctx.db.get(automationId);
       if (!automation || !automation.enabled) continue;
       if (!triggersOfKind(automation, "upload").some((each) => each.id === triggerId)) continue;
+      // Already started for this file by a folder it watches (the file was uploaded there).
+      const uploadId = ctx.db.normalizeId("uploads", String(args.trigger?.upload_id ?? ""));
+      if (uploadId && (await startedForUpload(ctx, automationId, uploadId, "folder"))) continue;
       await startRun(ctx, automation, "upload", args.trigger, null, { triggerId });
     }
   },

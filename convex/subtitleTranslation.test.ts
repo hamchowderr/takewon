@@ -78,7 +78,7 @@ function stubs(answer?: () => Response) {
       stored.set(decodeURIComponent(new URL(url).pathname.slice(1)), raw);
       return new Response(null, { status: 200 });
     }
-    if (url === `${AGENT_URL}/ncat/translate-words`) {
+    if (url === `${AGENT_URL}/takewon/translate-words`) {
       if (answer) return answer();
       const lines = body.lines as string[][];
       const translated = lines.map((words) =>
@@ -176,7 +176,7 @@ async function setUp(input: Record<string, unknown>, storage = true) {
 }
 
 const asks = (sent: Sent[]) =>
-  sent.filter((one) => one.url === `${AGENT_URL}/ncat/translate-words`);
+  sent.filter((one) => one.url === `${AGENT_URL}/takewon/translate-words`);
 
 describe("Translate Subtitles", () => {
   test("hears the video once, then writes an SRT file in each language", async () => {

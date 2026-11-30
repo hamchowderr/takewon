@@ -27,7 +27,7 @@ import {
   WORKSPACE_ROOT,
 } from './lib/agent-controller';
 import { createServerAuth } from './lib/auth';
-import { hideWelcomePage } from './lib/public-pages';
+import { hideWelcomePage, STUDIO_BASE } from './lib/public-pages';
 import { chatKnowledge, syncChatKnowledge } from './lib/chat-knowledge';
 import { doltConfigured, ensureDatabase } from './lib/dolt';
 import { features } from './lib/features';
@@ -36,10 +36,10 @@ import { createMcpServer } from './lib/mcp';
 import { getSharedStore, getSharedVector, MESSAGE_VECTOR_INDEX } from './lib/memory';
 import { workspaceRootFor } from './lib/workspace';
 import { readWorkspaceFile, readWorkspaceTree } from './lib/workspace-files';
-import { createNcatRoutes } from './ncat/routes';
-import { scheduleHooks } from './ncat/schedule-gate';
+import { createTakewonRoutes } from './takewon/routes';
+import { scheduleHooks } from './takewon/schedule-gate';
 import { MODEL_ALLOWLIST } from './lib/model-allowlist';
-import { teamModelFor, teamSection } from './ncat/team-brief';
+import { teamModelFor, teamSection } from './takewon/team-brief';
 import { turnContextSections } from './lib/turn-context';
 import {
   createObservabilityStore,
@@ -144,7 +144,7 @@ const apiRoutes = [
   ...createThreadRoutes(chatServerDeps),
   ...createControllerRoutes(chatServerDeps),
   ...createWorkspaceRoutes(chatServerDeps),
-  ...createNcatRoutes(),
+  ...createTakewonRoutes(),
   // Studio's Knowledge page: a read-only tree, graph and search over the pages, served
   // under /api/knowledge and gated by the same auth as the rest of /api/*.
   ...(features.knowledge ? KNOWLEDGE_ROUTES : []),
@@ -152,15 +152,20 @@ const apiRoutes = [
 
 const serverConfig = {
   apiRoutes,
+  // Studio (built into the image with `mastra build --studio`) lives under /studio, so the
+  // server's own routes keep the root. It only answers with AGENT_STUDIO on (above).
+  studioBase: STUDIO_BASE,
   // With auth on, the Knowledge routes refuse a caller whose Knowledge principals aren't
   // set. The only callers holding a token are the web proxy, which forwards none of these
   // routes, and operators with the shared secret, who can mint a token for any user
   // anyway, so each one reads the whole instance. Without auth the routes read
   // everything regardless (local dev only).
   middleware: [
-    // Studio isn't served here, so on a signed-in server nothing outside /api and our own
-    // routes is a page.
-    ...(auth ? [hideWelcomePage(apiRoutes.map((route) => route.path))] : []),
+    // On a signed-in server nothing outside /api and our own routes is a page, except
+    // Studio at /studio when AGENT_STUDIO is on.
+    ...(auth
+      ? [hideWelcomePage(apiRoutes.map((route) => route.path), { studio: env.AGENT_STUDIO })]
+      : []),
     {
       path: '/api/knowledge/*',
       handler: async (c: KnowledgeRouteContext, next: () => Promise<void>) => {
@@ -187,7 +192,7 @@ export const mastra = new Mastra({
   // instance has its own store (the shared libSQL one), so agents use it either way.
   ...(features.knowledge ? { knowledge: { main: chatKnowledge } } : {}),
   // Each of the agent's own schedules asks the dashboard before it fires: none once a
-  // team's trial is over or it is blocked (ncat/schedule-gate.ts).
+  // team's trial is over or it is blocked (takewon/schedule-gate.ts).
   schedules: scheduleHooks,
   mcpServers: { baseMcp: mcpServer },
   storage,

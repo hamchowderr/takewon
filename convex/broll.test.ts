@@ -123,7 +123,7 @@ function fakeServers(
         made++;
         return done([{ file_url: `https://files.example/out/with-broll-${made}.mp4` }]);
       }
-      if (url === `${AGENT_URL}/ncat/moments`) {
+      if (url === `${AGENT_URL}/takewon/moments`) {
         const answer = options.agent?.[Math.min(asked++, (options.agent?.length ?? 1) - 1)];
         return new Response(JSON.stringify({ answer }), { status: 200 });
       }
@@ -180,7 +180,7 @@ async function setUp(nodes: Node[]) {
     await ctx.db.insert("teamSettings", { organizationId: team, maxParallelJobs: 4 } as never);
     return await ctx.db.insert("automations", {
       organizationId: team,
-      name: "Talking head with B-Roll",
+      name: "Talking Head With B-Roll",
       enabled: true,
       trigger: { kind: "webhook" },
       nodes: nodes.map((node, index) => ({ ...node, position: { x: index * 300, y: 0 } })) as never,
@@ -426,7 +426,7 @@ describe("Add B-Roll", () => {
     const step = run.steps.find((one) => one.nodeId === "broll")!;
     // Placed where the plan said, not where the truck was first mentioned.
     expect(step.cutaways?.map((one) => one.said)).toEqual(["plenty of patience to finish."]);
-    const question = sent.find((one) => one.url === `${AGENT_URL}/ncat/moments`)!;
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
     expect(question.body.kind).toBe("broll");
     // The video was transcribed once for both steps; the finished video is too, as a new file.
     const transcribed = sent

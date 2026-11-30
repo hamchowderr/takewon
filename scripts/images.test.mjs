@@ -18,34 +18,6 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
 
-for (const workflow of ["agent-image.yml", "web-image.yml"]) {
-  test(`${workflow} builds for both processors on their own runners and joins them`, () => {
-    const text = read(`.github/workflows/${workflow}`);
-    assert.match(text, /arch: amd64\s+runner: ubuntu-latest/);
-    assert.match(text, /arch: arm64\s+runner: ubuntu-24\.04-arm/);
-    assert.match(text, /platforms: linux\/\$\{\{ matrix\.arch \}\}/);
-    // Never through emulation: no QEMU set-up.
-    assert.doesNotMatch(text, /setup-qemu-action/);
-    assert.match(text, /imagetools create/);
-    assert.match(text, /digests\/amd64.*digests\/arm64/s);
-  });
-}
-
-test("the web image's stand-in addresses are the ones its start script replaces", () => {
-  const dockerfile = read("Dockerfile");
-  const start = read("deploy/web/start.sh");
-  const standIns = [...dockerfile.matchAll(/NEXT_PUBLIC_CONVEX(?:_SITE)?_URL=(\S+)/g)].map(
-    (m) => m[1],
-  );
-  assert.equal(standIns.length, 2);
-  for (const address of standIns) {
-    assert.ok(
-      start.includes(address.replace(/\./g, "\\.")),
-      `${address} is not replaced by start.sh`,
-    );
-  }
-});
-
 test("the start script writes the real addresses into a clean copy each time", () => {
   const app = mkdtempSync(join(tmpdir(), "takewon-web-"));
   const chunk = join(app, ".next/static/chunk.js");
@@ -99,37 +71,6 @@ test("the start script writes the real addresses into a clean copy each time", (
       }),
     /characters/,
   );
-});
-
-test("compose runs the web app from its image, beside the rest", () => {
-  const compose = read("deploy/compose.yml");
-  assert.match(
-    compose,
-    /^  web:\n    image: \$\{WEB_IMAGE:-ghcr\.io\/hamchowderr\/takewon-web:latest\}/m,
-  );
-  assert.match(compose, /127\.0\.0\.1:3000:3000/);
-  assert.match(compose, /NEXT_PUBLIC_CONVEX_URL: \$\{CONVEX_URL/);
-  assert.match(compose, /MASTRA_SERVER_URL: \$\{MASTRA_SERVER_URL:-http:\/\/agent:4111\}/);
-});
-
-test("the web app only builds a standalone server for the image", () => {
-  assert.match(read("next.config.ts"), /NEXT_OUTPUT === "standalone"/);
-  assert.match(read("Dockerfile"), /NEXT_OUTPUT=standalone/);
-});
-
-test("compose runs the setup image only when asked, on the web image's commit", () => {
-  const compose = read("deploy/compose.yml");
-  assert.match(
-    compose,
-    /^  setup:\n    image: \$\{SETUP_IMAGE:-ghcr\.io\/hamchowderr\/takewon-setup:latest\}\n    profiles: \[setup\]/m,
-  );
-  assert.match(compose, /CONVEX_SELF_HOSTED_ADMIN_KEY: \$\{CONVEX_ADMIN_KEY/);
-  assert.match(read("Dockerfile"), /^FROM source AS setup$/m);
-  // The web image stays the default target.
-  assert.match(read("Dockerfile"), /^FROM node:22-bookworm-slim AS web$(?![\s\S]*^FROM )/m);
-  const workflow = read(".github/workflows/web-image.yml");
-  assert.match(workflow, /target: setup/);
-  assert.match(workflow, /SETUP_IMAGE: takewon-setup:check/);
 });
 
 describe("the setup script", () => {

@@ -150,12 +150,6 @@ export const INTEGRATION_GROUPS = [
         description:
           "Footage in the folders you pick comes into the Library; finished clips can go back.",
       },
-      {
-        slug: "video-links",
-        title: "Video Links",
-        description:
-          "Bring in videos from TikTok, Instagram, YouTube and other sites by pasting a link.",
-      },
     ],
   },
   {
@@ -233,6 +227,13 @@ export function settingsLocation(pathname: string) {
   return page ? { page, menu: page.slug, app: null } : null;
 }
 
+/**
+ * Video Links was never an app to connect: its cookies sign the toolkit in to sites when a
+ * link is pasted, so they moved beside Paste a link in the Library, as Site Sign-Ins.
+ */
+export const SITE_SIGN_INS_HREF = "/library?open=site-sign-ins";
+const LEFT_SETTINGS: Record<string, string> = { "video-links": SITE_SIGN_INS_HREF };
+
 /** Addresses settings used to have, and the page each now lives on. */
 const MOVED: Record<string, SettingsSlug | IntegrationSlug> = {
   jobs: "runs",
@@ -248,6 +249,7 @@ const MOVED: Record<string, SettingsSlug | IntegrationSlug> = {
  */
 export function settingsPathFor(hashOrSlug: string): string {
   const id = hashOrSlug.replace(/^#/, "");
+  if (LEFT_SETTINGS[id]) return LEFT_SETTINGS[id];
   const known = settingsPage(id)?.slug ?? integration(id)?.slug ?? MOVED[id];
   return settingsHref(known ?? "brand");
 }

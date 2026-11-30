@@ -77,4 +77,4 @@ Next.js web app (`src/`), Convex backend (`convex/`), the agent server (`package
 
 ## Conventions & Patterns
 
-Every change ships with tests. A new setting read from `process.env` is documented in docs/self-hosting.md in the same change (the docs test checks it).
+Every change ships with tests. A new setting read from `process.env` is documented in docs/self-hosting.md in the same change.

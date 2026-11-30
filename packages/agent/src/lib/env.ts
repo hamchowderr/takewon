@@ -122,6 +122,10 @@ const envSchema = z
     // Mastra Knowledge (lib/chat-knowledge.ts): the knowledge_* tools on the chat agent and
     // the research specialist, the Studio Knowledge explorer, and the boot-time folder sync.
     TOOL_KNOWLEDGE: boolish.default(true),
+    // Mastra Studio at /studio on this server, for whoever runs it (the dashboard opens it
+    // from Settings → Agent with a signed token). Off by default: the image carries it,
+    // but nothing outside /api answers until this is on.
+    AGENT_STUDIO: boolish.default(false),
     // The markdown folder mirrored into the Takewon guide scope at boot: each file becomes a
     // page, an edited file updates its page, and a deleted file has its page removed. A
     // relative path resolves against the agent package (packageRelative above). A folder
@@ -179,6 +183,10 @@ const envSchema = z
     DOLT_PASSWORD: z.string().optional(),
     DOLT_DATABASE: z.string().optional(),
 
+    // Where a model on a team's ChatGPT plan (`chatgpt/<model>`, takewon/chatgpt-plan.ts) is
+    // called: OpenAI's API, with the plan's access token. Override only for a stand-in.
+    CHATGPT_API_URL: z.string().url().default('https://api.openai.com/v1'),
+
     ANTHROPIC_API_KEY: z.string().optional(),
     OPENAI_API_KEY: z.string().optional(),
     GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
@@ -188,6 +196,11 @@ const envSchema = z
     // (see mastra.ai/models). Thread auto-titles derive a cheap model from this same
     // provider automatically (lib/memory.ts). Override to run a cheap model in dev.
     CHAT_MODEL: z.string().default('anthropic/claude-sonnet-4-6'),
+    // Optional: a model that watches video, for Copy its look (takewon/look.ts), such as
+    // `vercel/google/gemini-3.8-flash` with AI_GATEWAY_API_KEY. It watches a small copy of
+    // the sample instead of reading six frames. Unset: CHAT_MODEL reads the frames.
+    LOOK_MODEL: z.string().optional(),
+    AI_GATEWAY_API_KEY: z.string().optional(),
 
     // Observational memory is ALWAYS on (core to the kit) — no env toggle; what the
     // workspace carries has its own switches below. OM and the agent's workspace are gated OFF when NODE_ENV is 'test'
@@ -195,7 +208,7 @@ const envSchema = z
     // its Observer); see lib/memory.ts + agents/chat.ts.
 
     // The dashboard's Convex deployment. The agent calls it as the signed-in person
-    // (mastra/ncat/convex.ts); without it the dashboard tools say they are not connected.
+    // (mastra/takewon/convex.ts); without it the dashboard tools say they are not connected.
     CONVEX_URL: z.string().url().optional(),
     // Where the deployment's HTTP actions answer. Left out, it is worked out from
     // CONVEX_URL (.convex.cloud becomes .convex.site; a local backend's port plus one).

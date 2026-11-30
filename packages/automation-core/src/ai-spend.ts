@@ -1,7 +1,7 @@
 /**
  * # What the AI steps of one run may spend
  *
- * Only a few steps ask the AI anything while a run goes: Best moments, Chapters, Plan
+ * Only a few steps ask the AI anything while a run goes: Best Moments, Chapters, Plan
  * B-Roll and AI motion planning. Each asks once per video, never per edit, and an answer
  * already given for the same question is reused. A team can still put a ceiling on what
  * one run spends on them (Settings → Runs). Before a step asks, the dashboard holds a

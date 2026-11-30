@@ -7,8 +7,8 @@ import {
   onAlertButton,
   type PressAnswer,
   useDashboardForTests,
-} from "../../src/mastra/ncat/alert-buttons";
-import { chatChannels } from "../../src/mastra/ncat/channels";
+} from "../../src/mastra/takewon/alert-buttons";
+import { chatChannels } from "../../src/mastra/takewon/channels";
 
 // Approve and Send back on the dashboard's alerts in Discord: the press goes to the
 // dashboard as the Discord user who pressed it, and every other button is left alone.
@@ -41,7 +41,7 @@ describe("alert buttons in Discord", () => {
       return { ok: true, message: "Approved." } satisfies PressAnswer;
     });
     const fallback = vi.fn(async () => undefined);
-    const { event, post } = press("ncat_alert_approve");
+    const { event, post } = press("takewon_alert_approve");
     await onAlertButton(event, fallback, {} as never);
     expect(asked).toEqual([{ runStepId: "step1", discordUserId: "200", decision: "approve" }]);
     expect(fallback).not.toHaveBeenCalled();
@@ -51,14 +51,14 @@ describe("alert buttons in Discord", () => {
 
   it("says why when nothing was decided", async () => {
     useDashboardForTests(async () => ({ ok: false, message: "Someone already decided this." }));
-    const { event, post } = press("ncat_alert_send_back");
+    const { event, post } = press("takewon_alert_send_back");
     await onAlertButton(event, vi.fn(), {} as never);
     expect(post).toHaveBeenCalledWith("Someone already decided this.");
   });
 
   it("says so when the dashboard cannot be reached", async () => {
     useDashboardForTests(async () => null);
-    const { event, post } = press("ncat_alert_approve");
+    const { event, post } = press("takewon_alert_approve");
     await onAlertButton(event, vi.fn(), {} as never);
     expect(post).toHaveBeenCalledWith(expect.stringContaining("can't reach the dashboard"));
   });
@@ -68,7 +68,7 @@ describe("alert buttons in Discord", () => {
     useDashboardForTests(asked);
     for (const [actionId, threadId] of [
       ["tool_approve:call_1", "discord:@me:500"],
-      ["ncat_alert_approve", "slack:T1:C1:1.2"],
+      ["takewon_alert_approve", "slack:T1:C1:1.2"],
     ]) {
       const fallback = vi.fn(async () => undefined);
       await onAlertButton(press(actionId, threadId).event, fallback, {} as never);
@@ -92,7 +92,7 @@ describe("alert buttons in Discord", () => {
     });
     const onAction = chatChannels()?.handlers?.onAction as unknown as typeof onAlertButton;
     const fallback = vi.fn(async () => undefined);
-    await onAction(press("ncat_alert_approve").event, fallback, {} as never);
+    await onAction(press("takewon_alert_approve").event, fallback, {} as never);
     expect(asked).toEqual([{ runStepId: "step1", discordUserId: "200", decision: "approve" }]);
     await onAction(press("something_else").event, fallback, {} as never);
     expect(fallback).toHaveBeenCalledTimes(1);

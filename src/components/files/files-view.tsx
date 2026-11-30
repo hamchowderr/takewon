@@ -105,7 +105,7 @@ type Listing = { bucket: string; folders: FolderEntry[]; files: FileEntry[]; nex
 type SortBy = "name" | "size" | "changed";
 
 // Marks a drag that started on a row here, as opposed to files dragged in from the computer.
-const ROW_DRAG = "application/x-ncat-files";
+const ROW_DRAG = "application/x-takewon-files";
 const KIND_ICONS: Record<FileEntry["kind"], LucideIcon> = {
   video: FileVideo,
   audio: FileAudio,
@@ -274,13 +274,23 @@ export function FilesView() {
     };
   }, [connected, list, prefix, team.id, version]);
 
+  // The folder as it was last read, shown at once while the bucket is read again.
+  const saved = useQuery(
+    api.files.savedListing,
+    storage ? { organizationId: team.id, prefix } : "skip",
+  );
+  const live = loaded?.prefix === prefix ? loaded.listing : null;
+  // Still reading the bucket, with the last listing on screen.
+  const refreshing = !live && !!saved;
   const listing = useMemo(() => {
-    if (loaded?.prefix !== prefix) return null;
+    const base: Listing | null =
+      live ?? (saved && storage ? { bucket: storage.bucket ?? "", ...saved, next: null } : null);
+    if (!base) return null;
     const fresh = new Map(uploads?.map((upload) => [upload._id, upload.details]));
     const outside = new Map(readSince?.map((row) => [row.key, row.details]));
     return {
-      ...loaded.listing,
-      files: loaded.listing.files.map((file) =>
+      ...base,
+      files: base.files.map((file) =>
         file.details
           ? file
           : {
@@ -289,7 +299,7 @@ export function FilesView() {
             },
       ),
     };
-  }, [loaded, prefix, uploads, readSince]);
+  }, [live, saved, storage, uploads, readSince]);
   const error = failed?.prefix === prefix ? failed.message : null;
   const selected = selection.prefix === prefix ? selection.keys : new Set<string>();
   const refresh = () => setVersion((current) => current + 1);
@@ -525,7 +535,7 @@ export function FilesView() {
           <button
             type="button"
             aria-current={prefix === "" ? "page" : undefined}
-            className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium data-[drop=true]:ring-2"
+            className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium pointer-coarse:min-h-10 data-[drop=true]:ring-2"
             onClick={() => open("")}
             {...dropTarget("")}
           >
@@ -541,7 +551,7 @@ export function FilesView() {
               <button
                 type="button"
                 aria-current={index === trail.length - 1 ? "page" : undefined}
-                className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary aria-[current=page]:text-foreground text-muted-foreground max-w-48 truncate rounded-md px-1.5 py-1 font-medium data-[drop=true]:ring-2"
+                className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary aria-[current=page]:text-foreground text-muted-foreground max-w-48 truncate rounded-md px-1.5 py-1 font-medium pointer-coarse:min-h-10 data-[drop=true]:ring-2"
                 onClick={() => open(folder.prefix)}
                 {...dropTarget(folder.prefix)}
               >
@@ -623,7 +633,7 @@ export function FilesView() {
         </ul>
       )}
 
-      {error && !listing ? (
+      {error && !live ? (
         <div className="flex flex-col items-start gap-3 rounded-xl bg-surface p-6">
           <p className="text-muted-foreground text-sm">{error}</p>
           <Button size="sm" variant="outline" onClick={refresh}>
@@ -635,7 +645,8 @@ export function FilesView() {
       ) : (
         <div
           data-dragging={draggingIn}
-          className="data-[dragging=true]:border-primary data-[dragging=true]:bg-accent/40 overflow-hidden rounded-xl bg-surface transition-colors"
+          aria-busy={refreshing}
+          className="data-[dragging=true]:bg-accent/40 -my-2 rounded-xl transition-colors"
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
@@ -649,7 +660,7 @@ export function FilesView() {
             void upload(event.dataTransfer.files);
           }}
         >
-          <Table>
+          <Table rows="spaced">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10">
@@ -663,12 +674,14 @@ export function FilesView() {
                   />
                 </TableHead>
                 {sortHead("name", "Name")}
-                <TableHead>Type</TableHead>
-                <TableHead>Length</TableHead>
-                <TableHead>Picture size</TableHead>
-                <TableHead>Platforms</TableHead>
-                {sortHead("size", "Size")}
-                {sortHead("changed", "Changed")}
+                {/* A phone keeps the name; a tablet adds size and date; the details come
+                  back where the table has room for them, so nothing scrolls sideways. */}
+                <TableHead className="hidden lg:table-cell">Type</TableHead>
+                <TableHead className="hidden lg:table-cell">Length</TableHead>
+                <TableHead className="hidden lg:table-cell">Picture size</TableHead>
+                <TableHead className="hidden lg:table-cell">Platforms</TableHead>
+                {sortHead("size", "Size", "hidden sm:table-cell")}
+                {sortHead("changed", "Changed", "hidden sm:table-cell")}
                 <TableHead>
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -691,7 +704,7 @@ export function FilesView() {
                       onCheckedChange={(on) => toggle(folder.key, on === true)}
                     />
                   </TableCell>
-                  <TableCell className="w-2/5 max-w-0 font-medium">
+                  <TableCell className="max-w-0 font-medium sm:w-2/5">
                     <button
                       type="button"
                       className="flex max-w-full items-center gap-2 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:underline"
@@ -704,12 +717,14 @@ export function FilesView() {
                       <span className="truncate">{folder.name}</span>
                     </button>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">Folder</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">
+                    Folder
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell">–</TableCell>
                   <TableCell className="text-right">
                     {menu(folder.key, folder.name, false)}
                   </TableCell>
@@ -732,7 +747,7 @@ export function FilesView() {
                         onCheckedChange={(on) => toggle(file.key, on === true)}
                       />
                     </TableCell>
-                    <TableCell className="w-2/5 max-w-0 font-medium">
+                    <TableCell className="max-w-0 font-medium sm:w-2/5">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -748,26 +763,26 @@ export function FilesView() {
                         {file.usedAs && <Badge variant="secondary">{USED_AS[file.usedAs]}</Badge>}
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap">
                       {columns?.type ?? KIND_NAMES[file.kind]}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap tabular-nums">
                       {columns?.length ?? "–"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap tabular-nums">
                       {columns?.picture ?? "–"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap">
                       {file.platform ? (
                         <PlatformTag platform={file.platform} />
                       ) : file.kind === "video" && file.details ? (
                         <PlatformFits video={file.details} apps={goals?.apps} />
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden sm:table-cell whitespace-nowrap tabular-nums">
                       {formatBytes(file.size)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden sm:table-cell whitespace-nowrap tabular-nums">
                       {changedAt.format(file.lastModified)}
                     </TableCell>
                     <TableCell className="text-right">{menu(file.key, file.name, true)}</TableCell>

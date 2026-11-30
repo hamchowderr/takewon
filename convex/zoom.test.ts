@@ -366,9 +366,7 @@ describe("Zoom's events", () => {
       source: "zoom",
       createdBy: setup.owner.id,
     });
-    expect(uploads[0].key).toMatch(
-      /^uploads\/Zoom\/[0-9a-f-]+\/Weekly-Sync-Launch-Plan-2026-11-18\.mp4$/,
-    );
+    expect(uploads[0].key).toMatch(/^Uploads\/Zoom\/Weekly Sync Launch Plan 2026-11-18\.mp4$/);
 
     const jobs = await setup.t.run((ctx) => ctx.db.query("jobs").collect());
     expect(jobs).toHaveLength(1);

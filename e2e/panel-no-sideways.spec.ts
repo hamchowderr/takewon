@@ -84,7 +84,8 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
   };
   const names = (await palette.getByRole("button").allTextContents())
     .map((name) => name.trim())
-    .filter((name) => name && name !== "Close the list of steps");
+    // "Another trigger" adds a trigger, not a step, so it has no step settings.
+    .filter((name) => name && name !== "Close the list of steps" && name !== "Another trigger");
   expect(names.length).toBeGreaterThan(40);
 
   // Every kind of step, one at a time, with its extra settings open.

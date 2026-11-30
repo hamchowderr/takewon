@@ -28,6 +28,7 @@ import { errorMessage, formatBytes } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { useSendFile } from "@/lib/send-file";
 import { cn } from "@/lib/utils";
+import { useTouch } from "@/hooks/use-narrow";
 
 /**
  * Hands an automation one file to run on now: drop one, or pick one already uploaded.
@@ -63,6 +64,7 @@ export function RunDialog({
   triggerId?: string;
   onTriggerChange?: (id: string) => void;
 }) {
+  const touch = useTouch();
   const team = useActiveTeam();
   const storage = useQuery(api.storage.get, open ? { organizationId: team.id } : "skip");
   const uploads = useQuery(api.storage.listUploads, open ? { organizationId: team.id } : "skip");
@@ -207,9 +209,15 @@ export function RunDialog({
                     <Upload className="size-5" aria-hidden="true" />
                   </span>
                   <span className="font-medium">
-                    {dragging ? "Let go to add it" : "Drop a file here"}
+                    {dragging
+                      ? "Let go to add it"
+                      : touch
+                        ? "Tap to choose a file"
+                        : "Drop a file here"}
                   </span>
-                  <span className="text-muted-foreground text-sm">or click to choose one</span>
+                  {!touch && (
+                    <span className="text-muted-foreground text-sm">or click to choose one</span>
+                  )}
                 </button>
               )}
             </div>

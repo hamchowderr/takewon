@@ -1,4 +1,5 @@
 import { teamFolder } from "@takewon/automation-core";
+import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -14,7 +15,6 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
-import { safeName } from "./lib/bucket";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { addUploadToLibrary } from "./lib/library";
 import { enqueueJob, pump } from "./lib/queue";
@@ -588,7 +588,7 @@ export const startImport = internalMutation({
       args.meeting.startTime,
       args.meeting.file.extension,
     );
-    const key = `uploads/Zoom/${crypto.randomUUID()}/${safeName(fileName)}`;
+    const key = await freeUploadKey(ctx, organizationId, "Uploads/Zoom/", fileName);
     const importId =
       before?._id ??
       (await ctx.db.insert("zoomImports", {

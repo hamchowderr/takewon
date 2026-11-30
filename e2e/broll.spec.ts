@@ -34,8 +34,8 @@ test("B-Roll is set up in Settings and the ready-made needs nothing filled in", 
 
   await page.goto("/automations/new");
   await page.getByLabel("Find a ready-made automation").fill("b-roll");
-  await expect(page.getByText("Clips with B-Roll", { exact: true })).toBeVisible();
-  await page.getByText("Talking head with B-Roll", { exact: true }).click();
+  await expect(page.getByText("Clips With B-Roll", { exact: true })).toBeVisible();
+  await page.getByText("Talking Head With B-Roll", { exact: true }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const steps = page.locator(".react-flow__node-step");
   await expect(steps).toHaveCount(2);

@@ -50,7 +50,7 @@ function fakeToolkit(duration = 30, agentAnswer?: unknown) {
       if (url.endsWith("/v1/media/transcribe")) {
         return done({ text: null, srt: null, segments: null, segments_url: WORDS_FILE });
       }
-      if (url === `${AGENT_URL}/ncat/moments`) {
+      if (url === `${AGENT_URL}/takewon/moments`) {
         return new Response(JSON.stringify({ answer: JSON.stringify(agentAnswer ?? {}) }), {
           status: 200,
         });
@@ -385,7 +385,7 @@ describe("Plan Motion Graphics", () => {
     expect(plan.pickNote).toMatch(/^1 piece was left out/);
 
     // The agent was asked for motion beats with the style's pieces, gap and notes.
-    const question = sent.find((one) => one.url === `${AGENT_URL}/ncat/moments`)!;
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
     expect(question.body.kind).toBe("motion");
     expect(question.body.settings).toMatchObject({
       gap: 12,
