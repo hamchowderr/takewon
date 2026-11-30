@@ -32,7 +32,7 @@ Clients and projects inside a team stay core. So do chat review posts, except cl
 
 ## Seams
 
-Core code reaches paid code only at these places, and `scripts/licence.test.mjs` fails when a new one appears without being added here and to its list. Tests and generated files are not counted.
+Core code reaches paid code only at these places. ESLint (`no-restricted-imports` in `eslint.config.mjs`) fails on any other import of paid code; a new seam goes in this table and in `SEAMS` there. Tests and generated files are not counted.
 
 | Core file                                                                          | Paid code it uses                               | Why                                                           |
 | ---------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |

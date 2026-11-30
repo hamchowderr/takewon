@@ -95,6 +95,10 @@ describe("the team's caption settings", () => {
       "Clean",
       "Karaoke",
       "One word",
+      "On a box",
+      "Serif on a box",
+      "Pop words",
+      "Subtitle box",
     ]);
     expect(settings.builtInByShape).toEqual({
       vertical: "Bold highlight",

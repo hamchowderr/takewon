@@ -343,7 +343,7 @@ npx convex run blocks:list
 
 ## Issues
 
-Work is tracked in Beads (`bd`), not GitHub issues. The issues live in a Dolt database on DoltHub, `chowderr/takewon` (private), and `.beads/issues.jsonl` is a read-only export of it. Every piece of work starts as a bead, and its PR names the bead it closes (for example "Closes dash-0y4").
+Bug reports and ideas from people using Takewon come in as GitHub issues, through the forms in `.github/ISSUE_TEMPLATE`; security problems go privately through [SECURITY.md](SECURITY.md). The work itself is tracked in Beads (`bd`), not GitHub issues. The issues live in a Dolt database on DoltHub, `chowderr/takewon` (private), and `.beads/issues.jsonl` is a read-only export of it. Every piece of work starts as a bead, and its PR names the bead it closes (for example "Closes dash-0y4").
 
 To get the issues in a new clone, run:
 
@@ -361,4 +361,4 @@ Files with `.paid.` in the file name, `.paid` in a folder name, or in a folder n
 
 Releases published before this change keep the licence they were published under (see [NOTICE](NOTICE)).
 
-Takewon talks to the NCA Toolkit over its web API; it does not include the toolkit's code. The toolkit is a separate program under its own licence (GPL-2.0) and stays free. A few small pieces of toolkit material used here are listed in [NOTICE](NOTICE) and reviewed in [docs/licensing.md](docs/licensing.md). Outside contributions need the [contributor licence agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md).
+Takewon talks to the NCA Toolkit over its web API; it does not include the toolkit's code. The toolkit is a separate program under its own licence (GPL-2.0) and stays free. A few small pieces of toolkit material used here are listed in [NOTICE](NOTICE) and reviewed in [docs/licensing.md](docs/licensing.md).

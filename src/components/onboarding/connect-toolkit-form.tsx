@@ -130,6 +130,9 @@ export function ConnectToolkitForm({
           type="url"
           inputMode="url"
           placeholder="https://toolkit.example.com"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           autoComplete="off"
           required
           className="mt-1"

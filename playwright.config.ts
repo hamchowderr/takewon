@@ -27,6 +27,10 @@ export default defineConfig({
   use: {
     baseURL: APP,
     viewport: { width: 1440, height: 900 },
+    // The app's service worker (offline page) would take page loads over from the browser,
+    // and Playwright's page.route stand-ins never see what a service worker fetches.
+    // Its files and headers are checked directly in mobile-layout.spec.ts.
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM }
@@ -66,6 +70,11 @@ export default defineConfig({
     {
       command: "node e2e/tosend-stand-in.mjs",
       url: "http://127.0.0.1:8775/health",
+      reuseExistingServer: true,
+    },
+    {
+      command: "node e2e/chatgpt-stand-in.mjs",
+      url: "http://127.0.0.1:8776/health",
       reuseExistingServer: true,
     },
     {

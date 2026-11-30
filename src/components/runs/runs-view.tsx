@@ -120,7 +120,7 @@ export function RunsView() {
                 aria-selected={active}
                 onClick={() => choose(each)}
                 className={cn(
-                  "focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
+                  "focus-visible:ring-ring/50 inline-flex h-8 pointer-coarse:h-11 items-center gap-1.5 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
                   active
                     ? "bg-foreground text-background"
                     : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",

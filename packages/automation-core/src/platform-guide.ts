@@ -78,6 +78,7 @@ export const PLACEMENTS: PlacementGuide[] = [
     tips: [
       "End screens need a video of 25 s or more.",
       "A vertical or square video of 3 min or less is treated as a Short, so keep long-form videos 16:9.",
+      "The video's length shows over the bottom-right corner of the thumbnail; Make Thumbnails keeps words and the logo out of it.",
     ],
     sources: [YT_UPLOAD, YT_LONG, YT_ENCODE, YT_THUMBS],
   },
@@ -106,7 +107,11 @@ export const PLACEMENTS: PlacementGuide[] = [
     file: `${META_FILE} Up to 300 MB through the posting API.`,
     text: "Caption 2,200 characters, at most 30 hashtags and 20 @ mentions.",
     cover: "JPEG up to 8 MB, 9:16. In the profile grid the middle of the cover is shown.",
-    tips: ["Reels cannot go in a carousel.", "Up to 3 collaborators can be added."],
+    tips: [
+      "Reels cannot go in a carousel.",
+      "Up to 3 collaborators can be added.",
+      "The profile grid crops the cover to 3:4 from the middle; Make Thumbnails keeps words and the logo inside that.",
+    ],
     sources: [META_IG],
   },
   {

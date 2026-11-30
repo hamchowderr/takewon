@@ -142,6 +142,10 @@ function AddSignIn({
         <Input
           value={url}
           placeholder="https://app.example.com/login"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           onChange={(event) => setUrl(event.target.value)}
         />
       </label>
@@ -225,6 +229,10 @@ function AskSite({
         <Input
           value={site}
           placeholder="https://example.com"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           aria-describedby="ask-site-hint"
           onChange={(event) => setSite(event.target.value)}
         />
@@ -331,6 +339,10 @@ function RecordForm({
               value={url}
               autoFocus
               placeholder="https://example.com/pricing"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               aria-describedby="page-address-hint"
               onChange={(event) => setUrl(event.target.value)}
             />

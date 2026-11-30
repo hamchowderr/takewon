@@ -114,6 +114,19 @@ describe("recipes", () => {
     }
   });
 
+  it("draws an audiogram's wave in the style, place and size picked", () => {
+    const art = getStep("recipe-cover-art-video")!;
+    const filter = (input: Record<string, unknown>) =>
+      toRequest(art, { ...minimalInput(art), ...input }).filters[0].filter;
+    expect(filter({})).toContain("showwaves=s=1920x216:mode=cline:draw=full");
+    expect(filter({})).toContain("overlay=0:H-h-54");
+    expect(filter({ wave_style: "dots", wave_place: "middle", wave_size: "large" })).toMatch(
+      /showwaves=s=640x120:mode=point:draw=full:rate=25:colors=white,scale=1920:360:flags=neighbor.*overlay=0:\(H-h\)\/2/,
+    );
+    expect(filter({ wave_style: "peaks", wave_place: "top" })).toMatch(/mode=p2p.*overlay=0:54,/);
+    expect(() => toRequest(art, { ...minimalInput(art), wave_style: "cline:x" })).toThrow();
+  });
+
   it("refuses odd sizes, which H.264 cannot make", () => {
     const fill = getStep("recipe-blur-fill")!;
     expect(() => fill.input.parse({ ...minimalInput(fill), width: 1081 })).toThrow();
@@ -260,6 +273,40 @@ describe.skipIf(!hasFfmpeg)("recipes on a real FFmpeg", () => {
     },
     60_000,
   );
+
+  it("draws an audiogram's wave in full colour, on a blurred fill", () => {
+    const art = getStep("recipe-cover-art-video")!;
+    const input = {
+      ...minimalInput(art),
+      width: 640,
+      height: 360,
+      wave_color: "#FF0000",
+      wave_size: "large",
+      wave_place: "middle",
+      fill: "blur",
+    };
+    const file = run(toRequest(art, input), "audiogram-check");
+    // The middle row of the frame, where the wave is: some of it is the brand red itself.
+    const row = execFileSync("ffmpeg", [
+      ...["-hide_banner", "-loglevel", "error", "-nostdin", "-ss", "0.5", "-i", file],
+      ...[
+        "-vf",
+        "crop=640:120:0:120",
+        "-frames:v",
+        "1",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-",
+      ],
+    ]);
+    let red = 0;
+    for (let at = 0; at < row.length; at += 3) {
+      if (row[at] > 200 && row[at + 1] < 80 && row[at + 2] < 80) red += 1;
+    }
+    expect(red).toBeGreaterThan(50);
+  });
 
   it("fits a logo in its size without squashing it", () => {
     const recipe = getStep("recipe-logo")!;

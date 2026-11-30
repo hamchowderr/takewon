@@ -1,5 +1,8 @@
 import {
+  CAROUSEL_FRAME_LAYOUTS,
+  carouselNodeSettings,
   branchOf,
+  EDIT_STYLE_KIND,
   FIRST_TRIGGER,
   explainFailure,
   approvalLimitMs,
@@ -86,11 +89,13 @@ import { finishCheck, knownDetails, startIf, startWait } from "./logic";
 import { finishListening, listenRequest, startListening, wordsFor } from "./moments";
 import { type DisclosureNote, hearFirst } from "./disclosure";
 import { finishLaying, finishLooking } from "./broll";
+import { finishCarouselFrames } from "./carousel";
 import { finishMotionListening, isMotionKind, isPlaceKind } from "./motion";
 import { finishSyncChecks, startSyncChecks } from "./cleanup";
 import { finishFootageCheck, startFootageCheck } from "./footage";
 import { startSubtitles } from "./subtitles";
 import { fillProjectSlots } from "./projects";
+import { withEditStyles } from "./editStyles";
 import { brandOf, enqueueJob, pump } from "./queue";
 import { closeReviewForStep, openReviewForApproval } from "./reviews";
 import { refusalFor } from "./access";
@@ -115,6 +120,24 @@ export async function uploadOfRun(
   if (named) return named;
   if (!parentRunId) return null;
   return (await ctx.db.get(parentRunId))?.uploadId ?? null;
+}
+
+/**
+ * True when `automationId` already has a run on `uploadId` that a trigger of `kind` started.
+ * A file uploaded into a watched folder reaches an automation both as an upload and as a
+ * new file in the folder; each automation starts once for it, whichever came first.
+ */
+export async function startedForUpload(
+  ctx: MutationCtx,
+  automationId: Id<"automations">,
+  uploadId: Id<"uploads">,
+  kind: "upload" | "folder",
+): Promise<boolean> {
+  const runs = await ctx.db
+    .query("runs")
+    .withIndex("by_upload", (q) => q.eq("uploadId", uploadId))
+    .take(200);
+  return runs.some((run) => run.automationId === automationId && run.triggerKind === kind);
 }
 
 /**
@@ -164,7 +187,22 @@ export async function startRun(
   // A project's client wins over the automation's own, so the run is for the right client.
   const clientId = project ? project.clientId : automation.clientId;
   // A workflow's review, when the automation is part of one, is added to the run's steps.
-  const graph = await workflowRunGraph(ctx, automation, nodes, edges, options.test !== undefined);
+  const workflowGraph = await workflowRunGraph(
+    ctx,
+    automation,
+    nodes,
+    edges,
+    options.test !== undefined,
+  );
+  // An Edit In A Style step's style fills the steps after it, in the run's own copy.
+  const styled = await withEditStyles(
+    ctx,
+    automation.organizationId,
+    clientId,
+    workflowGraph.nodes,
+    workflowGraph.edges,
+  );
+  const graph = { ...workflowGraph, nodes: styled.nodes };
   const uploadId = await uploadOfRun(ctx, trigger, parent?.runId);
 
   const runId = await ctx.db.insert("runs", {
@@ -187,6 +225,7 @@ export async function startRun(
     ...(graph.workflowId ? { workflowId: graph.workflowId } : {}),
     ...(options.callbackUrl ? { callbackUrl: options.callbackUrl } : {}),
     ...(uploadId ? { uploadId } : {}),
+    ...(styled.used.length > 0 ? { editStyles: styled.used } : {}),
     ...(project
       ? {
           projectId: project.projectId,
@@ -400,11 +439,18 @@ async function startNode(
     node.kind === "chapters" ||
     node.kind === "broll" ||
     node.kind === "broll-plan" ||
-    node.kind === "motion-plan"
+    node.kind === "motion-plan" ||
+    node.kind === "carousel"
   ) {
     // Chapters reads speech, so an audio file will do; moments are cut from a video, and
     // B-Roll is laid over one.
-    const kind = node.kind === "chapters" ? "media" : "video";
+    // A carousel needs only speech too, unless its slides show pictures from the video.
+    const kind =
+      node.kind === "chapters" ||
+      (node.kind === "carousel" &&
+        !CAROUSEL_FRAME_LAYOUTS.includes(carouselNodeSettings(node.input).layout))
+        ? "media"
+        : "video";
     await startListening(ctx, run, node, step, byNode, filesFor(kind, node, run, byNode));
     return;
   }
@@ -441,6 +487,17 @@ async function startNode(
 
   if (node.kind === "automation") {
     await startAutomationStep(ctx, run, node, step, byNode, incomingFiles(node, run, byNode));
+    return;
+  }
+
+  if (node.kind === EDIT_STYLE_KIND) {
+    // Its style was laid onto the steps after it when the run started; it hands its files on.
+    await ctx.db.patch(step._id, {
+      status: "done",
+      outputs: incomingFiles(node, run, byNode),
+      startedAt: now,
+      finishedAt: now,
+    });
     return;
   }
 
@@ -1502,6 +1559,22 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
         jobs,
       );
     } else await finishListening(ctx, run, step, jobs);
+    await advance(ctx, run._id);
+    return;
+  }
+
+  if (step.stage === "frames") {
+    const steps = await ctx.db
+      .query("runSteps")
+      .withIndex("by_run", (q) => q.eq("runId", run._id))
+      .take(200);
+    await finishCarouselFrames(
+      ctx,
+      run,
+      step,
+      new Map(steps.map((other) => [other.nodeId, other])),
+      jobs,
+    );
     await advance(ctx, run._id);
     return;
   }

@@ -202,7 +202,7 @@ function TranslatedLine({
       </button>
       <button
         type="button"
-        className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
         aria-label={`Correct the line at ${formatMoment(cue.start)}`}
         onClick={() => setEditing(flat)}
       >

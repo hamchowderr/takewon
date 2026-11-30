@@ -106,6 +106,8 @@ test("the settings menu is short, and every app lives under Integrations", async
     "Instructions And Skills",
     "What It Can Do",
     "Your Anthropic Key",
+    // A self-hosted copy, as these tests run: signing in with ChatGPT is offered.
+    "Your ChatGPT Plan",
     "Studio",
   ]);
   await slow(page, 1200);

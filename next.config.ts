@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
     "@takewon/automation-core",
     "@takewon/timeline-export",
     "@takewon/review-core",
+    "@takewon/style-library",
   ],
   partialPrefetching: true,
   async headers() {
@@ -23,6 +24,16 @@ const nextConfig: NextConfig = {
       { source: "/:path((?!upload/|discord-activity$).*)", headers: SECURITY_HEADERS },
       { source: "/upload/:token", headers: UPLOAD_PAGE_HEADERS },
       { source: "/discord-activity", headers: DISCORD_ACTIVITY_HEADERS },
+      // The service worker is always checked for a newer copy, and may only run this site's
+      // own code.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
     ];
   },
   async redirects() {

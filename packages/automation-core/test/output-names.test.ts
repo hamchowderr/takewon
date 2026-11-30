@@ -258,7 +258,13 @@ describe("variant codes in file names", () => {
 test("every catalog step that makes files has words for what it did", () => {
   const known = new Set(stepsWithMadeWords());
   // Steps whose files are what they hand on, or are named by what they are.
-  const named = new Set(["storage-upload-gcp", "storage-upload-s3", "video-thumbnail"]);
+  const named = new Set([
+    "storage-upload-gcp",
+    "storage-upload-s3",
+    "video-thumbnail",
+    // Named slide by slide (carousel names, below).
+    "image-carousel",
+  ]);
   const missing = allSteps
     .filter((step) => step.output !== "json" && !named.has(step.id))
     .map((step) => step.id)
@@ -282,5 +288,21 @@ describe("followedName", () => {
     // Only a whole word matches: "IMG 45210" was not made from "IMG 4521".
     expect(followedName("IMG 45210 captioned", "IMG 4521", "Moon interview")).toBeNull();
     expect(followedName("IMG 4521 captioned", "IMG 4521", "IMG 4521")).toBeNull();
+  });
+});
+
+test("carousel names: each slide in order, then the PDF", () => {
+  const job = "https://b.example.com/f/3f2a9c1e-77b1-4c1e-9a0e-1234567890ab";
+  const files = [
+    `${job}_slide-01.png`,
+    `${job}_slide-02.png`,
+    `${job}_carousel.pdf`,
+    `${job}_slides.zip`,
+  ];
+  expect(runOutputNames("Talk", [{ stepId: "image-carousel", outputs: files }])).toEqual({
+    [files[0]!]: "Talk carousel slide 1",
+    [files[1]!]: "Talk carousel slide 2",
+    [files[2]!]: "Talk carousel",
+    [files[3]!]: "Talk carousel slides",
   });
 });
