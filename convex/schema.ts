@@ -3215,7 +3215,11 @@ export default defineSchema({
       contrast: v.number(),
       saturation: v.number(),
       warmth: v.number(),
+      // The team's own colour table (a .cube LUT): the link the toolkit downloads.
+      lut: v.optional(v.string()),
     }),
+    // That LUT's file in this backend's storage (lookLuts.ts), deleted with the look.
+    lutFile: v.optional(v.id("_storage")),
     captionStyle: v.optional(v.string()),
     shotSeconds: v.optional(v.number()),
     notes: v.string(),

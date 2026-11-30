@@ -165,6 +165,7 @@ import type * as lib_workflows from "../lib/workflows.js";
 import type * as lib_zoom from "../lib/zoom.js";
 import type * as library from "../library.js";
 import type * as links from "../links.js";
+import type * as lookLuts from "../lookLuts.js";
 import type * as looks from "../looks.js";
 import type * as mcp from "../mcp.js";
 import type * as mcpHttp from "../mcpHttp.js";
@@ -392,6 +393,7 @@ declare const fullApi: ApiFromModules<{
   "lib/zoom": typeof lib_zoom;
   library: typeof library;
   links: typeof links;
+  lookLuts: typeof lookLuts;
   looks: typeof looks;
   mcp: typeof mcp;
   mcpHttp: typeof mcpHttp;
