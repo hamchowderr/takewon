@@ -19,6 +19,21 @@ function Numbers({ count }: { count: number }) {
 }
 
 describe("the card-row list", () => {
+  test("a row that opens something darkens under a pointer cursor; one that doesn't stays still", () => {
+    render(
+      <ItemList label="Rows">
+        <ItemRow name="Opens" onOpen={() => {}} />
+        <ItemRow name="Just shown" />
+      </ItemList>,
+    );
+    const opens = screen.getByRole("button", { name: "Opens" });
+    expect(opens.closest("li")).toHaveClass("hover:bg-surface-hover", "cursor-pointer");
+    expect(opens).toHaveClass("cursor-pointer");
+    const still = screen.getByText("Just shown").closest("li");
+    expect(still).not.toHaveClass("hover:bg-surface-hover");
+    expect(still).not.toHaveClass("cursor-pointer");
+  });
+
   test("a row's name opens it, with its facts under it and a menu on the right", () => {
     render(
       <ItemList label="Automations">

@@ -128,6 +128,14 @@ export type ChatServerDeps = {
   getThreadSession?: (threadId: string, resourceId?: string) => Promise<Session | undefined>;
 
   /**
+   * OPTIONAL — the Session a person tries an unpublished version of the agent in (the
+   * host's Try It panel). With it, `/stream`, `/approve`, `/answer` and `/abort` run on it
+   * when the body has a `try` field ("draft" or a version number), and the turn's request
+   * context carries that field (lib/try-it.ts). Omit it and `try` is ignored.
+   */
+  getTrySession?: (resourceId?: string) => Promise<Session>;
+
+  /**
    * What an approval card should show beside the tool's arguments: a preview of what the
    * call would change (a dry run, the record as it is now). OPTIONAL — omit it, or return
    * undefined for a tool, and the card shows the arguments alone. Whatever it returns is

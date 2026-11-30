@@ -24,6 +24,7 @@ import {
   getChatBrowser,
   getChatSession,
   getChatThreadSession,
+  getChatTrySession,
   WORKSPACE_ROOT,
 } from './lib/agent-controller';
 import { createServerAuth } from './lib/auth';
@@ -107,6 +108,8 @@ const chatServerDeps: ChatServerDeps = {
   getSession: getChatSession,
   getAgentController: getChatAgentController,
   getThreadSession: getChatThreadSession,
+  // The Agent page's Try It panel (lib/try-it.ts).
+  getTrySession: getChatTrySession,
   agentId: 'chat',
   workspace: {
     root: WORKSPACE_ROOT,

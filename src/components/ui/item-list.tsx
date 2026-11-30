@@ -22,7 +22,8 @@ import { PickList } from "./pick-list";
 export const LIST_ROWS = "flex flex-col gap-2";
 export const LIST_ROW = "bg-surface rounded-xl px-4 py-3";
 /** LIST_ROW for a row that opens something: it darkens under the pointer. */
-export const LIST_ROW_LINK = "bg-surface hover:bg-muted rounded-xl px-4 py-3 transition-colors";
+export const LIST_ROW_LINK =
+  "bg-surface hover:bg-surface-hover cursor-pointer rounded-xl px-4 py-3 transition-colors";
 
 /**
  * A list of items as soft rounded rows, the way an automation tool lists its workflows:
@@ -105,13 +106,14 @@ export function ItemRow({
   className?: string;
 } & { [key: `data-${string}`]: string | undefined }) {
   const stretch =
-    "text-left font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
+    "cursor-pointer text-left font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
   return (
     <li
       {...data}
       className={cn(
         "group/row relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2",
-        LIST_ROW_LINK,
+        // Only a row that opens something answers the pointer; the rest stay still.
+        href || onOpen ? LIST_ROW_LINK : LIST_ROW,
         selected && "row-selected",
         className,
       )}

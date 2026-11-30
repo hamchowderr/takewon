@@ -12,6 +12,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { readConnectorsOff } from '../lib/connectors-off';
 import { isTimeZone } from '../lib/time-zone';
+import { parseTry } from '../lib/try-it';
 
 /** The media types a composer attachment may have: images, PDFs and plain text. */
 export const ATTACHMENT_MEDIA_TYPES = [
@@ -124,6 +125,8 @@ export const streamBodySchema = z
     // The composer's attachments (FileUIPart), `url` already converted to a data URL
     // by the client at submit time.
     files: absent(z.array(attachment).max(MAX_ATTACHMENTS)),
+    // The Agent page's Try It panel: the draft, or a version number (lib/try-it.ts).
+    try: z.unknown().optional().transform(parseTry),
   })
   // Whitespace-only text is no text; real text is passed on as typed.
   .transform((body) => ({ ...body, text: body.text?.trim() ? body.text : '' }))

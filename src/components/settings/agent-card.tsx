@@ -44,7 +44,7 @@ const same = (a: AgentSettings, b: AgentSettings) =>
 /**
  * How the agent works for the team: the model it runs on and the platforms it makes clips
  * for when nobody names any, so it need not ask. What it is told and its skills are in
- * Instructions And Skills (agent-team-card.tsx); the house rules saved here before that
+ * the Agent page's Instructions (agent-page/instructions-tab.tsx); the house rules saved here before that
  * are where those instructions start.
  */
 export function AgentCard({
@@ -55,7 +55,7 @@ export function AgentCard({
 }: {
   agent: AgentSettings;
   models: ModelOption[];
-  /** Kept for callers; house rules moved to Instructions And Skills. */
+  /** Kept for callers; house rules moved to the Agent page's Instructions. */
   mostHouseRules?: number;
   canEdit: boolean;
   /** The agent server's own model by name, once it has said; null until then. */

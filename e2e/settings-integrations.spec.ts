@@ -100,14 +100,12 @@ test("the settings menu is short, and every app lives under Integrations", async
   // A page with more than one job shows one at a time, as tabs, kept in the address.
   await page.goto("/settings/agent");
   const tabs = page.getByRole("tablist", { name: "Agent" });
+  // Instructions, skills, what it can do and Studio live on the Agent page.
   await expect(tabs.getByRole("tab")).toHaveText([
     "Setup",
-    "Instructions And Skills",
-    "What It Can Do",
     "Your Anthropic Key",
     // A self-hosted copy, as these tests run: signing in with ChatGPT is offered.
     "Your ChatGPT Plan",
-    "Studio",
   ]);
   await slow(page, 1200);
   await tabs.getByRole("tab", { name: "Your Anthropic Key" }).click();

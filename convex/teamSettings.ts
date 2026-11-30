@@ -23,10 +23,12 @@ import {
   teamInstructionsText,
   tidyMotionSetup,
 } from "@takewon/automation-core";
+import { skillContent, type TeamAgentContent } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { publishedTeamAgent } from "./teamAgent";
+import { agentBriefValidator, agentBriefWith, planModelOptions } from "./lib/agentBrief";
 import {
   brandAndMusicOf,
   DEFAULT_PARALLEL_JOBS,
@@ -50,23 +52,8 @@ import {
   editorValidator,
   motionSetupValidator,
   musicValidator,
-  teamSkillValidator,
+  agentSkillValidator,
 } from "./schema";
-
-/**
- * The models of the team's ChatGPT plan, as model choices, on a self-hosted copy where
- * someone signed in with ChatGPT (chatgptPlan.ts). None on the hosted edition.
- */
-function planModelOptions(
-  settings: { chatgptPlan?: { models: { slug: string; name: string }[] } } | null | undefined,
-): { id: string; name: string; note: string }[] {
-  if (getEdition() === "hosted" || !settings?.chatgptPlan) return [];
-  return settings.chatgptPlan.models.map((model) => ({
-    id: planModelId(model.slug),
-    name: `${model.name} (ChatGPT plan)`,
-    note: "Runs on your ChatGPT plan and counts toward its usage limits.",
-  }));
-}
 
 export const get = query({
   args: { organizationId: v.string() },
@@ -375,43 +362,10 @@ export const setAgent = mutation({
  */
 export const agentBrief = query({
   args: { organizationId: v.string() },
-  returns: v.object({
-    model: v.union(v.string(), v.null()),
-    text: v.union(v.string(), v.null()),
-    // The team's own skills, from its published version (teamAgent.ts).
-    skills: v.array(teamSkillValidator),
-  }),
+  returns: agentBriefValidator,
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
-    const settings = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .first();
-    // Once a team publishes its own agent, its instructions take the place of the house
-    // rules it started from.
     const own = await publishedTeamAgent(ctx, args.organizationId);
-    const saved = settings?.agent ?? NO_AGENT_SETTINGS;
-    const agent = own ? { ...saved, houseRules: "" } : saved;
-    const ownText = own ? teamInstructionsText(own.content.instructions) : undefined;
-    // What caption steps do by themselves, so the agent leaves their look blank.
-    const setup = await captionSetupOf(ctx, args.organizationId);
-    const custom = setup.fixes.length + setup.styles.length + Object.keys(setup.byShape).length;
-    const captions = custom > 0 ? captionSetupText(setup) : null;
-    // The team's motion style, once it has picked one, so the agent can talk about it.
-    const motion = settings?.motion
-      ? motionSetupText(await motionSetupOf(ctx, args.organizationId))
-      : null;
-    // The team's saved looks, so the agent can put a video into one by name.
-    const looks = savedLooksText(await teamLooksOf(ctx, args.organizationId));
-    const text = [ownText, agentSettingsText(agent), captions, motion, looks]
-      .filter(Boolean)
-      .join("\n\n");
-    // A model of the team's ChatGPT plan only while the plan is there to run it.
-    const model =
-      agent.model?.startsWith(PLAN_PREFIX) &&
-      !planModelOptions(settings).some((option) => option.id === agent.model)
-        ? null
-        : agent.model;
-    return { model, text: text || null, skills: own?.content.skills ?? [] };
+    return await agentBriefWith(ctx, args.organizationId, own?.content ?? null);
   },
 });

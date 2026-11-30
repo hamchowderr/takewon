@@ -25,6 +25,8 @@ export type AgentProfile = {
   sandbox: boolean;
   /** Mastra Studio answers at /studio on this server (AGENT_STUDIO). */
   studio: boolean;
+  /** Takewon's own skills, the same for every team (packages/agent/skills), for the Agent page. */
+  builtInSkills: Array<{ name: string; description: string }>;
 };
 
 const HELPER_NAMES: Record<keyof ChatFeatures['subagents'], string> = {
@@ -37,7 +39,15 @@ const HELPER_NAMES: Record<keyof ChatFeatures['subagents'], string> = {
 
 export function agentProfile(
   features: ChatFeatures,
-  { defaultModel, studio }: { defaultModel: string; studio: boolean },
+  {
+    defaultModel,
+    studio,
+    builtInSkills = [],
+  }: {
+    defaultModel: string;
+    studio: boolean;
+    builtInSkills?: Array<{ name: string; description: string }>;
+  },
 ): AgentProfile {
   const helpers = (Object.keys(HELPER_NAMES) as (keyof ChatFeatures['subagents'])[])
     .filter((name) => features.subagents[name])
@@ -52,5 +62,6 @@ export function agentProfile(
     threads: features.workThreads,
     sandbox: features.sandbox,
     studio,
+    builtInSkills,
   };
 }

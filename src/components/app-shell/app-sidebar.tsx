@@ -35,6 +35,7 @@ import {
   SquareFunction,
   Users,
   Waypoints,
+  Bot,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -82,6 +83,7 @@ const navEveryday: NavItem[] = [
   { title: "Home", url: "/", icon: Home },
   { title: "Inbox", url: "/inbox", icon: Inbox },
   { title: "Automations", url: "/automations", icon: Waypoints },
+  { title: "Agent", url: "/agent", icon: Bot },
   { title: "Runs", url: "/runs", icon: History },
   { title: "Projects", url: "/projects", icon: FolderKanban },
   { title: "Calendar", url: "/calendar", icon: CalendarDays },

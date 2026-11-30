@@ -3,6 +3,8 @@ import { RequestContext } from "@mastra/core/request-context";
 import { z } from "zod";
 import { env } from "../../lib/env";
 import { resourceIdOf } from "../routes/resource";
+import { builtInSkillSummaries } from "../lib/agent-skills";
+import { addTeamPage, agentKnowledge, newPage } from "./agent-knowledge";
 import { reviewAgent } from "../agents/review";
 import { LOOK_WATCHES, lookAgent, lookPrompt, lookRequest, lookWatchesVideo } from "./look";
 import { MODEL_ALLOWLIST } from "../lib/model-allowlist";
@@ -51,7 +53,7 @@ import {
 import { TEAM_KEY, teamKey } from "./team-key";
 import { features } from "../lib/features";
 import { agentProfile } from "./profile";
-import { personOf, rememberSession, SCREEN_KINDS } from "./session-store";
+import { personOf, rememberSession, SCREEN_KINDS, sessionOf } from "./session-store";
 import { finishJob, jobResult, nextJob } from "./computer-link";
 
 const body = z.object({
@@ -81,7 +83,13 @@ export const createTakewonRoutes = () => [
   registerApiRoute("/takewon/profile", {
     method: "GET",
     handler: async (c) =>
-      c.json(agentProfile(features, { defaultModel: env.CHAT_MODEL, studio: env.AGENT_STUDIO })),
+      c.json(
+        agentProfile(features, {
+          defaultModel: env.CHAT_MODEL,
+          studio: env.AGENT_STUDIO,
+          builtInSkills: builtInSkillSummaries(),
+        }),
+      ),
   }),
   // GET /takewon/computer/next: the desktop app's page asks for its next job on the
   // person's computer and waits up to 25 seconds (./computer-link.ts). Signed as the
@@ -313,6 +321,38 @@ export const createTakewonRoutes = () => [
         }
         console.warn("[record] finding the page failed", caught);
         return c.json({ error: "The agent could not look for the page." }, 502);
+      }
+    },
+  }),
+  // GET /takewon/knowledge/agent-pages: what the agent reads for the team the person has
+  // open, for the Agent page's Knowledge tab (./agent-knowledge.ts). POST adds a team page.
+  registerApiRoute("/takewon/knowledge/agent-pages", {
+    method: "GET",
+    handler: async (c) => {
+      const teamId = sessionOf(resourceIdOf(c))?.organizationId;
+      if (!teamId) return c.json({ error: "Open a team in Takewon first." }, 401);
+      try {
+        return c.json(await agentKnowledge(teamId));
+      } catch (caught) {
+        console.warn("[knowledge] listing the agent's pages failed", caught);
+        return c.json({ error: "Knowledge could not be read." }, 502);
+      }
+    },
+  }),
+  registerApiRoute("/takewon/knowledge/agent-pages", {
+    method: "POST",
+    handler: async (c) => {
+      const resourceId = resourceIdOf(c);
+      const teamId = sessionOf(resourceId)?.organizationId;
+      const person = resourceId ? personOf(resourceId) : null;
+      if (!teamId || !person) return c.json({ error: "Open a team in Takewon first." }, 401);
+      const parsed = newPage.safeParse(await c.req.json().catch(() => undefined));
+      if (!parsed.success) return c.json({ error: "A page needs a name and some text." }, 400);
+      try {
+        return c.json(await addTeamPage(teamId, person, parsed.data));
+      } catch (caught) {
+        console.warn("[knowledge] adding a team page failed", caught);
+        return c.json({ error: "The page could not be kept." }, 502);
       }
     },
   }),
