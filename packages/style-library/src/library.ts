@@ -1,3 +1,17 @@
+import { BUILTIN_CAPTION_KITS, BUILTIN_CAPTION_STYLES } from "./builtin/caption-kits";
+import { BUILTIN_MORE_CAPTION_STYLES } from "./builtin/caption-styles-more";
+import {
+  BUILTIN_END_DESIGNS,
+  BUILTIN_END_SCREEN_KITS,
+  BUILTIN_QUOTE_KITS,
+} from "./builtin/end-screen-kits";
+import { BUILTIN_LOGO_DESIGNS, BUILTIN_OPENING_KITS } from "./builtin/opening-kits";
+import { BUILTIN_PROGRESS_BAR, BUILTIN_PROGRESS_KITS } from "./builtin/progress-kits";
+import { BUILTIN_AUDIOGRAM, BUILTIN_AUDIOGRAM_KITS } from "./builtin/audiogram-kits";
+import { BUILTIN_GRADES, BUILTIN_LOOKS_KITS } from "./builtin/looks-kits";
+import { BUILTIN_MORE_SOUNDS, BUILTIN_SOUND_KITS } from "./builtin/sound-kits";
+import { BUILTIN_TITLE_DESIGNS, BUILTIN_TITLES_KITS } from "./builtin/titles-kits";
+import { BUILTIN_JOIN_TRANSITIONS, BUILTIN_TRANSITIONS_KITS } from "./builtin/transitions-kits";
 import { BUILTIN_CAMERA_MOVES, BUILTIN_PIECES } from "./builtin/pieces";
 import { BUILTIN_KITS } from "./builtin/kits";
 import { BUILTIN_CAPTION_LOOKS, BUILTIN_MOTION_PRESETS, BUILTIN_SOUNDS } from "./builtin/styles";
@@ -8,10 +22,30 @@ import type { KitKind, OwnerLevel, StyleEntry, StyleKind } from "./types";
 /** Every entry Takewon ships, in the order the page shows them. */
 export const BUILTIN_ENTRIES: StyleEntry[] = [
   ...BUILTIN_PIECES,
+  ...BUILTIN_TITLE_DESIGNS,
+  ...BUILTIN_END_DESIGNS,
+  ...BUILTIN_LOGO_DESIGNS,
+  BUILTIN_PROGRESS_BAR,
+  BUILTIN_AUDIOGRAM,
+  ...BUILTIN_JOIN_TRANSITIONS,
   ...BUILTIN_CAMERA_MOVES,
   ...BUILTIN_MOTION_PRESETS,
   ...BUILTIN_CAPTION_LOOKS,
+  ...BUILTIN_CAPTION_STYLES,
+  ...BUILTIN_MORE_CAPTION_STYLES,
+  ...BUILTIN_GRADES,
   ...BUILTIN_SOUNDS,
+  ...BUILTIN_MORE_SOUNDS,
+  ...BUILTIN_CAPTION_KITS,
+  ...BUILTIN_TITLES_KITS,
+  ...BUILTIN_TRANSITIONS_KITS,
+  ...BUILTIN_LOOKS_KITS,
+  ...BUILTIN_SOUND_KITS,
+  ...BUILTIN_END_SCREEN_KITS,
+  ...BUILTIN_QUOTE_KITS,
+  ...BUILTIN_OPENING_KITS,
+  ...BUILTIN_PROGRESS_KITS,
+  ...BUILTIN_AUDIOGRAM_KITS,
   ...BUILTIN_KITS,
   ...BUILTIN_EDIT_STYLES,
 ];

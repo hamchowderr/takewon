@@ -4,7 +4,7 @@ import {
   MOTION_PRESETS,
   ZOOM_STYLES,
 } from "@takewon/automation-core";
-import { THUMBNAIL_KITS } from "@takewon/step-catalog";
+import { THUMBNAIL_KITS, TOOLKIT_SOUNDS } from "@takewon/step-catalog";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -133,7 +133,7 @@ describe("search", () => {
 
   test("filters by kind and owner, and keeps drafts out unless asked", () => {
     const sounds = searchEntries(BUILTIN_ENTRIES, { kind: "sound" });
-    expect(sounds.length).toBe(9);
+    expect(sounds.length).toBe(TOOLKIT_SOUNDS.length);
     expect(sounds.every((entry) => entry.kind === "sound")).toBe(true);
     expect(searchEntries(BUILTIN_ENTRIES, { level: "team" })).toEqual([]);
 

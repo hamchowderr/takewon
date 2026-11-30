@@ -11,7 +11,8 @@ import { defineStep, type StepDefinition, StepSetupError } from "./define";
  *
  * The step's `look` setting is the saved look's name. When a run gets to the step, the
  * dashboard swaps the name for the look itself (as JSON, see `frameLookOf`), so a look
- * changed in Settings is used from the next run on.
+ * changed in Settings is used from the next run on. Takewon's own looks kits and colour
+ * grades can be named too, when the team has no saved look of that name.
  */
 
 export const SAVED_LOOK_STEP = "recipe-saved-look";
@@ -132,6 +133,13 @@ export function lookRequest(videoUrl: string, look: FrameLook): Record<string, u
 /** Frames on one sheet when a video is studied: three across, two down. */
 export const SHEET_FRAMES = 6;
 
+/** When frame `index` (0 to 5) of a sample's contact sheet was taken, in seconds. */
+export function sheetFrameTime(index: number, duration: number): number {
+  const every = Math.max(0.5, duration / SHEET_FRAMES);
+  // fps=1/every keeps the frame nearest each multiple of `every`, counted from the -ss below.
+  return Math.min(duration, Math.min(1, duration / 10) + every * index);
+}
+
 /**
  * The compose request for a sheet of six frames spread over a video, the one picture the
  * agent reads to copy its look. `duration` is the video's length in seconds.
@@ -163,6 +171,36 @@ export function contactSheetRequest(
   };
 }
 
+/** The longest stretch of a sample a model watches when it studies the look, in seconds. */
+export const LOOK_CLIP_SECONDS = 60;
+
+/**
+ * A small copy of a sample for a model that watches video: its first minute at most, the
+ * short side 480 pixels, with its sound, so the model sees the captions move and the cuts
+ * land and the copy stays a few megabytes.
+ */
+export function lookClipRequest(videoUrl: string, duration: number): Record<string, unknown> {
+  return {
+    inputs: [{ file_url: videoUrl }],
+    filters: [{ filter: "[0:v]scale='if(gt(iw,ih),-2,480)':'if(gt(iw,ih),480,-2)',fps=24[v]" }],
+    outputs: [
+      {
+        options: [
+          { option: "-map", argument: "[v]" },
+          { option: "-map", argument: "0:a?" },
+          { option: "-t", argument: Math.min(LOOK_CLIP_SECONDS, Math.max(1, duration)) },
+          { option: "-c:v", argument: "libx264" },
+          { option: "-preset", argument: "veryfast" },
+          { option: "-crf", argument: 30 },
+          { option: "-c:a", argument: "aac" },
+          { option: "-b:a", argument: "64k" },
+          { option: "-movflags", argument: "+faststart" },
+        ],
+      },
+    ],
+  };
+}
+
 export const savedLookStep: StepDefinition = defineStep({
   id: SAVED_LOOK_STEP,
   category: "recipe",
@@ -180,9 +218,13 @@ export const savedLookStep: StepDefinition = defineStep({
       .max(4000)
       .default("")
       .describe("Which saved look. Leave blank for the team's first one."),
+    shape: z
+      .enum(["", ...LOOK_SHAPES])
+      .default("")
+      .describe("The shape to make. Leave blank for the look's own shape."),
   }),
   toRequest: (blanks) => {
-    const filled = blanks as { video_url: string; look: string };
+    const filled = blanks as { video_url: string; look: string; shape: LookShape | "" };
     let spec: unknown;
     try {
       spec = JSON.parse(filled.look);
@@ -196,7 +238,8 @@ export const savedLookStep: StepDefinition = defineStep({
           : "Copy a look from a video you like first, in this step or on the Uploads page.",
       );
     }
-    return lookRequest(filled.video_url, frameLookOf(spec));
+    const look = frameLookOf(spec);
+    return lookRequest(filled.video_url, filled.shape ? { ...look, shape: filled.shape } : look);
   },
 }) as unknown as StepDefinition;
 

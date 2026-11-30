@@ -52,7 +52,13 @@ describe("the Effects page", () => {
     expect(screen.getByRole("heading", { name: "Effects" })).toBeVisible();
     const pieces = BUILTIN_ENTRIES.filter((entry) => entry.kind === "piece");
     expect(cards()).toEqual(pieces.map((entry) => entry.id));
-    expect(screen.getByRole("tab", { name: /Sounds\s*9/ })).toBeVisible();
+    expect(
+      screen.getByRole("tab", {
+        name: new RegExp(
+          `Sounds\\s*${BUILTIN_ENTRIES.filter((entry) => entry.kind === "sound").length}`,
+        ),
+      }),
+    ).toBeVisible();
     expect(screen.getByRole("link", { name: /Stat Card/ })).toHaveAttribute(
       "href",
       "/effects/view?id=builtin%3Apiece%2Fstat",
@@ -100,10 +106,10 @@ describe("the Effects page", () => {
   });
 
   test("says what an empty tab is for", async () => {
-    place.search = "tab=looks";
-    library();
+    place.search = "tab=edit-styles";
+    answerQuery(api.styleLibrary.list, { entries: [], clients: {} });
     renderInApp(<EffectsView />);
-    expect(screen.getByText(/No looks yet/)).toBeVisible();
+    expect(screen.getByText(/No edit styles yet/)).toBeVisible();
   });
 
   test("lists Takewon's twelve edit styles on their tab", () => {
@@ -128,6 +134,17 @@ describe("an effect's own page", () => {
     expect(screen.getByText(/It sits at the top for about 3 seconds\./)).toBeVisible();
     expect(screen.getByText(/It needs the speaker cut out from the background\./)).toBeVisible();
     expect(screen.getByText("builtin:piece/big_text")).toBeVisible();
+  });
+
+  test("says the audiogram fills the whole frame", () => {
+    place.search = "id=builtin%3Apiece%2Faudiogram";
+    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+      builtinEntry(String(args.id)),
+    );
+    library();
+    renderInApp(<EffectView />);
+    expect(screen.getByRole("heading", { name: "Audiogram" })).toBeVisible();
+    expect(screen.getByText(/It fills the whole frame\./)).toBeVisible();
   });
 
   test("lists the pieces a motion style uses, each linking to its page", () => {

@@ -35,7 +35,7 @@ export const EMPTY_TAB: Record<string, string> = {
     "No looks yet. Copy the look of a video you like with the Match A Saved Look step, and it shows here.",
   "edit-styles":
     "No edit styles yet. An edit style puts the cut pace, captions, graphics, B-Roll, colour and sound together under one name.",
-  kits: "No kits yet. Kits are sets made to go together: caption, titles, transitions, sound, end screen, quote card, carousel and thumbnail.",
+  kits: "No kits yet. Kits are sets made to go together: captions, titles, transitions, sound, looks, openings, end screens, quote cards, progress bars, audiograms, carousels and thumbnails.",
 };
 
 /** Plain words for what fills a piece. */
@@ -63,6 +63,7 @@ export const PLACE_WORDS: Record<string, string> = {
   side: "the side",
   corner: "a corner",
   top: "the top",
+  full: "the whole frame",
 };
 
 /** "a, b and c". */

@@ -12,21 +12,25 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
+import { BUILTIN_LOOKS_KITS } from "@takewon/style-library";
 
 /** The step's setting that names the look. */
 export const LOOK_SETTING = "look";
 const FIRST = "__first__";
 
 /**
- * Which saved look the Match A Saved Look step uses, picked from the team's looks by name.
- * Left on the first, a look added or renamed later needs nothing changed here. A new look
- * is copied from a video right here, and the step then uses it.
+ * Which saved look the Match A Saved Look step uses, picked from the team's looks by name,
+ * or one of Takewon's looks kits. Left on the first, a look added or renamed later needs
+ * nothing changed here. A new look is copied from a video right here, and the step then
+ * uses it.
  */
 export function LookPicker({
   nodeId,
@@ -45,47 +49,57 @@ export function LookPicker({
   if (!shown) return null;
   const { looks } = shown;
   const named = typeof input[LOOK_SETTING] === "string" ? (input[LOOK_SETTING] as string) : "";
-  const picked = looks.find((look) => look.name.toLowerCase() === named.trim().toLowerCase());
+  const same = (name: string) => name.toLowerCase() === named.trim().toLowerCase();
+  const picked = looks.find((look) => same(look.name));
+  const kit = picked ? undefined : BUILTIN_LOOKS_KITS.find((one) => same(one.name));
   const { [LOOK_SETTING]: _old, ...rest } = input;
   const use = (name: string) => {
     setCopying(false);
     onChange({ ...rest, [LOOK_SETTING]: name });
   };
 
-  if (looks.length === 0) {
-    return (
-      <div className="flex flex-col gap-2" data-look-copy>
-        <p className="text-sm font-medium">Look</p>
-        <p className="text-muted-foreground text-sm text-pretty">
-          Your team has no saved looks yet. Copy one from a video you like, and this step will use
-          it.
-        </p>
-        <CopyLookFromVideo shown={shown} onSaved={use} />
-      </div>
-    );
-  }
-  const shownLook = picked ?? (named ? null : looks[0]);
+  const shownLook = picked ?? (named || kit ? null : looks[0]);
+  const value = picked?.name ?? kit?.name ?? (named ? named : looks.length ? FIRST : "");
+  // With no looks saved and none picked, copying one is the first thing offered.
+  const copyOpen = Boolean(shown.study) || copying || (looks.length === 0 && !named);
   return (
     <div className="flex flex-col gap-4">
       <Field>
         <FieldLabel htmlFor={id}>Look</FieldLabel>
         <Select
-          value={picked?.name ?? (named ? named : FIRST)}
-          onValueChange={(value) =>
-            onChange(value === FIRST ? rest : { ...rest, [LOOK_SETTING]: value })
+          value={value}
+          onValueChange={(next) =>
+            onChange(next === FIRST ? rest : { ...rest, [LOOK_SETTING]: next })
           }
         >
           <SelectTrigger id={id} className="w-full">
-            <SelectValue />
+            <SelectValue placeholder="Pick a look" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={FIRST}>{`Your first look (${looks[0].name})`}</SelectItem>
-            {looks.map((look) => (
-              <SelectItem key={look._id} value={look.name}>
-                {look.name}
-              </SelectItem>
-            ))}
-            {named && !picked && <SelectItem value={named}>{`${named} (removed)`}</SelectItem>}
+            {looks.length > 0 && (
+              <SelectGroup>
+                <SelectLabel>Your looks</SelectLabel>
+                <SelectItem value={FIRST}>{`Your first look (${looks[0].name})`}</SelectItem>
+                {looks.map((look) => (
+                  <SelectItem key={look._id} value={look.name}>
+                    {look.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
+            <SelectGroup>
+              <SelectLabel>Takewon looks</SelectLabel>
+              {BUILTIN_LOOKS_KITS.filter(
+                (one) => !looks.some((look) => look.name.toLowerCase() === one.name.toLowerCase()),
+              ).map((one) => (
+                <SelectItem key={one.id} value={one.name}>
+                  {one.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            {named && !picked && !kit && (
+              <SelectItem value={named}>{`${named} (removed)`}</SelectItem>
+            )}
           </SelectContent>
         </Select>
         <p className="text-muted-foreground text-xs text-pretty">
@@ -95,12 +109,16 @@ export function LookPicker({
               {shownLook.captionStyle &&
                 ` Its captions are the caption style "${shownLook.captionStyle}": pick it in a captions step after this one.`}
             </>
-          ) : (
+          ) : kit ? (
+            `${kit.summary} Pick the shape to make below, or leave it to keep vertical.`
+          ) : named ? (
             `There is no look called "${named}" any more, so this step will stop. Pick another.`
+          ) : (
+            "Your team has no saved looks yet. Pick one of Takewon's, or copy one from a video you like."
           )}
         </p>
       </Field>
-      {shown.study || copying ? (
+      {copyOpen ? (
         <div className="flex flex-col gap-2" data-look-copy>
           <CopyLookFromVideo shown={shown} onSaved={use} />
           {copying && !shown.study && (

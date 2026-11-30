@@ -36,7 +36,7 @@ function HowItShows({ body }: { body: Record<string, unknown> }) {
   return (
     <Part title="How it shows">
       <p>
-        {place && `It sits at ${place}`}
+        {place && `${body.place === "full" ? "It fills" : "It sits at"} ${place}`}
         {seconds !== null && ` for about ${seconds} seconds`}
         {place || seconds !== null ? ". " : ""}
         {inputs.length > 0 ? `It is filled with ${listWords(inputs)}. ` : ""}

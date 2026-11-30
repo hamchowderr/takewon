@@ -911,6 +911,7 @@ const RECIPE_CATEGORY: Record<string, StarterCategory> = {
   "recipe-song-teasers": "music",
   "recipe-beat-cut": "music",
   "recipe-split-shots": "clips",
+  "recipe-progress-bar": "clips",
   [SEPARATE_MIC_STEP]: "audio",
 };
 
