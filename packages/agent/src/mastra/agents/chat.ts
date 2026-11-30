@@ -22,6 +22,7 @@ import { turnRequestContextSchema } from '../lib/turn-keys';
 import { chatWorkspaceFor } from '../lib/workspace';
 import { screenStateProcessor } from '../takewon/screen';
 import { TEAM_AGENT_INSTRUCTIONS, teamAgentTools } from '../takewon/team-agent-tools';
+import { COMPUTER_INSTRUCTIONS, computerTools } from '../takewon/computer-link';
 import { TAKEWON_INSTRUCTIONS, takewonTools } from '../takewon/tools';
 import { listSchedules, startSchedule, stopSchedule } from '../tools/schedule';
 
@@ -231,7 +232,7 @@ export function chatInstructions(f: ChatFeatures): string {
     '- Keep responses tight and skimmable. Use markdown (lists, code blocks) where it helps.',
     '- Never fabricate tool results; only state what the tools return.',
   ];
-  return `${TAKEWON_INSTRUCTIONS}\n\nGeneral:\n${lines.join('\n')}`;
+  return `${TAKEWON_INSTRUCTIONS}\n\n${COMPUTER_INSTRUCTIONS}\n\nGeneral:\n${lines.join('\n')}`;
 }
 
 /**
@@ -249,6 +250,8 @@ export function chatTools(f: ChatFeatures) {
     ...(f.generateImage ? { generateImage } : {}),
     ...takewonTools,
     ...teamAgentTools,
+    // The person's own computer, through the desktop app (takewon/computer-link.ts).
+    ...computerTools,
     setGoal,
     // Keyed by their ids: the key is the name the model is offered and that approvals,
     // categories and the instructions use, so it must match `start_schedule` etc.

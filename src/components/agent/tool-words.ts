@@ -211,6 +211,48 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         ],
       };
     }
+    case "computer_status":
+      return { title: "Checking this computer", question: "", lines: [] };
+    case "computer_choose_files":
+      return {
+        title: "Choosing files on this computer",
+        question: "Open your file picker?",
+        lines: [
+          "You choose which files to send. Nothing else on this computer is read.",
+          `They go to ${isText(given?.folder) ? `Uploads/${given.folder.replace(/^Uploads\/?/i, "")}` : "Uploads"}.`,
+        ],
+      };
+    case "computer_watch_folder":
+      return {
+        title: "Choosing a folder on this computer",
+        question: "Open your folder picker?",
+        lines: [
+          "New files in the folder you choose start this automation while the desktop app is open.",
+        ],
+      };
+    case "computer_save_for_editor": {
+      const editor = EDITOR_NAMES[String(given?.open)];
+      return {
+        title: "Saving files to this computer",
+        question: editor
+          ? `Save this run and open it in ${editor}?`
+          : "Save this run to this computer?",
+        lines: [
+          "The timelines, the original recording and the finished clips go in one folder in Videos/Takewon.",
+          ...(editor ? [`Then the timeline opens in ${editor}.`] : []),
+        ],
+      };
+    }
+    case "computer_open_saved":
+      return {
+        title: given?.show ? "Showing a file" : "Opening a file",
+        question: given?.show ? "Show this file in its folder?" : "Open this file?",
+        lines: [
+          isText(given?.path)
+            ? (given.path.split(/[\\/]/).pop() ?? given.path)
+            : "A file Takewon saved",
+        ],
+      };
     case "ask_for_help":
       return {
         title: "Asking support",
@@ -488,6 +530,23 @@ export function resultWords(name: string | undefined, result: unknown): string[]
     const made = Array.isArray(value.made) ? value.made.filter(isText) : [];
     return made.length ? [`Made ${made.map(folderText).join(", ")}`] : ["It was already there."];
   }
+  if (name === "computer_status") {
+    return value.connected ? ["The desktop app is connected."] : ["The desktop app is not open."];
+  }
+  if (name === "computer_choose_files") {
+    const sent = Array.isArray(value.sent) ? value.sent.length : 0;
+    const failed = Array.isArray(value.failed) ? value.failed.filter(isText) : [];
+    return [
+      sent ? `Sent ${count(sent, "file", "files")}` : "Nothing was chosen.",
+      ...(failed.length ? [`Could not send: ${failed.join(", ")}`] : []),
+    ];
+  }
+  if (name === "computer_save_for_editor" && isText(value.folder)) {
+    return [
+      `Saved to ${value.folder}`,
+      ...(isText(value.opened) ? [`Opened ${value.opened}`] : []),
+    ];
+  }
   if (name === "ask_for_help" && typeof value.number === "number") {
     return [`Sent as request #${value.number}`];
   }
@@ -570,6 +629,13 @@ export function errorWords(error: string): string {
 }
 
 const isText = (item: unknown): item is string => typeof item === "string" && item.length > 0;
+
+/** The editors a run can be opened in from this computer, by the id the agent passes. */
+const EDITOR_NAMES: Record<string, string> = {
+  premiere: "Premiere Pro",
+  resolve: "DaVinci Resolve",
+  finalcut: "Final Cut Pro",
+};
 
 /** "TikTok", "TikTok and X", "TikTok, X and LinkedIn". */
 function listWords(items: string[]): string {
