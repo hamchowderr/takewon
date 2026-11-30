@@ -22,6 +22,7 @@ import {
   History,
   Home,
   Inbox,
+  Layers,
   Library,
   LifeBuoy,
   ListChecks,
@@ -89,6 +90,7 @@ const navEveryday: NavItem[] = [
   { title: "Clients", url: "/clients", icon: Contact },
   { title: "Creators", url: "/creators", icon: Camera },
   { title: "Library", url: "/library", icon: Library },
+  { title: "Effects", url: "/effects", icon: Layers },
   { title: "Files", url: "/files", icon: FolderTree },
 ];
 

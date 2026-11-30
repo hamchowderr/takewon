@@ -94,6 +94,18 @@ export async function postToChannel(
   return typeof sent?.id === "string" ? sent.id : null;
 }
 
+/** Posts a message with buttons to a channel, thread or direct message. Returns its id. */
+export async function postMessage(
+  channelId: string,
+  message: DiscordMessage,
+): Promise<string | null> {
+  const sent = await call("POST", `/channels/${channelId}/messages`, {
+    ...message,
+    allowed_mentions: { parse: [] },
+  });
+  return typeof sent?.id === "string" ? sent.id : null;
+}
+
 /** Starts a public thread from a message. Returns the thread's id, or null. */
 export async function startThread(
   channelId: string,

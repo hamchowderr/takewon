@@ -143,7 +143,12 @@ export const forTeam = query({
         : null,
       teamsSeen: seen.map((one) => one.teamName),
       me: me
-        ? { name: me.name, linkedAt: me.linkedAt, via: "teams" as const }
+        ? {
+            name: me.name,
+            linkedAt: me.linkedAt,
+            via: "teams" as const,
+            personalChat: Boolean(me.personalConversationId),
+          }
         : microsoft
           ? { name: microsoft.msName, linkedAt: microsoft.connectedAt, via: "microsoft" as const }
           : null,
@@ -480,6 +485,84 @@ export const sawTeam = internalMutation({
     }
   },
 });
+
+// Each member's own chat with the bot, for their own alerts.
+
+/** Keeps where a member's 1:1 chat with the bot is, once it is known. */
+export const rememberPersonalChat = internalMutation({
+  args: { id: v.id("teamsPeople"), conversationId: v.string(), serviceUrl: v.string() },
+  handler: async (ctx, args) => {
+    const row = await ctx.db.get(args.id);
+    if (!row) return;
+    if (
+      row.personalConversationId === args.conversationId &&
+      row.personalServiceUrl === args.serviceUrl
+    ) {
+      return;
+    }
+    await ctx.db.patch(args.id, {
+      personalConversationId: args.conversationId,
+      personalServiceUrl: args.serviceUrl,
+    });
+  },
+});
+
+/**
+ * Where a member's own alerts go in Teams: their 1:1 chat with the bot when it is known,
+ * and otherwise enough to start one (their Microsoft account, their organization and an
+ * address Teams answers for it).
+ */
+export const personalTargets = internalQuery({
+  args: { organizationId: v.string(), userIds: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    const tenant = await ctx.db
+      .query("teamsTenants")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .unique();
+    if (!tenant) return [];
+    const seen = await ctx.db
+      .query("teamsTeams")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .first();
+    const fallbackServiceUrl = tenant.alertServiceUrl ?? seen?.serviceUrl ?? globalServiceUrl();
+    const found: {
+      userId: string;
+      linkId: Id<"teamsPeople">;
+      aadObjectId: string;
+      tenantId: string;
+      conversationId: string | null;
+      serviceUrl: string;
+    }[] = [];
+    for (const userId of args.userIds) {
+      const link = await ctx.db
+        .query("teamsPeople")
+        .withIndex("by_member", (q) =>
+          q.eq("organizationId", args.organizationId).eq("userId", userId),
+        )
+        .unique();
+      if (!link) continue;
+      found.push({
+        userId,
+        linkId: link._id,
+        aadObjectId: link.aadObjectId,
+        tenantId: tenant.tenantId,
+        conversationId: link.personalConversationId ?? null,
+        serviceUrl: link.personalServiceUrl ?? fallbackServiceUrl,
+      });
+    }
+    return found;
+  },
+});
+
+/**
+ * Teams' own address for starting a chat when no message has told us one. Microsoft asks
+ * that the address from an incoming message is used whenever there is one; this is only
+ * for a member who has never written to the bot. TEAMS_SERVICE_URL sets it for a
+ * government cloud.
+ */
+export function globalServiceUrl(): string {
+  return process.env.TEAMS_SERVICE_URL?.trim() || "https://smba.trafficmanager.net/teams/";
+}
 
 // Alerts in a Teams channel.
 
