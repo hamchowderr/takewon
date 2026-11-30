@@ -98,7 +98,7 @@ describe("the style setup", () => {
       motion: { preset: "clean-talking-head", handle: "@examplestudio" },
     });
     expect(toastSuccess).toHaveBeenCalled();
-    expect(screen.getByRole("link", { name: "See it in Brand settings" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See it in your brand kit" })).toBeTruthy();
   });
 
   test("reads a pasted guide without the backend", async () => {

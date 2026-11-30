@@ -5,6 +5,7 @@ import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/s
 import { deliveryFolderOf } from "./lib/clients";
 import { MANAGER_ROLES, isMember, requireMember } from "./lib/authz";
 import { checkedBrand, checkedMusic } from "./lib/brand";
+import { brandOfKit, clientKit, kitRow, kitWithBrand, writeKit } from "./lib/brandKits";
 import { brandAndMusicOf } from "./lib/queue";
 import { brandValidator, musicValidator } from "./schema";
 import { removePortal } from "./paid/portal";
@@ -79,8 +80,8 @@ async function summaryOf(ctx: QueryCtx, client: Doc<"clients">) {
   return {
     _id: client._id,
     name: client.name,
-    logo: client.brand?.logo ?? null,
-    color: client.brand?.color ?? null,
+    logo: brandOfKit(await clientKit(ctx, client)).logo ?? null,
+    color: brandOfKit(await clientKit(ctx, client)).color ?? null,
     automations: automations.length,
     projects: projects.length,
     createdAt: client._creationTime,
@@ -106,6 +107,7 @@ export const get = query({
     if (!client || !(await isMember(ctx, client.organizationId))) return null;
     const { role } = await requireMember(ctx, client.organizationId);
     const team = await brandAndMusicOf(ctx, client.organizationId);
+    const own = await clientKit(ctx, client);
     const automations = await ctx.db
       .query("automations")
       .withIndex("by_client", (q) => q.eq("clientId", client._id))
@@ -119,8 +121,8 @@ export const get = query({
       _id: client._id,
       organizationId: client.organizationId,
       name: client.name,
-      brand: client.brand ?? {},
-      music: client.music ?? [],
+      brand: brandOfKit(own),
+      music: own.music ?? [],
       // What steps use where the client has set nothing.
       teamBrand: team.brand,
       teamMusic: team.music,
@@ -172,12 +174,19 @@ export const rename = mutation({
 export const setBrand = mutation({
   args: { clientId: v.id("clients"), brand: brandValidator, music: v.optional(musicValidator) },
   handler: async (ctx, args) => {
-    const { client } = await loadForMember(ctx, args.clientId);
-    const brand = await checkedBrand(ctx, client.organizationId, args.brand, client.brand);
+    const { client, userId } = await loadForMember(ctx, args.clientId);
+    const saved = await clientKit(ctx, client);
+    const brand = await checkedBrand(ctx, client.organizationId, args.brand, brandOfKit(saved));
     const music = args.music
-      ? await checkedMusic(ctx, client.organizationId, args.music, client.music)
-      : client.music;
-    await ctx.db.patch(client._id, { brand, music: music && music.length > 0 ? music : undefined });
+      ? await checkedMusic(ctx, client.organizationId, args.music, saved.music)
+      : undefined;
+    await writeKit(
+      ctx,
+      client.organizationId,
+      client._id,
+      kitWithBrand(saved, brand, music),
+      userId,
+    );
   },
 });
 
@@ -237,6 +246,9 @@ export const remove = mutation({
         .take(2000);
       for (const row of rows) await ctx.db.patch(row._id, { clientId: undefined });
     }
+    // Its brand kit goes with it.
+    const kit = await kitRow(ctx, client.organizationId, client._id);
+    if (kit) await ctx.db.delete(kit._id);
     // Its portal link stops working, and so do the review rooms it opened.
     const portals = await ctx.db
       .query("clientPortals")

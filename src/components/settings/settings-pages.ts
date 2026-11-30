@@ -40,11 +40,6 @@ export const SETTINGS_GROUPS = [
     label: "Look",
     pages: [
       {
-        slug: "brand",
-        title: "Brand",
-        description: "Set once. Any step that adds a logo, text or music uses these by itself.",
-      },
-      {
         slug: "captions",
         title: "Captions",
         description:
@@ -232,7 +227,11 @@ export function settingsLocation(pathname: string) {
  * link is pasted, so they moved beside Paste a link in the Library, as Site Sign-Ins.
  */
 export const SITE_SIGN_INS_HREF = "/library?open=site-sign-ins";
-const LEFT_SETTINGS: Record<string, string> = { "video-links": SITE_SIGN_INS_HREF };
+const LEFT_SETTINGS: Record<string, string> = {
+  "video-links": SITE_SIGN_INS_HREF,
+  // Brand kits moved out of Settings to their own page, where they are used (2026-11-29).
+  brand: "/brand",
+};
 
 /** Addresses settings used to have, and the page each now lives on. */
 const MOVED: Record<string, SettingsSlug | IntegrationSlug> = {
@@ -245,11 +244,11 @@ const MOVED: Record<string, SettingsSlug | IntegrationSlug> = {
 
 /**
  * The address an old one (`/settings/slack`, `/settings/chat`) or an old section link
- * (`#jobs`) now lives at. Anything unknown opens Brand.
+ * (`#jobs`) now lives at. Anything unknown opens Account.
  */
 export function settingsPathFor(hashOrSlug: string): string {
   const id = hashOrSlug.replace(/^#/, "");
   if (LEFT_SETTINGS[id]) return LEFT_SETTINGS[id];
   const known = settingsPage(id)?.slug ?? integration(id)?.slug ?? MOVED[id];
-  return settingsHref(known ?? "brand");
+  return settingsHref(known ?? "account");
 }

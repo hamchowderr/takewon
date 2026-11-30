@@ -65,7 +65,7 @@ const PAGES: Array<[match: RegExp, videos: number[]]> = [
   [/^\/files/, [14, 15]],
   [/^\/steps/, [6]],
   [/^\/jobs/, [26, 6]],
-  [/^\/settings\/brand/, [7]],
+  [/^\/brand(\/|$)/, [7]],
   [/^\/settings\/(captions|motion|broll)/, [7, 23]],
   [/^\/settings\/team(\/|$)/, [10]],
   [/^\/settings\/notifications/, [28]],

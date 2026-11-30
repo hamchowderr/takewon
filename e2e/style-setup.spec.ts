@@ -22,8 +22,8 @@ test("a website becomes a style board the team saves as its brand", async ({ pag
     timeout: 30_000,
   });
 
-  // Brand settings points to it.
-  await page.goto("/settings/brand");
+  // The team's brand kit points to it.
+  await page.goto("/brand/team");
   await page.getByRole("link", { name: "Set up my style" }).click();
   await expect(page).toHaveURL(/\/brand\/style-setup$/);
   await expect(page.getByRole("heading", { level: 1, name: "Style Setup" })).toBeVisible();
@@ -45,12 +45,12 @@ test("a website becomes a style board the team saves as its brand", async ({ pag
   await colours.getByRole("textbox", { name: "Main colour value" }).fill("#5B3DF5");
   await page.getByRole("radio", { name: "One word" }).click();
   await page.getByRole("button", { name: "Use this style" }).click();
-  await expect(page.getByRole("link", { name: "See it in Brand settings" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "See it in your brand kit" })).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Style Saved.png` });
 
-  // The brand page now carries the board's colour and font.
-  await page.getByRole("link", { name: "See it in Brand settings" }).click();
-  await expect(page).toHaveURL(/\/settings\/brand/);
+  // The team's brand kit now carries the board's colour and font.
+  await page.getByRole("link", { name: "See it in your brand kit" }).click();
+  await expect(page).toHaveURL(/\/brand\/team$/);
   await expect(page.locator('input[value="#5B3DF5"]').first()).toBeAttached();
   await expect(page.locator('input[value="Lato"]').first()).toBeAttached();
 });

@@ -1,6 +1,6 @@
 import type { Tour } from "@/components/ui/tour";
 
-/** A short walk around the brand settings, the first time someone opens them. */
+/** A short walk around the team's brand kit, the first time someone opens it on the Brand page. */
 export const BRAND_TOUR: Tour = {
   id: "brand",
   steps: [

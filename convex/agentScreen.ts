@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { startingFileName } from "./lib/outputs";
+import { clientKit } from "./lib/brandKits";
 
 /**
  * What the person has open in the dashboard, in a few plain lines for the agent: which
@@ -178,7 +179,7 @@ async function describeScreen(
     case "client": {
       const client = await own(ctx, "clients", organizationId, id);
       if (!client) return null;
-      return `The client ${client.name}'s page (id ${client._id}). ${client.brand ? `${client.name} has its own brand settings.` : `${client.name} uses the team's brand.`}`;
+      return `The client ${client.name}'s page (id ${client._id}). ${Object.keys(await clientKit(ctx, client)).length > 0 ? `${client.name} has its own brand kit, on top of the team's.` : `${client.name} uses the team's brand kit.`}`;
     }
     case "review": {
       const review = await own(ctx, "reviews", organizationId, id);

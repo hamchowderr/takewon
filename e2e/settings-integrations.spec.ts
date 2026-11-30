@@ -34,14 +34,13 @@ test("the settings menu is short, and every app lives under Integrations", async
   await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   // The menu: four short groups, no app listed in it.
-  await page.goto("/settings/brand");
+  await page.goto("/settings/account");
   const menu = page.getByRole("navigation", { name: "Settings" });
   await expect(menu.getByRole("link")).toHaveText([
     "Account",
     "Notifications",
     "Members",
     "Integrations",
-    "Brand",
     "Captions",
     "Motion",
     "Toolkit",

@@ -90,6 +90,7 @@ const navEveryday: NavItem[] = [
   { title: "Creators", url: "/creators", icon: Camera },
   { title: "Library", url: "/library", icon: Library },
   { title: "Effects", url: "/effects", icon: Layers },
+  { title: "Brand", url: "/brand", icon: Palette },
   { title: "Files", url: "/files", icon: FolderTree },
 ];
 
@@ -106,7 +107,7 @@ export const navMain: NavItem[] = [...navEveryday, ...navBuilder];
 /** Get Help sits at the bottom of the menu, apart from the pages above. */
 const HELP: NavItem = { title: "Get Help", url: "/help", icon: LifeBuoy };
 
-/** Pages reached from somewhere else (Style Setup from Brand settings): named, not in the menu. */
+/** Pages reached from somewhere else (Style Setup from the team's brand kit): named, not in the menu. */
 const OFF_MENU: NavItem[] = [{ title: "Style Setup", url: "/brand/style-setup", icon: Palette }];
 
 export function navItemFor(pathname: string) {
@@ -125,7 +126,6 @@ export const isSettingsPath = (pathname: string) =>
 const SETTINGS_ICONS: Record<SettingsSlug, React.ComponentType<{ className?: string }>> = {
   account: CircleUser,
   notifications: Bell,
-  brand: Palette,
   captions: Captions,
   motion: PanelsTopLeft,
   team: Users,

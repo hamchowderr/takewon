@@ -40,6 +40,7 @@ import { getEdition } from "./lib/edition";
 import { teamLooksOf } from "./lib/looks";
 import { motionSetupOf } from "./lib/motion";
 import { checkedBrand, checkedMusic } from "./lib/brand";
+import { brandOfKit, kitWithBrand, teamKit, writeKit } from "./lib/brandKits";
 import { editorsOf } from "./lib/exports";
 import { DEFAULT_KEEP_DAYS, MAX_KEEP_DAYS, MIN_KEEP_DAYS } from "./lib/inBetween";
 import {
@@ -272,24 +273,13 @@ export const setAiLimit = mutation({
 export const setBrand = mutation({
   args: { organizationId: v.string(), brand: brandValidator, music: v.optional(musicValidator) },
   handler: async (ctx, args) => {
-    await requireMember(ctx, args.organizationId, MANAGER_ROLES);
-    const existing = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .first();
-    const brand = await checkedBrand(ctx, args.organizationId, args.brand, existing?.brand);
+    const { userId } = await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    const saved = await teamKit(ctx, args.organizationId);
+    const brand = await checkedBrand(ctx, args.organizationId, args.brand, brandOfKit(saved));
     const music = args.music
-      ? await checkedMusic(ctx, args.organizationId, args.music, existing?.music)
-      : existing?.music;
-    if (existing) await ctx.db.patch(existing._id, { brand, ...(music ? { music } : {}) });
-    else {
-      await ctx.db.insert("teamSettings", {
-        organizationId: args.organizationId,
-        maxParallelJobs: DEFAULT_PARALLEL_JOBS,
-        brand,
-        ...(music ? { music } : {}),
-      });
-    }
+      ? await checkedMusic(ctx, args.organizationId, args.music, saved.music)
+      : undefined;
+    await writeKit(ctx, args.organizationId, null, kitWithBrand(saved, brand, music), userId);
   },
 });
 

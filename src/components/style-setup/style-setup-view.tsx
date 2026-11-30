@@ -214,8 +214,8 @@ export function StyleSetupView() {
               Start again
             </Button>
             {saved && (
-              <Link href="/settings/brand" className="text-sm underline underline-offset-4">
-                See it in Brand settings
+              <Link href="/brand/team" className="text-sm underline underline-offset-4">
+                See it in your brand kit
               </Link>
             )}
           </div>

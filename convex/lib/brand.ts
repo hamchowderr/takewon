@@ -27,7 +27,7 @@ const FILE_NAMES: Partial<Record<BrandKey, string>> = {
  * being saved; the Brand page marks it on its own row. Only a newly picked upload that is
  * not there is refused, naming the file.
  */
-async function checkFile(
+export async function checkFile(
   ctx: MutationCtx,
   organizationId: string,
   key: BrandKey,
@@ -45,7 +45,7 @@ async function checkFile(
   }
 }
 
-const goneMessage = (what: string) =>
+export const goneMessage = (what: string) =>
   `The ${what} you picked is no longer in your uploads. Pick it again, or clear it.`;
 
 /**

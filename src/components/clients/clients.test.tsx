@@ -73,27 +73,23 @@ describe("a client's page", () => {
       "/automations/a1",
     );
     expect(
-      screen.getByText(/uses your team's: colour #112233, font Team Font/),
+      screen.getByText("Its own colour #FF0000. Everything else comes from your team's kit."),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open brand kit" })).toHaveAttribute(
+      "href",
+      "/brand/clients/k1",
+    );
     expect(screen.getByText("Clients/Acme/")).toBeInTheDocument();
   });
 
-  test("its brand saves to the client, not the team", async () => {
-    const user = userEvent.setup();
-    answerQuery(api.clients.get, client());
+  test("a client with nothing of its own says it uses the team's kit", () => {
+    answerQuery(api.clients.get, client({ brand: {} }));
     answerQuery(api.projects.list, []);
     answerQuery(api.storage.listUploads, []);
-    const setBrand = mutationOf(api.clients.setBrand);
-    const teamBrand = mutationOf(api.teamSettings.setBrand);
     renderInApp(<ClientView clientId={"k1" as never} />);
-    await user.type(screen.getByLabelText("Font"), "Inter");
-    await user.click(screen.getByRole("button", { name: "Save client brand" }));
-    expect(setBrand).toHaveBeenCalledWith({
-      clientId: "k1",
-      brand: { color: "#FF0000", font: "Inter" },
-      music: [],
-    });
-    expect(teamBrand).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Nothing of its own yet, so its videos use your team's kit."),
+    ).toBeInTheDocument();
   });
 
   test("sets a delivery folder, renames, and deletes", async () => {

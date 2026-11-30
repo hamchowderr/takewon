@@ -3,6 +3,7 @@ import { getStep, isTeamStepId, SAVED_LOOK_STEP, userInputSchema } from "@takewo
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { brandOfKit, resolveBrandKit } from "./brandKits";
 import { onOperatorToolkit } from "./edition";
 import { lookSettingFor, teamLooksOf } from "./looks";
 import { withKeptMask } from "./masks";
@@ -29,34 +30,19 @@ export async function parallelLimit(ctx: QueryCtx, organizationId: string): Prom
 export type MusicTrack = { name: string; file: string };
 
 /**
- * The team's logo, colour and font from its settings, and its music library. The first
- * track is the one a step uses when it does not pick another, so it is also `brand.music`.
- * For an automation that is for a client, what the client set comes first: its logo,
- * colour and font each fill in before the team's, and its music, when it has any,
- * replaces the team's library.
+ * The brand steps use, from the finished brand kit (convex/lib/brandKits.ts): the logo,
+ * colour and font, card, intro and outro, and the music library. The first track is the
+ * one a step uses when it does not pick another, so it is also `brand.music`. For an
+ * automation that is for a client, the client's kit fills in on top of the team's, and its
+ * music, when it has any, replaces the team's library.
  */
 export async function brandAndMusicOf(
   ctx: QueryCtx,
   organizationId: string,
   clientId?: Id<"clients"> | null,
 ): Promise<{ brand: Brand; music: MusicTrack[] }> {
-  const settings = await ctx.db
-    .query("teamSettings")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .first();
-  const { music: single, ...team } = settings?.brand ?? {};
-  // Before the library there was one track, kept on the brand itself.
-  let music = settings?.music ?? (single ? [{ name: "Background music", file: single }] : []);
-  let rest: Brand = team;
-  const client = clientId ? await ctx.db.get(clientId) : null;
-  if (client && client.organizationId === organizationId) {
-    const own = Object.entries(client.brand ?? {}).filter(
-      ([key, value]) => key !== "music" && value,
-    );
-    rest = { ...team, ...Object.fromEntries(own) };
-    if (client.music && client.music.length > 0) music = client.music;
-  }
-  return { brand: music[0] ? { ...rest, music: music[0].file } : rest, music };
+  const finished = await resolveBrandKit(ctx, { organizationId, clientId });
+  return { brand: brandOfKit(finished.kit), music: finished.music };
 }
 
 /** The logo, colour, font and first music track steps use. Empty when none are set. */

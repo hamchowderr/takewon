@@ -467,7 +467,7 @@ export const sendWelcome = internalAction({
           homeUrl: siteUrl("/"),
           uploadsUrl: siteUrl("/library"),
           readyMadeUrl: siteUrl("/automations/new"),
-          brandUrl: siteUrl("/settings/brand"),
+          brandUrl: siteUrl("/brand"),
         },
         emailBranding(sending.fromName),
       ),

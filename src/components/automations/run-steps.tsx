@@ -127,7 +127,7 @@ function stepSentence(
     const nodeType = step.startedAt ? nodeTypeOf(node) : undefined;
     const wanted = nodeType?.skipsWithout ? nodeType.brand?.[nodeType.skipsWithout] : undefined;
     if (wanted) {
-      return `Passed over until your team adds its ${BRAND_WORDS[wanted]} in Settings, under Brand.`;
+      return `Passed over until your team adds its ${BRAND_WORDS[wanted]} on the Brand page.`;
     }
     return "No files came this way.";
   }

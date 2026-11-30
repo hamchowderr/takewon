@@ -1,0 +1,200 @@
+import { api } from "@convex/_generated/api";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, test } from "vitest";
+
+import { navMain } from "@/components/app-shell/app-sidebar";
+import { BRAND_TOUR } from "@/components/settings/brand-tour";
+import { answerQuery, mutationOf, toastSuccess } from "@/test/convex";
+import { renderInApp, TEAM } from "@/test/render";
+import { missingTourTargets } from "@/test/tours";
+
+import { BrandKitsView } from "./brand-kits-view";
+import { KitEditor } from "./kit-editor";
+
+const summary = (over: Record<string, unknown> = {}) => ({
+  logo: null,
+  colors: ["#112233", "#FACC15"],
+  heading: "Archivo",
+  filled: 4,
+  of: 17,
+  ...over,
+});
+
+const teamKit = {
+  logos: { full: "https://example.com/logo.png" },
+  colors: { primary: "#112233", accent: "#FACC15", extra: ["#00FF00"] },
+  fonts: { heading: "Archivo", body: "Geist" },
+  music: [{ name: "Upbeat", file: "https://example.com/upbeat.mp3" }],
+};
+
+function kitPage(over: Record<string, unknown> = {}) {
+  return {
+    name: "Salt House",
+    clientId: null,
+    own: teamKit,
+    finished: teamKit,
+    sources: {},
+    team: null,
+    canEdit: true,
+    ...over,
+  };
+}
+
+describe("the Brand page", () => {
+  test("is in the menu, after Library and Effects", () => {
+    const titles = navMain.map((item) => item.title);
+    expect(titles.indexOf("Brand")).toBe(titles.indexOf("Effects") + 1);
+  });
+
+  test("lists the team's kit, then each client's, each opening its own kit", () => {
+    answerQuery(api.brandKits.list, {
+      team: { name: "Salt House", ...summary() },
+      clients: [
+        { clientId: "k1", name: "Example Studio", ...summary({ filled: 0 }) },
+        { clientId: "k2", name: "Bright Co", ...summary({ filled: 2, colors: ["#FF0000"] }) },
+      ],
+      canEditTeam: true,
+    });
+    renderInApp(<BrandKitsView />);
+    const rows = screen.getAllByRole("listitem");
+    expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/brand/team");
+    expect(within(rows[0]).getByText("4 settings set")).toBeInTheDocument();
+    expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/brand/clients/k1");
+    expect(within(rows[1]).getByText("Uses your team's kit")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("2 settings of its own")).toBeInTheDocument();
+    expect(within(rows[2]).getByLabelText("Colours #FF0000")).toBeInTheDocument();
+  });
+
+  test("without clients, says each one gets a kit and links to adding one", () => {
+    answerQuery(api.brandKits.list, {
+      team: { name: "Salt House", ...summary({ filled: 0, colors: [], heading: null }) },
+      clients: [],
+      canEditTeam: true,
+    });
+    renderInApp(<BrandKitsView />);
+    expect(screen.getByText("Nothing set yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add a client" })).toHaveAttribute("href", "/clients");
+  });
+});
+
+describe("a brand kit", () => {
+  test("the team's kit saves what was typed, leaving empty settings out", async () => {
+    const user = userEvent.setup();
+    answerQuery(api.brandKits.get, kitPage());
+    answerQuery(api.storage.listUploads, []);
+    const save = mutationOf(api.brandKits.save);
+    renderInApp(<KitEditor />);
+    expect(screen.getByRole("heading", { name: "Salt House Brand Kit" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save brand kit" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Set up my style" })).toHaveAttribute(
+      "href",
+      "/brand/style-setup",
+    );
+
+    await user.type(screen.getByLabelText("Background colour"), "#000000");
+    await user.clear(screen.getByLabelText("Body font"));
+    await user.type(screen.getByLabelText("Caption font"), "Inter");
+    await user.click(screen.getByRole("button", { name: "Save brand kit" }));
+    expect(save).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      kit: {
+        logos: { full: "https://example.com/logo.png" },
+        colors: {
+          primary: "#112233",
+          accent: "#FACC15",
+          background: "#000000",
+          extra: ["#00FF00"],
+        },
+        fonts: { heading: "Archivo", captions: "Inter" },
+        music: [{ name: "Upbeat", file: "https://example.com/upbeat.mp3" }],
+      },
+    });
+    expect(toastSuccess).toHaveBeenCalledWith("Saved");
+  });
+
+  test("adds and removes extra colours, up to four", async () => {
+    const user = userEvent.setup();
+    answerQuery(api.brandKits.get, kitPage());
+    answerQuery(api.storage.listUploads, []);
+    renderInApp(<KitEditor />);
+    for (let n = 0; n < 3; n += 1) {
+      await user.click(screen.getByRole("button", { name: "Add a colour" }));
+    }
+    expect(screen.queryByRole("button", { name: "Add a colour" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Remove colour 1" }));
+    expect(screen.getByRole("button", { name: "Add a colour" })).toBeInTheDocument();
+  });
+
+  test("a client's kit shows what comes from the team's, and saves to the client", async () => {
+    const user = userEvent.setup();
+    answerQuery(
+      api.brandKits.get,
+      kitPage({
+        name: "Example Studio",
+        clientId: "k1",
+        own: { colors: { primary: "#FF0000" } },
+        finished: { ...teamKit, colors: { ...teamKit.colors, primary: "#FF0000" } },
+        team: teamKit,
+      }),
+    );
+    answerQuery(api.storage.listUploads, []);
+    const save = mutationOf(api.brandKits.save);
+    renderInApp(<KitEditor clientId={"k1" as never} />);
+    expect(screen.getByRole("heading", { name: "Example Studio Brand Kit" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open client" })).toHaveAttribute(
+      "href",
+      "/clients/k1",
+    );
+    const accent = screen.getByLabelText("Accent colour").closest("[data-setting-row]")!;
+    expect(within(accent as HTMLElement).getByText(/From your team's kit:/)).toHaveTextContent(
+      "#FACC15",
+    );
+    expect(screen.getByText("From your team's kit: Upbeat")).toBeInTheDocument();
+    // Its own main colour shows no team colour under it.
+    const main = screen.getByLabelText("Main colour").closest("[data-setting-row]")!;
+    expect(within(main as HTMLElement).queryByText(/From your team's kit/)).toBeNull();
+
+    await user.type(screen.getByLabelText("Heading font"), "Playfair Display");
+    await user.click(screen.getByRole("button", { name: "Save brand kit" }));
+    expect(save).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      clientId: "k1",
+      kit: { colors: { primary: "#FF0000" }, fonts: { heading: "Playfair Display" } },
+    });
+  });
+
+  test("a member sees the team's kit but can't change it", () => {
+    answerQuery(api.brandKits.get, kitPage({ canEdit: false }));
+    answerQuery(api.storage.listUploads, []);
+    renderInApp(<KitEditor />);
+    expect(screen.getByLabelText("Main colour")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save brand kit" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Set up my style" })).toBeNull();
+    expect(
+      screen.getByText("Only a team owner or admin can change your team's kit."),
+    ).toBeInTheDocument();
+  });
+
+  test("a client that is gone says so", () => {
+    answerQuery(api.brandKits.get, null);
+    renderInApp(<KitEditor clientId={"k9" as never} />);
+    expect(screen.getByText(/This client is gone/)).toBeInTheDocument();
+  });
+
+  test("the team's kit has every part the brand tour points at", () => {
+    answerQuery(api.brandKits.get, kitPage());
+    answerQuery(api.storage.listUploads, []);
+    renderInApp(<KitEditor />);
+    expect(missingTourTargets(BRAND_TOUR, { includeOptional: true })).toEqual([]);
+  });
+
+  test("the preview draws the kit: its colours and fonts", () => {
+    answerQuery(api.brandKits.get, kitPage());
+    answerQuery(api.storage.listUploads, []);
+    renderInApp(<KitEditor />);
+    const preview = screen.getByRole("figure", { name: "Preview of Salt House's brand kit" });
+    expect(within(preview).getByText("Archivo and Geist")).toBeInTheDocument();
+    expect(within(preview).getByTitle("#00FF00")).toBeInTheDocument();
+  });
+});

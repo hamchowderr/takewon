@@ -25,10 +25,11 @@ describe("the videos for a page", () => {
     ]);
   });
 
-  test("Jobs, a step's page and Settings > Brand each have theirs", () => {
+  test("Jobs, a step's page and the Brand page each have theirs", () => {
     expect(titles("/jobs")[0]).toBe("Jobs");
     expect(titles("/steps/video-motion")).toEqual(["Test A Step"]);
-    expect(titles("/settings/brand")).toEqual(["Set Your Brand Once"]);
+    expect(titles("/brand")).toEqual(["Set Your Brand Once"]);
+    expect(titles("/brand/clients/k1")).toEqual(["Set Your Brand Once"]);
   });
 
   test("meeting and chat app pages get Meeting Imports and Chat Alerts", () => {
@@ -67,7 +68,7 @@ describe("the videos for a page", () => {
       "/files",
       "/steps",
       "/jobs",
-      "/settings/brand",
+      "/brand",
       "/settings/team",
       "/settings/zoom",
       "/settings/telegram",

@@ -111,7 +111,7 @@ describe("asking what the team makes", () => {
         name: "Captioned Video With Your Logo",
         automationId: "a1",
         on: false,
-        problem: "Add logo needs your team's logo. Add it in Settings, under Brand.",
+        problem: "Add logo needs your team's logo. Add it on the Brand page.",
       },
     ]);
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
@@ -129,7 +129,7 @@ describe("asking what the team makes", () => {
       starterIds: ["branded-clip"],
     });
     expect(screen.getByText(/is made but off/)).toBeTruthy();
-    expect(screen.getByText(/Add it in Settings, under Brand/)).toBeTruthy();
+    expect(screen.getByText(/Add it on the Brand page/)).toBeTruthy();
   });
 
   test("keeps a member's answers to suggestions, since only owners and admins save them", async () => {

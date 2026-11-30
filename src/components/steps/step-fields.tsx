@@ -440,12 +440,12 @@ export function StepFields({
                   ? `Uses the nearest ${what} before this step.`
                   : mode === BRAND
                     ? brand?.set
-                      ? `Set once in Settings, under Brand.`
-                      : `Not set yet. Add your ${brand?.word} in Settings, under Brand.`
+                      ? `Set once on the Brand page.`
+                      : `Not set yet. Add your ${brand?.word} on the Brand page.`
                     : mode === FIXED
                       ? "The same file on every run."
                       : brand?.choices?.some((choice) => choice.value === mode)
-                        ? "From your library in Settings, under Brand."
+                        ? "From your music library on the Brand page."
                         : pointed
                           ? `Takes ${pointed.label.charAt(0).toLowerCase()}${pointed.label.slice(1)}.`
                           : field.description}

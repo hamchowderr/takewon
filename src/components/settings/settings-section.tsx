@@ -8,7 +8,6 @@ import { IntegrationsList } from "./integrations-list";
 import type { IntegrationSlug, SettingsSlug } from "./settings-pages";
 import {
   AgentSettings,
-  BrandSettings,
   CaptionsSettings,
   DiscordSettings,
   EditorsSettings,
@@ -28,7 +27,6 @@ import { ZoomCard } from "./zoom-card";
 
 const SECTIONS: Record<SettingsSlug, () => React.ReactNode> = {
   account: AccountCard,
-  brand: BrandSettings,
   captions: CaptionsSettings,
   broll: BrollCard,
   motion: MotionSettings,

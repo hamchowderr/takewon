@@ -213,6 +213,6 @@ describe("steps that read their files first", () => {
     const [after] = await jobsOf(runId, "wrap_1");
     expect(after.status).toBe("failed");
     expect(after.permanent).toBe(true);
-    expect(after.error).toBe("Add an intro or an outro in Settings, under Brand.");
+    expect(after.error).toBe("Add an intro or an outro on the Brand page.");
   });
 });

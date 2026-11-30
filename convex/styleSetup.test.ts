@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { api } from "./_generated/api";
+import { brandOfKit, teamKit } from "./lib/brandKits";
 import { siteAddress } from "./styleSetup";
 import { addPerson, addTeam, backend } from "./test.setup";
 
@@ -159,7 +160,9 @@ describe("saving the style board", () => {
         .withIndex("by_organization", (q) => q.eq("organizationId", id))
         .first(),
     );
-    expect(settings?.brand).toEqual({
+    // Into the team's brand kit, which the Brand page and every run read.
+    const kit = await t.run((ctx) => teamKit(ctx, id));
+    expect(brandOfKit(kit)).toEqual({
       logo: "https://example.com/icon.svg",
       color: "#E4572E",
       font: "Lato",
@@ -203,13 +206,8 @@ describe("saving the style board", () => {
       organizationId: id,
       brand: { color: "#E4572E" },
     });
-    const settings = await t.run((ctx) =>
-      ctx.db
-        .query("teamSettings")
-        .withIndex("by_organization", (q) => q.eq("organizationId", id))
-        .first(),
-    );
-    expect(settings?.brand).toEqual({
+    const kit = await t.run((ctx) => teamKit(ctx, id));
+    expect(brandOfKit(kit)).toEqual({
       color: "#E4572E",
       font: "Team Font",
       intro: "https://example.com/intro.mp4",

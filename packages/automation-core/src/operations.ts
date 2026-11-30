@@ -888,7 +888,7 @@ export function draftProblems(draft: AutomationDraft, brand: Brand = {}): DraftP
         nodeId: node.id,
         message: `${node.label ?? nodeType.title} needs your team's ${fromBrand
           .map((key) => BRAND_WORDS[key])
-          .join(" and ")}. Add it in Settings, under Brand.`,
+          .join(" and ")}. Add it on the Brand page.`,
       });
     }
     if (own.length > 0) {

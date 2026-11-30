@@ -10,7 +10,6 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { ProjectsList } from "@/components/projects/projects-view";
-import { BrandForm } from "@/components/settings/brand-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -166,15 +165,25 @@ function Header({ client }: { client: Loaded }) {
   );
 }
 
-function Client({ client }: { client: Loaded }) {
-  const setBrand = useMutation(api.clients.setBrand);
-  const team = client.teamBrand;
-  const fallback = [
-    team.color && `colour ${team.color}`,
-    team.font && `font ${team.font}`,
-    team.logo && "logo",
+/** What the client's kit sets itself, in one line. */
+function ClientKitLine({ client }: { client: Loaded }) {
+  const own = [
+    client.brand.logo && "logo",
+    client.brand.color && `colour ${client.brand.color}`,
+    client.brand.font && `font ${client.brand.font}`,
+    (client.brand.intro || client.brand.outro) && "intro or outro",
+    client.music.length > 0 && "music",
   ].filter(Boolean);
+  return (
+    <p className="text-muted-foreground rounded-xl bg-surface px-4 py-3 text-sm">
+      {own.length > 0
+        ? `Its own ${own.join(", ")}. Everything else comes from your team's kit.`
+        : "Nothing of its own yet, so its videos use your team's kit."}
+    </p>
+  );
+}
 
+function Client({ client }: { client: Loaded }) {
   return (
     <>
       <Header key={client.name} client={client} />
@@ -223,22 +232,17 @@ function Client({ client }: { client: Loaded }) {
         </Section>
 
         <Section
-          title="Brand"
-          line={
-            fallback.length > 0
-              ? `Anything left empty uses your team's: ${fallback.join(", ")}. Music set here replaces your team's library for this client.`
-              : "Anything left empty uses your team's brand. Music set here replaces your team's library for this client."
+          title="Brand kit"
+          line="Only what's different for this client. Anything it leaves empty comes from your team's kit."
+          action={
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/brand/clients/${client._id}`} transitionTypes={["nav-forward"]}>
+                Open brand kit
+              </Link>
+            </Button>
           }
         >
-          <div className="max-w-2xl">
-            <BrandForm
-              brand={client.brand}
-              music={client.music}
-              canEdit
-              submitLabel="Save client brand"
-              save={(typed) => setBrand({ clientId: client._id, ...typed })}
-            />
-          </div>
+          <ClientKitLine client={client} />
         </Section>
 
         <Section

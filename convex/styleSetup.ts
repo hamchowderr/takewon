@@ -17,6 +17,7 @@ import { internal } from "./_generated/api";
 import { action, mutation } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { checkedBrand } from "./lib/brand";
+import { brandOfKit, kitWithBrand, teamKit, writeKit } from "./lib/brandKits";
 import { captionSetupOf } from "./lib/captions";
 import { motionSetupOf } from "./lib/motion";
 import { outboundProblem } from "./lib/outbound";
@@ -170,19 +171,22 @@ export const apply = mutation({
     motion: v.optional(v.object({ preset: v.string(), busy: v.string(), handle: v.string() })),
   },
   handler: async (ctx, args) => {
-    await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    const { userId } = await requireMember(ctx, args.organizationId, MANAGER_ROLES);
     const existing = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
     const changes: Record<string, unknown> = {};
 
+    // The brand goes into the team's brand kit, keeping every part the board does not set.
     if (args.brand) {
-      const saved = (existing?.brand ?? {}) as Record<string, string>;
+      const kit = await teamKit(ctx, args.organizationId);
+      const saved = brandOfKit(kit) as Record<string, string>;
       const merged = { ...saved };
       for (const [key, value] of Object.entries(args.brand))
         if (value?.trim()) merged[key] = value.trim();
-      changes.brand = await checkedBrand(ctx, args.organizationId, merged, saved);
+      const brand = await checkedBrand(ctx, args.organizationId, merged, saved);
+      await writeKit(ctx, args.organizationId, null, kitWithBrand(kit, brand, undefined), userId);
     }
 
     if (args.captionStyle) {

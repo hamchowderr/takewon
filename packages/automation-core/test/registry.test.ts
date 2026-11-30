@@ -254,7 +254,7 @@ describe("operations", () => {
     const problems = draftProblems(logo);
     expect(problems).toHaveLength(1);
     expect(problems[0].nodeId).toBe("logo_1");
-    expect(problems[0].message).toMatch(/needs your team's logo\. Add it in Settings/);
+    expect(problems[0].message).toMatch(/needs your team's logo\. Add it on the Brand page/);
     expect(draftProblems(built)).toEqual([]);
   });
 

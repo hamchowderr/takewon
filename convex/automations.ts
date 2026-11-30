@@ -187,7 +187,7 @@ export function automationProblem(
     const title = node.label ?? nodeType?.title ?? "A step";
     const fromBrand = nodeType ? missingBrandOf(nodeType, node.input, brand) : [];
     if (fromBrand.length > 0) {
-      return `${title} needs your team's ${fromBrand.map((key) => BRAND_WORDS[key]).join(" and ")}. Add it in Settings, under Brand.`;
+      return `${title} needs your team's ${fromBrand.map((key) => BRAND_WORDS[key]).join(" and ")}. Add it on the Brand page.`;
     }
     if (missingSettings(node, brand).length > 0) {
       return `${title} still needs its settings. Select it on the canvas.`;
