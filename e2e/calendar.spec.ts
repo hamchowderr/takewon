@@ -75,6 +75,15 @@ test("posts are planned on the calendar, fill repeating slots, and move by dragg
   await pick(side.getByLabel("Where"), "Instagram");
   await side.getByRole("button", { name: "Add Slot" }).click();
   await expect(side.getByText("Mondays at 10:00")).toBeVisible();
+  // Late on a month's last Monday the next one falls past the grid's last day: step on a month.
+  const nextMonday = new Date();
+  nextMonday.setDate(nextMonday.getDate() + ((8 - nextMonday.getDay()) % 7));
+  nextMonday.setHours(10, 0, 0, 0);
+  if (nextMonday.getTime() <= Date.now()) nextMonday.setDate(nextMonday.getDate() + 7);
+  const lastShown = await page.locator("[data-day]").last().getAttribute("data-day");
+  if (new Date(`${lastShown}T23:59:59`) < nextMonday) {
+    await page.getByRole("button", { name: "Next Month" }).click();
+  }
   await expect(page.getByRole("button", { name: /Open slot for Instagram/ }).first()).toBeVisible();
 
   // A queued post takes the next Monday.
