@@ -2,14 +2,18 @@ import {
   BUILTIN_ENTRIES,
   builtinEntry,
   captionStyleEntry,
+  entryBrief,
+  entryDetail,
   lookEntry,
   parseId,
+  STYLE_KINDS,
+  searchEntries,
   type StyleEntry,
 } from "@takewon/style-library";
 import { v } from "convex/values";
 
 import type { Doc } from "./_generated/dataModel";
-import { type QueryCtx, query } from "./_generated/server";
+import { internalQuery, type QueryCtx, query } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { teamLooksOf } from "./lib/looks";
 
@@ -102,15 +106,82 @@ export const list = query({
   },
 });
 
+/** One entry the caller can see in the team, or null. */
+export async function teamEntry(
+  ctx: QueryCtx,
+  organizationId: string,
+  userId: string,
+  id: string,
+): Promise<StyleEntry | null> {
+  const parsed = parseId(id);
+  if (!parsed) return null;
+  if (parsed.source === "builtin") return builtinEntry(id);
+  const entries = await teamEntries(ctx, organizationId, userId);
+  return entries.find((entry) => entry.id === id) ?? null;
+}
+
 /** One entry by id, or null when the team has no such entry. */
 export const get = query({
   args: { organizationId: v.string(), id: v.string() },
   handler: async (ctx, { organizationId, id }) => {
     const { userId } = await requireMember(ctx, organizationId);
-    const parsed = parseId(id);
-    if (!parsed) return null;
-    if (parsed.source === "builtin") return builtinEntry(id);
-    const entries = await teamEntries(ctx, organizationId, userId);
-    return entries.find((entry) => entry.id === id) ?? null;
+    return teamEntry(ctx, organizationId, userId, id);
   },
+});
+
+// ---------------------------------------------------------------------------------------
+// For the agent and AI apps connected over MCP: entries in short, to pick one for a video.
+
+/** How many entries one search returns at most. */
+export const SEARCH_LIMIT = 20;
+
+const searchArgs = {
+  organizationId: v.string(),
+  query: v.optional(v.string()),
+  kind: v.optional(v.union(...STYLE_KINDS.map((kind) => v.literal(kind)))),
+  limit: v.optional(v.number()),
+};
+
+async function searchFor(
+  ctx: QueryCtx,
+  userId: string,
+  args: { organizationId: string; query?: string; kind?: StyleEntry["kind"]; limit?: number },
+) {
+  const entries = await teamEntries(ctx, args.organizationId, userId);
+  const found = searchEntries(entries, { query: args.query, kind: args.kind });
+  const limit = Math.max(1, Math.min(SEARCH_LIMIT, Math.floor(args.limit ?? 10)));
+  return { total: found.length, entries: found.slice(0, limit).map(entryBrief) };
+}
+
+async function detailFor(ctx: QueryCtx, organizationId: string, userId: string, id: string) {
+  const entry = await teamEntry(ctx, organizationId, userId, id);
+  return entry ? entryDetail(entry) : null;
+}
+
+/** Effects, styles and kits that match words and a kind, best first, in short. */
+export const search = query({
+  args: searchArgs,
+  handler: async (ctx, args) => {
+    const { userId } = await requireMember(ctx, args.organizationId);
+    return searchFor(ctx, userId, args);
+  },
+});
+
+export const searchAs = internalQuery({
+  args: { ...searchArgs, userId: v.string() },
+  handler: (ctx, { userId, ...args }) => searchFor(ctx, userId, args),
+});
+
+/** One entry told in full for the agent, or null. */
+export const detail = query({
+  args: { organizationId: v.string(), id: v.string() },
+  handler: async (ctx, { organizationId, id }) => {
+    const { userId } = await requireMember(ctx, organizationId);
+    return detailFor(ctx, organizationId, userId, id);
+  },
+});
+
+export const detailAs = internalQuery({
+  args: { organizationId: v.string(), userId: v.string(), id: v.string() },
+  handler: (ctx, { organizationId, userId, id }) => detailFor(ctx, organizationId, userId, id),
 });

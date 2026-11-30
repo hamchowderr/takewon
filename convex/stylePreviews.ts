@@ -1,19 +1,23 @@
 import {
-  builtinEntry,
-  parseId,
   PREVIEW_SECONDS,
   previewCutRequest,
   previewFrom,
   previewPlan,
-  type StyleEntry,
 } from "@takewon/style-library";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  mutation,
+  type QueryCtx,
+  query,
+} from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { enqueueJob, pump } from "./lib/queue";
-import { teamEntries } from "./styleLibrary";
+import { teamEntry } from "./styleLibrary";
 
 /**
  * # Previews of effects
@@ -30,19 +34,6 @@ function fail(code: string, message: string): never {
 
 /** How many recent uploads are looked through for a video to preview on. */
 const RECENT_UPLOADS = 50;
-
-async function entryOf(
-  ctx: QueryCtx,
-  organizationId: string,
-  userId: string,
-  id: string,
-): Promise<StyleEntry | null> {
-  const parsed = parseId(id);
-  if (!parsed) return null;
-  if (parsed.source === "builtin") return builtinEntry(id);
-  const entries = await teamEntries(ctx, organizationId, userId);
-  return entries.find((entry) => entry.id === id) ?? null;
-}
 
 function usable(upload: Doc<"uploads"> | null, organizationId: string): upload is Doc<"uploads"> {
   return (
@@ -65,86 +56,113 @@ async function newestVideo(ctx: QueryCtx, organizationId: string) {
   return recent.find((upload) => usable(upload, organizationId)) ?? null;
 }
 
+async function latestOf(ctx: QueryCtx, organizationId: string, id: string) {
+  const preview = await ctx.db
+    .query("stylePreviews")
+    .withIndex("by_organization_and_entry", (q) =>
+      q.eq("organizationId", organizationId).eq("entryId", id),
+    )
+    .order("desc")
+    .first();
+  if (!preview) return null;
+  return {
+    status: preview.status,
+    videoUrl: preview.videoUrl ?? null,
+    error: preview.error ?? null,
+    sourceName: preview.sourceName,
+    version: preview.version,
+    at: preview.at,
+  };
+}
+
 /** The latest preview of an effect in the team, as the effect's page shows it. */
 export const latest = query({
   args: { organizationId: v.string(), id: v.string() },
   handler: async (ctx, { organizationId, id }) => {
     await requireMember(ctx, organizationId);
-    const preview = await ctx.db
-      .query("stylePreviews")
-      .withIndex("by_organization_and_entry", (q) =>
-        q.eq("organizationId", organizationId).eq("entryId", id),
-      )
-      .order("desc")
-      .first();
-    if (!preview) return null;
-    return {
-      status: preview.status,
-      videoUrl: preview.videoUrl ?? null,
-      error: preview.error ?? null,
-      sourceName: preview.sourceName,
-      version: preview.version,
-      at: preview.at,
-    };
+    return latestOf(ctx, organizationId, id);
   },
 });
+
+/** The same, for the agent and AI apps, which already know the caller is on the team. */
+export const latestAs = internalQuery({
+  args: { organizationId: v.string(), id: v.string() },
+  handler: (ctx, { organizationId, id }) => latestOf(ctx, organizationId, id),
+});
+
+const makeArgs = { id: v.string(), uploadId: v.optional(v.id("uploads")) };
+
+async function start(
+  ctx: MutationCtx,
+  organizationId: string,
+  userId: string,
+  id: string,
+  uploadId?: Id<"uploads">,
+): Promise<Id<"stylePreviews">> {
+  const entry = await teamEntry(ctx, organizationId, userId, id);
+  if (!entry) fail("not_found", "This effect isn't in your team's library.");
+  const plan = previewPlan(entry, "upload:check");
+  if (!plan.ok) fail("invalid_input", plan.reason);
+
+  const upload = uploadId ? await ctx.db.get(uploadId) : await newestVideo(ctx, organizationId);
+  if (!usable(upload, organizationId)) {
+    fail(
+      "invalid_input",
+      uploadId
+        ? "Pick a video from your uploads that has finished coming in."
+        : "Upload a video first. Previews are drawn on your own footage.",
+    );
+  }
+
+  const working = await ctx.db
+    .query("stylePreviews")
+    .withIndex("by_organization_and_entry", (q) =>
+      q.eq("organizationId", organizationId).eq("entryId", entry.id),
+    )
+    .order("desc")
+    .first();
+  if (working?.status === "working") return working._id;
+
+  const cut = await enqueueJob(ctx, {
+    organizationId,
+    stepId: "ffmpeg-compose",
+    input: previewCutRequest(`upload:${upload._id}`, previewFrom(upload.details?.duration ?? 0)),
+    createdBy: userId,
+  });
+  if (!cut.ok) fail(cut.code, cut.message);
+  const previewId = await ctx.db.insert("stylePreviews", {
+    organizationId,
+    entryId: entry.id,
+    version: entry.version,
+    uploadId: upload._id,
+    sourceName: upload.fileName,
+    status: "working",
+    cutJobId: cut.jobId,
+    createdBy: userId,
+    at: Date.now(),
+  });
+  await ctx.db.patch(cut.jobId, { stylePreviewId: previewId });
+  await pump(ctx, organizationId);
+  return previewId;
+}
 
 /**
  * Starts a preview of an effect on one of the team's videos: the one given, else the newest.
  * Returns the preview's id. Refuses an effect that cannot be previewed yet, and saying why.
  */
 export const make = mutation({
-  args: { organizationId: v.string(), id: v.string(), uploadId: v.optional(v.id("uploads")) },
-  handler: async (ctx, args): Promise<Id<"stylePreviews">> => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const entry = await entryOf(ctx, args.organizationId, userId, args.id);
-    if (!entry) fail("not_found", "This effect isn't in your team's library.");
-    const plan = previewPlan(entry, "upload:check");
-    if (!plan.ok) fail("invalid_input", plan.reason);
-
-    const upload = args.uploadId
-      ? await ctx.db.get(args.uploadId)
-      : await newestVideo(ctx, args.organizationId);
-    if (!usable(upload, args.organizationId)) {
-      fail(
-        "invalid_input",
-        args.uploadId
-          ? "Pick a video from your uploads that has finished coming in."
-          : "Upload a video first. Previews are drawn on your own footage.",
-      );
-    }
-
-    const working = await ctx.db
-      .query("stylePreviews")
-      .withIndex("by_organization_and_entry", (q) =>
-        q.eq("organizationId", args.organizationId).eq("entryId", entry.id),
-      )
-      .order("desc")
-      .first();
-    if (working?.status === "working") return working._id;
-
-    const cut = await enqueueJob(ctx, {
-      organizationId: args.organizationId,
-      stepId: "ffmpeg-compose",
-      input: previewCutRequest(`upload:${upload._id}`, previewFrom(upload.details?.duration ?? 0)),
-      createdBy: userId,
-    });
-    if (!cut.ok) fail(cut.code, cut.message);
-    const previewId = await ctx.db.insert("stylePreviews", {
-      organizationId: args.organizationId,
-      entryId: entry.id,
-      version: entry.version,
-      uploadId: upload._id,
-      sourceName: upload.fileName,
-      status: "working",
-      cutJobId: cut.jobId,
-      createdBy: userId,
-      at: Date.now(),
-    });
-    await ctx.db.patch(cut.jobId, { stylePreviewId: previewId });
-    await pump(ctx, args.organizationId);
-    return previewId;
+  args: { organizationId: v.string(), ...makeArgs },
+  handler: async (ctx, { organizationId, id, uploadId }): Promise<Id<"stylePreviews">> => {
+    const { userId } = await requireMember(ctx, organizationId);
+    return start(ctx, organizationId, userId, id, uploadId);
   },
+});
+
+/** The same, for the agent and AI apps, as the person. */
+export const makeAs = internalMutation({
+  args: { organizationId: v.string(), userId: v.string(), ...makeArgs },
+  handler: (ctx, { organizationId, userId, id, uploadId }): Promise<Id<"stylePreviews">> =>
+    start(ctx, organizationId, userId, id, uploadId),
 });
 
 /** Called whenever a job finishes: the cut sends the draw, and the draw ends the preview. */
@@ -163,7 +181,7 @@ export async function onStylePreviewJob(ctx: MutationCtx, job: Doc<"jobs">): Pro
       });
       return;
     }
-    const entry = await entryOf(ctx, preview.organizationId, preview.createdBy, preview.entryId);
+    const entry = await teamEntry(ctx, preview.organizationId, preview.createdBy, preview.entryId);
     const plan = entry ? previewPlan(entry, output) : null;
     if (!plan?.ok) {
       await ctx.db.patch(preview._id, {
