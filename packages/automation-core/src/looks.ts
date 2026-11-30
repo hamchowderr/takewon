@@ -225,6 +225,7 @@ const FILL_WORDS: Record<LookFill, string> = {
 /** The colour of a look in a few plain words, or "colour left as it is". */
 export function gradeWords(frame: FrameLook): string {
   const words: string[] = [];
+  if (frame.lut) words.push("graded with your LUT");
   if (frame.brightness >= 0.03) words.push("brighter");
   if (frame.brightness <= -0.03) words.push("darker");
   if (frame.contrast >= 1.05) words.push("punchier");
