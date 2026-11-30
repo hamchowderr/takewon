@@ -2,10 +2,11 @@
 
 import { api } from "@convex/_generated/api";
 import { useMutation } from "convex/react";
-import { Plus } from "lucide-react";
+import { Palette, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { AddLutLook } from "@/components/looks/add-lut";
 import { CopyLookFromVideo, useLooks } from "@/components/looks/look-study";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -45,6 +46,7 @@ export function LookPicker({
   const shown = useLooks();
   const remove = useMutation(api.looks.remove);
   const [copying, setCopying] = useState(false);
+  const [addingLut, setAddingLut] = useState(false);
   const id = `node-${nodeId}-look`;
   if (!shown) return null;
   const { looks } = shown;
@@ -55,13 +57,15 @@ export function LookPicker({
   const { [LOOK_SETTING]: _old, ...rest } = input;
   const use = (name: string) => {
     setCopying(false);
+    setAddingLut(false);
     onChange({ ...rest, [LOOK_SETTING]: name });
   };
 
   const shownLook = picked ?? (named || kit ? null : looks[0]);
   const value = picked?.name ?? kit?.name ?? (named ? named : looks.length ? FIRST : "");
   // With no looks saved and none picked, copying one is the first thing offered.
-  const copyOpen = Boolean(shown.study) || copying || (looks.length === 0 && !named);
+  const copyOpen =
+    !addingLut && (Boolean(shown.study) || copying || (looks.length === 0 && !named));
   return (
     <div className="flex flex-col gap-4">
       <Field>
@@ -105,7 +109,8 @@ export function LookPicker({
         <p className="text-muted-foreground text-xs text-pretty">
           {shownLook ? (
             <>
-              {shownLook.summary}. Copied from {shownLook.sourceName}.
+              {shownLook.summary}. {shownLook.lut ? "Made from" : "Copied from"}{" "}
+              {shownLook.sourceName}.
               {shownLook.captionStyle &&
                 ` Its captions are the caption style "${shownLook.captionStyle}": pick it in a captions step after this one.`}
             </>
@@ -118,19 +123,24 @@ export function LookPicker({
           )}
         </p>
       </Field>
-      {copyOpen ? (
+      {addingLut ? (
+        <AddLutLook onSaved={use} onCancel={() => setAddingLut(false)} />
+      ) : copyOpen ? (
         <div className="flex flex-col gap-2" data-look-copy>
           <CopyLookFromVideo shown={shown} onSaved={use} />
-          {copying && !shown.study && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="self-start"
-              onClick={() => setCopying(false)}
-            >
-              Cancel
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {copying && !shown.study && (
+              <Button variant="ghost" size="sm" onClick={() => setCopying(false)}>
+                Cancel
+              </Button>
+            )}
+            {shown.canEdit && !shown.study && (
+              <Button variant="ghost" size="sm" onClick={() => setAddingLut(true)}>
+                <Palette />
+                Add your own LUT
+              </Button>
+            )}
+          </div>
         </div>
       ) : (
         shown.canEdit && (
@@ -138,6 +148,10 @@ export function LookPicker({
             <Button variant="secondary" size="sm" onClick={() => setCopying(true)}>
               <Plus />
               Copy a new look from a video
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setAddingLut(true)}>
+              <Palette />
+              Add your own LUT
             </Button>
             {shownLook && (
               <Button

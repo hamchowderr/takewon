@@ -1,7 +1,7 @@
 import { BUILTIN_LOOKS_KITS, builtinEntry, frameLookFromKit } from "@takewon/style-library";
 
-import type { Doc } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 /** The team's saved looks, oldest first: the first is the one a blank step uses. */
 export async function teamLooksOf(
@@ -30,4 +30,9 @@ export function lookSettingFor(looks: Doc<"teamLooks">[], setting: unknown): str
   const kit = name ? BUILTIN_LOOKS_KITS.find((one) => same(one.name)) : undefined;
   const frame = kit ? frameLookFromKit(kit, builtinEntry) : null;
   return frame ? JSON.stringify(frame) : name;
+}
+
+/** Deletes a look's LUT file (lookLuts.ts), if it has one and it is still stored. */
+export async function forgetLutFile(ctx: MutationCtx, file: Id<"_storage"> | undefined) {
+  if (file && (await ctx.db.system.get(file))) await ctx.storage.delete(file);
 }

@@ -1,5 +1,6 @@
-import type { TableNames } from "../_generated/dataModel";
+import type { Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { forgetLutFile } from "./looks";
 
 /**
  * Every table that holds a team's data, and how to find the team's rows in it: an index
@@ -103,7 +104,16 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "libraryCounters", index: "by_organization_and_letter" },
   { table: "librarySettings", index: "by_organization" },
   { table: "lookStudies", index: "by_organization" },
-  { table: "teamLooks", index: "by_organization" },
+  {
+    table: "teamLooks",
+    index: "by_organization",
+    dependents: async (ctx, id) => {
+      // A look made from the team's own LUT keeps the file in this backend's storage.
+      const look = await ctx.db.get(id as Id<"teamLooks">);
+      await forgetLutFile(ctx, look?.lutFile);
+      return "done";
+    },
+  },
   { table: "styleEntryVersions", index: "by_organization" },
   { table: "styleEntries", index: "by_organization" },
   { table: "stockKeys", index: "by_organization" },
