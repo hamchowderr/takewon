@@ -90,6 +90,7 @@ import { type DisclosureNote, hearFirst } from "./disclosure";
 import { finishLaying, finishLooking } from "./broll";
 import { finishCarouselFrames } from "./carousel";
 import { finishMotionListening, isMotionKind, isPlaceKind } from "./motion";
+import { finishSyncChecks, startSyncChecks } from "./cleanup";
 import { finishFootageCheck, startFootageCheck } from "./footage";
 import { startSubtitles } from "./subtitles";
 import { fillProjectSlots } from "./projects";
@@ -1473,6 +1474,14 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
   }
   if (jobs.some((job) => job.status === "queued" || job.status === "running")) return;
 
+  // Clean Up Pauses And Retakes' lip-sync checks: a failed one is not tried again and
+  // never fails the step, whose files are already made.
+  if (step.stage === "sync") {
+    await finishSyncChecks(ctx, step, jobs);
+    await advance(ctx, run._id);
+    return;
+  }
+
   // A job that failed gets another go before the step is given up on.
   const failures = jobs.filter((job) => job.status === "failed");
   if (failures.length > 0 && (await bookRetry(ctx, run, step, failures))) return;
@@ -1596,9 +1605,19 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
     // Add Motion Graphics and Add Sound Effects keep the videos that had nothing to draw,
     // unchanged, in `outputs` while the rest render.
     const keptAsIs = kind && isMotionKind(kind) && step.stage === "render" ? step.outputs : [];
+    const outputs = [...keptAsIs, ...jobs.flatMap((job) => job.outputs)];
+    // Clean Up Pauses And Retakes checks each file's lip sync before it is done.
+    if (
+      kind === "cleanup" &&
+      step.stage === "render" &&
+      (await startSyncChecks(ctx, run, step, jobs, { outputs, labels }))
+    ) {
+      await advance(ctx, run._id);
+      return;
+    }
     await ctx.db.patch(runStepId, {
       status: "done",
-      outputs: [...keptAsIs, ...jobs.flatMap((job) => job.outputs)],
+      outputs,
       finishedAt: Date.now(),
       retryError: undefined,
       ...(labels.length > 0 ? { labels } : {}),

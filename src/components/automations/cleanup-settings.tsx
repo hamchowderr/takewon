@@ -4,7 +4,9 @@ import {
   type AutomationNode,
   cleanupSettings,
   type HookMode,
+  JCUT_SUGGESTED,
   MAX_HOOKS,
+  MAX_JCUT,
 } from "@takewon/automation-core";
 import { useState } from "react";
 
@@ -97,6 +99,36 @@ export function CleanupMain({
         <FieldLabel htmlFor={`node-${node.id}-retakes`}>
           Keep only the last take of a line said again
         </FieldLabel>
+      </Field>
+      <Field>
+        <Field orientation="horizontal">
+          <Switch
+            id={`node-${node.id}-jcut`}
+            checked={used.jcut > 0}
+            onCheckedChange={(on) => set("jcut", on ? JCUT_SUGGESTED : undefined)}
+          />
+          <FieldLabel htmlFor={`node-${node.id}-jcut`}>
+            Hear the next line just before the cut (J-cut)
+          </FieldLabel>
+        </Field>
+        {used.jcut > 0 && (
+          <Field orientation="horizontal">
+            <FieldLabel htmlFor={`node-${node.id}-jcut-frames`}>Voice leads by</FieldLabel>
+            <NumberBox
+              id={`node-${node.id}-jcut-frames`}
+              value={node.input.jcut ?? used.jcut}
+              min={1}
+              max={MAX_JCUT}
+              onSave={(value) => set("jcut", value ?? JCUT_SUGGESTED)}
+              suffix="frames"
+            />
+          </Field>
+        )}
+        <FieldDescription>
+          At every join the next line’s voice starts a few frames before its picture, so cuts feel
+          smoother. 4 frames suits most talking videos. Lip sync is checked at every join either
+          way.
+        </FieldDescription>
       </Field>
       <Field>
         <FieldLabel htmlFor={`node-${node.id}-hooks`}>Hook takes</FieldLabel>

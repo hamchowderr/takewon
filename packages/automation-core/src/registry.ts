@@ -18,7 +18,7 @@ import type { StepCategory, StepDefinition } from "@takewon/step-catalog";
 import type { Brand, BrandKey } from "./brand";
 import { CAPTION_LANGUAGE_SETTING, CAPTION_STYLE_SETTING, isCaptionStep } from "./captions";
 import { CAROUSEL_DEFAULTS, CAROUSEL_NODE_MAX, MIN_CAROUSEL_SLIDES } from "./carousel";
-import { CLEANUP_DEFAULTS, HOOK_MODES, MAX_HOOKS } from "./cleanup";
+import { CLEANUP_DEFAULTS, HOOK_MODES, MAX_HOOKS, MAX_JCUT } from "./cleanup";
 import { FOOTAGE_ACTIONS, FOOTAGE_DEFAULTS, FOOTAGE_SHAPES } from "./footage";
 import { FINISH_CHOICES } from "./chain";
 import { PLATFORMS } from "./clips";
@@ -744,7 +744,7 @@ const CLEANUP: NodeType = {
   group: "video",
   title: "Clean Up Pauses And Retakes",
   description:
-    'Gets a raw recording ready to edit, by plain rules with no AI: long pauses heard by the toolkit\'s silence detection are taken down to a short breath, and a line said more than once is kept only as its last take. When the creator says "hook one", "hook two"… before each opening and "body" before the main part, each hook take comes back as a file of its own with the body as another, kept in hooks and body folders (per creator when one is named), ready for UGC Ad Variants. Put it first, before any editing.',
+    'Gets a raw recording ready to edit, by plain rules with no AI: long pauses heard by the toolkit\'s silence detection are taken down to a short breath, and a line said more than once is kept only as its last take. When the creator says "hook one", "hook two"… before each opening and "body" before the main part, each hook take comes back as a file of its own with the body as another, kept in hooks and body folders (per creator when one is named), ready for UGC Ad Variants. Optional J-cuts start the sound of each next line a few frames before its picture, and the lip sync of every file is checked at each join against the recording. Put it first, before any editing.',
   takes: "file",
   gives: "files",
   settings: {
@@ -788,6 +788,14 @@ const CLEANUP: NodeType = {
         default: "",
         description:
           "Who filmed it. Their hook and body files are kept in a folder of their own, such as Jane/hooks.",
+      },
+      jcut: {
+        type: "integer",
+        minimum: 0,
+        maximum: MAX_JCUT,
+        default: CLEANUP_DEFAULTS.jcut,
+        description:
+          "J-cuts: at every join the next line's sound starts this many frames before its picture, so cuts feel smoother. 0 is off; 4 suits most talking videos. Lip sync is checked at every join either way.",
       },
     },
   },

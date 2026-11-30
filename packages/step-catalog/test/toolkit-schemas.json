@@ -2168,5 +2168,68 @@
       "slides"
     ],
     "additionalProperties": false
+  },
+  "/v1/video/sync/check": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "lead_frames": {
+        "maximum": 30,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "rate": {
+        "maximum": 60,
+        "minimum": 10,
+        "type": "number"
+      },
+      "segments": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "end": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "output": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "start": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "type": "object"
+        },
+        "maxItems": 2000,
+        "minItems": 1,
+        "type": "array"
+      },
+      "source_url": {
+        "format": "uri",
+        "type": "string"
+      },
+      "video_url": {
+        "format": "uri",
+        "type": "string"
+      },
+      "webhook_url": {
+        "format": "uri",
+        "type": "string"
+      }
+    },
+    "required": [
+      "video_url",
+      "source_url",
+      "segments"
+    ],
+    "type": "object"
   }
 }
