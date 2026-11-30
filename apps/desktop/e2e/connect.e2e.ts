@@ -66,11 +66,27 @@ const STAND_IN_PAGE = `<!doctype html><title>Stand-in dashboard</title>
                       }).then(
                         () => "watches anything",
                         () =>
-                          // Running the stack on this computer is only for the app's own pages.
-                          invoke("run_stack_step", { step: "stop" }).then(
-                            () => "runs the stack",
-                            () => null,
-                          ),
+                          // From This Computer: the dashboard may ask what was found, but
+                          // can only watch a folder the person picked in the app.
+                          invoke("found_sources")
+                            .then((found) => (Array.isArray(found) ? null : "found no list"))
+                            .then((wrong) =>
+                              wrong ||
+                              invoke("watch_source", {
+                                organizationId: "team",
+                                sourceId: "other",
+                                folder: "/etc",
+                                downloadOnline: false,
+                              }).then(
+                                () => "watches any source",
+                                () =>
+                                  // Running the stack on this computer is only for the app's own pages.
+                                  invoke("run_stack_step", { step: "stop" }).then(
+                                    () => "runs the stack",
+                                    () => null,
+                                  ),
+                              ),
+                            ),
                       ),
                   ),
               )

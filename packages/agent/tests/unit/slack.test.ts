@@ -14,6 +14,7 @@ import { forgetSessions, sessionOf } from "../../src/mastra/takewon/session-stor
 import {
   asTheWriter,
   convexSiteUrl,
+  linkCodeIn,
   refusalText,
   signForDashboard,
   type SlackPerson,
@@ -166,6 +167,40 @@ describe("who the agent works for", () => {
     expect(t.post).toHaveBeenCalledWith(expect.stringContaining("invite sam@elsewhere.test"));
   });
 
+  it("links someone by hand with the code from Settings, and says so instead of answering", async () => {
+    const asked = vi.fn(async (path: string, body: Record<string, string>) =>
+      path === "/slack/link" && body.code === "A1B2C3D4E5"
+        ? { ok: true, message: "Linked. I know you as Sam on the team now, so ask me anything." }
+        : null,
+    );
+    useDashboardForTests(asked as never);
+    const t = thread();
+    const next = vi.fn();
+    const sent = { ...(message("U0SAM") as object), text: "<@U0BOT> link a1b2c3d4e5" };
+    await asTheWriter(t as never, sent as never, next, context() as never);
+    expect(asked).toHaveBeenCalledWith("/slack/link", {
+      slackTeamId: "T1",
+      slackUserId: "U0SAM",
+      code: "A1B2C3D4E5",
+    });
+    expect(next).not.toHaveBeenCalled();
+    expect(t.post).toHaveBeenCalledWith(expect.stringContaining("Linked"));
+  });
+
+  it("reads a link code only when that is all the message says", () => {
+    expect(linkCodeIn("link A1B2C3D4E5")).toBe("A1B2C3D4E5");
+    expect(linkCodeIn("<@U0BOT>   link a1b2c3d4e5 ")).toBe("A1B2C3D4E5");
+    expect(linkCodeIn("please link A1B2C3D4E5 to the clip")).toBeNull();
+    expect(linkCodeIn("link the clip")).toBeNull();
+    expect(linkCodeIn(undefined)).toBeNull();
+  });
+
+  it("tells someone on the team under another email how to link by hand", () => {
+    expect(refusalText({ ok: false, reason: "not_member", email: "sam@elsewhere.test" })).toMatch(
+      /Link my Slack/,
+    );
+  });
+
   it("ignores bots, so it never answers itself", async () => {
     const asked = vi.fn();
     useDashboardForTests(asked);
@@ -182,6 +217,21 @@ describe("who the agent works for", () => {
     expect(refusalText({ ok: false, reason: "no_email", email: null })).toMatch(/users:read.email/);
     expect(refusalText({ ok: false, reason: "not_connected", email: null })).toMatch(
       /not connected/,
+    );
+  });
+
+  it("links straight to connecting their Slack when the dashboard has its own Slack app", () => {
+    const connectUrl = "https://app.example.test/link/slack?team=t1";
+    const text = refusalText({
+      ok: false,
+      reason: "not_member",
+      email: "sam@elsewhere.test",
+      connectUrl,
+    });
+    expect(text).toContain(`[connect your Slack](${connectUrl})`);
+    expect(text).not.toMatch(/code/);
+    expect(refusalText({ ok: false, reason: "no_email", email: null, connectUrl })).toContain(
+      connectUrl,
     );
   });
 

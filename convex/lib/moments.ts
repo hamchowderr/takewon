@@ -29,6 +29,7 @@ import { readPauses } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { finishCarouselPick } from "./carousel";
 import { motionPlanOf } from "./motion";
 import { advance, enqueueAll, failStep, incomingFiles } from "./runner";
 
@@ -237,6 +238,11 @@ export async function finishPicking(
     (job): job is Doc<"jobs"> => job !== null,
   );
   const heard = new Map(heardFrom(jobs).map((one) => [one.url, one]));
+
+  if (node.kind === "carousel") {
+    await finishCarouselPick(ctx, run, step, node, byNode, answers);
+    return;
+  }
 
   if (node.kind === "broll-plan") {
     const plan: { source: string; cutaways: BrollMoment[] }[] = [];

@@ -256,7 +256,7 @@ export function DiscordCard() {
             ) : (
               <p className="text-muted-foreground text-sm">
                 {discord.canEdit
-                  ? "Add the agent to your team's Discord server. Discord asks which server, then you're back here."
+                  ? "Add the agent to your team's Discord server. Discord asks which server, then you're back here and the agent knows you."
                   : "The agent is not in a Discord server yet. A team owner or admin can add it here."}
               </p>
             )}
@@ -282,53 +282,55 @@ export function DiscordCard() {
             <ReviewActivity channel={discord.reviewChannel} canEdit={discord.canEdit} />
           )}
 
-          <section className="flex flex-col gap-2" aria-label="Your Discord account">
-            <p className="text-sm font-medium">Your Discord account</p>
-            {discord.me ? (
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span>
-                  Linked as <span className="font-medium">{discord.me.discordName}</span>
-                  <span className="text-muted-foreground"> · {day(discord.me.linkedAt)}</span>
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy !== null}
-                  onClick={() =>
-                    run(
-                      "unlink",
-                      () => unlinkMe({ organizationId: team.id }),
-                      "Your Discord is unlinked",
-                    )
-                  }
-                >
-                  Unlink
-                </Button>
-              </div>
-            ) : (
-              <>
-                <p className="text-muted-foreground text-sm">
-                  Discord doesn&apos;t share email addresses, so link your account once. The agent
-                  then knows it&apos;s you and does only what you could do here.
-                </p>
-                <div>
+          {discord.servers.length > 0 && (
+            <section className="flex flex-col gap-2" aria-label="Your Discord account">
+              <p className="text-sm font-medium">Your Discord account</p>
+              {discord.me ? (
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span>
+                    Connected as <span className="font-medium">{discord.me.discordName}</span>
+                    <span className="text-muted-foreground"> · {day(discord.me.linkedAt)}</span>
+                  </span>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="ghost"
                     disabled={busy !== null}
-                    onClick={() => go("person")}
+                    onClick={() =>
+                      run(
+                        "unlink",
+                        () => unlinkMe({ organizationId: team.id }),
+                        "Your Discord is unlinked",
+                      )
+                    }
                   >
-                    {busy === "person" ? "Opening Discord" : "Link my Discord"}
+                    Unlink
                   </Button>
                 </div>
-              </>
-            )}
-            <p className="text-muted-foreground text-sm">
-              {discord.linkedCount === 1
-                ? "1 person on the team has linked their Discord."
-                : `${discord.linkedCount} people on the team have linked their Discord.`}
-            </p>
-          </section>
+              ) : (
+                <>
+                  <p className="text-muted-foreground text-sm">
+                    Discord doesn&apos;t share email addresses, so connect your account once. The
+                    agent then knows it&apos;s you and does only what you could do here.
+                  </p>
+                  <div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy !== null}
+                      onClick={() => go("person")}
+                    >
+                      {busy === "person" ? "Opening Discord" : "Connect my Discord"}
+                    </Button>
+                  </div>
+                </>
+              )}
+              <p className="text-muted-foreground text-sm">
+                {discord.linkedCount === 1
+                  ? "1 person on the team has linked their Discord."
+                  : `${discord.linkedCount} people on the team have linked their Discord.`}
+              </p>
+            </section>
+          )}
         </>
       )}
     </SettingsSection>

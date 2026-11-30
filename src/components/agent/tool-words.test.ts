@@ -159,6 +159,16 @@ describe("what the agent's tools are called", () => {
 });
 
 describe("what came back", () => {
+  test("a carousel: drawing, failed with why, or its files", () => {
+    expect(resultWords("make_carousel", { status: "drawing", jobId: "j" })).toEqual(["Drawing."]);
+    expect(resultWords("check_carousel", { status: "failed", error: "No hook." })).toEqual([
+      "It failed: No hook.",
+    ]);
+    expect(resultWords("check_carousel", { status: "done", files: ["I1", "I2"] })).toEqual([
+      "Drawn as I1, I2",
+    ]);
+  });
+
   test("the automations, one line each", () => {
     expect(
       resultWords("dash_overview", {
@@ -422,5 +432,26 @@ describe("the storyboard tools", () => {
       'Just the chapter "Close"',
     );
     expect(toolWords("make_storyboard_video", {}).question).toBe("Make the video?");
+    expect(
+      toolWords("make_carousel", {
+        slides: "Hook: Hi\n\nPoint\n\nCTA: Bye",
+        layout: "minimal-dark",
+        size: "1:1",
+        from: "V12",
+      }),
+    ).toEqual({
+      title: "Drawing a carousel",
+      question: "Draw this carousel?",
+      lines: [
+        "3 slides",
+        "Minimal Dark look, square, in your brand",
+        "Kept in your Library with V12, with a PDF and a zip",
+      ],
+    });
+    expect(toolWords("make_carousel", { slides: "Hook: Hi" }).lines.slice(0, 2)).toEqual([
+      "1 slide",
+      "Headline look, 4:5, in your brand",
+    ]);
+    expect(toolWords("check_carousel", {}).title).toBe("Checking the carousel");
   });
 });

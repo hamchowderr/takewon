@@ -37,6 +37,7 @@ export function canFailOver(kind: string | undefined): boolean {
     kind === "step" ||
     kind === "clips" ||
     kind === "moments" ||
+    kind === "carousel" ||
     kind === "chapters" ||
     kind === "broll" ||
     kind === "broll-plan" ||

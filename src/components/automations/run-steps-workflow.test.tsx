@@ -34,7 +34,13 @@ function show(runStatus: string, reviewStatus: string) {
     startedByRun: null,
     startedRuns: [],
     nodes: [
-      { id: "approve", kind: "approval", off: true, input: { coveredByWorkflow: true }, position: { x: 0, y: 0 } },
+      {
+        id: "approve",
+        kind: "approval",
+        off: true,
+        input: { coveredByWorkflow: true },
+        position: { x: 0, y: 0 },
+      },
       {
         id: "workflow-review",
         kind: "approval",
@@ -52,7 +58,9 @@ function show(runStatus: string, reviewStatus: string) {
 test("a run in a workflow says its own Approval step was covered, and shows the one review", () => {
   show("waiting", "waiting_approval");
   const own = screen.getByRole("heading", { name: "Approval" }).closest("li")!;
-  expect(own.textContent).toContain("Passed straight on: the workflow's one review at the end covers it.");
+  expect(own.textContent).toContain(
+    "Passed straight on: the workflow's one review at the end covers it.",
+  );
   const review = screen.getByRole("heading", { name: "Weekly UGC review" }).closest("li")!;
   expect(review.textContent).toContain("Waiting for someone to check the files.");
 });

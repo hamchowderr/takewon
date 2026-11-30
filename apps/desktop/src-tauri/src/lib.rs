@@ -20,6 +20,7 @@ pub mod exports;
 pub mod links;
 pub mod machine;
 pub mod saved;
+pub mod sources;
 pub mod stack;
 pub mod tunnel;
 pub mod updates;
@@ -483,6 +484,9 @@ fn watch_folder(
             folder,
             dashboard,
             known: vec![],
+            source_id: None,
+            source: None,
+            download_online: false,
         })
         .map(shown)
 }
@@ -549,6 +553,144 @@ fn landed_sent(
         &automation_id,
         std::path::Path::new(&path),
     )
+}
+
+/// The folders other apps on this computer save to, as sources.rs finds them.
+fn found_here(app: &AppHandle) -> Vec<sources::Found> {
+    let paths = app.path();
+    let Ok(home) = paths.home_dir() else {
+        return vec![];
+    };
+    sources::find(&sources::Places::of_this_computer(
+        home,
+        paths.document_dir().ok(),
+        paths.video_dir().ok(),
+        paths.download_dir().ok(),
+        paths.config_dir().ok(),
+        paths.local_data_dir().ok(),
+    ))
+}
+
+/// A source by its id: one found on this computer, or "other", any folder the person picks.
+fn source_here(app: &AppHandle, source_id: &str) -> Option<sources::Found> {
+    if source_id == sources::OTHER {
+        let home = app.path().home_dir().ok()?;
+        return Some(sources::other(&home));
+    }
+    found_here(app).into_iter().find(|one| one.id == source_id)
+}
+
+/// The key a source's watch is kept under: one per source folder, or one per folder picked
+/// inside a synced drive.
+fn source_key(found: &sources::Found, folder: &str) -> String {
+    match found.kind {
+        sources::Kind::Folder => format!("source:{}", found.id),
+        sources::Kind::Drive => format!("source:{}:{folder}", found.id),
+    }
+}
+
+/// What the Library lists under From This Computer.
+#[tauri::command]
+fn found_sources(
+    app: AppHandle,
+    window: WebviewWindow,
+    places: State<'_, Places>,
+) -> Result<Vec<sources::Found>, String> {
+    from_dashboard(&window, &places)?;
+    Ok(found_here(&app))
+}
+
+/// Opens the folder picker inside a synced drive (Google Drive, OneDrive, Dropbox, iCloud).
+/// Null when nothing was chosen; refused when the folder is outside that drive.
+#[tauri::command]
+async fn choose_source_folder(
+    app: AppHandle,
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    chosen: State<'_, ChosenFolders>,
+    source_id: String,
+) -> Result<Option<String>, String> {
+    from_dashboard(&window, &places)?;
+    let Some(found) = source_here(&app, &source_id) else {
+        return Err("That folder is no longer on this computer.".into());
+    };
+    let root = std::path::PathBuf::from(&found.path);
+    let Some(picked) = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_directory(&root)
+        .blocking_pick_folder()
+    else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|error| error.to_string())?;
+    if found.id != sources::OTHER && !sources::inside(&path, &root) {
+        return Err(format!("Pick a folder inside {}.", found.name));
+    }
+    chosen.0.allow(&path);
+    Ok(Some(path.display().to_string()))
+}
+
+/// Starts bringing in a source's new files: the whole folder for a Folder source, or a
+/// folder picked inside a synced drive. Files already there are left alone. Called again,
+/// it changes whether online-only files are downloaded.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn watch_source(
+    app: AppHandle,
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    chosen: State<'_, ChosenFolders>,
+    organization_id: String,
+    source_id: String,
+    folder: Option<String>,
+    download_online: bool,
+) -> Result<watches::Watch, String> {
+    from_dashboard(&window, &places)?;
+    let dashboard = current_dashboard(&places)?;
+    let Some(found) = source_here(&app, &source_id) else {
+        return Err("That folder is no longer on this computer.".into());
+    };
+    let store = watches_store(&app)?;
+    let folder = match found.kind {
+        sources::Kind::Folder => found.path.clone(),
+        sources::Kind::Drive => {
+            let Some(folder) = folder else {
+                return Err(format!("Pick a folder inside {} first.", found.name));
+            };
+            let path = std::path::Path::new(&folder);
+            let already = store
+                .get(&dashboard, &source_key(&found, &folder))
+                .is_some();
+            if !already && !chosen.0.contains(path) {
+                return Err("Only folders chosen in the app can be watched.".into());
+            }
+            if found.id != sources::OTHER
+                && !sources::inside(path, std::path::Path::new(&found.path))
+            {
+                return Err(format!("Pick a folder inside {}.", found.name));
+            }
+            folder
+        }
+    };
+    if !std::path::Path::new(&folder).is_dir() {
+        return Err("That folder is no longer there.".into());
+    }
+    store
+        .set(watches::Watch {
+            automation_id: source_key(&found, &folder),
+            automation_name: found.name.clone(),
+            organization_id,
+            prefix: String::new(),
+            folder,
+            dashboard,
+            known: vec![],
+            source_id: Some(found.id.clone()),
+            source: Some(found.name.clone()),
+            download_online,
+        })
+        .map(shown)
 }
 
 /// Whether opening the app again should bring its window forward. The copy started at sign-in
@@ -1179,6 +1321,9 @@ pub fn run() {
             unwatch_folder,
             landed_files,
             landed_sent,
+            found_sources,
+            choose_source_folder,
+            watch_source,
             check_machine,
             stack_saved,
             cloudflare_domains,
