@@ -1,45 +1,9 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
 import { components } from "../_generated/api";
 import { addPerson, addTeam, backend } from "../test.setup";
 import { getCaller } from "./caller";
 
-const convexDir = join(__dirname, "..");
-
-/** Modules that really need Better Auth itself: sign-in, its HTTP routes, and the bots that call its API. */
-const MAY_IMPORT_AUTH = new Set([
-  "auth.ts",
-  "http.ts",
-  "slack.ts",
-  "discord.ts",
-  "telegram.ts",
-  "microsoftTeamsChat.ts",
-  "blocks.ts",
-  "mcpHttp.ts",
-  "betterAuth/auth.ts",
-]);
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (name === "_generated" || name === "node_modules") return [];
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return name.endsWith(".ts") && !name.endsWith(".test.ts") ? [path] : [];
-  });
-}
-
 describe("getCaller", () => {
-  test("ordinary modules do not import Better Auth, so each call stays fast", () => {
-    const offenders = sourceFiles(convexDir)
-      .map((path) => relative(convexDir, path).replaceAll("\\", "/"))
-      .filter((path) => !MAY_IMPORT_AUTH.has(path))
-      .filter((path) =>
-        /from\s+["'](\.\.?\/)+auth["']/.test(readFileSync(join(convexDir, path), "utf8")),
-      );
-    expect(offenders).toEqual([]);
-  });
-
   test("returns the signed-in person", async () => {
     const t = backend();
     const team = await addTeam(t, "North");

@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useStandalone } from "@/hooks/use-narrow";
 import { useActiveTeam } from "@/lib/team-context";
 
 import type { ProfileState } from "./agent-profile";
@@ -59,6 +60,7 @@ export function AgentStudioCard({
   address: string | null;
 }) {
   const team = useActiveTeam();
+  const standalone = useStandalone();
   // Set by /api/agent-studio when it sends someone back instead of to Studio.
   const problem = useSyncExternalStore(
     noChanges,
@@ -96,7 +98,9 @@ export function AgentStudioCard({
             <Button asChild>
               <a
                 href={`/api/agent-studio?team=${encodeURIComponent(team.id)}`}
-                target="_blank"
+                // An app added to the Home Screen keeps its sign-in to itself: a new tab
+                // would open in the browser, so there Studio opens in the app instead.
+                target={standalone ? undefined : "_blank"}
                 rel="noopener"
               >
                 Open Studio
@@ -104,7 +108,7 @@ export function AgentStudioCard({
               </a>
             </Button>
             <span className="text-muted-foreground text-sm">
-              Opens in a new tab, signed in for 8 hours.
+              {standalone ? "Opens here" : "Opens in a new tab"}, signed in for 8 hours.
             </span>
           </div>
         ) : on ? (

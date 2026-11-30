@@ -35,7 +35,8 @@ test("the Effects page lists Takewon's effects by kind, searches them and opens 
   await expect(page).toHaveURL(/\?tab=styles$/);
   await expect(page.getByRole("link", { name: /Bold Hook/ })).toBeVisible();
   await page.getByRole("tab", { name: /Edit Styles/ }).click();
-  await expect(page.getByText(/No edit styles yet/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /Boardroom/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Rapid Fire/ })).toBeVisible();
 
   // Search finds by what an effect is for.
   await page.getByRole("tab", { name: /^Motion\s*\d+$/ }).click();

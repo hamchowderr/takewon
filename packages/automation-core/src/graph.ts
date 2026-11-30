@@ -22,7 +22,9 @@ export interface AutomationNode {
    * split its hook takes into files of their own (cleanup.ts); "footage-check" measures
    * each video and stops or warns before editing when one has a problem (footage.ts);
    * "subtitles" writes each video's subtitles in other languages (translated-captions.ts);
-   * "send" posts the files that reach it, with the run's details, to an address (send.ts).
+   * "send" posts the files that reach it, with the run's details, to an address (send.ts);
+   * "edit-style" does no work itself: its edit style is laid onto the steps after it when
+   * a run starts (edit-style.ts).
    */
   kind:
     | "step"
@@ -43,7 +45,8 @@ export interface AutomationNode {
     | "cleanup"
     | "footage-check"
     | "subtitles"
-    | "send";
+    | "send"
+    | "edit-style";
   /** Catalog step id, for kind "step". */
   stepId?: string;
   /** Optional name shown on the canvas instead of the step title. */

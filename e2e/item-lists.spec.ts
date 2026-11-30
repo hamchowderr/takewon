@@ -83,7 +83,7 @@ test("automations, runs and jobs are rows, and New folder groups automations", a
   await page.goto("/runs");
   await expect(page.getByText(/Nothing has run yet/)).toBeVisible();
   await page.goto("/jobs");
-  await expect(page.getByText(/Nothing has run yet/)).toBeVisible();
+  await expect(page.getByText(/haven't run a step by hand yet/)).toBeVisible();
 
   // On a phone the rows wrap, and nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 });

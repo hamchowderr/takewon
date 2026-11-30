@@ -1,8 +1,10 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
+import { recipeText } from "@takewon/automation-core";
 import {
   builtinEntry,
+  editStyleRecipe,
   KIND_LABELS,
   PREVIEW_SECONDS,
   previewPlan,
@@ -143,6 +145,26 @@ function EffectPreview({ entry }: { entry: StyleEntry }) {
   );
 }
 
+/** What each part of the edit looks like in an edit style, one line each. */
+function EditStyleParts({ entry }: { entry: StyleEntry }) {
+  const lines = recipeText(entry.name, editStyleRecipe(entry, builtinEntry), "normal")
+    .split("\n")
+    .slice(1);
+  return (
+    <Part title="What it does">
+      <ul className="flex flex-col gap-0.5 pt-1">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="pt-2">
+        Use it with the Edit In A Style step, or start from the Edit In A Style ready-made on the
+        Automations page. Light and Strong make it gentler or harder.
+      </p>
+    </Part>
+  );
+}
+
 function EntryPage({ entry, clients }: { entry: StyleEntry; clients: Record<string, string> }) {
   const placed = ["piece", "transition", "camera_move"].includes(entry.kind);
   const pieces = entry.kind === "motion_preset" ? (entry.body.pieces as string[]) : [];
@@ -161,6 +183,7 @@ function EntryPage({ entry, clients }: { entry: StyleEntry; clients: Record<stri
       {entry.whenNotTo && <Part title="When to leave it out">{entry.whenNotTo}</Part>}
       {placed && <HowItShows body={entry.body} />}
       {pieces.length > 0 && <StylePieces ids={pieces} />}
+      {entry.kind === "edit_style" && <EditStyleParts entry={entry} />}
       <Part title="Use it">
         <p>
           Ask the agent, such as &ldquo;add {entry.name} to my automation&rdquo;. AI apps connected

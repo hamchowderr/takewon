@@ -107,9 +107,17 @@ describe("the Effects page", () => {
 
   test("says what an empty tab is for", async () => {
     place.search = "tab=edit-styles";
-    library();
+    answerQuery(api.styleLibrary.list, { entries: [], clients: {} });
     renderInApp(<EffectsView />);
     expect(screen.getByText(/No edit styles yet/)).toBeVisible();
+  });
+
+  test("lists Takewon's twelve edit styles on their tab", () => {
+    place.search = "tab=edit-styles";
+    library();
+    renderInApp(<EffectsView />);
+    expect(cards()).toHaveLength(12);
+    expect(cards()).toContain("builtin:edit_style/boardroom");
   });
 });
 
@@ -150,6 +158,19 @@ describe("an effect's own page", () => {
       "href",
       "/effects/view?id=builtin%3Apiece%2Fstat",
     );
+  });
+
+  test("says what an edit style does to each part of the edit", () => {
+    place.search = "id=builtin%3Aedit_style%2Fboardroom";
+    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+      builtinEntry(String(args.id)),
+    );
+    library();
+    renderInApp(<EffectView />);
+    expect(screen.getByRole("heading", { name: "Boardroom" })).toBeVisible();
+    expect(screen.getByText("Edit style · Takewon")).toBeVisible();
+    expect(screen.getByText("Captions: Clean.")).toBeVisible();
+    expect(screen.getByText(/Use it with the Edit In A Style step/)).toBeVisible();
   });
 
   test("says so when the team has no such effect", () => {

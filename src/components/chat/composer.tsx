@@ -345,7 +345,7 @@ export function Composer({
                     type="button"
                     aria-label="Previous provider"
                     onClick={() => cycleProvider(-1)}
-                    className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-[0.96]"
+                    className="flex size-8 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-[0.96]"
                   >
                     <ChevronLeftIcon className="size-4" />
                   </button>
@@ -357,7 +357,7 @@ export function Composer({
                     type="button"
                     aria-label="Next provider"
                     onClick={() => cycleProvider(1)}
-                    className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-[0.96]"
+                    className="flex size-8 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-[0.96]"
                   >
                     <ChevronRightIcon className="size-4" />
                   </button>
