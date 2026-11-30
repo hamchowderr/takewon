@@ -49,7 +49,11 @@ test("the Effects page lists Takewon's effects by kind, searches them and opens 
   await expect(page.getByRole("heading", { level: 1, name: "Stat Card" })).toBeVisible();
   await expect(page.getByText("When to use it")).toBeVisible();
   await expect(page.getByText(/It sits at the side for about 3 seconds/)).toBeVisible();
+  // It can be previewed on the team's own footage; with nothing uploaded yet, it says so.
+  await expect(page.getByText("Drawn on 6 seconds of your newest video.")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effect Page.png`, animations: "disabled" });
+  await page.getByRole("button", { name: "Preview it on your video" }).click();
+  await expect(page.getByText(/Upload a video first/)).toBeVisible();
   await page.getByRole("link", { name: "Effects", exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Effects" })).toBeVisible();
 });
@@ -85,4 +89,42 @@ test("the Effects page fits a phone", async ({ page }) => {
   expect((await heading.boundingBox())!.x).toBe(before);
   if (SHOTS)
     await page.screenshot({ path: `${SHOTS}/Effects Kits Phone.png`, animations: "disabled" });
+});
+
+test("an effect is previewed on a few seconds of the team's own video", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Rosa Mendes");
+  await page.locator("#email").fill(`effects.preview.${stamp}@example.test`);
+  await page.locator("#password").fill("effects-e2e-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Mendes Studio");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+
+  await page.goto("/library");
+  await page.getByLabel("Choose files to upload").setInputFiles("e2e/fixtures/clip.webm");
+  await expect(page.getByLabel(/^Open V\d+ clip$/)).toBeVisible({ timeout: 30_000 });
+
+  await page.goto(`/effects/view?id=${encodeURIComponent("builtin:piece/lower_third")}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Name Lower Third" })).toBeVisible();
+  // The toolkit reads the upload's length first; until then the preview asks to wait.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Preview it on your video" }).click();
+    await expect(page.getByText("Drawing it on your video")).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
+  const video = page.getByLabel(/^Name Lower Third on /);
+  await expect(video).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("button", { name: "Preview it again" })).toBeVisible();
+  if (SHOTS) {
+    await page.screenshot({ path: `${SHOTS}/Effect Preview.png`, animations: "disabled" });
+  }
 });

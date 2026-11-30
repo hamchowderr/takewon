@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 
 import { navMain } from "@/components/app-shell/app-sidebar";
-import { answerQuery, place, replaced } from "@/test/convex";
+import { answerQuery, mutationOf, place, replaced, toastError } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { EffectView } from "./effect-view";
@@ -158,5 +158,95 @@ describe("an effect's own page", () => {
     library();
     renderInApp(<EffectView />);
     expect(screen.getByText(/isn't in your team's library/)).toBeVisible();
+  });
+});
+
+describe("an effect's preview", () => {
+  function open(id: string) {
+    place.search = `id=${encodeURIComponent(id)}`;
+    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+      builtinEntry(String(args.id)),
+    );
+    library();
+  }
+
+  test("is drawn on the team's newest video when asked", async () => {
+    open("builtin:piece/lower_third");
+    answerQuery(api.stylePreviews.latest, null);
+    renderInApp(<EffectView />);
+    expect(screen.getByText(/Drawn on 6 seconds of your newest video/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Preview it on your video" }));
+    expect(mutationOf(api.stylePreviews.make)).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      id: "builtin:piece/lower_third",
+    });
+  });
+
+  test("plays once ready, says what it was drawn on, and can be drawn again", () => {
+    open("builtin:piece/lower_third");
+    answerQuery(api.stylePreviews.latest, {
+      status: "ready",
+      videoUrl: "https://files.example/drawn.mp4",
+      error: null,
+      sourceName: "Talk.mp4",
+      version: 1,
+      at: 1,
+    });
+    renderInApp(<EffectView />);
+    expect(screen.getByLabelText("Name Lower Third on Talk.mp4")).toHaveAttribute(
+      "src",
+      "https://files.example/drawn.mp4",
+    );
+    expect(screen.getByText("On 6 seconds of Talk.mp4.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Preview it again" })).toBeVisible();
+  });
+
+  test("shows that it is being drawn, or why it failed", () => {
+    open("builtin:piece/keyword");
+    answerQuery(api.stylePreviews.latest, {
+      status: "working",
+      videoUrl: null,
+      error: null,
+      sourceName: "Talk.mp4",
+      version: 1,
+      at: 1,
+    });
+    const { unmount } = renderInApp(<EffectView />);
+    expect(screen.getByText("Drawing it on your video")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Preview it/ })).toBeNull();
+    unmount();
+
+    answerQuery(api.stylePreviews.latest, {
+      status: "failed",
+      videoUrl: null,
+      error: "The toolkit could not draw the effect: it gave no video back.",
+      sourceName: "Talk.mp4",
+      version: 1,
+      at: 1,
+    });
+    renderInApp(<EffectView />);
+    expect(screen.getByText(/could not draw the effect/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Preview it on your video" })).toBeVisible();
+  });
+
+  test("tells the person when it cannot start", async () => {
+    open("builtin:sound/pop");
+    answerQuery(api.stylePreviews.latest, null);
+    mutationOf(api.stylePreviews.make).mockRejectedValueOnce(
+      new Error("Upload a video first. Previews are drawn on your own footage."),
+    );
+    renderInApp(<EffectView />);
+    await userEvent.click(screen.getByRole("button", { name: "Preview it on your video" }));
+    expect(toastError).toHaveBeenCalled();
+  });
+
+  test("is left out for effects that need pictures and kinds with no preview yet", () => {
+    for (const id of ["builtin:piece/wall", "builtin:caption_look/highlight"]) {
+      open(id);
+      answerQuery(api.stylePreviews.latest, null);
+      const { unmount } = renderInApp(<EffectView />);
+      expect(screen.queryByRole("button", { name: /Preview it/ })).toBeNull();
+      unmount();
+    }
   });
 });
