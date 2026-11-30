@@ -251,7 +251,8 @@ export function StyleSetupView() {
               { value: "videos", label: "Example videos" },
               { value: "questions", label: "Four questions" },
             ]}
-            className="w-full max-w-xl"
+            // Four choices do not fit one line on a phone: two rows of two there.
+            className="grid h-auto w-full max-w-xl grid-cols-2 *:min-h-8 pointer-coarse:h-auto pointer-coarse:*:min-h-11 sm:flex sm:h-9 sm:pointer-coarse:h-12 sm:*:min-h-0"
           />
           {notice && (
             <p role="status" className="max-w-prose rounded-xl bg-surface px-4 py-3 text-sm">
