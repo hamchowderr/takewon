@@ -35,6 +35,8 @@ import {
   pump,
 } from "./lib/queue";
 import { captionSetupOf } from "./lib/captions";
+import { PLAN_PREFIX, planModelId } from "./lib/chatgptPlan";
+import { getEdition } from "./lib/edition";
 import { teamLooksOf } from "./lib/looks";
 import { motionSetupOf } from "./lib/motion";
 import { checkedBrand, checkedMusic } from "./lib/brand";
@@ -49,6 +51,21 @@ import {
   musicValidator,
   teamSkillValidator,
 } from "./schema";
+
+/**
+ * The models of the team's ChatGPT plan, as model choices, on a self-hosted copy where
+ * someone signed in with ChatGPT (chatgptPlan.ts). None on the hosted edition.
+ */
+function planModelOptions(
+  settings: { chatgptPlan?: { models: { slug: string; name: string }[] } } | null | undefined,
+): { id: string; name: string; note: string }[] {
+  if (getEdition() === "hosted" || !settings?.chatgptPlan) return [];
+  return settings.chatgptPlan.models.map((model) => ({
+    id: planModelId(model.slug),
+    name: `${model.name} (ChatGPT plan)`,
+    note: "Runs on your ChatGPT plan and counts toward its usage limits.",
+  }));
+}
 
 export const get = query({
   args: { organizationId: v.string() },
@@ -76,6 +93,17 @@ export const get = query({
       anthropicKey: settings?.anthropicKey
         ? { hint: settings.anthropicKey.hint, setAt: settings.anthropicKey.setAt }
         : null,
+      // Whether this copy offers signing in with ChatGPT (self-hosted only), and who is
+      // signed in when someone is (chatgptPlan.ts). Never the tokens.
+      chatgptPlanOffered: getEdition() !== "hosted",
+      chatgptPlan:
+        getEdition() !== "hosted" && settings?.chatgptPlan
+          ? {
+              email: settings.chatgptPlan.email,
+              setAt: settings.chatgptPlan.setAt,
+              models: settings.chatgptPlan.models,
+            }
+          : null,
       // The sites the team has cookies for (Site Sign-Ins), never the cookies (videoCookies.ts).
       siteSignIns: siteSignIns(settings),
       captions: await captionSetupOf(ctx, args.organizationId),
@@ -83,7 +111,10 @@ export const get = query({
       builtInByShape: BUILT_IN_BY_SHAPE,
       motion: await motionSetupOf(ctx, args.organizationId),
       motionPresets: MOTION_PRESETS,
-      agentModels: AGENT_MODELS.map(({ id, name, note }) => ({ id, name, note })),
+      agentModels: [
+        ...AGENT_MODELS.map(({ id, name, note }) => ({ id, name, note })),
+        ...planModelOptions(settings),
+      ],
       mostHouseRules: MAX_HOUSE_RULES_CHARS,
       mostAllowed: MAX_PARALLEL_JOBS,
       canEdit: MANAGER_ROLES.includes(role),
@@ -328,12 +359,15 @@ export const setAgent = mutation({
       houseRules: args.agent.houseRules.trim(),
       platforms: [...new Set(args.agent.platforms)],
     };
-    const problem = agentSettingsProblem(agent);
-    if (problem) throw new ConvexError({ code: "invalid_input", message: problem });
     const existing = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
+    const problem = agentSettingsProblem(
+      agent,
+      planModelOptions(existing).map((model) => model.id),
+    );
+    if (problem) throw new ConvexError({ code: "invalid_input", message: problem });
     if (existing) await ctx.db.patch(existing._id, { agent });
     else {
       await ctx.db.insert("teamSettings", {
@@ -382,6 +416,12 @@ export const agentBrief = query({
     const text = [ownText, agentSettingsText(agent), captions, motion, looks]
       .filter(Boolean)
       .join("\n\n");
-    return { model: agent.model, text: text || null, skills: own?.content.skills ?? [] };
+    // A model of the team's ChatGPT plan only while the plan is there to run it.
+    const model =
+      agent.model?.startsWith(PLAN_PREFIX) &&
+      !planModelOptions(settings).some((option) => option.id === agent.model)
+        ? null
+        : agent.model;
+    return { model, text: text || null, skills: own?.content.skills ?? [] };
   },
 });

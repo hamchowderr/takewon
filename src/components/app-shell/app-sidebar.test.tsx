@@ -1,6 +1,6 @@
 import { api } from "@convex/_generated/api";
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -48,6 +48,22 @@ describe("the Toolkit page in the menu", () => {
     sidebar();
     expect(screen.queryByRole("link", { name: "Toolkit" })).toBeNull();
     expect(screen.getByRole("link", { name: "Jobs" })).toBeTruthy();
+  });
+});
+
+describe("when a side query fails", () => {
+  test("the menu still shows, as it does while the answer loads", () => {
+    // A busy server can run a small query past its time limit; the page must not give way.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    answerQuery(api.toolkitHealth.shown, new Error("Function execution timed out"));
+    answerQuery(api.operator.me, new Error("Function execution timed out"));
+    answerQuery(api.support.unread, new Error("Function execution timed out"));
+    sidebar();
+    expect(screen.getByRole("link", { name: "Toolkit" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Automations" })).toBeTruthy();
+    expect(screen.queryByText("Platform Admin")).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 
