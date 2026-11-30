@@ -68,7 +68,20 @@ test("posts are planned on the calendar, fill repeating slots, and move by dragg
     side.getByRole("region", { name: "Project Slots" }).getByText("Full episode"),
   ).toBeVisible();
 
-  // A repeating slot every Monday at 10:00 for Instagram.
+  // A repeating slot every Monday at 10:00 for Instagram. On a month's last Monday after
+  // 10:00 its next time falls past this month's grid, so show the month it lands in.
+  const nextMonday = await page.evaluate(() => {
+    const at = new Date();
+    at.setHours(10, 0, 0, 0);
+    while (at.getDay() !== 1 || at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+  });
+  const lastShown = await page.locator("[data-day]").last().getAttribute("data-day");
+  if (nextMonday > lastShown!) {
+    await page.getByRole("button", { name: "Next Month" }).click();
+    await expect(page.locator(`[data-day="${nextMonday}"]`)).toBeVisible();
+  }
   await side.getByRole("button", { name: "Repeating Slots" }).click();
   await pick(side.getByLabel("Day", { exact: true }), "Monday");
   await side.getByLabel("Time", { exact: true }).fill("10:00");
