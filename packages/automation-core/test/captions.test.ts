@@ -180,3 +180,28 @@ describe("saving a caption setup", () => {
     for (const style of BUILT_IN_STYLES) expect(text).toContain(style.name);
   });
 });
+
+describe("captions on a box and popping in", () => {
+  it("a box colour must be hex and padding a whole number in range", async () => {
+    const { captionLookProblem } = await import("../src/captions");
+    expect(
+      captionLookProblem({ box: true, box_color: "#1F3A2E", box_padding: 12, pop: true }),
+    ).toBeNull();
+    expect(captionLookProblem({ box_color: "green" })).toMatch(/hex/);
+    expect(captionLookProblem({ box_padding: 201 })).toMatch(/Box padding/);
+    expect(captionLookProblem({ box_padding: 2.5 })).toMatch(/Box padding/);
+  });
+
+  it("a style on a box reaches the toolkit's settings with the brand font when it names none", async () => {
+    const { withCaptionSetup, NO_CAPTION_SETUP } = await import("../src/captions");
+    const out = withCaptionSetup({ video_url: "u", caption_style: "On a box" }, NO_CAPTION_SETUP, {
+      brandFont: "Archivo",
+    });
+    expect(out.settings).toMatchObject({
+      box: true,
+      box_color: "#111111",
+      pop: true,
+      font_family: "Archivo",
+    });
+  });
+});

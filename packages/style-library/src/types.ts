@@ -34,6 +34,9 @@ export const KIT_KINDS = [
   "quote_card",
   "carousel",
   "thumbnail",
+  "opening",
+  "progress",
+  "audiogram",
 ] as const;
 export type KitKind = (typeof KIT_KINDS)[number];
 

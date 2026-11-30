@@ -80,6 +80,7 @@ test("the Effects page fits a phone", async ({ page }) => {
   const before = (await heading.boundingBox())!.x;
   await page.getByRole("tab", { name: /Kits/ }).click();
   await expect(page).toHaveURL(/\?tab=kits$/);
+  await expect(page.getByRole("link", { name: /Vertical Audiogram/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Big Face/ })).toBeVisible();
   expect((await heading.boundingBox())!.x).toBe(before);
   if (SHOTS)

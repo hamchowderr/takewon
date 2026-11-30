@@ -3,6 +3,7 @@ import { makeCarousel } from "./carousel";
 import { micRecipes } from "./mic";
 import type { StepDefinition } from "./define";
 import { editingRecipes } from "./editing";
+import { progressRecipes } from "./progress";
 import { imageThumbnailKit } from "./thumbnails";
 import { moreRecipes, recipes } from "./recipes";
 import { hiddenSteps, steps } from "./steps";
@@ -21,9 +22,11 @@ export * from "./variants";
 export * from "./disclosure";
 export * from "./codes";
 export * from "./looks";
+export * from "./transitions";
 export * from "./beats";
 export * from "./ducking";
 export * from "./mic";
+export * from "./progress";
 export * from "./thumbnails";
 export * from "./carousel";
 
@@ -37,6 +40,7 @@ export const allSteps: StepDefinition[] = [
   savedLookStep,
   ...beatRecipes,
   ...micRecipes,
+  ...progressRecipes,
   imageThumbnailKit,
   makeCarousel,
 ];

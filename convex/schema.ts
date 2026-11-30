@@ -301,6 +301,10 @@ const captionLookValidator = v.object({
   position: v.optional(
     v.union(v.literal("top_center"), v.literal("middle_center"), v.literal("bottom_center")),
   ),
+  box: v.optional(v.boolean()),
+  box_color: v.optional(v.string()),
+  box_padding: v.optional(v.number()),
+  pop: v.optional(v.boolean()),
 });
 
 /** A team's captions: misheard words and how to write them, saved looks, a look per shape. */
@@ -325,6 +329,19 @@ export const motionSetupValidator = v.object({
     ending: v.string(),
     sound: v.string(),
     showsUnsaid: v.boolean(),
+    // How lower thirds, titles and chapters are laid out, from a titles kit.
+    designs: v.optional(
+      v.object({
+        lower_third: v.optional(v.string()),
+        title: v.optional(v.string()),
+        chapter: v.optional(v.string()),
+        follow: v.optional(v.string()),
+        quote: v.optional(v.string()),
+        logo: v.optional(v.string()),
+      }),
+    ),
+    // A sound kit's swaps: one of the nine usual sounds -> the toolkit sound played instead.
+    soundSet: v.optional(v.record(v.string(), v.string())),
   }),
   hostName: v.string(),
   hostRole: v.string(),
@@ -3062,6 +3079,11 @@ export default defineSchema({
     ),
     sheetJobId: v.id("jobs"),
     cutsJobId: v.optional(v.id("jobs")),
+    // A small copy of the sample, for a model that watches video (LOOK_MODEL on the agent).
+    clipJobId: v.optional(v.id("jobs")),
+    clipUrl: v.optional(v.string()),
+    // The caption's spot cropped as raw pixels, to measure its exact colours.
+    measureJobId: v.optional(v.id("jobs")),
     width: v.number(),
     height: v.number(),
     duration: v.number(),
@@ -3095,7 +3117,9 @@ export default defineSchema({
     version: v.number(),
     // Settings by kind, as the package's StyleEntry body.
     body: v.any(),
-    preview: v.optional(v.object({ poster: v.optional(v.string()), video: v.optional(v.string()) })),
+    preview: v.optional(
+      v.object({ poster: v.optional(v.string()), video: v.optional(v.string()) }),
+    ),
     assets: v.optional(v.array(v.object({ name: v.string(), licence: v.string() }))),
     createdBy: v.string(),
     approvedBy: v.optional(v.string()),
