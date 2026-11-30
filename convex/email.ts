@@ -48,7 +48,7 @@ import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { getEdition } from "./lib/edition";
 import { isFor } from "./lib/alerts";
 import { noteProblem } from "./lib/news";
-import { buyUrl } from "./lib/trial";
+import { buyUrl, trialsOn } from "./lib/trial";
 import { tip as trialTip } from "./trialTips";
 import {
   readUnsubscribeToken,
@@ -532,7 +532,7 @@ export const welcomeFor = internalQuery({
       .query("teamTrials")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .unique();
-    const fresh = trial && trial.repeatOf === undefined && trial.paidAt === undefined;
+    const fresh = trialsOn() && trial && trial.repeatOf === undefined && trial.paidAt === undefined;
     return {
       email: person.email,
       name: person.name,
@@ -640,6 +640,8 @@ export const sendTrialTip = internalAction({
 export const trialReminderFor = internalQuery({
   args: { organizationId: v.string(), endsAt: v.number() },
   handler: async (ctx, args) => {
+    // No "your trial is ending" emails while trials are off.
+    if (!trialsOn()) return null;
     const trial = await ctx.db
       .query("teamTrials")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
