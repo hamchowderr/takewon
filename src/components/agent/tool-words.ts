@@ -1,5 +1,6 @@
 import { categoryTitle } from "@convex/lib/supportCategories";
 import { getNodeType } from "@takewon/automation-core";
+import { CAROUSEL_LAYOUTS } from "@takewon/step-catalog";
 
 /**
  * What the agent's dashboard tools are doing, in plain words. The chat shows these in
@@ -301,6 +302,8 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
       };
     case "read_storyboard":
       return { title: "Reading the storyboard", question: "", lines: [] };
+    case "check_carousel":
+      return { title: "Checking the carousel", question: "", lines: [] };
     case "write_storyboard": {
       const script = isText(given?.script) ? given.script : "";
       const takes = script.split("\n").filter((line) => line.trim().startsWith("[")).length;
@@ -347,6 +350,22 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
           "Every take in its scene, joined in order and kept in your Library",
         ],
       };
+    case "make_carousel": {
+      const count = isText(given?.slides)
+        ? given.slides.split(/\n\s*\n|\n-{3,}\n/).filter((block) => block.trim()).length
+        : 0;
+      return {
+        title: "Drawing a carousel",
+        question: "Draw this carousel?",
+        lines: [
+          count > 0 ? `${count} ${count === 1 ? "slide" : "slides"}` : "The slides written for it",
+          `${isText(given?.layout) && Object.hasOwn(LOOK_TITLES, given.layout) ? LOOK_TITLES[given.layout] : "Headline"} look, ${given?.size === "1:1" ? "square" : "4:5"}, in your brand`,
+          isText(given?.from)
+            ? `Kept in your Library with ${given.from}, with a PDF and a zip`
+            : "Kept in your Library, with a PDF and a zip",
+        ],
+      };
+    }
     default:
       return { title: plainTitle(name), question: "", lines: [] };
   }
@@ -401,6 +420,11 @@ const PLAIN_PREFIXES: [prefix: string, title: string][] = [
 ];
 
 /** A plain line for any tool, so a tool id never reaches the person. */
+/** Carousel looks by name, as the layout picker shows them. */
+const LOOK_TITLES: Record<string, string> = Object.fromEntries(
+  CAROUSEL_LAYOUTS.map((one) => [one.id, one.title]),
+);
+
 export function plainTitle(name: string | undefined): string {
   if (!name) return "Working on it";
   if (Object.hasOwn(PLAIN_TITLES, name)) return PLAIN_TITLES[name];
@@ -481,6 +505,16 @@ export function resultWords(name: string | undefined, result: unknown): string[]
   }
   if (name === "try_automation" && typeof value.fileName === "string") {
     return [`Started on ${value.fileName}`];
+  }
+  if (name === "make_carousel" || name === "check_carousel") {
+    if (value.status === "done") {
+      const files = Array.isArray(value.files) ? value.files.filter(isText) : [];
+      return files.length ? [`Drawn as ${files.join(", ")}`] : ["It is drawn."];
+    }
+    if (value.status === "failed") {
+      return [`It failed${isText(value.error) ? `: ${String(value.error).slice(0, 200)}` : "."}`];
+    }
+    return ["Drawing."];
   }
   if (name === "check_job") {
     if (value.status === "done") {

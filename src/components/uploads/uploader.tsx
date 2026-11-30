@@ -28,6 +28,7 @@ import { type StartedUpload, StoppedUpload, useSendFile, useSendFromDisk } from 
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
+import { FromThisComputerButton } from "./from-this-computer";
 import { PasteLink } from "./paste-link";
 import { UploadingCard } from "./upload-media";
 
@@ -289,7 +290,8 @@ export function UploadButtons({ uploader }: { uploader: Uploader }) {
   const [pasting, setPasting] = useState(false);
   if (!uploader.storage) return null;
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <FromThisComputerButton />
       <Button variant="outline" onClick={() => setPasting(true)}>
         <Link2 />
         Paste a link

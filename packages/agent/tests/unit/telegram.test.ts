@@ -343,3 +343,12 @@ describe('the Telegram bot on this server', () => {
     expect(next).toHaveBeenCalledOnce();
   });
 });
+
+describe('someone the agent does not know yet', () => {
+  it('gets a link that connects their Telegram in one go, not a code', () => {
+    const connectUrl = 'https://app.example.test/link/telegram?team=t1';
+    const text = refusalText({ ok: false, reason: 'not_linked', connectUrl });
+    expect(text).toContain(connectUrl);
+    expect(text).not.toMatch(/Link my|code/);
+  });
+});

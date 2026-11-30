@@ -168,6 +168,21 @@ describe("Captions in Settings", () => {
     expect(within(editor).getByLabelText("Shadow")).toBeInTheDocument();
   });
 
+  test("a style can sit on a box in a colour of its own and pop in", () => {
+    const save = mutationOf(api.teamSettings.setCaptions);
+    card(OURS);
+    const editor = screen.getByRole("group", { name: "Change Night Shift" });
+    fireEvent.click(within(editor).getByRole("switch", { name: "On a box" }));
+    fireEvent.click(within(editor).getByRole("switch", { name: "Pop in" }));
+    fireEvent.click(within(editor).getByRole("button", { name: "More options" }));
+    fireEvent.change(within(editor).getByRole("textbox", { name: "Box colour" }), {
+      target: { value: "#1f3a2e" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const sent = save.mock.calls[0][0].captions as CaptionSetup;
+    expect(sent.styles[0]!.look).toMatchObject({ box: true, pop: true, box_color: "#1F3A2E" });
+  });
+
   test("a name another style has is refused", () => {
     card(OURS);
     const editor = screen.getByRole("group", { name: "Change Night Shift" });
@@ -197,6 +212,21 @@ describe("a caption preview", () => {
     expect((words[1] as HTMLElement).style.color).toBe("rgb(242, 179, 61)");
     expect((words[0] as HTMLElement).style.color).toBe("");
     expect((container.querySelector("p") as HTMLElement).style.textTransform).toBe("uppercase");
+  });
+
+  test("draws a look on a box as one box round the words, with no outline", () => {
+    const { container } = renderInApp(
+      <CaptionPreview
+        look={{ style: "highlight", box: true, box_color: "#1F3A2E", outline_width: 3 }}
+      />,
+    );
+    const box = container.querySelector("[data-caption-box]") as HTMLElement;
+    expect(box.style.backgroundColor).toBe("rgb(31, 58, 46)");
+    // Every word sits inside the one box.
+    const words = container.querySelectorAll("p span:not([data-caption-box])");
+    expect(words.length).toBeGreaterThan(0);
+    expect(box.querySelectorAll("span")).toHaveLength(words.length);
+    expect((container.querySelector("p") as HTMLElement).style.webkitTextStroke).toBe("");
   });
 
   test("shows one word at a time for that effect", () => {

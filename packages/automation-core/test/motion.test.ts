@@ -21,11 +21,18 @@ import {
   planSoundsByRules,
   spokenNumbers,
   tidyMotionSetup,
+  tidyTitleDesigns,
+  tidySoundSet,
   type MotionSetup,
   type Word,
   motionStepSettings,
   nothingToDrawNote,
   withStepEffects,
+  SPEAKER_EFFECTS,
+  SPEAKER_EFFECT_STYLES,
+  placeSpeakerEffects,
+  speakerEffectInfo,
+  speakerStylesOf,
 } from "../src";
 
 /** Words spoken one after another, 0.4 s each, from `start`. */
@@ -239,6 +246,28 @@ describe("placing pieces by rules", () => {
     ]);
   });
 
+  it("opens on a short logo sting at once, and keeps the sting off the ending logo", () => {
+    const team = setup(
+      {},
+      { pieces: [], opening: "logo", ending: "logo", designs: { logo: "sting" } },
+    );
+    const plan = planMotionByRules({
+      words,
+      duration: 20,
+      setup: team,
+      logo: "https://example.com/logo.png",
+    });
+    expect(plan.pieces.map((piece) => [piece.start, piece.duration])).toEqual([
+      [0, 2.2],
+      [16.7, 3],
+    ]);
+    const request = motionRequest("u", plan, team, {});
+    expect((request.pieces as { design?: string }[]).map((piece) => piece.design)).toEqual([
+      "sting",
+      undefined,
+    ]);
+  });
+
   it("keeps a short video's pieces inside it", () => {
     const plan = planMotionByRules({
       words: say("Hello", 0.2),
@@ -300,6 +329,99 @@ describe("the toolkit request", () => {
       sound_volume: 0.55,
       piece_sounds: true,
     });
+  });
+
+  it("sends a titles kit's design on lower thirds, titles and chapters only", () => {
+    const request = motionRequest(
+      "u",
+      {
+        pieces: [
+          { type: "lower_third", start: 1, duration: 4, title: "Ana", subtitle: "Host" },
+          { type: "title", start: 6, duration: 2.8, title: "Why" },
+          { type: "stat", start: 9, duration: 3, title: "40%" },
+        ],
+        sounds: [],
+      },
+      setup({}, { designs: { lower_third: "pill", title: "frame" } }),
+      {},
+    );
+    const pieces = request.pieces as { type: string; design?: string }[];
+    expect(pieces.map((piece) => piece.design)).toEqual(["pill", "frame", undefined]);
+  });
+
+  it("keeps only designs a piece type has, and keeps them when a step picks another preset", () => {
+    expect(tidyTitleDesigns({ lower_third: "band", title: "box", chapter: "nope" })).toEqual({
+      title: "box",
+    });
+    expect(tidyTitleDesigns("box")).toBeUndefined();
+    const other = MOTION_PRESETS.find((preset) => preset.id !== NO_MOTION_SETUP.preset)!;
+    const team = setup({}, { designs: { chapter: "corner" } });
+    expect(motionSetupFor(team, other.id).style.designs).toEqual({ chapter: "corner" });
+    const tidy = tidyMotionSetup({
+      ...team,
+      style: { ...team.style, designs: { chapter: "x" } as never },
+    });
+    expect(tidy.ok && tidy.setup.style.designs).toBeFalsy();
+  });
+
+  it("plays a sound kit's sounds in place of the usual ones, on pieces and on their own", () => {
+    const request = motionRequest(
+      "u",
+      {
+        pieces: [
+          { type: "lower_third", start: 1, duration: 4, title: "Ana" },
+          { type: "title", start: 6, duration: 2.8, title: "Why", sound: "riser" },
+          { type: "stat", start: 9, duration: 3, title: "40%", sound: null },
+          { type: "keyword", start: 12, duration: 2, title: "Now" },
+        ],
+        sounds: [
+          { sound: "whoosh", at: 3 },
+          { sound: "ding", at: 8 },
+        ],
+      },
+      setup(
+        {},
+        {
+          soundSet: {
+            slide: "fast-cloth-swish",
+            riser: "cinematic-tension-riser",
+            whoosh: "sliding-trailer-whoosh",
+          },
+        },
+      ),
+      {},
+    );
+    const pieces = request.pieces as { type: string; sound?: string | null }[];
+    expect(pieces.map((piece) => piece.sound)).toEqual([
+      "fast-cloth-swish",
+      "cinematic-tension-riser",
+      null,
+      undefined,
+    ]);
+    expect(request.sounds).toEqual([
+      { sound: "sliding-trailer-whoosh", at: 3 },
+      { sound: "ding", at: 8 },
+    ]);
+    const quiet = motionRequest(
+      "u",
+      { pieces: [{ type: "lower_third", start: 1, duration: 4 }], sounds: [] },
+      setup({}, { soundSet: { slide: "fast-cloth-swish" } }),
+      {},
+      { pieceSounds: false },
+    );
+    expect((quiet.pieces as { sound?: string }[])[0].sound).toBeUndefined();
+  });
+
+  it("keeps only swaps from the usual sounds to sounds the toolkit has", () => {
+    expect(
+      tidySoundSet({ whoosh: "punch-swish", pop: "airhorn", boing: "pop", ding: "ding" }),
+    ).toEqual({
+      whoosh: "punch-swish",
+    });
+    expect(tidySoundSet(null)).toBeUndefined();
+    const team = setup({}, { soundSet: { pop: "short-pop" } });
+    const other = MOTION_PRESETS.find((preset) => preset.id !== NO_MOTION_SETUP.preset)!;
+    expect(motionSetupFor(team, other.id).style.soundSet).toEqual({ pop: "short-pop" });
   });
 
   it("drops a brand colour or font the toolkit would refuse", () => {
@@ -569,5 +691,94 @@ describe("the Add Motion Graphics switches", () => {
       { type: "doodle", start: 2, duration: 2, shape: "crown" },
     ]);
     expect(tick).not.toHaveProperty("outlines");
+  });
+});
+
+describe("speaker effects", () => {
+  const at = (type: "stat" | "quote" | "keyword", start: number) => ({
+    type,
+    start,
+    duration: 2,
+    title: "x",
+  });
+
+  it("each have our own name, a length and need the speaker cut out", () => {
+    expect(SPEAKER_EFFECTS.map((effect) => effect.style)).toEqual([...SPEAKER_EFFECT_STYLES]);
+    expect(SPEAKER_EFFECTS.map((effect) => effect.title)).toEqual([
+      "Echo Heads",
+      "Focus Pull",
+      "Lineup",
+      "Pane Split",
+      "Overlay Silhouette",
+    ]);
+    for (const effect of SPEAKER_EFFECTS) {
+      expect(effect.needsCutout).toBe(true);
+      expect(effect.seconds).toBeGreaterThan(0.8);
+    }
+  });
+
+  it("pick all of them unless some are ticked", () => {
+    expect(speakerStylesOf(undefined)).toEqual([...SPEAKER_EFFECT_STYLES]);
+    expect(speakerStylesOf([])).toEqual([...SPEAKER_EFFECT_STYLES]);
+    expect(speakerStylesOf(["melt"])).toEqual([...SPEAKER_EFFECT_STYLES]);
+    expect(speakerStylesOf(["double", "echo"])).toEqual(["echo", "double"]);
+    expect(motionStepSettings({}).speakerEffects).toBe(false);
+    expect(motionStepSettings({ speakerEffects: "yes" }).speakerEffects).toBe(false);
+    expect(motionStepSettings({ speakerEffects: true, speakerStyles: ["focus"] })).toMatchObject({
+      speakerEffects: true,
+      speakerStyles: ["focus"],
+    });
+  });
+
+  it("land on numbers and quotes, take turns and stay apart", () => {
+    const pieces = [
+      at("keyword", 1),
+      at("stat", 2),
+      at("quote", 6),
+      at("stat", 11),
+      at("quote", 20),
+    ];
+    const placed = placeSpeakerEffects(pieces, ["echo", "focus"], 60);
+    // 6 is inside the gap after 2; keywords are skipped while there are bigger moments.
+    expect(placed.map((fx) => [fx.style, fx.start])).toEqual([
+      ["echo", 2],
+      ["focus", 11],
+      ["echo", 20],
+    ]);
+    expect(placed[0].duration).toBe(speakerEffectInfo("echo").seconds);
+  });
+
+  it("fall back to keywords and stop at the end of the video", () => {
+    const placed = placeSpeakerEffects([at("keyword", 1), at("keyword", 9.5)], ["lineup"], 10);
+    expect(placed).toEqual([
+      { style: "lineup", start: 1, duration: speakerEffectInfo("lineup").seconds },
+    ]);
+    expect(placeSpeakerEffects([at("stat", 1)], [], 10)).toEqual([]);
+    const short = placeSpeakerEffects([at("stat", 8)], ["layers"], 9.5);
+    expect(short).toEqual([{ style: "layers", start: 8, duration: 1.5 }]);
+  });
+
+  it("are sent to the toolkit only when switched on", () => {
+    const plan = { pieces: [at("stat", 2), at("stat", 14)], sounds: [] };
+    const off = withStepEffects(plan, { behind: false, outline: false, punchIns: false }, 30);
+    expect(off).not.toHaveProperty("speaker");
+    const on = withStepEffects(
+      plan,
+      {
+        behind: false,
+        outline: false,
+        punchIns: false,
+        speakerEffects: true,
+        speakerStyles: ["focus"],
+      },
+      30,
+    );
+    expect(on.speaker).toEqual([
+      { style: "focus", start: 2, duration: speakerEffectInfo("focus").seconds },
+      { style: "focus", start: 14, duration: speakerEffectInfo("focus").seconds },
+    ]);
+    const request = motionRequest("u", on, setup(), {});
+    expect(request.speaker).toEqual(on.speaker);
+    expect(motionRequest("u", off, setup(), {})).not.toHaveProperty("speaker");
   });
 });

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { env } from "../../lib/env";
 import { resourceIdOf } from "../routes/resource";
 import { reviewAgent } from "../agents/review";
-import { lookAgent, lookPrompt, lookRequest } from "./look";
+import { LOOK_WATCHES, lookAgent, lookPrompt, lookRequest, lookWatchesVideo } from "./look";
 import { MODEL_ALLOWLIST } from "../lib/model-allowlist";
 import {
   dashboardUsage,
@@ -468,20 +468,25 @@ export const createTakewonRoutes = () => [
       const body = await c.req.json().catch(() => undefined);
       const parsed = lookRequest.safeParse(body);
       if (!parsed.success) return c.json({ error: "invalid body" }, 400);
-      const sheet = await fetchStill(parsed.data.sheet);
-      if (!sheet) return c.json({ error: "The frames could not be fetched." }, 502);
+      // A model that watches video gets the small copy; without one, or without the copy,
+      // the model reads the sheet of frames.
+      const video =
+        lookWatchesVideo() && parsed.data.video ? await fetchClip(parsed.data.video) : null;
+      const sheet = video ? null : await fetchStill(parsed.data.sheet);
+      if (!video && !sheet) return c.json({ error: "The frames could not be fetched." }, 502);
       try {
         const requestContext = new RequestContext();
         const key = await teamKey(organizationOf(body));
         if (key) requestContext.set(TEAM_KEY, key);
+        if (video) requestContext.set(LOOK_WATCHES, true);
+        const seen = video
+          ? { type: "file" as const, data: video, mediaType: "video/mp4" }
+          : { type: "image" as const, image: sheet!.bytes, mediaType: sheet!.mediaType };
         const result = await lookAgent.generate(
           [
             {
               role: "user",
-              content: [
-                { type: "text", text: lookPrompt(parsed.data) },
-                { type: "image" as const, image: sheet.bytes, mediaType: sheet.mediaType },
-              ],
+              content: [{ type: "text", text: lookPrompt(parsed.data, Boolean(video)) }, seen],
             },
           ],
           { requestContext },
@@ -547,6 +552,26 @@ export const createTakewonRoutes = () => [
 ];
 
 const STILL_LIMIT = 5_000_000;
+/** The copy the toolkit makes is a few megabytes; a model takes up to 20 inline. */
+const CLIP_LIMIT = 20_000_000;
+
+/** The small copy of a sample as bytes, or null, and then the sheet is read instead. */
+async function fetchClip(url: string): Promise<Uint8Array | null> {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+    const type = response.headers.get("content-type")?.split(";")[0].trim() ?? "";
+    if (
+      !response.ok ||
+      !/^(video\/mp4|application\/octet-stream|binary\/octet-stream)$/.test(type)
+    ) {
+      return null;
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return bytes.length > 0 && bytes.length <= CLIP_LIMIT ? bytes : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The still as bytes, or null when it cannot be had; the answer can do without it. */
 async function fetchStill(url: string): Promise<{ bytes: Uint8Array; mediaType: string } | null> {

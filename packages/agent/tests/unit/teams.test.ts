@@ -97,6 +97,33 @@ describe("what the dashboard is asked about a Teams message", () => {
       }),
     ).toEqual({ tenantId: "tenant-1", aadObjectId: "aad-ada" });
     expect(questionFor({ from: {} })).toBeNull();
+  });
+
+  it("names the person's own chat with the bot, where their alerts then go", () => {
+    expect(
+      questionFor({
+        serviceUrl: "https://smba.trafficmanager.net/amer/",
+        from: { aadObjectId: "aad-ada" },
+        conversation: { id: "a:1abc", conversationType: "personal", tenantId: "tenant-1" },
+      }),
+    ).toEqual({
+      tenantId: "tenant-1",
+      aadObjectId: "aad-ada",
+      personalConversationId: "a:1abc",
+      serviceUrl: "https://smba.trafficmanager.net/amer/",
+    });
+    // A group chat is not theirs alone.
+    expect(
+      questionFor({
+        serviceUrl: "https://smba.trafficmanager.net/amer/",
+        from: { aadObjectId: "aad-ada" },
+        conversation: {
+          id: "19:group@thread.v2",
+          conversationType: "groupChat",
+          tenantId: "tenant-1",
+        },
+      }),
+    ).toEqual({ tenantId: "tenant-1", aadObjectId: "aad-ada" });
     expect(questionFor(undefined)).toBeNull();
   });
 });
@@ -247,11 +274,11 @@ describe("Approve and Send back pressed on a Teams alert card", () => {
     expect(chatChannels()?.handlers?.onAction).toBe(actionByPlatform);
   });
 
-  it('a Teams press goes through the shared button handler to the dashboard', async () => {
-    const asked = vi.fn(async () => ({ ok: true, message: 'Approved.' }));
+  it("a Teams press goes through the shared button handler to the dashboard", async () => {
+    const asked = vi.fn(async () => ({ ok: true, message: "Approved." }));
     usePressDashboardForTests(asked);
     const next = vi.fn(async () => undefined);
-    await actionByPlatform(pressed('takewon_alert_approve').event, next, {} as never);
+    await actionByPlatform(pressed("takewon_alert_approve").event, next, {} as never);
     expect(asked).toHaveBeenCalledOnce();
     expect(next).not.toHaveBeenCalled();
   });
@@ -259,31 +286,31 @@ describe("Approve and Send back pressed on a Teams alert card", () => {
 
 const IN_A_THREAD = {
   ...IN_A_CHANNEL,
-  id: 'activity-7',
-  text: '<at>Takewon</at> looks good',
-  conversation: { id: '19:edits@thread.tacv2;messageid=root-1', tenantId: 'tenant-1' },
+  id: "activity-7",
+  text: "<at>Takewon</at> looks good",
+  conversation: { id: "19:edits@thread.tacv2;messageid=root-1", tenantId: "tenant-1" },
 };
 
 function said(raw: object, text: string, isBot = false) {
-  return { raw, text, author: { userId: '29:abc', isBot, isMe: false } } as never;
+  return { raw, text, author: { userId: "29:abc", isBot, isMe: false } } as never;
 }
 
-describe('replies in a Teams review thread', () => {
-  it('names the channel, the thread, the message and the words', () => {
-    expect(reviewQuestionFor(IN_A_THREAD, 'looks good')).toEqual({
-      tenantId: 'tenant-1',
-      aadObjectId: 'aad-ada',
-      conversationId: '19:edits@thread.tacv2',
-      rootActivityId: 'root-1',
-      activityId: 'activity-7',
-      text: 'looks good',
-      botName: 'Takewon',
+describe("replies in a Teams review thread", () => {
+  it("names the channel, the thread, the message and the words", () => {
+    expect(reviewQuestionFor(IN_A_THREAD, "looks good")).toEqual({
+      tenantId: "tenant-1",
+      aadObjectId: "aad-ada",
+      conversationId: "19:edits@thread.tacv2",
+      rootActivityId: "root-1",
+      activityId: "activity-7",
+      text: "looks good",
+      botName: "Takewon",
     });
     // A message straight in the channel, not in a thread, is no reply.
-    expect(reviewQuestionFor(IN_A_CHANNEL, 'hi')).toBeNull();
+    expect(reviewQuestionFor(IN_A_CHANNEL, "hi")).toBeNull();
   });
 
-  it('goes into the review and the agent does not answer', async () => {
+  it("goes into the review and the agent does not answer", async () => {
     const asked: Record<string, string>[] = [];
     useReviewDashboardForTests(async (body) => {
       asked.push(body);
@@ -293,51 +320,60 @@ describe('replies in a Teams review thread', () => {
     useDashboardForTests(person);
     const t = thread();
     const next = vi.fn();
-    await asTheTeamsWriter(t as never, said(IN_A_THREAD, 'looks good'), next, context() as never);
-    expect(asked[0]).toMatchObject({ rootActivityId: 'root-1', activityId: 'activity-7' });
+    await asTheTeamsWriter(t as never, said(IN_A_THREAD, "looks good"), next, context() as never);
+    expect(asked[0]).toMatchObject({ rootActivityId: "root-1", activityId: "activity-7" });
     expect(next).not.toHaveBeenCalled();
     expect(person).not.toHaveBeenCalled();
     expect(t.post).not.toHaveBeenCalled();
   });
 
-  it('passes on what to tell someone whose reply stays in Teams', async () => {
+  it("passes on what to tell someone whose reply stays in Teams", async () => {
     useReviewDashboardForTests(async () => ({
       handled: true,
       added: false,
-      message: 'Your reply stays in Teams: link your Microsoft account.',
+      message: "Your reply stays in Teams: link your Microsoft account.",
     }));
     const t = thread();
-    await teamsReviewRepliesOnly(t as never, said(IN_A_THREAD, 'hi'), vi.fn(), context() as never);
-    expect(t.post).toHaveBeenCalledWith(expect.stringContaining('stays in Teams'));
+    await teamsReviewRepliesOnly(t as never, said(IN_A_THREAD, "hi"), vi.fn(), context() as never);
+    expect(t.post).toHaveBeenCalledWith(expect.stringContaining("stays in Teams"));
   });
 
-  it('a thread that is not a review is left alone untagged, and answered when tagged', async () => {
+  it("a thread that is not a review is left alone untagged, and answered when tagged", async () => {
     useReviewDashboardForTests(async () => ({ handled: false }));
     useDashboardForTests(async () => ADA);
     const t = thread();
     const next = vi.fn(async () => undefined);
-    await teamsReviewRepliesOnly(t as never, said(IN_A_THREAD, 'hi'), next, context() as never);
+    await teamsReviewRepliesOnly(t as never, said(IN_A_THREAD, "hi"), next, context() as never);
     expect(next).not.toHaveBeenCalled();
     expect(t.post).not.toHaveBeenCalled();
-    await asTheTeamsWriter(t as never, said(IN_A_THREAD, 'hi'), next, context() as never);
+    await asTheTeamsWriter(t as never, said(IN_A_THREAD, "hi"), next, context() as never);
     expect(next).toHaveBeenCalledOnce();
   });
 
-  it('untagged messages in other apps, and from bots, are never read', async () => {
+  it("untagged messages in other apps, and from bots, are never read", async () => {
     const asked = vi.fn(async () => ({ handled: true as const, added: true, message: null }));
     useReviewDashboardForTests(asked);
     await teamsReviewRepliesOnly(
-      thread('slack:C1:1') as never,
-      said(IN_A_THREAD, 'hi'),
+      thread("slack:C1:1") as never,
+      said(IN_A_THREAD, "hi"),
       vi.fn(),
       context() as never,
     );
     await teamsReviewRepliesOnly(
       thread() as never,
-      said(IN_A_THREAD, 'hi', true),
+      said(IN_A_THREAD, "hi", true),
       vi.fn(),
       context() as never,
     );
     expect(asked).not.toHaveBeenCalled();
+  });
+});
+
+describe("someone the agent does not know yet", () => {
+  it("gets a link that connects their Microsoft account in one go, not a code", () => {
+    const connectUrl = "https://app.example.test/link/teams?team=t1";
+    const text = refusalText({ ok: false, reason: "not_linked", connectUrl });
+    expect(text).toContain(connectUrl);
+    expect(text).not.toMatch(/Link my|code/);
   });
 });

@@ -228,3 +228,159 @@ export async function updateBlocks(
   });
   return reply?.ok === true;
 }
+
+/** A Slack Web API call with a JSON body, for arguments that are objects. */
+async function callJson(
+  method: string,
+  token: string,
+  body: Record<string, unknown>,
+): Promise<SlackReply | null> {
+  try {
+    const response = await fetch(`${slackApiBase()}${method}`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json; charset=utf-8",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as SlackReply;
+  } catch {
+    return null;
+  }
+}
+
+/** The Work Object Slack shows for a page of ours that opens in its side panel. */
+export function embedEntity(options: { url: string; id: string; title: string; product: string }) {
+  return {
+    url: options.url,
+    external_ref: { id: options.id, type: "upload_page" },
+    entity_type: "slack#/entities/file",
+    entity_payload: {
+      attributes: {
+        title: { text: options.title },
+        product_name: options.product,
+        full_size_preview: { is_supported: true, mime_type: "application/vnd.slack-embed" },
+      },
+      fields: {},
+    },
+  };
+}
+
+/**
+ * Posts a message with blocks, and a Work Object card when one is given: pressing the card
+ * opens the page in Slack's side panel. An app made before Work Objects were in its
+ * manifest refuses the card, so the message then goes without it (its button still opens
+ * the page in the browser). Returns where it went, or null.
+ */
+export async function postWithEntity(
+  token: string,
+  message: {
+    channel: string;
+    threadTs: string | null;
+    text: string;
+    blocks: unknown[];
+    entity: ReturnType<typeof embedEntity> | null;
+  },
+): Promise<(SlackMessageRef & { withCard: boolean }) | null> {
+  const base = {
+    channel: message.channel,
+    text: message.text,
+    blocks: message.blocks,
+    unfurl_links: false,
+    unfurl_media: false,
+    ...(message.threadTs ? { thread_ts: message.threadTs } : {}),
+  };
+  if (message.entity) {
+    const reply = await callJson("chat.postMessage", token, {
+      ...base,
+      metadata: { entities: [message.entity] },
+    });
+    if (reply?.ok && typeof reply.ts === "string" && typeof reply.channel === "string") {
+      return { channel: reply.channel, ts: reply.ts, withCard: true };
+    }
+  }
+  const reply = await callJson("chat.postMessage", token, base);
+  if (!reply?.ok || typeof reply.ts !== "string" || typeof reply.channel !== "string") return null;
+  return { channel: reply.channel, ts: reply.ts, withCard: false };
+}
+
+/** Answers Slack's ask for what to show in the side panel, with the page to load there. */
+export async function presentEmbed(
+  token: string,
+  triggerId: string,
+  entity: ReturnType<typeof embedEntity>,
+): Promise<boolean> {
+  const reply = await callJson("entity.presentDetails", token, {
+    trigger_id: triggerId,
+    metadata: {
+      ...entity,
+      entity_payload: {
+        ...entity.entity_payload,
+        attributes: {
+          ...entity.entity_payload.attributes,
+          full_size_preview: {
+            ...entity.entity_payload.attributes.full_size_preview,
+            preview_url: entity.url,
+          },
+        },
+      },
+    },
+  });
+  return reply?.ok === true;
+}
+
+/** Tells Slack the panel has nothing to show, with a reason for the person. */
+export async function presentGone(token: string, triggerId: string, message: string) {
+  await callJson("entity.presentDetails", token, {
+    trigger_id: triggerId,
+    error: { status: "custom", custom_title: "Link run out", custom_message: message },
+  });
+}
+
+/** A file someone shared with the app, as Slack describes it. */
+export type SlackFile = {
+  id: string;
+  name: string;
+  mimetype: string;
+  size: number;
+  download: string | null;
+  external: boolean;
+};
+
+/** Reads Slack's description of a shared file. */
+export function readSlackFile(raw: unknown): SlackFile | null {
+  if (!raw || typeof raw !== "object") return null;
+  const file = raw as Record<string, unknown>;
+  if (typeof file.id !== "string" || !file.id) return null;
+  const download =
+    typeof file.url_private_download === "string"
+      ? file.url_private_download
+      : typeof file.url_private === "string"
+        ? file.url_private
+        : null;
+  return {
+    id: file.id,
+    name:
+      typeof file.name === "string" && file.name
+        ? file.name
+        : typeof file.title === "string" && file.title
+          ? file.title
+          : `Slack file ${file.id}`,
+    mimetype: typeof file.mimetype === "string" ? file.mimetype : "",
+    size: typeof file.size === "number" ? file.size : 0,
+    download,
+    external: file.mode === "external" || file.is_external === true,
+  };
+}
+
+/**
+ * The full description of a shared file. Events sometimes carry only its id (Slack says
+ * `file_access: "check_file_info"`), so the rest is asked for.
+ */
+export async function fileInfo(token: string, fileId: string): Promise<SlackFile | null> {
+  const reply = await call("files.info", token, { file: fileId });
+  return reply?.ok ? readSlackFile(reply.file) : null;
+}

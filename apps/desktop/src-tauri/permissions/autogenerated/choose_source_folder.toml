@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-choose-source-folder"
+description = "Enables the choose_source_folder command without any pre-configured scope."
+commands.allow = ["choose_source_folder"]
+
+[[permission]]
+identifier = "deny-choose-source-folder"
+description = "Denies the choose_source_folder command without any pre-configured scope."
+commands.deny = ["choose_source_folder"]

@@ -5,14 +5,22 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  composeProblem,
   contactSheetRequest,
   frameLookOf,
   getStep,
   gradeFilter,
+  JOIN_TRANSITIONS,
+  joinTransitionOf,
+  LOOK_CLIP_SECONDS,
+  lookClipRequest,
   lookFilter,
   NEUTRAL_FRAME,
   SAVED_LOOK_STEP,
+  SHEET_FRAMES,
+  sheetFrameTime,
   StepSetupError,
+  userInputSchema,
 } from "../src";
 
 const step = getStep(SAVED_LOOK_STEP)!;
@@ -41,6 +49,23 @@ describe("Match A Saved Look", () => {
     expect(request.filters[0].filter).toBe(
       "[0:v]scale=1080:1080:force_original_aspect_ratio=decrease,pad=1080:1080:(ow-iw)/2:(oh-ih)/2:color=black,eq=brightness=0.05:contrast=1.2:saturation=1.3,colorbalance=rm=0.06:bm=-0.06,setsar=1,format=yuv420p[v]",
     );
+  });
+
+  it("makes another shape when one is picked, and keeps the look's own when left blank", () => {
+    const look = JSON.stringify({ ...NEUTRAL_FRAME, shape: "vertical" });
+    const filter = (shape?: string) =>
+      (
+        step.toRequest!(
+          userInputSchema(step).parse({ video_url: "https://f.example/a.mp4", look, shape }),
+          {},
+        ) as { filters: { filter: string }[] }
+      ).filters[0].filter;
+    expect(filter()).toContain("1080:1920");
+    expect(filter("wide")).toContain("1920:1080");
+    expect(
+      userInputSchema(step).safeParse({ video_url: "https://f.example/a.mp4", shape: "round" })
+        .success,
+    ).toBe(false);
   });
 
   it("says plainly when there is no look to use", () => {
@@ -88,6 +113,26 @@ describe("reading a look", () => {
 
 const runFile = promisify(execFile);
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
+
+describe("what a model is shown of a sample", () => {
+  it("knows when each frame of the sheet was taken", () => {
+    expect(sheetFrameTime(0, 30)).toBe(1);
+    expect(sheetFrameTime(1, 30)).toBe(6);
+    expect(sheetFrameTime(SHEET_FRAMES - 1, 30)).toBe(26);
+    // Never past the end of a short video.
+    expect(sheetFrameTime(5, 2)).toBeLessThanOrEqual(2);
+  });
+
+  it("asks for a small copy of at most the first minute, and the toolkit allows both", () => {
+    const clip = lookClipRequest("upload:abc", 300) as {
+      outputs: { options: { option: string; argument?: unknown }[] }[];
+    };
+    const length = clip.outputs[0]!.options.find((one) => one.option === "-t");
+    expect(length?.argument).toBe(LOOK_CLIP_SECONDS);
+    expect(composeProblem(lookClipRequest("https://files.test/a.mp4", 12))).toBeNull();
+    expect(composeProblem(contactSheetRequest("https://files.test/a.mp4", 12, true))).toBeNull();
+  });
+});
 
 describe.skipIf(!hasFfmpeg)("looks on a real FFmpeg", () => {
   let dir = "";
@@ -157,4 +202,52 @@ describe.skipIf(!hasFfmpeg)("looks on a real FFmpeg", () => {
     const sheet = await run(contactSheetRequest(path.join(dir, "wide.mp4"), 4, false), "sheet.png");
     expect(size(sheet)).toBe("1920x720");
   }, 60_000);
+
+  it("makes a small copy with its sound for a model that watches video", async () => {
+    const clip = await run(lookClipRequest(path.join(dir, "wide.mp4"), 4), "clip.mp4");
+    expect(size(clip)).toBe("854x480");
+    const streams = execFileSync("ffprobe", [
+      ...["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", clip],
+    ])
+      .toString()
+      .trim()
+      .split("\n");
+    expect(streams).toEqual(["video", "audio"]);
+  }, 60_000);
+});
+
+describe("transitions when videos are joined", () => {
+  const join = getStep("video-concatenate")!;
+  const urls = [{ video_url: "https://f.example/1.mp4" }, { video_url: "https://f.example/2.mp4" }];
+
+  it("takes a transition for every join and one for a single join", () => {
+    const blanks = {
+      video_urls: [{ ...urls[0], transition: { type: "dip", color: "#112233" } }, urls[1]],
+      transition: { type: "whip", duration: 0.3 },
+    };
+    expect(userInputSchema(join).safeParse(blanks).success).toBe(true);
+    expect(userInputSchema(join).safeParse({ video_urls: urls }).success).toBe(true);
+  });
+
+  it("refuses a kind or a length the toolkit does not take", () => {
+    const bad = (transition: unknown) =>
+      userInputSchema(join).safeParse({ video_urls: urls, transition }).success;
+    expect(bad({ type: "spin" })).toBe(false);
+    expect(bad({ type: "crossfade", duration: 5 })).toBe(false);
+    expect(bad({ type: "dip", color: "red" })).toBe(false);
+  });
+
+  it("reads any value as a transition the toolkit takes", () => {
+    expect(JOIN_TRANSITIONS[0]).toBe("cut");
+    expect(joinTransitionOf({ type: "whip", duration: 9, color: "#ABCDEF" })).toEqual({
+      type: "whip",
+      duration: 2,
+      color: "#ABCDEF",
+    });
+    expect(joinTransitionOf({ type: "crossfade", duration: "x", color: "blue" })).toEqual({
+      type: "crossfade",
+    });
+    expect(joinTransitionOf({ type: "spin" })).toBeNull();
+    expect(joinTransitionOf(null)).toBeNull();
+  });
 });

@@ -194,7 +194,57 @@ export type DesktopWatch = {
   organizationId: string;
   prefix: string;
   folder: string;
+  /** For a folder another app saves to (From This Computer): which source, such as "zoom". */
+  sourceId?: string;
+  /** For a source: its folder in Uploads, such as "Zoom". */
+  source?: string;
+  /** For a source: whether files kept online only are downloaded and sent. */
+  downloadOnline?: boolean;
 };
+
+/**
+ * A place another app on this computer saves to. A "folder" source (Zoom, OBS, screen
+ * recordings) is ticked as it is; a "drive" source (Google Drive, OneDrive, Dropbox, iCloud)
+ * is a synced drive the person picks folders inside.
+ */
+export type FoundSource = {
+  id: string;
+  name: string;
+  kind: "folder" | "drive";
+  path: string;
+  /** Videos, sounds and pictures in a folder source now. */
+  media: number | null;
+  /** Whether files there may be kept online only, so new ones need downloading. */
+  onlineOnly: boolean;
+};
+
+/**
+ * The places other apps on this computer save to. Null outside the app, or in an app made
+ * before it could look (it needs updating).
+ */
+export async function foundSourcesOnDesktop(): Promise<FoundSource[] | null> {
+  if (!bridge()) return null;
+  try {
+    return await call<FoundSource[]>("found_sources");
+  } catch {
+    return null;
+  }
+}
+
+/** Opens the folder picker inside a synced drive. Null when nothing was chosen. */
+export function chooseSourceFolderOnDesktop(sourceId: string): Promise<string | null> {
+  return call("choose_source_folder", { sourceId });
+}
+
+/** Starts (or changes) bringing in a source's new files into the team's Uploads. */
+export function watchSourceOnDesktop(source: {
+  organizationId: string;
+  sourceId: string;
+  folder: string | null;
+  downloadOnline: boolean;
+}): Promise<DesktopWatch> {
+  return call("watch_source", { ...source });
+}
 
 /** A file that landed in a watched folder. `folder` is where inside it, such as "Maya/hooks". */
 export type LandedFile = DiskFile & { folder: string };
