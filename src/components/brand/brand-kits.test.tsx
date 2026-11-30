@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 
+import { navMain } from "@/components/app-shell/app-sidebar";
 import { BRAND_TOUR } from "@/components/settings/brand-tour";
 import { answerQuery, mutationOf, toastSuccess } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
@@ -41,6 +42,11 @@ function kitPage(over: Record<string, unknown> = {}) {
 }
 
 describe("the Brand page", () => {
+  test("is in the menu, after Library and Effects", () => {
+    const titles = navMain.map((item) => item.title);
+    expect(titles.indexOf("Brand")).toBe(titles.indexOf("Effects") + 1);
+  });
+
   test("lists the team's kit, then each client's, each opening its own kit", () => {
     answerQuery(api.brandKits.list, {
       team: { name: "Salt House", ...summary() },

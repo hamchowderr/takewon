@@ -88,8 +88,8 @@ const navEveryday: NavItem[] = [
   { title: "Clients", url: "/clients", icon: Contact },
   { title: "Creators", url: "/creators", icon: Camera },
   { title: "Library", url: "/library", icon: Library },
-  { title: "Brand", url: "/brand", icon: Palette },
   { title: "Effects", url: "/effects", icon: Layers },
+  { title: "Brand", url: "/brand", icon: Palette },
   { title: "Files", url: "/files", icon: FolderTree },
 ];
 
