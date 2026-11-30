@@ -18,7 +18,7 @@ Takewon is the interface the No-Code Architects Toolkit never had: a dashboard f
 
 ## Positioning
 
-Customers own their copy (one-time purchase, open source under AGPL-3.0, on the free GPL-2.0 toolkit) instead of renting a SaaS with per-video fees. Automations run inside the app itself; n8n is optional, never required.
+Customers own their copy (one-time purchase of source-available code (Sustainable Use License, paid features under the Takewon License), on the free GPL-2.0 toolkit) instead of renting a SaaS with per-video fees. Automations run inside the app itself; n8n is optional, never required.
 
 ## Operating Context
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { SharedReview } from "@/components/review/shared-review";
+import { SharedReview } from "@/components/review/shared-review.paid";
 
 // A client opens this from a link the team sent; nobody signs in here.
 export const metadata: Metadata = { title: "Review", robots: { index: false, follow: false } };

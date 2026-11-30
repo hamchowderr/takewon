@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { scenesPrompt, scenesRequest } from "../../src/mastra/ncat/scenes";
-import { createNcatRoutes } from "../../src/mastra/ncat/routes";
+import { scenesPrompt, scenesRequest } from "../../src/mastra/takewon/scenes";
+import { createTakewonRoutes } from "../../src/mastra/takewon/routes";
 import { ctx, find } from "../helpers/route-harness";
 
 /**
- * POST /ncat/scenes: when someone presses "Suggest scenes" on a storyboard, the dashboard
+ * POST /takewon/scenes: when someone presses "Suggest scenes" on a storyboard, the dashboard
  * sends its chapters and numbered lines and gets back, as text, the lines better shown
  * another way and a name for each chapter. The model is the stand-in (AIMock); its answer
  * is at the top of fixtures/chat.json.
  */
 
-const route = find(createNcatRoutes(), "/ncat/scenes", "POST");
+const route = find(createTakewonRoutes(), "/takewon/scenes", "POST");
 
 const ASKED = {
   name: "Drafted from scenes-lesson.mp4",
@@ -75,6 +75,15 @@ describe("the scenes prompt", () => {
         "Chapter 2: Step two is the upload",
         "3. Here on the screen you can see the upload page.",
       ].join("\n"),
+    );
+  });
+
+  it("passes on the video's brief after the shape", () => {
+    const prompt = scenesPrompt(
+      scenesRequest.parse({ ...ASKED, brief: "Keep it calm; show the upload page on screen." }),
+    );
+    expect(prompt).toContain(
+      "Shape: 9:16 (upright, for phones).\n\nThe brief for this video (pacing and direction from the team; follow it where it applies):\nKeep it calm; show the upload page on screen.\n\nChapter 1",
     );
   });
 });

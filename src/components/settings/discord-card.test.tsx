@@ -64,16 +64,30 @@ describe("the Discord card", () => {
     vi.restoreAllMocks();
   });
 
-  test("a member sees no add button but can link their own Discord", async () => {
-    answerQuery(api.discord.forTeam, { ...empty, canEdit: false });
+  test("before the agent is in a server, there is only the one button", () => {
+    answerQuery(api.discord.forTeam, empty);
+    renderInApp(<DiscordCard />);
+    expect(screen.getByRole("button", { name: "Add to Discord" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Connect my Discord" })).not.toBeInTheDocument();
+    expect(screen.getByText(/back here and the agent knows you/)).toBeInTheDocument();
+  });
+
+  test("a member sees no add button but can connect their own Discord", async () => {
+    answerQuery(api.discord.forTeam, { ...added, canEdit: false, me: null });
     const start = mutationOf(api.discord.startLink);
     start.mockRejectedValue(new Error("stop here"));
     renderInApp(<DiscordCard />);
-    expect(screen.queryByRole("button", { name: "Add to Discord" })).not.toBeInTheDocument();
-    expect(screen.getByText(/A team owner or admin can add it here/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add to/ })).not.toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Link my Discord" }));
+    await user.click(screen.getByRole("button", { name: "Connect my Discord" }));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "person" });
+  });
+
+  test("a member sees the agent isn't in a server yet", () => {
+    answerQuery(api.discord.forTeam, { ...empty, canEdit: false });
+    renderInApp(<DiscordCard />);
+    expect(screen.getByText(/A team owner or admin can add it here/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("shows the server and the linked account, and removes and unlinks them", async () => {

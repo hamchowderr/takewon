@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { answerQuery, mutationOf, toastSuccess } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import type { ApprovalView } from "./approval-status";
+import type { ApprovalView } from "./approval-status.paid";
 import { RunView } from "./run-view";
 
 const approval = (over: Partial<ApprovalView>): ApprovalView => ({

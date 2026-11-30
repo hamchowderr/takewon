@@ -1,6 +1,7 @@
 import type { ToolCategory } from '@mastra/core/agent-controller';
 import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
-import { NCAT_EDIT_TOOLS, NCAT_READ_TOOLS } from '../ncat/tools';
+import { COMPUTER_READ_TOOLS } from '../takewon/computer-link';
+import { TAKEWON_EDIT_TOOLS, TAKEWON_READ_TOOLS } from '../takewon/tools';
 import { FIRECRAWL_TOOLS } from './firecrawl';
 import { START_THREAD_TOOL } from './work-thread-info';
 import {
@@ -86,11 +87,15 @@ export const BROWSER_ACTION_TOOLS = [
  *   purpose, not picked up by an existing grant.
  */
 const CATEGORIES: Record<string, ToolCategory> = {
-  // The dashboard (ncat/tools.ts): reads look, edits change an automation's design.
+  // The dashboard (takewon/tools.ts): reads look, edits change an automation's design.
   // switch_automation, switch_workflow, move_files and rename_file have no category, so switching an
   // automation on or off, and moving or renaming the team's files, ask every time.
-  ...Object.fromEntries(NCAT_READ_TOOLS.map((name) => [name, 'read' as const])),
-  ...Object.fromEntries(NCAT_EDIT_TOOLS.map((name) => [name, 'edit' as const])),
+  ...Object.fromEntries(TAKEWON_READ_TOOLS.map((name) => [name, 'read' as const])),
+  ...Object.fromEntries(TAKEWON_EDIT_TOOLS.map((name) => [name, 'edit' as const])),
+  // The person's computer (takewon/computer-link.ts): computer_status only says whether the
+  // desktop app is connected. The rest (pick files, watch a folder, save for an editor,
+  // open a saved file) act on their computer, have no category, and ask every time.
+  ...Object.fromEntries(COMPUTER_READ_TOOLS.map((name) => [name, 'read' as const])),
   // Read: looks things up, changes nothing.
   getWeather: 'read',
   // Knowledge (lib/chat-knowledge.ts): searching, reading and listing pages change nothing.
@@ -204,7 +209,9 @@ export const AUTO_ALLOWED_TOOLS = [
   ...FIRECRAWL_TOOLS,
   ...BROWSER_AUTO_ALLOWED_TOOLS,
   // Looking at the dashboard changes nothing, so it never needs a card.
-  ...NCAT_READ_TOOLS,
+  ...TAKEWON_READ_TOOLS,
+  // Nor does asking whether the desktop app is connected.
+  ...COMPUTER_READ_TOOLS,
   // Nor does looking in Knowledge or loading one of the agent's skills.
   'knowledge_search',
   'knowledge_read',

@@ -28,7 +28,8 @@ import { type StartedUpload, StoppedUpload, useSendFile, useSendFromDisk } from 
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
-import { LinkRow, PasteLink, useLinks } from "./paste-link";
+import { FromThisComputerButton } from "./from-this-computer";
+import { PasteLink } from "./paste-link";
 import { UploadingCard } from "./upload-media";
 
 /**
@@ -106,9 +107,6 @@ export function useUploader() {
   }, [uploads, stoppedRecords]);
   useWakeLock(sending);
 
-  // Videos coming in from pasted links, and links that could not be brought in. Those
-  // pasted to copy a look show in the step they were pasted in.
-  const pasted = (useLinks() ?? []).filter((link) => !link.forLook);
   // Recordings and files the toolkit is still bringing in, straight to the bucket.
   const incoming = useMemo(
     () =>
@@ -272,7 +270,6 @@ export function useUploader() {
     desktop,
     going,
     stopped,
-    pasted,
     incoming,
     send,
     choose,
@@ -293,7 +290,8 @@ export function UploadButtons({ uploader }: { uploader: Uploader }) {
   const [pasting, setPasting] = useState(false);
   if (!uploader.storage) return null;
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <FromThisComputerButton />
       <Button variant="outline" onClick={() => setPasting(true)}>
         <Link2 />
         Paste a link
@@ -353,22 +351,15 @@ export function UploadDropArea({ uploader }: { uploader: Uploader }) {
 
 /**
  * What is on its way in: files going up (each in the spot its tile will take), uploads that
- * stopped part way, videos from pasted links, and recordings the toolkit is bringing in.
+ * stopped part way, and recordings the toolkit is bringing in. Videos from pasted links
+ * show on Jobs, which says why when one cannot be brought in.
  * Nothing shows when nothing is coming.
  */
 export function ComingIn({ uploader, className }: { uploader: Uploader; className?: string }) {
-  const { going, stopped, pasted, incoming, sending, desktop } = uploader;
-  if (!going.length && !stopped.length && !pasted.length && !incoming.length) return null;
+  const { going, stopped, incoming, sending, desktop } = uploader;
+  if (!going.length && !stopped.length && !incoming.length) return null;
   return (
     <div className={cn("flex flex-col gap-4", className)}>
-      {pasted.length > 0 && (
-        <section aria-label="Videos from links" className="flex flex-col gap-3">
-          {pasted.map((link) => (
-            <LinkRow key={link._id} link={link} />
-          ))}
-        </section>
-      )}
-
       {sending && (
         <p role="status" className="text-muted-foreground text-sm" data-keep-open>
           {desktop

@@ -1,4 +1,7 @@
+import { siteForLink, siteName } from "./lib/cookiesTxt";
+import { siteSignIns } from "./videoCookies";
 import { teamFolder } from "@takewon/automation-core";
+import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -17,7 +20,7 @@ import { beginStudy } from "./looks";
  * its details read and upload automations started. Pasted to copy its look, its look is
  * studied by itself once its size and length are known.
  *
- * Sites that want a sign-in get the team's cookies (Settings → Video Links), added as the
+ * Sites that want a sign-in get the team's cookies (Site Sign-Ins, beside Paste a link in the Library), added as the
  * job is sent (jobs.ts).
  */
 
@@ -41,13 +44,10 @@ export function readLink(text: string): string | null {
   }
 }
 
-/** The site a link is on, as people say it: "tiktok.com", not "www.tiktok.com". */
+/** The site a link is on, as people say it: "YouTube" for youtu.be or m.youtube.com. */
 export function siteOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^(www|m|mobile)\./, "");
-  } catch {
-    return "the link";
-  }
+  const site = siteForLink(url);
+  return site ? siteName(site) : "the link";
 }
 
 const TYPES: Record<string, string> = {
@@ -68,9 +68,13 @@ export function typeOf(name: string): string {
   return TYPES[name.split(".").pop()?.toLowerCase() ?? ""] ?? "video/mp4";
 }
 
+/** Said when a download failed for a reason with nothing for the team to do about it. */
+export const COULD_NOT_BRING_IN =
+  "The site would not hand over this video just now. Try again in a while. If it keeps happening, the video may be private or removed.";
+
 /**
- * The words a failed download is shown with. A sign-in wall says where to add cookies; the
- * rest keep the toolkit's own reason, which is already plain (no video, private, removed).
+ * The words a failed download is shown with: always plain, never the downloader's own
+ * message. A sign-in wall says where to add cookies; the rest say what can be done.
  */
 export function failureWords(error: string, hasCookies: boolean): string {
   const said = error.replace(/\s+/g, " ").trim();
@@ -78,18 +82,31 @@ export function failureWords(error: string, hasCookies: boolean): string {
     return "There is no video or sound at this link. It may be a post of photos.";
   }
   if (/too many requests|\b429\b/i.test(said)) {
-    return "The site is turning away downloads from your toolkit for now. Try again later, or add your browser's cookies in Settings, Video Links.";
+    return "The site is turning away downloads for now. Try again later, or add your browser's cookies in Site Sign-Ins.";
   }
   if (/sign in|log ?in|login|cookies|confirm you.?re not a bot|private|rate.?limit/i.test(said)) {
     return hasCookies
-      ? "The site asked for a sign-in, even with your cookies. They may have run out: export them again in Settings, Video Links."
-      : "The site asks for a sign-in before it shares this video. Add your browser's cookies in Settings, Video Links, then try again.";
+      ? "The site asked for a sign-in, even with your cookies. They may have run out: copy them again into Site Sign-Ins."
+      : "The site asks for a sign-in before it shares this video. Add your browser's cookies in Site Sign-Ins, then try again.";
   }
-  if (/unsupported url/i.test(said)) {
-    return "There is no video at this link the toolkit knows how to download.";
+  if (/unsupported url/i.test(said))
+    return "There is no video at this link that can be brought in.";
+  if (/removed|unavailable|not available|does not exist|404/i.test(said)) {
+    return "This video is no longer there. It may have been removed or made private.";
   }
-  if (/never reported a result/i.test(said)) return said;
-  return `The video could not be downloaded from this link. ${said.slice(0, 240)}`.trim();
+  return COULD_NOT_BRING_IN;
+}
+
+/**
+ * What a failed link shows. Messages saved before failureWords stopped passing on the
+ * downloader's words still carry them; those are shown in plain words too.
+ */
+export function shownFailure(error: string | null): string | null {
+  if (error === null) return null;
+  if (/^The video could not be downloaded from this link\b|never reported a result/i.test(error)) {
+    return COULD_NOT_BRING_IN;
+  }
+  return error.replace("export them again in Site Sign-Ins", "copy them again into Site Sign-Ins");
 }
 
 /** yt-dlp's choice of file: the best MP4 with its sound, so it plays everywhere. */
@@ -125,7 +142,7 @@ export const bringIn = mutation({
     }
 
     // The key ends as the downloaded file does; the toolkit says which it was (onLinkJobFinished).
-    const key = `uploads/${crypto.randomUUID()}/video.mp4`;
+    const key = `${LINKS_FOLDER}${crypto.randomUUID()}.mp4`;
     const queued = await enqueueJob(ctx, {
       organizationId: args.organizationId,
       stepId: "media-download",
@@ -183,21 +200,26 @@ export const recent = query({
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .order("desc")
       .take(30);
+    // Newest first, so a link pasted more than once shows only its latest try.
+    const seen = new Set<string>();
     return rows
-      .filter(
-        (row) =>
+      .filter((row) => {
+        if (seen.has(row.url)) return false;
+        seen.add(row.url);
+        return (
           !row.dismissed &&
           (row.status !== "done" ||
             row.forLook === "waiting" ||
-            (row.forLook === "failed" && !!row.error)),
-      )
+            (row.forLook === "failed" && !!row.error))
+        );
+      })
       .slice(0, 10)
       .map((row) => ({
         _id: row._id,
         url: row.url,
         site: siteOf(row.url),
         status: row.status,
-        error: row.error ?? null,
+        error: shownFailure(row.error ?? null),
         forLook: row.forLook ?? null,
         uploadId: row.uploadId ?? null,
         at: row.at,
@@ -270,7 +292,10 @@ export async function onLinkJobFinished(
       .first();
     await ctx.db.patch(found._id, {
       status: "failed",
-      error: failureWords(error ?? "The toolkit gave no file back.", !!settings?.videoCookies),
+      error: failureWords(
+        error ?? "The toolkit gave no file back.",
+        siteSignIns(settings).some((one) => one.site === siteForLink(found.url)),
+      ),
       ...(found.forLook === "waiting" ? { forLook: "failed" as const } : {}),
     });
     if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
@@ -305,17 +330,32 @@ export const detailsRead = internalMutation({
   args: { uploadId: v.id("uploads") },
   handler: async (ctx, args) => {
     const upload = await ctx.db.get(args.uploadId);
-    if (upload?.status === "ready") await studyIfAsked(ctx, upload);
+    if (upload?.status !== "ready") return;
+    if (await studyIfAsked(ctx, upload)) return;
+    // Downloaded under a made-up name; it takes its title on the site, such as
+    // "Uploads/Links/Morning routine 5 tips.webm". Not while its look is being studied.
+    if (upload.source === "link" && PLACEHOLDER_KEY.test(upload.key)) {
+      const to = await freeUploadKey(ctx, upload.organizationId, LINKS_FOLDER, upload.fileName);
+      await ctx.scheduler.runAfter(0, internal.files.followRenamedFiles, {
+        organizationId: upload.organizationId,
+        moves: [{ from: upload.key, to }],
+      });
+    }
   },
 });
 
-async function studyIfAsked(ctx: MutationCtx, upload: Doc<"uploads">): Promise<void> {
-  if (upload.source !== "link") return;
+const LINKS_FOLDER = "Uploads/Links/";
+// The name a link's video is downloaded under before its title is known.
+const PLACEHOLDER_KEY = /^Uploads\/Links\/[0-9a-f-]{36}\.[a-z0-9]+$/;
+
+/** Starts studying the video's look when it was brought in for that; true when it was. */
+async function studyIfAsked(ctx: MutationCtx, upload: Doc<"uploads">): Promise<boolean> {
+  if (upload.source !== "link") return false;
   const found = await ctx.db
     .query("linkImports")
     .withIndex("by_upload", (q) => q.eq("uploadId", upload._id))
     .first();
-  if (!found || found.forLook !== "waiting") return;
+  if (!found || found.forLook !== "waiting") return false;
   try {
     await beginStudy(ctx, upload, found.createdBy);
     await ctx.db.patch(found._id, { forLook: "started" });
@@ -326,4 +366,5 @@ async function studyIfAsked(ctx: MutationCtx, upload: Doc<"uploads">): Promise<v
         : "Its look could not be studied.";
     await ctx.db.patch(found._id, { forLook: "failed", error: said });
   }
+  return true;
 }

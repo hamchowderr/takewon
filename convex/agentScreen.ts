@@ -9,7 +9,7 @@ import { startingFileName } from "./lib/outputs";
  * automation, run, file, project, client, review or creator it is, who it is for, and for
  * a video its length, shape, frame rate and sound.
  *
- * The agent keeps this as a state signal (packages/agent ncat/screen.ts) and is told
+ * The agent keeps this as a state signal (packages/agent takewon/screen.ts) and is told
  * again only when the screen changes, so "this video" or "this run" always means the one
  * being looked at. Read as the person: they see only their own team's things.
  */

@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { createNcatRoutes } from "../../src/mastra/ncat/routes";
-import { translateWordsPrompt, translateWordsRequest } from "../../src/mastra/ncat/translate";
+import { createTakewonRoutes } from "../../src/mastra/takewon/routes";
+import { translateWordsPrompt, translateWordsRequest } from "../../src/mastra/takewon/translate";
 import { ctx, find } from "../helpers/route-harness";
 
 /**
- * POST /ncat/translate-words: for "Caption video" with a caption language, the dashboard
+ * POST /takewon/translate-words: for "Caption video" with a caption language, the dashboard
  * sends a video's spoken words in short lines, once per video and language, and gets back
  * each line translated, every word paired with the spoken words it stands for. The model
  * is the stand-in (AIMock); its answer is at the top of fixtures/chat.json.
  */
 
-const route = find(createNcatRoutes(), "/ncat/translate-words", "POST");
+const route = find(createTakewonRoutes(), "/takewon/translate-words", "POST");
 
 const ASKED = {
   language: "Spanish",

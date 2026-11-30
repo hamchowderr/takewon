@@ -52,7 +52,10 @@ jobs:
           cache: pnpm
       - name: Install the system libraries and the WebKit driver
         run: |
-          sudo apt-get update
+          # A third-party list on the runner image (packages.microsoft.com) sometimes refuses
+          # with a 403, which fails the whole update. Only Ubuntu's lists are needed here, and
+          # the install below still fails if those could not be read.
+          sudo apt-get update || true
           sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES webkit2gtk-driver xvfb dbus
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -122,10 +125,14 @@ jobs:
         run: |
           app=src-tauri/target/debug/takewon-desktop.exe
           "$app" > app.log 2>&1 &
-          sleep 20
-          tasklist | grep -iE "takewon|msedgewebview2" || true
+          # A cold runner can take well over 20 seconds to start the web view, so wait
+          # up to a minute for its debugging port instead of checking once.
           answered=0
-          curl -s --max-time 5 http://127.0.0.1:9222/json/list && answered=1
+          for _ in $(seq 1 30); do
+            if curl -s --max-time 5 http://127.0.0.1:9222/json/list; then answered=1; break; fi
+            sleep 2
+          done
+          tasklist | grep -iE "takewon|msedgewebview2" || true
           cat app.log
           taskkill //F //T //IM takewon-desktop.exe > /dev/null 2>&1 || true
           taskkill //F //IM msedgewebview2.exe > /dev/null 2>&1 || true
@@ -209,7 +216,10 @@ jobs:
       - name: Install the system libraries
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
+          # A third-party list on the runner image (packages.microsoft.com) sometimes refuses
+          # with a 403, which fails the whole update. Only Ubuntu's lists are needed here, and
+          # the install below still fails if those could not be read.
+          sudo apt-get update || true
           sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:

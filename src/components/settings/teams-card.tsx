@@ -106,8 +106,8 @@ function AlertChannel({
     return (
       <p className="text-muted-foreground text-sm">
         {channel
-          ? `New reviews, client feedback, mentions, failed runs and approvals are posted to ${channel.name}. Replies in a review's thread there go into the review.`
-          : "Alerts are not posted to Teams."}
+          ? `New reviews, client feedback, failed runs and approvals are posted to ${channel.name}. Replies in a review's thread there go into the review. Mentions of you come to your own chat with the app.`
+          : "There is no team channel for alerts, so each linked member gets theirs in their own chat with the app."}
       </p>
     );
   }
@@ -143,7 +143,7 @@ function AlertChannel({
           ? "Teams did not list the channels. Try again in a minute."
           : teamsSeen.length === 0
             ? "Once the app is in a team, mention the agent once in any of its channels. That team's channels then show here."
-            : "New reviews, client feedback, mentions, failed runs and approvals are posted here, and approvals can be decided right in Teams. Each comment gets its own thread, and replies written in it go into the review."}
+            : "New reviews, client feedback, failed runs and approvals are posted here, and approvals can be decided right in Teams. Each comment gets its own thread, and replies written in it go into the review. Without a channel, each linked member gets alerts in their own chat with the app; mentions always go there."}
       </FieldDescription>
       {problem && (
         <Alert variant="destructive">
@@ -307,6 +307,13 @@ export function TeamsCard() {
               {teams.me.via === "microsoft" ? "Known from Microsoft 365 as " : "Linked as "}
               <span className="font-medium">{teams.me.name}</span>
               <span className="text-muted-foreground"> · {day(teams.me.linkedAt)}</span>
+              <span className="text-muted-foreground block" data-teams-personal-chat>
+                {teams.me.via === "microsoft"
+                  ? "Write to the app in Teams once, and your own alerts then come to your chat with it."
+                  : teams.me.personalChat
+                    ? "Your own alerts come to your chat with the app in Teams."
+                    : "Your own alerts come to your chat with the app in Teams. If none arrive, open the app in Teams and say hello once."}
+              </span>
             </span>
             {teams.me.via === "teams" && (
               <Button

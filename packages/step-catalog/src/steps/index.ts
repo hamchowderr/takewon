@@ -1,3 +1,4 @@
+import { audioAlign } from "./audio/align";
 import { audioBeats } from "./audio/beats";
 import { audioConcatenate } from "./audio/concatenate";
 import { codeExecutePython } from "./code/execute-python";
@@ -23,10 +24,12 @@ import { videoCutout } from "./video/cutout";
 import { videoMotion } from "./video/motion";
 import { videoReframe } from "./video/reframe";
 import { videoSplit } from "./video/split";
+import { videoSyncCheck } from "./video/sync-check";
 import { videoThumbnail } from "./video/thumbnail";
 import { videoTrim } from "./video/trim";
 
 export const steps = [
+  audioAlign,
   audioBeats,
   audioConcatenate,
   codeExecutePython,
@@ -53,7 +56,13 @@ export const steps = [
 ] as const;
 
 /** Steps the runner sends for other steps; never shown in a step list. */
-export const hiddenSteps = [mediaCheck, mediaLook, videoCutout, videoMotion] as const;
+export const hiddenSteps = [
+  mediaCheck,
+  mediaLook,
+  videoCutout,
+  videoMotion,
+  videoSyncCheck,
+] as const;
 
 export {
   audioBeats,
@@ -81,6 +90,16 @@ export {
   videoMotion,
   videoReframe,
   videoSplit,
+  videoSyncCheck,
   videoThumbnail,
   videoTrim,
 };
+export {
+  BLOCK_FIELD_KINDS,
+  type BlockFieldKind,
+  type BlockFieldValue,
+  blockSchema,
+  TOOLKIT_SOUNDS,
+  type ToolkitBlock,
+  type ToolkitSound,
+} from "./video/motion";

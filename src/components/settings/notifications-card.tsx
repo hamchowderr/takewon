@@ -21,6 +21,7 @@ import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
 import { SettingsSection } from "./settings-shell";
+import { myTimeZone } from "@/lib/time-zone";
 
 type Kind =
   | "run_failed"
@@ -32,7 +33,8 @@ type Kind =
   | "ready_for_review"
   | "clip_finished"
   | "footage_problem"
-  | "rights_ending";
+  | "rights_ending"
+  | "trial_tips";
 type ChatApp = "telegram" | "slack" | "discord" | "teams";
 type Channel = "bell" | "email" | ChatApp;
 
@@ -47,15 +49,6 @@ const CHAT_APPS: Record<ChatApp, { name: string; Logo: ComponentType<SVGProps<SV
 /** "8 AM", "12 PM", in the reader's own way of writing times. */
 export function hourLabel(hour: number): string {
   return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(2000, 0, 1, hour));
-}
-
-/** The browser's time zone, such as "America/Los_Angeles". */
-function browserZone(): string | undefined {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -85,7 +78,7 @@ export function NotificationsCard() {
         organizationId: team.id,
         emailTiming,
         digestHour,
-        timeZone: browserZone(),
+        timeZone: myTimeZone(),
       });
     } catch (caught) {
       toast.error(errorMessage(caught, "The setting could not be saved. Try again."));
@@ -147,11 +140,13 @@ export function NotificationsCard() {
               </span>
             </span>
             <span role="cell" className="flex justify-center">
-              <Switch
-                checked={entry.bell}
-                onCheckedChange={(enabled) => onToggle(entry.kind, "bell", enabled)}
-                aria-label={`${entry.title}: in the Inbox`}
-              />
+              {entry.emailOnly ? null : (
+                <Switch
+                  checked={entry.bell}
+                  onCheckedChange={(enabled) => onToggle(entry.kind, "bell", enabled)}
+                  aria-label={`${entry.title}: in the Inbox`}
+                />
+              )}
             </span>
             <span role="cell" className="flex justify-center">
               <Switch
@@ -162,11 +157,13 @@ export function NotificationsCard() {
             </span>
             {apps.map((app) => (
               <span key={app} role="cell" className="flex justify-center">
-                <Switch
-                  checked={entry[app]}
-                  onCheckedChange={(enabled) => onToggle(entry.kind, app, enabled)}
-                  aria-label={`${entry.title}: in ${CHAT_APPS[app].name}`}
-                />
+                {entry.emailOnly ? null : (
+                  <Switch
+                    checked={entry[app]}
+                    onCheckedChange={(enabled) => onToggle(entry.kind, app, enabled)}
+                    aria-label={`${entry.title}: in ${CHAT_APPS[app].name}`}
+                  />
+                )}
               </span>
             ))}
           </div>

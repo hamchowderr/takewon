@@ -8,7 +8,8 @@ import { addPerson, addTeam, backend } from "./test.setup";
 const DAY = 24 * 60 * 60 * 1000;
 
 afterEach(() => {
-  delete process.env.NCAT_EDITION;
+  delete process.env.TAKEWON_EDITION;
+  delete process.env.TRIAL_DAYS;
 });
 
 async function scheduled(t: ReturnType<typeof backend>, name: string) {
@@ -20,7 +21,8 @@ async function scheduled(t: ReturnType<typeof backend>, name: string) {
 
 describe("welcome", () => {
   test("goes to someone on their first team, saying how long the trial runs", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -34,7 +36,24 @@ describe("welcome", () => {
       name: "Maya Ortiz",
       teamName: "Salt House",
       trialDays: 3,
+      beta: false,
     });
+  });
+
+  test("knows a beta tester from the website, so it says it's a beta", async () => {
+    const t = backend();
+    const team = await addTeam(t, "Salt House");
+    const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
+    await t.mutation(internal.beta.apply, {
+      email: "Maya.Ortiz@example.test",
+      name: "Maya Ortiz",
+      answers: [],
+    });
+    const found = await t.query(internal.email.welcomeFor, {
+      organizationId: team,
+      userId: maya.id,
+    });
+    expect(found?.beta).toBe(true);
   });
 
   test("says nothing of a trial when there is none, and skips a second team", async () => {
@@ -56,7 +75,8 @@ describe("welcome", () => {
 
 describe("trial reminders", () => {
   test("a fresh trial books one a day before it ends and one when it has", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -80,7 +100,8 @@ describe("trial reminders", () => {
   });
 
   test("says nothing once the team has bought, or its trial moved", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -101,8 +122,29 @@ describe("trial reminders", () => {
     ).toBeNull();
   });
 
+  test("says nothing, and no trial tips go, once trials are turned off", async () => {
+    process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
+    const t = backend();
+    const team = await addTeam(t, "Salt House");
+    const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
+    await t.mutation(internal.trial.begin, { organizationId: team, ownerId: maya.id });
+    const trial = (await t.run((ctx) => ctx.db.query("teamTrials").first()))!;
+    delete process.env.TRIAL_DAYS;
+    expect(
+      await t.query(internal.email.trialReminderFor, {
+        organizationId: team,
+        endsAt: trial.endsAt,
+      }),
+    ).toBeNull();
+    expect(
+      await t.query(internal.trialTips.tipFor, { organizationId: team, tip: "first_upload" }),
+    ).toBeNull();
+  });
+
   test("a second team sharing its owner's trial books none", async () => {
-    process.env.NCAT_EDITION = "hosted";
+    process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     const t = backend();
     const first = await addTeam(t, "Salt House");
     const second = await addTeam(t, "Second Studio");

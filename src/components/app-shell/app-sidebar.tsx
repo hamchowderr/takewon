@@ -8,6 +8,7 @@ import {
   Bell,
   Blocks,
   CircleUser,
+  Check,
   ChevronsUpDown,
   Camera,
   Clapperboard,
@@ -21,27 +22,28 @@ import {
   History,
   Home,
   Inbox,
+  Layers,
   Library,
+  LifeBuoy,
   ListChecks,
   MessagesSquare,
   Palette,
   Captions,
   PanelsTopLeft,
   RotateCcw,
-  Settings,
   type LucideIcon,
   SquareFunction,
-  UserPlus,
   Users,
   Waypoints,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -63,10 +65,13 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { authClient } from "@/lib/auth-client";
 import { useActiveTeam } from "@/lib/team-context";
 import { useFileLink } from "@/lib/use-brand-upload";
+import { useQuietQuery } from "@/lib/use-quiet-query";
 
 import { useUnseenAlerts } from "@/components/inbox/alert-notices";
+import { adminRouteFor, adminRoutes } from "@/components/admin/admin-routes";
 
 import { NavUser, type ShellUser } from "./nav-user";
 
@@ -84,6 +89,7 @@ const navEveryday: NavItem[] = [
   { title: "Clients", url: "/clients", icon: Contact },
   { title: "Creators", url: "/creators", icon: Camera },
   { title: "Library", url: "/library", icon: Library },
+  { title: "Effects", url: "/effects", icon: Layers },
   { title: "Files", url: "/files", icon: FolderTree },
 ];
 
@@ -97,7 +103,16 @@ const navBuilder: NavItem[] = [
 export const navMain: NavItem[] = [...navEveryday, ...navBuilder];
 
 /** The nav entry a path belongs to: "/steps/video-trim" belongs to Steps. */
+/** Get Help sits at the bottom of the menu, apart from the pages above. */
+const HELP: NavItem = { title: "Get Help", url: "/help", icon: LifeBuoy };
+
+/** Pages reached from somewhere else (Style Setup from Brand settings): named, not in the menu. */
+const OFF_MENU: NavItem[] = [{ title: "Style Setup", url: "/brand/style-setup", icon: Palette }];
+
 export function navItemFor(pathname: string) {
+  if (pathname === HELP.url || pathname.startsWith(`${HELP.url}/`)) return HELP;
+  const off = OFF_MENU.find((item) => pathname === item.url || pathname.startsWith(`${item.url}/`));
+  if (off) return off;
   return navMain.find((item) => item.url !== "/" && pathname.startsWith(item.url)) ?? navMain[0];
 }
 
@@ -122,7 +137,7 @@ const SETTINGS_ICONS: Record<SettingsSlug, React.ComponentType<{ className?: str
   editors: Film,
 };
 
-const LAST_APP_PAGE = "ncat:last-app-page";
+const LAST_APP_PAGE = "takewon:last-app-page";
 
 /**
  * Remembers the last page outside settings, so "Back to app" returns there, the way
@@ -167,10 +182,55 @@ function InboxCount() {
   );
 }
 
+/** A red count beside a menu entry, hidden while the menu is folded to icons. */
+function MenuCount({ count, label }: { count: number; label: string }) {
+  if (count === 0) return null;
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="bg-destructive ml-auto flex h-5 group-data-[collapsible=icon]:hidden min-w-5 items-center justify-center rounded-full px-1.5 text-xs leading-none font-medium text-white tabular-nums"
+      >
+        {count > 99 ? "99+" : count}
+      </span>
+      <span className="sr-only">{`, ${count} ${label}`}</span>
+    </>
+  );
+}
+
+/** Questions support hasn't read yet, beside Support under Admin. */
+function SupportCount() {
+  return <MenuCount count={useQuietQuery(api.support.staffUnread, {}) ?? 0} label="unread" />;
+}
+
+/**
+ * Get Help, at the bottom of the menu above the person, where Linear and Notion keep help.
+ * It remembers the page it was opened from, so a question carries it. A count shows
+ * answers the person hasn't read.
+ */
+function GetHelp({ pathname }: { pathname: string }) {
+  const unread = useQuietQuery(api.support.unread, {}) ?? 0;
+  const here = pathname.startsWith("/help");
+  const href = here ? "/help" : `/help?from=${encodeURIComponent(pathname)}`;
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton asChild tooltip="Get Help" isActive={here}>
+          <Link href={href} data-get-help>
+            <LifeBuoy />
+            <span>Get Help</span>
+            <MenuCount count={unread} label="new answers" />
+          </Link>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
+
 /** The team's logo once it has one in Settings, and a plain mark until then. */
 function TeamMark() {
   const team = useActiveTeam();
-  const logo = useQuery(api.teamSettings.get, { organizationId: team.id })?.brand.logo;
+  const logo = useQuietQuery(api.teamSettings.get, { organizationId: team.id })?.brand.logo;
   const link = useFileLink(logo);
   if (link) {
     return (
@@ -203,9 +263,13 @@ export function AppSidebar({
   const inSettings = isSettingsPath(pathname);
   const team = useActiveTeam();
   // Teams on a toolkit run for them have no server to watch, so no Toolkit page.
-  const toolkitShown = useQuery(api.toolkitHealth.shown, { organizationId: team.id });
+  const toolkitShown = useQuietQuery(api.toolkitHealth.shown, { organizationId: team.id });
   const builder =
     toolkitShown === false ? navBuilder.filter((item) => item.url !== "/toolkit") : navBuilder;
+  // Only whoever runs this copy sees the Platform Admin pages. "Platform" keeps them apart
+  // from a team's own admin role; the code calls this person the operator.
+  const operator = useQuietQuery(api.operator.me, {}) === true;
+  const activeUrl = adminRouteFor(pathname)?.url ?? navItemFor(pathname).url;
 
   return (
     <Sidebar variant="inset" collapsible="icon" {...props}>
@@ -219,6 +283,7 @@ export function AppSidebar({
           {[
             { label: null, items: navEveryday },
             { label: "Builder", items: builder },
+            ...(operator ? [{ label: "Platform Admin", items: adminRoutes }] : []),
           ].map((group) => (
             <SidebarGroup
               key={group.label ?? "everyday"}
@@ -237,7 +302,7 @@ export function AppSidebar({
                       <SidebarMenuButton
                         asChild
                         tooltip={item.title}
-                        isActive={navItemFor(pathname).url === item.url}
+                        isActive={activeUrl === item.url}
                       >
                         <Link
                           href={item.url}
@@ -247,6 +312,7 @@ export function AppSidebar({
                           <item.icon />
                           <span>{item.title}</span>
                           {item.url === "/inbox" && <InboxCount />}
+                          {item.url === "/admin/support" && <SupportCount />}
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -258,6 +324,7 @@ export function AppSidebar({
         </SidebarContent>
       )}
       <SidebarFooter>
+        <GetHelp pathname={pathname} />
         <NavUser user={user} />
       </SidebarFooter>
     </Sidebar>
@@ -265,11 +332,22 @@ export function AppSidebar({
 }
 
 /**
- * The team's name at the top of the menu. It opens the team's menu, where settings live,
- * as in Linear and Notion: settings are not an everyday page.
+ * The team's name at the top of the menu. It switches between the teams the person is on,
+ * and does nothing else: settings and inviting live in Settings, opened from the person's
+ * own menu, the way Linear and Slack keep switching apart from settings.
  */
 function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) {
   const { isMobile } = useSidebar();
+  const active = useActiveTeam();
+  const teams = useQuery(api.teams.mine, {});
+  const router = useRouter();
+
+  async function switchTo(id: string) {
+    if (id === active.id) return;
+    await authClient.organization.setActive({ organizationId: id });
+    router.push("/");
+  }
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -277,7 +355,7 @@ function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) 
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              aria-label={`${teamName} menu`}
+              aria-label={`${teamName}, switch team`}
               data-tour-step-id="tour-team"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
@@ -295,18 +373,25 @@ function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) 
             align="start"
             sideOffset={4}
           >
-            <DropdownMenuItem asChild>
-              <Link href="/settings/brand">
-                <Settings />
-                Settings
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/settings/team">
-                <UserPlus />
-                Invite people
-              </Link>
-            </DropdownMenuItem>
+            <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+              Teams
+            </DropdownMenuLabel>
+            {(teams ?? [{ id: active.id, name: teamName }]).map((team) => (
+              <DropdownMenuItem
+                key={team.id}
+                aria-current={team.id === active.id ? "true" : undefined}
+                onSelect={() => void switchTo(team.id)}
+              >
+                <span
+                  aria-hidden="true"
+                  className="bg-muted text-foreground flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-medium"
+                >
+                  {team.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{team.name}</span>
+                {team.id === active.id && <Check className="size-4" aria-hidden="true" />}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

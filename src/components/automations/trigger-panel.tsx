@@ -23,6 +23,7 @@ import { TRIGGER_ICONS, TRIGGER_TINT } from "./flow-nodes";
 import { TimeZonePicker, zoneCity } from "./time-zone-picker";
 import { LocalFolder } from "./local-folder";
 import { WatchedFolder } from "./watched-folder";
+import { myTimeZone } from "@/lib/time-zone";
 
 const UNITS = { minutes: 1, hours: 60, days: 1440 } as const;
 
@@ -57,7 +58,7 @@ export function newTriggerKind(existing: { trigger: Trigger }[]): Trigger {
 function defaultFor(kind: TriggerKind): Trigger {
   if (kind === "schedule") return { kind, schedule: { mode: "interval", minutes: 60 } };
   if (kind === "upload") return { kind, fileType: "video" };
-  if (kind === "folder") return { kind, prefix: "incoming/", fileType: "video" };
+  if (kind === "folder") return { kind, prefix: "Source Videos/", fileType: "video" };
   if (kind === "finished") return { kind, automationId: "", when: "done" };
   if (kind === "slot") return { kind, status: "approved", slotKind: "any" };
   return { kind: kind as "manual" | "webhook" };
@@ -475,10 +476,6 @@ export function TriggerPanel({
 
 type Schedule = Extract<Trigger, { kind: "schedule" }>["schedule"];
 
-function localZone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
-
 /** "09:00" → "9:00 AM", in the reader's own way of writing times. */
 function clockTime(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
@@ -523,7 +520,7 @@ function ScheduleFields({
           onValueChange={(mode) =>
             onChange(
               mode === "daily"
-                ? { mode: "daily", time: "09:00", timeZone: localZone() }
+                ? { mode: "daily", time: "09:00", timeZone: myTimeZone() }
                 : { mode: "interval", minutes: 60 },
             )
           }

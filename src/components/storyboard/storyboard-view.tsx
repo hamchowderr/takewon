@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { LIST_ROW, LIST_ROWS } from "@/components/ui/item-list";
 import { PickList } from "@/components/ui/pick-list";
 import { Progress } from "@/components/ui/progress";
 import { Segmented } from "@/components/ui/segmented";
@@ -36,6 +37,8 @@ import { errorMessage } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
 import { ChapterPlayer } from "./chapter-player";
+import { MakeVideo } from "./make-video";
+import { useMatchTakes } from "./match-takes";
 import { PartChip, TakeRow } from "./take-row";
 import type { Board, Chapter } from "./types";
 
@@ -503,9 +506,12 @@ function Cuts({ board }: { board: Board }) {
           List the videos you will cut from it, such as a full video and short ones.
         </p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
+        <ul className={LIST_ROWS}>
           {board.cuts.map((cut, index) => (
-            <li key={`${cut.what}-${index}`} className="flex items-start gap-2 text-sm">
+            <li
+              key={`${cut.what}-${index}`}
+              className={`${LIST_ROW} flex items-start gap-2 text-sm`}
+            >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span>{cut.what}</span>
                 {cut.where && <span className="text-muted-foreground text-xs">{cut.where}</span>}
@@ -554,6 +560,7 @@ function SidePanel({ board, chapter }: { board: Board; chapter: Chapter }) {
         <h3 className="text-sm font-semibold">Preview</h3>
         <ChapterPlayer key={chapter._id} chapter={chapter} />
       </section>
+      <MakeVideo board={board} chapter={chapter} />
       <section aria-label="What goes in" className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">What goes in</h3>
         {needs.length === 0 ? (
@@ -621,6 +628,7 @@ function StoryboardBoard({ board, actions }: { board: Board; actions?: ReactNode
   );
   const chapter = board.chapters[chapterIndex];
   const allTakes = board.chapters.flatMap((entry) => entry.takes);
+  const matcher = useMatchTakes(board);
 
   async function onAspect(aspect: Aspect) {
     try {
@@ -650,6 +658,7 @@ function StoryboardBoard({ board, actions }: { board: Board; actions?: ReactNode
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <SuggestScenes board={board} />
+          {matcher.button}
           {actions}
           <Segmented
             aria-label="Show"
@@ -663,6 +672,8 @@ function StoryboardBoard({ board, actions }: { board: Board; actions?: ReactNode
           />
         </div>
       </div>
+
+      {matcher.panel}
 
       {view === "script" ? (
         <ScriptEditor board={board} />
@@ -696,6 +707,8 @@ function StoryboardBoard({ board, actions }: { board: Board; actions?: ReactNode
                     <TakeRow
                       key={take._id}
                       take={take}
+                      boardId={board._id}
+                      organizationId={board.organizationId}
                       open={openTake === take._id}
                       onToggle={() =>
                         setOpenTake((current) => (current === take._id ? null : take._id))

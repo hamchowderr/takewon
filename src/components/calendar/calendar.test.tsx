@@ -1,9 +1,10 @@
 import { api } from "@convex/_generated/api";
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { actionOf, answerQuery, mutationOf, pushed } from "@/test/convex";
+import { windowWidth } from "@/test/media";
 import { pick, renderInApp, TEAM } from "@/test/render";
 
 import { CalendarView } from "./calendar-view";
@@ -408,5 +409,40 @@ describe("the Calendar", () => {
       deliverableId: "slot1",
       dueAt: null,
     });
+  });
+});
+
+describe("the Calendar on a phone", () => {
+  beforeEach(() => windowWidth(375));
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("a month is day numbers with dots, and the picked day's things listed under it", async () => {
+    answer();
+    renderInApp(<CalendarView now={NOW} />);
+    const month = document.querySelector<HTMLElement>("[data-phone-month]")!;
+    expect(month).toBeInTheDocument();
+    // Today is picked to begin with, and has nothing planned.
+    const today = within(month).getByRole("button", { name: /Thursday, November 19, 2026/ });
+    expect(today).toHaveAttribute("aria-pressed", "true");
+    expect(within(month).getByText("Nothing on this day.")).toBeInTheDocument();
+
+    // A day with something on it says so, and lists it once picked.
+    const friday = within(month).getByRole("button", {
+      name: /Friday, November 20, 2026, 1 planned/,
+    });
+    await userEvent.click(friday);
+    expect(friday).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(month).getByRole("button", { name: /Episode 12 teaser, Instagram at/ }),
+    ).toBeInTheDocument();
+  });
+
+  test("a week is the seven days one under another", async () => {
+    answer();
+    renderInApp(<CalendarView now={NOW} />);
+    await userEvent.click(screen.getByRole("button", { name: "Week" }));
+    const week = document.querySelector<HTMLElement>("[data-phone-week]")!;
+    expect(within(week).getAllByRole("region")).toHaveLength(7);
+    expect(within(week).getByText(/Thursday, November 19, 2026 · Today/)).toBeInTheDocument();
   });
 });

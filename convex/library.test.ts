@@ -180,6 +180,105 @@ describe("files join the library", () => {
     expect((await maya.as.query(api.library.list, { organizationId: team })).items.length).toBe(2);
   });
 
+  test("a run that failed on one branch keeps what its other branch finished", async () => {
+    const { t, team, maya, upload, finishedRun, toolkit } = await studio();
+    const episode = await upload("episode.mp4");
+    const { runId } = await finishedRun(episode, [`${LINK}/${JOB}_output_0.mp4`]);
+    // A second branch that failed, so the run failed with one branch finished.
+    await t.run(async (ctx) => {
+      const run = (await ctx.db.get(runId))!;
+      await ctx.db.patch(runId, {
+        status: "failed",
+        partly: true,
+        nodes: [
+          ...run.nodes,
+          {
+            id: "tiktok",
+            kind: "step",
+            stepId: "video-split",
+            input: {},
+            position: { x: 0, y: 0 },
+          },
+        ],
+      });
+      await ctx.db.insert("runSteps", {
+        runId,
+        organizationId: team,
+        nodeId: "tiktok",
+        status: "failed",
+        jobIds: [],
+        outputs: [],
+        error: "No moment could be used.",
+        startedAt: 0,
+        finishedAt: 0,
+      });
+    });
+    toolkit.put(`${JOB}_output_0.mp4`);
+    await t.action(internal.files.keepFinished, { runId });
+    const list = async () =>
+      (await maya.as.query(api.library.list, { organizationId: team })).items;
+    expect((await list()).map((item) => item.source)).toEqual(["automation", "upload"]);
+
+    // Picked up and finished: the file kept before is not copied or added again.
+    await t.run((ctx) => ctx.db.patch(runId, { status: "done", partly: undefined, pickedUp: 1 }));
+    expect(await t.action(internal.files.keepFinished, { runId })).toEqual([]);
+    expect(await list()).toHaveLength(2);
+  });
+
+  test("thumbnails are marked with their platform and version, apart from other files", async () => {
+    const { t, maya, upload, itemOf, finishedRun, toolkit } = await studio();
+    const episode = await upload("episode.mp4");
+    const files = [
+      `${JOB}_v1_thumbnail_youtube.jpg`,
+      `${JOB}_v1_thumbnail_tiktok.jpg`,
+      `${JOB}_v2_thumbnail_youtube.jpg`,
+    ];
+    const links = files.map((file) => `${LINK}/${file}`);
+    const { runId } = await finishedRun(episode, links);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(runId, {
+        nodes: [
+          {
+            id: "cut",
+            kind: "step",
+            stepId: "image-thumbnail",
+            input: { made_for: "youtube" },
+            position: { x: 0, y: 0 },
+          },
+        ],
+      });
+      const step = (await ctx.db
+        .query("runSteps")
+        .withIndex("by_run", (q) => q.eq("runId", runId))
+        .first())!;
+      await ctx.db.patch(step._id, {
+        labels: [
+          { url: links[0]!, label: "yt_v1" },
+          { url: links[1]!, label: "tiktok_v1" },
+          { url: links[2]!, label: "yt_v2" },
+        ],
+      });
+    });
+    for (const file of files) toolkit.put(file);
+    await t.action(internal.files.keepFinished, { runId });
+    const view = await maya.as.query(api.library.get, { itemId: (await itemOf(episode))._id });
+    expect(view?.children.map((child) => [child.kind, child.thumbnail])).toEqual([
+      ["image", { platform: "YouTube", version: 1 }],
+      ["image", { platform: "TikTok", version: 1 }],
+      ["image", { platform: "YouTube", version: 2 }],
+    ]);
+  });
+
+  test("a failed run with nothing finished keeps nothing", async () => {
+    const { t, team, maya, upload, finishedRun, toolkit } = await studio();
+    const episode = await upload("episode.mp4");
+    const { runId } = await finishedRun(episode, [`${LINK}/${JOB}_output_0.mp4`]);
+    await t.run((ctx) => ctx.db.patch(runId, { status: "failed" }));
+    toolkit.put(`${JOB}_output_0.mp4`);
+    expect(await t.action(internal.files.keepFinished, { runId })).toEqual([]);
+    expect((await maya.as.query(api.library.list, { organizationId: team })).items).toHaveLength(1);
+  });
+
   test("a run that hands back the file it started with adds nothing new", async () => {
     const { t, maya, team, upload, finishedRun } = await studio();
     const episode = await upload("episode.mp4");
@@ -253,6 +352,46 @@ describe("where files came from, and what is in review", () => {
     expect(fromOf("Old Teams call")).toBe("microsoft");
     expect((await itemOf(call)).importedFrom).toBe("zoom");
     expect((await itemOf(mine)).importedFrom).toBeUndefined();
+  });
+
+  test("names the site a video from a link came from, also for files added before it was kept", async () => {
+    const { t, team, maya, items, itemOf } = await studio();
+    const linked = async (fileName: string, sourceUrl: string) =>
+      await t.run(async (ctx) => {
+        const uploadId = await ctx.db.insert("uploads", {
+          organizationId: team,
+          fileName,
+          contentType: "video/mp4",
+          size: 9000,
+          key: `Uploads/Links/${fileName}`,
+          status: "ready",
+          source: "link",
+          sourceUrl,
+          createdBy: maya.id,
+        } as never);
+        const { addUploadToLibrary } = await import("./lib/library");
+        await addUploadToLibrary(ctx, (await ctx.db.get(uploadId))!);
+        return uploadId;
+      });
+    const short = await linked("short.mp4", "https://youtu.be/jNQXAC9IVRw");
+    const old = await linked("old.mp4", "https://www.tiktok.com/@salthouse/video/123");
+    // One added before the library kept the page: only its upload has it.
+    await t.run(async (ctx) => {
+      const item = await ctx.db
+        .query("libraryItems")
+        .withIndex("by_upload", (q) => q.eq("uploadId", old))
+        .first();
+      await ctx.db.patch(item!._id, { sourceUrl: undefined, importedFrom: undefined });
+    });
+    const siteOf = async (title: string) => (await items()).find((one) => one.title === title);
+    expect(await siteOf("short")).toMatchObject({ from: "link", fromSite: "youtube.com" });
+    expect((await siteOf("old"))?.fromSite).toBeNull();
+    // The file's own page finds the site on its upload.
+    const page = await maya.as.query(api.library.get, { itemId: (await itemOf(old))._id });
+    expect(page).toMatchObject({
+      fromSite: "tiktok.com",
+      sourceUrl: "https://www.tiktok.com/@salthouse/video/123",
+    });
   });
 
   test("marks the files of an open review, and not once it is decided", async () => {
@@ -381,6 +520,55 @@ describe("names, tags and stars", () => {
     ).toBeNull();
   });
 
+  test("a video's brief is kept, shown on its page, and followed by files made from it", async () => {
+    const { t, team, sam, olu, upload, itemOf } = await studio();
+    const episode = await itemOf(await upload("episode.mp4"));
+    await sam.as.mutation(api.library.setBrief, {
+      itemId: episode._id,
+      brief: "  Fast cuts. Keep the pricing story whole.  ",
+    });
+    expect((await sam.as.query(api.library.get, { itemId: episode._id }))?.brief).toBe(
+      "Fast cuts. Keep the pricing story whole.",
+    );
+    const clipId = await t.run((ctx) =>
+      ctx.db.insert("libraryItems", {
+        organizationId: team,
+        shortId: "C1",
+        kind: "video",
+        source: "automation",
+        title: "Episode clip",
+        tags: [],
+        searchText: "C1 Episode clip",
+        parentId: episode._id,
+        createdBy: null,
+      }),
+    );
+    const clip = await sam.as.query(api.library.get, { itemId: clipId });
+    expect(clip?.brief).toBe("");
+    expect(clip?.briefFrom).toMatchObject({ _id: episode._id, title: episode.title });
+    // A clip with its own brief follows that instead.
+    await sam.as.mutation(api.library.setBrief, { itemId: clipId, brief: "Slower." });
+    expect((await sam.as.query(api.library.get, { itemId: clipId }))?.briefFrom).toBeNull();
+    // Emptied, it is gone.
+    await sam.as.mutation(api.library.setBrief, { itemId: episode._id, brief: "   " });
+    expect((await t.run((ctx) => ctx.db.get(episode._id)))?.brief).toBeUndefined();
+    // Too long, or someone from another team, is refused.
+    await expect(
+      sam.as.mutation(api.library.setBrief, { itemId: episode._id, brief: "x".repeat(2001) }),
+    ).rejects.toThrow(/at most 2000/);
+    await expect(
+      olu.as.mutation(api.library.setBrief, { itemId: episode._id, brief: "Mine" }),
+    ).rejects.toThrow();
+  });
+
+  test("only a video or a recording has a brief", async () => {
+    const { maya, upload, itemOf } = await studio();
+    const picture = await itemOf(await upload("cover.png", "image/png"));
+    await expect(
+      maya.as.mutation(api.library.setBrief, { itemId: picture._id, brief: "Bold." }),
+    ).rejects.toThrow(/video or a recording/);
+  });
+
   test("a rating is a whole number of stars from one to five", async () => {
     const { maya, upload, itemOf } = await studio();
     const item = await itemOf(await upload("episode.mp4"));
@@ -423,12 +611,12 @@ describe("searching", () => {
     await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
     vi.stubGlobal("fetch", realFetch);
     vi.useRealTimers();
-    const job = (await t.run((ctx) =>
-      ctx.db
-        .query("jobs")
-        .filter((q) => q.eq(q.field("libraryItemId"), episode._id))
-        .first(),
-    ))!;
+    // The file's transcription job. A B-Roll look at the same file is a job of its own on
+    // the same file, and which of the two is added first depends on the pools.
+    const job = (await t.run(async (ctx) => {
+      const item = await ctx.db.get(episode._id);
+      return item?.transcript?.jobId ? await ctx.db.get(item.transcript.jobId) : null;
+    }))!;
     return { ...setup, episode: (await itemOf(episode.uploadId!))!, job };
   }
 
@@ -598,7 +786,7 @@ describe("searching", () => {
         ],
       },
     ]);
-    // Kept under the file's address too, where Best moments, Chapters and Clean Up Pauses
+    // Kept under the file's address too, where Best Moments, Chapters and Clean Up Pauses
     // And Retakes look before transcribing it again.
     const source = String(job.input.media_url).split("?")[0];
     const kept = await t.run((ctx) =>

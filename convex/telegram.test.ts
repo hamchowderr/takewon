@@ -284,7 +284,12 @@ describe("who the agent works for in Telegram", () => {
         telegramUserId: "5550002",
         isGroup: false,
       }),
-    ).toEqual({ ok: false, reason: "not_linked" });
+    ).toEqual({
+      ok: false,
+      reason: "not_linked",
+      // A stranger in a direct chat: no team is known, so the link has none.
+      connectUrl: "http://localhost:3000/link/telegram",
+    });
     expect(
       await setup.t.action(internal.telegram.person, {
         chatId: "-100999",
@@ -341,8 +346,8 @@ describe("alerts in Telegram", () => {
       reply_markup: {
         inline_keyboard: [
           [
-            { text: "Approve", callback_data: `ncat_approve:${runStepId}` },
-            { text: "Send back", callback_data: `ncat_send_back:${runStepId}` },
+            { text: "Approve", callback_data: `takewon_approve:${runStepId}` },
+            { text: "Send back", callback_data: `takewon_send_back:${runStepId}` },
           ],
         ],
       },

@@ -42,6 +42,22 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+
+    // Traces, logs and metrics (what Studio's Traces/Logs/Metrics show) live in a DuckDB
+    // file. Keep it on a volume: the image sets /data/observability.duckdb. A relative path
+    // resolves against this package. TRACE_RETENTION is how long they stay (e.g. 14d, 72h);
+    // OBSERVABILITY_LOG_LEVEL is the lowest server log level stored alongside them.
+    OBSERVABILITY_DB_PATH: z.string().default('./mastra.duckdb').transform((p) => packageRelative(p)),
+    TRACE_RETENTION: z
+      .string()
+      .regex(/^\d+(ms|s|m|h|d|w)$/, 'TRACE_RETENTION must look like 14d, 72h or 2w')
+      .default('14d')
+      .transform((v) => v as `${number}${'ms' | 's' | 'm' | 'h' | 'd' | 'w'}`),
+    OBSERVABILITY_LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    // Optional: also send each agent run to PostHog (its AI view). The project token
+    // (phc_...) and, for the EU cloud or your own PostHog, its address.
+    POSTHOG_API_KEY: z.string().optional(),
+    POSTHOG_HOST: z.string().url().optional(),
     APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 chars'),
 
     // Storage + vectors run on libSQL/Turso. Local dev uses a file: DB (no
@@ -106,6 +122,10 @@ const envSchema = z
     // Mastra Knowledge (lib/chat-knowledge.ts): the knowledge_* tools on the chat agent and
     // the research specialist, the Studio Knowledge explorer, and the boot-time folder sync.
     TOOL_KNOWLEDGE: boolish.default(true),
+    // Mastra Studio at /studio on this server, for whoever runs it (the dashboard opens it
+    // from Settings → Agent with a signed token). Off by default: the image carries it,
+    // but nothing outside /api answers until this is on.
+    AGENT_STUDIO: boolish.default(false),
     // The markdown folder mirrored into the Takewon guide scope at boot: each file becomes a
     // page, an edited file updates its page, and a deleted file has its page removed. A
     // relative path resolves against the agent package (packageRelative above). A folder
@@ -163,6 +183,10 @@ const envSchema = z
     DOLT_PASSWORD: z.string().optional(),
     DOLT_DATABASE: z.string().optional(),
 
+    // Where a model on a team's ChatGPT plan (`chatgpt/<model>`, takewon/chatgpt-plan.ts) is
+    // called: OpenAI's API, with the plan's access token. Override only for a stand-in.
+    CHATGPT_API_URL: z.string().url().default('https://api.openai.com/v1'),
+
     ANTHROPIC_API_KEY: z.string().optional(),
     OPENAI_API_KEY: z.string().optional(),
     GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
@@ -172,6 +196,11 @@ const envSchema = z
     // (see mastra.ai/models). Thread auto-titles derive a cheap model from this same
     // provider automatically (lib/memory.ts). Override to run a cheap model in dev.
     CHAT_MODEL: z.string().default('anthropic/claude-sonnet-4-6'),
+    // Optional: a model that watches video, for Copy its look (takewon/look.ts), such as
+    // `vercel/google/gemini-3.8-flash` with AI_GATEWAY_API_KEY. It watches a small copy of
+    // the sample instead of reading six frames. Unset: CHAT_MODEL reads the frames.
+    LOOK_MODEL: z.string().optional(),
+    AI_GATEWAY_API_KEY: z.string().optional(),
 
     // Observational memory is ALWAYS on (core to the kit) — no env toggle; what the
     // workspace carries has its own switches below. OM and the agent's workspace are gated OFF when NODE_ENV is 'test'
@@ -179,7 +208,7 @@ const envSchema = z
     // its Observer); see lib/memory.ts + agents/chat.ts.
 
     // The dashboard's Convex deployment. The agent calls it as the signed-in person
-    // (mastra/ncat/convex.ts); without it the dashboard tools say they are not connected.
+    // (mastra/takewon/convex.ts); without it the dashboard tools say they are not connected.
     CONVEX_URL: z.string().url().optional(),
     // Where the deployment's HTTP actions answer. Left out, it is worked out from
     // CONVEX_URL (.convex.cloud becomes .convex.site; a local backend's port plus one).

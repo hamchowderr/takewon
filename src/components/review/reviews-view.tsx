@@ -200,7 +200,7 @@ export function ReviewsView() {
           </p>
           <div className="flex gap-2">
             <Button asChild size="sm">
-              <Link href="/files?tab=made">Go to Files</Link>
+              <Link href="/library?tab=made">Go to Library</Link>
             </Button>
             <Button asChild size="sm" variant="outline">
               <Link href="/automations">Automations</Link>

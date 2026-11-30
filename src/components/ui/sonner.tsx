@@ -1,6 +1,5 @@
 "use client";
 
-import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import {
   CircleCheckIcon,
@@ -11,15 +10,21 @@ import {
 } from "lucide-react";
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
-
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      // The app is light only; following the phone's dark mode made dark toasts on a light page.
+      theme="light"
       className="toaster group"
       // In the middle of the top bar, where nothing can be clicked (see globals.css).
       position="top-center"
       offset={{ top: "0.75rem" }}
+      // On a phone a toast is as wide as the screen, so it sits just under the top bar
+      // (and the notch) instead of over the menu and agent buttons.
+      mobileOffset={{
+        top: "calc(4.25rem + env(safe-area-inset-top))",
+        left: "calc(1rem + env(safe-area-inset-left))",
+        right: "calc(1rem + env(safe-area-inset-right))",
+      }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

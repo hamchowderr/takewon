@@ -31,6 +31,10 @@ const FOLDER_SOURCES: [string, LibraryFrom][] = [
   ["uploads/Microsoft Teams/", "microsoft"],
   ["uploads/Microsoft/", "microsoft"],
   ["uploads/Dropbox/", "dropbox"],
+  ["Uploads/Zoom/", "zoom"],
+  ["Uploads/Google Meet/", "google_meet"],
+  ["Uploads/Microsoft Teams/", "microsoft"],
+  ["Uploads/Dropbox/", "dropbox"],
 ];
 
 /** Where an uploaded file came from; null for a file an automation made. */
@@ -105,10 +109,14 @@ type NewItem = {
   key?: string;
   url?: string;
   uploadId?: Id<"uploads">;
+  sourceUrl?: string;
   runId?: Id<"runs">;
   automationName?: string;
   platform?: string;
+  thumbnail?: Doc<"libraryItems">["thumbnail"];
   parentId?: Id<"libraryItems">;
+  clientId?: Id<"clients">;
+  carousel?: Doc<"libraryItems">["carousel"];
   details?: Doc<"libraryItems">["details"];
   createdBy: string | null;
 };
@@ -173,6 +181,7 @@ export async function addUploadToLibrary(
     key: upload.key,
     uploadId: upload._id,
     ...(upload.source ? { importedFrom: upload.source } : {}),
+    ...(upload.sourceUrl ? { sourceUrl: upload.sourceUrl } : {}),
     ...(upload.details ? { details: upload.details } : {}),
     createdBy: upload.createdBy,
   });
@@ -269,4 +278,24 @@ export async function followLibraryKey(
     if (to === null) await deleteLibraryItem(ctx, item._id);
     else await ctx.db.patch(item._id, { key: to });
   }
+}
+
+/** The longest brief kept for one video, in letters. */
+export const MAX_BRIEF = 2000;
+
+/**
+ * The brief for a library file: its own, else the nearest one of the files it was made
+ * from (a clip follows the episode's brief). Empty when none has one.
+ */
+export async function briefOf(
+  ctx: QueryCtx,
+  itemId: Id<"libraryItems"> | null | undefined,
+): Promise<string> {
+  let current = itemId ? await ctx.db.get(itemId) : null;
+  for (let depth = 0; current && depth < 10; depth++) {
+    const brief = current.brief?.trim();
+    if (brief) return brief.slice(0, MAX_BRIEF);
+    current = current.parentId ? await ctx.db.get(current.parentId) : null;
+  }
+  return "";
 }

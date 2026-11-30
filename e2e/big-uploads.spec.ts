@@ -44,6 +44,9 @@ test("a 150 MB file is sent in parts and shows up ready", async ({ page, request
     string,
     { parts: number; bytes: number }
   >;
-  const mine = Object.entries(joined).find(([key]) => key.endsWith("/Full-Shoot.mp4"));
+  // Kept under its own name in the team's Uploads folder.
+  const mine = Object.entries(joined).find(([key]) =>
+    decodeURIComponent(key).endsWith("/Uploads/Full Shoot.mp4"),
+  );
   expect(mine?.[1]).toEqual({ parts: 3, bytes: 150 * MIB });
 });

@@ -6,6 +6,7 @@ import { unzipSync } from "fflate";
 import { teamsAppPackage, teamsManifest, zip } from "./lib/teamsApp";
 import { settingsUrl, tenantOfIdToken } from "./microsoftTeams";
 import { startRun } from "./lib/runner";
+import { turnTrialsOn } from "./trial.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 // The agent in Microsoft Teams: an owner links the team's Microsoft organization by
@@ -21,6 +22,9 @@ const TEAM_ID = "19:team-general@thread.tacv2";
 type MsUser = { id: string; displayName: string; tid: string };
 let codes: Record<string, MsUser> = {};
 let posted: { url: string; method: string; body: Record<string, unknown> }[] = [];
+let started: { url: string; body: Record<string, unknown> }[] = [];
+let notInstalled = false;
+const GLOBAL = "https://smba.trafficmanager.net/teams/";
 
 function base64url(value: string | Uint8Array) {
   return Buffer.from(value).toString("base64url");
@@ -42,6 +46,8 @@ beforeEach(() => {
   process.env.CONVEX_SITE_URL = "https://site.test";
   codes = {};
   posted = [];
+  started = [];
+  notInstalled = false;
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
     const auth = new Headers(init?.headers).get("authorization") ?? "";
@@ -80,6 +86,21 @@ beforeEach(() => {
           { id: "19:edits@thread.tacv2", name: "Edits" },
         ],
       });
+    }
+    // Teams opening a member's 1:1 chat with the bot, from their Microsoft account.
+    if (url === `${SERVICE}/v3/conversations` || url === `${GLOBAL}v3/conversations`) {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      started.push({ url, body });
+      if (notInstalled) return Response.json({ error: { code: "Forbidden" } }, { status: 403 });
+      return Response.json({ id: `a:chat-${body.members[0].id}` });
+    }
+    if (url.startsWith(`${GLOBAL}v3/conversations/`)) {
+      posted.push({
+        url,
+        method: init?.method ?? "GET",
+        body: JSON.parse(String(init?.body ?? "{}")),
+      });
+      return Response.json({ id: `activity-${posted.length}` });
     }
     if (url.startsWith(`${SERVICE}/v3/conversations/`)) {
       posted.push({
@@ -339,7 +360,12 @@ describe("who the agent server is told wrote", () => {
     await linkOrganization(setup);
     expect(
       await (await askPerson(setup.t, { tenantId: TENANT, aadObjectId: "aad-stranger" })).json(),
-    ).toEqual({ ok: false, reason: "not_linked" });
+    ).toEqual({
+      ok: false,
+      reason: "not_linked",
+      // The answer links to connecting their Microsoft account in one go.
+      connectUrl: `http://localhost:3000/link/teams?team=${encodeURIComponent(setup.team)}`,
+    });
     expect(
       await (await askPerson(setup.t, { tenantId: OTHER_TENANT, aadObjectId: JORDAN.id })).json(),
     ).toEqual({ ok: false, reason: "not_connected" });
@@ -348,6 +374,7 @@ describe("who the agent server is told wrote", () => {
   test("a team whose trial is over is told why instead of answered", async () => {
     const setup = await setUp();
     await linkOrganization(setup);
+    turnTrialsOn();
     await setup.t.run((ctx) =>
       ctx.db.insert("teamTrials", { organizationId: setup.team, startedAt: 0, endsAt: 1 }),
     );
@@ -405,7 +432,7 @@ describe("alerts in a Teams channel", () => {
     });
   });
 
-  test("a failed run posts to the picked channel; with no channel nothing is posted", async () => {
+  test("a failed run posts to the picked channel; with no channel it goes to each member's own chat", async () => {
     vi.useFakeTimers();
     const setup = await withChannel();
     const failure = {
@@ -418,7 +445,12 @@ describe("alerts in a Teams channel", () => {
     };
     await setup.t.run((ctx) => notify(ctx, failure));
     await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
-    expect(posted).toEqual([]);
+    // Jordan wrote in the team, not to the bot alone: Teams is asked to open his chat.
+    expect(started).toHaveLength(1);
+    expect(posted.map((one) => one.url)).toEqual([
+      `${SERVICE}/v3/conversations/${encodeURIComponent(`a:chat-${JORDAN.id}`)}/activities`,
+    ]);
+    posted = [];
 
     await setup.owner.as.action(api.microsoftTeams.setAlertChannel, {
       organizationId: setup.team,
@@ -440,6 +472,135 @@ describe("alerts in a Teams channel", () => {
     expect(card.actions).toEqual([
       { type: "Action.OpenUrl", title: "Open the run", url: "http://localhost:3000/" },
     ]);
+  });
+});
+
+describe("alerts in a member's own Teams chat", () => {
+  const failure = (organizationId: string) => ({
+    organizationId,
+    kind: "run_failed" as const,
+    automationName: "Weekly podcast clips",
+    stepName: "Add captions",
+    message: "The toolkit could not be reached",
+    retries: 2,
+  });
+  const chatOf = (id: string, service = SERVICE) =>
+    `${service.replace(/\/+$/, "")}/v3/conversations/${encodeURIComponent(id)}/activities`;
+
+  test("a member who wrote to the bot in their own chat gets the team's alerts there when there is no channel", async () => {
+    vi.useFakeTimers();
+    const setup = await setUp();
+    await linkOrganization(setup);
+    await askPerson(setup.t, {
+      tenantId: TENANT,
+      aadObjectId: JORDAN.id,
+      personalConversationId: "a:jordan-chat",
+      serviceUrl: SERVICE,
+    });
+    expect(
+      await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({ me: { personalChat: true } });
+    await setup.t.run((ctx) => notify(ctx, failure(setup.team)));
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(started).toEqual([]);
+    expect(posted.map((one) => one.url)).toEqual([chatOf("a:jordan-chat")]);
+    const card = (posted[0].body.attachments as { content: Record<string, unknown> }[])[0].content;
+    expect(card.body).toContainEqual(
+      expect.objectContaining({ text: "Weekly podcast clips failed (Add captions)" }),
+    );
+  });
+
+  test("with a channel, the team's alerts go there and a mention goes to the one mentioned", async () => {
+    vi.useFakeTimers();
+    const setup = await setUp();
+    await linkOrganization(setup);
+    await askPerson(setup.t, {
+      tenantId: TENANT,
+      aadObjectId: JORDAN.id,
+      teamId: TEAM_ID,
+      teamName: "Video team",
+      serviceUrl: SERVICE,
+    });
+    await askPerson(setup.t, {
+      tenantId: TENANT,
+      aadObjectId: JORDAN.id,
+      personalConversationId: "a:jordan-chat",
+      serviceUrl: SERVICE,
+    });
+    await setup.owner.as.action(api.microsoftTeams.setAlertChannel, {
+      organizationId: setup.team,
+      channelId: "19:edits@thread.tacv2",
+    });
+    await setup.t.run((ctx) => notify(ctx, failure(setup.team)));
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    // Once, in the channel: not again in Jordan's own chat.
+    expect(posted.map((one) => one.url)).toEqual([chatOf("19:edits@thread.tacv2")]);
+
+    posted = [];
+    await setup.t.run((ctx) =>
+      notify(ctx, {
+        organizationId: setup.team,
+        kind: "mention",
+        recipients: [setup.owner.id],
+        from: "Maya Ortiz",
+        automationName: "Weekly clips",
+        message: "@Jordan Lee can you tighten the cut at 0:04?",
+        retries: 0,
+      }),
+    );
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(posted.map((one) => one.url)).toEqual([chatOf("a:jordan-chat")]);
+    const card = (posted[0].body.attachments as { content: Record<string, unknown> }[])[0].content;
+    expect(card.body).toContainEqual(
+      expect.objectContaining({ text: "Maya Ortiz mentioned you in Weekly clips" }),
+    );
+  });
+
+  test("for a member who never wrote to the bot, Teams is asked to open a chat, once", async () => {
+    vi.useFakeTimers();
+    const setup = await setUp();
+    await linkOrganization(setup);
+    expect(
+      await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({ me: { personalChat: false } });
+    await setup.t.run((ctx) => notify(ctx, failure(setup.team)));
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    // No Teams message has named an address yet, so Teams' own one is used.
+    expect(started).toEqual([
+      {
+        url: `${GLOBAL}v3/conversations`,
+        body: {
+          bot: { id: "28:c4d4ec4e-0000-0000-0000-000000000001" },
+          members: [{ id: JORDAN.id }],
+          channelData: { tenant: { id: TENANT } },
+          tenantId: TENANT,
+        },
+      },
+    ]);
+    expect(posted.map((one) => one.url)).toEqual([chatOf(`a:chat-${JORDAN.id}`, GLOBAL)]);
+
+    await setup.t.run((ctx) => notify(ctx, failure(setup.team)));
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(started).toHaveLength(1);
+    expect(posted).toHaveLength(2);
+    expect(
+      await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({ me: { personalChat: true } });
+  });
+
+  test("when the app is not installed for them, nothing is sent and nothing breaks", async () => {
+    vi.useFakeTimers();
+    notInstalled = true;
+    const setup = await setUp();
+    await linkOrganization(setup);
+    await setup.t.run((ctx) => notify(ctx, failure(setup.team)));
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(started).toHaveLength(1);
+    expect(posted).toEqual([]);
+    // The bell still has it.
+    expect(
+      (await setup.owner.as.query(api.alerts.list, { organizationId: setup.team })).alerts,
+    ).toHaveLength(1);
   });
 });
 
@@ -536,12 +697,12 @@ describe("an approval in Teams", () => {
         type: "Action.Submit",
         title: "Approve",
         style: "positive",
-        data: { actionId: "ncat_alert_approve", value: step._id },
+        data: { actionId: "takewon_alert_approve", value: step._id },
       },
       {
         type: "Action.Submit",
         title: "Send back",
-        data: { actionId: "ncat_alert_send_back", value: step._id },
+        data: { actionId: "takewon_alert_send_back", value: step._id },
       },
       expect.objectContaining({ type: "Action.OpenUrl", title: "Open the run" }),
     ]);

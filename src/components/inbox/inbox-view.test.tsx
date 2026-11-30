@@ -106,7 +106,7 @@ describe("alert titles", () => {
       ],
     });
     renderInApp(<InboxView />);
-    fireEvent.click(screen.getByRole("tab", { name: /^Mentions and feedback\W+1 new$/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Mentions And Feedback\W+1 new$/ }));
     const link = screen.getByRole("link", { name: /The agent answered you in Cut review/ });
     expect(link).toHaveAttribute("href", "/review/r1?clip=c1&comment=m1");
     expect(link).toHaveTextContent("Trim a second at 0:02.");
@@ -203,14 +203,14 @@ describe("the Inbox page", () => {
       "aria-selected",
       "true",
     );
-    fireEvent.click(screen.getByRole("tab", { name: /^Needs you\W+1 new$/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Needs You\W+1 new$/ }));
     expect(
       screen.getAllByRole("link").filter((link) => link.hasAttribute("data-alert-kind")),
     ).toHaveLength(1);
-    fireEvent.click(screen.getByRole("tab", { name: /^Failed runs\W+1 new$/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Failed Runs\W+1 new$/ }));
     expect(screen.getByRole("link", { name: /Old clips failed/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /waiting/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: /^Mentions and feedback\W+1 new$/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Mentions And Feedback\W+1 new$/ }));
     expect(screen.getByRole("link", { name: /Maya Ortiz mentioned you/ })).toBeInTheDocument();
   });
 
@@ -223,7 +223,7 @@ describe("the Inbox page", () => {
       "href",
       "/settings/notifications",
     );
-    fireEvent.click(screen.getByRole("tab", { name: "Needs you" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Needs You" }));
     expect(screen.getByText(/Nothing is waiting for you/)).toBeVisible();
   });
 });

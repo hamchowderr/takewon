@@ -299,7 +299,8 @@ describe("suggesting scenes", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input) !== `${AGENT_URL}/ncat/scenes`) return new Response("", { status: 404 });
+        if (String(input) !== `${AGENT_URL}/takewon/scenes`)
+          return new Response("", { status: 404 });
         sent.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
         return new Response(JSON.stringify(answer), { status });
       }),
@@ -370,6 +371,18 @@ describe("suggesting scenes", () => {
     expect(takes[1]!.parts).toEqual(["you", "graphic"]);
     expect(takes[1]!.status.label).toBe("Needs a graphic");
     expect(takes[1]!.files.you).toContain("#t=");
+  });
+
+  test("follows the brief of the video it was drafted from", async () => {
+    process.env.AGENT_URL = AGENT_URL;
+    process.env.MASTRA_JWT_SECRET = "a-shared-secret-for-the-agent-server";
+    const { maya, itemId, storyboardId } = await drafted();
+    const sent = agentAnswers({ answer: JSON.stringify({ chapters: [], scenes: [] }) });
+    await maya.as.action(api.storyboards.suggestScenes, { storyboardId });
+    expect(sent[0]).not.toHaveProperty("brief");
+    await maya.as.mutation(api.library.setBrief, { itemId, brief: "Mostly screen, little face." });
+    await maya.as.action(api.storyboards.suggestScenes, { storyboardId });
+    expect(sent[1]?.brief).toBe("Mostly screen, little face.");
   });
 
   test("says plainly when the agent is not set up or does not answer", async () => {

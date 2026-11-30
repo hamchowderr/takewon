@@ -32,7 +32,13 @@ const workflow = {
   kind: "ugc" as const,
   clientId: null,
   clientName: null,
-  review: { on: true, reviewers: ["u_jon"], timeLimit: 2, timeLimitUnit: "days" as const, whenTimeUp: "approve" as const },
+  review: {
+    on: true,
+    reviewers: ["u_jon"],
+    timeLimit: 2,
+    timeLimitUnit: "days" as const,
+    whenTimeUp: "approve" as const,
+  },
   reviewWords: "Jon Bell, approves after 2 days",
   on: "partly" as const,
   automations,
@@ -54,15 +60,21 @@ describe("the workflow bar on the Chain tab", () => {
   test("offers to make the chain a workflow, starting from what it guessed", async () => {
     show({ workflow: null, proposal });
     expect(
-      screen.getByText("Make these 2 automations one workflow, with one review before the files go out."),
+      screen.getByText(
+        "Make these 2 automations one workflow, with one review before the files go out.",
+      ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Make it a workflow" }));
     const dialog = screen.getByRole("dialog", { name: "Make it a workflow" });
     expect(within(dialog).getByLabelText("Name")).toHaveValue("Cut");
     expect(within(dialog).getByRole("radio", { name: /UGC and ads/ })).toBeChecked();
-    expect(within(dialog).getByRole("switch", { name: "One review before the files go out" })).toBeChecked();
     expect(
-      within(dialog).getByText(/at the end of Captions, before anything goes to Files.*The Approval steps in Cut are passed through/),
+      within(dialog).getByRole("switch", { name: "One review before the files go out" }),
+    ).toBeChecked();
+    expect(
+      within(dialog).getByText(
+        /at the end of Captions, before anything goes to Files.*The Approval steps in Cut are passed through/,
+      ),
     ).toBeInTheDocument();
 
     await userEvent.clear(within(dialog).getByLabelText("Name"));
@@ -84,7 +96,9 @@ describe("the workflow bar on the Chain tab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Make it a workflow" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.click(within(dialog).getByRole("radio", { name: /Quick personal job/ }));
-    const review = within(dialog).getByRole("switch", { name: "One review before the files go out" });
+    const review = within(dialog).getByRole("switch", {
+      name: "One review before the files go out",
+    });
     expect(review).not.toBeChecked();
     expect(within(dialog).getByText(/^Nothing waits for a person/)).toBeInTheDocument();
     expect(within(dialog).queryByText("Who reviews")).toBeNull();
@@ -102,7 +116,10 @@ describe("the workflow bar on the Chain tab", () => {
     ).toBeInTheDocument();
     expect(within(bar).getByText("Partly on")).toBeInTheDocument();
     await userEvent.click(within(bar).getByRole("switch", { name: "Weekly UGC is partly on" }));
-    expect(mutationOf(api.workflows.setOn)).toHaveBeenCalledWith({ workflowId: WORKFLOW, on: true });
+    expect(mutationOf(api.workflows.setOn)).toHaveBeenCalledWith({
+      workflowId: WORKFLOW,
+      on: true,
+    });
   });
 
   test("says which automation stops it switching on", async () => {
@@ -111,7 +128,9 @@ describe("the workflow bar on the Chain tab", () => {
     });
     show({ workflow, proposal });
     await userEvent.click(screen.getByRole("switch"));
-    expect(toastError).toHaveBeenCalledWith("Captions: Connect a toolkit in Settings, under Toolkit, first.");
+    expect(toastError).toHaveBeenCalledWith(
+      "Captions: Connect a toolkit in Settings, under Toolkit, first.",
+    );
   });
 
   test("changes its settings and client, or takes it away", async () => {
@@ -128,7 +147,13 @@ describe("the workflow bar on the Chain tab", () => {
       name: "Weekly UGC",
       kind: "client",
       clientId: null,
-      review: { on: true, reviewers: ["u_jon"], timeLimit: 2, timeLimitUnit: "days", whenTimeUp: "approve" },
+      review: {
+        on: true,
+        reviewers: ["u_jon"],
+        timeLimit: 2,
+        timeLimitUnit: "days",
+        whenTimeUp: "approve",
+      },
     });
 
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
@@ -140,7 +165,9 @@ describe("the workflow bar on the Chain tab", () => {
 
   test("a review off reads plainly", () => {
     show({ workflow: { ...workflow, review: { on: false, reviewers: [] }, on: "off" }, proposal });
-    expect(screen.getByText("No review: the files go out as soon as they are made.")).toBeInTheDocument();
+    expect(
+      screen.getByText("No review: the files go out as soon as they are made."),
+    ).toBeInTheDocument();
   });
 });
 
@@ -163,7 +190,10 @@ describe("the chain cards of a workflow", () => {
       lastRun: null,
       suggestions: [],
     };
-    const props = { id: CAPTIONS, data: { member, current: false, reviewHere: true } } as unknown as Parameters<typeof Card>[0];
+    const props = {
+      id: CAPTIONS,
+      data: { member, current: false, reviewHere: true },
+    } as unknown as Parameters<typeof Card>[0];
     renderInApp(
       <ReactFlowProvider>
         <Card {...props} />

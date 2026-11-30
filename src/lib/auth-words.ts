@@ -31,16 +31,31 @@ export const LOCALIZATION = {
   settings: {
     currentPasswordPlaceholder: "",
     userProfile: "Profile",
-    changeEmail: "Email address",
+    avatar: "Photo",
+    changeAvatar: "Change photo",
+    uploadAvatar: "Upload a photo",
+    deleteAvatar: "Remove photo",
+    avatarChangedSuccess: "Photo updated.",
+    avatarDeletedSuccess: "Photo removed.",
+    changeEmail: "Email Address",
     changeEmailSuccess:
       "Check your inbox: approve the change from your current address, then confirm the new one.",
     changePassword: "Password",
     changePasswordSuccess: "Password changed. Your other devices were signed out.",
-    activeSessions: "Where you're signed in",
+    activeSessions: "Where You're Signed In",
     currentSession: "This device",
     revokeSession: "Sign out this device",
     revokeSessionSuccess: "That device is signed out.",
     signOutOtherDevicesSuccess: "Every other device is signed out.",
-    linkedAccounts: "Sign in with",
+    linkedAccounts: "Sign In With",
   },
 } as const;
+
+/** Deleting your own account (Settings > Account > Password And Devices). */
+export const DELETE_ACCOUNT_WORDS = {
+  deleteAccount: "Delete account",
+  deleteAccountDescription:
+    "Deletes your account and signs you out everywhere. This can't be undone.",
+  deleteUserSuccess: "Your account is deleted.",
+  deleteUserVerificationSent: "Check your email to confirm deleting your account.",
+};

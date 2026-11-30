@@ -1,34 +1,87 @@
 "use client";
 
-import { CirclePlay, X } from "lucide-react";
+import { ChevronDown, CirclePlay, Compass, X } from "lucide-react";
 
+import type { TourId } from "@/components/tours/page-tour";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useTour } from "@/components/ui/tour";
 import { cn } from "@/lib/utils";
 import { type Explainer, lengthOf, videosFor, videoUrl } from "@/lib/watch-how";
 
-/** "Watch how" in the bar along the top. Left out on a page no video explains. */
+/**
+ * The one place to learn a page, in the bar along the top: "Watch How" plays the page's
+ * video, "Take The Tour" walks through it. A page with both gets one button that opens a
+ * short menu of the two, so no page ever shows two of these. Left out on a page with
+ * neither.
+ */
 export function WatchHowButton({
   pathname,
   open,
   onToggle,
+  tourId = null,
 }: {
   pathname: string;
   open: boolean;
   onToggle: () => void;
+  /** The page's own tour, when it has one. */
+  tourId?: TourId | null;
 }) {
-  if (videosFor(pathname).length === 0) return null;
+  const tour = useTour();
+  const hasVideo = videosFor(pathname).length > 0;
+  const hasTour = tourId !== null && tour !== null;
+  if (!hasVideo && !hasTour) return null;
+  const startTour = () => {
+    if (tourId && tour) tour.start(tourId);
+  };
+  if (!hasVideo) {
+    return (
+      <Button variant="ghost" size="sm" onClick={startTour}>
+        <Compass aria-hidden="true" />
+        Take The Tour
+      </Button>
+    );
+  }
+  if (!hasTour) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-expanded={open}
+        aria-controls="watch-how"
+        onClick={onToggle}
+        className={cn(open && "bg-accent")}
+      >
+        <CirclePlay aria-hidden="true" />
+        Watch How
+      </Button>
+    );
+  }
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      aria-expanded={open}
-      aria-controls="watch-how"
-      onClick={onToggle}
-      className={cn(open && "bg-accent")}
-    >
-      <CirclePlay aria-hidden="true" />
-      Watch how
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className={cn(open && "bg-accent")}>
+          <CirclePlay aria-hidden="true" />
+          Watch How
+          <ChevronDown className="text-muted-foreground" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        <DropdownMenuItem onSelect={onToggle}>
+          <CirclePlay aria-hidden="true" />
+          {open ? "Close The Video" : "Play The Video"}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={startTour}>
+          <Compass aria-hidden="true" />
+          Take The Tour
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -55,7 +108,7 @@ export function WatchHowPanel({
   return (
     <section
       id="watch-how"
-      aria-label="Watch how"
+      aria-label="Watch How"
       className="bg-surface flex flex-col gap-3 rounded-xl p-4"
     >
       <div className="flex items-center gap-3">

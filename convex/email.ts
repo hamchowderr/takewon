@@ -19,9 +19,13 @@ import {
   sendEmail,
   senderProblem,
   testEmail,
+  thanksEmail,
+  trialTipEmail,
   trialEndedEmail,
   trialEndingEmail,
   welcomeEmail,
+  betaInviteEmail,
+  betaCheckInEmail,
   withUnsubscribe,
   type Composed,
   type SendResult,
@@ -43,7 +47,9 @@ import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { getEdition } from "./lib/edition";
 import { isFor } from "./lib/alerts";
-import { buyUrl } from "./lib/trial";
+import { noteProblem } from "./lib/news";
+import { buyUrl, trialsOn } from "./lib/trial";
+import { tip as trialTip } from "./trialTips";
 import {
   readUnsubscribeToken,
   unsubscribeToken,
@@ -57,6 +63,7 @@ import {
   preferenceOf,
   wants,
 } from "./lib/notifications";
+import { emailBranding } from "./lib/emailBranding";
 
 // Email goes out through toSend (https://tosend.com). There is one sending account for
 // the whole dashboard, because sign-in emails are sent before anyone is on a team. It is
@@ -68,7 +75,7 @@ const outcome = v.union(
   v.object({ ok: v.literal(false), detail: v.string() }),
 );
 
-type Sending = { apiKey: string; fromEmail: string; fromName: string; saved: boolean };
+export type Sending = { apiKey: string; fromEmail: string; fromName: string; saved: boolean };
 
 function fromEnvironment(): Omit<Sending, "saved"> | null {
   const apiKey = process.env.TOSEND_API_KEY?.trim();
@@ -78,7 +85,7 @@ function fromEnvironment(): Omit<Sending, "saved"> | null {
 }
 
 /** Only for tests: points the app at a stand-in for toSend. */
-const apiBase = () => process.env.TOSEND_API_URL?.trim() || undefined;
+export const apiBase = () => process.env.TOSEND_API_URL?.trim() || undefined;
 
 /** Whether email is set up at all. Public: the sign-in page asks before offering a reset. */
 export const status = query({
@@ -215,7 +222,7 @@ export const sendTest = action({
     if (!me) return { ok: false as const, detail: "Your account has no email address." };
     const result = await deliver(ctx, sending, {
       to: me.email,
-      ...testEmail({ teamName: team.teamName ?? undefined }, { appName: sending.fromName }),
+      ...testEmail({ teamName: team.teamName ?? undefined }, emailBranding(sending.fromName)),
     });
     return result.ok
       ? { ok: true as const }
@@ -238,7 +245,13 @@ export const remove = mutation({
 
 /** Sends one email. Does nothing, quietly, when email is not set up. */
 export const send = internalAction({
-  args: { to: v.string(), subject: v.string(), text: v.string(), html: v.string() },
+  args: {
+    to: v.string(),
+    subject: v.string(),
+    text: v.string(),
+    html: v.string(),
+    replyTo: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const sending = await loadSending(ctx);
     if (!sending) {
@@ -250,7 +263,7 @@ export const send = internalAction({
 });
 
 /** Where a link in an email goes, on this dashboard's own address. */
-function siteUrl(path: string): string {
+export function siteUrl(path: string): string {
   return `${(process.env.SITE_URL ?? "").replace(/\/+$/, "")}${path}`;
 }
 
@@ -272,7 +285,7 @@ export const sendAlert = internalAction({
     const link = siteUrl(alertHref(alert));
     const settingsUrl = siteUrl(SETTINGS_PATH);
     const teamName = found.teamName ?? undefined;
-    const branding = { appName: sending.fromName };
+    const branding = emailBranding(sending.fromName);
     const composed =
       alert.kind === "approval_waiting"
         ? approvalWaitingEmail(
@@ -420,7 +433,7 @@ export const sendDigest = internalAction({
         items: found.items,
         settingsUrl: siteUrl(SETTINGS_PATH),
       },
-      { appName: sending.fromName },
+      emailBranding(sending.fromName),
     );
     await deliver(ctx, sending, {
       to: found.email,
@@ -450,12 +463,54 @@ export const sendWelcome = internalAction({
           name: found.name || undefined,
           teamName: found.teamName,
           trialDays: found.trialDays,
+          beta: found.beta,
           homeUrl: siteUrl("/"),
           uploadsUrl: siteUrl("/library"),
           readyMadeUrl: siteUrl("/automations/new"),
           brandUrl: siteUrl("/settings/brand"),
         },
-        { appName: sending.fromName },
+        emailBranding(sending.fromName),
+      ),
+    });
+  },
+});
+
+/** The beta invite (beta.invite): a link to make an account. */
+export const sendBetaInvite = internalAction({
+  args: { testerId: v.id("betaTesters") },
+  handler: async (ctx, args) => {
+    const sending = await loadSending(ctx);
+    if (!sending) return;
+    const found = await ctx.runQuery(internal.beta.inviteFor, args);
+    if (!found) return;
+    await deliver(ctx, sending, {
+      to: found.email,
+      ...betaInviteEmail(
+        {
+          name: found.name,
+          ...(found.metAt ? { metAt: found.metAt } : {}),
+          signUpUrl: siteUrl("/sign-up"),
+        },
+        emailBranding(sending.fromName),
+      ),
+    });
+  },
+});
+
+/** The one check-in a beta tester gets a few days after joining (beta.joined). */
+export const sendBetaCheckIn = internalAction({
+  args: { testerId: v.id("betaTesters") },
+  handler: async (ctx, args) => {
+    const sending = await loadSending(ctx);
+    if (!sending) return;
+    const found = await ctx.runQuery(internal.beta.checkInFor, args);
+    if (!found) return;
+    await ctx.runMutation(internal.beta.markCheckIn, args);
+    await deliver(ctx, sending, {
+      to: found.email,
+      ...betaCheckInEmail(
+        { name: found.name, uploaded: found.uploaded, uploadsUrl: siteUrl("/library") },
+        emailBranding(sending.fromName),
       ),
     });
   },
@@ -477,12 +532,17 @@ export const welcomeFor = internalQuery({
       .query("teamTrials")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .unique();
-    const fresh = trial && trial.repeatOf === undefined && trial.paidAt === undefined;
+    const fresh = trialsOn() && trial && trial.repeatOf === undefined && trial.paidAt === undefined;
     return {
       email: person.email,
       name: person.name,
       teamName: team.name,
       trialDays: fresh ? Math.max(1, Math.round((trial.endsAt - trial.startedAt) / DAY)) : null,
+      beta:
+        (await ctx.db
+          .query("betaTesters")
+          .withIndex("by_email", (q) => q.eq("email", person.email.trim().toLowerCase()))
+          .first()) !== null,
     };
   },
 });
@@ -512,7 +572,7 @@ export const sendTrialReminder = internalAction({
       buyUrl: buyUrl(),
       homeUrl: siteUrl("/"),
     };
-    const branding = { appName: sending.fromName };
+    const branding = emailBranding(sending.fromName);
     await deliver(ctx, sending, {
       to: found.email,
       ...(args.kind === "ending"
@@ -522,9 +582,66 @@ export const sendTrialReminder = internalAction({
   },
 });
 
+/**
+ * Sends one of the free trial's tips, or the thanks once a team bought, when
+ * trialTips.tipFor says it should still go (convex/trialTips.ts). Each goes once.
+ */
+export const sendTrialTip = internalAction({
+  args: {
+    organizationId: v.string(),
+    tip: trialTip,
+    runId: v.optional(v.id("runs")),
+    // Moving previews of the clips, for the "clips ready" tip.
+    previews: v.optional(v.array(v.string())),
+  },
+  handler: async (ctx, args) => {
+    const sending = await loadSending(ctx);
+    if (!sending) return;
+    const found = await ctx.runQuery(internal.trialTips.tipFor, {
+      organizationId: args.organizationId,
+      tip: args.tip,
+    });
+    if (!found) return;
+    const branding = emailBranding(sending.fromName);
+    const name = found.name || undefined;
+    const composed =
+      args.tip === "thanks"
+        ? thanksEmail({ name, teamName: found.teamName, homeUrl: siteUrl("/") }, branding)
+        : await optOut(
+            trialTipEmail(
+              {
+                tip: args.tip === "come_back_later" ? "come_back" : args.tip,
+                name,
+                teamName: found.teamName,
+                uploadsUrl: siteUrl("/library"),
+                readyMadeUrl: siteUrl("/automations/new"),
+                ...(args.runId ? { runUrl: siteUrl(`/runs/${args.runId}`) } : {}),
+                ...(args.previews?.length ? { previews: args.previews } : {}),
+                buyUrl: buyUrl(),
+                homeUrl: siteUrl("/"),
+                settingsUrl: siteUrl(SETTINGS_PATH),
+              },
+              branding,
+            ),
+            found.userId,
+            args.organizationId,
+            "trial_tips",
+          );
+    const result = await deliver(ctx, sending, { to: found.email, ...composed });
+    if (result.ok) {
+      await ctx.runMutation(internal.trialTips.recordSent, {
+        organizationId: args.organizationId,
+        tip: args.tip,
+      });
+    }
+  },
+});
+
 export const trialReminderFor = internalQuery({
   args: { organizationId: v.string(), endsAt: v.number() },
   handler: async (ctx, args) => {
+    // No "your trial is ending" emails while trials are off.
+    if (!trialsOn()) return null;
     const trial = await ctx.db
       .query("teamTrials")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
@@ -715,7 +832,7 @@ export const recordOutcome = internalMutation({
   },
 });
 
-async function loadSending(ctx: ActionCtx): Promise<Sending | null> {
+export async function loadSending(ctx: ActionCtx): Promise<Sending | null> {
   const environment = fromEnvironment();
   if (environment) return { ...environment, saved: false };
   const row = await ctx.runQuery(internal.email.saved, {});
@@ -790,6 +907,8 @@ export const recordProblem = internalMutation({
       .first();
     if (existing) await ctx.db.patch(existing._id, fields);
     else await ctx.db.insert("emailProblems", fields);
+    // Counted on the Sent Emails page; a complaint also stops product news.
+    await noteProblem(ctx, email, args.kind);
   },
 });
 
@@ -803,6 +922,7 @@ async function deliver(
     text: string;
     html: string;
     headers?: Record<string, string>;
+    replyTo?: string;
   },
 ): Promise<SendResult> {
   const result = await sendEmail(

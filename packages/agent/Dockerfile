@@ -35,9 +35,13 @@ COPY --from=build /app/packages/agent/.mastra/output ./
 COPY --from=build /app/packages/agent/knowledge ./knowledge
 # The agent's FFmpeg skills (lib/agent-skills.ts), found at ./skills against /app.
 COPY --from=build /app/packages/agent/skills ./skills
+# MASTRA_AUTO_DETECT_URL: Studio (at /studio once AGENT_STUDIO=true) calls the address it
+# was opened at, not localhost:4111.
 ENV NODE_ENV=production \
     PORT=4111 \
+    MASTRA_AUTO_DETECT_URL=true \
     TURSO_DATABASE_URL=file:/data/mastra.db \
+    OBSERVABILITY_DB_PATH=/data/observability.duckdb \
     WORKSPACE_ROOT=/data/workspace \
     WORKSPACE_SANDBOX=false \
     WORKSPACE_BROWSER=false

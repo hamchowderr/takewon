@@ -1,4 +1,5 @@
 import {
+  AlignHorizontalSpaceAround,
   AudioWaveform,
   BringToFront,
   Clapperboard,
@@ -27,6 +28,7 @@ import {
   FileType,
   FlipHorizontal2,
   GalleryThumbnails,
+  LayoutTemplate,
   HardDriveUpload,
   ImagePlay,
   Images,
@@ -57,6 +59,7 @@ import {
   Drum,
   Metronome,
   SquareUser,
+  Mic,
 } from "lucide-react";
 
 /**
@@ -64,6 +67,7 @@ import {
  * comes from the step's group. A step with no entry falls back to its group's icon.
  */
 export const STEP_ICONS: Record<string, LucideIcon> = {
+  "audio-align": AlignHorizontalSpaceAround,
   "audio-beats": Metronome,
   "audio-concatenate": ListMusic,
   "code-execute-python": SquareTerminal,
@@ -86,6 +90,7 @@ export const STEP_ICONS: Record<string, LucideIcon> = {
   "video-reframe": ScanFace,
   "video-split": Split,
   "video-thumbnail": GalleryThumbnails,
+  "image-thumbnail": LayoutTemplate,
   "video-trim": Crop,
   "recipe-join-videos": ListVideo,
   "recipe-clip": SquareScissors,
@@ -120,6 +125,7 @@ export const STEP_ICONS: Record<string, LucideIcon> = {
   "recipe-fit-to-voiceover": AudioWaveform,
   "recipe-slideshow": Presentation,
   "recipe-beat-cut": Drum,
+  "recipe-separate-mic": Mic,
   "recipe-split-shots": SquareSplitHorizontal,
   "recipe-intro-outro": Film,
   "recipe-change-format": FileCog,

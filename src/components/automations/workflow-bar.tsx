@@ -40,7 +40,7 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
-import { ApprovalSettings, type Member } from "./approval-panel";
+import { ApprovalSettings, type Member } from "./approval-panel.paid";
 
 type Seen = NonNullable<ReturnType<typeof useWorkflowOf>>;
 export type WorkflowView = NonNullable<Seen["workflow"]>;

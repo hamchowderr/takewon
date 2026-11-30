@@ -6,6 +6,8 @@
  */
 import {
   allSteps,
+  CAROUSEL_LAYOUT_IDS,
+  CAROUSEL_LAYOUTS,
   currentTeamSteps,
   getStep,
   isHiddenStep,
@@ -15,12 +17,13 @@ import type { StepCategory, StepDefinition } from "@takewon/step-catalog";
 
 import type { Brand, BrandKey } from "./brand";
 import { CAPTION_LANGUAGE_SETTING, CAPTION_STYLE_SETTING, isCaptionStep } from "./captions";
-import { CLEANUP_DEFAULTS, HOOK_MODES, MAX_HOOKS } from "./cleanup";
+import { CAROUSEL_DEFAULTS, CAROUSEL_NODE_MAX, MIN_CAROUSEL_SLIDES } from "./carousel";
+import { CLEANUP_DEFAULTS, HOOK_MODES, MAX_HOOKS, MAX_JCUT } from "./cleanup";
 import { FOOTAGE_ACTIONS, FOOTAGE_DEFAULTS, FOOTAGE_SHAPES } from "./footage";
 import { FINISH_CHOICES } from "./chain";
 import { PLATFORMS } from "./clips";
 import type { AutomationNode } from "./graph";
-import { TIME_LIMIT_UNITS, TIME_UP_CHOICES } from "./approval";
+import { TIME_LIMIT_UNITS, TIME_UP_CHOICES } from "./approval.paid";
 import {
   CHECK_NAMES,
   CHECKS,
@@ -40,7 +43,18 @@ import {
   MIN_BROLL_SECONDS,
 } from "./broll";
 import { MAX_CHAPTERS, MAX_MOMENTS, MAX_PADDING, MOMENT_DEFAULTS, MOMENT_EDGES } from "./moments";
-import { MOTION_PRESETS, SOUND_LEVELS, STYLE_SOUNDS, TEAM_STYLE } from "./motion";
+import { EDIT_STRENGTHS, EDIT_STYLE_KIND } from "./edit-style";
+import {
+  MOTION_BUSY,
+  MOTION_PRESETS,
+  SOUND_LEVELS,
+  SPEAKER_EFFECT_GAP,
+  SPEAKER_EFFECT_STYLES,
+  SPEAKER_EFFECTS,
+  STYLE_BUSY,
+  STYLE_SOUNDS,
+  TEAM_STYLE,
+} from "./motion";
 import { MIN_INTERVAL_MINUTES } from "./schedule";
 import { MAX_SUBTITLE_LANGUAGES } from "./translated-captions";
 import { LANGUAGES } from "./translation";
@@ -62,7 +76,7 @@ export interface NodeType {
   /**
    * Stable name: "trigger:upload", "approval", "clips", "moments", "chapters", "broll",
    * "broll-plan", "motion", "sound-effects", "cleanup", "footage-check", "subtitles", "export",
-   * "if", "wait", "send", "automation", or "step:<catalog id>".
+   * "if", "wait", "send", "automation", "edit-style", or "step:<catalog id>".
    * Never rename one that has shipped.
    */
   type: string;
@@ -203,7 +217,7 @@ const TRIGGERS: NodeType[] = [
         prefix: {
           type: "string",
           description:
-            'The folder to watch, for example "incoming/". Empty watches the whole bucket.',
+            'The folder to watch, for example "Source Videos/". Empty watches the whole bucket.',
         },
         fileType,
         layout: {
@@ -394,7 +408,7 @@ const MOMENTS: NodeType = {
   type: "moments",
   role: "action",
   group: "ready-made",
-  title: "Best moments",
+  title: "Best Moments",
   description:
     "Finds the strongest moments in each video from its transcript and cuts each one as a clip for a platform. Every clip starts and ends on whole words, from the words' own timestamps. The AI only picks, once per video; the cutting is plain editing. Moments already picked from a video are skipped next time, so running it again finds new ones.",
   takes: "file",
@@ -464,6 +478,64 @@ const MOMENTS: NodeType = {
     required: ["platform"],
   },
   ask: ["platform"],
+  automatic: null,
+};
+
+const CAROUSEL: NodeType = {
+  type: "carousel",
+  role: "action",
+  group: "ready-made",
+  title: "Carousel From A Video",
+  description:
+    "AI reads each video's transcript and writes a carousel from what was said: a hook, the points, a list, a quote or a number, then your call to action. The toolkit draws it in the team's brand colour, font and logo: a PNG for each slide for Instagram and one PDF for a LinkedIn document post. Every slide quotes the words it was made from, and one whose words are not in the transcript word for word is left out. Frame Above and Full Bleed put a picture from the video, from the moment it was said, on each slide.",
+  takes: "file",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      count: {
+        type: "number",
+        minimum: MIN_CAROUSEL_SLIDES,
+        maximum: CAROUSEL_NODE_MAX,
+        default: CAROUSEL_DEFAULTS.count,
+        description: "How many slides, the hook and the call to action included.",
+      },
+      layout: {
+        type: "string",
+        enum: [...CAROUSEL_LAYOUT_IDS],
+        default: CAROUSEL_DEFAULTS.layout,
+        description: `How the slides look: ${CAROUSEL_LAYOUTS.map((one) => `${one.id} (${one.title}: ${one.description})`).join(" ")}`,
+      },
+      size: {
+        type: "string",
+        enum: ["4:5", "1:1"],
+        default: CAROUSEL_DEFAULTS.size,
+        description: "4:5 is Instagram's tall 1080 by 1350; 1:1 is square. LinkedIn takes the PDF of either.",
+      },
+      cta: {
+        type: "string",
+        default: CAROUSEL_DEFAULTS.cta,
+        description: "The last slide's words, such as Follow for more. Empty for no last slide.",
+      },
+      handle: {
+        type: "string",
+        default: "",
+        description: 'Your handle, such as "@anaruiz", on the foot of each slide and the last slide.',
+      },
+      name: {
+        type: "string",
+        default: "",
+        description: "Your name, on the foot of each slide and under quotes.",
+      },
+      lookFor: {
+        type: "string",
+        default: "",
+        description:
+          "What the carousel should be about, in plain words, such as the three tips or the story of the launch. Empty uses the strongest points.",
+      },
+    },
+  },
+  brand: { color: "color", font: "font", logo: "logo" },
   automatic: null,
 };
 
@@ -609,7 +681,7 @@ const MOTION: NodeType = {
   group: "video",
   title: "Add Motion Graphics",
   description:
-    "Draws designed motion graphics onto each video in the team's style from Settings > Motion: an opening title, the speaker's name, the numbers that are said, a card at each chapter, a follow card at the end, each with its own sound. Placed by plain rules from the transcript, with no AI, unless a Plan Motion Graphics step comes before it. Can put the title and keywords behind the speaker, ring them with a sticker outline and punch in on keywords and numbers. Put it after Chapters to get chapter cards.",
+    "Draws designed motion graphics onto each video in the team's style from Settings > Motion: an opening title, the speaker's name, the numbers that are said, a card at each chapter, a follow card at the end, each with its own sound. Placed by plain rules from the transcript, with no AI, unless a Plan Motion Graphics step comes before it. Can put the title and keywords behind the speaker, ring them with a sticker outline, punch in on keywords and numbers, and add speaker effects (echoes, a lineup, a focus pull, layers, a double exposure) on the bigger moments. Put it after Chapters to get chapter cards.",
   takes: "file",
   gives: "files",
   settings: {
@@ -625,6 +697,12 @@ const MOTION: NodeType = {
         type: "string",
         default: "",
         description: "The opening title. Empty uses the name of the file that started the run.",
+      },
+      busy: {
+        type: "string",
+        enum: [STYLE_BUSY, ...MOTION_BUSY],
+        default: STYLE_BUSY,
+        description: `How many pieces. ${STYLE_BUSY}: as the style says. light, medium or busy.`,
       },
       sounds: {
         type: "string",
@@ -648,6 +726,17 @@ const MOTION: NodeType = {
         type: "boolean",
         default: false,
         description: "A quick punch-in on the picture as each keyword or number lands.",
+      },
+      speakerEffects: {
+        type: "boolean",
+        default: false,
+        description: `Speaker effects on the bigger moments (numbers and quotes, else keywords), at least ${SPEAKER_EFFECT_GAP} seconds apart, taking turns: ${SPEAKER_EFFECTS.map((effect) => `${effect.style} (${effect.title}: ${effect.description})`).join(" ")} Uses the speaker's cut-out, made once and kept.`,
+      },
+      speakerStyles: {
+        type: "array",
+        items: { type: "string", enum: [...SPEAKER_EFFECT_STYLES] },
+        default: [],
+        description: "Which speaker effects take turns. Empty uses all of them.",
       },
     },
   },
@@ -683,7 +772,7 @@ const CLEANUP: NodeType = {
   group: "video",
   title: "Clean Up Pauses And Retakes",
   description:
-    'Gets a raw recording ready to edit, by plain rules with no AI: long pauses heard by the toolkit\'s silence detection are taken down to a short breath, and a line said more than once is kept only as its last take. When the creator says "hook one", "hook two"… before each opening and "body" before the main part, each hook take comes back as a file of its own with the body as another, kept in hooks and body folders (per creator when one is named), ready for UGC Ad Variants. Put it first, before any editing.',
+    'Gets a raw recording ready to edit, by plain rules with no AI: long pauses heard by the toolkit\'s silence detection are taken down to a short breath, and a line said more than once is kept only as its last take. When the creator says "hook one", "hook two"… before each opening and "body" before the main part, each hook take comes back as a file of its own with the body as another, kept in hooks and body folders (per creator when one is named), ready for UGC Ad Variants. Optional J-cuts start the sound of each next line a few frames before its picture, and the lip sync of every file is checked at each join against the recording. Put it first, before any editing.',
   takes: "file",
   gives: "files",
   settings: {
@@ -727,6 +816,14 @@ const CLEANUP: NodeType = {
         default: "",
         description:
           "Who filmed it. Their hook and body files are kept in a folder of their own, such as Jane/hooks.",
+      },
+      jcut: {
+        type: "integer",
+        minimum: 0,
+        maximum: MAX_JCUT,
+        default: CLEANUP_DEFAULTS.jcut,
+        description:
+          "J-cuts: at every join the next line's sound starts this many frames before its picture, so cuts feel smoother. 0 is off; 4 suits most talking videos. Lip sync is checked at every join either way.",
       },
     },
   },
@@ -912,13 +1009,44 @@ const SEND: NodeType = {
   ask: ["url"],
 };
 
+const EDIT_STYLE: NodeType = {
+  type: EDIT_STYLE_KIND,
+  role: "action",
+  group: "ready-made",
+  title: "Edit In A Style",
+  description:
+    "Edits each video in one style from the Effects page: how tightly pauses are cut, the captions, motion graphics, B-Roll, colour and sound. The steps after it follow the style unless you changed a setting on them yourself, and steps for parts the style leaves out are skipped. Your brand kit still gives the colours, fonts, logo and music. Put it straight after the trigger.",
+  takes: "files",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      style: {
+        type: "string",
+        default: "",
+        description:
+          "The edit style's id, such as builtin:edit_style/boardroom, or a saved style's id. Empty: the steps after it keep their own settings.",
+      },
+      strength: {
+        type: "string",
+        enum: [...EDIT_STRENGTHS],
+        default: "normal",
+        description:
+          "light: gentler cuts, fewer graphics and cutaways, quieter sounds. normal: the style as made. strong: tighter cuts, more graphics and cutaways, louder sounds.",
+      },
+    },
+  },
+  automatic: null,
+  ask: ["style"],
+};
+
 const EXPORT: NodeType = {
   type: "export",
   role: "action",
   group: "ready-made",
   title: "Export for editors",
   description:
-    "Makes timeline files that open this run's cuts in Premiere Pro, DaVinci Resolve and Final Cut Pro, with every cut still adjustable. Put it after Clips for a platform or Best moments. It has nothing to set up: the editors are picked once in Settings. CapCut cannot open a timeline, so it uses the finished clips.",
+    "Makes timeline files that open this run's cuts in Premiere Pro, DaVinci Resolve and Final Cut Pro, with every cut still adjustable. Put it after Clips for a platform or Best Moments. It has nothing to set up: the editors are picked once in Settings. CapCut cannot open a timeline, so it uses the finished clips.",
   takes: "files",
   gives: "files",
   settings: { type: "object", properties: {} },
@@ -987,6 +1115,7 @@ export const NODE_TYPES: NodeType[] = [
   ...TRIGGERS,
   CLIPS,
   MOMENTS,
+  CAROUSEL,
   CHAPTERS,
   BROLL,
   BROLL_PLAN,
@@ -1001,6 +1130,7 @@ export const NODE_TYPES: NodeType[] = [
   WAIT,
   SEND,
   RUN_AUTOMATION,
+  EDIT_STYLE,
   ...allSteps.map(stepType),
   APPROVAL,
 ].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
@@ -1058,6 +1188,7 @@ export function savedKind(type: string): Pick<AutomationNode, "kind" | "stepId">
     type === "approval" ||
     type === "clips" ||
     type === "moments" ||
+    type === "carousel" ||
     type === "chapters" ||
     type === "broll" ||
     type === "broll-plan" ||
@@ -1071,7 +1202,8 @@ export function savedKind(type: string): Pick<AutomationNode, "kind" | "stepId">
     type === "if" ||
     type === "wait" ||
     type === "send" ||
-    type === "automation"
+    type === "automation" ||
+    type === "edit-style"
   ) {
     return { kind: type };
   }

@@ -23,6 +23,8 @@ import { networkKey } from "./lib/clientIp";
 import { getEdition } from "./lib/edition";
 import { requireEmailVerification, socialProviders } from "./lib/signInOptions";
 import { isThrowawayEmail } from "./lib/emailKey";
+import { emailBranding } from "./lib/emailBranding";
+import { hasFeature, membersPerTeamLimit, needsLicence, teamsPerUserLimit } from "./lib/plan";
 import {
   ACCESS_TOKEN_SECONDS,
   AGENT_SCOPES,
@@ -157,7 +159,7 @@ function runner(ctx: GenericCtx<DataModel>): Runner | null {
 
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
   const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  const branding = { appName: process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME };
+  const branding = emailBranding(process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME);
   return {
     baseURL: process.env.SITE_URL,
     trustedOrigins: trustedOrigins(),
@@ -198,6 +200,21 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     // Sign in with Google, offered only once its keys are set (see socialProviders()).
     socialProviders: socialProviders(),
     user: {
+      // Deleting your own account (Settings > Account). Better Auth asks for the password,
+      // or a recent sign-in for an account without one. Its teams are dealt with first
+      // (accountDeletion.ts): one only this person is on goes with it, and the only owner
+      // of a team others are on is asked to hand it over or delete it first.
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (user) => {
+          const run = runner(ctx);
+          if (!run) return;
+          const refused = await run.runMutation(internal.accountDeletion.prepare, {
+            userId: user.id,
+          });
+          if (refused) throw new APIError("BAD_REQUEST", { message: refused });
+        },
+      },
       // Moving an account to a new address: the old address approves first, then the new
       // one confirms, so a stolen session alone can't take the account away.
       changeEmail: {
@@ -271,7 +288,10 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           },
           after: async (user, endpoint) => {
             const run = runner(ctx);
-            if (!run || getEdition() !== "hosted") return;
+            if (!run) return;
+            // Someone who asked to join the beta on the website has now joined.
+            await run.runMutation(internal.beta.joined, { userId: user.id, email: user.email });
+            if (getEdition() !== "hosted") return;
             await run.runMutation(internal.access.recordSignUp, {
               userId: user.id,
               email: user.email,
@@ -298,7 +318,16 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     plugins: [
       // Teams: organizations, members, invitations and roles (owner, admin, member).
       organization({
+        // Community copies: one person per team and one team per person (LICENSE_GATES).
+        membershipLimit: membersPerTeamLimit(),
+        organizationLimit: teamsPerUserLimit(),
         organizationHooks: {
+          // Inviting people is the paid Team Members And Sharing feature.
+          beforeCreateInvitation: async () => {
+            if (!hasFeature("sharing")) {
+              throw new APIError("FORBIDDEN", { message: needsLicence("sharing") });
+            }
+          },
           // Each team on the hosted edition gets a free trial, so one person can make only
           // a few teams a day.
           beforeCreateOrganization: async ({ user }) => {
@@ -329,6 +358,19 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
             await ctx.scheduler.runAfter(5_000, internal.email.sendWelcome, {
               organizationId: organization.id,
               userId: user.id,
+            });
+          },
+          // Better Auth has deleted the team, its members and invitations; everything
+          // else it made (automations, files, runs, outputs, uploads in storage) goes in
+          // the background (teamDeletion.ts).
+          afterDeleteOrganization: async ({ organization, user }) => {
+            const run = runner(ctx);
+            if (!run) return;
+            await run.runMutation(internal.teamDeletion.begin, {
+              organizationId: organization.id,
+              name: organization.name,
+              by: user.id,
+              reason: "team",
             });
           },
         },

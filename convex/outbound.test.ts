@@ -53,7 +53,7 @@ describe("private addresses", () => {
 
 describe("when private addresses are refused", () => {
   test("on a self-hosted copy that lends no toolkit, they are allowed", () => {
-    vi.stubEnv("NCAT_EDITION", "");
+    vi.stubEnv("TAKEWON_EDITION", "");
     vi.stubEnv("HOSTED_TOOLKIT_URL", "");
     vi.stubEnv("OUTBOUND_PRIVATE", "");
     expect(privateAddressesBlocked()).toBe(false);
@@ -61,19 +61,19 @@ describe("when private addresses are refused", () => {
   });
 
   test("on the hosted edition, and on a copy that lends its toolkit, they are refused", () => {
-    vi.stubEnv("NCAT_EDITION", "hosted");
+    vi.stubEnv("TAKEWON_EDITION", "hosted");
     expect(outboundProblem("http://n8n:5678/webhook/x")).toMatch(/private network/);
-    vi.stubEnv("NCAT_EDITION", "");
+    vi.stubEnv("TAKEWON_EDITION", "");
     vi.stubEnv("HOSTED_TOOLKIT_URL", "https://toolkit.example.com");
     expect(outboundProblem("http://169.254.169.254/latest/meta-data")).toMatch(/private network/);
     expect(outboundProblem("https://hooks.example.com/x")).toBeNull();
   });
 
   test("OUTBOUND_PRIVATE decides when set", () => {
-    vi.stubEnv("NCAT_EDITION", "hosted");
+    vi.stubEnv("TAKEWON_EDITION", "hosted");
     vi.stubEnv("OUTBOUND_PRIVATE", "allow");
     expect(outboundProblem("http://10.0.0.5/")).toBeNull();
-    vi.stubEnv("NCAT_EDITION", "");
+    vi.stubEnv("TAKEWON_EDITION", "");
     vi.stubEnv("OUTBOUND_PRIVATE", "block");
     expect(outboundProblem("http://10.0.0.5/")).toMatch(/private network/);
   });

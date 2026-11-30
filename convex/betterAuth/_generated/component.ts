@@ -4343,7 +4343,83 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    deletion: {
+      endTeamAgents: FunctionReference<
+        "mutation",
+        "internal",
+        { organizationId: string },
+        null,
+        Name
+      >;
+      forgetPerson: FunctionReference<
+        "mutation",
+        "internal",
+        { userId: string },
+        null,
+        Name
+      >;
+      leaveTeam: FunctionReference<
+        "mutation",
+        "internal",
+        { organizationId: string; userId: string },
+        null,
+        Name
+      >;
+      removeTeam: FunctionReference<
+        "mutation",
+        "internal",
+        { organizationId: string },
+        null | string,
+        Name
+      >;
+      teamName: FunctionReference<
+        "query",
+        "internal",
+        { organizationId: string },
+        null | string,
+        Name
+      >;
+      teamsOf: FunctionReference<
+        "query",
+        "internal",
+        { userId: string },
+        Array<{
+          id: string;
+          name: string;
+          owners: number;
+          people: number;
+          role: string;
+        }>,
+        Name
+      >;
+    };
     members: {
+      accountCount: FunctionReference<"query", "internal", {}, number, Name>;
+      accountsPage: FunctionReference<
+        "query",
+        "internal",
+        {
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            email: string;
+            emailVerified: boolean;
+            name: string;
+            userId: string;
+          }>;
+        },
+        Name
+      >;
       caller: FunctionReference<
         "query",
         "internal",
@@ -4389,8 +4465,10 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           members: Array<{
             email: string;
             id: string;
+            image: string | null;
             name: string;
             role: string;
+            userId: string;
           }>;
         },
         Name
@@ -4414,6 +4492,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { userId: string },
         Array<{ id: string; name: string; role: string }>,
+        Name
+      >;
+      userByEmail: FunctionReference<
+        "query",
+        "internal",
+        { email: string },
+        null | { id: string },
         Name
       >;
     };

@@ -439,8 +439,12 @@ test("approving the room lets the automation finish", async () => {
   await expect(client.getByRole("button", { name: "Approve" })).toHaveCount(0);
   await expect(jordan.getByText(/An automation is paused on this review/)).toBeHidden();
 
-  await jordan.goto("/review");
-  await expect(jordan.getByRole("link", { name: /Weekly clips/ })).toContainText("Approved");
+  // Opened again from its own address, the room stays approved. (How the Review list shows
+  // a decided review is its screen test's job; loading the whole list here timed out on
+  // a busy CI machine.)
+  await jordan.goto(roomUrl);
+  await expect(jordan.getByText("Approved by Jordan Lee")).toBeVisible();
+  await expect(jordan.getByText(/An automation is paused on this review/)).toBeHidden();
   await jordan.goto("/automations");
   await jordan
     .getByRole("link", { name: /Weekly clips/ })
@@ -450,10 +454,10 @@ test("approving the room lets the automation finish", async () => {
   await expect(jordan.getByText("Done").filter({ visible: true }).first()).toBeVisible();
 });
 
-test("Files shows the run's files and sends them to review", async () => {
-  // The old Outputs address lands on the Recently Made tab of Files.
+test("Library shows the run's files and sends them to review", async () => {
+  // The old Outputs address lands on the Recently Made tab of Library.
   await jordan.goto("/outputs");
-  await expect(jordan).toHaveURL(/\/files\?tab=made$/);
+  await expect(jordan).toHaveURL(/\/library\?tab=made$/);
   await expect(jordan.getByRole("tab", { name: "Recently Made" })).toHaveAttribute(
     "aria-selected",
     "true",
