@@ -280,7 +280,7 @@ export const brandValidator = v.object({
   outro: v.optional(v.string()),
 });
 
-const captionLookValidator = v.object({
+export const captionLookValidator = v.object({
   style: v.optional(
     v.union(
       v.literal("highlight"),
@@ -557,6 +557,20 @@ export default defineSchema({
   }).index("by_organization_number", ["organizationId", "number"]),
 
   // Per-team settings. A team without a row uses the defaults.
+  // Sign-ins with ChatGPT started from Settings and not finished yet (chatgptPlan.ts). The
+  // PKCE verifier is kept encrypted until the person pastes back the address they land on.
+  chatgptSignIns: defineTable({
+    organizationId: v.string(),
+    state: v.string(),
+    nonce: v.string(),
+    verifierCipher: v.string(),
+    hostId: v.string(),
+    clientId: v.union(v.string(), v.null()),
+    startedBy: v.string(),
+    expiresAt: v.number(),
+  })
+    .index("by_state", ["state"])
+    .index("by_organization", ["organizationId"]),
   teamSettings: defineTable({
     organizationId: v.string(),
     // How many jobs this team may have on the toolkit at the same time.
@@ -588,6 +602,34 @@ export default defineSchema({
     // server reads it back, never a member's browser.
     anthropicKey: v.optional(
       v.object({ cipher: v.string(), hint: v.string(), setBy: v.string(), setAt: v.number() }),
+    ),
+    // The team's ChatGPT plan, when someone signed in with ChatGPT on a self-hosted copy:
+    // the agent can then run on the plan's models (chatgptPlan.ts). The tokens are kept
+    // encrypted in `cipher`; only the agent server gets an access token, never a browser.
+    chatgptPlan: v.optional(
+      v.object({
+        cipher: v.string(),
+        clientId: v.string(),
+        hostId: v.string(),
+        email: v.union(v.string(), v.null()),
+        models: v.array(v.object({ slug: v.string(), name: v.string() })),
+        // When the access token in `cipher` stops working, in ms.
+        expiresAt: v.number(),
+        // While one call refreshes the tokens, others wait instead of refreshing too: the
+        // refresh token changes each time, so a second refresh would fail.
+        refreshingUntil: v.optional(v.number()),
+        setBy: v.string(),
+        setAt: v.number(),
+      }),
+    ),
+    // The host id and client id this team signs in to ChatGPT with, kept after signing out
+    // so a later sign-in reuses them, as OpenAI asks (chatgptPlan.ts).
+    chatgptClient: v.optional(
+      v.object({
+        hostId: v.string(),
+        clientId: v.optional(v.string()),
+        email: v.optional(v.string()),
+      }),
     ),
     // The team's browser cookies for video sites (Site Sign-Ins, videoCookies.ts), one
     // entry per site, each kept encrypted and sent only with a download from that site.

@@ -51,6 +51,8 @@ export default defineConfig({
       // Route provider SDKs at AIMock (anthropic appends /messages to this base).
       ANTHROPIC_BASE_URL: 'http://127.0.0.1:4010/v1',
       OPENAI_BASE_URL: 'http://127.0.0.1:4010/v1',
+      // Models on a team's ChatGPT plan (takewon/chatgpt-plan.ts) go to AIMock as well.
+      CHATGPT_API_URL: 'http://127.0.0.1:4010/v1',
       ANTHROPIC_API_KEY: 'mock',
       OPENAI_API_KEY: 'mock',
       // env.ts requirements (only used if a test imports the full Mastra index).
