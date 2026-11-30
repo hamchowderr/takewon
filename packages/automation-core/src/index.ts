@@ -66,3 +66,4 @@ export * from "./style-setup/findings";
 export * from "./style-setup/read-site";
 export * from "./style-setup/read-guide";
 export * from "./style-setup/proposal";
+export * from "./style-setup/read-videos";

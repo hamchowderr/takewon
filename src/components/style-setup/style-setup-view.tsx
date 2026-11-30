@@ -23,9 +23,10 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { StyleBoard } from "./style-board";
+import { FromExamples } from "./style-examples";
 import { StyleQuestions } from "./style-questions";
 
-type Start = "website" | "guide" | "questions";
+type Start = "website" | "guide" | "videos" | "questions";
 
 /** Whether a read found the brand's own colours or fonts, or only gave back the defaults. */
 export function foundAnything(proposal: StyleProposal): boolean {
@@ -115,7 +116,7 @@ function FromGuide({ onRead }: { onRead: (proposal: StyleProposal, logos: string
 }
 
 /**
- * The style setup: start from a website, a pasted guide, or four questions, then look at
+ * The style setup: start from a website, a pasted guide, example videos or four questions, then look at
  * the style board and save it as the team's brand. It falls through to the questions when
  * a website or guide gives nothing to go on.
  */
@@ -147,6 +148,20 @@ export function StyleSetupView() {
     setProposal(null);
     setStart("questions");
     setBase(read);
+  }
+
+  function onExamples(read: StyleProposal) {
+    setLogos([]);
+    setSaved(false);
+    setNotice(null);
+    setProposal(read);
+  }
+
+  function onNoExamples() {
+    setNotice(
+      "None of those videos could be read. Answer four questions and we'll start from those.",
+    );
+    setStart("questions");
   }
 
   function onAnswers(answers: StyleAnswers) {
@@ -183,7 +198,8 @@ export function StyleSetupView() {
         <h1 className="text-2xl font-semibold tracking-tight">Style Setup</h1>
         <p className="text-muted-foreground max-w-prose text-sm">
           Set your look once: logo, colours, fonts, captions and motion graphics. Start from your
-          website or brand guide, or answer four questions, then check it on your own video.
+          website, brand guide or example videos, or answer four questions, then check it on your
+          own video.
         </p>
       </div>
       {settings && !canEdit ? (
@@ -232,9 +248,10 @@ export function StyleSetupView() {
             options={[
               { value: "website", label: "Website" },
               { value: "guide", label: "Brand guide" },
+              { value: "videos", label: "Example videos" },
               { value: "questions", label: "Four questions" },
             ]}
-            className="w-full max-w-md"
+            className="w-full max-w-xl"
           />
           {notice && (
             <p role="status" className="max-w-prose rounded-xl bg-surface px-4 py-3 text-sm">
@@ -243,6 +260,7 @@ export function StyleSetupView() {
           )}
           {start === "website" && <FromWebsite onRead={onRead} />}
           {start === "guide" && <FromGuide onRead={onRead} />}
+          {start === "videos" && <FromExamples onRead={onExamples} onNothing={onNoExamples} />}
           {start === "questions" && (
             <StyleQuestions
               initial={base ? { color: base.colors.primary.toUpperCase() } : undefined}

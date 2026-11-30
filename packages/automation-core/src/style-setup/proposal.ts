@@ -144,7 +144,7 @@ export function captionLookFor(size: CaptionSize, color: string, font: string): 
   };
 }
 
-function motionFor(feel: Feel, pace: Pace): StyleProposal["motion"] {
+export function motionFor(feel: Feel, pace: Pace): StyleProposal["motion"] {
   const preset = getPreset(FEEL_PRESET[feel]) ?? getPreset(STYLE_DEFAULTS.preset)!;
   return { preset: preset.id, look: preset.style.look, busy: PACE_BUSY[pace] };
 }

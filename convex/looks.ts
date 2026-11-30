@@ -79,6 +79,8 @@ async function openStudyOf(ctx: Pick<QueryCtx, "db">, organizationId: string) {
     .query("lookStudies")
     .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
     .order("desc")
+    // The style setup's example videos are studied in a set of their own (styleSetup.ts).
+    .filter((q) => q.eq(q.field("styleSetupBatch"), undefined))
     .first();
   return latest && latest.status !== "closed" ? latest : null;
 }
@@ -134,6 +136,8 @@ export async function beginStudy(
   ctx: MutationCtx,
   upload: Doc<"uploads">,
   userId: string,
+  /** Set for the style setup's example videos: studied side by side, not shown here. */
+  styleSetupBatch?: string,
 ): Promise<Id<"lookStudies">> {
   const args = { organizationId: upload.organizationId };
   const details = upload.details;
@@ -146,11 +150,13 @@ export async function beginStudy(
       "The toolkit has not read this video's size and length yet. Try again in a minute.",
     );
   }
-  const working = await openStudyOf(ctx, args.organizationId);
-  if (working?.status === "working") {
-    fail("busy", "A video is already being studied. Wait for it to finish first.");
+  if (!styleSetupBatch) {
+    const working = await openStudyOf(ctx, args.organizationId);
+    if (working?.status === "working") {
+      fail("busy", "A video is already being studied. Wait for it to finish first.");
+    }
+    if (working) await ctx.db.patch(working._id, { status: "closed" });
   }
-  if (working) await ctx.db.patch(working._id, { status: "closed" });
 
   const file = `upload:${upload._id}`;
   const vertical = lookShapeOf(details.width, details.height) === "vertical";
@@ -187,6 +193,7 @@ export async function beginStudy(
     width: details.width,
     height: details.height,
     duration: details.duration,
+    ...(styleSetupBatch ? { styleSetupBatch } : {}),
     createdBy: userId,
     at: Date.now(),
   });
