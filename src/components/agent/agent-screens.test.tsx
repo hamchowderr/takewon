@@ -80,6 +80,7 @@ describe("the card that asks first", () => {
       "ask_for_help",
       "change_automation",
       "create_automation",
+      "make_carousel",
       "make_folder",
       "make_storyboard_video",
       "match_storyboard_takes",

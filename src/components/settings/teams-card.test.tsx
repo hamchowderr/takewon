@@ -98,6 +98,24 @@ describe("the Microsoft Teams card", () => {
     expect(screen.getByText("2 people on the team are known in Teams.")).toBeInTheDocument();
   });
 
+  test("says where the person's own alerts come, and what to do when Teams has no chat yet", () => {
+    answerQuery(api.microsoftTeams.forTeam, linked);
+    actionOf(api.microsoftTeams.channels).mockResolvedValue(channels);
+    const { unmount } = renderInApp(<TeamsCard />);
+    expect(
+      screen.getByText(/If none arrive, open the app in Teams and say hello once/),
+    ).toBeInTheDocument();
+    unmount();
+    answerQuery(api.microsoftTeams.forTeam, {
+      ...linked,
+      me: { ...linked.me, personalChat: true },
+    });
+    renderInApp(<TeamsCard />);
+    expect(
+      screen.getByText("Your own alerts come to your chat with the app in Teams."),
+    ).toBeInTheDocument();
+  });
+
   test("an owner picks the channel alerts go to", async () => {
     answerQuery(api.microsoftTeams.forTeam, linked);
     actionOf(api.microsoftTeams.channels).mockResolvedValue(channels);
@@ -132,7 +150,9 @@ describe("the Microsoft Teams card", () => {
     expect(screen.getByText(/Known from Microsoft 365 as/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Unlink" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Alerts" })).toBeNull();
-    expect(screen.getByText("Alerts are not posted to Teams.")).toBeInTheDocument();
+    expect(
+      screen.getByText(/each linked member gets theirs in their own chat with the app/),
+    ).toBeInTheDocument();
   });
 
   test("says how the Microsoft sign-in went, once", () => {

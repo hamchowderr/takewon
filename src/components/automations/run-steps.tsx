@@ -92,6 +92,7 @@ export function logicNote(step: {
   if (step.stage === "size" && step.status === "running") return "Reading each video's shape";
   if (step.stage === "place" && step.status === "running") return "Placing the pieces";
   if (step.stage === "render" && step.status === "running") return "Drawing on the video";
+  if (step.stage === "sync" && step.status === "running") return "Checking lip sync";
   if (step.stage === "wait" && step.status === "running" && step.resumeAt) {
     return `Until ${until(step.resumeAt)}`;
   }

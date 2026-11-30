@@ -4,7 +4,7 @@ import {
   MOTION_PRESETS,
   ZOOM_STYLES,
 } from "@takewon/automation-core";
-import { TOOLKIT_SOUNDS } from "@takewon/step-catalog";
+import { THUMBNAIL_KITS, TOOLKIT_SOUNDS } from "@takewon/step-catalog";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -80,6 +80,18 @@ describe("Takewon's own entries", () => {
     expect(builtinEntry("builtin:piece/big_text")?.body.needs).toEqual(["cutout"]);
     expect(builtinEntry("builtin:camera_move/dolly")?.body.needs).toEqual(["cutout"]);
     expect(builtinEntry("builtin:camera_move/punch")?.body.needs).toBeUndefined();
+  });
+
+  test("include the thumbnail kits from the step catalog, as they are", () => {
+    expect(THUMBNAIL_KITS.length).toBeGreaterThan(0);
+    for (const kit of THUMBNAIL_KITS) {
+      const entry = builtinEntry(kit.id);
+      expect(entry, kit.id).toMatchObject({ kind: "kit", kitKind: "thumbnail", name: kit.name });
+      expect(entry?.body).toEqual(kit.body);
+    }
+    expect(searchEntries(BUILTIN_ENTRIES, { kitKind: "thumbnail" })).toHaveLength(
+      THUMBNAIL_KITS.length,
+    );
   });
 
   test("every kind has a tab", () => {

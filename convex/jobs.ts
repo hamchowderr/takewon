@@ -1,3 +1,4 @@
+import { onCarouselJob } from "./lib/carousel";
 import { onStoryboardVideoJob } from "./lib/storyboardVideos";
 import { onTipPreviewJob } from "./trialTips";
 import {
@@ -486,6 +487,8 @@ export const finish = internalMutation({
     await onLookJobFinished(ctx, job);
     // A take of a storyboard's video, or the join of its takes.
     await onStoryboardVideoJob(ctx, (await ctx.db.get(job._id))!);
+    // A carousel drawn outside a run: its slides join the library.
+    await onCarouselJob(ctx, (await ctx.db.get(job._id))!);
     // A moving preview of a clip for the "clips ready" trial tip.
     await onTipPreviewJob(ctx, (await ctx.db.get(job._id))!);
     // A library file being made searchable: keep what was said in it.

@@ -883,6 +883,102 @@ export interface PlacedZoom {
   image?: string;
 }
 
+/**
+ * Speaker effects: short moments the toolkit draws with FFmpeg from the speaker's cut-out
+ * (its "speaker" list, services/v1/video/motion/speaker_fx.py). They are drawn first, so
+ * pieces, outlines and camera moves go on top.
+ */
+export const SPEAKER_EFFECT_STYLES = ["echo", "focus", "lineup", "layers", "double"] as const;
+export type SpeakerEffectStyle = (typeof SPEAKER_EFFECT_STYLES)[number];
+
+export interface SpeakerEffectInfo {
+  style: SpeakerEffectStyle;
+  title: string;
+  description: string;
+  /** Seconds it shows for when nothing else is said. */
+  seconds: number;
+  /** What it takes besides its time: a colour, how many copies, a picture. */
+  inputs: ("color" | "count" | "image" | "mask")[];
+  /** Always true: every speaker effect needs the speaker cut out. */
+  needsCutout: true;
+  tags: string[];
+  /** What a preview draws. */
+  sample: Record<string, unknown>;
+}
+
+/** Matches the toolkit's speaker effects. */
+export const SPEAKER_EFFECTS: SpeakerEffectInfo[] = [
+  {
+    style: "echo",
+    title: "Echo Heads",
+    description:
+      "Tinted copies of your head and shoulders fan out to both sides, one after another, while the room dims.",
+    seconds: 2.5,
+    inputs: ["mask", "color", "count"],
+    needsCutout: true,
+    tags: ["cut-out", "copies", "emphasis", "hook"],
+    sample: { style: "echo", start: 0.5, duration: 2.5, count: 4 },
+  },
+  {
+    style: "focus",
+    title: "Focus Pull",
+    description:
+      "The room goes soft while you stay sharp, like a camera pulling focus onto you. Can also run the other way.",
+    seconds: 2.5,
+    inputs: ["mask"],
+    needsCutout: true,
+    tags: ["cut-out", "camera", "focus", "subtle"],
+    sample: { style: "focus", start: 0.5, duration: 2.5 },
+  },
+  {
+    style: "lineup",
+    title: "Lineup",
+    description:
+      "Smaller copies of you slide out to both sides, each a beat behind the last, like a row of clones.",
+    seconds: 2.5,
+    inputs: ["mask", "count"],
+    needsCutout: true,
+    tags: ["cut-out", "copies", "playful"],
+    sample: { style: "lineup", start: 0.5, duration: 2.5, count: 4 },
+  },
+  {
+    style: "layers",
+    title: "Pane Split",
+    description:
+      "The shot comes apart into layers: the room drops back as a card, glass panes with pale copies of you hang between, and you stay in front.",
+    seconds: 3,
+    inputs: ["mask", "color"],
+    needsCutout: true,
+    tags: ["cut-out", "depth", "reveal"],
+    sample: { style: "layers", start: 0.5, duration: 3 },
+  },
+  {
+    style: "double",
+    title: "Overlay Silhouette",
+    description:
+      "A double exposure: you on a plain colour, your face your own, with a picture showing through you from the chin down.",
+    seconds: 3,
+    inputs: ["mask", "color", "image"],
+    needsCutout: true,
+    tags: ["cut-out", "picture", "cinematic", "story"],
+    sample: { style: "double", start: 0.5, duration: 3 },
+  },
+];
+
+export const speakerEffectInfo = (style: SpeakerEffectStyle): SpeakerEffectInfo =>
+  SPEAKER_EFFECTS.find((effect) => effect.style === style)!;
+
+/** A speaker effect on the video. */
+export interface PlacedSpeakerEffect {
+  style: SpeakerEffectStyle;
+  start: number;
+  duration: number;
+  color?: string;
+  count?: number;
+  /** A picture a double exposure shows through the speaker. */
+  image?: string;
+}
+
 export interface PlacedSound {
   sound: MotionSound;
   at: number;
@@ -894,6 +990,7 @@ export interface MotionPlan {
   sounds: PlacedSound[];
   outlines?: PlacedOutline[];
   zooms?: PlacedZoom[];
+  speaker?: PlacedSpeakerEffect[];
 }
 
 /** Seconds kept between two pieces of the same kind, by how busy the style is. */
@@ -1219,6 +1316,7 @@ export function motionRequest(
     sounds: plan.sounds.map((one) => (swaps[one.sound] ? { ...one, sound: swap(one.sound) } : one)),
     ...(plan.outlines?.length ? { outlines: plan.outlines } : {}),
     ...(plan.zooms?.length ? { zooms: plan.zooms } : {}),
+    ...(plan.speaker?.length ? { speaker: plan.speaker } : {}),
     style,
     sound_volume: SOUND_VOLUME[level],
     piece_sounds: pieceSounds,
@@ -1263,6 +1361,10 @@ export interface MotionStepSettings {
   /** A camera move as each keyword or number lands. */
   punchIns: boolean;
   punchStyle: PunchStyle;
+  /** Speaker effects on the bigger moments (numbers and quotes, else keywords). */
+  speakerEffects: boolean;
+  /** Which speaker effects it takes turns with. */
+  speakerStyles: SpeakerEffectStyle[];
 }
 
 export function motionStepSettings(input: Record<string, unknown>): MotionStepSettings {
@@ -1278,8 +1380,21 @@ export function motionStepSettings(input: Record<string, unknown>): MotionStepSe
     outlineStyle: oneOf(OUTLINE_STYLES, input.outlineStyle, "sketch"),
     punchIns: input.punchIns === true,
     punchStyle: oneOf(PUNCH_STYLES, input.punchStyle, "punch"),
+    speakerEffects: input.speakerEffects === true,
+    speakerStyles: speakerStylesOf(input.speakerStyles),
   };
 }
+
+/** The speaker effects a step picked, in the toolkit's order; none picked means all of them. */
+export function speakerStylesOf(value: unknown): SpeakerEffectStyle[] {
+  const picked = Array.isArray(value)
+    ? SPEAKER_EFFECT_STYLES.filter((style) => value.includes(style))
+    : [];
+  return picked.length ? picked : [...SPEAKER_EFFECT_STYLES];
+}
+
+/** Seconds kept between two speaker effects, so they stay special. */
+export const SPEAKER_EFFECT_GAP = 8;
 
 /** How long a punch-in holds, and how far in it goes. */
 export const PUNCH_IN = { seconds: 1.2, scale: 1.2 };
@@ -1296,7 +1411,9 @@ const OUTLINE_OPENING = 3;
 export function withStepEffects(
   plan: MotionPlan,
   settings: Pick<MotionStepSettings, "behind" | "outline" | "punchIns"> &
-    Partial<Pick<MotionStepSettings, "outlineStyle" | "punchStyle">>,
+    Partial<
+      Pick<MotionStepSettings, "outlineStyle" | "punchStyle" | "speakerEffects" | "speakerStyles">
+    >,
   duration: number,
 ): MotionPlan {
   const pieces = plan.pieces.map((piece): PlacedPiece => {
@@ -1335,12 +1452,44 @@ export function withStepEffects(
       free = piece.start + length + 0.3;
     }
   }
+  const speaker = settings.speakerEffects
+    ? placeSpeakerEffects(pieces, settings.speakerStyles ?? [...SPEAKER_EFFECT_STYLES], duration)
+    : [];
   return {
     ...plan,
     pieces,
     ...(outlines.length ? { outlines } : {}),
     ...(zooms.length ? { zooms } : {}),
+    ...(speaker.length ? { speaker } : {}),
   };
+}
+
+/**
+ * Speaker effects on the bigger moments, by plain rules: numbers and quotes first, keywords
+ * when there are none, at least SPEAKER_EFFECT_GAP seconds apart, taking turns through the
+ * picked effects so the same one never shows twice in a row.
+ */
+export function placeSpeakerEffects(
+  pieces: PlacedPiece[],
+  styles: SpeakerEffectStyle[],
+  duration: number,
+): PlacedSpeakerEffect[] {
+  if (styles.length === 0) return [];
+  const big = pieces.filter((piece) => piece.type === "stat" || piece.type === "quote");
+  const moments = [...(big.length ? big : pieces.filter((piece) => piece.type === "keyword"))].sort(
+    (a, b) => a.start - b.start,
+  );
+  const placed: PlacedSpeakerEffect[] = [];
+  let free = 0;
+  for (const piece of moments) {
+    if (piece.start < free) continue;
+    const style = styles[placed.length % styles.length];
+    const length = Math.min(speakerEffectInfo(style).seconds, duration - piece.start);
+    if (length < 0.8) continue;
+    placed.push({ style, start: round2(piece.start), duration: round2(length) });
+    free = piece.start + Math.max(length, SPEAKER_EFFECT_GAP);
+  }
+  return placed;
 }
 
 export interface SoundStepSettings {

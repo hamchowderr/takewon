@@ -50,6 +50,60 @@ export function isThreadReply(body: string): boolean {
   }
 }
 
+/**
+ * Whether a Slack event asks what to show in the side panel for a Work Object card: the
+ * upload page the agent posted. The dashboard's backend answers it.
+ */
+export function isEntityDetails(body: string): boolean {
+  try {
+    const parsed = JSON.parse(body) as { type?: string; event?: { type?: string } };
+    return parsed.type === "event_callback" && parsed.event?.type === "entity_details_requested";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a Slack event shares files with the app: in a direct message, or in a message
+ * that mentions it. The dashboard's backend copies the videos among them into the team's
+ * storage; the agent gets the message too.
+ */
+export function sharesFiles(body: string): boolean {
+  try {
+    const parsed = JSON.parse(body) as {
+      type?: string;
+      event?: { type?: string; channel_type?: string; bot_id?: string; files?: unknown };
+    };
+    const event = parsed.event;
+    return (
+      parsed.type === "event_callback" &&
+      !event?.bot_id &&
+      Array.isArray(event?.files) &&
+      event.files.length > 0 &&
+      (event.type === "app_mention" || (event.type === "message" && event.channel_type === "im"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The upload page's button only opens a link: its press needs nothing but an answer. */
+export const PAGE_BUTTON_ACTION = "takewon_upload_page";
+
+export function isPageButton(body: string): boolean {
+  try {
+    const payload = new URLSearchParams(body).get("payload");
+    if (!payload) return false;
+    const parsed = JSON.parse(payload) as { type?: string; actions?: { action_id?: unknown }[] };
+    return (
+      parsed.type === "block_actions" &&
+      (parsed.actions ?? []).every((action) => action.action_id === PAGE_BUTTON_ACTION)
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Our alert buttons' action ids start with this; the agent's own buttons do not. */
 const ALERT_ACTION_PREFIX = "takewon_alert_";
 
@@ -113,6 +167,32 @@ export async function forwardSlack(
       }).catch(() => null),
     );
     return new Response(null, { status: 200 });
+  }
+  if (isPageButton(body)) return new Response(null, { status: 200 });
+  // Slack waits only a moment for the panel's contents, and the answer is a call back to
+  // Slack, not this response: answer at once and let the backend make that call.
+  if (isEntityDetails(body)) {
+    if (!convexSiteUrl) return new Response("The dashboard is not set up.", { status: 503 });
+    later(
+      fetch(`${convexSiteUrl.replace(/\/$/, "")}/slack/entity-details`, {
+        method: "POST",
+        headers,
+        body,
+        signal: AbortSignal.timeout(30_000),
+      }).catch(() => null),
+    );
+    return new Response(null, { status: 200 });
+  }
+  // Copying a video can take minutes: handed on, never waited for.
+  if (convexSiteUrl && sharesFiles(body)) {
+    later(
+      fetch(`${convexSiteUrl.replace(/\/$/, "")}/slack/files`, {
+        method: "POST",
+        headers,
+        body,
+        signal: AbortSignal.timeout(30_000),
+      }).catch(() => null),
+    );
   }
   const toReview =
     convexSiteUrl && isThreadReply(body)

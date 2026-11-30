@@ -119,6 +119,14 @@ const clipFor = (url) =>
         ? plainClip
         : (ownClip ?? clip);
 const still = fileURLToPath(new URL("./fixtures/still.jpg", import.meta.url));
+// Thumbnails the Make Thumbnails step "made": real renders of the toolkit's layouts, one
+// for each version, served for any file whose name says which thumbnail it is.
+const thumbnailOf = (url) => {
+  const version = /thumbnail.*?v([1-3])(?![0-9])/i.exec(decodeURIComponent(url))?.[1];
+  return version
+    ? fileURLToPath(new URL(`./fixtures/thumbnails/youtube-v${version}.jpg`, import.meta.url))
+    : null;
+};
 // Files the real jobs make, served at /stand-in/made/<name>: inside the bucket, as the
 // toolkit puts them, so they can be kept in Finished/ like any other.
 const made = mkdtempSync(join(tmpdir(), "takewon-e2e-made-"));
@@ -262,6 +270,40 @@ createServer((request, response) => {
   if (/\.(srt|vtt|ass)(\?|$)/.test(request.url)) {
     response.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
     response.end(CAPTIONS);
+    return;
+  }
+  const thumbnail = /\.jpg(\?|$)/.test(request.url) ? thumbnailOf(request.url) : null;
+  if (thumbnail) {
+    response.writeHead(200, {
+      "Content-Type": "image/jpeg",
+      "Content-Length": statSync(thumbnail).size,
+    });
+    createReadStream(thumbnail).pipe(response);
+    return;
+  }
+  // A carousel's files: each slide one of the layout pictures, the PDF and zip a few bytes.
+  if (request.url.startsWith("/stand-in/carousel/")) {
+    const name = basename(request.url.split("?")[0]);
+    const slide = /_slide-(\d+)\.png$/.exec(name);
+    if (slide) {
+      const looks = ["headline", "notebook", "magazine", "minimal-dark"];
+      const picture = fileURLToPath(
+        new URL(
+          `../public/carousel-layouts/${looks[(Number(slide[1]) - 1) % looks.length]}.webp`,
+          import.meta.url,
+        ),
+      );
+      response.writeHead(200, {
+        "Content-Type": "image/webp",
+        "Content-Length": statSync(picture).size,
+      });
+      createReadStream(picture).pipe(response);
+      return;
+    }
+    response.writeHead(200, {
+      "Content-Type": name.endsWith(".pdf") ? "application/pdf" : "application/zip",
+    });
+    response.end("stand-in");
     return;
   }
   if (request.url.endsWith(".jpg")) {
@@ -567,6 +609,55 @@ createServer((request, response) => {
             text_url: null,
             srt_url: null,
             segments_url: `${FILES}/${/talk/.test(asked) ? "segments-talk" : "segments"}.json`,
+          },
+          message: "success",
+        }),
+      );
+      return;
+    }
+    // Make Thumbnails: each version for each platform, named as the toolkit names them.
+    if (request.url.startsWith("/v1/image/thumbnail")) {
+      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+      const job = randomUUID();
+      const images = [];
+      for (let version = 1; version <= (body.versions ?? 1); version++) {
+        for (const platform of body.platforms ?? []) {
+          images.push({
+            platform,
+            version,
+            layout: body.layout,
+            url: `${FILES}/stand-in/${job}_v${version}_thumbnail_${platform}.jpg`,
+          });
+        }
+      }
+      response.end(
+        JSON.stringify({
+          code: 200,
+          job_id: "stand-in",
+          response: { layout: body.layout, images },
+          message: "success",
+        }),
+      );
+      return;
+    }
+    // A carousel answers with a file per slide, its PDF and its zip, named after the job.
+    if (request.url.startsWith("/v1/image/carousel")) {
+      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+      // Named after the job, as the toolkit names its files, so Takewon gives them readable names.
+      const job = randomUUID();
+      const slides = (body.slides ?? []).map(
+        (_, at) => `${FILES}/stand-in/carousel/${job}_slide-${String(at + 1).padStart(2, "0")}.png`,
+      );
+      response.end(
+        JSON.stringify({
+          code: 200,
+          job_id: "stand-in",
+          response: {
+            slides,
+            pdf_url: `${FILES}/stand-in/carousel/${job}_carousel.pdf`,
+            zip_url: `${FILES}/stand-in/carousel/${job}_slides.zip`,
+            count: slides.length,
+            layout: body.layout ?? "headline",
           },
           message: "success",
         }),

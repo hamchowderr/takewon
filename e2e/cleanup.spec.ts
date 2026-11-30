@@ -74,6 +74,19 @@ test("cleans up pauses and retakes before editing, splitting hook takes for UGC"
   await panel.getByRole("textbox", { name: "Creator" }).fill("Jane Doe");
   await pause(2000);
 
+  // J-cuts: off until switched on, then the voice leads each join by 4 frames.
+  const jcut = panel.getByRole("switch", {
+    name: "Hear the next line just before the cut (J-cut)",
+  });
+  await jcut.scrollIntoViewIfNeeded();
+  await expect(jcut).not.toBeChecked();
+  await pause(1200);
+  await jcut.click();
+  await expect(jcut).toBeChecked();
+  await expect(panel.getByRole("textbox", { name: "Voice leads by" })).toHaveValue("4");
+  await expect(panel.getByText(/Lip sync is checked at every join either way/)).toBeVisible();
+  await pause(2500);
+
   // On any automation, it is a step to add first.
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
