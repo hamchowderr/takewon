@@ -509,6 +509,24 @@ http.route({
   }),
 });
 
+// The agent server asks here for an access token to the team's ChatGPT plan, to run a
+// turn on one of the plan's models (chatgptPlan.ts). 404 when the team has no sign-in, and
+// always on the hosted edition. Only a caller holding MASTRA_JWT_SECRET is answered.
+http.route({
+  path: "/agent/chatgpt-plan",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const asked = await slackQuestion(request);
+    if (asked instanceof Response) return asked;
+    if (!asked.organizationId) return new Response("Missing organizationId", { status: 400 });
+    const plan = await ctx.runAction(internal.chatgptPlan.tokenFor, {
+      organizationId: asked.organizationId,
+    });
+    if (!plan) return new Response("No ChatGPT plan", { status: 404 });
+    return Response.json(plan);
+  }),
+});
+
 // The upload page as a Discord Activity (discordActivity.ts) reaches these through
 // Discord's proxy (/.proxy/actions/...): what it needs to start, then the key to the
 // person's open upload link once Discord has signed them in.

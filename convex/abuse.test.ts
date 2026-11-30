@@ -25,6 +25,7 @@ afterEach(() => {
 
 async function setUp(edition: "hosted" | "self-hosted" = "hosted") {
   process.env.TAKEWON_EDITION = edition;
+  process.env.TRIAL_DAYS = "3";
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -191,6 +192,7 @@ describe("a trial is a person's, not a team's", () => {
     });
     expect(await t.run((ctx) => ctx.db.query("signUps").collect())).toEqual([]);
     process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     await t.mutation(internal.access.recordSignUp, {
       userId: "u1",
       email: "Maya+x@Studio.Example",
@@ -395,6 +397,7 @@ describe("signing up on the hosted edition", () => {
 
   test("a throwaway email service is refused before anything else", async () => {
     process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     const runMutation = vi.fn();
     const options = await hooks(runMutation);
     await expect(
@@ -405,6 +408,7 @@ describe("signing up on the hosted edition", () => {
 
   test("a burst of sign-ups is refused with when to try again", async () => {
     process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     const options = await hooks(async () => "Too many accounts have been made from here.");
     await expect(
       options.databaseHooks.user.create.before({ email: "maya@studio.example" } as never, null),
@@ -422,6 +426,7 @@ describe("signing up on the hosted edition", () => {
   test("email confirmation is on by itself once the hosted edition can send email", async () => {
     const { requireEmailVerification } = await import("./lib/signInOptions");
     process.env.TAKEWON_EDITION = "hosted";
+    process.env.TRIAL_DAYS = "3";
     expect(requireEmailVerification({})).toBe(false);
     expect(requireEmailVerification({ TOSEND_API_KEY: "k", EMAIL_FROM: "a@b.example" })).toBe(true);
     expect(
