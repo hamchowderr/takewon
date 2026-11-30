@@ -318,7 +318,7 @@ npx shadcn add <component-or-block>
 
 ## Free trial, limits and blocking (hosted edition)
 
-On the hosted edition (`TAKEWON_EDITION=hosted`) each new team gets a free trial with no card (`TRIAL_DAYS`, 3 unless set; 0 turns it off). Once it ends, or once the operator blocks the team or a person, nothing new starts: no runs, no agent replies in the dashboard, Slack or Discord, and no MCP calls. Everything already made is kept.
+On the hosted edition (`TAKEWON_EDITION=hosted`) each new team can get a free trial with no card. Trials are off unless `TRIAL_DAYS` is set (3 is the planned length), and while they are off an earlier trial that ended limits nobody. Once it ends, or once the operator blocks the team or a person, nothing new starts: no runs, no agent replies in the dashboard, Slack or Discord, and no MCP calls. Everything already made is kept.
 
 A trial is one person's, not one team's or one address's:
 

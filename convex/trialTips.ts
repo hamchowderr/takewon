@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, internalMutation, internalQuery } from "./_generated/server";
 import { preferenceOf, wants } from "./lib/notifications";
 import { enqueueJob, pump } from "./lib/queue";
+import { trialsOn } from "./lib/trial";
 
 // The emails that follow a free trial between the welcome and the reminders that it ends
 // (trial.ts): each one gives a single next step toward a first finished clip, and is only
@@ -103,7 +104,7 @@ export async function clipsReady(
     .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
     .unique();
   if (!trial || trial.paidAt !== undefined || trial.repeatOf !== undefined) return;
-  if (Date.now() >= trial.endsAt) return;
+  if (!trialsOn() || Date.now() >= trial.endsAt) return;
   const sent = await ctx.db
     .query("trialTipsSent")
     .withIndex("by_organization_and_tip", (q) =>
@@ -209,6 +210,8 @@ export const tipFor = internalQuery({
     if (!trial?.ownerId || trial.repeatOf !== undefined) return null;
     const paid = trial.paidAt !== undefined;
     if (args.tip === "thanks" ? !paid : paid) return null;
+    // Trial tips only go while trials are on.
+    if (args.tip !== "thanks" && !trialsOn()) return null;
     const sent = await ctx.db
       .query("trialTipsSent")
       .withIndex("by_organization_and_tip", (q) =>
