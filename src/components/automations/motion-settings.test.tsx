@@ -92,6 +92,43 @@ describe("the Add Motion Graphics step", () => {
     expect(screen.queryByRole("combobox", { name: "How the camera moves" })).toBeNull();
   });
 
+  test("speaker effects switch on with all of them", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({ id: "motion", kind: "motion", input: {} });
+    expect(screen.queryByRole("group", { name: "Which speaker effects" })).toBeNull();
+    await user.click(screen.getByRole("switch", { name: "Speaker effects" }));
+    expect(onChange).toHaveBeenLastCalledWith({ input: { speakerEffects: true } });
+  });
+
+  test("unticking a speaker effect keeps the others, and the last one stays", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({ id: "motion", kind: "motion", input: { speakerEffects: true } });
+    const group = screen.getByRole("group", { name: "Which speaker effects" });
+    expect(group).toBeInTheDocument();
+    const echo = screen.getByRole("checkbox", { name: "Echo Heads" });
+    expect(echo).toBeChecked();
+    await user.click(echo);
+    expect(onChange).toHaveBeenLastCalledWith({
+      input: { speakerEffects: true, speakerStyles: ["focus", "lineup", "layers", "double"] },
+    });
+  });
+
+  test("the only ticked speaker effect can't be unticked", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({
+      id: "motion",
+      kind: "motion",
+      input: { speakerEffects: true, speakerStyles: ["focus"] },
+    });
+    expect(screen.getByRole("checkbox", { name: "Echo Heads" })).not.toBeChecked();
+    await user.click(screen.getByRole("checkbox", { name: "Focus Pull" }));
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox", { name: "Echo Heads" }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      input: { speakerEffects: true, speakerStyles: ["echo", "focus"] },
+    });
+  });
+
   test("shows the picked preset on the canvas", () => {
     expect(nodeLook({ kind: "motion", input: { style: "neon" } }).kind).toBe("Neon");
     expect(nodeLook({ kind: "motion", input: {} }).kind).toBe("Your team's style");

@@ -1539,6 +1539,58 @@
           "additionalProperties": false
         }
       },
+      "speaker": {
+        "type": "array",
+        "maxItems": 50,
+        "items": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "number",
+              "minimum": 0
+            },
+            "duration": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "echo",
+                "focus",
+                "lineup",
+                "layers",
+                "double"
+              ]
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "target": {
+              "type": "string",
+              "enum": [
+                "room",
+                "speaker"
+              ]
+            },
+            "image": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "style",
+            "start"
+          ],
+          "additionalProperties": false
+        }
+      },
       "sound_volume": {
         "type": "number",
         "minimum": 0,
@@ -1998,6 +2050,500 @@
     "required": [
       "video_url",
       "background"
+    ],
+    "additionalProperties": false
+  },
+  "/v1/image/carousel": {
+    "type": "object",
+    "properties": {
+      "slides": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "hook",
+                "point",
+                "list",
+                "quote",
+                "number",
+                "cta"
+              ]
+            },
+            "kicker": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "body": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "string",
+                "maxLength": 120
+              }
+            },
+            "number": {
+              "type": "string",
+              "maxLength": 12
+            },
+            "who": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "image": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "layout": {
+        "type": "string",
+        "enum": [
+          "headline",
+          "frame-above",
+          "full-bleed",
+          "notebook",
+          "magazine",
+          "minimal-dark"
+        ]
+      },
+      "size": {
+        "type": "string",
+        "enum": [
+          "4:5",
+          "1:1"
+        ]
+      },
+      "brand": {
+        "type": "object",
+        "properties": {
+          "primary": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "background": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "text": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "heading_font": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9 ._-]{1,60}$"
+          },
+          "body_font": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9 ._-]{1,60}$"
+          },
+          "logo": {
+            "type": "string",
+            "format": "uri"
+          },
+          "headshot": {
+            "type": "string",
+            "format": "uri"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "handle": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "additionalProperties": false
+      },
+      "show": {
+        "type": "object",
+        "properties": {
+          "footer": {
+            "type": "boolean"
+          },
+          "numbers": {
+            "type": "boolean"
+          },
+          "progress": {
+            "type": "boolean"
+          },
+          "swipe": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "formats": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "enum": [
+            "png",
+            "pdf",
+            "zip"
+          ]
+        }
+      },
+      "webhook_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "slides"
+    ],
+    "additionalProperties": false
+  },
+  "/v1/video/sync/check": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "lead_frames": {
+        "maximum": 30,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "rate": {
+        "maximum": 60,
+        "minimum": 10,
+        "type": "number"
+      },
+      "segments": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "end": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "output": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "start": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "type": "object"
+        },
+        "maxItems": 2000,
+        "minItems": 1,
+        "type": "array"
+      },
+      "source_url": {
+        "format": "uri",
+        "type": "string"
+      },
+      "video_url": {
+        "format": "uri",
+        "type": "string"
+      },
+      "webhook_url": {
+        "format": "uri",
+        "type": "string"
+      }
+    },
+    "required": [
+      "video_url",
+      "source_url",
+      "segments"
+    ],
+    "type": "object"
+  },
+  "/v1/image/thumbnail": {
+    "type": "object",
+    "properties": {
+      "frame_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "video_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "second": {
+        "type": "number",
+        "minimum": 0
+      },
+      "layout": {
+        "type": "string",
+        "enum": [
+          "before_after",
+          "big_face",
+          "big_number",
+          "clean_cover",
+          "episode",
+          "headline_bar",
+          "point_at",
+          "sticker"
+        ]
+      },
+      "layouts": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "before_after",
+            "big_face",
+            "big_number",
+            "clean_cover",
+            "episode",
+            "headline_bar",
+            "point_at",
+            "sticker"
+          ]
+        },
+        "maxItems": 3
+      },
+      "versions": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3
+      },
+      "times": {
+        "type": "array",
+        "items": {
+          "type": "number",
+          "minimum": 0
+        },
+        "maxItems": 50
+      },
+      "platforms": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "youtube",
+            "youtube_shorts",
+            "youtube_podcast",
+            "instagram_reels",
+            "tiktok",
+            "facebook",
+            "linkedin"
+          ]
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      },
+      "words": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "brand": {
+        "type": "object",
+        "properties": {
+          "primary": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "text": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "background": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "heading_font": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9 ._-]{1,60}$"
+          },
+          "body_font": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9 ._-]{1,60}$"
+          },
+          "logo_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "light_logo_url": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "additionalProperties": false
+      },
+      "text_style": {
+        "type": "object",
+        "properties": {
+          "all_caps": {
+            "type": "boolean"
+          },
+          "outline": {
+            "type": "boolean"
+          },
+          "weight": {
+            "type": "integer",
+            "enum": [
+              600,
+              700,
+              800,
+              900
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "face": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ]
+      },
+      "after_frame_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "after_second": {
+        "type": "number",
+        "minimum": 0
+      },
+      "episode": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9 #.-]{1,10}$"
+      },
+      "point": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      },
+      "png": {
+        "type": "boolean"
+      },
+      "webhook_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "layout",
+      "platforms"
+    ],
+    "oneOf": [
+      {
+        "required": [
+          "frame_url"
+        ]
+      },
+      {
+        "required": [
+          "video_url"
+        ]
+      }
+    ],
+    "additionalProperties": false
+  },
+  "/v1/video/thumbnail/frames": {
+    "type": "object",
+    "properties": {
+      "video_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 12
+      },
+      "times": {
+        "type": "array",
+        "items": {
+          "type": "number",
+          "minimum": 0
+        },
+        "maxItems": 50
+      },
+      "webhook_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "video_url"
     ],
     "additionalProperties": false
   }

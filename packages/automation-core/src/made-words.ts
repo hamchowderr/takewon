@@ -26,6 +26,7 @@ const MADE_WORDS: Record<string, string> = {
   "media-transcribe": "transcript",
   "image-to-video": "video",
   "image-screenshot-webpage": "screenshot",
+  "image-thumbnail": "thumbnail",
   "ffmpeg-compose": "edit",
   // Ready-made edits
   "recipe-join-videos": "joined",

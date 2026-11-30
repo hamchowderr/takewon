@@ -1,13 +1,12 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { createSlackAdapter } from '@chat-adapter/slack';
-import type { AgentControllerChannelsConfig, ChannelHandler } from '@mastra/core/channels';
-import type { Message } from 'chat';
-import { env } from '../../lib/env';
-import { TURN_USER_KEY } from '../lib/turn-user';
-import { rememberSession } from './session-store';
-import { hearVoiceNotes } from './voice-notes';
-import { LONG_CACHE_KEY } from '../lib/cost';
-import { convexSiteUrl, dashboardSecret, signForDashboard } from './dashboard-site';
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { createSlackAdapter } from "@chat-adapter/slack";
+import type { AgentControllerChannelsConfig, ChannelHandler } from "@mastra/core/channels";
+import type { Message } from "chat";
+import { env } from "../../lib/env";
+import { TURN_USER_KEY } from "../lib/turn-user";
+import { rememberSession } from "./session-store";
+import { LONG_CACHE_KEY } from "../lib/cost";
+import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
 
 /**
  * The agent in Slack, on each team's own Slack app: a regular self-managed Mastra
@@ -38,10 +37,17 @@ export type Installation = {
 
 export type SlackPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: 'not_connected' | 'no_email' | 'not_member'; email: string | null }
+  | {
+      ok: false;
+      reason: "not_connected" | "no_email" | "not_member";
+      email: string | null;
+      // Where they connect their Slack to their account in one go (Sign in with Slack).
+      // Null when the team made its own Slack app: they link with a code instead.
+      connectUrl?: string | null;
+    }
   // The dashboard says no to this reply: the trial is over, the team or person is
   // blocked, or they have sent a great many messages. `message` is what to tell them.
-  | { ok: false; reason: 'refused'; email: null; message: string };
+  | { ok: false; reason: "refused"; email: null; message: string };
 
 export { convexSiteUrl, dashboardSecret, signForDashboard };
 
@@ -53,10 +59,10 @@ const askDashboard: Ask = async (path, body) => {
   if (!site || !secret) return null;
   try {
     const response = await fetch(`${site}${path}`, {
-      method: 'POST',
+      method: "POST",
       headers: {
         authorization: `Bearer ${signForDashboard(secret)}`,
-        'content-type': 'application/json',
+        "content-type": "application/json",
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
@@ -65,7 +71,7 @@ const askDashboard: Ask = async (path, body) => {
     if (!response.ok) throw new Error(`The dashboard answered ${response.status} for ${path}`);
     return (await response.json()) as never;
   } catch (error) {
-    console.error('[slack] could not reach the dashboard', error);
+    console.error("[slack] could not reach the dashboard", error);
     return null;
   }
 };
@@ -83,29 +89,43 @@ const installations = new Map<string, { at: number; value: Installation | null }
 export async function installationFor(slackTeamId: string): Promise<Installation | null> {
   const cached = installations.get(slackTeamId);
   if (cached && Date.now() - cached.at < INSTALLATION_TTL_MS) return cached.value;
-  const value = await ask<Installation>('/slack/installation', { slackTeamId });
+  const value = await ask<Installation>("/slack/installation", { slackTeamId });
   installations.set(slackTeamId, { at: Date.now(), value });
   return value;
 }
 
 export async function personFor(slackTeamId: string, slackUserId: string) {
-  return await ask<SlackPerson>('/slack/person', { slackTeamId, slackUserId });
+  return await ask<SlackPerson>("/slack/person", { slackTeamId, slackUserId });
+}
+
+/**
+ * The code in "link <code>", which someone whose Slack email is not their email in the
+ * dashboard sends to link their Slack account by hand (Settings, Slack, "Link my Slack").
+ * A tag of the app before it is fine. Null for any other message.
+ */
+export function linkCodeIn(text: string | undefined): string | null {
+  const plain = (text ?? "")
+    .replace(/<@[A-Z0-9]+>/g, " ")
+    .replace(/@\S+/g, " ")
+    .trim();
+  const found = /^link\s+([A-F0-9]{10})$/i.exec(plain);
+  return found ? found[1].toUpperCase() : null;
 }
 
 /** The Slack workspace a request body comes from: events, buttons and slash commands. */
 export function teamIdOfBody(body: string): string | null {
   const fromObject = (value: Record<string, unknown> | null | undefined): string | null => {
     if (!value) return null;
-    if (typeof value.team_id === 'string') return value.team_id;
+    if (typeof value.team_id === "string") return value.team_id;
     const team = value.team as Record<string, unknown> | string | undefined;
-    if (typeof team === 'string') return team;
-    if (team && typeof team.id === 'string') return team.id;
+    if (typeof team === "string") return team;
+    if (team && typeof team.id === "string") return team.id;
     const user = value.user as Record<string, unknown> | undefined;
-    if (user && typeof user.team_id === 'string') return user.team_id;
+    if (user && typeof user.team_id === "string") return user.team_id;
     return null;
   };
   const text = body.trim();
-  if (text.startsWith('{')) {
+  if (text.startsWith("{")) {
     try {
       return fromObject(JSON.parse(text));
     } catch {
@@ -113,7 +133,7 @@ export function teamIdOfBody(body: string): string | null {
     }
   }
   const form = new URLSearchParams(text);
-  const payload = form.get('payload');
+  const payload = form.get("payload");
   if (payload) {
     try {
       return fromObject(JSON.parse(payload));
@@ -121,12 +141,12 @@ export function teamIdOfBody(body: string): string | null {
       return null;
     }
   }
-  return form.get('team_id');
+  return form.get("team_id");
 }
 
 function isUrlCheck(body: string): boolean {
   try {
-    return (JSON.parse(body) as { type?: unknown }).type === 'url_verification';
+    return (JSON.parse(body) as { type?: unknown }).type === "url_verification";
   } catch {
     return false;
   }
@@ -143,22 +163,22 @@ function isUrlCheck(body: string): boolean {
 export async function verifySlackRequest(request: Request, body: string, now = Date.now()) {
   if (isUrlCheck(body)) return true;
   const teamId = teamIdOfBody(body);
-  if (!teamId) throw new Error('No Slack workspace in the request');
+  if (!teamId) throw new Error("No Slack workspace in the request");
   const installation = await installationFor(teamId);
   if (!installation) throw new Error(`Slack workspace ${teamId} is not connected`);
-  const timestamp = request.headers.get('x-slack-request-timestamp') ?? '';
-  const signature = request.headers.get('x-slack-signature') ?? '';
+  const timestamp = request.headers.get("x-slack-request-timestamp") ?? "";
+  const signature = request.headers.get("x-slack-signature") ?? "";
   const seconds = Number(timestamp);
   if (!Number.isFinite(seconds) || Math.abs(now / 1000 - seconds) > TOLERANCE_S) {
-    throw new Error('Stale or missing Slack timestamp');
+    throw new Error("Stale or missing Slack timestamp");
   }
-  const expected = `v0=${createHmac('sha256', installation.signingSecret)
+  const expected = `v0=${createHmac("sha256", installation.signingSecret)
     .update(`v0:${timestamp}:${body}`)
-    .digest('hex')}`;
+    .digest("hex")}`;
   const given = Buffer.from(signature);
   const wanted = Buffer.from(expected);
   if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) {
-    throw new Error('Bad Slack signature');
+    throw new Error("Bad Slack signature");
   }
   return true;
 }
@@ -167,25 +187,31 @@ export async function verifySlackRequest(request: Request, body: string, now = D
 export function teamIdOfMessage(message: Message): string | null {
   const raw = message.raw as Record<string, unknown> | undefined;
   if (!raw) return null;
-  if (typeof raw.team === 'string') return raw.team;
-  if (typeof raw.team_id === 'string') return raw.team_id;
+  if (typeof raw.team === "string") return raw.team;
+  if (typeof raw.team_id === "string") return raw.team_id;
   const team = raw.team as Record<string, unknown> | undefined;
-  return team && typeof team.id === 'string' ? team.id : null;
+  return team && typeof team.id === "string" ? team.id : null;
 }
 
 /** What someone the agent cannot help is told, in the thread they wrote in. */
 export function refusalText(person: SlackPerson | null): string {
   if (!person) return "I can't reach the dashboard right now. Try again in a minute.";
-  if (person.ok) return '';
+  if (person.ok) return "";
   switch (person.reason) {
-    case 'refused':
+    case "refused":
       return person.message;
-    case 'not_member':
-      return `I only work for people on the team. Ask a team owner to invite ${person.email} in the dashboard, then write to me again.`;
-    case 'no_email':
+    case "not_member":
+      if (person.connectUrl) {
+        return `I don't know who you are on the team yet. If you're on it, [connect your Slack](${person.connectUrl}) and write to me again. If you're not, ask a team owner to invite ${person.email}.`;
+      }
+      return `I only work for people on the team. Ask a team owner to invite ${person.email} in the dashboard, then write to me again. If you're on the team with a different email, open Settings in the dashboard, go to Slack, press "Link my Slack" and send me the code it shows.`;
+    case "no_email":
+      if (person.connectUrl) {
+        return `I don't know who you are on the team yet. [Connect your Slack](${person.connectUrl}), then write to me again.`;
+      }
       return "I couldn't read your Slack email address, so I can't tell who you are on the team. Ask a team owner to check that the Slack app has the users:read.email permission.";
     default:
-      return 'This Slack workspace is not connected to a team in the dashboard any more.';
+      return "This Slack workspace is not connected to a team in the dashboard any more.";
   }
 }
 
@@ -197,6 +223,18 @@ export function refusalText(person: SlackPerson | null): string {
 export const asTheWriter: ChannelHandler = async (thread, message, next, ctx) => {
   if (message.author.isBot || message.author.isMe) return;
   const teamId = teamIdOfMessage(message);
+  const code = linkCodeIn(message.text);
+  if (teamId && code) {
+    const linked = await ask<{ ok: boolean; message: string }>("/slack/link", {
+      slackTeamId: teamId,
+      slackUserId: message.author.userId,
+      code,
+    });
+    await thread.post(
+      linked?.message ?? "I can't reach the dashboard right now. Try again in a minute.",
+    );
+    return;
+  }
   const person = teamId ? await personFor(teamId, message.author.userId) : null;
   if (!person?.ok) {
     await thread.post(refusalText(person));
@@ -211,8 +249,6 @@ export const asTheWriter: ChannelHandler = async (thread, message, next, ctx) =>
   ctx.requestContext.set(TURN_USER_KEY, resourceId);
   // Chat-app messages come minutes apart: keep the prompt cached an hour (lib/cost.ts).
   ctx.requestContext.set(LONG_CACHE_KEY, true);
-  // A voice note is read as the words said in it, by the team's own toolkit.
-  await hearVoiceNotes(thread, message, person.organizationId);
   await next(thread, message);
 };
 
@@ -233,9 +269,9 @@ export function slackChannels(): AgentControllerChannelsConfig | undefined {
     adapters: {
       slack: {
         adapter,
-        toolDisplay: 'hidden',
+        toolDisplay: "hidden",
         formatError: () => ({
-          markdown: 'Something went wrong on my side and I stopped. Try asking again.',
+          markdown: "Something went wrong on my side and I stopped. Try asking again.",
         }),
       },
     },

@@ -8,11 +8,14 @@ import type { ChatSender } from "./index";
 /**
  * Alerts in Slack, through the team's own Slack app: a direct message to each member
  * whose dashboard email is in the team's Slack workspace (that is how Slack people are
- * known; there is nothing to link). Approve and Send back come back through
+ * known), or who linked their Slack account by hand with a code from Settings. Approve and Send back come back through
  * `/slack/actions` (convex/chatAlertPresses.ts).
  *
  * A message is kept as "<workspace id>:<conversation>:<ts>".
  */
+/** An address that is a Slack account linked by hand, not an email. */
+const LINKED = "slack-user:";
+
 export const slackSender: ChatSender = {
   app: "slack",
   async isLinked(ctx, organizationId) {
@@ -31,9 +34,26 @@ export const slackSender: ChatSender = {
     const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
       organizationId,
     });
+    // Someone who linked their Slack by hand is reached by that account, not their email.
+    const linked = new Map(
+      (
+        await ctx.runQuery(internal.slack.linkedSlackUsers, {
+          organizationId,
+          slackTeamId: connection.slackTeamId,
+        })
+      ).map((one) => [one.userId, one.slackUserId]),
+    );
     return team.members
-      .filter((member) => userIds.includes(member.userId) && member.email)
-      .map((member) => ({ userId: member.userId, address: member.email }));
+      .filter(
+        (member) => userIds.includes(member.userId) && (linked.has(member.userId) || member.email),
+      )
+      .map((member) => {
+        const slackUserId = linked.get(member.userId);
+        return {
+          userId: member.userId,
+          address: slackUserId ? `${LINKED}${slackUserId}` : member.email,
+        };
+      });
   },
   async send(ctx, alert, target) {
     const connection: Doc<"slackConnections"> | null = await ctx.runQuery(
@@ -42,7 +62,9 @@ export const slackSender: ChatSender = {
     );
     if (!connection) return null;
     const token = await decryptSecret(connection.botTokenCipher);
-    const slackUserId = await slackUserByEmail(token, target.address);
+    const slackUserId = target.address.startsWith(LINKED)
+      ? target.address.slice(LINKED.length)
+      : await slackUserByEmail(token, target.address);
     if (!slackUserId) return null;
     const sent = await postBlocks(token, { channel: slackUserId, ...slackAlert(alert) });
     if (!sent) return null;

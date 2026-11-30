@@ -31,6 +31,7 @@ export const ZOOM_STYLES = [
   "paper",
   "pullout",
 ] as const;
+export const SPEAKER_STYLES = ["echo", "focus", "lineup", "layers", "double"] as const;
 export const DOODLE_SHAPES = ["crown", "star", "heart", "arrow", "burst", "circle"] as const;
 const window = { start: z.number().min(0).optional(), duration: z.number().positive().optional() };
 // In the order the toolkit lists them.
@@ -57,7 +58,7 @@ export const videoMotion = defineStep({
   category: "video",
   title: "Motion graphics",
   description:
-    "Draws designed motion pieces (names, titles, numbers, chapter cards, follow cards, transitions, a logo, big words, a rising graph, doodles, a tick list, comment cards, a photo wall, a phone, pictures circling the speaker, cut-out letters, a sound wave) and sound effects onto a video at the times given. Pieces can sit behind the speaker, who can get a hand-drawn or sticker outline, and the camera can punch in, push through, push into the room, pop the speaker out of a card, put them on a picture or on paper, or pull the video back onto a picture.",
+    "Draws designed motion pieces (names, titles, numbers, chapter cards, follow cards, transitions, a logo, big words, a rising graph, doodles, a tick list, comment cards, a photo wall, a phone, pictures circling the speaker, cut-out letters, a sound wave) and sound effects onto a video at the times given. Pieces can sit behind the speaker, who can get a hand-drawn or sticker outline, and the camera can punch in, push through, push into the room, pop the speaker out of a card, put them on a picture or on paper, or pull the video back onto a picture. Speaker effects drawn from the cut-out: copies of the speaker fanning out (echo) or in a row (lineup), a rack focus, the shot pulled apart into layers, and a double exposure with a picture.",
   endpoint: "/v1/video/motion",
   method: "POST",
   output: "file",
@@ -148,6 +149,26 @@ export const videoMotion = defineStep({
         }),
       )
       .max(200)
+      .optional(),
+    // Short moments drawn from the speaker's cut-out, under everything else.
+    speaker: z
+      .array(
+        z.object({
+          style: z.enum(SPEAKER_STYLES),
+          start: z.number().min(0),
+          duration: z.number().positive().optional(),
+          count: z.number().int().min(1).max(6).optional(),
+          color: z
+            .string()
+            .regex(/^#[0-9a-fA-F]{6}$/)
+            .optional(),
+          // focus: the room goes soft (default) or the speaker does.
+          target: z.enum(["room", "speaker"]).optional(),
+          // double: the picture that shows through the speaker.
+          image: z.string().url().optional(),
+        }),
+      )
+      .max(50)
       .optional(),
     sound_volume: z.number().min(0).max(2).optional(),
     piece_sounds: z.boolean().optional(),
