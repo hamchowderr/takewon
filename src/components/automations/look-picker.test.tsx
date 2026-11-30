@@ -202,6 +202,32 @@ describe("adding your own LUT as a look", () => {
     ).toBeInTheDocument();
   });
 
+  test("is offered beside a copy that failed, not beside one still being worked on", () => {
+    const study = {
+      _id: "study_1",
+      uploadId: "up_1",
+      sourceName: "Cafe sample.mp4",
+      sheetUrl: null,
+      proposal: null,
+      summary: null,
+    };
+    answerQuery(api.looks.list, {
+      canEdit: true,
+      looks: [],
+      study: { ...study, status: "failed", error: "The agent could not be reached." },
+    });
+    panel();
+    expect(screen.getByRole("button", { name: "Add your own LUT" })).toBeInTheDocument();
+    resetConvex();
+    answerQuery(api.looks.list, {
+      canEdit: true,
+      looks: [],
+      study: { ...study, status: "working", error: null },
+    });
+    panel();
+    expect(screen.getAllByRole("button", { name: "Add your own LUT" })).toHaveLength(1);
+  });
+
   test("only owners and admins see it", () => {
     answerQuery(api.looks.list, { canEdit: false, study: null, looks: [look("Square Bars")] });
     panel();

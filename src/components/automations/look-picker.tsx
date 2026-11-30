@@ -134,7 +134,8 @@ export function LookPicker({
                 Cancel
               </Button>
             )}
-            {shown.canEdit && !shown.study && (
+            {/* A study being worked on or waiting to be saved comes first; a failed one doesn't. */}
+            {shown.canEdit && (!shown.study || shown.study.status === "failed") && (
               <Button variant="ghost" size="sm" onClick={() => setAddingLut(true)}>
                 <Palette />
                 Add your own LUT
