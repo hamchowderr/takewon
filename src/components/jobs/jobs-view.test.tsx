@@ -122,6 +122,15 @@ describe("the Jobs page", () => {
     expect(replaced).toHaveBeenCalledWith("/jobs?show=all");
   });
 
+  test("the Run By Hand and Everything pills are a full finger tall on touch screens", () => {
+    place.pathname = "/jobs";
+    answerQuery(api.jobs.list, [job("j1")]);
+    renderInApp(<JobsView />);
+    for (const name of ["Run By Hand", "Everything"]) {
+      expect(screen.getByRole("tab", { name }).className).toContain("pointer-coarse:h-11");
+    }
+  });
+
   test("in Everything, a step an automation ran links to its run", () => {
     place.pathname = "/jobs";
     place.search = "show=all";
