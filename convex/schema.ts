@@ -2804,6 +2804,9 @@ export default defineSchema({
     // For a clip an automation made for a platform: that platform, such as "TikTok"
     // (one of the Clips platforms, clips.ts).
     platform: v.optional(v.string()),
+    // For a thumbnail the Make Thumbnails step made: the platform it is sized for, such as
+    // "YouTube" (THUMBNAIL_PLATFORMS in the step catalog), and which version it is.
+    thumbnail: v.optional(v.object({ platform: v.string(), version: v.number() })),
     // The file it was made from, such as the episode a clip was cut from.
     parentId: v.optional(v.id("libraryItems")),
     // Part of a carousel: the job that drew it, and which part it is (1, 2, … a slide, 0 the

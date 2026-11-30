@@ -113,6 +113,7 @@ type NewItem = {
   runId?: Id<"runs">;
   automationName?: string;
   platform?: string;
+  thumbnail?: Doc<"libraryItems">["thumbnail"];
   parentId?: Id<"libraryItems">;
   clientId?: Id<"clients">;
   carousel?: Doc<"libraryItems">["carousel"];
