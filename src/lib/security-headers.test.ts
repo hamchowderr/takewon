@@ -12,7 +12,7 @@ const header = (key: string) => SECURITY_HEADERS.find((each) => each.key === key
 describe("security headers", () => {
   it("every page and route sends them; only the upload pages may be framed by the chat apps", async () => {
     const rules = await nextConfig.headers!();
-    expect(rules).toEqual([
+    expect(rules.slice(0, 3)).toEqual([
       { source: "/:path((?!upload/|discord-activity$).*)", headers: SECURITY_HEADERS },
       { source: "/upload/:token", headers: UPLOAD_PAGE_HEADERS },
       { source: "/discord-activity", headers: DISCORD_ACTIVITY_HEADERS },
@@ -68,6 +68,18 @@ describe("security headers", () => {
     expect(UPLOAD_PAGE_HEADERS.find((each) => each.key === "Referrer-Policy")?.value).toBe(
       "strict-origin-when-cross-origin",
     );
+  });
+
+  it("the service worker is never kept stale and only runs the site's own code", async () => {
+    const rules = await nextConfig.headers!();
+    const worker = rules.find((rule) => rule.source === "/sw.js");
+    expect(worker?.headers).toEqual(
+      expect.arrayContaining([
+        { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+      ]),
+    );
+    expect(rules).toHaveLength(4);
   });
 
   it("no other site can frame the dashboard", () => {

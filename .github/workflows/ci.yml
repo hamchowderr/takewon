@@ -141,8 +141,12 @@ jobs:
   # by how long each took (e2e/timings.json), and every file runs on exactly one machine.
   browser:
     name: browser (${{ matrix.shard }} of 5)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Pinned: ubuntu-latest is moving to 26.04, where Playwright's font packages are missing
+    # and `playwright install --with-deps` fails before any test runs.
+    runs-on: ubuntu-24.04
+    # The tests take about 5 minutes; the apt installs before them have taken 14 on a slow
+    # mirror, so 20 minutes cut a passing shard off.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

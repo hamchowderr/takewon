@@ -1347,12 +1347,16 @@ export function placedFrom(source: string, plan: MotionPlan): PlacedOnSource {
 export const TEAM_STYLE = "team";
 /** "style" plays the sounds the style has; the others set the level for this step. */
 export const STYLE_SOUNDS = "style";
+/** "style" keeps how busy the style is; light, medium or busy set it for this step. */
+export const STYLE_BUSY = "style";
 
 export interface MotionStepSettings {
   style: string;
   /** The opening title. Empty uses the name of the file that started the run. */
   title: string;
   sounds: typeof STYLE_SOUNDS | SoundLevel;
+  /** How busy the graphics are; "style" keeps the style's own. An edit style sets this. */
+  busy: typeof STYLE_BUSY | MotionBusy;
   /** The opening title as big words behind the speaker's head, and keywords behind them too. */
   behind: boolean;
   /** An outline around the speaker while pieces sit behind them, or as it opens. */
@@ -1375,6 +1379,7 @@ export function motionStepSettings(input: Record<string, unknown>): MotionStepSe
     style,
     title,
     sounds,
+    busy: oneOf([STYLE_BUSY, ...MOTION_BUSY] as const, input.busy, STYLE_BUSY),
     behind: input.behind === true,
     outline: input.outline === true,
     outlineStyle: oneOf(OUTLINE_STYLES, input.outlineStyle, "sketch"),
@@ -1383,6 +1388,15 @@ export function motionStepSettings(input: Record<string, unknown>): MotionStepSe
     speakerEffects: input.speakerEffects === true,
     speakerStyles: speakerStylesOf(input.speakerStyles),
   };
+}
+
+/** The setup with the step's own busy level, when it sets one. */
+export function withStepBusy(
+  setup: MotionSetup,
+  settings: Pick<MotionStepSettings, "busy">,
+): MotionSetup {
+  if (settings.busy === STYLE_BUSY || settings.busy === setup.style.busy) return setup;
+  return { ...setup, style: { ...setup.style, busy: settings.busy } };
 }
 
 /** The speaker effects a step picked, in the toolkit's order; none picked means all of them. */

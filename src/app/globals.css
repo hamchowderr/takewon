@@ -356,3 +356,32 @@
     transition: left 300ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
+
+/*
+ * Phones and tablets (anything driven by touch). Left outside the layers on purpose, so
+ * these win over any size a component sets.
+ * - A text box under 16px makes iPhone zoom the page in when it is tapped, and the page
+ *   stays zoomed. Every field is 16px on touch screens.
+ * - No grey flash over whatever is tapped; pressed states show it instead.
+ * - The phone never enlarges text by itself when it is turned on its side.
+ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Filter chips are a finger's height on a touch screen (WCAG 2.5.5, Apple's 44pt). */
+@media (pointer: coarse) {
+  .choice-chip {
+    min-height: 2.75rem;
+  }
+}

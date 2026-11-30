@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
+import { useStandalone } from "@/hooks/use-narrow";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
@@ -48,6 +49,7 @@ export function AgentView() {
   const agent = useQuery(api.teamAgent.get, { organizationId: team.id });
   const studio = useQuery(api.agentStudio.access, { organizationId: team.id });
   const profile = useAgentProfile();
+  const standalone = useStandalone();
   // What the Try It panel is for: trying, or asking Takewon to make or change a skill.
   const [focus, setFocus] = useState<TryFocus>({ kind: "try" });
   const studioProblem = useSyncExternalStore(noChanges, studioNote, () => null);
@@ -68,7 +70,9 @@ export function AgentView() {
             <Button asChild variant="secondary">
               <a
                 href={`/api/agent-studio?team=${encodeURIComponent(team.id)}`}
-                target="_blank"
+                // An app added to the Home Screen keeps its sign-in to itself: a new tab
+                // would open in the browser, so there Studio opens in the app instead.
+                target={standalone ? undefined : "_blank"}
                 rel="noopener"
               >
                 Open In Studio

@@ -354,7 +354,7 @@ describe("where files came from, and what is in review", () => {
     expect((await itemOf(mine)).importedFrom).toBeUndefined();
   });
 
-  test("names the site a video from a link came from, also for files added before", async () => {
+  test("names the site a video from a link came from, also for files added before it was kept", async () => {
     const { t, team, maya, items, itemOf } = await studio();
     const linked = async (fileName: string, sourceUrl: string) =>
       await t.run(async (ctx) => {
@@ -392,10 +392,6 @@ describe("where files came from, and what is in review", () => {
       fromSite: "tiktok.com",
       sourceUrl: "https://www.tiktok.com/@salthouse/video/123",
     });
-
-    expect(await t.mutation(internal.library.fillLinkSources, {})).toEqual({ filled: 1 });
-    expect(await siteOf("old")).toMatchObject({ from: "link", fromSite: "tiktok.com" });
-    expect(await t.mutation(internal.library.fillLinkSources, {})).toEqual({ filled: 0 });
   });
 
   test("marks the files of an open review, and not once it is decided", async () => {

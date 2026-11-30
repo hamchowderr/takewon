@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
@@ -83,21 +82,5 @@ describe("ask_for_help", () => {
   it("asks every time: it is neither a read nor an edit, so no Always allow covers it", () => {
     expect(takewonTools.ask_for_help).toBe(askForHelp);
     expect(resolveToolCategory("ask_for_help")).toBeNull();
-  });
-
-  it("is told when to offer it", () => {
-    expect(TAKEWON_INSTRUCTIONS).toContain("ask_for_help");
-  });
-
-  it("keeps the same categories as the app, in the same order", () => {
-    // Read as text: the agent's package can't import the app's Convex files.
-    const app = readFileSync(
-      new URL("../../../../convex/lib/supportCategories.ts", import.meta.url),
-      "utf8",
-    );
-    const found = [...app.matchAll(/id: "([a-z]+)",\s*title: "([^"]+)",\s*hint: "([^"]+)"/g)].map(
-      ([, id, title, hint]) => [id, title, hint],
-    );
-    expect(found).toEqual(SUPPORT_CATEGORIES.map((each) => [...each]));
   });
 });

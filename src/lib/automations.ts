@@ -108,6 +108,7 @@ export function nodeTitle(node: Pick<AutomationNode, "kind" | "stepId" | "label"
   if (node.kind === "send") return "Send to a URL";
   if (node.kind === "export") return "Export for editors";
   if (node.kind === "automation") return "Run an automation";
+  if (node.kind === "edit-style") return "Edit In A Style";
   return getStep(node.stepId ?? "")?.title ?? node.stepId ?? "Step";
 }
 

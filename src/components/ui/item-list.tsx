@@ -53,14 +53,17 @@ export function MetaLine({ children, className }: { children: ReactNode; classNa
   return (
     <div
       className={cn(
-        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.8125rem] leading-5",
+        // On a phone each fact takes its own line: wrapped, a divider would end a line.
+        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.8125rem] leading-5 max-sm:flex-col max-sm:items-start",
         className,
       )}
     >
       {parts.map((part, index) => (
         <Fragment key={index}>
-          {index > 0 && <span aria-hidden="true" className="bg-border h-3 w-px shrink-0" />}
-          <span className="min-w-0">{part}</span>
+          {index > 0 && (
+            <span aria-hidden="true" className="bg-border h-3 w-px shrink-0 max-sm:hidden" />
+          )}
+          <span className="max-w-full min-w-0">{part}</span>
         </Fragment>
       ))}
     </div>
