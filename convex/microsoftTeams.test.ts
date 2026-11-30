@@ -6,6 +6,7 @@ import { unzipSync } from "fflate";
 import { teamsAppPackage, teamsManifest, zip } from "./lib/teamsApp";
 import { settingsUrl, tenantOfIdToken } from "./microsoftTeams";
 import { startRun } from "./lib/runner";
+import { turnTrialsOn } from "./trial.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 // The agent in Microsoft Teams: an owner links the team's Microsoft organization by
@@ -373,6 +374,7 @@ describe("who the agent server is told wrote", () => {
   test("a team whose trial is over is told why instead of answered", async () => {
     const setup = await setUp();
     await linkOrganization(setup);
+    turnTrialsOn();
     await setup.t.run((ctx) =>
       ctx.db.insert("teamTrials", { organizationId: setup.team, startedAt: 0, endsAt: 1 }),
     );

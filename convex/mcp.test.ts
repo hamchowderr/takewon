@@ -3,6 +3,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { startRun } from "./lib/runner";
 import { agentToken } from "./agentToken.testkit";
+import { turnTrialsOn } from "./trial.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 type Backend = ReturnType<typeof backend>;
@@ -560,6 +561,7 @@ describe("the MCP server once nothing new can start", () => {
     expect(typeof blocked.body.id).toBe("number");
 
     await t.mutation(internal.blocks.unblockTeam, { organizationId: team });
+    turnTrialsOn();
     await t.run((ctx) =>
       ctx.db.insert("teamTrials", { organizationId: team, startedAt: 0, endsAt: 1 }),
     );
