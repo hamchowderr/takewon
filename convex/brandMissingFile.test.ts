@@ -31,18 +31,20 @@ describe("saving a brand when one of its uploads was removed", () => {
     const { team, owner, upload, remove } = await setUp();
     const logo = await upload("logo.png", "image/png");
     const song = await upload("upbeat.mp3", "audio/mpeg");
-    await owner.as.mutation(api.teamSettings.setBrand, {
+    await owner.as.mutation(api.brandKits.save, {
       organizationId: team,
-      brand: { logo: ref(logo) },
-      music: [{ name: "Upbeat", file: ref(song) }],
+      kit: { logos: { full: ref(logo) }, music: [{ name: "Upbeat", file: ref(song) }] },
     });
     await remove(song);
 
     const newLogo = await upload("new-logo.png", "image/png");
-    await owner.as.mutation(api.teamSettings.setBrand, {
+    await owner.as.mutation(api.brandKits.save, {
       organizationId: team,
-      brand: { logo: ref(newLogo), color: "#FFCC00" },
-      music: [{ name: "Upbeat", file: ref(song) }],
+      kit: {
+        logos: { full: ref(newLogo) },
+        colors: { primary: "#FFCC00" },
+        music: [{ name: "Upbeat", file: ref(song) }],
+      },
     });
     const settings = await owner.as.query(api.teamSettings.get, { organizationId: team });
     expect(settings.brand).toMatchObject({ logo: ref(newLogo), color: "#FFCC00" });
@@ -52,14 +54,14 @@ describe("saving a brand when one of its uploads was removed", () => {
   test("a saved logo whose upload was removed doesn't stop other changes", async () => {
     const { team, owner, upload, remove } = await setUp();
     const logo = await upload("logo.png", "image/png");
-    await owner.as.mutation(api.teamSettings.setBrand, {
+    await owner.as.mutation(api.brandKits.save, {
       organizationId: team,
-      brand: { logo: ref(logo) },
+      kit: { logos: { full: ref(logo) } },
     });
     await remove(logo);
-    await owner.as.mutation(api.teamSettings.setBrand, {
+    await owner.as.mutation(api.brandKits.save, {
       organizationId: team,
-      brand: { logo: ref(logo), font: "Inter" },
+      kit: { logos: { full: ref(logo) }, fonts: { heading: "Inter" } },
     });
     const settings = await owner.as.query(api.teamSettings.get, { organizationId: team });
     expect(settings.brand).toMatchObject({ logo: ref(logo), font: "Inter" });
@@ -70,19 +72,15 @@ describe("saving a brand when one of its uploads was removed", () => {
     const intro = await upload("intro.mp4", "video/mp4");
     await remove(intro);
     await expect(
-      owner.as.mutation(api.teamSettings.setBrand, {
-        organizationId: team,
-        brand: { intro: ref(intro) },
-      }),
+      owner.as.mutation(api.brandKits.save, { organizationId: team, kit: { intro: ref(intro) } }),
     ).rejects.toThrow(/The intro you picked is no longer in your uploads/);
 
     const song = await upload("calm.mp3", "audio/mpeg");
     await remove(song);
     await expect(
-      owner.as.mutation(api.teamSettings.setBrand, {
+      owner.as.mutation(api.brandKits.save, {
         organizationId: team,
-        brand: {},
-        music: [{ name: "Calm", file: ref(song) }],
+        kit: { music: [{ name: "Calm", file: ref(song) }] },
       }),
     ).rejects.toThrow(/The file for .{0,3}Calm.{0,3} is no longer in your uploads/);
   });
@@ -94,16 +92,25 @@ describe("saving a brand when one of its uploads was removed", () => {
       name: "Acme",
     });
     const card = await upload("card.png", "image/png");
-    await owner.as.mutation(api.clients.setBrand, { clientId: client, brand: { card: ref(card) } });
-    await remove(card);
-    await owner.as.mutation(api.clients.setBrand, {
+    await owner.as.mutation(api.brandKits.save, {
+      organizationId: team,
       clientId: client,
-      brand: { card: ref(card), color: "#112233" },
+      kit: { card: ref(card) },
+    });
+    await remove(card);
+    await owner.as.mutation(api.brandKits.save, {
+      organizationId: team,
+      clientId: client,
+      kit: { colors: { primary: "#112233" }, card: ref(card) },
     });
     const other = await upload("other.png", "image/png");
     await remove(other);
     await expect(
-      owner.as.mutation(api.clients.setBrand, { clientId: client, brand: { card: ref(other) } }),
+      owner.as.mutation(api.brandKits.save, {
+        organizationId: team,
+        clientId: client,
+        kit: { card: ref(other) },
+      }),
     ).rejects.toThrow(/The card template you picked/);
   });
 });

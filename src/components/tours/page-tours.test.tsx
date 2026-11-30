@@ -10,7 +10,7 @@ import { CALENDAR_TOUR } from "@/components/calendar/calendar-tour";
 import { LIBRARY_TOUR } from "@/components/library/library-tour";
 import { PROJECT_TOUR } from "@/components/projects/project-tour";
 import { REVIEW_TOUR } from "@/components/review/review-tour";
-import { BRAND_TOUR } from "@/components/settings/brand-tour";
+import { BRAND_TOUR } from "@/components/brand/brand-tour";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTour } from "@/components/ui/tour";

@@ -34,7 +34,7 @@ const PAGES = [
   "/help",
   "/settings/account",
   "/settings/agent",
-  "/settings/brand",
+  "/brand",
   "/settings/captions",
   "/settings/integrations",
   "/settings/team",

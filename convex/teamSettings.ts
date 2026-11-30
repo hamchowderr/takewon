@@ -39,17 +39,13 @@ import { PLAN_PREFIX, planModelId } from "./lib/chatgptPlan";
 import { getEdition } from "./lib/edition";
 import { teamLooksOf } from "./lib/looks";
 import { motionSetupOf } from "./lib/motion";
-import { checkedBrand, checkedMusic } from "./lib/brand";
-import { brandOfKit, kitWithBrand, teamKit, writeKit } from "./lib/brandKits";
 import { editorsOf } from "./lib/exports";
 import { DEFAULT_KEEP_DAYS, MAX_KEEP_DAYS, MIN_KEEP_DAYS } from "./lib/inBetween";
 import {
   agentSettingsValidator,
-  brandValidator,
   captionSetupValidator,
   editorValidator,
   motionSetupValidator,
-  musicValidator,
   teamSkillValidator,
 } from "./schema";
 
@@ -263,23 +259,6 @@ export const setAiLimit = mutation({
         ...(aiLimit === undefined ? {} : { aiLimit }),
       });
     }
-  },
-});
-
-/**
- * Sets the team's brand: the logo, colour and font every automation uses, and its music
- * library. An empty value clears that item. Owners and admins only.
- */
-export const setBrand = mutation({
-  args: { organizationId: v.string(), brand: brandValidator, music: v.optional(musicValidator) },
-  handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId, MANAGER_ROLES);
-    const saved = await teamKit(ctx, args.organizationId);
-    const brand = await checkedBrand(ctx, args.organizationId, args.brand, brandOfKit(saved));
-    const music = args.music
-      ? await checkedMusic(ctx, args.organizationId, args.music, saved.music)
-      : undefined;
-    await writeKit(ctx, args.organizationId, null, kitWithBrand(saved, brand, music), userId);
   },
 });
 

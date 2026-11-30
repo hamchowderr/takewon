@@ -30,9 +30,8 @@ export async function generateMetadata({
 /**
  * Addresses settings used to have. `/settings/chat` held Slack and Discord together, and
  * each app had its own page at `/settings/<app>` before they moved under Integrations.
- * `/settings/brand` became the Brand page.
  */
-const OLD = new Set(["chat", "members", "jobs", "failures", "ai-agents", "video-links", "brand"]);
+const OLD = new Set(["chat", "members", "jobs", "failures", "ai-agents", "video-links"]);
 
 export default async function Page({
   params,

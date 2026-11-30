@@ -1,24 +1,10 @@
-import {
-  BRAND_KEYS,
-  type BrandKey,
-  brandProblem,
-  isBrandFile,
-  readUploadRef,
-} from "@takewon/automation-core";
+import { type BrandKey, brandProblem, readUploadRef } from "@takewon/automation-core";
 import { ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 
 const MAX_TRACKS = 100;
 
 const invalid = (message: string) => new ConvexError({ code: "invalid_input", message });
-
-/** What each brand file is called on the Brand page, for saying which one is gone. */
-const FILE_NAMES: Partial<Record<BrandKey, string>> = {
-  logo: "logo",
-  card: "card template",
-  intro: "intro",
-  outro: "outro",
-};
 
 /**
  * Checks a brand file (logo, card, intro, music and so on): a link that looks right, or one
@@ -47,37 +33,6 @@ export async function checkFile(
 
 export const goneMessage = (what: string) =>
   `The ${what} you picked is no longer in your uploads. Pick it again, or clear it.`;
-
-/**
- * A brand as it is saved: its logo, colour and font, trimmed and checked, with empty ones
- * left out. Music is a library of its own (`checkedMusic`). The same rules hold for a
- * team's brand and a client's.
- */
-export async function checkedBrand(
-  ctx: MutationCtx,
-  organizationId: string,
-  input: Partial<Record<(typeof BRAND_KEYS)[number], string>>,
-  /** The brand as it is saved now, whose files are kept even if their uploads are gone. */
-  saved: Partial<Record<string, string>> = {},
-): Promise<Record<string, string>> {
-  const brand: Record<string, string> = {};
-  for (const key of BRAND_KEYS) {
-    if (key === "music") continue;
-    const value = input[key]?.trim();
-    if (!value) continue;
-    if (isBrandFile(key)) {
-      await checkFile(ctx, organizationId, key, value, {
-        saved: saved[key] === value,
-        missing: goneMessage(FILE_NAMES[key] ?? key),
-      });
-    } else {
-      const problem = brandProblem(key, value);
-      if (problem) throw invalid(problem);
-    }
-    brand[key] = value;
-  }
-  return brand;
-}
 
 /** A music library as it is saved: each track named once, each file checked. */
 export async function checkedMusic(

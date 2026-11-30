@@ -127,10 +127,11 @@ describe("the home summary", () => {
         storage: { bucket: "media", endpoint: null, publicUrl: null },
         createdBy: olu.id,
       });
-      await ctx.db.insert("teamSettings", {
+      await ctx.db.insert("brandKits", {
         organizationId: teamId,
-        maxParallelJobs: 2,
-        brand: { logo: "upload:abc" },
+        kit: { logos: { full: "upload:abc" } },
+        updatedAt: 0,
+        updatedBy: "test",
       });
     });
     const after = await olu.as.query(api.home.summary, { organizationId: teamId });

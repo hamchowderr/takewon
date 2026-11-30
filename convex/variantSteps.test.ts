@@ -310,10 +310,11 @@ describe("music under each variant in a run", () => {
   test("with music in Settings each cut also comes back with it, named _music", async () => {
     const ready = await setUp(NODES);
     await ready.t.run((ctx) =>
-      ctx.db.insert("teamSettings", {
+      ctx.db.insert("brandKits", {
         organizationId: ready.team,
-        maxParallelJobs: 4,
-        music: [{ name: "Upbeat", file: SONG }],
+        kit: { music: [{ name: "Upbeat", file: SONG }] },
+        updatedAt: 0,
+        updatedBy: "test",
       }),
     );
     toolkit(FACTS);

@@ -16,9 +16,9 @@ async function agency() {
   const editor = await addPerson(t, "Dev Patel", [team], "member");
   const otherTeam = await addTeam(t, "Other Team");
   const outsider = await addPerson(t, "Someone Else", [otherTeam]);
-  await owner.as.mutation(api.teamSettings.setBrand, {
+  await owner.as.mutation(api.brandKits.save, {
     organizationId: team,
-    brand: { color: "#112233", font: "Team Font" },
+    kit: { colors: { primary: "#112233" }, fonts: { heading: "Team Font" } },
   });
   return { t, team, otherTeam, owner, editor, outsider };
 }
@@ -76,9 +76,10 @@ describe("clients inside one team", () => {
       organizationId: team,
       name: "Acme",
     });
-    await editor.as.mutation(api.clients.setBrand, {
+    await editor.as.mutation(api.brandKits.save, {
+      organizationId: team,
       clientId: acme,
-      brand: { color: "#FF0000", font: "" },
+      kit: { colors: { primary: "#FF0000" }, fonts: { heading: "" } },
     });
     const client = await editor.as.query(api.clients.get, { clientId: acme });
     expect(client?.brand).toEqual({ color: "#FF0000" });
@@ -90,7 +91,11 @@ describe("clients inside one team", () => {
     expect(brands.team).toMatchObject({ color: "#112233", font: "Team Font" });
     expect(brands.client).toMatchObject({ color: "#FF0000", font: "Team Font" });
     await expect(
-      editor.as.mutation(api.clients.setBrand, { clientId: acme, brand: { color: "red-ish" } }),
+      editor.as.mutation(api.brandKits.save, {
+        organizationId: team,
+        clientId: acme,
+        kit: { colors: { primary: "red-ish" } },
+      }),
     ).rejects.toThrow();
   });
 

@@ -187,9 +187,6 @@ test("settings open from your own menu and swap the sidebar for their own menu, 
   // Old addresses still land on the right page.
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/settings\/account$/);
-  // Brand kits left Settings for their own page.
-  await page.goto("/settings/brand");
-  await expect(page).toHaveURL(/\/brand$/);
   await page.goto("/settings#notifications");
   await expect(page).toHaveURL(/\/settings\/notifications$/);
   await page.goto("/settings/chat");

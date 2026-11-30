@@ -171,7 +171,7 @@ describe("the settings pages", () => {
     expect(settingsPathFor("ai-agents")).toBe("/settings/integrations/mcp");
     expect(settingsPathFor("members")).toBe("/settings/team");
     expect(settingsPathFor("")).toBe("/settings/account");
-    expect(settingsPathFor("brand")).toBe("/brand");
+    expect(settingsPathFor("brand")).toBe("/settings/account");
     expect(settingsPathFor("#nonsense")).toBe("/settings/account");
   });
 });
@@ -243,7 +243,7 @@ describe("settings in the sidebar", () => {
   });
 
   test("Back to app goes Home when there is nowhere remembered", () => {
-    path.current = "/settings/brand";
+    path.current = "/settings/captions";
     sidebar();
     expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute("href", "/");
   });

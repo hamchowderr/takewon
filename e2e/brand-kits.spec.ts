@@ -33,6 +33,10 @@ test("the team's kit and a client's kit, each from the Brand page", async ({ pag
   await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
     timeout: 30_000,
   });
+  // Setting up saves straight into the team's brand kit.
+  await page.getByLabel("Main colour", { exact: true }).fill("#0EA5E9");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeHidden();
 
   // Brand sits in the sidebar, and opens a list with the team's kit first.
   await page.goto("/");
@@ -42,6 +46,7 @@ test("the team's kit and a client's kit, each from the Brand page", async ({ pag
   await page.getByRole("link", { name: /Brandt Studio/ }).click();
   await expect(page).toHaveURL(/\/brand\/team$/);
   await expect(page.getByRole("heading", { name: "Brandt Studio Brand Kit" })).toBeVisible();
+  await expect(page.getByLabel("Main colour", { exact: true })).toHaveValue("#0EA5E9");
 
   await page.getByLabel("Main colour", { exact: true }).fill("#1D4ED8");
   await page.getByLabel("Accent colour", { exact: true }).fill("#FACC15");
@@ -96,8 +101,4 @@ test("the team's kit and a client's kit, each from the Brand page", async ({ pag
       .filter({ hasText: "Example Studio" })
       .getByText("1 setting of its own"),
   ).toBeVisible();
-
-  // The old Settings address leads here.
-  await page.goto("/settings/brand");
-  await expect(page).toHaveURL(/\/brand$/);
 });

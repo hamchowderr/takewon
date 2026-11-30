@@ -8,9 +8,9 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { FullPageLoader } from "@/components/full-page-loader";
 import { TOOLKIT_SETTINGS } from "@/components/settings/settings-pages";
 import { START_TOUR_SEARCH } from "@/components/app-shell/dashboard-tour";
+import { BrandStep } from "@/components/onboarding/brand-step";
 import { ContentGoalsFlow } from "@/components/onboarding/content-goals-flow";
 import { CreateTeamForm } from "@/components/onboarding/create-team-form";
-import { BrandForm } from "@/components/settings/brand-form";
 import { Button } from "@/components/ui/button";
 import { TeamContext } from "@/lib/team-context";
 import { useGuardRedirect } from "@/lib/use-guard-redirect";
@@ -117,17 +117,9 @@ function Onboarding() {
                 uses them by itself.
               </p>
             </div>
-            <BrandForm
-              brand={settings.brand}
-              music={settings.music}
-              canEdit={settings.canEdit}
-              submitLabel="Save and continue"
-              onSaved={toGoals}
-              essentials
-            />
+            <BrandStep organizationId={state.team.id} onDone={toGoals} />
             <p className="text-muted-foreground text-sm">
-              Font, card template, intro, outro and music can be added later in Settings, under
-              Brand.
+              Fonts, card template, intro, outro and music can be added later on the Brand page.
             </p>
             <Button variant="ghost" className="w-full" onClick={toGoals}>
               Skip for now

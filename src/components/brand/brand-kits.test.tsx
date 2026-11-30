@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 
 import { navMain } from "@/components/app-shell/app-sidebar";
-import { BRAND_TOUR } from "@/components/settings/brand-tour";
+import { BRAND_TOUR } from "@/components/brand/brand-tour";
 import { answerQuery, mutationOf, toastSuccess } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 import { missingTourTargets } from "@/test/tours";

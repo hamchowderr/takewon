@@ -229,8 +229,6 @@ export function settingsLocation(pathname: string) {
 export const SITE_SIGN_INS_HREF = "/library?open=site-sign-ins";
 const LEFT_SETTINGS: Record<string, string> = {
   "video-links": SITE_SIGN_INS_HREF,
-  // Brand kits moved out of Settings to their own page, where they are used (2026-11-29).
-  brand: "/brand",
 };
 
 /** Addresses settings used to have, and the page each now lives on. */
