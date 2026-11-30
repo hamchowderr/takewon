@@ -64,11 +64,39 @@ export function resetConvex() {
   for (const key of Object.keys(routeParams)) delete routeParams[key];
 }
 
+/** Where a screen pointed its own Convex client (the Discord Activity does). */
+export const convexClients: string[] = [];
+
 export const convexReact = {
+  ConvexReactClient: class {
+    constructor(address: string) {
+      convexClients.push(address);
+    }
+  },
+  ConvexProvider({ children }: { children: unknown }) {
+    return children;
+  },
   useQuery(query: FunctionReference<"query">, args: Record<string, unknown> | "skip") {
     if (args === "skip") return undefined;
     const answer = queries.get(getFunctionName(query));
-    return typeof answer === "function" ? answer(args) : answer;
+    const value = typeof answer === "function" ? answer(args) : answer;
+    // Convex throws a failed query's error into the screen.
+    if (value instanceof Error) throw value;
+    return value;
+  },
+  /** The object form, which hands a failed query back as `{ status: "error" }`. */
+  useQuery_experimental({
+    query,
+    args,
+  }: {
+    query: FunctionReference<"query">;
+    args: Record<string, unknown> | "skip";
+  }) {
+    if (args === "skip") return { status: "pending" };
+    const answer = queries.get(getFunctionName(query));
+    const value = typeof answer === "function" ? answer(args) : answer;
+    if (value instanceof Error) return { status: "error", error: value };
+    return value === undefined ? { status: "pending" } : { status: "success", data: value };
   },
   /**
    * A paginated query answers with its rows, or with `{ results, status }` to show more
@@ -90,6 +118,15 @@ export const convexReact = {
   },
   useAction(action: FunctionReference<"action">) {
     return actionOf(action);
+  },
+  /** The client itself, for a one-off query a screen asks for when something is clicked. */
+  useConvex() {
+    return {
+      async query(query: FunctionReference<"query">, args: Record<string, unknown>) {
+        const answer = queries.get(getFunctionName(query));
+        return typeof answer === "function" ? answer(args) : (answer ?? null);
+      },
+    };
   },
 };
 

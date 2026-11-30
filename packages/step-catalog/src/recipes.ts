@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { shapeCode } from "./codes";
 import { defineStep, type StepDefinition } from "./define";
+import { duckedMix, MUSIC_UNDER_SPEECH } from "./ducking";
 
 /**
  * Recipes: ready-made FFmpeg jobs with a few blanks to fill in. Each one sends a
@@ -349,21 +350,35 @@ export const recipes: StepDefinition[] = [
     id: "recipe-background-music",
     title: "Add background music",
     description:
-      "Mixes a music track under a video's own sound without re-encoding the picture. The video needs sound.",
+      "Mixes a music track under a video's own sound without re-encoding the picture. The music dips while someone talks and comes back up in the pauses, or stays at one level if you pick that. The video needs sound.",
     primaryInput: "video_url",
     brandInputs: { music_url: "music" },
     blanks: {
       video_url: url("The video"),
       music_url: url("The music track"),
       video_volume: number("Loudness of the video's own sound (1 is unchanged)", 0, 10).default(1),
-      music_volume: number("Loudness of the music (1 is unchanged)", 0, 10).default(0.6),
+      music_volume: number(
+        "Loudness of the music where nobody talks (1 is unchanged)",
+        0,
+        10,
+      ).default(0.6),
+      music_under_speech: z
+        .enum(MUSIC_UNDER_SPEECH)
+        .describe("Whether the music dips while someone talks")
+        .default("dips while someone talks"),
     },
     toRequest: (b) =>
       request(
         [b.video_url, b.music_url],
-        [
-          `[0:a]volume=${b.video_volume}[audio1];[1:a]volume=${b.music_volume}[audio2];[audio1][audio2]amix=inputs=2:duration=longest[outa]`,
-        ],
+        b.music_under_speech === "stays at one level"
+          ? [
+              `[0:a]volume=${b.video_volume}[audio1];[1:a]volume=${b.music_volume}[audio2];[audio1][audio2]amix=inputs=2:duration=longest[outa]`,
+            ]
+          : [
+              `[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=${b.video_volume}[voice]`,
+              `[1:a]aresample=48000,aformat=channel_layouts=stereo,volume=${b.music_volume}[music]`,
+              ...duckedMix("voice", "music", "outa", "longest"),
+            ],
         [opt("-map", "0:v"), opt("-map", "[outa]"), opt("-c:v", "copy"), opt("-c:a", "aac")],
       ),
   }),
@@ -525,6 +540,23 @@ const even = (what: string, min: number, max: number) =>
  * toolkit's examples. They are the jobs people ask for most (see the FFmpeg automation
  * research) that one compose request can do today.
  */
+/** How an audiogram's sound wave is drawn, and FFmpeg's showwaves mode for each. */
+export const WAVE_STYLES = ["filled", "line", "dots", "peaks"] as const;
+const WAVE_MODE: Record<(typeof WAVE_STYLES)[number], string> = {
+  filled: "cline",
+  line: "line",
+  dots: "point",
+  peaks: "p2p",
+};
+export const ART_FILLS = ["black", "blur"] as const;
+export const WAVE_PLACES = ["bottom", "middle", "top"] as const;
+export const WAVE_SIZES = ["small", "medium", "large"] as const;
+const WAVE_SHARE: Record<(typeof WAVE_SIZES)[number], number> = {
+  small: 1 / 8,
+  medium: 1 / 5,
+  large: 1 / 3,
+};
+
 export const moreRecipes: StepDefinition[] = [
   recipe({
     id: "recipe-blur-fill",
@@ -573,13 +605,44 @@ export const moreRecipes: StepDefinition[] = [
       height: even("Height of the video", 2, 8000).default(1080),
       waveform: z.boolean().default(true).describe("Show a moving sound wave"),
       wave_color: color.default("white"),
+      fill: z
+        .enum(ART_FILLS)
+        .default("black")
+        .describe("What shows around cover art that is not the video's shape")
+        .meta({ title: "Around the art" }),
+      wave_style: z
+        .enum(WAVE_STYLES)
+        .default("filled")
+        .describe("How the sound wave is drawn")
+        .meta({ title: "Wave style" }),
+      wave_place: z
+        .enum(WAVE_PLACES)
+        .default("bottom")
+        .describe("Where the sound wave sits")
+        .meta({ title: "Wave place" }),
+      wave_size: z
+        .enum(WAVE_SIZES)
+        .default("medium")
+        .describe("How tall the sound wave is")
+        .meta({ title: "Wave size" }),
     },
     toRequest: (b) => {
       const size = `${b.width}:${b.height}`;
-      const background = `[0:v]scale=${size}:force_original_aspect_ratio=decrease,pad=${size}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=25`;
-      const waveHeight = Math.max(2, Math.round(b.height / 5 / 2) * 2);
+      // Art that is not the frame's shape sits on black bars, or on a blurred copy of itself.
+      const blur = Math.max(1, Math.min(40, Math.floor(Math.min(b.width, b.height) / 2) - 1));
+      const background =
+        b.fill === "blur"
+          ? `[0:v]split=2[back][front];[back]scale=${size}:force_original_aspect_ratio=increase,crop=${size},boxblur=${blur}:1[blurred];[front]scale=${size}:force_original_aspect_ratio=decrease[fitted];[blurred][fitted]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=25`
+          : `[0:v]scale=${size}:force_original_aspect_ratio=decrease,pad=${size}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=25`;
+      const waveHeight = Math.max(2, Math.round((b.height * WAVE_SHARE[b.wave_size]) / 2) * 2);
+      const margin = Math.round(b.height / 20);
+      const y = { bottom: `H-h-${margin}`, middle: "(H-h)/2", top: `${margin}` }[b.wave_place];
+      // Thin styles are drawn at a third of the size and scaled up, so their lines stay bold.
+      const bold = b.wave_style === "filled" ? 1 : 3;
+      const small = `${Math.max(2, Math.round(b.width / bold / 2) * 2)}x${Math.max(2, Math.round(waveHeight / bold / 2) * 2)}`;
+      const wave = `showwaves=s=${small}:mode=${WAVE_MODE[b.wave_style]}:draw=full:rate=25:colors=${b.wave_color}${bold > 1 ? `,scale=${b.width}:${waveHeight}:flags=neighbor` : ""}`;
       const filter = b.waveform
-        ? `${background}[art];[1:a]showwaves=s=${b.width}x${waveHeight}:mode=cline:rate=25:colors=${b.wave_color}[wave];[art][wave]overlay=0:H-h-${Math.round(b.height / 20)},format=yuv420p[v]`
+        ? `${background}[art];[1:a]${wave}[wave];[art][wave]overlay=0:${y},format=yuv420p[v]`
         : `${background},format=yuv420p[v]`;
       return {
         // The picture repeats for as long as the sound plays.

@@ -16,8 +16,8 @@ const env = vi.hoisted(() => ({
 vi.mock('../../src/lib/env', () => ({ env }));
 
 import { TURN_USER_KEY } from '../../src/mastra/lib/turn-user';
-import { actionByPlatform, byPlatform, chatChannels, commandByPlatform } from '../../src/mastra/ncat/channels';
-import { forgetSessions, sessionOf } from '../../src/mastra/ncat/session-store';
+import { actionByPlatform, byPlatform, chatChannels, commandByPlatform } from '../../src/mastra/takewon/channels';
+import { forgetSessions, sessionOf } from '../../src/mastra/takewon/session-store';
 import {
   asTheTelegramWriter,
   chatOfThread,
@@ -27,7 +27,7 @@ import {
   type TelegramPerson,
   telegramReady,
   useDashboardForTests,
-} from '../../src/mastra/ncat/telegram';
+} from '../../src/mastra/takewon/telegram';
 
 // The agent in Telegram, on the dashboard's one bot: which chat a message is from, who
 // on the team wrote it, linking from Settings with /start, and alert buttons.
@@ -281,11 +281,11 @@ describe('Approve and Send back on an alert', () => {
   }
 
   it('reads which button and which step', () => {
-    expect(readDecision('ncat_approve:k57abc')).toEqual({
+    expect(readDecision('takewon_approve:k57abc')).toEqual({
       decision: 'approve',
       runStepId: 'k57abc',
     });
-    expect(readDecision('ncat_send_back:k57abc')).toEqual({
+    expect(readDecision('takewon_send_back:k57abc')).toEqual({
       decision: 'send_back',
       runStepId: 'k57abc',
     });
@@ -294,7 +294,7 @@ describe('Approve and Send back on an alert', () => {
 
   it('asks the dashboard to decide as the person who pressed it', async () => {
     const asked = asking({ ok: true, message: 'Approved.' });
-    const { event, t } = press('ncat_approve:k57abc');
+    const { event, t } = press('takewon_approve:k57abc');
     await actionByPlatform(event as never, vi.fn(), context() as never);
     expect(asked).toEqual([
       {
@@ -308,7 +308,7 @@ describe('Approve and Send back on an alert', () => {
 
   it("says why when it can't be decided", async () => {
     asking({ ok: false, message: 'Someone has already decided this.' });
-    const { event, t } = press('ncat_send_back:k57abc');
+    const { event, t } = press('takewon_send_back:k57abc');
     await actionByPlatform(event as never, vi.fn(), context() as never);
     expect(t.post).toHaveBeenCalledWith('Someone has already decided this.');
   });
@@ -341,5 +341,14 @@ describe('the Telegram bot on this server', () => {
     await byPlatform(thread() as never, message(), next, context() as never);
     expect(asked[0].path).toBe('/telegram/person');
     expect(next).toHaveBeenCalledOnce();
+  });
+});
+
+describe('someone the agent does not know yet', () => {
+  it('gets a link that connects their Telegram in one go, not a code', () => {
+    const connectUrl = 'https://app.example.test/link/telegram?team=t1';
+    const text = refusalText({ ok: false, reason: 'not_linked', connectUrl });
+    expect(text).toContain(connectUrl);
+    expect(text).not.toMatch(/Link my|code/);
   });
 });

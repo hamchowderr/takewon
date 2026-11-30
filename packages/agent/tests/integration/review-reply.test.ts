@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { createNcatRoutes } from "../../src/mastra/ncat/routes";
-import { clock, reviewPrompt } from "../../src/mastra/ncat/review";
+import { createTakewonRoutes } from "../../src/mastra/takewon/routes";
+import { clock, reviewPrompt } from "../../src/mastra/takewon/review";
 import { ctx, find } from "../helpers/route-harness";
 
 /**
- * POST /ncat/review-reply: Convex asks for the agent's answer to an "@Agent" comment in a
+ * POST /takewon/review-reply: Convex asks for the agent's answer to an "@Agent" comment in a
  * review room. The model is the stand-in (AIMock); its fixtures are at the top of
  * fixtures/chat.json.
  */
 
-const route = find(createNcatRoutes(), "/ncat/review-reply", "POST");
+const route = find(createTakewonRoutes(), "/takewon/review-reply", "POST");
 
 function asked(body: string, overrides: Record<string, unknown> = {}) {
   return {

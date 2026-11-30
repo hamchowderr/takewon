@@ -92,7 +92,7 @@ test("the Account page changes your name and password and signs out your other d
 
   await first.getByRole("tab", { name: "Password And Devices" }).click();
   await expect(first).toHaveURL(/tab=security/);
-  await expect(first.getByText("Where you're signed in")).toBeVisible({ timeout: 30_000 });
+  await expect(first.getByText("Where You're Signed In")).toBeVisible({ timeout: 30_000 });
   await expect(first.getByText("This device")).toBeVisible();
 
   await first.getByLabel("Current password").fill(PASSWORD);

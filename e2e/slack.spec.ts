@@ -321,8 +321,8 @@ test("the approval waiting comes to Jordan as a Slack message, and Approve there
     value: string;
   }[];
   expect(buttons.map((button) => button.action_id)).toEqual([
-    "ncat_alert_approve",
-    "ncat_alert_send_back",
+    "takewon_alert_approve",
+    "takewon_alert_send_back",
   ]);
 
   // Jordan presses Approve in Slack: Slack posts the press, signed, to the dashboard.
@@ -332,7 +332,7 @@ test("the approval waiting comes to Jordan as a Slack message, and Approve there
       team: { id: slackTeam },
       user: { id: "U0JORDAN" },
       container: { channel_id: message.channel, message_ts: message.ts },
-      actions: [{ action_id: "ncat_alert_approve", value: buttons[0].value }],
+      actions: [{ action_id: "takewon_alert_approve", value: buttons[0].value }],
     }),
   }).toString();
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -354,8 +354,58 @@ test("the approval waiting comes to Jordan as a Slack message, and Approve there
   await expect
     .poll(async () => (await same()).blocks ?? "", { timeout: 30_000 })
     .toContain("Approved by Jordan Lee.");
-  expect((await same()).blocks).not.toContain("ncat_alert_");
+  expect((await same()).blocks).not.toContain("takewon_alert_");
   expect((await same()).text).toBe("Approved by Jordan Lee.");
+});
+
+test("someone whose Slack email differs links their Slack account by hand with a code", async () => {
+  // Jordan's Slack account uses another email, so Slack alone can't tell it is Jordan.
+  await slackUser("U0JORDANWORK", `jordan.work.${stamp}@example.test`, "Jordan Lee");
+
+  await jordan.goto("/settings/integrations/slack");
+  const mine = card(jordan).getByRole("region", { name: "Your Slack account" });
+  await mine.getByRole("button", { name: "Link my Slack" }).click();
+  const shown = mine.locator("[data-slack-link-code]");
+  await expect(shown).toContainText(/link [A-F0-9]{10}/);
+  const code = /link ([A-F0-9]{10})/.exec((await shown.textContent()) ?? "")![1];
+  await jordan.screenshot({ path: test.info().outputPath("slack-link-code.png") });
+
+  // A wrong code links nobody.
+  const wrongTs = `${Math.floor(Date.now() / 1000)}.000610`;
+  await sendEvent({
+    type: "app_mention",
+    user: "U0JORDANWORK",
+    text: `<@${BOT_USER}> link 0000000000`,
+    ts: wrongTs,
+    event_ts: wrongTs,
+    channel: "C0VIDEOTEAM",
+    channel_type: "channel",
+  });
+  await expect
+    .poll(async () => (await repliesIn(wrongTs)).join("\n"), { timeout: 30_000 })
+    .not.toBe("");
+  expect((await repliesIn(wrongTs)).join("\n")).not.toContain("Linked.");
+
+  const ts = `${Math.floor(Date.now() / 1000)}.000600`;
+  const response = await sendEvent({
+    type: "app_mention",
+    user: "U0JORDANWORK",
+    text: `<@${BOT_USER}> link ${code}`,
+    ts,
+    event_ts: ts,
+    channel: "C0VIDEOTEAM",
+    channel_type: "channel",
+  });
+  expect(response.status).toBe(200);
+  await expect
+    .poll(async () => (await repliesIn(ts)).join("\n"), { timeout: 30_000 })
+    .toContain("Linked. I know you as Jordan Lee on the team now");
+
+  // Settings shows the link, and it can be undone.
+  await expect(mine.getByText("Linked by hand")).toBeVisible({ timeout: 30_000 });
+  await jordan.screenshot({ path: test.info().outputPath("slack-linked.png") });
+  await mine.getByRole("button", { name: "Unlink" }).click();
+  await expect(mine.getByRole("button", { name: "Link my Slack" })).toBeVisible();
 });
 
 test("a request not signed with the team's secret is refused", async () => {

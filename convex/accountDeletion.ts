@@ -3,7 +3,10 @@ import { components, internal } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { getCaller } from "./lib/caller";
+import { forgetBetaTester } from "./beta";
+import { forgetNews } from "./lib/news";
 import { forgetProfile } from "./profiles";
+import { support } from "./lib/support";
 
 /**
  * Deleting your own account (Settings > Account > Password And Devices). Better Auth's
@@ -69,6 +72,8 @@ export function handOverMessage(teams: Team[]): string {
 const PERSONAL: { table: TableNames; index: string }[] = [
   { table: "notificationPreferences", index: "by_organization_and_user" },
   { table: "discordPeople", index: "by_member" },
+  { table: "slackPeople", index: "by_member" },
+  { table: "chatUploadLinks", index: "by_member" },
   { table: "teamsPeople", index: "by_member" },
   { table: "telegramPeople", index: "by_member" },
   { table: "zoomConnections", index: "by_member" },
@@ -124,6 +129,13 @@ export const prepare = internalMutation({
         organizationId: team.id,
       });
     }
+    // Their product news subscription and its consent records.
+    const contact = await ctx.runQuery(components.betterAuth.members.contact, {
+      userId: args.userId,
+    });
+    await forgetNews(ctx, { userId: args.userId, email: contact?.email });
+    // Their beta sign-up: the answers they gave on the website.
+    if (contact?.email) await forgetBetaTester(ctx, contact.email);
     await ctx.runMutation(components.betterAuth.deletion.forgetPerson, { userId: args.userId });
     const tours = await ctx.db
       .query("tourEnds")
@@ -132,6 +144,8 @@ export const prepare = internalMutation({
     for (const row of tours) await ctx.db.delete(row._id);
     // Their time zone, what they do, and the stored file of their photo.
     await forgetProfile(ctx, args.userId);
+    // The help requests they asked, and the answers to them.
+    await support.removeForRequester(ctx, args.userId);
     return null;
   },
 });

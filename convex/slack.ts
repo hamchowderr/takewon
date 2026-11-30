@@ -14,6 +14,9 @@ import { createAuth } from "./auth";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { cleanPasted, emailOf, whoAmI } from "./lib/slackApi";
+import { linkSlackPerson } from "./slackOAuth";
+import { connectPageUrl } from "./lib/chatConnect";
+import { signingSecretOf, slackAppReady } from "./lib/slackApp";
 
 const outcome = v.union(
   v.object({ ok: v.literal(true) }),
@@ -35,13 +38,25 @@ export const forTeam = query({
       .query("slackConnections")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .unique();
-    if (!row) return { connected: false as const, canEdit };
+    // With the dashboard's own Slack app, teams add it in one go and paste nothing.
+    const oneClick = slackAppReady();
+    if (!row) return { connected: false as const, canEdit, oneClick };
     const by = await ctx.runQuery(components.betterAuth.members.contact, {
       userId: row.connectedBy,
     });
+    const { userId } = await requireMember(ctx, args.organizationId);
+    const mine = await ctx.db
+      .query("slackPeople")
+      .withIndex("by_member", (q) =>
+        q.eq("organizationId", args.organizationId).eq("userId", userId),
+      )
+      .take(10);
+    const linked = mine.find((one) => one.linkedAt && one.slackTeamId === row.slackTeamId);
     return {
       connected: true as const,
       canEdit,
+      oneClick,
+      myLink: linked ? { linkedAt: linked.linkedAt ?? 0 } : null,
       slackTeamName: row.slackTeamName,
       connectedAt: row.connectedAt,
       connectedBy: by?.name ?? null,
@@ -105,6 +120,124 @@ export const connect = action({
       };
     }
     return { ok: true as const };
+  },
+});
+
+/** A code made in Settings must reach the Slack app within this long. */
+export const LINK_CODE_MS = 15 * 60 * 1000;
+
+/**
+ * Makes a one-time code for linking the caller's own Slack account by hand, for someone
+ * whose Slack email is not the one they use here. They send "link <code>" to the app.
+ */
+export const startLink = mutation({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => {
+    const { userId } = await requireMember(ctx, args.organizationId);
+    const connection = await ctx.db
+      .query("slackConnections")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .unique();
+    if (!connection) {
+      throw new ConvexError({ code: "not_ready", message: "Connect the team's Slack app first." });
+    }
+    const bytes = crypto.getRandomValues(new Uint8Array(5));
+    const code = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase();
+    await ctx.db.insert("slackLinkStarts", {
+      code,
+      organizationId: args.organizationId,
+      userId,
+      createdAt: Date.now(),
+    });
+    return { code, expiresAt: Date.now() + LINK_CODE_MS };
+  },
+});
+
+/** Forgets the caller's own Slack link. Their Slack email is used again. */
+export const unlinkMe = mutation({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => {
+    const { userId } = await requireMember(ctx, args.organizationId);
+    const mine = await ctx.db
+      .query("slackPeople")
+      .withIndex("by_member", (q) =>
+        q.eq("organizationId", args.organizationId).eq("userId", userId),
+      )
+      .take(10);
+    for (const row of mine) await ctx.db.delete(row._id);
+  },
+});
+
+export type SlackLinkAnswer = { ok: boolean; message: string };
+
+/**
+ * Someone sent "link <code>" to a team's Slack app. A code from a member of the team that
+ * owns this workspace links the Slack account that sent it to that member. A code works
+ * once, and only for a little while.
+ */
+export const useLinkCode = internalMutation({
+  args: { code: v.string(), slackTeamId: v.string(), slackUserId: v.string() },
+  handler: async (ctx, args): Promise<SlackLinkAnswer> => {
+    const start = await ctx.db
+      .query("slackLinkStarts")
+      .withIndex("by_code", (q) => q.eq("code", args.code.toUpperCase()))
+      .unique();
+    const refused = {
+      ok: false,
+      message:
+        'That code didn\'t work. Make a new one in the dashboard (Settings, Slack, "Link my Slack") and send it within 15 minutes.',
+    };
+    if (!start || start.kind) return refused;
+    await ctx.db.delete(start._id);
+    if (Date.now() - start.createdAt > LINK_CODE_MS) return refused;
+    const connection = await ctx.db
+      .query("slackConnections")
+      .withIndex("by_slack_team", (q) => q.eq("slackTeamId", args.slackTeamId))
+      .unique();
+    if (!connection || connection.organizationId !== start.organizationId) return refused;
+    await linkSlackPerson(ctx, {
+      slackTeamId: args.slackTeamId,
+      slackUserId: args.slackUserId,
+      organizationId: start.organizationId,
+      userId: start.userId,
+    });
+    const member = await ctx.runQuery(components.betterAuth.members.contact, {
+      userId: start.userId,
+    });
+    return {
+      ok: true,
+      message: `Linked. I know you as ${member?.name ?? "you"} on the team now, so ask me anything.`,
+    };
+  },
+});
+
+/** The member a Slack account was linked to by hand on this team, or null. */
+export const linkedUserOf = internalQuery({
+  args: { organizationId: v.string(), slackTeamId: v.string(), slackUserId: v.string() },
+  handler: async (ctx, args): Promise<string | null> => {
+    const row = await ctx.db
+      .query("slackPeople")
+      .withIndex("by_slack_user", (q) =>
+        q.eq("slackTeamId", args.slackTeamId).eq("slackUserId", args.slackUserId),
+      )
+      .unique();
+    return row?.linkedAt && row.organizationId === args.organizationId ? row.userId : null;
+  },
+});
+
+/** The Slack accounts members linked by hand on this workspace. */
+export const linkedSlackUsers = internalQuery({
+  args: { organizationId: v.string(), slackTeamId: v.string() },
+  handler: async (ctx, args) => {
+    const rows = await ctx.db
+      .query("slackPeople")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .take(500);
+    return rows
+      .filter((row) => row.linkedAt && row.slackTeamId === args.slackTeamId)
+      .map((row) => ({ userId: row.userId, slackUserId: row.slackUserId }));
   },
 });
 
@@ -213,7 +346,7 @@ export const installation = internalAction({
       organizationId: row.organizationId,
       botUserId: row.botUserId,
       botToken: await decryptSecret(row.botTokenCipher),
-      signingSecret: await decryptSecret(row.signingSecretCipher),
+      signingSecret: await signingSecretOf(row),
     };
   },
 });
@@ -246,7 +379,8 @@ export const rememberPerson = internalMutation({
         q.eq("slackTeamId", args.slackTeamId).eq("slackUserId", args.slackUserId),
       )
       .unique();
-    if (existing) await ctx.db.replace(existing._id, args);
+    // A link made by hand stays one.
+    if (existing) await ctx.db.replace(existing._id, { ...args, linkedAt: existing.linkedAt });
     else await ctx.db.insert("slackPeople", args);
   },
 });
@@ -259,7 +393,14 @@ export type SlackPerson =
       organizationId: string;
       convexToken: string;
     }
-  | { ok: false; reason: "not_connected" | "no_email" | "not_member"; email: string | null }
+  | {
+      ok: false;
+      reason: "not_connected" | "no_email" | "not_member";
+      email: string | null;
+      // Where they connect their Slack to their account in one go (Sign in with Slack),
+      // when this dashboard has its own Slack app. Null: they link with a code instead.
+      connectUrl?: string | null;
+    }
   // The team's trial is over, the team or person is blocked, or they have sent a great
   // many messages in a short time. `message` says which, for the person.
   | { ok: false; reason: "refused"; email: null; message: string };
@@ -293,7 +434,9 @@ export const person = internalAction({
         organizationId: connection.organizationId,
         userId,
       });
-      return answer.ok ? null : { ok: false, reason: "refused", email: null, message: answer.message };
+      return answer.ok
+        ? null
+        : { ok: false, reason: "refused", email: null, message: answer.message };
     };
     if (known && knownMember && known.sessionExpiresAt - Date.now() > RENEW_MS) {
       const refused = await turn(knownMember.userId);
@@ -310,10 +453,17 @@ export const person = internalAction({
       }
     }
 
-    const email = await emailOf(await decryptSecret(connection.botTokenCipher), args.slackUserId);
-    if (!email) return { ok: false, reason: "no_email", email: null };
-    const member = team.members.find((candidate) => candidate.email.toLowerCase() === email);
-    if (!member) return { ok: false, reason: "not_member", email };
+    // Linked by hand with a code from Settings: known whatever their Slack email says.
+    let member = known?.linkedAt ? knownMember : undefined;
+    if (!member) {
+      const email = await emailOf(await decryptSecret(connection.botTokenCipher), args.slackUserId);
+      const connectUrl = slackAppReady()
+        ? connectPageUrl("slack", connection.organizationId)
+        : null;
+      if (!email) return { ok: false, reason: "no_email", email: null, connectUrl };
+      member = team.members.find((candidate) => candidate.email.toLowerCase() === email);
+      if (!member) return { ok: false, reason: "not_member", email, connectUrl };
+    }
     const refused = await turn(member.userId);
     if (refused) return refused;
 

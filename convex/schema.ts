@@ -26,6 +26,8 @@ export const nodeValidator = v.object({
     v.literal("sound-effects"),
     // Has the AI plan which motion graphics go where, for the Add Motion Graphics after it.
     v.literal("motion-plan"),
+    // Writes a carousel from what each video says (AI), then draws it in the team's brand.
+    v.literal("carousel"),
     // Takes long pauses and retakes out of each recording; can split out its hook takes.
     v.literal("cleanup"),
     // Measures each video before editing and stops or warns when one has a problem.
@@ -34,6 +36,8 @@ export const nodeValidator = v.object({
     v.literal("subtitles"),
     // Posts the files that reach it, with the run's details, to an address.
     v.literal("send"),
+    // Edit In A Style: its edit style is laid onto the steps after it as a run starts.
+    v.literal("edit-style"),
   ),
   stepId: v.optional(v.string()),
   label: v.optional(v.string()),
@@ -94,6 +98,30 @@ export const takePartValidator = v.union(
   v.literal("graphic"),
   v.literal("recording"),
   v.literal("screen"),
+);
+
+const stepTargetValidator = v.object({ role: v.string(), name: v.string(), nth: v.number() });
+
+/** One step of a page recording's click path (lib/pageRecording.ts WalkStep). */
+export const walkStepValidator = v.union(
+  v.object({ do: v.literal("goto"), url: v.string() }),
+  v.object({ do: v.literal("click"), target: stepTargetValidator }),
+  v.object({ do: v.literal("hover"), target: stepTargetValidator }),
+  v.object({
+    do: v.literal("type"),
+    target: stepTargetValidator,
+    text: v.string(),
+    clear: v.boolean(),
+  }),
+  v.object({ do: v.literal("press"), key: v.string() }),
+  v.object({ do: v.literal("select"), target: stepTargetValidator, label: v.string() }),
+  v.object({
+    do: v.literal("scroll"),
+    direction: v.union(v.literal("up"), v.literal("down")),
+    amount: v.number(),
+  }),
+  v.object({ do: v.literal("back") }),
+  v.object({ do: v.literal("pause"), ms: v.number() }),
 );
 
 export const cutValidator = v.object({ what: v.string(), where: v.string() });
@@ -225,6 +253,17 @@ export const libraryKindValidator = v.union(
   v.literal("other"),
 );
 
+export const teamSkillValidator = v.object({
+  name: v.string(),
+  description: v.string(),
+  instructions: v.string(),
+});
+
+export const teamAgentContentValidator = v.object({
+  instructions: v.string(),
+  skills: v.array(teamSkillValidator),
+});
+
 export const agentSettingsValidator = v.object({
   model: v.union(v.string(), v.null()),
   houseRules: v.string(),
@@ -241,7 +280,7 @@ export const brandValidator = v.object({
   outro: v.optional(v.string()),
 });
 
-const captionLookValidator = v.object({
+export const captionLookValidator = v.object({
   style: v.optional(
     v.union(
       v.literal("highlight"),
@@ -264,6 +303,10 @@ const captionLookValidator = v.object({
   position: v.optional(
     v.union(v.literal("top_center"), v.literal("middle_center"), v.literal("bottom_center")),
   ),
+  box: v.optional(v.boolean()),
+  box_color: v.optional(v.string()),
+  box_padding: v.optional(v.number()),
+  pop: v.optional(v.boolean()),
 });
 
 /** A team's captions: misheard words and how to write them, saved looks, a look per shape. */
@@ -288,6 +331,19 @@ export const motionSetupValidator = v.object({
     ending: v.string(),
     sound: v.string(),
     showsUnsaid: v.boolean(),
+    // How lower thirds, titles and chapters are laid out, from a titles kit.
+    designs: v.optional(
+      v.object({
+        lower_third: v.optional(v.string()),
+        title: v.optional(v.string()),
+        chapter: v.optional(v.string()),
+        follow: v.optional(v.string()),
+        quote: v.optional(v.string()),
+        logo: v.optional(v.string()),
+      }),
+    ),
+    // A sound kit's swaps: one of the nine usual sounds -> the toolkit sound played instead.
+    soundSet: v.optional(v.record(v.string(), v.string())),
   }),
   hostName: v.string(),
   hostRole: v.string(),
@@ -301,6 +357,25 @@ export const motionSetupValidator = v.object({
 // organization id, and every read or write checks membership first (lib/authz.ts).
 // For one kind of news: whether it shows under the bell, is emailed, and goes to each
 // chat app the member linked. Left out: the kind's default.
+// Where someone asked for, or stopped, product news.
+const newsSource = v.union(
+  v.literal("signup"),
+  v.literal("website"),
+  v.literal("settings"),
+  v.literal("unsubscribe_link"),
+  v.literal("complaint"),
+  v.literal("operator"),
+);
+
+// Who a broadcast goes to: people who asked for product news, or account holders, for
+// notices about their account or the service (never marketing).
+const broadcastAudience = v.union(
+  v.literal("news"),
+  v.literal("accounts"),
+  v.literal("trial_teams"),
+  v.literal("paid_teams"),
+);
+
 const kindChannels = v.object({
   bell: v.optional(v.boolean()),
   email: v.optional(v.boolean()),
@@ -316,6 +391,18 @@ const chatAppValidator = v.union(
   v.literal("discord"),
   v.literal("teams"),
 );
+
+/**
+ * Set on an uploaded or library file left on a storage the team used before it switched
+ * servers (convex/leftBehind.ts): which storage, so a file on the hosted storage can still
+ * be read from there, and one on another earlier storage is shown as out of reach.
+ */
+export const storedOnValidator = v.object({
+  // The storage of the server the operator lends (HOSTED_TOOLKIT_URL).
+  hosted: v.boolean(),
+  bucket: v.string(),
+  endpoint: v.union(v.null(), v.string()),
+});
 
 export default defineSchema({
   toolkitConnections: defineTable({
@@ -407,6 +494,8 @@ export default defineSchema({
     zoomImportId: v.optional(v.id("zoomImports")),
     // A sample being studied for its look: its sheet of frames or cuts.
     lookStudyId: v.optional(v.id("lookStudies")),
+    // A preview of an effect: the cut of the team's video, or the effect drawn on it.
+    stylePreviewId: v.optional(v.id("stylePreviews")),
     // Set when the job brings a Google Meet recording into the team's folder.
     googleMeetImportId: v.optional(v.id("googleMeetImports")),
     microsoftImportId: v.optional(v.id("microsoftImports")),
@@ -414,9 +503,27 @@ export default defineSchema({
     dropboxImportId: v.optional(v.id("dropboxImports")),
     // Set when the job brings a video from a pasted link into the team's folder.
     linkImportId: v.optional(v.id("linkImports")),
+    // A carousel drawn outside a run (Edit Slides, the agent, an MCP client): what its files
+    // are called in the library and what they were made from, once they are drawn.
+    carouselFor: v.optional(
+      v.object({
+        title: v.string(),
+        parentId: v.optional(v.id("libraryItems")),
+        clientId: v.optional(v.id("clients")),
+      }),
+    ),
+    // When the daily clean-up looked at the job's in-between files and took away the ones
+    // nothing points to (inBetweenFiles.ts). Left out: not looked at yet.
+    outputsClearedAt: v.optional(v.number()),
+    // Set when the job makes a take of a storyboard's video, or joins its takes.
+    storyboardVideoId: v.optional(v.id("storyboardVideos")),
+    // Set when the job makes a moving preview of a clip for the "clips ready" trial tip.
+    tipPreviewId: v.optional(v.id("tipPreviews")),
   })
     .index("by_organization", ["organizationId"])
     .index("by_organization_and_status", ["organizationId", "status"])
+    // The clean-up's list of a team's jobs it has not looked at yet.
+    .index("by_organization_and_outputsClearedAt", ["organizationId", "outputsClearedAt"])
     .index("by_status", ["status"])
     .index("by_sharedToolkit_and_status", ["sharedToolkit", "status"])
     // Jobs handed to be sent, by when: finds a send that broke without reading the queue.
@@ -424,7 +531,46 @@ export default defineSchema({
     // Every job a step in a run sent, earlier tries too, for the step's log.
     .index("by_runStep", ["runStepId"]),
 
+  // A team's own agent (Settings > Agent > Instructions And Skills): the draft being
+  // edited and which numbered version is published. The versions themselves are below.
+  teamAgents: defineTable({
+    organizationId: v.string(),
+    // The number of the version the agent uses; left out until the first publish.
+    published: v.optional(v.number()),
+    // The highest version number given out so far.
+    latest: v.number(),
+    // Changes not published yet; left out when there are none.
+    draft: v.optional(teamAgentContentValidator),
+    draftBy: v.optional(v.string()),
+    draftAt: v.optional(v.number()),
+  }).index("by_organization", ["organizationId"]),
+
+  // Every version a team published, kept so any of them can be put back.
+  teamAgentVersions: defineTable({
+    organizationId: v.string(),
+    number: v.number(),
+    content: teamAgentContentValidator,
+    note: v.optional(v.string()),
+    by: v.string(),
+    byName: v.string(),
+    at: v.number(),
+  }).index("by_organization_number", ["organizationId", "number"]),
+
   // Per-team settings. A team without a row uses the defaults.
+  // Sign-ins with ChatGPT started from Settings and not finished yet (chatgptPlan.ts). The
+  // PKCE verifier is kept encrypted until the person pastes back the address they land on.
+  chatgptSignIns: defineTable({
+    organizationId: v.string(),
+    state: v.string(),
+    nonce: v.string(),
+    verifierCipher: v.string(),
+    hostId: v.string(),
+    clientId: v.union(v.string(), v.null()),
+    startedBy: v.string(),
+    expiresAt: v.number(),
+  })
+    .index("by_state", ["state"])
+    .index("by_organization", ["organizationId"]),
   teamSettings: defineTable({
     organizationId: v.string(),
     // How many jobs this team may have on the toolkit at the same time.
@@ -437,6 +583,9 @@ export default defineSchema({
     music: v.optional(musicValidator),
     // How many times a failed step in a run tries again before the run fails.
     stepRetries: v.optional(v.number()),
+    // Days after a run finishes that its in-between files are taken away (inBetweenFiles.ts).
+    // Left out: never; the team has to switch the clean-up on.
+    clearInBetweenDays: v.optional(v.number()),
     // The most one run may spend on AI steps, in millionths of a dollar. Left out: no
     // limit (automation-core ai-spend.ts).
     aiLimit: v.optional(v.number()),
@@ -454,15 +603,45 @@ export default defineSchema({
     anthropicKey: v.optional(
       v.object({ cipher: v.string(), hint: v.string(), setBy: v.string(), setAt: v.number() }),
     ),
-    // The team's browser cookies for video sites (videoCookies.ts), sent with each video
-    // brought in from a link, to get past sign-in walls. Kept encrypted; shown by site only.
-    videoCookies: v.optional(
+    // The team's ChatGPT plan, when someone signed in with ChatGPT on a self-hosted copy:
+    // the agent can then run on the plan's models (chatgptPlan.ts). The tokens are kept
+    // encrypted in `cipher`; only the agent server gets an access token, never a browser.
+    chatgptPlan: v.optional(
       v.object({
         cipher: v.string(),
-        sites: v.array(v.string()),
+        clientId: v.string(),
+        hostId: v.string(),
+        email: v.union(v.string(), v.null()),
+        models: v.array(v.object({ slug: v.string(), name: v.string() })),
+        // When the access token in `cipher` stops working, in ms.
+        expiresAt: v.number(),
+        // While one call refreshes the tokens, others wait instead of refreshing too: the
+        // refresh token changes each time, so a second refresh would fail.
+        refreshingUntil: v.optional(v.number()),
         setBy: v.string(),
         setAt: v.number(),
       }),
+    ),
+    // The host id and client id this team signs in to ChatGPT with, kept after signing out
+    // so a later sign-in reuses them, as OpenAI asks (chatgptPlan.ts).
+    chatgptClient: v.optional(
+      v.object({
+        hostId: v.string(),
+        clientId: v.optional(v.string()),
+        email: v.optional(v.string()),
+      }),
+    ),
+    // The team's browser cookies for video sites (Site Sign-Ins, videoCookies.ts), one
+    // entry per site, each kept encrypted and sent only with a download from that site.
+    siteCookies: v.optional(
+      v.array(
+        v.object({
+          site: v.string(),
+          cipher: v.string(),
+          setBy: v.string(),
+          setAt: v.number(),
+        }),
+      ),
     ),
     // What the team makes and where it posts, from setting up (content-goals.ts). The
     // posting apps also become the agent's default platforms.
@@ -686,10 +865,28 @@ export default defineSchema({
     // The person who pressed "Run now"; null when a trigger started it.
     startedBy: v.union(v.null(), v.string()),
     finishedAt: v.union(v.null(), v.number()),
+    // The edit styles its Edit In A Style steps laid on, each with the version used.
+    editStyles: v.optional(
+      v.array(
+        v.object({
+          nodeId: v.string(),
+          id: v.string(),
+          name: v.string(),
+          version: v.number(),
+          strength: v.union(v.literal("light"), v.literal("normal"), v.literal("strong")),
+        }),
+      ),
+    ),
     // How many times steps in this run have tried again after failing.
     retries: v.optional(v.number()),
     // How many times someone picked this run up where it stopped after it failed.
     pickedUp: v.optional(v.number()),
+    // Set when the run failed but at least one of its branches finished: what that branch
+    // made is kept in Files and the run shows as partly done.
+    partly: v.optional(v.boolean()),
+    // The finished files already copied into the team's folder, so picking a partly done
+    // run up and finishing it does not copy them a second time.
+    keptLinks: v.optional(v.array(v.string())),
     // Set when someone tested one step on its own: that step's node id. Nobody is
     // alerted when a test fails, since the person testing is watching it.
     test: v.optional(v.string()),
@@ -820,6 +1017,10 @@ export default defineSchema({
         v.literal("send"),
         v.literal("hear"),
         v.literal("translate"),
+        // A Carousel From A Video step taking a picture from each video for its slides.
+        v.literal("frames"),
+        // A "cleanup" step checking each cleaned file's lip sync against the recording.
+        v.literal("sync"),
       ),
     ),
     // For "Caption video" with a caption language, or Translate Subtitles: its videos have
@@ -897,6 +1098,12 @@ export default defineSchema({
           end: v.number(),
           title: v.string(),
           why: v.string(),
+          // Its virality score, 0 to 99, and the four ratings it is made of, each 1 to 10
+          // (viralityScore in automation-core). Missing on moments picked before scores.
+          score: v.optional(v.number()),
+          scoreParts: v.optional(
+            v.object({ hook: v.number(), flow: v.number(), value: v.number(), fit: v.number() }),
+          ),
           text: v.string(),
         }),
       ),
@@ -964,6 +1171,35 @@ export default defineSchema({
           labels: v.array(v.union(v.string(), v.null())),
           // Who filmed it: from the step, or the creator's folder the file was dropped in.
           creator: v.optional(v.string()),
+          // Frames each join's sound led its picture by (J-cuts), when on.
+          jcut: v.optional(v.number()),
+          // The lip-sync check of each file made, in the order of `labels`; null when it
+          // could not be run (an older toolkit).
+          sync: v.optional(
+            v.array(
+              v.union(
+                v.null(),
+                v.object({
+                  inSync: v.union(v.boolean(), v.null()),
+                  checked: v.number(),
+                  off: v.array(v.object({ at: v.number(), lateMs: v.number() })),
+                  worstMs: v.union(v.number(), v.null()),
+                }),
+              ),
+            ),
+          ),
+        }),
+      ),
+    ),
+    // For a "cleanup" step: the lip-sync check each made file is sent once it is cut, in
+    // the order of the step's render jobs, and the files and codes kept while it runs.
+    syncChecks: v.optional(
+      v.array(
+        v.object({
+          source: v.string(),
+          segments: v.array(v.object({ start: v.number(), end: v.number(), output: v.number() })),
+          rate: v.number(),
+          lead_frames: v.optional(v.number()),
         }),
       ),
     ),
@@ -1026,7 +1262,7 @@ export default defineSchema({
 
   // A video's words with when each is said, from a transcript made with word timestamps,
   // kept so the same video is not transcribed again (Find more moments, Chapters after
-  // Best moments). `source` is the file's address without its query, so a fresh signed
+  // Best Moments). `source` is the file's address without its query, so a fresh signed
   // link to the same file still finds it. t: the word, s: start, e: end, in seconds.
   spokenWords: defineTable({
     organizationId: v.string(),
@@ -1045,7 +1281,7 @@ export default defineSchema({
     savedAt: v.number(),
   }).index("by_source", ["organizationId", "source"]),
 
-  // The model's answer to a Best moments or Chapters question, kept so the same question
+  // The model's answer to a Best Moments or Chapters question, kept so the same question
   // (the same transcript, settings and house rules) is not paid for twice. `question` is
   // the question's SHA-256. Forgotten after 30 days (crons.ts).
   pickAnswers: defineTable({
@@ -1069,7 +1305,7 @@ export default defineSchema({
     .index("by_step", ["runStepId"])
     .index("by_organization", ["organizationId"]),
 
-  // A moment a Best moments step cut from a video, so a later run on the same video can
+  // A moment a Best Moments step cut from a video, so a later run on the same video can
   // find new ones instead of the same again.
   pickedMoments: defineTable({
     organizationId: v.string(),
@@ -1238,9 +1474,63 @@ export default defineSchema({
     userId: v.string(),
     sessionToken: v.string(),
     sessionExpiresAt: v.number(),
+    // Linked on purpose with a code from Settings, because their Slack email is not the
+    // one they use here. Such a link is kept whatever their Slack email says.
+    linkedAt: v.optional(v.number()),
   })
     .index("by_slack_user", ["slackTeamId", "slackUserId"])
+    .index("by_organization", ["organizationId"])
+    .index("by_member", ["organizationId", "userId"]),
+
+  // A one-time code a member made in Settings to link their Slack account by hand: they
+  // send "link <code>" to the team's Slack app, which proves the Slack account is theirs.
+  // Also a sign-in started with the dashboard's own Slack app (slackOAuth.ts): `code` is
+  // then the state sent to Slack, and `kind` says whether it adds the app or links a person.
+  slackLinkStarts: defineTable({
+    code: v.string(),
+    kind: v.optional(v.union(v.literal("install"), v.literal("person"))),
+    organizationId: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_code", ["code"])
     .index("by_organization", ["organizationId"]),
+
+  // A one-time upload page the agent sent someone in a chat app (convex/chatUploads.ts):
+  // files picked there go straight to the team's bucket, as that person, for an hour.
+  // The token in the page's address is kept only as its SHA-256.
+  // A video or sound file someone sent the team's Slack app, being copied into the bucket
+  // (slackFiles.ts). One row per Slack file, so Slack's retries never copy it twice.
+  slackFileCopies: defineTable({
+    slackTeamId: v.string(),
+    fileId: v.string(),
+    organizationId: v.string(),
+    uploadId: v.optional(v.id("uploads")),
+    at: v.number(),
+  })
+    .index("by_file", ["slackTeamId", "fileId"])
+    .index("by_organization", ["organizationId"]),
+
+  chatUploadLinks: defineTable({
+    tokenHash: v.string(),
+    organizationId: v.string(),
+    userId: v.string(),
+    app: v.union(
+      v.literal("slack"),
+      v.literal("discord"),
+      v.literal("telegram"),
+      v.literal("teams_chat"),
+    ),
+    // The agent server's name for the chat it came from, so "got it" goes back there.
+    chatRef: v.optional(v.string()),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    uploadIds: v.array(v.id("uploads")),
+  })
+    .index("by_token_hash", ["tokenHash"])
+    .index("by_organization", ["organizationId"])
+    .index("by_member", ["organizationId", "userId"])
+    .index("by_expires", ["expiresAt"]),
 
   // Discord servers a team added the dashboard's one Discord bot to. The bot itself is
   // the deployment's (DISCORD_* env on the agent server and here), never a team's.
@@ -1351,6 +1641,10 @@ export default defineSchema({
     linkedAt: v.number(),
     sessionToken: v.optional(v.string()),
     sessionExpiresAt: v.optional(v.number()),
+    // Their 1:1 chat with the bot, where their own alerts go. Kept from the first message
+    // they send the bot there, or made by the dashboard the first time it writes to them.
+    personalConversationId: v.optional(v.string()),
+    personalServiceUrl: v.optional(v.string()),
   })
     .index("by_aad_user", ["aadObjectId", "organizationId"])
     .index("by_member", ["organizationId", "userId"]),
@@ -1864,6 +2158,128 @@ export default defineSchema({
     at: v.number(),
   }).index("by_email", ["email"]),
 
+  // Product news (newsletters): one row per email address that asked for it, with or
+  // without an account. Website sign-ups stay "pending" until they confirm by email
+  // (double opt-in). Only "subscribed" rows get product news. See convex/news.ts.
+  subscribers: defineTable({
+    email: v.string(),
+    userId: v.optional(v.string()),
+    name: v.optional(v.string()),
+    status: v.union(v.literal("pending"), v.literal("subscribed"), v.literal("unsubscribed")),
+    source: newsSource,
+    subscribedAt: v.optional(v.number()),
+    unsubscribedAt: v.optional(v.number()),
+    // When the confirmation email last went out, for a website sign-up.
+    confirmSentAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_user", ["userId"])
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_updated", ["updatedAt"]),
+
+  // Every time someone agreed to, confirmed or stopped product news: the proof of consent
+  // EU and Canadian law ask for. Never changed or deleted, except with the person's account.
+  // People who asked to test Takewon in beta on the website (convex/beta.ts). The site
+  // sends each sign-up here server to server; the operator invites them from the Admin
+  // page Beta Testers, and the row turns "joined" when that address makes an account.
+  betaTesters: defineTable({
+    email: v.string(),
+    name: v.string(),
+    // Their answers as the form asked them: the question, then what they picked or wrote.
+    answers: v.array(v.object({ question: v.string(), answer: v.string() })),
+    link: v.optional(v.string()),
+    // Where they heard about it, as the form's own words ("The KINN").
+    source: v.optional(v.string()),
+    // Whether they ticked the form's newsletter box (that consent is in consentRecords).
+    newsletter: v.boolean(),
+    status: v.union(v.literal("applied"), v.literal("invited"), v.literal("joined")),
+    timesApplied: v.number(),
+    appliedAt: v.number(),
+    invitedAt: v.optional(v.number()),
+    joinedAt: v.optional(v.number()),
+    userId: v.optional(v.string()),
+    checkInSentAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_updated", ["updatedAt"]),
+
+  consentRecords: defineTable({
+    email: v.string(),
+    userId: v.optional(v.string()),
+    action: v.union(v.literal("requested"), v.literal("given"), v.literal("withdrawn")),
+    source: newsSource,
+    // The exact words the person agreed to, where there were any.
+    wording: v.optional(v.string()),
+    // A keyed hash of their network (lib/clientIp.ts), never the address itself.
+    networkKey: v.optional(v.string()),
+    userAgent: v.optional(v.string()),
+    broadcastId: v.optional(v.id("broadcasts")),
+    at: v.number(),
+  })
+    .index("by_email", ["email", "at"])
+    .index("by_broadcast", ["broadcastId"]),
+
+  // Emails the operator writes on the Send An Email page (convex/broadcasts.ts).
+  broadcasts: defineTable({
+    subject: v.string(),
+    heading: v.optional(v.string()),
+    body: v.string(),
+    button: v.optional(v.object({ label: v.string(), url: v.string() })),
+    audience: broadcastAudience,
+    status: v.union(
+      v.literal("scheduled"),
+      v.literal("sending"),
+      v.literal("sent"),
+      v.literal("cancelled"),
+      v.literal("failed"),
+    ),
+    scheduledFor: v.optional(v.number()),
+    scheduledJob: v.optional(v.id("_scheduled_functions")),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    startedAt: v.optional(v.number()),
+    finishedAt: v.optional(v.number()),
+    // Why sending stopped, in plain words.
+    problem: v.optional(v.string()),
+    // Running counts, kept as each batch, bounce and unsubscribe comes in.
+    recipients: v.number(),
+    sent: v.number(),
+    failed: v.number(),
+    skipped: v.number(),
+    bounced: v.number(),
+    complaints: v.number(),
+    unsubscribed: v.number(),
+  })
+    .index("by_created", ["createdAt"])
+    .index("by_status", ["status"]),
+
+  // One row per person a broadcast goes to.
+  broadcastDeliveries: defineTable({
+    broadcastId: v.id("broadcasts"),
+    email: v.string(),
+    userId: v.optional(v.string()),
+    status: v.union(
+      v.literal("queued"),
+      v.literal("sending"),
+      v.literal("sent"),
+      v.literal("failed"),
+      v.literal("skipped"),
+    ),
+    // Which batch of up to 100 took it, while it is being sent.
+    batch: v.optional(v.number()),
+    detail: v.optional(v.string()),
+    messageId: v.optional(v.string()),
+    // What toSend reported later about this email.
+    problem: v.optional(v.union(v.literal("bounced"), v.literal("complaint"))),
+    at: v.number(),
+  })
+    .index("by_broadcast", ["broadcastId", "status"])
+    .index("by_broadcast_and_email", ["broadcastId", "email"])
+    .index("by_email", ["email", "at"]),
+
   notificationPreferences: defineTable({
     organizationId: v.string(),
     userId: v.string(),
@@ -1882,6 +2298,7 @@ export default defineSchema({
         clip_finished: v.optional(kindChannels),
         footage_problem: v.optional(kindChannels),
         rights_ending: v.optional(kindChannels),
+        trial_tips: v.optional(kindChannels),
       }),
     ),
     // "now": each email as it happens. "daily": one summary a day at `digestHour` in
@@ -1932,19 +2349,59 @@ export default defineSchema({
     askedAt: v.number(),
   }).index("by_organization_and_key", ["organizationId", "key"]),
 
+  // The last listing of one folder on the Files page, shown at once on the next visit while
+  // the bucket is read again (files.list keeps it fresh). Only the first page, without the
+  // details read from each file, which the page adds from uploads and bucketFiles.
+  folderListings: defineTable({
+    organizationId: v.string(),
+    prefix: v.string(),
+    folders: v.array(v.object({ key: v.string(), name: v.string() })),
+    files: v.array(
+      v.object({
+        key: v.string(),
+        name: v.string(),
+        size: v.number(),
+        lastModified: v.number(),
+        kind: v.union(
+          v.literal("video"),
+          v.literal("audio"),
+          v.literal("image"),
+          v.literal("other"),
+        ),
+        uploadId: v.union(v.null(), v.id("uploads")),
+        platform: v.union(v.null(), v.string()),
+        usedAs: v.union(
+          v.null(),
+          v.literal("logo"),
+          v.literal("music"),
+          v.literal("card"),
+          v.literal("intro"),
+          v.literal("outro"),
+        ),
+      }),
+    ),
+    next: v.union(v.null(), v.string()),
+    readAt: v.number(),
+  }).index("by_organization_and_prefix", ["organizationId", "prefix"]),
+
   // Files people upload from the browser. The bytes go straight to the team's bucket;
   // this row only records where they are.
   uploads: defineTable({
     organizationId: v.string(),
     key: v.string(),
+    // Left on an earlier storage when the team switched servers; missing when it is on
+    // the team's storage now.
+    storedOn: v.optional(storedOnValidator),
     fileName: v.string(),
     contentType: v.string(),
     size: v.number(),
     status: v.union(v.literal("uploading"), v.literal("ready")),
     createdBy: v.string(),
     // "brand" for a logo or a music track added in Settings. Those are kept to be used
-    // by steps, so they never start an automation.
-    purpose: v.optional(v.literal("brand")),
+    // by steps, so they never start an automation. "recording" for a page recording the
+    // agent made for a storyboard take: in the library, but it starts no automation either
+    // (it has no voice to transcribe, and it is material for an edit).
+    purpose: v.optional(v.union(v.literal("brand"), v.literal("recording"))),
     // Where the file came from, when it was not the browser: a meeting recording brought
     // in from a connected Zoom or Google account.
     source: v.optional(
@@ -1954,6 +2411,11 @@ export default defineSchema({
         v.literal("microsoft"),
         v.literal("dropbox"),
         v.literal("link"),
+        // Sent from a chat app, through the upload page the agent sent there.
+        v.literal("slack"),
+        v.literal("discord"),
+        v.literal("telegram"),
+        v.literal("teams_chat"),
       ),
     ),
     // The page a video brought in from a link came from.
@@ -2229,6 +2691,98 @@ export default defineSchema({
     .index("by_chapter", ["chapterId"])
     .index("by_organization", ["organizationId"]),
 
+  // A take's page recording (convex/pageRecordings.ts): the page it starts on, what to
+  // show, the saved sign-in to open it with, and the click path the agent worked out, kept
+  // so the take can be recorded again the same way. One row per take, the latest.
+  takeRecordings: defineTable({
+    organizationId: v.string(),
+    storyboardId: v.id("storyboards"),
+    takeId: v.id("storyboardTakes"),
+    url: v.string(),
+    notes: v.string(),
+    signInId: v.optional(v.id("recordingSignIns")),
+    // Set once a take has been recorded. Recording again with the same path plays these.
+    steps: v.optional(v.array(walkStepValidator)),
+    // "finding" and "found": a take given no address, whose page the agent searches for
+    // and the person checks before it is recorded. "asking": the line is about the
+    // person's own site and nothing says which, so the take asks them.
+    status: v.union(
+      v.literal("queued"),
+      v.literal("finding"),
+      v.literal("found"),
+      v.literal("asking"),
+      v.literal("recording"),
+      v.literal("saving"),
+      v.literal("done"),
+      v.literal("failed"),
+    ),
+    // For a page the agent found: a picture of it and its title, and pages turned down.
+    previewId: v.optional(v.id("_storage")),
+    pageTitle: v.optional(v.string()),
+    avoid: v.optional(v.array(v.string())),
+    // The site the person said the line is about, answering "Which site is this about?".
+    // Sent with the next search, which keeps it in their Knowledge (the team's, if shared).
+    site: v.optional(v.object({ url: v.string(), share: v.boolean() })),
+    // Why it was not recorded, in words a person can act on.
+    problem: v.optional(v.string()),
+    // The finished video, one of the team's uploads.
+    uploadId: v.optional(v.id("uploads")),
+    durationMs: v.optional(v.number()),
+    // Whether this one plays the saved path (true) or has the agent work one out.
+    again: v.boolean(),
+    requestedBy: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_take", ["takeId"])
+    .index("by_storyboard", ["storyboardId"])
+    .index("by_organization", ["organizationId"]),
+
+  // A team's saved sign-in for page recordings: a site someone signed in to once, kept as a
+  // named Firecrawl profile (cookies, local storage). The password never comes here.
+  recordingSignIns: defineTable({
+    organizationId: v.string(),
+    name: v.string(),
+    url: v.string(),
+    // The Firecrawl profile it is kept as (lib/pageRecording.ts profileName).
+    profile: v.string(),
+    status: v.union(v.literal("signing_in"), v.literal("saved")),
+    // The Firecrawl session someone is signing in with, while they are.
+    sessionId: v.optional(v.string()),
+    savedAt: v.optional(v.number()),
+    // Whose sign-in it is. Only they record with it, unless they share it with the team
+    // (a team account everyone may use). Left out: theirs alone.
+    createdBy: v.string(),
+    shared: v.optional(v.boolean()),
+  }).index("by_organization", ["organizationId"]),
+
+  // A storyboard made into one finished video: each take made in its scene, then the
+  // takes joined in order. Its file goes to Files once it is made.
+  storyboardVideos: defineTable({
+    organizationId: v.string(),
+    storyboardId: v.id("storyboards"),
+    // Only this chapter. Left out when it is the whole storyboard.
+    chapterId: v.optional(v.id("storyboardChapters")),
+    title: v.string(),
+    aspect: v.union(v.literal("16:9"), v.literal("9:16"), v.literal("1:1"), v.literal("4:5")),
+    status: v.union(v.literal("working"), v.literal("done"), v.literal("failed")),
+    // Each take going in, by its number in the storyboard, and the job that makes it.
+    takes: v.array(v.object({ number: v.number(), jobId: v.id("jobs") })),
+    // Takes left out because a file they need is not in yet, by number.
+    skipped: v.array(v.number()),
+    // Takes shown Full Screen because what goes beside you is not in yet, by number.
+    plain: v.array(v.number()),
+    // The job that joins the takes, once they are all made.
+    joinJobId: v.optional(v.id("jobs")),
+    // The finished file, once it is in Files.
+    libraryItemId: v.optional(v.id("libraryItems")),
+    url: v.optional(v.string()),
+    error: v.optional(v.string()),
+    startedBy: v.string(),
+    finishedAt: v.optional(v.number()),
+  })
+    .index("by_storyboard", ["storyboardId"])
+    .index("by_organization", ["organizationId"]),
+
   // A post planned on the content calendar: what goes out, where, and when. With no time
   // it waits in the calendar's side list; queued ones fill the team's repeating slots.
   // Nothing is posted for the team yet, so "posted" is set by hand.
@@ -2286,8 +2840,13 @@ export default defineSchema({
     // or else the address the toolkit gave it.
     key: v.optional(v.string()),
     url: v.optional(v.string()),
+    // Left on an earlier storage when the team switched servers; missing when `key` is on
+    // the team's storage now.
+    storedOn: v.optional(storedOnValidator),
     // The upload it is, for an uploaded file.
     uploadId: v.optional(v.id("uploads")),
+    // The page a video brought in from a link came from, to name its site ("From YouTube").
+    sourceUrl: v.optional(v.string()),
     // The service an upload came from (the upload's source), for the Library's From filter.
     // Missing for one sent from a computer, and on files added before 2026-11-24.
     importedFrom: v.optional(
@@ -2297,6 +2856,11 @@ export default defineSchema({
         v.literal("microsoft"),
         v.literal("dropbox"),
         v.literal("link"),
+        // Sent from a chat app, through the upload page the agent sent there.
+        v.literal("slack"),
+        v.literal("discord"),
+        v.literal("telegram"),
+        v.literal("teams_chat"),
       ),
     ),
     // For a file an automation made: the run, and the automation's name at the time.
@@ -2305,8 +2869,14 @@ export default defineSchema({
     // For a clip an automation made for a platform: that platform, such as "TikTok"
     // (one of the Clips platforms, clips.ts).
     platform: v.optional(v.string()),
+    // For a thumbnail the Make Thumbnails step made: the platform it is sized for, such as
+    // "YouTube" (THUMBNAIL_PLATFORMS in the step catalog), and which version it is.
+    thumbnail: v.optional(v.object({ platform: v.string(), version: v.number() })),
     // The file it was made from, such as the episode a clip was cut from.
     parentId: v.optional(v.id("libraryItems")),
+    // Part of a carousel: the job that drew it, and which part it is (1, 2, … a slide, 0 the
+    // PDF, -1 the zip of every slide). The job's settings hold the slides as text.
+    carousel: v.optional(v.object({ jobId: v.id("jobs"), page: v.number() })),
     // The client it is for: copied from the run that made it (or the file it was made
     // from), or set by hand. Left out for the team's own files.
     clientId: v.optional(v.id("clients")),
@@ -2336,11 +2906,17 @@ export default defineSchema({
         error: v.optional(v.string()),
         // Short, small faces, little said: it looks like B-Roll (broll.ts looksLikeBroll).
         brollLike: v.optional(v.boolean()),
+        // Looks tried again after the toolkit was busy or out of reach (broll.ts LOOK_TRIES).
+        tries: v.optional(v.number()),
         at: v.number(),
       }),
     ),
     // Set by a person: use it as B-Roll ("yes") or never ("no"), whatever it looks like.
     broll: v.optional(v.union(v.literal("yes"), v.literal("no"))),
+    // A video's own brief, written by a person: pacing and direction ("fast cuts, keep the
+    // pricing story, no jokes about the weather"). The AI planning steps follow it, on top
+    // of the team's house rules. Files made from it use it too (briefOf).
+    brief: v.optional(v.string()),
     // Who brought it in; null for a file an automation made.
     createdBy: v.union(v.null(), v.string()),
   })
@@ -2350,6 +2926,7 @@ export default defineSchema({
     .index("by_organization_and_url", ["organizationId", "url"])
     .index("by_upload", ["uploadId"])
     .index("by_parent", ["parentId"])
+    .index("by_carousel", ["carousel.jobId"])
     .index("by_run", ["runId"])
     .index("by_client", ["clientId"])
     .searchIndex("search_text", { searchField: "searchText", filterFields: ["organizationId"] }),
@@ -2482,6 +3059,31 @@ export default defineSchema({
     .index("by_email_key", ["emailKey"])
     .index("by_network_and_started", ["networkKey", "startedAt"]),
 
+  // The tips a team's owner was sent during its free trial (convex/trialTips.ts), so each
+  // goes once, and the thanks once the team bought.
+  trialTipsSent: defineTable({
+    organizationId: v.string(),
+    tip: v.union(
+      v.literal("first_upload"),
+      v.literal("clips_ready"),
+      v.literal("every_upload"),
+      v.literal("come_back"),
+      v.literal("come_back_later"),
+      v.literal("thanks"),
+    ),
+    sentAt: v.number(),
+  }).index("by_organization_and_tip", ["organizationId", "tip"]),
+
+  // The moving previews being made for a team's "clips ready" tip: one GIF job per clip
+  // (up to three). The tip goes once they are all finished, or after a few minutes with
+  // whatever is ready (trialTips.ts).
+  tipPreviews: defineTable({
+    organizationId: v.string(),
+    runId: v.id("runs"),
+    jobIds: v.array(v.id("jobs")),
+    status: v.union(v.literal("waiting"), v.literal("sent")),
+  }).index("by_organization", ["organizationId"]),
+
   // Where each person signed up from, on the hosted edition: their mailbox however it was
   // written and a keyed hash of their network, never the address itself.
   signUps: defineTable({
@@ -2512,6 +3114,23 @@ export default defineSchema({
   // A sample video being studied for its look, once: the toolkit takes
   // a sheet of frames and finds its cuts, then the model looks at the sheet one time and
   // its answer waits here as a proposal until someone names and saves it.
+  // The latest previews of Style Library effects, drawn on a few seconds of one of the
+  // team's videos (stylePreviews.ts): a cut job, then a draw job.
+  stylePreviews: defineTable({
+    organizationId: v.string(),
+    entryId: v.string(),
+    version: v.number(),
+    uploadId: v.id("uploads"),
+    sourceName: v.string(),
+    status: v.union(v.literal("working"), v.literal("ready"), v.literal("failed")),
+    cutJobId: v.id("jobs"),
+    drawJobId: v.optional(v.id("jobs")),
+    videoUrl: v.optional(v.string()),
+    error: v.optional(v.string()),
+    createdBy: v.string(),
+    at: v.number(),
+  }).index("by_organization_and_entry", ["organizationId", "entryId"]),
+
   lookStudies: defineTable({
     organizationId: v.string(),
     uploadId: v.id("uploads"),
@@ -2525,6 +3144,11 @@ export default defineSchema({
     ),
     sheetJobId: v.id("jobs"),
     cutsJobId: v.optional(v.id("jobs")),
+    // A small copy of the sample, for a model that watches video (LOOK_MODEL on the agent).
+    clipJobId: v.optional(v.id("jobs")),
+    clipUrl: v.optional(v.string()),
+    // The caption's spot cropped as raw pixels, to measure its exact colours.
+    measureJobId: v.optional(v.id("jobs")),
     width: v.number(),
     height: v.number(),
     duration: v.number(),
@@ -2539,6 +3163,48 @@ export default defineSchema({
   // A team's saved looks, which the Match A Saved Look step puts videos into with plain
   // FFmpeg. `frame` is a FrameLook (step-catalog looks.ts); its captions are a team
   // caption style of the same name, kept with the team's other caption styles.
+  // The Style Library's saved entries (packages/style-library): effects, styles and kits a
+  // person, team or client made. Takewon's own entries are in code, not here. Steps point at
+  // an entry by "saved:<id>"; a person's entries are theirs within this team only.
+  styleEntries: defineTable({
+    organizationId: v.string(),
+    level: v.union(v.literal("profile"), v.literal("team"), v.literal("client")),
+    userId: v.optional(v.string()),
+    clientId: v.optional(v.id("clients")),
+    kind: v.string(),
+    kitKind: v.optional(v.string()),
+    name: v.string(),
+    summary: v.string(),
+    whenToUse: v.string(),
+    whenNotTo: v.string(),
+    tags: v.array(v.string()),
+    status: v.union(v.literal("draft"), v.literal("approved")),
+    version: v.number(),
+    // Settings by kind, as the package's StyleEntry body.
+    body: v.any(),
+    preview: v.optional(
+      v.object({ poster: v.optional(v.string()), video: v.optional(v.string()) }),
+    ),
+    assets: v.optional(v.array(v.object({ name: v.string(), licence: v.string() }))),
+    createdBy: v.string(),
+    approvedBy: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_organization_and_kind", ["organizationId", "kind"]),
+  // Every earlier version of a saved entry, so one can be put back and a run can name the
+  // version it used.
+  styleEntryVersions: defineTable({
+    organizationId: v.string(),
+    entryId: v.id("styleEntries"),
+    version: v.number(),
+    name: v.string(),
+    body: v.any(),
+    savedBy: v.string(),
+    at: v.number(),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_entry_and_version", ["entryId", "version"]),
   teamLooks: defineTable({
     organizationId: v.string(),
     name: v.string(),
@@ -2549,7 +3215,11 @@ export default defineSchema({
       contrast: v.number(),
       saturation: v.number(),
       warmth: v.number(),
+      // The team's own colour table (a .cube LUT): the link the toolkit downloads.
+      lut: v.optional(v.string()),
     }),
+    // That LUT's file in this backend's storage (lookLuts.ts), deleted with the look.
+    lutFile: v.optional(v.id("_storage")),
     captionStyle: v.optional(v.string()),
     shotSeconds: v.optional(v.number()),
     notes: v.string(),

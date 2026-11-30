@@ -4,8 +4,10 @@ import {
   VARIANT_MUSIC_STEP,
   beatRecipes,
   editingRecipes,
+  micRecipes,
   moreRecipes,
   recipes,
+  SEPARATE_MIC_STEP,
   variantRecipes,
 } from "@takewon/step-catalog";
 
@@ -172,6 +174,42 @@ const AD_MIDDLE = AD_SHAPES.length - 0.5;
 
 const WORKFLOWS: Starter[] = [
   {
+    id: "edit-in-a-style",
+    category: "clips",
+    name: "Edit In A Style",
+    description:
+      "Pick an edit style from the Effects page, such as Boardroom or Rapid Fire, and each video you upload is edited in it: the pauses cut, then the captions, motion graphics, cutaways, colour and sound the style uses. Parts a style leaves out are skipped, and any setting you change on a step yourself wins.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "video" },
+    nodes: [
+      {
+        id: "style_1",
+        kind: "edit-style",
+        input: { style: "builtin:edit_style/keynote" },
+        position: { x: 0, y: 0 },
+      },
+      { ...cleanup(), position: { x: NODE_GAP, y: 0 } },
+      { id: "broll_1", kind: "broll", input: {}, position: { x: 2 * NODE_GAP, y: 0 } },
+      { id: "motion_plan_1", kind: "motion-plan", input: {}, position: { x: 3 * NODE_GAP, y: 0 } },
+      { id: "motion_1", kind: "motion", input: {}, position: { x: 4 * NODE_GAP, y: 0 } },
+      step("caption_1", "video-caption", 5),
+      step("grade_1", "recipe-colour-grade", 6),
+      step("music_1", "recipe-background-music", 7),
+      step("loudness_1", "recipe-loudness", 8),
+    ],
+    edges: chain(
+      "style_1",
+      "cleanup_1",
+      "broll_1",
+      "motion_plan_1",
+      "motion_1",
+      "caption_1",
+      "grade_1",
+      "music_1",
+      "loudness_1",
+    ),
+  },
+  {
     id: "clean-up-recording",
     category: "clips",
     name: "Clean Up Pauses And Retakes",
@@ -185,7 +223,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "social-clips",
     category: "clips",
-    name: "Clips for social",
+    name: "Clips For Social",
     description:
       "Every long video that arrives is cut at pauses in speech into clips that fit the platform you pick, reframed for it, and captioned.",
     group: "workflow",
@@ -195,7 +233,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "clips-follow-speaker",
     category: "clips",
-    name: "Clips that follow the speaker",
+    name: "Clips That Follow The Speaker",
     description:
       "Every long video that arrives is cut at pauses in speech into vertical clips. In each clip the frame follows whoever is talking and cuts across when someone else speaks, then captions go on.",
     group: "workflow",
@@ -215,7 +253,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "follow-speaker-vertical",
     category: "clips",
-    name: "Vertical that follows the speaker",
+    name: "Vertical That Follows The Speaker",
     description:
       "Each wide video you upload comes back vertical, with the frame on whoever is talking: it holds on them, drifts as they move and cuts across when someone else speaks.",
     group: "workflow",
@@ -226,11 +264,11 @@ const WORKFLOWS: Starter[] = [
   {
     id: "folder-vertical-captions",
     category: "clips",
-    name: "Vertical and captioned from a watched folder",
+    name: "Vertical And Captioned From A Watched Folder",
     description:
       "Drop a video in a folder of your bucket. It is cropped to vertical, captioned, and waits for your approval.",
     group: "workflow",
-    trigger: { kind: "folder", prefix: "incoming/", fileType: "video" },
+    trigger: { kind: "folder", prefix: "Source Videos/", fileType: "video" },
     nodes: [
       step("vertical_1", "recipe-crop-vertical", 0),
       step("caption_1", "video-caption", 1),
@@ -241,7 +279,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "caption-uploads",
     category: "captions",
-    name: "Caption every new upload",
+    name: "Caption Every New Upload",
     description: "Each video you upload comes back with captions burned in.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "video" },
@@ -251,7 +289,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "episode-audio-and-transcript",
     category: "audio",
-    name: "Episode to audio and transcript",
+    name: "Episode To Audio And Transcript",
     description:
       "Upload a recording and get an MP3 and a transcript side by side, ready for show notes.",
     group: "workflow",
@@ -262,7 +300,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "branded-clip",
     category: "pictures",
-    name: "Captioned video with your logo",
+    name: "Captioned Video With Your Logo",
     description:
       "Captions each upload, puts your logo in the corner, and saves a frame to use as the thumbnail.",
     group: "workflow",
@@ -277,7 +315,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "link-to-transcript",
     category: "audio",
-    name: "Transcribe a link",
+    name: "Transcribe A Link",
     description:
       "Another tool calls this automation's address with a link. The media is downloaded and transcribed.",
     group: "workflow",
@@ -288,7 +326,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "vertical-blur-captions",
     category: "clips",
-    name: "Vertical with a blurred background, captioned",
+    name: "Vertical With A Blurred Background, Captioned",
     description:
       "Every wide video you upload is fitted into a vertical frame over a blurred copy of itself, so nothing is cut off, then captioned and held for your approval.",
     group: "workflow",
@@ -303,7 +341,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "every-shape",
     category: "clips",
-    name: "Every shape from one upload",
+    name: "Every Shape From One Upload",
     description:
       "One upload comes back as a vertical 9:16, a square 1:1 and a 4:5 for feeds, each with a blurred background instead of cropping.",
     group: "workflow",
@@ -318,7 +356,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "web-set",
     category: "delivery",
-    name: "Web set for every upload",
+    name: "Web Set For Every Upload",
     description:
       "Each video you upload gets a web-ready MP4, a vertical version, a thumbnail and a GIF preview, all made at once.",
     group: "workflow",
@@ -334,7 +372,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "delivery-pass",
     category: "delivery",
-    name: "Delivery pass for finished videos",
+    name: "Delivery Pass For Finished Videos",
     description:
       "Drop a finished video in a folder. It comes back web-ready with its sound at the loudness YouTube, TikTok and Spotify expect.",
     group: "workflow",
@@ -345,7 +383,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "audio-to-video",
     category: "music",
-    name: "Audio to video with cover art",
+    name: "Audio To Video With Cover Art",
     description:
       "Upload a song or an episode and get a video of it: your cover art with a moving sound wave, ready for YouTube.",
     group: "workflow",
@@ -356,7 +394,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "lyric-video",
     category: "music",
-    name: "Lyric video with highlighted words",
+    name: "Lyric Video With Highlighted Words",
     description:
       "Upload a song. It becomes a video of the cover art with the words lighting up as they are sung, then waits for you to check the words before it is used.",
     group: "workflow",
@@ -373,7 +411,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "music-release-pack",
     category: "music",
-    name: "Music release pack",
+    name: "Music Release Pack",
     description:
       "From one song and its cover art: a 16:9 video with a sound wave, a vertical version for Shorts and Reels, and a thumbnail.",
     group: "workflow",
@@ -388,7 +426,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "podcast-master",
     category: "audio",
-    name: "Podcast master and transcript",
+    name: "Podcast Master And Transcript",
     description:
       "Upload a raw episode, audio or video. The voice is cleaned up and brought to podcast loudness as an MP3, and the MP3 is transcribed for show notes.",
     group: "workflow",
@@ -402,7 +440,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "recording-pack",
     category: "audio",
-    name: "Sermon, webinar or lecture pack",
+    name: "Sermon, Webinar Or Lecture Pack",
     description:
       "Upload the full recording. Its sound is evened out, then you get an MP3 for the podcast feed, a transcript and a thumbnail.",
     group: "workflow",
@@ -422,7 +460,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "coaching-session-pack",
     category: "clips",
-    name: "Coaching session pack",
+    name: "Coaching Session Pack",
     description:
       "Upload a full coaching session, call or webinar. It is split into chapters with show notes, you get a transcript, and the best moments are cut as captioned clips for the platform you pick. The AI reads the transcript once to pick; the cutting is plain editing.",
     group: "workflow",
@@ -444,9 +482,20 @@ const WORKFLOWS: Starter[] = [
     ],
   },
   {
+    id: "carousel-from-video",
+    category: "pictures",
+    name: "Carousel From A Video",
+    description:
+      "Upload a video or a podcast episode. The AI writes a carousel from what you said, a hook, your points and a call to action, and it is drawn in your brand colour, font and logo: a PNG for each slide for Instagram and one PDF for a LinkedIn document post. Every slide is checked against your words.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "any" },
+    nodes: [{ id: "carousel_1", kind: "carousel", input: {}, position: { x: 0, y: 0 } }],
+    edges: [],
+  },
+  {
     id: "talking-head-broll",
     category: "clips",
-    name: "Talking head with B-Roll",
+    name: "Talking Head With B-Roll",
     description:
       "Each video you upload gets short cutaways where what you say can be shown, from your Content Library first and then free stock, while your voice carries on. Then captions go on. No AI: footage is matched to your words by how it looks.",
     group: "workflow",
@@ -460,7 +509,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "clips-with-broll",
     category: "clips",
-    name: "Clips with B-Roll",
+    name: "Clips With B-Roll",
     description:
       "Every long video that arrives is cut at pauses in speech into clips that fit the platform you pick. Each clip gets cutaways over what is said, from your library and free stock, then captions.",
     group: "workflow",
@@ -485,7 +534,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "podcast-package",
     category: "audio",
-    name: "Podcast package",
+    name: "Podcast Package",
     description:
       "Upload a recorded episode. Your intro and outro from Settings go on each end, your music plays quietly underneath, the sound is brought to podcast loudness, and you get both the video and an MP3 for the feed.",
     group: "workflow",
@@ -501,7 +550,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "thumbnail-choices",
     category: "pictures",
-    name: "Thumbnail choices with your title",
+    name: "Thumbnail Choices With Your Title",
     description:
       "Each video you upload gives you frames from across it, each with the video's name in a band in your brand colour and font, so you can pick a thumbnail.",
     group: "workflow",
@@ -515,7 +564,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "reaction-vertical",
     category: "clips",
-    name: "Reaction stacked for vertical",
+    name: "Reaction Stacked For Vertical",
     description:
       "Start it with the video you react to and pick your reaction recording. They are stacked top and bottom in a vertical frame, then captioned.",
     group: "workflow",
@@ -526,7 +575,7 @@ const WORKFLOWS: Starter[] = [
   {
     id: "clip-with-end-card",
     category: "clips",
-    name: "Captioned video with your end card",
+    name: "Captioned Video With Your End Card",
     description:
       "Each video you upload is captioned and finishes on your card from Settings with a line of your choosing, like a follow prompt.",
     group: "workflow",
@@ -811,6 +860,18 @@ const FOLLOW_ONS: Starter[] = [
     ],
     edges: chain("frames_1", "title_1"),
   },
+  {
+    id: "branded-thumbnails-after",
+    category: "after",
+    name: "Branded Thumbnails For Finished Videos",
+    description:
+      "Starts when a finished video is made. You get three YouTube thumbnails from its best frames, with the person cut out, the video's name in your brand font and colour, and your logo, to pick one from.",
+    group: "workflow",
+    trigger: after(),
+    follows: ["talking-head-broll", "clip-with-end-card"],
+    nodes: [step("thumbnails_1", "image-thumbnail", 0)],
+    edges: [],
+  },
 ];
 
 const IMAGE_FIRST = new Set(["image_url", "background_url"]);
@@ -850,6 +911,8 @@ const RECIPE_CATEGORY: Record<string, StarterCategory> = {
   "recipe-song-teasers": "music",
   "recipe-beat-cut": "music",
   "recipe-split-shots": "clips",
+  "recipe-progress-bar": "clips",
+  [SEPARATE_MIC_STEP]: "audio",
 };
 
 /** One automation per ready-made FFmpeg step: the toolkit's examples and the dashboard's own. */
@@ -859,6 +922,7 @@ const RECIPES: Starter[] = [
   ...editingRecipes,
   ...variantRecipes,
   ...beatRecipes,
+  ...micRecipes,
 ].map((recipe) => {
   // Cut To The Beat runs on an upload: the video is split at its own camera cuts first,
   // and those shots are what it cuts to the music.
@@ -882,11 +946,13 @@ const RECIPES: Starter[] = [
     };
   }
   // With no file to start from, or a list of them, the team starts it by hand.
-  // Hook And Ending Variants needs its other takes picked, so it is started by hand too.
+  // Hook And Ending Variants needs its other takes picked, and a separate mic its mic
+  // recording, so they are started by hand too.
   const many =
     Boolean(recipe.listInput) ||
     recipe.primaryInput === null ||
-    recipe.id === "recipe-hook-variants";
+    recipe.id === "recipe-hook-variants" ||
+    recipe.id === SEPARATE_MIC_STEP;
   return {
     id: recipe.id,
     name: recipe.title,

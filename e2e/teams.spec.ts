@@ -112,6 +112,9 @@ test("links the organization; alerts with Approve and review activity go both wa
   await expect(page.getByRole("combobox", { name: "Alerts" })).toHaveText(
     `${TEAMS_TEAM.name} › Edits`,
   );
+  // Your own alerts (mentions, answers) go to your own chat with the app, and it says so.
+  await expect(page.locator("[data-teams-personal-chat]")).toContainText("come to your chat with");
+  await page.screenshot({ path: test.info().outputPath("teams-settings.png"), fullPage: true });
 
   // Settings, Notifications now has a Teams column.
   await page.goto("/settings/notifications");
@@ -151,14 +154,14 @@ test("links the organization; alerts with Approve and review activity go both wa
     .poll(
       async () =>
         (await posts()).some((post) =>
-          cardOf(post)?.actions.some((action) => action.data?.actionId === "ncat_alert_approve"),
+          cardOf(post)?.actions.some((action) => action.data?.actionId === "takewon_alert_approve"),
         ),
       { timeout: 60_000 },
     )
     .toBe(true);
   const all = await posts();
   const index = all.findIndex((post) =>
-    cardOf(post)?.actions.some((action) => action.data?.actionId === "ncat_alert_approve"),
+    cardOf(post)?.actions.some((action) => action.data?.actionId === "takewon_alert_approve"),
   );
   const approval = all[index];
   expect(approval.path).toContain(encodeURIComponent("19:edits@thread.tacv2"));
@@ -199,8 +202,11 @@ test("links the organization; alerts with Approve and review activity go both wa
   );
 
   // A client comments through a share link; the comment starts its own Teams thread.
-  await page.goto("/review");
-  await page.getByRole("link", { name: /Weekly clips/ }).click();
+  // Open it from the link the channel was sent, as someone in Teams would.
+  const reviewPath = (await texts())
+    .join("\n")
+    .match(/\[Weekly clips\]\(http:\/\/localhost:3000(\/review\/[^)]+)\)/)![1];
+  await page.goto(reviewPath);
   await expect(page).toHaveURL(/\/review\/.+/);
   await page.getByRole("button", { name: "Share" }).click();
   const dialog = page.getByRole("dialog", { name: "Share with a client" });

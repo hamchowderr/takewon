@@ -121,6 +121,17 @@ describe("plain facts about a look", () => {
         warmth: 0,
       }),
     ).toBe("black and white");
+    expect(
+      gradeWords({
+        shape: "vertical",
+        fill: "crop",
+        brightness: 0,
+        contrast: 1,
+        saturation: 1,
+        warmth: 0,
+        lut: "https://media.example.com/api/storage/abc",
+      }),
+    ).toBe("graded with your LUT");
   });
 
   it("checks a name", () => {

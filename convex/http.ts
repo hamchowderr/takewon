@@ -4,10 +4,12 @@ import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
 import { settingsUrl } from "./discord";
+import { activityStorageHost, discordUserFromCode } from "./discordActivity";
 import { fromAgent } from "./lib/agentToken";
 import { decryptSecret } from "./lib/crypto";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
 import { hookTokenOf, MAX_HOOK_KEY } from "./lib/hooks";
+import { getTicket, listTickets, ticketFixed } from "./factoryHttp";
 import { noStream, openaiAppsChallenge, serverCard } from "./mcp";
 import { authorizationServer, serve } from "./mcpHttp";
 import { settingsUrl as googleMeetSettingsUrl } from "./googleMeet";
@@ -17,6 +19,8 @@ import { DEFAULT_BOT_NAME, teamsAppPackage } from "./lib/teamsApp";
 import { settingsUrl as dropboxSettingsUrl } from "./dropbox";
 import { settingsUrl as zoomSettingsUrl } from "./zoom";
 import { preflight, protectedResource } from "./oauth";
+import { hasBetaSecret, readBetaSignUp } from "./lib/betaSignUp";
+import { slackSettingsUrl } from "./lib/slackApp";
 
 const http = httpRouter();
 
@@ -198,6 +202,26 @@ http.route({
   }),
 });
 
+// Someone sent "link <code>" to a team's Slack app: their Slack account is linked to the
+// member who made the code in Settings, for a Slack email that is not their email here.
+http.route({
+  path: "/slack/link",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const asked = await slackQuestion(request);
+    if (asked instanceof Response) return asked;
+    if (!asked.slackTeamId || !asked.slackUserId || !asked.code) {
+      return new Response("Missing slackTeamId, slackUserId or code", { status: 400 });
+    }
+    const answer = await ctx.runMutation(internal.slack.useLinkCode, {
+      code: asked.code,
+      slackTeamId: asked.slackTeamId,
+      slackUserId: asked.slackUserId,
+    });
+    return Response.json(answer);
+  }),
+});
+
 // Slack events the dashboard passes on from /api/slack/events: replies in a review's
 // Slack thread. Checked with the workspace's own signing secret, not the agent token.
 http.route({
@@ -205,6 +229,38 @@ http.route({
   method: "POST",
   handler: httpAction(async (ctx, request) => {
     const status = await ctx.runAction(internal.slackReview.takeEvent, {
+      body: await request.text(),
+      timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
+      signature: request.headers.get("x-slack-signature") ?? "",
+      now: Date.now(),
+    });
+    return new Response(null, { status });
+  }),
+});
+
+// Someone opened the upload page's card in Slack: Slack asks what its side panel shows.
+// Passed on from /api/slack/events; checked with the workspace's own signing secret.
+http.route({
+  path: "/slack/entity-details",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const status = await ctx.runAction(internal.chatUploads.takeEntityDetails, {
+      body: await request.text(),
+      timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
+      signature: request.headers.get("x-slack-signature") ?? "",
+      now: Date.now(),
+    });
+    return new Response(null, { status });
+  }),
+});
+
+// A video or recording sent to the Slack app: copied into the team's bucket. Passed on
+// from /api/slack/events; checked with the workspace's own signing secret.
+http.route({
+  path: "/slack/files",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const status = await ctx.runAction(internal.slackFiles.takeEvent, {
       body: await request.text(),
       timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
       signature: request.headers.get("x-slack-signature") ?? "",
@@ -435,36 +491,6 @@ http.route({
   }),
 });
 
-// The agent server sends a voice note someone sent it in Slack or Discord, and gets its
-// words back. It has already found who sent it, and on which team (?organizationId=).
-// Only a caller holding MASTRA_JWT_SECRET is answered.
-http.route({
-  path: "/agent/voice-note",
-  method: "POST",
-  handler: httpAction(async (ctx, request) => {
-    if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
-    const organizationId = new URL(request.url).searchParams.get("organizationId") ?? "";
-    if (!organizationId || organizationId.length > 200) {
-      return new Response("Missing organizationId", { status: 400 });
-    }
-    const contentType = request.headers.get("content-type") ?? "";
-    const audio = await request.arrayBuffer();
-    try {
-      const { text } = await ctx.runAction(internal.voiceNotes.transcribeAudio, {
-        organizationId,
-        audio,
-        contentType,
-      });
-      return Response.json({ text });
-    } catch (error) {
-      const data = (error as { data?: { message?: unknown } }).data;
-      const message =
-        typeof data?.message === "string" ? data.message : "The voice note could not be read.";
-      return Response.json({ error: message }, { status: 422 });
-    }
-  }),
-});
-
 // The agent server asks for a team's own Anthropic key here, to run that team's chats and
 // AI steps on it (anthropicKey.ts). 404 when the team has none. Only a caller holding
 // MASTRA_JWT_SECRET is answered.
@@ -480,6 +506,61 @@ http.route({
     });
     if (!cipher) return new Response("No key", { status: 404 });
     return Response.json({ key: await decryptSecret(cipher) });
+  }),
+});
+
+// The agent server asks here for an access token to the team's ChatGPT plan, to run a
+// turn on one of the plan's models (chatgptPlan.ts). 404 when the team has no sign-in, and
+// always on the hosted edition. Only a caller holding MASTRA_JWT_SECRET is answered.
+http.route({
+  path: "/agent/chatgpt-plan",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const asked = await slackQuestion(request);
+    if (asked instanceof Response) return asked;
+    if (!asked.organizationId) return new Response("Missing organizationId", { status: 400 });
+    const plan = await ctx.runAction(internal.chatgptPlan.tokenFor, {
+      organizationId: asked.organizationId,
+    });
+    if (!plan) return new Response("No ChatGPT plan", { status: 404 });
+    return Response.json(plan);
+  }),
+});
+
+// The upload page as a Discord Activity (discordActivity.ts) reaches these through
+// Discord's proxy (/.proxy/actions/...): what it needs to start, then the key to the
+// person's open upload link once Discord has signed them in.
+http.route({
+  path: "/discord/activity-config",
+  method: "GET",
+  handler: httpAction(async () => {
+    const clientId = process.env.DISCORD_CLIENT_ID ?? null;
+    return Response.json({ clientId, storageHost: activityStorageHost() });
+  }),
+});
+
+http.route({
+  path: "/discord/activity-key",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    let asked: { code?: unknown; channelId?: unknown };
+    try {
+      asked = (await request.json()) as typeof asked;
+    } catch {
+      return new Response("Bad JSON", { status: 400 });
+    }
+    if (typeof asked.code !== "string" || typeof asked.channelId !== "string") {
+      return new Response("Missing code or channel", { status: 400 });
+    }
+    const discordUserId = await discordUserFromCode(asked.code);
+    if (!discordUserId) {
+      return Response.json({ message: "Discord did not sign you in. Close this and try again." });
+    }
+    const answer = await ctx.runMutation(internal.discordActivity.keyFor, {
+      discordUserId,
+      channelId: asked.channelId.slice(0, 40),
+    });
+    return Response.json(answer);
   }),
 });
 
@@ -504,6 +585,25 @@ http.route({
         ...(url.searchParams.get("guild_id") ? { guildId: url.searchParams.get("guild_id")! } : {}),
       });
     }
+    return new Response(null, { status: 302, headers: { location } });
+  }),
+});
+
+// Slack sends people back here after they add the dashboard's Slack app, or sign in
+// with Slack to link their account (slackOAuth.ts).
+http.route({
+  path: "/slack/callback",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const url = new URL(request.url);
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    const location =
+      code && state
+        ? await ctx.runAction(internal.slackOAuth.finish, { code, state })
+        : slackSettingsUrl(
+            url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
+          );
     return new Response(null, { status: 302, headers: { location } });
   }),
 });
@@ -621,12 +721,17 @@ http.route({
     const teamId = text("teamId");
     const serviceUrl = text("serviceUrl");
     // Teams always names an https address to post to; the browser tests' stand-in is local.
+    const postable =
+      serviceUrl.startsWith("https://") || serviceUrl.startsWith("http://127.0.0.1:");
+    const personalConversationId = text("personalConversationId");
     const found = await ctx.runAction(internal.microsoftTeamsChat.person, {
       tenantId,
       aadObjectId,
-      ...(teamId &&
-      (serviceUrl.startsWith("https://") || serviceUrl.startsWith("http://127.0.0.1:"))
+      ...(teamId && postable
         ? { team: { teamId, teamName: text("teamName") || "Team", serviceUrl } }
+        : {}),
+      ...(personalConversationId && postable
+        ? { personal: { conversationId: personalConversationId, serviceUrl } }
         : {}),
     });
     return Response.json(found);
@@ -881,6 +986,200 @@ http.route({
   }),
 });
 
+// Product news (news.ts). The unsubscribe link in every newsletter, the confirmation link
+// a website sign-up gets, and the address the website's newsletter box posts to. Opening
+// a link shows a page with one button, so a mail scanner that follows links changes
+// nothing.
+function hiddenTokenForm(token: string, label: string): string {
+  const value = token.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  return `<form method="post"><input type="hidden" name="token" value="${value}"><button type="submit" style="background:#5b3df5;color:#fff;border:0;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:600;cursor:pointer;">${label}</button></form>`;
+}
+
+async function tokenOf(request: Request): Promise<{ token: string; oneClick: boolean }> {
+  let token = new URL(request.url).searchParams.get("token") ?? "";
+  let oneClick = false;
+  if ((request.headers.get("content-type") ?? "").includes("form")) {
+    const form = await request.formData();
+    oneClick = form.get("List-Unsubscribe") === "One-Click";
+    const fromForm = form.get("token");
+    if (typeof fromForm === "string" && fromForm) token = fromForm;
+  }
+  return { token, oneClick };
+}
+
+http.route({
+  path: "/email/news/unsubscribe",
+  method: "GET",
+  handler: httpAction(async (_ctx, request) =>
+    unsubscribePage(
+      "Unsubscribe from product news",
+      "Stop getting product news emails? Emails about your account, like password resets, still come.",
+      hiddenTokenForm(new URL(request.url).searchParams.get("token") ?? "", "Unsubscribe"),
+    ),
+  ),
+});
+
+http.route({
+  path: "/email/news/unsubscribe",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const { token, oneClick } = await tokenOf(request);
+    const done = await ctx.runMutation(internal.news.unsubscribe, { token });
+    if (oneClick)
+      return new Response(done ? "Unsubscribed" : "Unknown link", { status: done ? 200 : 400 });
+    if (!done)
+      return unsubscribePage(
+        "That link didn't work",
+        "Write to us and we'll take you off the list.",
+      );
+    return unsubscribePage(
+      "You're unsubscribed",
+      `${done} won't get product news any more. If you have an account, you can switch it back on in Settings, Notifications.`,
+    );
+  }),
+});
+
+http.route({
+  path: "/email/news/confirm",
+  method: "GET",
+  handler: httpAction(async (_ctx, request) =>
+    unsubscribePage(
+      "Confirm product news",
+      "Click below and we'll send the occasional email about new features and tips. You can stop any time.",
+      hiddenTokenForm(
+        new URL(request.url).searchParams.get("token") ?? "",
+        "Yes, send me product news",
+      ),
+    ),
+  ),
+});
+
+http.route({
+  path: "/email/news/confirm",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const { token } = await tokenOf(request);
+    const userAgent = request.headers.get("user-agent");
+    const done = await ctx.runMutation(internal.news.confirm, {
+      token,
+      ...(userAgent ? { userAgent } : {}),
+    });
+    if (!done)
+      return unsubscribePage(
+        "That link has expired",
+        "Sign up again on the website and we'll send a fresh link.",
+      );
+    return unsubscribePage(
+      "You're in",
+      `${done} will get product news. Every email has a link to stop.`,
+    );
+  }),
+});
+
+/** Websites allowed to post to the newsletter box from a browser (NEWS_SIGNUP_ORIGINS). */
+function newsOrigin(request: Request): string | null {
+  const origin = request.headers.get("origin");
+  if (!origin) return null;
+  const allowed = (process.env.NEWS_SIGNUP_ORIGINS ?? "")
+    .split(",")
+    .map((entry) => entry.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  return allowed.includes(origin) ? origin : null;
+}
+
+function newsCors(origin: string | null): Record<string, string> {
+  return origin
+    ? {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+        Vary: "Origin",
+      }
+    : {};
+}
+
+http.route({
+  path: "/email/news/subscribe",
+  method: "OPTIONS",
+  handler: httpAction(async (_ctx, request) => {
+    const origin = newsOrigin(request);
+    return new Response(null, { status: origin ? 204 : 403, headers: newsCors(origin) });
+  }),
+});
+
+http.route({
+  path: "/email/news/subscribe",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const origin = newsOrigin(request);
+    const isForm = (request.headers.get("content-type") ?? "").includes("form");
+    let email = "";
+    let trap = "";
+    try {
+      if (isForm) {
+        const form = await request.formData();
+        email = String(form.get("email") ?? "");
+        trap = String(form.get("website") ?? "");
+      } else {
+        const body = (await request.json()) as { email?: unknown; website?: unknown };
+        email = typeof body.email === "string" ? body.email : "";
+        trap = typeof body.website === "string" ? body.website : "";
+      }
+    } catch {
+      email = "";
+    }
+    const userAgent = request.headers.get("user-agent");
+    // A filled-in hidden "website" field is a bot: say thanks and do nothing.
+    const outcome = trap
+      ? "ok"
+      : await ctx.runMutation(internal.news.requestFromWebsite, {
+          email,
+          ...(userAgent ? { userAgent } : {}),
+        });
+    if (isForm && !origin) {
+      return outcome === "invalid"
+        ? unsubscribePage("That address doesn't look right", "Go back and check the email address.")
+        : outcome === "busy"
+          ? unsubscribePage("Too many sign-ups right now", "Try again in a few minutes.")
+          : unsubscribePage(
+              "Check your inbox",
+              "We sent you an email. Click the button in it to confirm, and you're on the list.",
+            );
+    }
+    const status = outcome === "ok" ? 200 : outcome === "invalid" ? 400 : 429;
+    return new Response(JSON.stringify({ outcome }), {
+      status,
+      headers: { "Content-Type": "application/json", ...newsCors(origin) },
+    });
+  }),
+});
+
+// The website's "Join the beta" form, server to server (lib/betaSignUp.ts, convex/beta.ts).
+http.route({
+  path: "/beta/apply",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const json = (status: number, body: Record<string, unknown>) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    if (!(await hasBetaSecret(request.headers.get("authorization")))) {
+      return json(401, { outcome: "unauthorized" });
+    }
+    let body: unknown = null;
+    try {
+      body = await request.json();
+    } catch {
+      body = null;
+    }
+    const signUp = readBetaSignUp(body);
+    if (!signUp) return json(400, { outcome: "invalid" });
+    const outcome = await ctx.runMutation(internal.beta.apply, signUp);
+    return json(outcome === "ok" ? 200 : outcome === "invalid" ? 400 : 429, { outcome });
+  }),
+});
+
 // toSend tells us when an email bounces or is marked as spam (https://tosend.com/docs/guide/webhooks/).
 // Signed with TOSEND_WEBHOOK_SECRET: X-ToSend-Signature is sha256=<hex HMAC of the body>.
 http.route({
@@ -930,5 +1229,11 @@ http.route({
     return new Response("OK", { status: 200 });
   }),
 });
+
+// The Factory reads support requests a platform admin sent it and reports them fixed
+// (convex/factoryHttp.ts, docs/factory.md).
+http.route({ path: "/factory/tickets", method: "GET", handler: listTickets });
+http.route({ pathPrefix: "/factory/tickets/", method: "GET", handler: getTicket });
+http.route({ pathPrefix: "/factory/tickets/", method: "POST", handler: ticketFixed });
 
 export default http;

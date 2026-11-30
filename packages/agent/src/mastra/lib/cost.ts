@@ -13,14 +13,14 @@
  *   Sonnet's price). `isSimpleChat` decides, from the person's message alone.
  * - The cache's lifetime. Anthropic keeps a cached prompt five minutes by default. A chat
  *   in Slack or Discord has longer gaps between messages, so its turns ask for an hour
- *   (`LONG_CACHE_KEY` on the request context, set by ncat/slack.ts and ncat/discord.ts).
+ *   (`LONG_CACHE_KEY` on the request context, set by takewon/slack.ts and takewon/discord.ts).
  *   An hour costs twice the input price to write instead of 1.25 times, and pays for
  *   itself on the second message that would otherwise have missed.
  */
 import type { ProcessInputStepArgs, Processor } from '@mastra/core/processors';
 import type { RequestContext } from '@mastra/core/request-context';
 import { env } from '../../lib/env';
-import { onTeamKey, teamKeyForTurn } from '../ncat/team-key';
+import { onTeamKey, teamKeyForTurn } from '../takewon/team-key';
 
 /** Request-context key: the turn comes from a chat app, so its cache should last an hour. */
 export const LONG_CACHE_KEY = 'longCache';

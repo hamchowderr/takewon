@@ -1,0 +1,89 @@
+name: Feature Request
+description: Suggest an idea or improvement for Takewon
+title: "[FEATURE] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to suggest a feature. Please give as much detail as you can so we understand the job you're trying to get done.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What are you trying to do, and what gets in the way today?
+      placeholder: "Every week I upload a podcast episode and then cut the same three clip sizes by hand because..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe what you'd like Takewon to do.
+      placeholder: |
+        A clear description of what should happen.
+
+        For example: an editing step that adds a progress bar along the bottom of each clip, with its colour taken from the brand.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which parts of Takewon would this change?
+      multiple: true
+      options:
+        - Uploads and Library
+        - Automations and runs
+        - Agent
+        - Editing steps (cuts, captions, reframing, clips)
+        - Review and approvals
+        - Export to editors
+        - Meeting recordings (Zoom, Google Meet, Microsoft Teams)
+        - Chat apps (Slack, Discord, Microsoft Teams, Telegram)
+        - MCP server
+        - Team, sign-in and settings
+        - Desktop app
+        - Self-hosting and setup
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Example Use Case
+      description: Show how you would use it.
+      placeholder: "As a podcast editor, I want to ... so that I can ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Workarounds you use today, or other ways it could work.
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Screenshots, examples from other tools, or anything else that helps.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: verification
+    attributes:
+      label: Verification
+      description: Before submitting, please make sure you've done the following
+      options:
+        - label: I have searched the existing issues to make sure this is not a duplicate
+          required: true
+        - label: I have given enough context for the team to understand the request
+          required: true

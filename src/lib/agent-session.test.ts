@@ -12,7 +12,7 @@ const SECRET = "a-test-secret-a-test-secret-a-test-secret";
 const jwt = (sub: string) =>
   `h.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.signature-signature`;
 const cookie = (value: unknown) =>
-  `theme=dark; ncat_agent_context=${encodeURIComponent(JSON.stringify(value))}`;
+  `theme=dark; takewon_agent_context=${encodeURIComponent(JSON.stringify(value))}`;
 const request = (cookieHeader?: string) =>
   new Request("http://localhost:3000/api/agent-controller/stream", {
     headers: cookieHeader ? { cookie: cookieHeader } : {},
@@ -63,7 +63,7 @@ describe("reading what is on screen from the cookie", () => {
   test("is empty for a missing, broken or oversized cookie", () => {
     const empty = { organizationId: null, automationId: null, screen: null };
     expect(readAgentContext(null)).toEqual(empty);
-    expect(readAgentContext("ncat_agent_context=not-json")).toEqual(empty);
+    expect(readAgentContext("takewon_agent_context=not-json")).toEqual(empty);
     expect(readAgentContext(cookie({ organizationId: 7, automationId: "x".repeat(300) }))).toEqual(
       empty,
     );
@@ -92,7 +92,7 @@ describe("who a chat request is for", () => {
     );
     expect(who).toBe("user_2~team_1");
     expect(posts).toHaveLength(1);
-    expect(posts[0]?.url).toBe("http://localhost:4111/ncat/session");
+    expect(posts[0]?.url).toBe("http://localhost:4111/takewon/session");
     expect(posts[0]?.body).toEqual({
       convexToken: token,
       organizationId: "team_1",

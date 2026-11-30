@@ -77,7 +77,10 @@ jobs:
       - name: Install FFmpeg
         run: |
           mkdir -p ~/apt-archives/partial
-          sudo apt-get update
+          # A third-party list on the runner image (packages.microsoft.com) sometimes refuses
+          # with a 403, which fails the whole update. Only Ubuntu's lists are needed here, and
+          # the install below still fails if those could not be read.
+          sudo apt-get update || true
           sudo apt-get install -y --no-install-recommends \
             -o Dir::Cache::Archives="$HOME/apt-archives" \
             -o Acquire::Retries=3 \
@@ -138,8 +141,12 @@ jobs:
   # by how long each took (e2e/timings.json), and every file runs on exactly one machine.
   browser:
     name: browser (${{ matrix.shard }} of 5)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Pinned: ubuntu-latest is moving to 26.04, where Playwright's font packages are missing
+    # and `playwright install --with-deps` fails before any test runs.
+    runs-on: ubuntu-24.04
+    # The tests take about 5 minutes; the apt installs before them have taken 14 on a slow
+    # mirror, so 20 minutes cut a passing shard off.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -169,7 +176,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             -o Dir::Cache::Archives="$HOME/apt-archives" \
             -o Acquire::Retries=3 \
-            ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+            ffmpeg || ((sudo apt-get update || true) && sudo apt-get install -y --no-install-recommends \
             -o Dir::Cache::Archives="$HOME/apt-archives" -o Acquire::Retries=3 ffmpeg)
       - name: This machine's tests
         run: |

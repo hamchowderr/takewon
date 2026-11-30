@@ -4,17 +4,20 @@ import {
   chapterSettings,
   clock,
   droppedWords,
+  findPick,
   findQuote,
   momentPicksFrom,
   momentSettings,
   planChapters,
   planMoments,
   readModelJson,
+  scoreBand,
   sentencesOf,
   showNotes,
   snapMoment,
   sourceKey,
   transcriptText,
+  viralityScore,
   type Word,
   wordsFromSegments,
   youtubeChapters,
@@ -225,6 +228,166 @@ describe("planning the moments", () => {
   });
 });
 
+describe("clips next to each other", () => {
+  it("keeps both when only their padding meets in the gap between them", () => {
+    const words = spoken(
+      "Never quote a price on the first call.",
+      "Most creators charge far too little.",
+    );
+    const plan = planMoments(
+      words,
+      [
+        { quote: "Never quote a price on the first call.", title: "One", why: "" },
+        { quote: "Most creators charge far too little.", title: "Two", why: "" },
+      ],
+      { ...settings, padding: 0.75, minSeconds: 1 },
+    );
+    expect(plan.moments.map((moment) => moment.title)).toEqual(["One", "Two"]);
+    expect(plan.moments[0].end).toBeGreaterThan(plan.moments[1].start);
+    expect(plan.dropped.overlapping).toBe(0);
+  });
+});
+
+describe("the virality score", () => {
+  const rated = (quote: string, title: string, hook: number, rest = 7) => ({
+    quote,
+    title,
+    why: "It lands.",
+    parts: { hook, flow: rest, value: rest, fit: rest },
+  });
+
+  it("runs 0 to 99 like OpusClip's, with the hook counted twice", () => {
+    expect(viralityScore({ hook: 10, flow: 10, value: 10, fit: 10 })).toBe(99);
+    expect(viralityScore({ hook: 1, flow: 1, value: 1, fit: 1 })).toBe(10);
+    // A great opening on an average clip beats an average opening on a great clip.
+    expect(viralityScore({ hook: 9, flow: 6, value: 6, fit: 6 })).toBeGreaterThan(
+      viralityScore({ hook: 6, flow: 9, value: 6, fit: 6 }),
+    );
+    expect(viralityScore({ hook: 8, flow: 8, value: 8, fit: 8 })).toBe(79);
+    expect(scoreBand(80)).toBe("strong");
+    expect(scoreBand(79)).toBe("good");
+    expect(scoreBand(60)).toBe("good");
+    expect(scoreBand(59)).toBe("fair");
+  });
+
+  it("keeps the highest-scored picks first, so they win the count", () => {
+    const plan = planMoments(
+      TALK,
+      [
+        rated("Welcome back to the show.", "Welcome", 4),
+        rated("Never quote a price on the first call.", "The one rule", 9),
+        rated("Most creators charge far too little", "Charge more", 7),
+      ],
+      { ...settings, count: 2 },
+    );
+    expect(plan.moments.map((moment) => moment.title)).toEqual(["The one rule", "Charge more"]);
+    expect(plan.moments[0].score).toBe(viralityScore({ hook: 9, flow: 7, value: 7, fit: 7 }));
+    expect(plan.moments[0].scoreParts).toEqual({ hook: 9, flow: 7, value: 7, fit: 7 });
+  });
+
+  it("lets the higher score win when two picks overlap", () => {
+    const plan = planMoments(
+      TALK,
+      [
+        rated("on the first call.", "Part of it", 5),
+        rated("Never quote a price on the first call.", "The whole rule", 9),
+      ],
+      settings,
+    );
+    expect(plan.moments.map((moment) => moment.title)).toEqual(["The whole rule"]);
+    expect(plan.dropped.overlapping).toBe(1);
+  });
+
+  it("keeps the model's order for picks it did not rate, after the rated ones", () => {
+    const plan = planMoments(
+      TALK,
+      [
+        { quote: "Welcome back to the show.", title: "Unrated", why: "" },
+        rated("Most creators charge far too little", "Rated", 3),
+      ],
+      settings,
+    );
+    expect(plan.moments.map((moment) => moment.title)).toEqual(["Rated", "Unrated"]);
+    expect(plan.moments[1]).not.toHaveProperty("score");
+  });
+
+  it("reads the ratings from the answer, kept to 1 to 10, and skips a partial one", () => {
+    const [full, partial, loose] = momentPicksFrom({
+      moments: [
+        { quote: "a", title: "t", why: "w", score: { hook: 9, flow: 8, value: 7, fit: 6 } },
+        { quote: "b", title: "t", why: "w", score: { hook: 9, flow: 8 } },
+        { quote: "c", title: "t", why: "w", score: { hook: "12", flow: 0, value: 6.6, fit: 5 } },
+      ],
+    });
+    expect(full.parts).toEqual({ hook: 9, flow: 8, value: 7, fit: 6 });
+    expect(partial).not.toHaveProperty("parts");
+    expect(loose.parts).toEqual({ hook: 10, flow: 1, value: 7, fit: 5 });
+  });
+});
+
+describe("picks marked by their first and last words", () => {
+  // A long lesson: the moment worth posting is a 20-second stretch in the middle of it,
+  // and its opening line is said again later on.
+  const filler = Array.from({ length: 40 }, (_, i) => `Here is filler line number ${i} for now.`);
+  const LESSON = spoken(
+    ...filler.slice(0, 20),
+    "So you see how it says main right here.",
+    "A branch is just a copy of your work.",
+    "You build the feature on the copy first.",
+    "Then you open a pull request to merge it.",
+    "Somebody checks it before it reaches production.",
+    "That is why you never push straight to main.",
+    ...filler.slice(20),
+    "So you see how it says main right here.",
+    "Thanks for coming.",
+  );
+  const lesson = momentSettings({ platform: "TikTok", minSeconds: 10, maxSeconds: 60 });
+  const marked = {
+    quote: "",
+    start: "So you see how it says main",
+    end: "never push straight to main.",
+    title: "What a branch is",
+    why: "It explains branches in one go.",
+  };
+
+  it("cuts from the first word of the start to the last word of the end", () => {
+    const plan = planMoments(LESSON, [marked], lesson);
+    expect(plan.moments).toHaveLength(1);
+    const [moment] = plan.moments;
+    expect(moment.text.startsWith("So you see how it says main right here.")).toBe(true);
+    expect(moment.text.endsWith("That is why you never push straight to main.")).toBe(true);
+    expect(moment.end - moment.start).toBeGreaterThan(10);
+  });
+
+  it("drops a moment quoted only by its opening line, as a long transcript used to get", () => {
+    // What the model sent back on a 64-minute recording: the first sentence alone.
+    const plan = planMoments(
+      LESSON,
+      [{ quote: "So you see how it says main right here.", title: "t", why: "w" }],
+      lesson,
+    );
+    expect(plan.moments).toHaveLength(0);
+    expect(plan.dropped.wrongLength).toBe(1);
+  });
+
+  it("uses the place where the start is followed by the end, when the start is said twice", () => {
+    const found = findPick(LESSON, marked, 60);
+    expect(found).not.toBeNull();
+    expect(LESSON[found!.last].text).toBe("main.");
+    expect(LESSON[found!.last].end - LESSON[found!.first].start).toBeLessThan(60);
+  });
+
+  it("does not find an end said only before the start", () => {
+    expect(
+      findPick(LESSON, { quote: "", start: "Thanks for coming.", end: "Here is filler line" }),
+    ).toBeNull();
+  });
+
+  it("falls back to the whole quote when a pick gives no start and end", () => {
+    expect(findPick(LESSON, { quote: "A branch is just a copy of your work." })).not.toBeNull();
+  });
+});
+
 describe("the settings a team controls", () => {
   it("fills blanks with the usual values", () => {
     expect(momentSettings({ platform: "Instagram Reels" })).toEqual({
@@ -321,6 +484,12 @@ describe("reading the model's answer", () => {
       moments: [{ quote: "a" }],
     });
     expect(readModelJson("no json at all")).toBeNull();
+    // An answer, then a note and a corrected answer: the last one is the final word.
+    expect(
+      readModelJson(
+        '{"moments":[{"quote":"a {b}"}]}\n\nCorrection: I need valid quotes. Final answer:\n\n{"moments":[{"quote":"c"}]}',
+      ),
+    ).toEqual({ moments: [{ quote: "c" }] });
     expect(readModelJson("{ broken")).toBeNull();
   });
 
@@ -331,6 +500,10 @@ describe("reading the model's answer", () => {
       }),
     ).toEqual([{ quote: "Never quote", title: "Rule", why: "" }]);
     expect(momentPicksFrom(null)).toEqual([]);
+    expect(
+      momentPicksFrom({ moments: [{ start: "So you see", end: "straight to main.", title: "t" }] }),
+    ).toEqual([{ quote: "", start: "So you see", end: "straight to main.", title: "t", why: "" }]);
+    expect(momentPicksFrom({ moments: [{ start: "only a start" }] })).toEqual([]);
     expect(
       chapterPicksFrom({ chapters: [{ title: "Intro", opening: "Hi", bullets: ["a", 3, ""] }] }),
     ).toEqual([{ title: "Intro", opening: "Hi", bullets: ["a"] }]);

@@ -4,8 +4,7 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { type Starter, STARTERS } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowRight, Plus } from "lucide-react";
-import Link from "next/link";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -24,12 +23,6 @@ type FollowOns = {
     when: "done" | "failed" | "either";
   }[];
   suggestions: string[];
-};
-
-const WHEN: Record<FollowOns["following"][number]["when"], string> = {
-  done: "after it works",
-  failed: "if it fails",
-  either: "whenever it ends",
 };
 
 /** The ready-made follow-ons named by id, in the order given. */
@@ -119,102 +112,6 @@ function Suggestion({
         {pending ? "Building it" : "Build it"}
       </Button>
     </li>
-  );
-}
-
-/**
- * The side column on an automation's canvas: the team's automations that start when this
- * one finishes, and ready-made ones that go well after it, each built in one click.
- */
-export function FollowOnsPanel({
-  automationId,
-  automationName,
-  followOns,
-  onShowChain,
-}: {
-  automationId: Id<"automations">;
-  automationName: string;
-  followOns: FollowOns | undefined;
-  /** Opens the chain tab, when this automation is linked to others. */
-  onShowChain?: () => void;
-}) {
-  const { pending, onSetUp } = useSetUp();
-  if (!followOns) return <p className="text-muted-foreground text-sm">Loading</p>;
-  const suggested = suggestedStartersOf(followOns.suggestions);
-  return (
-    <div className="grid gap-6">
-      <section className="grid gap-2" aria-labelledby="follow-ons-running">
-        <h2 id="follow-ons-running" className="text-sm font-semibold">
-          Runs after this
-        </h2>
-        {followOns.following.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            Nothing starts when this automation finishes yet.
-          </p>
-        ) : (
-          <ul className="grid gap-1">
-            {followOns.following.map((next) => (
-              <li key={next.automationId}>
-                <Link
-                  href={`/automations/${next.automationId}`}
-                  className="hover:bg-muted focus-visible:ring-ring/50 -mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-3"
-                >
-                  <ArrowRight
-                    className="text-muted-foreground size-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1 truncate">{next.name}</span>
-                  <span className="text-muted-foreground shrink-0">
-                    {WHEN[next.when]}
-                    {next.enabled ? "" : ", off"}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {onShowChain && (
-          <Button
-            variant="link"
-            size="sm"
-            className="justify-self-start px-0"
-            onClick={onShowChain}
-          >
-            See the whole chain
-          </Button>
-        )}
-      </section>
-
-      <section className="grid gap-3" aria-labelledby="follow-ons-suggested">
-        <div className="grid gap-0.5">
-          <h2 id="follow-ons-suggested" className="text-sm font-semibold">
-            Goes well after this
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            Each one starts by itself when this automation finishes and works on its files.
-          </p>
-        </div>
-        {suggested.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {followOns.following.length > 0
-              ? "Every ready-made follow-on for this one is already set up."
-              : "No ready-made automation is made to follow this one. Pick it in another automation's trigger, under Right after another automation runs."}
-          </p>
-        ) : (
-          <ul className="grid gap-5">
-            {suggested.map((starter) => (
-              <Suggestion
-                key={starter.id}
-                starter={starter}
-                disabled={pending !== null}
-                pending={pending === `${automationId}:${starter.id}`}
-                onSetUp={() => void onSetUp(automationId, automationName, starter)}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
   );
 }
 

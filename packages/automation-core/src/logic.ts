@@ -7,7 +7,7 @@
  * file. Its settings are a few words and a number that the canvas shows as a sentence.
  */
 import { sendProblem } from "./send";
-import { approvalProblem } from "./approval";
+import { approvalProblem } from "./approval.paid";
 import { detailsKind, type FileDetails, formatDuration } from "./details";
 
 /** The ways out of an If. Files that pass leave by "yes", the rest by "no". */
@@ -37,6 +37,7 @@ export function canFailOver(kind: string | undefined): boolean {
     kind === "step" ||
     kind === "clips" ||
     kind === "moments" ||
+    kind === "carousel" ||
     kind === "chapters" ||
     kind === "broll" ||
     kind === "broll-plan" ||

@@ -1,25 +1,27 @@
-import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { showAgent, useAgentOpen } from "./agent-open";
+import { windowWidth } from "@/test/media";
 
-// Whether the agent is open is shared by the shell (which gives it its own column) and the
-// pop-up notices (which centre themselves in the space that is left).
-describe("whether the agent is open", () => {
-  beforeEach(() => localStorage.clear());
+import { showAgent } from "./agent-open";
 
-  test("starts closed and follows showAgent", () => {
-    const { result } = renderHook(() => useAgentOpen());
-    expect(result.current).toBe(false);
-    act(() => showAgent(true));
-    expect(result.current).toBe(true);
-    act(() => showAgent(false));
-    expect(result.current).toBe(false);
+/** The agent left open is remembered for good beside the page, but not where it covers the page. */
+describe("remembering the agent was open", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("on a wide screen, it is remembered for next time", () => {
+    windowWidth(1440);
+    showAgent(true);
+    expect(localStorage.getItem("takewon-agent-open")).toBe("1");
   });
 
-  test("is remembered on this browser", () => {
+  test("on a phone, opening the app again shows Home, not the agent", () => {
+    windowWidth(390);
     showAgent(true);
-    const { result } = renderHook(() => useAgentOpen());
-    expect(result.current).toBe(true);
+    expect(localStorage.getItem("takewon-agent-open")).toBeNull();
+    expect(sessionStorage.getItem("takewon-agent-open")).toBe("1");
   });
 });

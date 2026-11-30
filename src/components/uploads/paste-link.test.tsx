@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { NodePanel } from "@/components/automations/node-panel";
-import { VideoLinksCard } from "@/components/settings/video-links-card";
+import { settingsPathFor } from "@/components/settings/settings-pages";
+
+import { SiteSignIns } from "./site-sign-ins";
 import { actionOf, answerQuery, mutationOf, resetConvex, toastSuccess } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
@@ -18,7 +20,7 @@ const LINK = "https://www.tiktok.com/@salthouse/video/123";
 const link = (overrides: Record<string, unknown> = {}) => ({
   _id: "link_1",
   url: LINK,
-  site: "tiktok.com",
+  site: "TikTok",
   status: "importing",
   error: null,
   forLook: null,
@@ -28,7 +30,11 @@ const link = (overrides: Record<string, unknown> = {}) => ({
 });
 
 function uploadsPage() {
-  answerQuery(api.storage.get, { bucket: "ncat", publicUrl: null, baseUrl: "https://t.example" });
+  answerQuery(api.storage.get, {
+    bucket: "takewon",
+    publicUrl: null,
+    baseUrl: "https://t.example",
+  });
   answerQuery(api.storage.listUploads, []);
   actionOf(api.storage.previewLinks).mockResolvedValue([]);
   answerQuery(api.looks.list, { canEdit: true, looks: [], study: null });
@@ -68,38 +74,32 @@ describe("a video from a link, on the Library", () => {
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
         "On its way. It shows in the Library once it is in.",
+        { description: "Follow it on Jobs, where it says why if it can't be brought in." },
       ),
     );
     expect(field).toHaveValue("");
-    expect(screen.getByRole("link", { name: "Settings, Video Links" })).toHaveAttribute(
-      "href",
-      "/settings/integrations/video-links",
-    );
   });
 
-  test("a link on its way says so; one that failed says why and can be put away", async () => {
-    answerQuery(api.links.recent, [
-      link(),
-      link({
-        _id: "link_2",
-        site: "youtube.com",
-        status: "failed",
-        error:
-          "The site asks for a sign-in before it shares this video. Add your browser's cookies in Settings, Video Links, then try again.",
-      }),
-    ]);
-    const dismiss = mutationOf(api.links.dismiss);
+  // Video Links left Settings: its cookies open right beside Paste a link.
+  test("Site Sign-Ins opens right under the field, not in Settings", async () => {
+    answerQuery(api.links.recent, []);
+    answerQuery(api.teamSettings.get, { siteSignIns: [], canEdit: true });
     const user = userEvent.setup();
     uploadsPage();
-    expect(screen.getByText("Bringing in the video from tiktok.com.")).toBeInTheDocument();
-    expect(screen.getByText(/asks for a sign-in before it shares this video/)).toBeInTheDocument();
-    // The Settings page it names is one click away, right in the message.
-    const failed = document.querySelector('[data-link="failed"]') as HTMLElement;
-    expect(
-      within(failed).getByRole("link", { name: "Settings, Video Links" }).getAttribute("href"),
-    ).toBe("/settings/integrations/video-links");
-    await user.click(screen.getByRole("button", { name: "Put away" }));
-    expect(dismiss).toHaveBeenCalledWith({ organizationId: TEAM.id, importId: "link_2" });
+    await user.click(screen.getByRole("button", { name: "Site Sign-Ins" }));
+    const dialog = screen.getByRole("dialog", { name: "Site Sign-Ins" });
+    expect(within(dialog).getByLabelText("Cookies")).toBeInTheDocument();
+    expect(settingsPathFor("video-links")).toBe("/library?open=site-sign-ins");
+  });
+
+  test("the Library shows nothing about links on their way: they are jobs, on Jobs", () => {
+    answerQuery(api.links.recent, [
+      link(),
+      link({ _id: "link_2", status: "failed", error: "The site would not hand over this video." }),
+    ]);
+    uploadsPage();
+    expect(document.querySelector("[data-link]")).toBeNull();
+    expect(screen.queryByText(/Bringing in the video from/)).toBeNull();
   });
 });
 
@@ -128,7 +128,7 @@ describe("a video from a link, to copy its look", () => {
     lookStep();
     expect(
       screen.getByText(
-        "Bringing in the video from tiktok.com. Its look is studied as soon as it is in.",
+        "Bringing in the video from TikTok. Its look is studied as soon as it is in.",
       ),
     ).toBeInTheDocument();
   });
@@ -154,50 +154,102 @@ describe("a video from a link, to copy its look", () => {
 
 const COOKIES = ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc";
 
-function settings(videoCookies: unknown, canEdit = true) {
-  answerQuery(api.teamSettings.get, { videoCookies, canEdit });
-  renderInApp(<VideoLinksCard />);
+function settings(siteSignIns: { site: string; setAt: number }[], canEdit = true) {
+  answerQuery(api.teamSettings.get, { siteSignIns, canEdit });
+  renderInApp(<SiteSignIns />);
 }
 
-describe("Settings, Video Links", () => {
+describe("Site Sign-Ins", () => {
   beforeEach(() => resetConvex());
 
-  test("an owner pastes their cookies.txt and it is saved", async () => {
-    actionOf(api.videoCookies.set).mockResolvedValue({ sites: ["youtube.com"] });
+  test("an owner pastes their cookies.txt, sees it checked, and it is saved", async () => {
+    actionOf(api.videoCookies.set).mockResolvedValue({
+      sites: ["youtube.com"],
+      runOut: [],
+      skipped: 0,
+    });
     const user = userEvent.setup();
-    settings(null);
+    settings([]);
     expect(screen.getByText(/YouTube, Vimeo, Reddit and private posts/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Get cookies.txt LOCALLY" })).toBeInTheDocument();
-    const field = screen.getByLabelText("cookies.txt");
+    const field = screen.getByLabelText("Cookies");
+    const save = screen.getByRole("button", { name: "Save cookies" });
+    expect(save).toBeDisabled();
     await user.click(field);
+    await user.paste("hello there");
+    expect(screen.getByText(/There are no cookies in that/)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    await user.clear(field);
     await user.paste(COOKIES);
-    await user.click(screen.getByRole("button", { name: "Save cookies" }));
+    expect(screen.getByText("Ready for youtube.com.")).toBeInTheDocument();
+    await user.click(save);
     expect(actionOf(api.videoCookies.set)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       text: COOKIES,
     });
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Saved. Links from youtube.com now go in signed in.",
+        "Saved for youtube.com. Links from it now go in signed in.",
       ),
     );
     expect(field).toHaveValue("");
   });
 
-  test("saved cookies show only the sites they are for, and can be removed", async () => {
+  test("cookies copied as one line only need their site, filled in from the failed link", async () => {
+    actionOf(api.videoCookies.set).mockResolvedValue({
+      sites: ["youtube.com"],
+      runOut: [],
+      skipped: 0,
+    });
     const user = userEvent.setup();
-    settings({ sites: ["vimeo.com", "youtube.com"], setAt: Date.UTC(2026, 10, 21) });
-    expect(screen.getByText("For vimeo.com, youtube.com")).toBeInTheDocument();
-    expect(screen.queryByLabelText("cookies.txt")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Remove" }));
-    expect(mutationOf(api.videoCookies.remove)).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    answerQuery(api.teamSettings.get, { siteSignIns: [], canEdit: true });
+    renderInApp(<SiteSignIns forSite="www.youtube.com" />);
+    await user.click(screen.getByLabelText("Cookies"));
+    await user.paste("SID=abc; HSID=def");
+    expect(screen.getByLabelText("Which site are these for?")).toHaveValue("youtube.com");
+    expect(screen.getByText("Ready for youtube.com.")).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Which site are these for?"));
+    expect(screen.getByText("Type the site these cookies are for.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save cookies" })).toBeDisabled();
+    await user.type(screen.getByLabelText("Which site are these for?"), "vimeo.com");
+    await user.click(screen.getByRole("button", { name: "Save cookies" }));
+    expect(actionOf(api.videoCookies.set)).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      text: "SID=abc; HSID=def",
+      site: "vimeo.com",
+    });
+  });
+
+  test("each site is listed on its own, removed on its own, and another can be added", async () => {
+    const user = userEvent.setup();
+    settings([
+      { site: "vimeo.com", setAt: Date.UTC(2026, 10, 21) },
+      { site: "youtube.com", setAt: Date.UTC(2026, 10, 28) },
+    ]);
+    const list = screen.getByRole("list", { name: "Sites with cookies" });
+    expect(list).toHaveTextContent("vimeo.com");
+    expect(list).toHaveTextContent("youtube.com");
+    expect(screen.getByLabelText("Cookies")).toBeInTheDocument();
+    expect(screen.getByText(/Other sites stay as they are/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove the cookies for vimeo.com" }));
+    expect(actionOf(api.videoCookies.remove)).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      site: "vimeo.com",
+    });
+  });
+
+  test("a member sees the sites but cannot change them", () => {
+    settings([{ site: "youtube.com", setAt: Date.UTC(2026, 10, 28) }], false);
+    expect(screen.getByText("youtube.com")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(screen.queryByLabelText("Cookies")).toBeNull();
   });
 
   test("a member is told who can add them", () => {
-    settings(null, false);
+    settings([], false);
     expect(
       screen.getByText("No cookies yet. Only a team owner or admin can add them."),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText("cookies.txt")).toBeNull();
+    expect(screen.queryByLabelText("Cookies")).toBeNull();
   });
 });

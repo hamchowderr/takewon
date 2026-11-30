@@ -7,7 +7,7 @@ import { DEFAULT_PARALLEL_JOBS } from "./lib/queue";
 
 /**
  * A team's own Anthropic API key (Settings → Agent). With one set, the agent's chats and
- * the Best moments and Chapters steps run on the team's Anthropic account, so what they
+ * the Best Moments and Chapters steps run on the team's Anthropic account, so what they
  * cost is billed to the team by Anthropic instead of coming out of the dashboard's.
  *
  * Owners and admins add or remove it. The key is checked with Anthropic first, kept

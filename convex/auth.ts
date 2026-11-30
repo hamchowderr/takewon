@@ -23,6 +23,8 @@ import { networkKey } from "./lib/clientIp";
 import { getEdition } from "./lib/edition";
 import { requireEmailVerification, socialProviders } from "./lib/signInOptions";
 import { isThrowawayEmail } from "./lib/emailKey";
+import { emailBranding } from "./lib/emailBranding";
+import { hasFeature, membersPerTeamLimit, needsLicence, teamsPerUserLimit } from "./lib/plan";
 import {
   ACCESS_TOKEN_SECONDS,
   AGENT_SCOPES,
@@ -157,7 +159,7 @@ function runner(ctx: GenericCtx<DataModel>): Runner | null {
 
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
   const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  const branding = { appName: process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME };
+  const branding = emailBranding(process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME);
   return {
     baseURL: process.env.SITE_URL,
     trustedOrigins: trustedOrigins(),
@@ -287,8 +289,8 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           after: async (user, endpoint) => {
             const run = runner(ctx);
             if (!run) return;
-            // The business's Back Office (BACK_OFFICE_WEBHOOK_URL) keeps them as a contact.
-            await run.runMutation(internal.backOffice.tell, { event: "signedUp", userId: user.id });
+            // Someone who asked to join the beta on the website has now joined.
+            await run.runMutation(internal.beta.joined, { userId: user.id, email: user.email });
             if (getEdition() !== "hosted") return;
             await run.runMutation(internal.access.recordSignUp, {
               userId: user.id,
@@ -316,7 +318,16 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     plugins: [
       // Teams: organizations, members, invitations and roles (owner, admin, member).
       organization({
+        // Community copies: one person per team and one team per person (LICENSE_GATES).
+        membershipLimit: membersPerTeamLimit(),
+        organizationLimit: teamsPerUserLimit(),
         organizationHooks: {
+          // Inviting people is the paid Team Members And Sharing feature.
+          beforeCreateInvitation: async () => {
+            if (!hasFeature("sharing")) {
+              throw new APIError("FORBIDDEN", { message: needsLicence("sharing") });
+            }
+          },
           // Each team on the hosted edition gets a free trial, so one person can make only
           // a few teams a day.
           beforeCreateOrganization: async ({ user }) => {

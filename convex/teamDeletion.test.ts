@@ -146,7 +146,26 @@ async function fillTeam(
       commentId: comment,
     });
     await ctx.db.insert("notificationPreferences", { organizationId, userId });
-    return { automation, upload, job, comment };
+    // A look made from the team's own LUT, whose file is in this backend's storage.
+    const lutFile = await ctx.storage.store(new Blob(["LUT_3D_SIZE 2"]));
+    await ctx.db.insert("teamLooks", {
+      organizationId,
+      name: "Teal",
+      frame: {
+        shape: "vertical",
+        fill: "crop",
+        brightness: 0,
+        contrast: 1,
+        saturation: 1,
+        warmth: 0,
+      },
+      lutFile,
+      notes: "",
+      sourceName: "Teal.cube",
+      createdBy: userId,
+      at: 1,
+    });
+    return { automation, upload, job, comment, lutFile };
   });
 }
 
@@ -185,6 +204,8 @@ describe("deleting a team", () => {
       expect(await ctx.db.get(gone.upload)).toBeNull();
       expect(await ctx.db.get(gone.job)).toBeNull();
       expect(await ctx.db.get(gone.comment)).toBeNull();
+      expect(await ctx.db.system.get(gone.lutFile)).toBeNull();
+      expect(await ctx.db.system.get(stays.lutFile)).not.toBeNull();
       expect(await ctx.db.query("watchedFiles").collect()).toHaveLength(1);
       expect(
         (await ctx.db.query("slackReplies").collect()).map((reply) => reply.commentId),

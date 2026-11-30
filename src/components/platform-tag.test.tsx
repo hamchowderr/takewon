@@ -67,7 +67,7 @@ describe("where else a video fits", () => {
 
 describe("Files", () => {
   test("a clip says the platform it was made for; another video says where it fits", async () => {
-    answerQuery(api.storage.get, { bucket: "ncat", publicUrl: null, baseUrl: "https://t.example" });
+    answerQuery(api.storage.get, { bucket: "takewon", publicUrl: null, baseUrl: "https://t.example" });
     answerQuery(api.storage.listUploads, []);
     answerQuery(api.files.detailsIn, []);
     answerQuery(api.contentGoals.get, { kinds: [], apps: ["tiktok"] });
@@ -83,7 +83,7 @@ describe("Files", () => {
       usedAs: null,
     });
     actionOf(api.files.list).mockResolvedValue({
-      bucket: "ncat",
+      bucket: "takewon",
       folders: [],
       files: [
         file("Claude interview Instagram Reels clip 1.mp4", "Instagram Reels"),

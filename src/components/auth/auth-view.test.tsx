@@ -1,8 +1,9 @@
 import { api } from "@convex/_generated/api";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { AuthUiProvider } from "@/components/auth-ui-provider";
+import { authClient } from "@/lib/auth-client";
 import { answerQuery, replaced } from "@/test/convex";
 
 import { AuthView } from "./auth-view";
@@ -26,6 +27,7 @@ type Settings = {
   edition: string;
   trialDays: number | null;
   inviteOnly: boolean;
+  betaFormUrl: string | null;
   signInWith: { google: boolean };
   emailConfigured: boolean;
   emailVerification: boolean;
@@ -35,6 +37,7 @@ const base: Settings = {
   edition: "self-hosted",
   trialDays: null,
   inviteOnly: false,
+  betaFormUrl: null,
   signInWith: { google: false },
   emailConfigured: false,
   emailVerification: false,
@@ -102,5 +105,72 @@ describe("creating an account", () => {
   test("on an invite-only copy, says an invitation is needed", () => {
     show("signUp", { inviteOnly: true });
     expect(screen.getByText(/invite-only/)).toBeTruthy();
+  });
+
+  test("on the hosted Takewon in its closed beta, points strangers at the beta form", () => {
+    show("signUp", {
+      edition: "hosted",
+      trialDays: 3,
+      inviteOnly: true,
+      betaFormUrl: "https://takewon.com/beta",
+    });
+    expect(screen.getByText(/closed beta/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "join the beta" }).getAttribute("href")).toBe(
+      "https://takewon.com/beta",
+    );
+    // no trial during the beta
+    expect(screen.queryByText(/Free for/)).toBeNull();
+  });
+
+  test("tells a stranger it's a closed beta before sending anything, and never says it worked", async () => {
+    show("signUp", {
+      edition: "hosted",
+      inviteOnly: true,
+      betaFormUrl: "https://takewon.com/beta",
+    });
+    answerQuery(api.access.signUpAllowed, ({ email }: Record<string, unknown>) =>
+      email === "stranger@example.test"
+        ? "Takewon is in a closed beta. Join the beta at takewon.com/beta and you'll get an invite by email."
+        : null,
+    );
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam Lee" } });
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "stranger@example.test" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Password/), {
+      target: { value: "a long enough password 1!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText(/Join the beta at takewon\.com/)).toBeTruthy();
+    expect(authClient.signUp.email).not.toHaveBeenCalled();
+  });
+
+  test("lets an invited address through to sign up", async () => {
+    show("signUp", {
+      edition: "hosted",
+      inviteOnly: true,
+      betaFormUrl: "https://takewon.com/beta",
+    });
+    answerQuery(api.access.signUpAllowed, null);
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Jo Park" } });
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "jo@studio.example" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Password/), {
+      target: { value: "a long enough password 1!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() =>
+      expect(authClient.signUp.email).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "jo@studio.example" }),
+      ),
+    );
+  });
+
+  test("never asks about a newsletter when making an account", () => {
+    // Chowderr 2026-11-27: no news or newsletter box on the sign-up page
+    show("signUp", { emailConfigured: true });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(/news|newsletter/i)).toBeNull();
   });
 });

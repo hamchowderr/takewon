@@ -21,6 +21,7 @@ describe("the team's agent settings", () => {
     expect(await member.as.query(api.teamSettings.agentBrief, { organizationId: team })).toEqual({
       model: null,
       text: null,
+      skills: [],
     });
   });
 

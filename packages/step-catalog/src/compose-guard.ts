@@ -24,7 +24,6 @@ const BLOCKED_FILTERS = new Set([
   "frei0r_src",
   "ladspa",
   "lv2",
-  "lut3d",
   "lut1d",
   "lut",
   "dnn_processing",
@@ -57,8 +56,11 @@ const FILE_OPTIONS = new Set([
   "fontsdir",
 ]);
 
-/** Filters that may name a file, as long as it is a link the toolkit downloads. */
-const LINK_FILTERS = new Set(["subtitles", "ass"]);
+/**
+ * Filters that may name a file, as long as it is a link the toolkit downloads. A lut3d
+ * link must be a .cube colour table; the toolkit checks it once downloaded.
+ */
+const LINK_FILTERS = new Set(["subtitles", "ass", "lut3d"]);
 
 /** Settings that read or write files, or change where FFmpeg reads and writes. */
 const BLOCKED_OPTIONS = new Set([

@@ -1,17 +1,21 @@
 import {
   type CaptionLook,
   type CaptionSetup,
+  captionMeasureRequest,
   type LookProposal,
   lookNameProblem,
   lookShapeOf,
   lookSummary,
   MAX_CAPTION_STYLES,
   MAX_LOOKS,
+  measureCaptionColours,
+  measureSize,
   readLookAnswer,
   shotSecondsFrom,
   tidyCaptionSetup,
+  withMeasuredColours,
 } from "@takewon/automation-core";
-import { contactSheetRequest } from "@takewon/step-catalog";
+import { contactSheetRequest, lookClipRequest } from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -28,7 +32,7 @@ import {
 import { cutsOf } from "./broll";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { captionSetupOf } from "./lib/captions";
-import { teamLooksOf } from "./lib/looks";
+import { forgetLutFile, teamLooksOf } from "./lib/looks";
 import { DEFAULT_PARALLEL_JOBS, enqueueJob, pump } from "./lib/queue";
 import { signAgentToken } from "./reviewAgent";
 
@@ -37,12 +41,17 @@ import { signAgentToken } from "./reviewAgent";
  *
  * A team copies the look of a video it likes, once. The toolkit takes a sheet of six
  * frames from the sample and finds its camera cuts (plain FFmpeg and the toolkit's cut
- * finder); then the model looks at the sheet one time, and what it saw waits as a proposal
- * until someone names and saves it. A saved look is used by the Match A Saved Look step
+ * finder), and a small copy of it; then the model looks once, at the copy when the agent
+ * has a model that watches video (LOOK_MODEL) or at the sheet when not. When it says where
+ * a caption is, the toolkit crops that spot out of one frame and its colours are measured
+ * from the pixels, since a model guesses colours. What it saw waits as a proposal until
+ * someone names and saves it. A saved look is used by the Match A Saved Look step
  * with plain FFmpeg on every run after that: no AI, and no tokens spent per video.
  */
 
 const AGENT_TIMEOUT_MS = 120_000;
+/** The measured crop is a few kilobytes; anything far bigger is not what was asked for. */
+const MAX_MEASURE_BYTES = 1_000_000;
 
 function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
@@ -59,6 +68,7 @@ function lookView(look: Doc<"teamLooks">) {
     notes: look.notes,
     sourceName: look.sourceName,
     sheetUrl: look.sheetUrl ?? null,
+    lut: Boolean(look.frame.lut),
     summary: lookSummary({ frame: look.frame, shotSeconds: look.shotSeconds ?? null }),
     at: look.at,
   };
@@ -160,6 +170,13 @@ export async function beginStudy(
     input: { media_url: file, cuts: true, frames: false },
     createdBy: userId,
   });
+  // A small copy for a model that watches video. Without it the model reads the sheet.
+  const clip = await enqueueJob(ctx, {
+    organizationId: args.organizationId,
+    stepId: "ffmpeg-compose",
+    input: lookClipRequest(file, details.duration),
+    createdBy: userId,
+  });
   const studyId = await ctx.db.insert("lookStudies", {
     organizationId: args.organizationId,
     uploadId: upload._id,
@@ -167,6 +184,7 @@ export async function beginStudy(
     status: "working",
     sheetJobId: sheet.jobId,
     ...(cuts.ok ? { cutsJobId: cuts.jobId } : {}),
+    ...(clip.ok ? { clipJobId: clip.jobId } : {}),
     width: details.width,
     height: details.height,
     duration: details.duration,
@@ -175,25 +193,40 @@ export async function beginStudy(
   });
   await ctx.db.patch(sheet.jobId, { lookStudyId: studyId });
   if (cuts.ok) await ctx.db.patch(cuts.jobId, { lookStudyId: studyId });
+  if (clip.ok) await ctx.db.patch(clip.jobId, { lookStudyId: studyId });
   await pump(ctx, args.organizationId);
   return studyId;
 }
 
 /**
- * Called whenever a job finishes. Once both of a study's jobs are done, the model is asked
- * to look at the sheet; a sheet that could not be made ends the study.
+ * Called whenever a job finishes. Once the sheet, cuts and copy are done, the model is asked
+ * to look; a sheet that could not be made ends the study. When the measuring crop is done,
+ * its colours are read.
  */
 export async function onLookJobFinished(ctx: MutationCtx, job: Doc<"jobs">): Promise<void> {
   if (!job.lookStudyId) return;
   const studied = await ctx.db.get(job.lookStudyId);
   if (!studied || studied.status !== "working") return;
-  const [sheet, cuts] = await Promise.all([
+  if (studied.measureJobId) {
+    if (job._id !== studied.measureJobId) return;
+    // The job as it is now: the one passed in may be from before it was marked finished.
+    const crop = await ctx.db.get(job._id);
+    const url = crop?.status === "done" ? crop.outputs[0] : undefined;
+    if (url) await ctx.scheduler.runAfter(0, internal.looks.measure, { studyId: studied._id, url });
+    // A crop that failed leaves the model's own colours, which are still a look.
+    else await ctx.db.patch(studied._id, { status: "ready" });
+    return;
+  }
+  if (studied.proposal) return;
+  const [sheet, cuts, clip] = await Promise.all([
     ctx.db.get(studied.sheetJobId),
     studied.cutsJobId ? ctx.db.get(studied.cutsJobId) : null,
+    studied.clipJobId ? ctx.db.get(studied.clipJobId) : null,
   ]);
   const finished = (one: Doc<"jobs"> | null) =>
     !one || one.status === "done" || one.status === "failed";
-  if (!finished(sheet) || !finished(cuts)) return;
+  if (!finished(sheet) || !finished(cuts) || !finished(clip)) return;
+  if (studied.sheetUrl) return;
   const sheetUrl = sheet?.status === "done" ? sheet.outputs[0] : undefined;
   if (!sheetUrl) {
     await ctx.db.patch(studied._id, {
@@ -204,8 +237,10 @@ export async function onLookJobFinished(ctx: MutationCtx, job: Doc<"jobs">): Pro
   }
   const shotSeconds =
     cuts?.status === "done" ? shotSecondsFrom(cutsOf(cuts.result), studied.duration) : null;
+  const clipUrl = clip?.status === "done" ? clip.outputs[0] : undefined;
   await ctx.db.patch(studied._id, {
     sheetUrl,
+    ...(clipUrl ? { clipUrl } : {}),
     ...(shotSeconds ? { shotSeconds } : {}),
   });
   await ctx.scheduler.runAfter(0, internal.looks.ask, { studyId: studied._id });
@@ -237,7 +272,7 @@ export const ask = internalAction({
         "The agent is not set up on this dashboard yet, and it is what studies the look. Whoever runs the dashboard sets AGENT_URL and MASTRA_JWT_SECRET for Convex.";
     } else {
       try {
-        const response = await fetch(new URL("/ncat/look", url), {
+        const response = await fetch(new URL("/takewon/look", url), {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -245,6 +280,7 @@ export const ask = internalAction({
           },
           body: JSON.stringify({
             sheet: studied.sheetUrl,
+            ...(studied.clipUrl ? { video: studied.clipUrl } : {}),
             name: studied.sourceName,
             ...facts,
             organizationId: studied.organizationId,
@@ -276,9 +312,70 @@ export const propose = internalMutation({
   handler: async (ctx, args) => {
     const studied = await ctx.db.get(args.studyId);
     if (!studied || studied.status !== "working") return;
+    const proposal = args.proposal as LookProposal | undefined;
+    if (!proposal) {
+      await ctx.db.patch(studied._id, { status: "failed", error: args.error });
+      return;
+    }
+    // Where the model saw a caption, the toolkit crops it out so its colours are measured.
+    // The study stays working until then; a crop that cannot start shows the look as it is.
+    if (proposal.captions && proposal.captionSpot) {
+      const measure = await enqueueJob(ctx, {
+        organizationId: studied.organizationId,
+        stepId: "ffmpeg-compose",
+        input: captionMeasureRequest(`upload:${studied.uploadId}`, proposal.captionSpot, studied),
+        createdBy: studied.createdBy,
+      });
+      if (measure.ok) {
+        await ctx.db.patch(measure.jobId, { lookStudyId: studied._id });
+        await ctx.db.patch(studied._id, { proposal, measureJobId: measure.jobId });
+        await pump(ctx, studied.organizationId);
+        return;
+      }
+    }
+    await ctx.db.patch(studied._id, { status: "ready", proposal });
+  },
+});
+
+/** Reads the caption's colours from the cropped pixels, then shows the look. */
+export const measure = internalAction({
+  args: { studyId: v.id("lookStudies"), url: v.string() },
+  handler: async (ctx, args) => {
+    const studied = await ctx.runQuery(internal.looks.loadStudy, { studyId: args.studyId });
+    const proposal = studied?.proposal as LookProposal | undefined;
+    let captions: CaptionLook | null = null;
+    if (studied && proposal?.captions && proposal.captionSpot) {
+      try {
+        const response = await fetch(args.url, { signal: AbortSignal.timeout(30_000) });
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const size = measureSize(proposal.captionSpot, studied.width, studied.height);
+        if (
+          response.ok &&
+          bytes.length <= MAX_MEASURE_BYTES &&
+          bytes.length === size.width * size.height * 3
+        ) {
+          const measured = measureCaptionColours(bytes, size.width, size.height);
+          if (measured) captions = withMeasuredColours(proposal.captions, measured);
+        }
+      } catch {
+        // Not measured: the model's own colours stay.
+      }
+    }
+    await ctx.runMutation(internal.looks.measured, {
+      studyId: args.studyId,
+      ...(captions ? { captions } : {}),
+    });
+  },
+});
+
+export const measured = internalMutation({
+  args: { studyId: v.id("lookStudies"), captions: v.optional(v.any()) },
+  handler: async (ctx, args) => {
+    const studied = await ctx.db.get(args.studyId);
+    if (!studied || studied.status !== "working" || !studied.proposal) return;
     await ctx.db.patch(studied._id, {
-      status: args.proposal ? "ready" : "failed",
-      ...(args.proposal ? { proposal: args.proposal } : { error: args.error }),
+      status: "ready",
+      ...(args.captions ? { proposal: { ...studied.proposal, captions: args.captions } } : {}),
     });
   },
 });
@@ -385,13 +482,17 @@ async function addCaptionStyle(
   }
 }
 
-/** Removes a saved look. Its caption style stays, with the team's other caption styles. */
+/**
+ * Removes a saved look, and its LUT file if it was one. Its caption style stays, with the
+ * team's other caption styles.
+ */
 export const remove = mutation({
   args: { organizationId: v.string(), lookId: v.id("teamLooks") },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId, MANAGER_ROLES);
     const look = await ctx.db.get(args.lookId);
     if (!look || look.organizationId !== args.organizationId) return;
+    await forgetLutFile(ctx, look.lutFile);
     await ctx.db.delete(look._id);
   },
 });

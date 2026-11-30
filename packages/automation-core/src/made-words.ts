@@ -26,6 +26,7 @@ const MADE_WORDS: Record<string, string> = {
   "media-transcribe": "transcript",
   "image-to-video": "video",
   "image-screenshot-webpage": "screenshot",
+  "image-thumbnail": "thumbnail",
   "ffmpeg-compose": "edit",
   // Ready-made edits
   "recipe-join-videos": "joined",
@@ -52,6 +53,7 @@ const MADE_WORDS: Record<string, string> = {
   "recipe-text-mirrored": "mirrored",
   "recipe-blur-fill": "with blurred background",
   "recipe-cover-art-video": "with cover art",
+  "recipe-progress-bar": "with progress bar",
   "recipe-loudness": "levelled",
   "recipe-web-ready": "web ready",
   "recipe-gif-preview": "GIF preview",
@@ -74,8 +76,10 @@ const MADE_WORDS: Record<string, string> = {
   "recipe-song-teasers": "teaser",
   "recipe-variant-music": "with music",
   "recipe-saved-look": "styled",
+  "recipe-colour-grade": "graded",
   "recipe-split-shots": "shot",
   "recipe-beat-cut": "cut to the beat",
+  "recipe-separate-mic": "with mic sound",
 };
 
 /** What a step did to a file, such as "captioned", or null when it is not known. */

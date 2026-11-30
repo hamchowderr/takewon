@@ -94,6 +94,14 @@ export interface CaptionLook {
   outline_width?: number;
   shadow_offset?: number;
   position?: CaptionPosition;
+  /** Each line sits on a solid box instead of an outline. */
+  box?: boolean;
+  /** The box's colour; black when left out. */
+  box_color?: string;
+  /** Pixels of box round the words; a fifth of the text size when left out. */
+  box_padding?: number;
+  /** Each caption grows in from smaller as it appears. */
+  pop?: boolean;
 }
 
 export interface CaptionStyle {
@@ -172,6 +180,63 @@ export const BUILT_IN_STYLES: CaptionStyle[] = [
       line_color: "#FFFFFF",
       outline_color: "#000000",
       outline_width: 4,
+    },
+  },
+  {
+    name: "On a box",
+    look: {
+      style: "highlight",
+      bold: true,
+      font_size: 76,
+      max_words_per_line: 4,
+      position: "bottom_center",
+      line_color: "#FFFFFF",
+      word_color: "#FFD400",
+      box: true,
+      box_color: "#111111",
+      pop: true,
+    },
+  },
+  {
+    name: "Serif on a box",
+    look: {
+      style: "highlight",
+      font_family: "Libre Baskerville",
+      font_size: 64,
+      max_words_per_line: 4,
+      position: "middle_center",
+      line_color: "#8C9690",
+      word_color: "#FFFFFF",
+      box: true,
+      box_color: "#1E2A24",
+    },
+  },
+  {
+    name: "Pop words",
+    look: {
+      style: "word_by_word",
+      all_caps: true,
+      bold: true,
+      font_size: 130,
+      position: "middle_center",
+      line_color: "#FFFFFF",
+      outline_color: "#000000",
+      outline_width: 5,
+      shadow_offset: 3,
+      pop: true,
+    },
+  },
+  {
+    name: "Subtitle box",
+    look: {
+      style: "classic",
+      font_size: 48,
+      max_words_per_line: 9,
+      position: "bottom_center",
+      line_color: "#FFFFFF",
+      box: true,
+      box_color: "#000000",
+      box_padding: 10,
     },
   },
 ];
@@ -301,7 +366,7 @@ export function captionLookProblem(look: CaptionLook): string | null {
   if (look.font_family !== undefined && !FONT.test(look.font_family)) {
     return "A font name can hold letters, numbers, spaces, dots, dashes and underscores.";
   }
-  for (const key of ["line_color", "word_color", "outline_color"] as const) {
+  for (const key of ["line_color", "word_color", "outline_color", "box_color"] as const) {
     const value = look[key];
     if (value !== undefined && !HEX.test(value)) return "Use a hex colour such as #FFCC00.";
   }
@@ -311,6 +376,7 @@ export function captionLookProblem(look: CaptionLook): string | null {
   if (!whole(look.max_words_per_line, 1, 20)) return "Words per line is from 1 to 20.";
   if (!whole(look.outline_width, 0, 20)) return "Outline is from 0 to 20.";
   if (!whole(look.shadow_offset, 0, 20)) return "Shadow is from 0 to 20.";
+  if (!whole(look.box_padding, 0, 200)) return "Box padding is a whole number from 0 to 200.";
   return null;
 }
 

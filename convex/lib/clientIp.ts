@@ -3,8 +3,8 @@
 // can't be made up by calling the Convex site directly. A request without a good
 // signature counts as "unknown", which shares one small allowance.
 
-export const CLIENT_IP_HEADER = "x-ncat-client-ip";
-export const CLIENT_IP_SIGNATURE_HEADER = "x-ncat-client-ip-signature";
+export const CLIENT_IP_HEADER = "x-takewon-client-ip";
+export const CLIENT_IP_SIGNATURE_HEADER = "x-takewon-client-ip-signature";
 export const UNKNOWN_NETWORK = "unknown";
 
 function hex(bytes: ArrayBuffer): string {

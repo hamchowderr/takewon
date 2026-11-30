@@ -10,7 +10,7 @@ import {
 } from "./_generated/server";
 import type { FunctionReturnType } from "convex/server";
 import type { CreatorTakes } from "@takewon/automation-core";
-import { startRun } from "./lib/runner";
+import { startRun, startedForUpload } from "./lib/runner";
 import { enabledWithTriggerPage, triggersOfKind } from "./lib/triggers";
 import { bucketOf, listObjects, presign, storageConnection } from "./lib/bucket";
 
@@ -264,12 +264,26 @@ export const start = internalMutation({
     const folders = triggersOfKind(automation, "folder");
     const folder = args.triggerId ? folders.find((each) => each.id === args.triggerId) : folders[0];
     if (!folder) return;
+    // A file someone uploaded into the watched folder is one of the team's uploads. Its run
+    // works on that upload, and an automation the upload already started for that file
+    // (through an upload trigger) does not start again for it here.
+    const key = typeof args.trigger?.key === "string" ? args.trigger.key : null;
+    const upload = key
+      ? await ctx.db
+          .query("uploads")
+          .withIndex("by_organization_and_key", (q) =>
+            q.eq("organizationId", automation.organizationId).eq("key", key),
+          )
+          .first()
+      : null;
+    if (upload && (await startedForUpload(ctx, automation._id, upload._id, "upload"))) return;
+    const trigger = upload ? { ...args.trigger, upload_id: upload._id } : args.trigger;
     // A creator's takes go into the steps that pair them up, on this run only.
-    const takes = creatorTakesOf(args.trigger);
+    const takes = creatorTakesOf(trigger);
     const running = takes
       ? { ...automation, nodes: withCreatorTakes(automation.nodes, takes) }
       : automation;
-    await startRun(ctx, running, "folder", args.trigger, null, { triggerId: folder.id });
+    await startRun(ctx, running, "folder", trigger, null, { triggerId: folder.id });
   },
 });
 

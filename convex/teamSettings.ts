@@ -1,3 +1,4 @@
+import { siteSignIns } from "./videoCookies";
 import {
   AGENT_MODELS,
   aiLimitProblem,
@@ -19,11 +20,13 @@ import {
   motionSetupText,
   retryLimit,
   savedLooksText,
+  teamInstructionsText,
   tidyMotionSetup,
 } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { publishedTeamAgent } from "./teamAgent";
 import {
   brandAndMusicOf,
   DEFAULT_PARALLEL_JOBS,
@@ -32,10 +35,13 @@ import {
   pump,
 } from "./lib/queue";
 import { captionSetupOf } from "./lib/captions";
+import { PLAN_PREFIX, planModelId } from "./lib/chatgptPlan";
+import { getEdition } from "./lib/edition";
 import { teamLooksOf } from "./lib/looks";
 import { motionSetupOf } from "./lib/motion";
 import { checkedBrand, checkedMusic } from "./lib/brand";
 import { editorsOf } from "./lib/exports";
+import { DEFAULT_KEEP_DAYS, MAX_KEEP_DAYS, MIN_KEEP_DAYS } from "./lib/inBetween";
 import {
   agentSettingsValidator,
   brandValidator,
@@ -43,7 +49,23 @@ import {
   editorValidator,
   motionSetupValidator,
   musicValidator,
+  teamSkillValidator,
 } from "./schema";
+
+/**
+ * The models of the team's ChatGPT plan, as model choices, on a self-hosted copy where
+ * someone signed in with ChatGPT (chatgptPlan.ts). None on the hosted edition.
+ */
+function planModelOptions(
+  settings: { chatgptPlan?: { models: { slug: string; name: string }[] } } | null | undefined,
+): { id: string; name: string; note: string }[] {
+  if (getEdition() === "hosted" || !settings?.chatgptPlan) return [];
+  return settings.chatgptPlan.models.map((model) => ({
+    id: planModelId(model.slug),
+    name: `${model.name} (ChatGPT plan)`,
+    note: "Runs on your ChatGPT plan and counts toward its usage limits.",
+  }));
+}
 
 export const get = query({
   args: { organizationId: v.string() },
@@ -56,6 +78,10 @@ export const get = query({
     return {
       stepRetries: retryLimit(settings?.stepRetries),
       mostRetries: MAX_STEP_RETRIES,
+      // Days a finished run's in-between files are kept before the daily clean-up takes them
+      // away; null while the clean-up is off, which it is until the team switches it on.
+      clearInBetweenDays: settings?.clearInBetweenDays ?? null,
+      clearInBetweenRange: { min: MIN_KEEP_DAYS, max: MAX_KEEP_DAYS, usual: DEFAULT_KEEP_DAYS },
       // The most one run may spend on AI steps, in dollars; null for no limit.
       aiLimit: settings?.aiLimit === undefined ? null : settings.aiLimit / MICROS_PER_DOLLAR,
       aiLimitRange: { min: MIN_AI_LIMIT_DOLLARS, max: MAX_AI_LIMIT_DOLLARS },
@@ -67,16 +93,28 @@ export const get = query({
       anthropicKey: settings?.anthropicKey
         ? { hint: settings.anthropicKey.hint, setAt: settings.anthropicKey.setAt }
         : null,
-      // The team's cookies for video sites, by the sites they are for only (videoCookies.ts).
-      videoCookies: settings?.videoCookies
-        ? { sites: settings.videoCookies.sites, setAt: settings.videoCookies.setAt }
-        : null,
+      // Whether this copy offers signing in with ChatGPT (self-hosted only), and who is
+      // signed in when someone is (chatgptPlan.ts). Never the tokens.
+      chatgptPlanOffered: getEdition() !== "hosted",
+      chatgptPlan:
+        getEdition() !== "hosted" && settings?.chatgptPlan
+          ? {
+              email: settings.chatgptPlan.email,
+              setAt: settings.chatgptPlan.setAt,
+              models: settings.chatgptPlan.models,
+            }
+          : null,
+      // The sites the team has cookies for (Site Sign-Ins), never the cookies (videoCookies.ts).
+      siteSignIns: siteSignIns(settings),
       captions: await captionSetupOf(ctx, args.organizationId),
       builtInCaptionStyles: BUILT_IN_STYLES,
       builtInByShape: BUILT_IN_BY_SHAPE,
       motion: await motionSetupOf(ctx, args.organizationId),
       motionPresets: MOTION_PRESETS,
-      agentModels: AGENT_MODELS.map(({ id, name, note }) => ({ id, name, note })),
+      agentModels: [
+        ...AGENT_MODELS.map(({ id, name, note }) => ({ id, name, note })),
+        ...planModelOptions(settings),
+      ],
       mostHouseRules: MAX_HOUSE_RULES_CHARS,
       mostAllowed: MAX_PARALLEL_JOBS,
       canEdit: MANAGER_ROLES.includes(role),
@@ -161,6 +199,40 @@ export const setStepRetries = mutation({
         organizationId: args.organizationId,
         maxParallelJobs: DEFAULT_PARALLEL_JOBS,
         stepRetries: retries,
+      });
+    }
+  },
+});
+
+/**
+ * Switches the daily clean-up of in-between files on, keeping them `days` after their run
+ * finished, or off with null. Owners and admins only.
+ */
+export const setClearInBetween = mutation({
+  args: { organizationId: v.string(), days: v.union(v.null(), v.number()) },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    const days = args.days;
+    if (
+      days !== null &&
+      (!Number.isInteger(days) || days < MIN_KEEP_DAYS || days > MAX_KEEP_DAYS)
+    ) {
+      throw new ConvexError({
+        code: "invalid_input",
+        message: `Choose a whole number of days from ${MIN_KEEP_DAYS} to ${MAX_KEEP_DAYS}.`,
+      });
+    }
+    const existing = await ctx.db
+      .query("teamSettings")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .first();
+    const value = days ?? undefined;
+    if (existing) await ctx.db.patch(existing._id, { clearInBetweenDays: value });
+    else {
+      await ctx.db.insert("teamSettings", {
+        organizationId: args.organizationId,
+        maxParallelJobs: DEFAULT_PARALLEL_JOBS,
+        ...(value === undefined ? {} : { clearInBetweenDays: value }),
       });
     }
   },
@@ -287,12 +359,15 @@ export const setAgent = mutation({
       houseRules: args.agent.houseRules.trim(),
       platforms: [...new Set(args.agent.platforms)],
     };
-    const problem = agentSettingsProblem(agent);
-    if (problem) throw new ConvexError({ code: "invalid_input", message: problem });
     const existing = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
+    const problem = agentSettingsProblem(
+      agent,
+      planModelOptions(existing).map((model) => model.id),
+    );
+    if (problem) throw new ConvexError({ code: "invalid_input", message: problem });
     if (existing) await ctx.db.patch(existing._id, { agent });
     else {
       await ctx.db.insert("teamSettings", {
@@ -310,14 +385,24 @@ export const setAgent = mutation({
  */
 export const agentBrief = query({
   args: { organizationId: v.string() },
-  returns: v.object({ model: v.union(v.string(), v.null()), text: v.union(v.string(), v.null()) }),
+  returns: v.object({
+    model: v.union(v.string(), v.null()),
+    text: v.union(v.string(), v.null()),
+    // The team's own skills, from its published version (teamAgent.ts).
+    skills: v.array(teamSkillValidator),
+  }),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
     const settings = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
-    const agent = settings?.agent ?? NO_AGENT_SETTINGS;
+    // Once a team publishes its own agent, its instructions take the place of the house
+    // rules it started from.
+    const own = await publishedTeamAgent(ctx, args.organizationId);
+    const saved = settings?.agent ?? NO_AGENT_SETTINGS;
+    const agent = own ? { ...saved, houseRules: "" } : saved;
+    const ownText = own ? teamInstructionsText(own.content.instructions) : undefined;
     // What caption steps do by themselves, so the agent leaves their look blank.
     const setup = await captionSetupOf(ctx, args.organizationId);
     const custom = setup.fixes.length + setup.styles.length + Object.keys(setup.byShape).length;
@@ -328,7 +413,15 @@ export const agentBrief = query({
       : null;
     // The team's saved looks, so the agent can put a video into one by name.
     const looks = savedLooksText(await teamLooksOf(ctx, args.organizationId));
-    const text = [agentSettingsText(agent), captions, motion, looks].filter(Boolean).join("\n\n");
-    return { model: agent.model, text: text || null };
+    const text = [ownText, agentSettingsText(agent), captions, motion, looks]
+      .filter(Boolean)
+      .join("\n\n");
+    // A model of the team's ChatGPT plan only while the plan is there to run it.
+    const model =
+      agent.model?.startsWith(PLAN_PREFIX) &&
+      !planModelOptions(settings).some((option) => option.id === agent.model)
+        ? null
+        : agent.model;
+    return { model, text: text || null, skills: own?.content.skills ?? [] };
   },
 });

@@ -34,10 +34,11 @@ describe("the agent card", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  test("saves house rules and default platforms for the team", async () => {
+  test("saves default platforms for the team, keeping the house rules it had", async () => {
     const user = userEvent.setup();
-    show();
-    await user.type(screen.getByRole("textbox", { name: "House rules" }), "Never all capitals.");
+    show({ model: null, houseRules: "Never all capitals.", platforms: [] });
+    // House rules moved to Instructions And Skills.
+    expect(screen.queryByRole("textbox", { name: "House rules" })).toBeNull();
     await user.click(screen.getByRole("checkbox", { name: "YouTube Shorts" }));
     await user.click(screen.getByRole("checkbox", { name: "TikTok" }));
     expect(screen.getByRole("checkbox", { name: "TikTok" })).toHaveAttribute(
@@ -87,7 +88,6 @@ describe("the agent card", () => {
 
   test("is read-only for members who are not owners or admins", () => {
     show({ model: null, houseRules: "Be brief.", platforms: ["TikTok"] }, false);
-    expect(screen.getByRole("textbox", { name: "House rules" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "TikTok" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(screen.getByText("Only a team owner or admin can change this.")).toBeInTheDocument();

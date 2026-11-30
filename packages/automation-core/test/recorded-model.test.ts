@@ -22,7 +22,7 @@ const recordings = readdirSync(dir)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(new URL(name, dir), "utf8")) as Recording).fixtures);
 
-/** The agent's tool sends "trigger:upload" as "upload" (packages/agent ncat/tools.ts asSent). */
+/** The agent's tool sends "trigger:upload" as "upload" (packages/agent takewon/tools.ts asSent). */
 function asSent(op: Operation): Operation {
   if (op.op !== "trigger" || !op.trigger.kind.startsWith("trigger:")) return op;
   return { ...op, trigger: { ...op.trigger, kind: op.trigger.kind.slice(8) } } as Operation;

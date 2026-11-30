@@ -76,7 +76,7 @@ describe("the tour of the dashboard", () => {
     for (let step = 2; step < DASHBOARD_TOUR.steps.length; step++) {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     }
-    expect(card()).toHaveTextContent("Your Team Menu");
+    expect(card()).toHaveTextContent("Your Teams");
     expect(mutationOf(api.tours.end)).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
     expect(card()).toBeNull();

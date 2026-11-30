@@ -22,6 +22,9 @@ crons.interval(
   {},
 );
 
+// Forgets chat upload pages a day after they ran out (convex/chatUploads.ts).
+crons.interval("forget old chat upload links", { hours: 6 }, internal.chatUploads.sweep, {});
+
 // Ends steps that stopped moving, so their runs finish and the team hears about them.
 crons.interval("end stuck steps", { minutes: 15 }, internal.stuck.endStuckSteps, {});
 
@@ -49,7 +52,7 @@ crons.daily(
   {},
 );
 
-// Forgets saved Best moments and Chapters answers more than 30 days old.
+// Forgets saved Best Moments and Chapters answers more than 30 days old.
 crons.daily(
   "forget old pick answers",
   { hourUTC: 9, minuteUTC: 30 },
@@ -62,6 +65,14 @@ crons.daily(
   "warn before creator usage rights end",
   { hourUTC: 15, minuteUTC: 0 },
   internal.creators.checkEnding,
+  {},
+);
+
+// Takes away in-between files of runs that finished a week ago, one team at a time.
+crons.daily(
+  "clear in-between files",
+  { hourUTC: 10, minuteUTC: 15 },
+  internal.inBetweenFiles.daily,
   {},
 );
 

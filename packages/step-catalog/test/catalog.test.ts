@@ -26,9 +26,9 @@ function fakeFetch(status: number, body: unknown) {
 }
 
 describe("catalog", () => {
-  it("has 23 steps with unique ids and endpoints under /v1", () => {
-    expect(steps).toHaveLength(23);
-    expect(new Set(steps.map((s) => s.id)).size).toBe(23);
+  it("has 24 steps with unique ids and endpoints under /v1", () => {
+    expect(steps).toHaveLength(24);
+    expect(new Set(steps.map((s) => s.id)).size).toBe(24);
     for (const step of steps) expect(step.endpoint).toMatch(/^\/v1\//);
   });
 
@@ -87,6 +87,19 @@ describe("new background", () => {
     const json = userInputJsonSchema(motion) as { properties: Record<string, unknown> };
     expect(json.properties.mask_url).toBeUndefined();
     expect(json.properties.zooms).toBeDefined();
+    expect(json.properties.speaker).toBeDefined();
+  });
+
+  it("checks the motion step's speaker effects", () => {
+    const motion = getStep("video-motion")!;
+    const base = { video_url: "https://x.test/a.mp4" };
+    expect(
+      motion.input.safeParse({ ...base, speaker: [{ style: "focus", start: 1, duration: 2 }] })
+        .success,
+    ).toBe(true);
+    expect(
+      motion.input.safeParse({ ...base, speaker: [{ style: "melt", start: 1 }] }).success,
+    ).toBe(false);
   });
 });
 

@@ -46,7 +46,7 @@ import { nodeTitle, RUN_TRIGGER_LABELS } from "@/lib/automations";
 import { formatDuration } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
-import { ApprovalWaitingNote, decidedSentence } from "./approval-status";
+import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 import { nodeLook, RUN_TRIGGER_ICONS, TRIGGER_ID, TRIGGER_TINT } from "./flow-nodes";
 import { RunStatusBadge, shownStatus } from "./run-status";
 import { StepLog } from "./step-log";
@@ -92,6 +92,7 @@ export function logicNote(step: {
   if (step.stage === "size" && step.status === "running") return "Reading each video's shape";
   if (step.stage === "place" && step.status === "running") return "Placing the pieces";
   if (step.stage === "render" && step.status === "running") return "Drawing on the video";
+  if (step.stage === "sync" && step.status === "running") return "Checking lip sync";
   if (step.stage === "wait" && step.status === "running" && step.resumeAt) {
     return `Until ${until(step.resumeAt)}`;
   }
@@ -304,8 +305,8 @@ export function StepFiles({
       {files.length > FILES_SHOWN && (
         <p className="text-muted-foreground text-sm">
           And {files.length - FILES_SHOWN} more in{" "}
-          <Link href="/files?tab=made" className="underline underline-offset-4">
-            Files
+          <Link href="/library?tab=made" className="underline underline-offset-4">
+            Library
           </Link>
           .
         </p>

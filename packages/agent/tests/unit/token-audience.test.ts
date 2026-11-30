@@ -11,7 +11,7 @@ import {
   DASHBOARD_AUDIENCE,
   dashboardSecret,
   signForDashboard,
-} from "../../src/mastra/ncat/dashboard-site";
+} from "../../src/mastra/takewon/dashboard-site";
 
 /**
  * Each direction's tokens carry their own audience: this server only takes tokens made

@@ -21,6 +21,7 @@
   "editor-notes.spec.ts": 14,
   "follow-ons.spec.ts": 10,
   "footage-check.spec.ts": 14,
+  "from-this-computer.spec.ts": 12,
   "google-meet.spec.ts": 16,
   "home.spec.ts": 11,
   "hook-variants.spec.ts": 13,
@@ -33,6 +34,7 @@
   "more-triggers.spec.ts": 17,
   "motion-settings.spec.ts": 11,
   "notification-settings.spec.ts": 26,
+  "page-recording.spec.ts": 12,
   "page-tours.spec.ts": 48,
   "panel-no-sideways.spec.ts": 133,
   "paste-link.spec.ts": 14,
@@ -54,6 +56,7 @@
   "translation.spec.ts": 17,
   "trigger-folder.spec.ts": 9,
   "uploads-preview.spec.ts": 12,
+  "virality-score.spec.ts": 20,
   "workflows.spec.ts": 25,
   "zoom.spec.ts": 20
 }

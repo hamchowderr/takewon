@@ -137,11 +137,11 @@ test("the Inbox lists it by day, with a view for each kind", async () => {
   await expect(maya.getByRole("tab", { name: /^All\W+2 new$/ })).toBeVisible();
   await pause(maya);
 
-  await maya.getByRole("tab", { name: /^Needs you/ }).click();
+  await maya.getByRole("tab", { name: /^Needs You/ }).click();
   await expect(maya.locator("[data-alert-kind]")).toHaveCount(1);
   await expect(maya.locator("[data-alert-kind=approval_waiting]")).toBeVisible();
   await pause(maya);
-  await maya.getByRole("tab", { name: /^Mentions and feedback/ }).click();
+  await maya.getByRole("tab", { name: /^Mentions And Feedback/ }).click();
   await expect(maya.locator("[data-alert-kind]")).toHaveCount(1);
   await pause(maya);
   await maya.getByRole("tab", { name: /^All/ }).click();

@@ -91,14 +91,14 @@ describe("before a toolkit is connected", () => {
 describe("once connected", () => {
   test("Files opens on the team's own files, never the shared bucket's name", async () => {
     answerQuery(api.storage.get, {
-      bucket: "ncat",
+      bucket: "takewon",
       publicUrl: null,
       baseUrl: "https://toolkit.example",
     });
     answerQuery(api.storage.listUploads, []);
     answerQuery(api.files.detailsIn, []);
     actionOf(api.files.list).mockResolvedValue({
-      bucket: "ncat",
+      bucket: "takewon",
       folders: [{ key: "Finished/", name: "Finished" }],
       files: [],
       next: null,
@@ -110,12 +110,12 @@ describe("once connected", () => {
       organizationId: expect.any(String),
       prefix: "",
     });
-    expect(screen.queryByText("ncat")).toBeNull();
+    expect(screen.queryByText("takewon")).toBeNull();
   });
 
   test("the Library offers uploads without the shared bucket's name or a way to change storage", async () => {
     answerQuery(api.storage.get, {
-      bucket: "ncat",
+      bucket: "takewon",
       publicUrl: null,
       baseUrl: "https://toolkit.example",
     });
@@ -123,7 +123,7 @@ describe("once connected", () => {
     renderInApp(<LibraryView />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Choose files" })).toBeTruthy());
     expect(screen.getByRole("button", { name: "Upload" })).toBeTruthy();
-    expect(screen.queryByText(/ncat/)).toBeNull();
+    expect(screen.queryByText(/takewon/)).toBeNull();
     expect(screen.queryByText("Change storage")).toBeNull();
   });
 
@@ -138,12 +138,12 @@ describe("once connected", () => {
         apiKeyHint: "1234",
         status: "ok",
         buildNumber: "210",
-        bucket: "ncat",
+        bucket: "takewon",
         lastCheckedAt: 0,
         lastError: null,
       },
     ]);
     renderInApp(<ToolkitCard />);
-    expect(screen.getByText(/Files go to the ncat bucket\./)).toBeTruthy();
+    expect(screen.getByText(/Files go to the takewon bucket\./)).toBeTruthy();
   });
 });

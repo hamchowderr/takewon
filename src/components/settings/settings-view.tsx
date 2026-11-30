@@ -1,23 +1,30 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { TabsContent } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
+import { AgentAbilities } from "./agent-abilities";
 import { AgentCard } from "./agent-card";
+import { AgentTeamCard } from "./agent-team-card";
+import { modelName, useAgentProfile } from "./agent-profile";
+import { AgentStudioCard } from "./agent-studio-card";
 import { AnthropicKeyCard } from "./anthropic-key-card";
+import { ChatGptPlanCard } from "./chatgpt-plan-card";
 import { BrandCard } from "./brand-card";
 import { CaptionsCard } from "./captions-card";
 import { EditorsCard } from "./editors-card";
 import { EmailCard } from "./email-card";
 import { MotionCard } from "./motion-card";
+import { EmailPreferencesCard } from "./email-preferences-card";
 import { NotificationsCard } from "./notifications-card";
 import {
   SettingRow,
@@ -74,29 +81,62 @@ export function EditorsSettings() {
   return <EditorsCard editors={settings.editors} canEdit={settings.canEdit} />;
 }
 
-/** The agent's model, house rules and default platforms. */
+/**
+ * Settings → Agent: what the team sets (model, house rules, default platforms, its own
+ * Anthropic key), what the agent can and can't do on this copy, and, for whoever runs the
+ * copy, Mastra Studio for everything deeper.
+ */
 export function AgentSettings() {
   const settings = useTeamSettings();
-  if (!settings) return <SettingsLoading />;
+  const team = useActiveTeam();
+  const studio = useQuery(api.agentStudio.access, { organizationId: team.id });
+  const profile = useAgentProfile();
+  if (!settings || !studio) return <SettingsLoading />;
+  const defaultModel =
+    profile.status === "ready"
+      ? modelName(profile.profile.defaultModel, settings.agentModels)
+      : null;
   return (
     <SettingsTabs
       label="Agent"
       tabs={[
-        { id: "rules", label: "Model And Rules" },
+        { id: "setup", label: "Setup" },
+        { id: "instructions", label: "Instructions And Skills" },
+        { id: "abilities", label: "What It Can Do" },
         { id: "key", label: "Your Anthropic Key" },
+        // Self-hosted copies only: the hosted app never offers plan usage.
+        ...(settings.chatgptPlanOffered ? [{ id: "chatgpt", label: "Your ChatGPT Plan" }] : []),
+        ...(studio.canOpen ? [{ id: "studio", label: "Studio" }] : []),
       ]}
     >
-      <TabsContent value="rules">
+      <TabsContent value="setup">
         <AgentCard
           agent={settings.agent}
           models={settings.agentModels}
           mostHouseRules={settings.mostHouseRules}
           canEdit={settings.canEdit}
+          defaultModel={defaultModel}
         />
+      </TabsContent>
+      <TabsContent value="instructions">
+        <AgentTeamCard />
+      </TabsContent>
+      <TabsContent value="abilities">
+        <AgentAbilities state={profile} edition={studio.edition} canManageServer={studio.canOpen} />
       </TabsContent>
       <TabsContent value="key">
         <AnthropicKeyCard anthropicKey={settings.anthropicKey} canEdit={settings.canEdit} />
       </TabsContent>
+      {settings.chatgptPlanOffered && (
+        <TabsContent value="chatgpt">
+          <ChatGptPlanCard plan={settings.chatgptPlan} canEdit={settings.canEdit} />
+        </TabsContent>
+      )}
+      {studio.canOpen && (
+        <TabsContent value="studio">
+          <AgentStudioCard state={profile} address={studio.address} />
+        </TabsContent>
+      )}
     </SettingsTabs>
   );
 }
@@ -120,6 +160,30 @@ function RunsForms({ settings }: { settings: Loaded }) {
   const [typedLimit, setTypedLimit] = useState<string | null>(null);
   const [savingLimit, setSavingLimit] = useState(false);
   const savedLimit = settings.aiLimit === null ? "" : settings.aiLimit.toFixed(2);
+  const setClear = useMutation(api.teamSettings.setClearInBetween);
+  const [typedDays, setTypedDays] = useState<string | null>(null);
+  const [savingDays, setSavingDays] = useState(false);
+  const keepDays = settings.clearInBetweenDays;
+  const keepRange = settings.clearInBetweenRange;
+
+  async function saveClear(days: number | null) {
+    setSavingDays(true);
+    try {
+      await setClear({ organizationId: team.id, days });
+      setTypedDays(null);
+      toast.success(days === null ? "In-between files are kept" : "Saved");
+    } catch (caught) {
+      toast.error(errorMessage(caught, "The setting could not be saved. Try again."));
+    } finally {
+      setSavingDays(false);
+    }
+  }
+
+  async function onSubmitDays(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (typedDays === null) return;
+    await saveClear(Number(typedDays));
+  }
 
   async function onSubmitLimit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -228,7 +292,7 @@ function RunsForms({ settings }: { settings: Loaded }) {
         <SettingRow
           label="Limit for AI per run"
           htmlFor="ai-limit"
-          description={`Best moments, Chapters, B-Roll plans and AI motion plans ask the AI once for each video. A step that could take a run past this stops before asking. Blank for no limit, or $${settings.aiLimitRange.min.toFixed(2)} to $${settings.aiLimitRange.max}.`}
+          description={`Best Moments, Chapters, B-Roll plans and AI motion plans ask the AI once for each video. A step that could take a run past this stops before asking. Blank for no limit, or $${settings.aiLimitRange.min.toFixed(2)} to $${settings.aiLimitRange.max}.`}
         >
           <div className="relative">
             <span className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm">
@@ -251,14 +315,66 @@ function RunsForms({ settings }: { settings: Loaded }) {
           )}
         </SettingRow>
       </form>
+      <SettingRow
+        label="Clear in-between files"
+        htmlFor="clear-in-between"
+        description="Each step of a run leaves a file behind for the next one. When this is on, those are taken away once a day after the run finished well, to save storage. A run's results, files in your Library, reviews and projects, and files of failed runs are always kept. Off: nothing is ever taken away."
+      >
+        <Switch
+          id="clear-in-between"
+          checked={keepDays !== null}
+          disabled={!settings.canEdit || savingDays}
+          onCheckedChange={(on) => void saveClear(on ? keepRange.usual : null)}
+        />
+      </SettingRow>
+      {keepDays !== null && (
+        <form onSubmit={onSubmitDays}>
+          <SettingRow
+            label="Keep them for"
+            htmlFor="keep-days"
+            description={`Days after the run finished. ${keepRange.min} to ${keepRange.max}.`}
+          >
+            <div className="flex items-center gap-2">
+              <Input
+                id="keep-days"
+                type="number"
+                min={keepRange.min}
+                max={keepRange.max}
+                step={1}
+                className="w-20 tabular-nums"
+                value={typedDays ?? String(keepDays)}
+                onChange={(event) => setTypedDays(event.target.value)}
+                disabled={!settings.canEdit}
+                required
+              />
+              <span className="text-muted-foreground text-sm">days</span>
+            </div>
+            {settings.canEdit && typedDays !== null && (
+              <Button type="submit" disabled={savingDays}>
+                {savingDays ? "Saving" : "Save"}
+              </Button>
+            )}
+          </SettingRow>
+        </form>
+      )}
       {!settings.canEdit && <p className="text-muted-foreground text-sm">{onlyManagers}</p>}
     </SettingsSection>
   );
 }
 
-/** What each person hears about, in the Inbox and by email. */
+/**
+ * What each person hears about, in the Inbox and by email, and below it their Email
+ * Preferences: emails from Takewon itself, like product news.
+ */
 export function NotificationsSettings() {
-  return <NotificationsCard />;
+  return (
+    <div className="flex flex-col gap-12">
+      <NotificationsCard />
+      <div id="email-preferences" className="scroll-mt-6">
+        <EmailPreferencesCard />
+      </div>
+    </div>
+  );
 }
 
 /** The email service the dashboard sends through. */

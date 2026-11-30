@@ -1,0 +1,149 @@
+import { CLEANUP_DEFAULTS } from "@takewon/automation-core";
+import { describe, expect, test } from "vitest";
+import type { Id } from "./_generated/dataModel";
+import { startRun } from "./lib/runner";
+import { addPerson, addTeam, backend } from "./test.setup";
+
+const at = { x: 0, y: 0 };
+
+/** Edit In A Style, then cut, motion, captions and music, one after another. */
+function styledNodes(style: string, strength = "normal", cleanup: Record<string, unknown> = {}) {
+  return {
+    nodes: [
+      { id: "style", kind: "edit-style", input: { style, strength }, position: at },
+      {
+        id: "cleanup",
+        kind: "cleanup",
+        input: { cutPausesOver: CLEANUP_DEFAULTS.cutPausesOver, ...cleanup },
+        position: at,
+      },
+      { id: "motion", kind: "motion", input: { style: "team" }, position: at },
+      { id: "captions", kind: "step", stepId: "video-caption", input: {}, position: at },
+      { id: "music", kind: "step", stepId: "recipe-background-music", input: {}, position: at },
+    ],
+    edges: [
+      { id: "a", source: "style", target: "cleanup" },
+      { id: "b", source: "cleanup", target: "motion" },
+      { id: "c", source: "motion", target: "captions" },
+      { id: "d", source: "captions", target: "music" },
+    ],
+  };
+}
+
+async function setUp() {
+  const t = backend();
+  const team = await addTeam(t, "Example Studio");
+  const other = await addTeam(t, "Pine Studio");
+  const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
+  const add = (organizationId: string, graph: ReturnType<typeof styledNodes>) =>
+    t.run((ctx) =>
+      ctx.db.insert("automations", {
+        organizationId,
+        name: "Styled Talk",
+        enabled: true,
+        trigger: { kind: "webhook" } as never,
+        nodes: graph.nodes as never,
+        edges: graph.edges,
+        hookToken: `token-${Math.random()}`,
+        nextRunAt: null,
+        createdBy: maya.id,
+        updatedAt: 0,
+      }),
+    );
+  const start = (automationId: Id<"automations">) =>
+    t.run(async (ctx) => {
+      const automation = (await ctx.db.get(automationId))!;
+      const started = await startRun(
+        ctx,
+        automation,
+        "webhook",
+        { file_url: "https://files.example/talk.mp4" },
+        maya.id,
+      );
+      if (!started.ok) throw new Error(started.message);
+      return (await ctx.db.get(started.runId))!;
+    });
+  return { t, team, other, maya, add, start };
+}
+
+const nodeOf = (run: { nodes: { id: string }[] }, id: string) =>
+  run.nodes.find((node) => node.id === id) as unknown as {
+    input: Record<string, unknown>;
+    off?: boolean;
+  };
+
+describe("a run with an Edit In A Style step", () => {
+  test("lays Takewon's own style onto the steps after it and keeps which one it used", async () => {
+    const { team, add, start } = await setUp();
+    const run = await start(await add(team, styledNodes("builtin:edit_style/boardroom")));
+    expect(nodeOf(run, "cleanup").input).toMatchObject({ cutPausesOver: 0.5, leavePause: 0.2 });
+    expect(nodeOf(run, "motion").input).toMatchObject({ style: "business-numbers", behind: true });
+    expect(nodeOf(run, "captions").input.caption_style).toBe("Clean");
+    // Boardroom has music, but the team's brand kit has none, so the music step is off.
+    expect(nodeOf(run, "music").off).toBe(true);
+    expect(run.editStyles).toEqual([
+      {
+        nodeId: "style",
+        id: "builtin:edit_style/boardroom",
+        name: "Boardroom",
+        version: 1,
+        strength: "normal",
+      },
+    ]);
+  });
+
+  test("leaves a setting changed by hand, and Strong cuts tighter", async () => {
+    const { team, add, start } = await setUp();
+    const run = await start(
+      await add(team, styledNodes("builtin:edit_style/boardroom", "strong", { leavePause: 0.5 })),
+    );
+    expect(nodeOf(run, "cleanup").input).toMatchObject({ cutPausesOver: 0.35, leavePause: 0.5 });
+  });
+
+  test("turns off the parts a style leaves out", async () => {
+    const { team, add, start } = await setUp();
+    const run = await start(await add(team, styledNodes("builtin:edit_style/bare-take")));
+    expect(nodeOf(run, "motion").off).toBe(true);
+    expect(nodeOf(run, "captions").off).toBe(true);
+    expect(nodeOf(run, "cleanup").off).toBeFalsy();
+  });
+
+  test("uses a style the team saved, but never another team's", async () => {
+    const { t, team, other, add, start, maya } = await setUp();
+    const saved = (organizationId: string) =>
+      t.run((ctx) =>
+        ctx.db.insert("styleEntries", {
+          organizationId,
+          level: "team",
+          kind: "edit_style",
+          name: "Our Talk",
+          summary: "Our own talk style.",
+          whenToUse: "Our talks.",
+          whenNotTo: "",
+          tags: ["talk"],
+          status: "approved",
+          version: 3,
+          body: {
+            items: [
+              { role: "cut", settings: { cutPausesOver: 0.4, leavePause: 0.1, retakes: true } },
+              { role: "captions", settings: { captionStyle: "Karaoke" } },
+            ],
+          },
+          createdBy: maya.id,
+          updatedAt: 0,
+        }),
+      );
+    const ours = await saved(team);
+    const theirs = await saved(other);
+
+    const run = await start(await add(team, styledNodes(`saved:${ours}`)));
+    expect(nodeOf(run, "cleanup").input).toMatchObject({ cutPausesOver: 0.4, leavePause: 0.1 });
+    expect(nodeOf(run, "captions").input.caption_style).toBe("Karaoke");
+    expect(nodeOf(run, "motion").off).toBe(true);
+    expect(run.editStyles?.[0]).toMatchObject({ name: "Our Talk", version: 3 });
+
+    const refused = await start(await add(team, styledNodes(`saved:${theirs}`)));
+    expect(refused.editStyles).toBeUndefined();
+    expect(nodeOf(refused, "captions").input.caption_style).toBeUndefined();
+  });
+});

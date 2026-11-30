@@ -3,7 +3,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   forwardSlack,
   isAlertAction,
+  isEntityDetails,
+  isPageButton,
   isThreadReply,
+  sharesFiles,
   SLACK_WEBHOOK_PATH,
   urlCheckChallenge,
 } from "./slack-forward";
@@ -126,8 +129,8 @@ describe("alert buttons pressed in Slack", () => {
     }).toString();
 
   test("knows our Approve and Send back presses from the agent's own buttons", () => {
-    expect(isAlertAction(press("ncat_alert_approve"))).toBe(true);
-    expect(isAlertAction(press("ncat_alert_send_back"))).toBe(true);
+    expect(isAlertAction(press("takewon_alert_approve"))).toBe(true);
+    expect(isAlertAction(press("takewon_alert_send_back"))).toBe(true);
     expect(isAlertAction(press("tool_approve:call_1"))).toBe(false);
     expect(isAlertAction('{"type":"event_callback"}')).toBe(false);
     expect(isAlertAction("payload=not-json")).toBe(false);
@@ -139,7 +142,7 @@ describe("alert buttons pressed in Slack", () => {
       seen.push({ url, headers: new Headers(init.headers), body: String(init.body) });
       return new Response(null, { status: 200 });
     });
-    const body = press("ncat_alert_approve");
+    const body = press("takewon_alert_approve");
     const handedOn: Promise<unknown>[] = [];
     const answer = await forwardSlack(
       new Request("https://dash.test/api/slack/events", {
@@ -170,7 +173,7 @@ describe("alert buttons pressed in Slack", () => {
       new Request("https://dash.test/api/slack/events", {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: press("ncat_alert_send_back"),
+        body: press("takewon_alert_send_back"),
       }),
       "http://agent.test",
       "https://convex.test",
@@ -198,5 +201,122 @@ describe("alert buttons pressed in Slack", () => {
       "https://convex.test",
     );
     expect(urls).toEqual([`http://agent.test${SLACK_WEBHOOK_PATH}`]);
+  });
+});
+
+describe("the upload page's card and button in Slack", () => {
+  const opened = JSON.stringify({
+    type: "event_callback",
+    team_id: "T1",
+    event: {
+      type: "entity_details_requested",
+      trigger_id: "123.456.abc",
+      entity_url: "https://dash.test/upload/abc",
+      user: "U1",
+    },
+  });
+  const pressed = new URLSearchParams({
+    payload: JSON.stringify({
+      type: "block_actions",
+      actions: [{ action_id: "takewon_upload_page" }],
+    }),
+  }).toString();
+
+  test("knows the card being opened and the button being pressed", () => {
+    expect(isEntityDetails(opened)).toBe(true);
+    expect(isEntityDetails('{"type":"event_callback","event":{"type":"app_mention"}}')).toBe(false);
+    expect(isEntityDetails("not json")).toBe(false);
+    expect(isPageButton(pressed)).toBe(true);
+    expect(isPageButton(opened)).toBe(false);
+  });
+
+  test("opening the card goes to the dashboard's backend, and Slack hears back at once", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      seen.push(url);
+      return new Response(null, { status: 200 });
+    });
+    const handedOn: Promise<unknown>[] = [];
+    const answer = await forwardSlack(
+      new Request("https://dash.test/api/slack/events", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-slack-signature": "v0=abc" },
+        body: opened,
+      }),
+      "http://agent.test",
+      "https://convex.test",
+      (work) => handedOn.push(work),
+    );
+    expect(answer.status).toBe(200);
+    await Promise.all(handedOn);
+    expect(seen).toEqual(["https://convex.test/slack/entity-details"]);
+  });
+
+  test("pressing the button (it only opens a link) is answered without going anywhere", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      seen.push(url);
+      return new Response(null, { status: 200 });
+    });
+    const answer = await forwardSlack(
+      new Request("https://dash.test/api/slack/events", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: pressed,
+      }),
+      "http://agent.test",
+      "https://convex.test",
+    );
+    expect(answer.status).toBe(200);
+    expect(seen).toEqual([]);
+  });
+});
+
+describe("files sent to the Slack app", () => {
+  const shared = JSON.stringify({
+    type: "event_callback",
+    team_id: "T1",
+    event: {
+      type: "message",
+      subtype: "file_share",
+      channel_type: "im",
+      user: "U1",
+      channel: "D1",
+      ts: "1.1",
+      files: [{ id: "F1" }],
+    },
+  });
+
+  test("knows a direct message or a mention that shares files", () => {
+    expect(sharesFiles(shared)).toBe(true);
+    expect(sharesFiles(shared.replace('"im"', '"channel"'))).toBe(false);
+    expect(sharesFiles(shared.replace('"message"', '"app_mention"'))).toBe(true);
+    expect(sharesFiles(shared.replace('[{"id":"F1"}]', "[]"))).toBe(false);
+    expect(sharesFiles("not json")).toBe(false);
+  });
+
+  test("go to the dashboard's backend to be copied, and to the agent as well", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      seen.push(url);
+      return new Response("{}", { status: 200 });
+    });
+    const handedOn: Promise<unknown>[] = [];
+    const answer = await forwardSlack(
+      new Request("https://dash.test/api/slack/events", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: shared,
+      }),
+      "http://agent.test",
+      "https://convex.test",
+      (work) => handedOn.push(work),
+    );
+    expect(answer.status).toBe(200);
+    await Promise.all(handedOn);
+    expect(seen.sort()).toEqual([
+      `http://agent.test${SLACK_WEBHOOK_PATH}`,
+      "https://convex.test/slack/files",
+    ]);
   });
 });

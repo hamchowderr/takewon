@@ -7,61 +7,27 @@ import { describe, expect, test } from "vitest";
 import { answerQuery, mutationOf, pushed, toastInfo, toastSuccess } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import { FollowOnsAfterRun, FollowOnsPanel, TeamFollowOns } from "./follow-ons";
+import { FollowOnsAfterRun, TeamFollowOns } from "./follow-ons";
 import { TemplateGallery } from "./template-gallery";
 
 const CLIPS = "auto_clips" as Id<"automations">;
 
 describe("what runs after an automation", () => {
-  test("lists the ones already following it and suggests ready-made follow-ons", () => {
-    renderInApp(
-      <FollowOnsPanel
-        automationId={CLIPS}
-        automationName="Clips for social"
-        followOns={{
-          following: [
-            {
-              automationId: "auto_post" as Id<"automations">,
-              name: "Ready To Post",
-              enabled: false,
-              when: "done",
-            },
-          ],
-          suggestions: ["brand-every-clip"],
-        }}
-      />,
-    );
-    const running = screen.getByRole("region", { name: "Runs after this" });
-    expect(within(running).getByRole("link", { name: /Ready To Post/ })).toHaveAttribute(
-      "href",
-      "/automations/auto_post",
-    );
-    expect(within(running).getByText("after it works, off")).toBeInTheDocument();
-    const suggested = screen.getByRole("region", { name: "Goes well after this" });
-    expect(within(suggested).getByText("Brand Every Clip")).toBeInTheDocument();
-    expect(within(suggested).getByRole("button", { name: "Build Brand Every Clip" })).toBeEnabled();
-  });
-
   test("builds one in one click, wired after this automation, and opens it", async () => {
     mutationOf(api.automations.setUpFollowOn).mockResolvedValue({
       automationId: "auto_brand",
       on: true,
       problem: null,
     });
-    renderInApp(
-      <FollowOnsPanel
-        automationId={CLIPS}
-        automationName="Clips for social"
-        followOns={{ following: [], suggestions: ["brand-every-clip"] }}
-      />,
-    );
+    answerQuery(api.automations.followOns, { following: [], suggestions: ["brand-every-clip"] });
+    renderInApp(<FollowOnsAfterRun automationId={CLIPS} automationName="Clips For Social" />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Build Brand Every Clip" }));
     expect(mutationOf(api.automations.setUpFollowOn)).toHaveBeenCalledWith({
       automationId: CLIPS,
       starterId: "brand-every-clip",
     });
     expect(toastSuccess).toHaveBeenCalledWith(
-      "Brand Every Clip is built and on. It starts by itself each time Clips for social finishes.",
+      "Brand Every Clip is built and on. It starts by itself each time Clips For Social finishes.",
     );
     expect(pushed).toHaveBeenCalledWith("/automations/auto_brand", expect.anything());
   });
@@ -72,28 +38,12 @@ describe("what runs after an automation", () => {
       on: false,
       problem: "Add a logo needs your team's logo. Add it in Settings, under Brand.",
     });
-    renderInApp(
-      <FollowOnsPanel
-        automationId={CLIPS}
-        automationName="Clips for social"
-        followOns={{ following: [], suggestions: ["brand-every-clip"] }}
-      />,
-    );
+    answerQuery(api.automations.followOns, { following: [], suggestions: ["brand-every-clip"] });
+    renderInApp(<FollowOnsAfterRun automationId={CLIPS} automationName="Clips For Social" />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Build Brand Every Clip" }));
     expect(toastInfo).toHaveBeenCalledWith(
       "Brand Every Clip is built but off for now. Add a logo needs your team's logo. Add it in Settings, under Brand.",
     );
-  });
-
-  test("with nothing made to follow it, says how to link one by hand", () => {
-    renderInApp(
-      <FollowOnsPanel
-        automationId={CLIPS}
-        automationName="Trim"
-        followOns={{ following: [], suggestions: [] }}
-      />,
-    );
-    expect(screen.getByText(/Right after another automation runs/)).toBeInTheDocument();
   });
 
   test("under a finished run, shows suggestions, and nothing when there are none", () => {
@@ -115,12 +65,12 @@ describe("the ready-made list", () => {
     renderInApp(<TemplateGallery onPick={() => {}} />);
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: /^After another automation 10$/ }));
+      .click(screen.getByRole("button", { name: /^After another automation 11$/ }));
     expect(screen.getByText("Backup When Following The Speaker Fails")).toBeInTheDocument();
     expect(screen.getByText("Caption The Cleaned-Up Recording")).toBeInTheDocument();
     expect(screen.getByText("Runs after Clean Up Pauses And Retakes")).toBeInTheDocument();
-    expect(screen.getByText("Runs if Vertical that follows the speaker fails")).toBeInTheDocument();
-    expect(screen.getByText("Runs after Lyric video with highlighted words")).toBeInTheDocument();
+    expect(screen.getByText("Runs if Vertical That Follows The Speaker fails")).toBeInTheDocument();
+    expect(screen.getByText("Runs after Lyric Video With Highlighted Words")).toBeInTheDocument();
   });
 });
 

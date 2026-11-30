@@ -3,7 +3,7 @@ import { InMemoryStore } from '@mastra/core/storage';
 import { afterEach, describe, expect, it } from 'vitest';
 import { listSchedules, startSchedule, stopSchedule } from '../../src/mastra/tools/schedule';
 import { callTool } from '../helpers/call-tool';
-import { forgetSessions, rememberSession } from '../../src/mastra/ncat/session-store';
+import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
 
 type Schedule = { id: string; status: string; cron: string; prompt: string };
 type ScheduleList = { schedules: { id: string }[] };

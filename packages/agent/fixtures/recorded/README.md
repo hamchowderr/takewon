@@ -49,3 +49,9 @@ One translation, recorded 2026-11-22 by the browser tests (`RECORD_AGENT=1 pnpm 
 e2e/translation.spec.ts`): the two subtitle lines of the stand-in clip ("Welcome back to the
 station.", "Today we talk about pricing your edits.") translated into Spanish by
 `anthropic/claude-haiku-5-5` (SIMPLE_CHAT_MODEL), one string per line as asked.
+
+One Best Moments answer, recorded 2026-11-29 by the browser tests (`RECORD_AGENT=1 pnpm
+test:e2e e2e/virality-score.spec.ts`): the 40-second stand-in pricing talk
+(`TALK_SEGMENTS` in `e2e/stand-ins.mjs`), three TikTok clips of 3 to 15 seconds. The model
+rated each pick on hook, flow, value and fit; the browser test checks each clip shows its
+virality score, highest first, and sorts into the order the words are said.

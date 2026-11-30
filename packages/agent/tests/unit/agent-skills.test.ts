@@ -8,7 +8,7 @@ import {
   AUTO_ALLOWED_TOOLS,
   resolveToolCategory as toolCategory,
 } from '../../src/mastra/lib/tool-categories';
-import { TEAM_STEP_INSTRUCTIONS } from '../../src/mastra/ncat/team-steps';
+import { TEAM_STEP_INSTRUCTIONS } from '../../src/mastra/takewon/team-steps';
 
 /**
  * The chat agent's FFmpeg skills (lib/agent-skills.ts). Their worked steps are run on a

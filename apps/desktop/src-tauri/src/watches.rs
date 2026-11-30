@@ -39,6 +39,18 @@ pub struct Watch {
     /// Files (by path inside the folder, with their size) already there or already sent.
     #[serde(default)]
     pub known: Vec<String>,
+    /// For a folder another app saves to (sources.rs): the source's id, such as "zoom".
+    /// Its files go into Uploads instead of an automation's folder, and only videos, sounds
+    /// and pictures are sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_id: Option<String>,
+    /// For a source: the folder in Uploads its files go to, such as "Zoom".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// For a source: whether files kept online only (a streamed drive) are downloaded and
+    /// sent. Off, they are left until they are on this computer.
+    #[serde(default)]
+    pub download_online: bool,
 }
 
 /// A file that landed in a watched folder and is ready to send.
@@ -70,8 +82,32 @@ fn skipped(name: &str) -> bool {
         || lower == "thumbs.db"
 }
 
+/// Windows marks a file kept online only (OneDrive Files On-Demand, a streamed Google
+/// Drive) with these: reading it would download it first.
+#[cfg(windows)]
+fn online_only(meta: &fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const OFFLINE: u32 = 0x1000;
+    const RECALL_ON_OPEN: u32 = 0x40000;
+    const RECALL_ON_DATA_ACCESS: u32 = 0x400000;
+    meta.file_attributes() & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0
+}
+
+#[cfg(not(windows))]
+fn online_only(_meta: &fs::Metadata) -> bool {
+    false
+}
+
+struct OnDisk {
+    path: PathBuf,
+    relative: String,
+    size: u64,
+    changed: SystemTime,
+    online_only: bool,
+}
+
 /// Every file under `root`, with its path inside it, size and last change.
-fn files_under(root: &Path) -> Vec<(PathBuf, String, u64, SystemTime)> {
+fn files_under(root: &Path) -> Vec<OnDisk> {
     let mut found = Vec::new();
     let mut folders = vec![(root.to_path_buf(), String::new(), 0usize)];
     while let Some((folder, relative, depth)) = folders.pop() {
@@ -101,8 +137,13 @@ fn files_under(root: &Path) -> Vec<(PathBuf, String, u64, SystemTime)> {
                 }
             } else if kind.is_file() {
                 if let Ok(meta) = entry.metadata() {
-                    let changed = meta.modified().unwrap_or(UNIX_EPOCH);
-                    found.push((entry.path(), inside, meta.len(), changed));
+                    found.push(OnDisk {
+                        path: entry.path(),
+                        relative: inside,
+                        size: meta.len(),
+                        changed: meta.modified().unwrap_or(UNIX_EPOCH),
+                        online_only: online_only(&meta),
+                    });
                 }
             }
         }
@@ -114,34 +155,82 @@ fn files_under(root: &Path) -> Vec<(PathBuf, String, u64, SystemTime)> {
 pub fn known_now(folder: &Path) -> Vec<String> {
     files_under(folder)
         .into_iter()
-        .map(|(_, relative, size, _)| known_key(&relative, size))
+        .map(|file| known_key(&file.relative, file.size))
         .collect()
+}
+
+/// Zoom writes a meeting as .zoom files and turns them into an MP4 once the meeting ends;
+/// nothing in a meeting's folder is sent while that is still to happen.
+fn zoom_converting(folder: &Path) -> bool {
+    fs::read_dir(folder).is_ok_and(|entries| {
+        entries.flatten().any(|entry| {
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            name.ends_with(".zoom")
+        })
+    })
+}
+
+/// A Zoom recording is named after its meeting's folder ("2026-11-28 10.00.00 Weekly call"),
+/// since the files inside are only called video1.mp4 or audio1.m4a.
+fn zoom_name(folder: &str, name: &str) -> String {
+    let meeting = folder.rsplit('/').next().unwrap_or(folder);
+    if meeting.is_empty() {
+        return name.to_string();
+    }
+    let extension = Path::new(name)
+        .extension()
+        .map(|extension| format!(".{}", extension.to_string_lossy()))
+        .unwrap_or_default();
+    let lower = name.to_ascii_lowercase();
+    let what = if lower.starts_with("audio") {
+        " (sound)"
+    } else if crate::uploads::content_type(name).starts_with("image/") {
+        " (picture)"
+    } else {
+        ""
+    };
+    format!("{meeting}{what}{extension}")
 }
 
 /// Files added since the folder was picked, that haven't changed for `SETTLED`, and
 /// haven't been sent.
 pub fn landed(watch: &Watch, now: SystemTime) -> Vec<Landed> {
     let known: HashSet<&str> = watch.known.iter().map(String::as_str).collect();
+    let source = watch.source_id.is_some();
+    let zoom = watch.source_id.as_deref() == Some("zoom");
     let mut landed: Vec<Landed> = files_under(Path::new(&watch.folder))
         .into_iter()
-        .filter(|(_, relative, size, _)| !known.contains(known_key(relative, *size).as_str()))
-        .filter(|(_, _, _, changed)| {
-            now.duration_since(*changed)
+        .filter(|file| !known.contains(known_key(&file.relative, file.size).as_str()))
+        .filter(|file| {
+            now.duration_since(file.changed)
                 .map(|age| age >= SETTLED)
                 .unwrap_or(false)
         })
-        .map(|(path, relative, size, _)| {
-            let (folder, name) = match relative.rsplit_once('/') {
+        .filter(|file| !source || watch.download_online || !file.online_only)
+        .filter_map(|file| {
+            let (folder, name) = match file.relative.rsplit_once('/') {
                 Some((folder, name)) => (folder.to_string(), name.to_string()),
-                None => (String::new(), relative.clone()),
+                None => (String::new(), file.relative.clone()),
             };
-            Landed {
-                path: path.display().to_string(),
-                content_type: crate::uploads::content_type(&name).to_string(),
+            if source && !crate::sources::is_media(&name) {
+                return None;
+            }
+            if zoom && file.path.parent().is_some_and(zoom_converting) {
+                return None;
+            }
+            let content_type = crate::uploads::content_type(&name).to_string();
+            let name = if zoom {
+                zoom_name(&folder, &name)
+            } else {
+                name
+            };
+            Some(Landed {
+                path: file.path.display().to_string(),
+                content_type,
                 folder,
                 name,
-                size,
-            }
+                size: file.size,
+            })
         })
         .collect();
     landed.sort_by(|a, b| a.path.cmp(&b.path));
@@ -270,6 +359,9 @@ mod tests {
             folder: folder.display().to_string(),
             dashboard: "https://app.example/".into(),
             known: vec![],
+            source_id: None,
+            source: None,
+            download_online: false,
         }
     }
 
@@ -330,6 +422,47 @@ mod tests {
         fs::write(root.path().join("talk.mp4"), b"second take").unwrap();
         let saved = store.get("https://app.example/", "a1").unwrap();
         assert_eq!(landed(&saved, later()).len(), 1);
+    }
+
+    #[test]
+    fn a_source_sends_only_media_and_names_zoom_recordings_after_their_meeting() {
+        let root = tempfile::tempdir().unwrap();
+        let settings = tempfile::tempdir().unwrap();
+        let store = Store::new(settings.path());
+        let mut zoom = watch(root.path());
+        zoom.automation_id = "source:zoom".into();
+        zoom.source_id = Some("zoom".into());
+        zoom.source = Some("Zoom".into());
+        store.set(zoom).unwrap();
+
+        let meeting = root.path().join("2026-11-28 10.00.00 Weekly call");
+        fs::create_dir_all(&meeting).unwrap();
+        fs::write(meeting.join("double_click_to_convert_01.zoom"), b"raw").unwrap();
+        fs::write(meeting.join("video1.mp4"), b"half").unwrap();
+        let saved = store.get("https://app.example/", "source:zoom").unwrap();
+        // Still converting: nothing yet.
+        assert!(landed(&saved, later()).is_empty());
+
+        fs::remove_file(meeting.join("double_click_to_convert_01.zoom")).unwrap();
+        fs::write(meeting.join("audio1.m4a"), b"sound").unwrap();
+        fs::write(meeting.join("chat.txt"), b"hi").unwrap();
+        let names: Vec<String> = landed(&saved, later())
+            .into_iter()
+            .map(|file| file.name)
+            .collect();
+        assert_eq!(
+            names,
+            vec![
+                "2026-11-28 10.00.00 Weekly call (sound).m4a".to_string(),
+                "2026-11-28 10.00.00 Weekly call.mp4".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn zoom_names_keep_a_file_at_the_top_as_it_is() {
+        assert_eq!(zoom_name("", "talk.mp4"), "talk.mp4");
+        assert_eq!(zoom_name("2026 Call", "zoom_0.mp4"), "2026 Call.mp4");
     }
 
     #[test]

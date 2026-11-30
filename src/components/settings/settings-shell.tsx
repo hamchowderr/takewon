@@ -10,7 +10,6 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import { AppTile, type ConnectedApp, EditorTiles } from "@/components/brand-logos";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PageTourButton } from "@/components/tours/page-tour";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
@@ -78,8 +77,6 @@ export function SettingsShell({ children }: { children: ReactNode }) {
             <h1 className="text-2xl font-semibold tracking-tight">{page.title}</h1>
             <p className="text-muted-foreground text-sm text-pretty">{page.description}</p>
           </div>
-          {/* Pages with a tour of their own can take it again from here. */}
-          {slug === "brand" && <PageTourButton tourId="brand" className="self-start" />}
         </header>
       )}
       {children}
@@ -163,7 +160,7 @@ export function SettingRow({
 }
 
 /** Told whenever a settings tab changes the address, so every reader of it looks again. */
-const TAB_CHANGED = "ncat:settings-tab";
+const TAB_CHANGED = "takewon:settings-tab";
 
 function watchAddress(onChange: () => void) {
   window.addEventListener(TAB_CHANGED, onChange);
@@ -208,13 +205,18 @@ export function SettingsTabs({
     <Tabs value={open} onValueChange={choose} className="gap-8">
       {/* One tab has nothing to switch to, so it shows no tabs at all. */}
       {tabs.length > 1 && (
-        <TabsList variant="line" aria-label={label} className="-ml-3">
+        // On a phone the tabs go onto a second row rather than running off the side.
+        <TabsList
+          variant="line"
+          aria-label={label}
+          className="-ml-3 max-w-[calc(100%+0.75rem)] flex-wrap justify-start gap-y-3 group-data-horizontal/tabs:h-auto"
+        >
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.id}
               value={tab.id}
               // No box around a focused tab: the underline and darker text show it instead.
-              className="focus-visible:text-foreground flex-none focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none focus-visible:after:opacity-100"
+              className="focus-visible:text-foreground h-8 pointer-coarse:h-10 flex-none focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none focus-visible:after:opacity-100"
             >
               {tab.label}
               {tab.mark}

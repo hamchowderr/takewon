@@ -1,4 +1,5 @@
 import { teamFolder } from "@takewon/automation-core";
+import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { backgroundPool } from "./lib/pools";
@@ -15,7 +16,6 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { safeName } from "./lib/bucket";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import {
   CALENDAR_EVENT_FIELDS,
@@ -821,7 +821,7 @@ export const startImport = internalMutation({
     }
 
     const fileName = recordingFileName(recording.topic, recording.startTime, "mp4", FALLBACK_TOPIC);
-    const key = `uploads/Google Meet/${crypto.randomUUID()}/${safeName(fileName)}`;
+    const key = await freeUploadKey(ctx, organizationId, "Uploads/Google Meet/", fileName);
     const importId =
       before?._id ??
       (await ctx.db.insert("googleMeetImports", {

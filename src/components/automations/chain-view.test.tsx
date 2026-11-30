@@ -11,7 +11,7 @@ import { renderInApp } from "@/test/render";
 import { ReactFlowProvider } from "@xyflow/react";
 
 import { chainNodeTypes, ChainView, chainLayout } from "./chain-view";
-import { FollowOnsPanel, useSetUp } from "./follow-ons";
+import { useSetUp } from "./follow-ons";
 
 const CLIPS = "auto_clips" as Id<"automations">;
 const BRAND = "auto_brand" as Id<"automations">;
@@ -87,8 +87,8 @@ function Suggestion({ after, starterId }: { after: Member; starterId: string }) 
 describe("the chain view", () => {
   test("shows each automation with how it starts, its last run and a way to open it", () => {
     showAutomation(VIEW.automations[0]);
-    const clips = screen.getByRole("article", { name: "Clips for social" });
-    expect(within(clips).getByRole("link", { name: "Clips for social" })).toHaveAttribute(
+    const clips = screen.getByRole("article", { name: "Clips For Social" });
+    expect(within(clips).getByRole("link", { name: "Clips For Social" })).toHaveAttribute(
       "href",
       `/automations/${CLIPS}`,
     );
@@ -161,21 +161,5 @@ describe("the chain view", () => {
     expect(automations.get(BACKUP)!.x).toBe(automations.get(BRAND)!.x);
     expect(automations.get(BACKUP)!.y).toBeGreaterThan(automations.get(BRAND)!.y);
     expect(suggestions[2]).toEqual([[BRAND, "ready-to-post"]]);
-  });
-
-  test("is reached from the After this column when the automation is linked", async () => {
-    let shown = false;
-    renderInApp(
-      <FollowOnsPanel
-        automationId={CLIPS}
-        automationName="Clips for social"
-        followOns={{ following: [], suggestions: [] }}
-        onShowChain={() => {
-          shown = true;
-        }}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "See the whole chain" }));
-    expect(shown).toBe(true);
   });
 });

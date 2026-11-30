@@ -85,11 +85,13 @@ test("the calendar tour shows someone around on their first visit, and again whe
   // Finished, so coming back does not start it.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Take the Tour" })).toBeVisible();
+  // The Calendar has a video too, so its tour sits under the one Watch How button.
+  await expect(page.getByRole("button", { name: "Watch How" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Take The Tour" })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // It can be taken again from the top of the page, and Escape closes it.
-  await page.getByRole("button", { name: "Take the Tour" }).click();
+  await takeTheTour(page);
   await expect(card).toContainText("Your Content Calendar");
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
@@ -97,7 +99,7 @@ test("the calendar tour shows someone around on their first visit, and again whe
   // On a phone the side list sits below the calendar: the tour scrolls down to it, and
   // nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Take the Tour" }).click();
+  await takeTheTour(page);
   await card.getByRole("button", { name: "Show me" }).click();
   for (let step = 2; step < 6; step++) await card.getByRole("button", { name: "Next" }).click();
   await expect(card.getByText("Not Scheduled", { exact: true })).toBeVisible();
@@ -113,3 +115,9 @@ test("the calendar tour shows someone around on their first visit, and again whe
   await card.getByRole("button", { name: "Close the tour" }).click();
   await expect(card).toHaveCount(0);
 });
+
+/** Opens Watch How in the bar along the top and picks Take The Tour. */
+async function takeTheTour(page: Page) {
+  await page.getByRole("button", { name: "Watch How" }).click();
+  await page.getByRole("menuitem", { name: "Take The Tour" }).click();
+}

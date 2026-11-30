@@ -11,8 +11,10 @@ import {
   withinLength,
   wordsFromSegments,
 } from "@takewon/automation-core";
+import { thumbnailOfLabel } from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
+import { siteForLink } from "./lib/cookiesTxt";
 import { followStartRename } from "./lib/followRename";
 import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -27,11 +29,13 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
-import { bucketOf, presign, storageConnection } from "./lib/bucket";
+import { bucketForFile, bucketOf, presign, storageConnection, type StoredOn } from "./lib/bucket";
+import { carouselPartsOf } from "./lib/carousel";
 import { finishedFiles } from "./lib/exports";
 import {
   addLibraryItem,
   addUploadToLibrary,
+  briefOf,
   deleteLibraryItem,
   deletePieces,
   fromOf,
@@ -39,9 +43,11 @@ import {
   kindOfMadeFile,
   librarySettingsOf,
   type LibraryFrom,
+  MAX_BRIEF,
   startingItemOf,
 } from "./lib/library";
 import { startingFiles } from "./lib/chain";
+import { libraryKindValidator } from "./schema";
 import { outputNamesOf, outputPlatformsOf } from "./lib/outputs";
 import { enqueueJob } from "./lib/queue";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
@@ -65,6 +71,8 @@ function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
 }
 
+const THUMBNAIL_STEP = "image-thumbnail";
+
 type Summary = {
   _id: Id<"libraryItems">;
   _creationTime: number;
@@ -78,14 +86,35 @@ type Summary = {
   automationName: string | null;
   // The platform a clip was made for, such as "TikTok".
   platform: string | null;
+  // For a thumbnail: the platform it is sized for and which version it is.
+  thumbnail: { platform: string; version: number } | null;
   parent: { _id: Id<"libraryItems">; shortId: string; title: string } | null;
   client: { _id: Id<"clients">; name: string } | null;
   made: number;
   searchable: "no" | "working" | "ready" | "failed";
+  /** Why its transcript did not work, when it did not. */
+  transcriptError: string | null;
+  /** When its transcript was started, while it is being made. */
+  transcriptSince: number | null;
+  /**
+   * Set when the file is still on the storage the team used before it switched servers:
+   * "hosted" (Takewon's, still read from there) or "earlier" (out of reach).
+   */
+  storedElsewhere: "hosted" | "earlier" | null;
   /** Where an uploaded file came from; null for one an automation made. */
   from: LibraryFrom | null;
+  /** The site a video brought in from a link came from ("youtube.com"), when known. */
+  fromSite: string | null;
   inReview: boolean;
 };
+
+/** The page a file was brought in from and its site, for a file that came from a link. */
+function linkSourceOf(sourceUrl: string | undefined) {
+  return {
+    sourceUrl: sourceUrl ?? null,
+    fromSite: sourceUrl ? siteForLink(sourceUrl) : null,
+  };
+}
 
 /** A library file as the page lists it. `byId` resolves its parent without another read. */
 function summaryOf(
@@ -109,11 +138,16 @@ function summaryOf(
     duration: item.details?.duration ?? null,
     automationName: item.automationName ?? null,
     platform: item.platform ?? null,
+    thumbnail: item.thumbnail ?? null,
     parent: parent ? { _id: parent._id, shortId: parent.shortId, title: parent.title } : null,
     client: client ? { _id: client._id, name: client.name } : null,
     made: made.get(item._id) ?? 0,
     searchable: item.transcript?.status ?? "no",
+    transcriptError: item.transcript?.status === "failed" ? (item.transcript.error ?? null) : null,
+    transcriptSince: item.transcript?.status === "working" ? item.transcript.at : null,
+    storedElsewhere: item.storedOn ? (item.storedOn.hosted ? "hosted" : "earlier") : null,
     from: fromOf(item),
+    fromSite: item.sourceUrl ? siteForLink(item.sourceUrl) : null,
     inReview: inReview(item),
   };
 }
@@ -296,9 +330,17 @@ export const get = query({
         await inReviewOf(ctx, item.organizationId),
       ),
       details: item.details ?? null,
+      // Its own brief, and, when it has none, the one it follows from the file it was made from.
+      brief: item.brief ?? "",
+      briefFrom:
+        !item.brief?.trim() && parent && (await briefOf(ctx, parent._id))
+          ? { _id: parent._id, shortId: parent.shortId, title: parent.title }
+          : null,
       storyboardDrafted: drafted,
       // Where it is in the team's storage, for deleting it from there; null for a link.
       key: item.key ?? null,
+      // The page a video brought in from a link came from (older files keep it on the upload).
+      ...linkSourceOf(item.sourceUrl ?? upload?.sourceUrl),
       // The upload it came in as: its link, its look, and who shared it.
       upload: upload
         ? {
@@ -309,6 +351,8 @@ export const get = query({
           }
         : null,
       runId: item.runId ?? null,
+      // Part of a carousel: its slides, PDF and zip are shown together (carousels.forItem).
+      inCarousel: item.carousel !== undefined,
       automationId: item.runId ? ((await ctx.db.get(item.runId))?.automationId ?? null) : null,
       transcriptError:
         item.transcript?.status === "failed" ? (item.transcript.error ?? null) : null,
@@ -481,6 +525,25 @@ export const setTags = mutation({
   },
 });
 
+/**
+ * Sets a video's brief: how it should be paced and cut, which Best Moments, Chapters, Plan
+ * B-Roll, Plan Motion Graphics and Suggest Scenes follow. Empty takes it away.
+ */
+export const setBrief = mutation({
+  args: { itemId: v.id("libraryItems"), brief: v.string() },
+  handler: async (ctx, args) => {
+    const { item } = await loadItem(ctx, args.itemId);
+    if (item.kind !== "video" && item.kind !== "audio") {
+      fail("invalid_input", "Only a video or a recording has a brief.");
+    }
+    const brief = args.brief.trim();
+    if (brief.length > MAX_BRIEF) {
+      fail("invalid_input", `A brief is at most ${MAX_BRIEF} letters.`);
+    }
+    await ctx.db.patch(item._id, { brief: brief || undefined });
+  },
+});
+
 /** Gives a library file one to five stars, or takes them away with null. */
 export const setRating = mutation({
   args: { itemId: v.id("libraryItems"), rating: v.union(v.null(), v.number()) },
@@ -614,26 +677,32 @@ async function addRunFiles(
   run: Doc<"runs">,
   kept: Map<string, string>,
 ) {
-  if (run.status !== "done" || run.test) return;
+  const partly = run.status === "failed" && run.partly === true;
+  if ((run.status !== "done" && !partly) || run.test) return;
+  // What this run already put in the library: a partly done run that was picked up and
+  // finished adds only the files it made since.
   const already = await ctx.db
     .query("libraryItems")
     .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .first();
-  if (already) return;
+    .take(200);
+  const added = new Set(already.flatMap((item) => [item.key, item.url]).filter(Boolean));
   const steps = await ctx.db
     .query("runSteps")
     .withIndex("by_run", (q) => q.eq("runId", run._id))
     .take(200);
   const names = outputNamesOf(run, steps);
   const platforms = outputPlatformsOf(run, steps);
+  const thumbnails = thumbnailsOf(run, steps);
   const parentId = await startingItemOf(ctx, run);
   const parent = parentId ? await ctx.db.get(parentId) : null;
   // A file the run handed straight back (an approval of the upload) is not a new file.
   const started = new Set(startingFiles(run.trigger));
   const clientId = run.clientId ?? parent?.clientId;
+  const carousels = await carouselPartsOf(ctx, steps);
   for (const link of finishedFiles(run, steps)) {
     if (started.has(link)) continue;
     const key = kept.get(link);
+    if (run.keptLinks?.includes(link) || added.has(key ?? link)) continue;
     if (key && (key === parent?.key || (await itemAtKey(ctx, run.organizationId, key)))) continue;
     const name = names[link] ?? fileNameOf(link);
     await addLibraryItem(ctx, {
@@ -645,11 +714,37 @@ async function addRunFiles(
       runId: run._id,
       automationName: run.automationName,
       ...(platforms[link] ? { platform: platforms[link] } : {}),
+      ...(thumbnails.has(link) ? { thumbnail: thumbnails.get(link) } : {}),
       ...(parentId ? { parentId } : {}),
       ...(clientId ? { clientId } : {}),
+      ...(carousels.has(link) ? { carousel: carousels.get(link)! } : {}),
       createdBy: null,
     });
   }
+}
+
+/**
+ * The thumbnails among a run's files, by link: the platform each is sized for and its
+ * version, read from the codes the Make Thumbnails step gave its files.
+ */
+export function thumbnailsOf(
+  run: { nodes: unknown[] },
+  steps: { nodeId: string; labels?: { url: string; label: string }[] }[],
+): Map<string, { platform: string; version: number }> {
+  const thumbnailNodes = new Set(
+    (run.nodes as { id: string; stepId?: string }[])
+      .filter((node) => node.stepId === THUMBNAIL_STEP)
+      .map((node) => node.id),
+  );
+  const found = new Map<string, { platform: string; version: number }>();
+  for (const step of steps) {
+    if (!thumbnailNodes.has(step.nodeId)) continue;
+    for (const { url, label } of step.labels ?? []) {
+      const thumbnail = thumbnailOfLabel(label);
+      if (thumbnail && !found.has(url)) found.set(url, thumbnail);
+    }
+  }
+  return found;
 }
 
 async function itemAtKey(ctx: QueryCtx, organizationId: string, key: string) {
@@ -679,6 +774,11 @@ export const addFinished = internalMutation({
     const run = await ctx.db.get(args.runId);
     if (!run) return;
     await addRunFiles(ctx, run, new Map(args.kept.map(({ link, key }) => [link, key])));
+    // Remembered so a later keep of the same run (after it is picked up) skips them.
+    const keptLinks = [
+      ...new Set([...(run.keptLinks ?? []), ...args.kept.map(({ link }) => link)]),
+    ];
+    await ctx.db.patch(run._id, { keptLinks });
   },
 });
 
@@ -687,11 +787,21 @@ export const locate = internalQuery({
   args: { organizationId: v.string(), itemIds: v.array(v.id("libraryItems")) },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
-    const found: { itemId: Id<"libraryItems">; key: string | null; url: string | null }[] = [];
+    const found: {
+      itemId: Id<"libraryItems">;
+      key: string | null;
+      url: string | null;
+      storedOn?: StoredOn;
+    }[] = [];
     for (const itemId of new Set(args.itemIds)) {
       const item = await ctx.db.get(itemId);
       if (!item || item.organizationId !== args.organizationId) continue;
-      found.push({ itemId, key: item.key ?? null, url: item.url ?? null });
+      found.push({
+        itemId,
+        key: item.key ?? null,
+        url: item.url ?? null,
+        ...(item.storedOn ? { storedOn: item.storedOn } : {}),
+      });
     }
     return found;
   },
@@ -703,19 +813,23 @@ async function linksFor(
   itemIds: Id<"libraryItems">[],
   seconds: number,
 ): Promise<{ itemId: Id<"libraryItems">; url: string }[]> {
-  const targets: { itemId: Id<"libraryItems">; key: string | null; url: string | null }[] =
-    await ctx.runQuery(internal.library.locate, { organizationId, itemIds });
+  const targets: {
+    itemId: Id<"libraryItems">;
+    key: string | null;
+    url: string | null;
+    storedOn?: StoredOn;
+  }[] = await ctx.runQuery(internal.library.locate, { organizationId, itemIds });
   const needsSigning = targets.some((target) => target.key !== null);
   const connection = needsSigning
     ? await ctx.runQuery(internal.storage.load, { organizationId })
     : null;
-  const bucket = connection ? await bucketOf(connection) : null;
   const links = await Promise.all(
     targets.map(async (target) => {
       if (target.key === null)
         return target.url ? { itemId: target.itemId, url: target.url } : null;
-      if (!bucket) return null;
+      if (!connection) return null;
       try {
+        const bucket = await bucketForFile(connection, target);
         return { itemId: target.itemId, url: await presign(bucket, "GET", target.key, seconds) };
       } catch {
         return null;
@@ -734,6 +848,80 @@ export const previewLinks = action({
       fail("too_many", `Ask for up to ${MAX_AT_ONCE} files at a time.`);
     }
     return await linksFor(ctx, args.organizationId, args.itemIds, PREVIEW_LINK_SECONDS);
+  },
+});
+
+/** Library files by short ID, for sharing in a chat app. Members of the team only. */
+export const sharedByShortIds = internalQuery({
+  args: { organizationId: v.string(), shortIds: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId);
+    const found: {
+      itemId: Id<"libraryItems">;
+      shortId: string;
+      title: string;
+      kind: "video" | "audio" | "image" | "other";
+      size: number | null;
+    }[] = [];
+    for (const raw of new Set(args.shortIds)) {
+      const shortId = readShortId(raw);
+      if (!shortId) continue;
+      const item = await ctx.db
+        .query("libraryItems")
+        .withIndex("by_organization_and_shortId", (q) =>
+          q.eq("organizationId", args.organizationId).eq("shortId", shortId),
+        )
+        .first();
+      if (!item) continue;
+      found.push({
+        itemId: item._id,
+        shortId: item.shortId,
+        title: item.title,
+        kind: item.kind,
+        size: item.details?.filesize ?? null,
+      });
+    }
+    return found;
+  },
+});
+
+/**
+ * Library files to share in a chat app, by short ID ("C99"): what each is, and a link to
+ * the file itself in the team's storage, signed for a week, that plays in any browser
+ * with no sign-in. The agent attaches the file in the chat when it fits the app's limit.
+ */
+export const shareLinks = action({
+  args: { organizationId: v.string(), shortIds: v.array(v.string()) },
+  returns: v.array(
+    v.object({
+      shortId: v.string(),
+      title: v.string(),
+      kind: libraryKindValidator,
+      size: v.union(v.number(), v.null()),
+      url: v.string(),
+      expiresAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    if (args.shortIds.length > 10) fail("too_many", "Share up to 10 files at a time.");
+    const items: {
+      itemId: Id<"libraryItems">;
+      shortId: string;
+      title: string;
+      kind: "video" | "audio" | "image" | "other";
+      size: number | null;
+    }[] = await ctx.runQuery(internal.library.sharedByShortIds, args);
+    const links = await linksFor(
+      ctx,
+      args.organizationId,
+      items.map((item) => item.itemId),
+      READ_LINK_SECONDS,
+    );
+    const expiresAt = Date.now() + READ_LINK_SECONDS * 1000;
+    return items.flatMap(({ itemId, ...item }) => {
+      const link = links.find((one) => one.itemId === itemId);
+      return link ? [{ ...item, url: link.url, expiresAt }] : [];
+    });
   },
 });
 
@@ -835,7 +1023,12 @@ export const transcribe = internalAction({
     let url = item.url ?? null;
     if (item.key && connection) {
       try {
-        url = await presign(await bucketOf(connection), "GET", item.key, READ_LINK_SECONDS);
+        url = await presign(
+          await bucketForFile(connection, item),
+          "GET",
+          item.key,
+          READ_LINK_SECONDS,
+        );
       } catch {
         url = null;
       }
@@ -1021,7 +1214,7 @@ export const readTranscript = internalAction({
       ok: true,
       pieces: transcriptPieces(segments),
     });
-    // The words are kept for the steps too (Best moments, Chapters, Clean Up Pauses And
+    // The words are kept for the steps too (Best Moments, Chapters, Clean Up Pauses And
     // Retakes), so a run on this file does not transcribe it again.
     const words = wordsFromSegments(segments);
     const mediaUrl = (job.input as { media_url?: unknown } | null)?.media_url;
@@ -1127,7 +1320,7 @@ export const readCaptions = internalAction({
       });
       const url =
         item.key && connection
-          ? await presign(await bucketOf(connection), "GET", item.key, 600)
+          ? await presign(await bucketForFile(connection, item), "GET", item.key, 600)
           : (item.url ?? null);
       if (url) {
         const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });

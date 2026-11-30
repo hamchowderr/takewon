@@ -89,9 +89,8 @@ fn is_private(ip: &IpAddr) -> bool {
     }
 }
 
-/// What the dashboard may say it is on [`CHECK_PATH`]: "takewon", or "ncat-dash" from a
-/// dashboard set up before the rename that hasn't updated.
-const ANSWERS: [&str; 2] = ["takewon", "ncat-dash"];
+/// What the dashboard says it is on [`CHECK_PATH`].
+const ANSWER: &str = "takewon";
 
 /// What the dashboard answers on [`CHECK_PATH`].
 #[derive(Debug, serde::Deserialize)]
@@ -132,7 +131,7 @@ pub async fn check(url: &Url) -> Result<(), String> {
         return Err(not_ours());
     }
     match reply.json::<CheckReply>().await {
-        Ok(body) if ANSWERS.contains(&body.app.as_str()) => Ok(()),
+        Ok(body) if body.app == ANSWER => Ok(()),
         _ => Err(not_ours()),
     }
 }
@@ -226,12 +225,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn accepts_the_old_name() {
+    async fn turns_away_another_app_name() {
         let url = serve_once(
-            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 19\r\nconnection: close\r\n\r\n{\"app\":\"ncat-dash\"}",
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 15\r\nconnection: close\r\n\r\n{\"app\":\"other\"}",
         )
         .await;
-        assert_eq!(check(&url).await, Ok(()));
+        assert!(check(&url).await.is_err());
     }
 
     #[tokio::test]
