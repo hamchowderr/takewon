@@ -281,8 +281,10 @@ describe("Carousel From A Video", () => {
     await settled(t);
     expect((await runOf(runId))!.status).toBe("done");
 
+    // Each frame is its own job, so they can be asked for in any order.
     const frames = sent.filter((one) => one.url.endsWith("/v1/video/thumbnail"));
-    expect(frames.map((one) => one.body.second)).toEqual([
+    const seconds = frames.map((one) => one.body.second as number).sort((a, b) => a - b);
+    expect(seconds).toEqual([
       startOf(1) + 0.4,
       startOf(2) + 0.4,
       startOf(3) + 0.4,
