@@ -1679,6 +1679,14 @@ export default defineSchema({
     .index("by_member", ["organizationId", "userId"]),
 
   // A Discord sign-in someone started from Settings, matched when Discord sends them back.
+  // A Linked Roles sign-in started from /discord/linked-role (discordLinkedRole.ts): the
+  // one-time state Discord sends back, and who started it. Used once, within 15 minutes.
+  discordRoleLinkStarts: defineTable({
+    nonce: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+  }).index("by_nonce", ["nonce"]),
+
   discordLinkStarts: defineTable({
     nonce: v.string(),
     organizationId: v.string(),

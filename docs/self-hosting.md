@@ -206,6 +206,17 @@ Each integration below is off until its settings are present, and shows up in Se
 
 The MCP server needs nothing set. AI apps that speak MCP (ChatGPT, Claude, Cursor, VS Code, n8n and others) connect to `CONVEX_SITE_URL/mcp` (or `MCP_ORIGIN/mcp`, below); every app signs in with OAuth (Better Auth, at `SITE_URL/api/auth`), n8n included. There are no API keys.
 
+#### A Beta Tester role in your Discord server
+
+A Discord server can give a role to people whose dashboard account is a beta tester who joined (Discord Linked Roles), with no bot in that server. It uses the same Discord application as above (`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` on Convex).
+
+1. In the Discord Developer Portal, under OAuth2, add the redirect `CONVEX_SITE_URL/discord/role-callback`.
+2. Under General Information, set Linked Roles Verification URL to `SITE_URL/discord/linked-role`.
+3. Run `npx convex run discordLinkedRole:registerMetadata` once. It answers `registered`.
+4. In the server, open Server Settings, Roles, the role, Links, and add a requirement on the application with "Beta tester".
+
+Members then pick the role under Linked Roles, sign in to the dashboard if asked, and approve the Discord sign-in.
+
 #### Your ChatGPT plan
 
 On a self-hosted copy, an owner or admin can sign in with ChatGPT in Settings, Agent, Your ChatGPT Plan, and then pick one of the plan's models under Setup. The agent then runs on that ChatGPT plan instead of an API key, using OpenAI's [ChatGPT plan usage](https://developers.openai.com/siwc/quickstart) for apps people run themselves. Go, Plus, Pro and Business plans work, and what the agent does counts toward the plan's usage limits. Nothing needs setting.

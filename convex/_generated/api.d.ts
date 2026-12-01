@@ -38,6 +38,7 @@ import type * as crons from "../crons.js";
 import type * as disclosure from "../disclosure.js";
 import type * as discord from "../discord.js";
 import type * as discordActivity from "../discordActivity.js";
+import type * as discordLinkedRole from "../discordLinkedRole.js";
 import type * as discordReview from "../discordReview.js";
 import type * as dropbox from "../dropbox.js";
 import type * as editStyleDefault from "../editStyleDefault.js";
@@ -271,6 +272,7 @@ declare const fullApi: ApiFromModules<{
   disclosure: typeof disclosure;
   discord: typeof discord;
   discordActivity: typeof discordActivity;
+  discordLinkedRole: typeof discordLinkedRole;
   discordReview: typeof discordReview;
   dropbox: typeof dropbox;
   editStyleDefault: typeof editStyleDefault;
