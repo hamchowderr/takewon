@@ -573,6 +573,13 @@ export function LibraryView() {
   const columnsOn = columns.filter((id) => columnsHere.some(([one]) => one === id));
   const onScreen = text ? hits : items;
   const links = useLibraryLinks(team.id, onScreen);
+  // An empty library shows one big drop area, which has its own Choose files and link field.
+  const dropArea =
+    library !== undefined &&
+    !text &&
+    library.items.length === 0 &&
+    uploader.storage !== null &&
+    uploader.going.length === 0;
 
   return (
     <div
@@ -594,7 +601,7 @@ export function LibraryView() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <UploadButtons uploader={uploader} />
+          <UploadButtons uploader={uploader} inDropArea={dropArea} />
           <Suspense fallback={null}>
             <SiteSignInsFromAddress />
           </Suspense>
@@ -671,7 +678,7 @@ export function LibraryView() {
           ) : library.items.length === 0 ? (
             uploader.storage === null ? (
               <NeedsToolkit />
-            ) : uploader.going.length === 0 ? (
+            ) : dropArea ? (
               <UploadDropArea uploader={uploader} />
             ) : null
           ) : (

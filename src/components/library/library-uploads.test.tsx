@@ -110,6 +110,10 @@ describe("uploading on the Library", () => {
     expect(screen.getByText("Nothing in the library yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose files" })).toBeInTheDocument();
     expect(screen.getByLabelText("Paste a link to a video")).toBeInTheDocument();
+    // Said once: no Upload or Paste a link at the top repeating the drop area.
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Paste a link" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Choose files" })).toHaveLength(1);
   });
 
   test("without a toolkit there is nowhere for files to go, so it says so", () => {

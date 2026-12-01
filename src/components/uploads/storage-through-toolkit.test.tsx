@@ -122,7 +122,8 @@ describe("once connected", () => {
     answerQuery(api.storage.listUploads, []);
     renderInApp(<LibraryView />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Choose files" })).toBeTruthy());
-    expect(screen.getByRole("button", { name: "Upload" })).toBeTruthy();
+    // An empty Library offers uploads once, in its drop area, not again at the top.
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
     expect(screen.queryByText(/takewon/)).toBeNull();
     expect(screen.queryByText("Change storage")).toBeNull();
   });
