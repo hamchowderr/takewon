@@ -10,6 +10,7 @@ import {
   type AutomationNode,
   failsOver,
   readClipsSetup,
+  STRENGTH_LABELS,
 } from "@takewon/automation-core";
 import { Background, ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import { useMutation, useQuery } from "convex/react";
@@ -244,6 +245,16 @@ export function RunView({
           starts when an earlier one ends.
         </p>
       )}
+
+      {run.editStyles?.length ? (
+        <p className="text-muted-foreground text-sm">
+          Edited in{" "}
+          {run.editStyles
+            .map(({ name, strength }) => `${name}, ${STRENGTH_LABELS[strength]}`)
+            .join("; ")}
+          .
+        </p>
+      ) : null}
 
       {(run.startedByRun || followed.length > 0) && (
         <nav aria-label="Linked runs" className="flex flex-wrap items-center gap-x-6 gap-y-1">

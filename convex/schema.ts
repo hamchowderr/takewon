@@ -2519,6 +2519,14 @@ export default defineSchema({
     // "Brand: Me" picked when it was sent: the runs it starts that are not for a client
     // use this person's own kit over the team's.
     brandUserId: v.optional(v.string()),
+    // The edit style picked for this upload: an Edit In A Style step that picks no style
+    // uses it ahead of the team's default.
+    editStyle: v.optional(
+      v.object({
+        id: v.string(),
+        strength: v.union(v.literal("light"), v.literal("normal"), v.literal("strong")),
+      }),
+    ),
   })
     .index("by_organization", ["organizationId"])
     // Finds the upload behind a file in the bucket, for the Files page.

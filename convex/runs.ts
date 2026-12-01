@@ -159,6 +159,8 @@ export const get = query({
       retryLimit: await retriesFor(ctx, run.organizationId),
       // Whether it can be picked up where it stopped, and from which step, or why not.
       pickUp: run.status === "failed" ? pickUpCheck(run, steps) : null,
+      // The edit styles its Edit In A Style steps used, with the strength.
+      editStyles: (run.editStyles ?? []).map(({ name, strength }) => ({ name, strength })),
       // The run that started this one, when another run did.
       startedByRun: parent ? linkTo(parent) : null,
       // Runs this one started: by a Run an automation step, or by being followed.

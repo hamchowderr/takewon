@@ -211,6 +211,7 @@ export async function startRun(
     edges,
     options.test !== undefined,
   );
+  const uploadId = await uploadOfRun(ctx, trigger, parent?.runId);
   // An Edit In A Style step's style fills the steps after it, in the run's own copy.
   const styled = await withEditStyles(
     ctx,
@@ -218,9 +219,9 @@ export async function startRun(
     clientId,
     workflowGraph.nodes,
     workflowGraph.edges,
+    uploadId ? ((await ctx.db.get(uploadId))?.editStyle ?? null) : null,
   );
   const graph = { ...workflowGraph, nodes: styled.nodes };
-  const uploadId = await uploadOfRun(ctx, trigger, parent?.runId);
   const brandUserId = clientId
     ? null
     : await brandUserOfRun(ctx, automation, uploadId, parent?.runId);

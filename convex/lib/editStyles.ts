@@ -8,11 +8,18 @@ import {
   editStyleSettings,
 } from "@takewon/automation-core";
 import { builtinEntry, editStyleRecipe, parseId, type StyleEntry } from "@takewon/style-library";
+import { v } from "convex/values";
 
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { savedEntry } from "../styleLibrary";
 import { brandOf } from "./queue";
+
+/** A style picked with its strength, as the team's default or for an upload. */
+export const editStyleChoiceValidator = v.object({
+  id: v.string(),
+  strength: v.union(v.literal("light"), v.literal("normal"), v.literal("strong")),
+});
 
 /** The style a run used, kept on the run so it shows which one and which version. */
 export interface UsedEditStyle {
@@ -60,17 +67,18 @@ export async function withEditStyles(
   clientId: Id<"clients"> | undefined,
   nodes: AutomationNode[],
   edges: AutomationEdge[],
+  uploadStyle: { id: string; strength: EditStrength } | null = null,
 ): Promise<{ nodes: AutomationNode[]; used: UsedEditStyle[] }> {
   const styleNodes = nodes.filter((node) => node.kind === EDIT_STYLE_KIND && !node.off);
   if (styleNodes.length === 0) return { nodes, used: [] };
-  const teamDefault = await teamEditStyleOf(ctx, organizationId);
+  // A step that picks no style uses the style picked for the upload, then the team's default.
+  const teamDefault = uploadStyle ?? (await teamEditStyleOf(ctx, organizationId));
 
   const recipes: Record<string, { recipe: EditStyleRecipe; strength: EditStrength }> = {};
   const used: UsedEditStyle[] = [];
   for (const node of styleNodes) {
     const own = editStyleSettings(node.input ?? {});
-    // A step that picks no style uses the team's default, at the team's strength unless
-    // the step sets its own.
+    // A step that picks no style uses that one, at its strength unless the step sets its own.
     const style = own.style || teamDefault?.id || "";
     const strength =
       own.style || node.input?.strength !== undefined

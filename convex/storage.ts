@@ -1,5 +1,6 @@
 import {
   BRAND_FOLDER,
+  type EditStrength,
   MAX_FILE_BYTES,
   MAX_FILE_TEXT,
   MAX_PARTS,
@@ -25,6 +26,7 @@ import {
   query,
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { editStyleChoiceValidator, editStyleEntryOf } from "./lib/editStyles";
 import {
   abortParts,
   BucketError,
@@ -144,6 +146,8 @@ export const startUpload = action({
     // "Brand: Me" picked in "On this upload": runs on it that are not for a client use
     // the sender's own kit.
     brandAsMe: v.optional(v.boolean()),
+    // The edit style picked in "On this upload" for the files sent now.
+    editStyle: v.optional(editStyleChoiceValidator),
     // Sent by the desktop app from a folder another app saves to (Zoom, OBS, Google
     // Drive...): kept in Uploads/<that app>/, and skipped when the team already has it.
     fromComputer: v.optional(fromComputerValidator),
@@ -183,6 +187,7 @@ export async function startUploadAs(
     purpose?: "brand";
     skipAutomations?: Doc<"automations">["_id"][];
     brandAsMe?: boolean;
+    editStyle?: { id: string; strength: EditStrength };
     source?: UploadSource;
     inParts?: boolean;
     fromComputer?: (typeof FROM_COMPUTER)[number];
@@ -239,6 +244,7 @@ export async function startUploadAs(
       ? { skipAutomations: args.skipAutomations.slice(0, 100) }
       : {}),
     ...(args.brandAsMe && args.purpose !== "brand" ? { brandUserId: args.userId } : {}),
+    ...(args.editStyle ? { editStyle: args.editStyle } : {}),
   });
   return { uploadId, uploadUrl: plan.uploadUrl, parts: plan.parts };
 }
@@ -827,8 +833,18 @@ export const recordUpload = internalMutation({
     partsUploadId: v.optional(v.string()),
     skipAutomations: v.optional(v.array(v.id("automations"))),
     brandUserId: v.optional(v.string()),
+    editStyle: v.optional(editStyleChoiceValidator),
   },
   handler: async (ctx, args) => {
+    if (args.editStyle) {
+      const entry = await editStyleEntryOf(ctx, args.organizationId, args.editStyle.id);
+      if (entry?.kind !== "edit_style") {
+        throw new ConvexError({
+          code: "invalid_input",
+          message: "That edit style is not in your library.",
+        });
+      }
+    }
     return await ctx.db.insert("uploads", { ...args, status: "uploading" });
   },
 });

@@ -659,6 +659,8 @@ export function LibraryView() {
               onSkippedChange={uploader.setSkipped}
               asMe={uploader.asMe}
               onAsMeChange={uploader.setAsMe}
+              editStyle={uploader.editStyle}
+              onEditStyleChange={uploader.setEditStyle}
             />
           ) : null}
 

@@ -22,6 +22,7 @@ import {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -31,6 +32,10 @@ import { setOrClear } from "./moments-settings";
 
 type NodeContent = Omit<AutomationNode, "position">;
 type Settings = Record<string, unknown>;
+
+/** No style on the step: it follows the upload's style, or else the team's default. */
+const FOLLOW = "follow";
+const FOLLOW_LABEL = "The upload's, or your team's default";
 
 const STRENGTH_OPTIONS = EDIT_STRENGTHS.map((value) => ({ value, label: STRENGTH_LABELS[value] }));
 
@@ -77,13 +82,16 @@ export function EditStyleMain({
     <FieldGroup>
       <Field>
         <FieldLabel htmlFor={`node-${node.id}-style`}>Style</FieldLabel>
-        <Select value={chosen ? style : ""} onValueChange={(value) => set("style", value)}>
+        <Select
+          value={chosen ? style : style ? "" : FOLLOW}
+          onValueChange={(value) => set("style", value === FOLLOW ? undefined : value)}
+        >
           <SelectTrigger id={`node-${node.id}-style`} className="w-full">
-            <SelectValue placeholder={fallback ? "Your team's default" : "Pick a style"}>
-              {chosen?.name}
-            </SelectValue>
+            <SelectValue placeholder="Pick a style">{chosen?.name ?? FOLLOW_LABEL}</SelectValue>
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value={FOLLOW}>{FOLLOW_LABEL}</SelectItem>
+            <SelectSeparator />
             {groupedStyles(styles).map(({ group, entries }) => (
               <SelectGroup key={group}>
                 <SelectLabel>{group}</SelectLabel>
@@ -103,12 +111,14 @@ export function EditStyleMain({
             "This style is no longer in your library. Pick another."
           ) : fallback ? (
             <>
-              Uses your team&apos;s default, {fallback.name}. Pick a style to use another here, or
-              change the default on the <Link href="/effects?tab=edit-styles">Effects</Link> page.
+              Uses the style picked when a file is uploaded, or else your team&apos;s default,{" "}
+              {fallback.name}. Change the default on the{" "}
+              <Link href="/effects?tab=edit-styles">Effects</Link> page.
             </>
           ) : (
             <>
-              See every style on the <Link href="/effects?tab=edit-styles">Effects</Link> page.
+              Uses the style picked when a file is uploaded. Your team has no default style: pick
+              one here, or on the <Link href="/effects?tab=edit-styles">Effects</Link> page.
             </>
           )}
         </FieldDescription>

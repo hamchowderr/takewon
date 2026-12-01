@@ -148,3 +148,17 @@ describe("a failed run on the run page", () => {
     expect(screen.getByRole("button", { name: "Run again" })).toBeInTheDocument();
   });
 });
+
+describe("the edit style a run used", () => {
+  test("is named with its strength under the run's title", () => {
+    answerQuery(api.runs.get, {
+      ...runWith({}),
+      editStyles: [{ name: "Rapid Fire", strength: "strong" }],
+    });
+    answerQuery(api.reviews.forStep, null);
+    renderInApp(
+      <RunView automationId={"auto1" as Id<"automations">} runId={"run1" as Id<"runs">} />,
+    );
+    expect(screen.getByText("Edited in Rapid Fire, Strong.")).toBeInTheDocument();
+  });
+});

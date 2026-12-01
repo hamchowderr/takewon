@@ -45,10 +45,13 @@ function panel(
 }
 
 describe("the Edit In A Style step", () => {
-  test("asks for a style first, and links to every style", () => {
+  test("with no style, follows the upload's, and links to every style", () => {
     panel();
     expect(screen.getAllByText("Edit In A Style").length).toBeGreaterThan(0);
-    expect(screen.getByRole("combobox", { name: "Style" })).toHaveTextContent("Pick a style");
+    expect(screen.getByRole("combobox", { name: "Style" })).toHaveTextContent(
+      "The upload's, or your team's default",
+    );
+    expect(screen.getByText(/Your team has no default style/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Effects" })).toHaveAttribute(
       "href",
       "/effects?tab=edit-styles",
@@ -62,7 +65,7 @@ describe("the Edit In A Style step", () => {
     await user.click(screen.getByRole("combobox", { name: "Style" }));
     expect(screen.getByText("Sit-down")).toBeInTheDocument();
     expect(screen.getByText("Saved by your team")).toBeInTheDocument();
-    expect(screen.getAllByRole("option")).toHaveLength(13);
+    expect(screen.getAllByRole("option")).toHaveLength(14);
     await user.click(screen.getByRole("option", { name: "Boardroom" }));
     expect(onChange).toHaveBeenLastCalledWith({
       input: { style: "builtin:edit_style/boardroom" },
@@ -90,7 +93,7 @@ describe("the Edit In A Style step", () => {
   });
 
   test("shows its style and strength on the canvas", () => {
-    expect(nodeLook({ kind: "edit-style", input: {} }).kind).toBe("Your team's default style");
+    expect(nodeLook({ kind: "edit-style", input: {} }).kind).toBe("The upload's or team's style");
     expect(editStyleLine({ style: "builtin:edit_style/rapid-fire", strength: "light" })).toBe(
       "Rapid Fire, Light",
     );
@@ -103,11 +106,21 @@ describe("the Edit In A Style step", () => {
       name: "Boardroom",
       strength: "strong",
     });
-    expect(screen.getByText(/Uses your team's default, Boardroom\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(/picked when a file is uploaded, or else your team's default, Boardroom/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Strong" })).toBeChecked();
     expect(screen.getByText(/Cut: pauses over 0.35s/)).toBeInTheDocument();
     // Normal on such a step is kept, so the team's Strong does not come back.
     await user.click(screen.getByRole("radio", { name: "Normal" }));
     expect(onChange).toHaveBeenLastCalledWith({ input: { strength: "normal" } });
+  });
+
+  test("a picked style can be taken off, to follow the upload's again", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({ style: "builtin:edit_style/boardroom", strength: "strong" });
+    await user.click(screen.getByRole("combobox", { name: "Style" }));
+    await user.click(screen.getByRole("option", { name: "The upload's, or your team's default" }));
+    expect(onChange).toHaveBeenLastCalledWith({ input: { strength: "strong" } });
   });
 });
