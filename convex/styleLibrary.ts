@@ -2,6 +2,10 @@ import {
   BUILTIN_ENTRIES,
   builtinEntry,
   captionStyleEntry,
+  checkDraft,
+  DRAFT_FOR,
+  DRAFT_KINDS,
+  DRAFT_PLACES,
   entryBrief,
   entryDetail,
   lookEntry,
@@ -10,11 +14,18 @@ import {
   searchEntries,
   type StyleEntry,
 } from "@takewon/style-library";
-import { v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 
 import type { Doc } from "./_generated/dataModel";
-import { internalQuery, type QueryCtx, query } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  mutation,
+  type QueryCtx,
+  query,
+} from "./_generated/server";
+import { MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
 import { teamLooksOf } from "./lib/looks";
 
 /**
@@ -184,4 +195,152 @@ export const detail = query({
 export const detailAs = internalQuery({
   args: { organizationId: v.string(), userId: v.string(), id: v.string() },
   handler: (ctx, { organizationId, userId, id }) => detailFor(ctx, organizationId, userId, id),
+});
+
+// ---------------------------------------------------------------------------------------
+// Drafts: the agent writes a new effect, and it waits as a draft until a person approves it.
+
+/** How many drafts a team keeps waiting at once. */
+export const MAX_DRAFTS = 50;
+
+const said = (code: string, message: string): never => {
+  throw new ConvexError({ code, message });
+};
+
+const draftArgs = {
+  organizationId: v.string(),
+  kind: v.union(...DRAFT_KINDS.map((kind) => v.literal(kind))),
+  name: v.string(),
+  summary: v.string(),
+  whenToUse: v.string(),
+  whenNotTo: v.optional(v.string()),
+  tags: v.optional(v.array(v.string())),
+  place: v.optional(v.union(...DRAFT_PLACES.map((place) => v.literal(place)))),
+  seconds: v.optional(v.number()),
+  sound: v.optional(v.union(v.string(), v.null())),
+  block: v.any(),
+  for: v.optional(v.union(...DRAFT_FOR.map((one) => v.literal(one)))),
+};
+
+type DraftArgs = Infer<ReturnType<typeof v.object<typeof draftArgs>>>;
+
+async function saveDraft(ctx: MutationCtx, userId: string, args: DraftArgs) {
+  const { organizationId, for: owner, ...draft } = args;
+  const checked = checkDraft(draft);
+  if (!checked.ok) said("invalid", checked.reason);
+  const { body, ...card } = (checked as Extract<typeof checked, { ok: true }>).draft;
+
+  const saved = await ctx.db
+    .query("styleEntries")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .take(MAX_SAVED_ENTRIES);
+  if (saved.length >= MAX_SAVED_ENTRIES) said("full", "The team's library is full.");
+  if (saved.filter((doc) => doc.status === "draft").length >= MAX_DRAFTS) {
+    said(
+      "full",
+      `${MAX_DRAFTS} drafts are waiting. Approve or delete some on the Effects page first.`,
+    );
+  }
+  const id = await ctx.db.insert("styleEntries", {
+    organizationId,
+    level: owner === "me" ? "profile" : "team",
+    ...(owner === "me" ? { userId } : {}),
+    ...card,
+    status: "draft",
+    version: 1,
+    body,
+    createdBy: userId,
+    updatedAt: Date.now(),
+  });
+  return { id: `saved:${id}`, name: card.name };
+}
+
+/** Saves an effect the agent wrote as a draft, for the team or for the person alone. */
+export const draft = mutation({
+  args: draftArgs,
+  handler: async (ctx, args) => {
+    const { userId } = await requireMember(ctx, args.organizationId);
+    return saveDraft(ctx, userId, args);
+  },
+});
+
+export const draftAs = internalMutation({
+  args: { ...draftArgs, userId: v.string() },
+  handler: (ctx, { userId, ...args }) => saveDraft(ctx, userId, args),
+});
+
+/** A saved draft of the team's, and whether the caller may approve or delete it. */
+async function draftFor(
+  ctx: MutationCtx,
+  organizationId: string,
+  id: string,
+  caller: { userId: string; role: TeamRole },
+) {
+  const parsed = parseId(id);
+  const docId = parsed?.source === "saved" ? ctx.db.normalizeId("styleEntries", parsed.id) : null;
+  const doc = docId ? await ctx.db.get(docId) : null;
+  const visible =
+    doc &&
+    doc.organizationId === organizationId &&
+    (doc.level !== "profile" || doc.userId === caller.userId);
+  if (!doc || !visible) return said("not_found", "That effect isn't in your team's library.");
+  const manager = MANAGER_ROLES.includes(caller.role);
+  const own = doc.level === "profile" && doc.userId === caller.userId;
+  return { doc, manager, own };
+}
+
+/**
+ * Approves a draft: it joins the library for everyone it is for. A team draft needs a team
+ * owner or admin; a draft for one person is theirs to approve.
+ */
+export const approve = mutation({
+  args: { organizationId: v.string(), id: v.string() },
+  handler: async (ctx, { organizationId, id }) => {
+    const caller = await requireMember(ctx, organizationId);
+    const { doc, manager, own } = await draftFor(ctx, organizationId, id, caller);
+    if (doc.status !== "draft") return null;
+    if (!own && !manager) said("forbidden", "Only a team owner or admin can approve it.");
+    await ctx.db.patch(doc._id, {
+      status: "approved",
+      approvedBy: caller.userId,
+      updatedAt: Date.now(),
+    });
+    await ctx.db.insert("styleEntryVersions", {
+      organizationId,
+      entryId: doc._id,
+      version: doc.version,
+      name: doc.name,
+      body: doc.body,
+      savedBy: caller.userId,
+      at: Date.now(),
+    });
+    return null;
+  },
+});
+
+/** Deletes a draft: the person who asked for it, or a team owner or admin. */
+export const discard = mutation({
+  args: { organizationId: v.string(), id: v.string() },
+  handler: async (ctx, { organizationId, id }) => {
+    const caller = await requireMember(ctx, organizationId);
+    const { doc, manager } = await draftFor(ctx, organizationId, id, caller);
+    if (doc.status !== "draft") said("approved", "It is approved, so it is kept.");
+    if (!manager && doc.createdBy !== caller.userId) {
+      said(
+        "forbidden",
+        "Only the person who asked for it, or a team owner or admin, can delete it.",
+      );
+    }
+    await ctx.db.delete(doc._id);
+    return null;
+  },
+});
+
+/** Whether the caller may approve and delete drafts for the whole team. */
+export const canApprove = query({
+  args: { organizationId: v.string() },
+  handler: async (ctx, { organizationId }) => {
+    const { role } = await requireMember(ctx, organizationId);
+    return MANAGER_ROLES.includes(role);
+  },
 });

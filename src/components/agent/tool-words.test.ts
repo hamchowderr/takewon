@@ -242,6 +242,9 @@ describe("what came back", () => {
       "It failed: No upload.",
     ]);
     expect(resultWords("check_style_preview", { status: "none" })).toEqual(["Not previewed yet."]);
+    expect(resultWords("draft_style", { id: "saved:d1", name: "Price Tag" })).toEqual([
+      'Saved "Price Tag" as a draft',
+    ]);
   });
 
   test("the automations, one line each", () => {
@@ -537,6 +540,17 @@ describe("the storyboard tools", () => {
       lines: [],
     });
     expect(toolWords("get_style", { id: "builtin:piece/lower_third" }).question).toBe("");
+    expect(toolWords("draft_style", { name: "Price Tag" })).toEqual({
+      title: "Drafting a new effect",
+      question: "Save this effect as a draft?",
+      lines: [
+        '"Price Tag", a new motion graphic',
+        "On the Effects page, waiting for a team owner or admin to approve it",
+      ],
+    });
+    expect(toolWords("draft_style", { name: "Price Tag", for: "me" }).lines[1]).toMatch(
+      /Just for you/,
+    );
     expect(toolWords("preview_style", { id: "builtin:piece/lower_third" })).toMatchObject({
       question: "Draw this effect on your newest video?",
     });

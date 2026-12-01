@@ -1,3 +1,5 @@
+import { execSync } from "node:child_process";
+
 import { expect, test } from "./test";
 
 // The agent and the Style Library in a real browser: what it found shows in plain words,
@@ -101,5 +103,90 @@ test("the agent finds effects for a video and asks before previewing one", async
     await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${SHOTS}/Agent Finds Effects And Asks Before Previewing.png` });
+  }
+});
+
+const PRICE_TAG = {
+  kind: "piece",
+  name: "Price Tag",
+  summary: "A price on a small tag that rises in at the bottom.",
+  whenToUse: "When a price is said.",
+  tags: ["price", "tag"],
+  place: "bottom",
+  seconds: 3,
+  block: {
+    html: "<style>.tag{position:absolute;left:var(--side);bottom:var(--lt-bottom);background:var(--accent);color:var(--ink);font:800 calc(var(--u)*7) var(--font);padding:calc(var(--u)*1.2) calc(var(--u)*3);border-radius:calc(var(--u)*2);box-shadow:0 calc(var(--u)*1) calc(var(--u)*3) rgba(0,0,0,.35);animation:rise .45s cubic-bezier(.2,.9,.3,1.2) var(--t0) both}@keyframes rise{from{transform:translateY(60%) scale(.9);opacity:0}}</style><div class='tag'>{{price}}</div>",
+    fields: [{ name: "price", kind: "text", default: "$49" }],
+  },
+};
+
+test("a draft the agent wrote is previewed and approved on its page", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Rui Costa");
+  await page.locator("#email").fill(`effects-draft.${stamp}@example.test`);
+  await page.locator("#password").fill("effects-agent-e2e-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Costa Studio");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+
+  await page.goto("/library");
+  await page.getByLabel("Choose files to upload").setInputFiles("e2e/fixtures/clip.webm");
+  await page
+    .getByLabel(/^Open V\d+ clip$/)
+    .first()
+    .click({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/library\/[a-z0-9]+$/);
+  const itemId = new URL(page.url()).pathname.split("/").pop()!;
+  const upload = execSync("npx convex data libraryItems --limit 50 --order desc --format jsonl", {
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { _id: string; organizationId: string; createdBy: string })
+    .find((item) => item._id === itemId)!;
+
+  // The agent drafts the effect, as draft_style does.
+  const saved = JSON.parse(
+    execSync(
+      `npx convex run styleLibrary:draftAs '${JSON.stringify({
+        organizationId: upload.organizationId,
+        userId: upload.createdBy,
+        ...PRICE_TAG,
+      }).replaceAll("'", "'\\''")}'`,
+      { encoding: "utf8" },
+    ),
+  ) as { id: string };
+
+  await page.goto(`/effects/view?id=${encodeURIComponent(saved.id)}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Price Tag" })).toBeVisible();
+  const bar = page.getByRole("region", { name: "Waiting for approval" });
+  await expect(bar).toContainText("approve it for the team");
+  await expect(async () => {
+    await page.getByRole("button", { name: "Preview it on your video" }).click();
+    await expect(page.getByText("Drawing it on your video")).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(page.getByLabel(/^Price Tag on /)).toBeVisible({ timeout: 90_000 });
+  if (SHOTS) {
+    await page.screenshot({
+      path: `${SHOTS}/Draft Effect Waiting For Approval.png`,
+      animations: "disabled",
+    });
+  }
+
+  await bar.getByRole("button", { name: "Approve" }).click();
+  await expect(bar).toBeHidden();
+  await expect(page.getByText("Waiting for approval")).toHaveCount(0);
+  if (SHOTS) {
+    await page.screenshot({ path: `${SHOTS}/Draft Effect Approved.png`, animations: "disabled" });
   }
 });

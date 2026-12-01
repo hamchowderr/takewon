@@ -179,11 +179,72 @@ export const checkStylePreview = createTool({
   },
 });
 
+/** How to write a block (the same words as packages/style-library BLOCK_GUIDE). */
+export const BLOCK_GUIDE =
+  "Write the effect as a block: a piece of HTML with one <style> at its top, animated with plain CSS (no scripts, no on… attributes, no video, audio, frames or forms) and fetching nothing (no web addresses, @import or url() links). {{field}} fills in a field; {{#list}}…{{item}}…{{/list}} repeats for each line of an items field. List each field with a kind: text, number, color (#rrggbb), font, image, logo or items, and a default where it helps; put only colour, font and number fields in the CSS, never words. Place each element yourself with position:absolute (left:var(--side) and bottom:var(--lt-bottom) keep it in the safe area at the bottom), not on :scope, which fills the frame. Use --u (1% of the frame's short side) for sizes, --accent, --text, --ink and --font for the team's brand, --side and --lt-bottom for safe margins, --d for its length and the .tall class for a vertical frame.";
+const PLACES = ["middle", "bottom", "side", "corner", "top"] as const;
+
+export const draftStyle = createTool({
+  id: "draft_style",
+  description: `Write a new motion graphic for the team's Style Library when nothing in search_styles fits. It is saved as a draft: it shows on the Effects page, where preview_style can draw it, and joins the library only once a team owner or admin approves it (a draft just for the person is theirs to approve). ${BLOCK_GUIDE}`,
+  inputSchema: z.object({
+    name: z.string().max(60).describe("In Title Case, our own words, never a real person's name."),
+    summary: z.string().max(300).describe("What it does, in a sentence or two."),
+    when_to_use: z.string().max(300),
+    when_not_to: z.string().max(300).optional(),
+    tags: z.array(z.string()).max(10).optional().describe("Lowercase words for search."),
+    place: z.enum(PLACES).optional().describe("Where it sits."),
+    seconds: z.number().min(0.5).max(30).optional().describe("How long it shows."),
+    html: z.string().max(200_000).describe("The block's HTML, with its <style> at the top."),
+    fields: z
+      .array(
+        z.object({
+          name: z.string().describe("Lowercase, like title or price."),
+          kind: z.enum(["text", "number", "color", "font", "image", "items", "logo"]).optional(),
+          label: z.string().optional(),
+          default: z.union([z.string(), z.number(), z.array(z.string())]).optional(),
+          optional: z.boolean().optional(),
+        }),
+      )
+      .max(40)
+      .describe("Each {{field}} the HTML fills in."),
+    for: z.enum(["team", "me"]).optional().describe("team unless it is only for the person."),
+  }),
+  outputSchema: z.object({
+    id: z.string(),
+    name: z.string(),
+    status: z.string(),
+    link: z.string(),
+  }),
+  execute: async (input, ctx) => {
+    const { client, organizationId } = teamOf(ctx);
+    try {
+      const saved = (await client.mutation(dash.styleLibrary.draft, {
+        organizationId,
+        kind: "piece",
+        name: input.name,
+        summary: input.summary,
+        whenToUse: input.when_to_use,
+        ...(input.when_not_to ? { whenNotTo: input.when_not_to } : {}),
+        ...(input.tags ? { tags: input.tags } : {}),
+        ...(input.place ? { place: input.place } : {}),
+        ...(input.seconds ? { seconds: input.seconds } : {}),
+        block: { html: input.html, fields: input.fields },
+        ...(input.for ? { for: input.for } : {}),
+      })) as { id: string; name: string };
+      return { ...saved, status: "draft", link: link(saved.id) };
+    } catch (caught) {
+      throw new Error(plainError(caught));
+    }
+  },
+});
+
 export const styleTools = {
   search_styles: searchStyles,
   get_style: getStyle,
   preview_style: previewStyle,
   check_style_preview: checkStylePreview,
+  draft_style: draftStyle,
 };
 
-export const STYLE_INSTRUCTIONS = `- Style Library: when the person asks what effects, captions, transitions, sounds or kits there are, or which would suit a video, look with search_styles (and get_style for one in full) and suggest by when_to_use and when_not_to, never by guessing. Name each by its name and link it. When they want to see one, preview_style draws it on 6 seconds of their newest video; it takes a minute, and check_style_preview gives the video once it is ready. Effects that need pictures, caption looks, grades and kits can't be previewed yet: say so instead of trying.`;
+export const STYLE_INSTRUCTIONS = `- Style Library: when the person asks what effects, captions, transitions, sounds or kits there are, or which would suit a video, look with search_styles (and get_style for one in full) and suggest by when_to_use and when_not_to, never by guessing. Name each by its name and link it. When they want to see one, preview_style draws it on 6 seconds of their newest video; it takes a minute, and check_style_preview gives the video once it is ready. Effects that need pictures, caption looks, grades and kits can't be previewed yet: say so instead of trying. When nothing fits and the person wants a new motion graphic, draft_style writes one as a draft; preview it, link its page and say a team owner or admin approves it there.`;
