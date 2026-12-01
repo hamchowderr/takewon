@@ -21,6 +21,7 @@ import { CACHE_BREAKPOINT, TurnContextProcessor } from '../lib/turn-context';
 import { turnRequestContextSchema } from '../lib/turn-keys';
 import { chatWorkspaceFor } from '../lib/workspace';
 import { screenStateProcessor } from '../takewon/screen';
+import { TEAM_AGENT_INSTRUCTIONS, teamAgentTools } from '../takewon/team-agent-tools';
 import { COMPUTER_INSTRUCTIONS, computerTools } from '../takewon/computer-link';
 import { TAKEWON_INSTRUCTIONS, takewonTools } from '../takewon/tools';
 import { listSchedules, startSchedule, stopSchedule } from '../tools/schedule';
@@ -227,6 +228,7 @@ export function chatInstructions(f: ChatFeatures): string {
     "- When you need something from the user that you don't have and can't sensibly assume — a genuinely ambiguous request (which of several things they mean) OR a required detail that's missing (a name, value, or choice you can't default) — ALWAYS ask through the ask_user tool, NEVER in plain prose. (A plain-text question just stalls the turn; ask_user gives the user a real prompt that resumes the run with their answer.) Call ask_user with ONE clear, specific question, and pass `options` (2–4 concise labels) when the likely answers are known so the user can pick instead of typing. Ask once, then continue with the answer. Don't use it for things you can reasonably infer or default — for trivial gaps, act on a sensible assumption and say what you assumed.",
     "- For a task with several distinct steps, track it with the task tools: call task_write once to lay out the steps up front, then task_update / task_complete as you finish each one, so the user can watch progress. Skip this for single-step or trivial requests — don't narrate a one-liner as a task list.",
     `- When the user wants something to happen repeatedly on a timer — "every morning…", "remind me every hour…", "run X daily…" — call start_schedule with a cron expression and the prompt to run; it returns a schedule id and fires into this conversation. To stop or cancel one, call stop_schedule with its id (use list_schedules first if you don't have it). Use these only for genuinely recurring requests, not one-off "do this now" tasks.`,
+    TEAM_AGENT_INSTRUCTIONS,
     '- Keep responses tight and skimmable. Use markdown (lists, code blocks) where it helps.',
     '- Never fabricate tool results; only state what the tools return.',
   ];
@@ -247,6 +249,7 @@ export function chatTools(f: ChatFeatures) {
     ...(f.demoTools ? { getWeather } : {}),
     ...(f.generateImage ? { generateImage } : {}),
     ...takewonTools,
+    ...teamAgentTools,
     // The person's own computer, through the desktop app (takewon/computer-link.ts).
     ...computerTools,
     setGoal,

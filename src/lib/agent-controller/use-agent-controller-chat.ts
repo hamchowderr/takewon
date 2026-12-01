@@ -392,6 +392,8 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
           headers: { 'content-type': 'application/json' },
           // The thread names which Session holds the gate (a work thread has its own).
           body: JSON.stringify({
+            // The host's fields name which Session it is too (a try chat has its own).
+            ...extraRef.current?.(),
             decision,
             toolCallId,
             ...(threadRef.current ? { threadId: threadRef.current } : {}),
@@ -577,7 +579,10 @@ export function useAgentControllerChat(options: string | UseAgentControllerChatO
     void fetch('/api/agent-controller/abort', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(threadRef.current ? { threadId: threadRef.current } : {}),
+      body: JSON.stringify({
+        ...extraRef.current?.(),
+        ...(threadRef.current ? { threadId: threadRef.current } : {}),
+      }),
     }).catch(() => undefined);
     run.abort();
     setStatus('ready');

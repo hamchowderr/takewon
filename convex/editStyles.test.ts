@@ -1,6 +1,7 @@
 import { CLEANUP_DEFAULTS } from "@takewon/automation-core";
 import { describe, expect, test } from "vitest";
 import type { Id } from "./_generated/dataModel";
+import { api } from "./_generated/api";
 import { startRun } from "./lib/runner";
 import { addPerson, addTeam, backend } from "./test.setup";
 
@@ -145,5 +146,59 @@ describe("a run with an Edit In A Style step", () => {
     const refused = await start(await add(team, styledNodes(`saved:${theirs}`)));
     expect(refused.editStyles).toBeUndefined();
     expect(nodeOf(refused, "captions").input.caption_style).toBeUndefined();
+  });
+});
+
+describe("the team's default edit style", () => {
+  test("is used by a step that picks none, at the team's strength unless the step sets one", async () => {
+    const { team, maya, add, start } = await setUp();
+    await maya.as.mutation(api.editStyleDefault.set, {
+      organizationId: team,
+      style: "builtin:edit_style/boardroom",
+      strength: "strong",
+    });
+    expect(await maya.as.query(api.editStyleDefault.get, { organizationId: team })).toEqual({
+      style: { id: "builtin:edit_style/boardroom", name: "Boardroom", strength: "strong" },
+      canEdit: true,
+    });
+
+    const graph = styledNodes("");
+    graph.nodes[0]!.input = {};
+    const run = await start(await add(team, graph));
+    expect(nodeOf(run, "cleanup").input).toMatchObject({ cutPausesOver: 0.35 });
+    expect(run.editStyles?.[0]).toMatchObject({ name: "Boardroom", strength: "strong" });
+
+    const light = await start(await add(team, styledNodes("", "light")));
+    expect(light.editStyles?.[0]).toMatchObject({ name: "Boardroom", strength: "light" });
+
+    // A step's own style always wins over the default.
+    const own = await start(await add(team, styledNodes("builtin:edit_style/bare-take")));
+    expect(own.editStyles?.[0]).toMatchObject({ name: "Bare Take", strength: "normal" });
+  });
+
+  test("can be cleared, and only owners and admins set it, to a style the team has", async () => {
+    const { t, team, maya, add, start } = await setUp();
+    const sam = await addPerson(t, "Sam Reid", [team], "member");
+    await expect(
+      sam.as.mutation(api.editStyleDefault.set, {
+        organizationId: team,
+        style: "builtin:edit_style/keynote",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      maya.as.mutation(api.editStyleDefault.set, { organizationId: team, style: "saved:nope" }),
+    ).rejects.toThrow(/not in your library/);
+
+    await maya.as.mutation(api.editStyleDefault.set, {
+      organizationId: team,
+      style: "builtin:edit_style/keynote",
+    });
+    await maya.as.mutation(api.editStyleDefault.set, { organizationId: team, style: null });
+    expect(await sam.as.query(api.editStyleDefault.get, { organizationId: team })).toEqual({
+      style: null,
+      canEdit: false,
+    });
+    const run = await start(await add(team, styledNodes("")));
+    expect(run.editStyles).toBeUndefined();
   });
 });

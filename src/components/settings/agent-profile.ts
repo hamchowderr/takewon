@@ -13,6 +13,8 @@ export type AgentProfile = {
   threads: boolean;
   sandbox: boolean;
   studio: boolean;
+  /** Takewon's own skills, the same for every team (an older agent server leaves it out). */
+  builtInSkills?: Array<{ name: string; description: string }>;
 };
 
 /** Loading, the profile, or null when the agent server could not be reached. */

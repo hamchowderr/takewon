@@ -38,7 +38,13 @@ import type { ScreencastBrowser } from '../routes/types';
 import { type ChatFeatures, features as defaultFeatures } from './features';
 import { DISCOVERY_BACKOFF_MS, disconnectFirecrawl, getFirecrawlTools } from './firecrawl';
 import { createDefaultMemory, getSharedStore } from './memory';
-import { AUTO_ALLOWED_TOOLS, PLAN_MODE_TOOLS, resolveToolCategory } from './tool-categories';
+import {
+  AUTO_ALLOWED_TOOLS,
+  PLAN_MODE_TOOLS,
+  resolveToolCategory,
+  TRY_MODE_TOOLS,
+} from './tool-categories';
+import { TRY_MODE_INSTRUCTIONS, tryResourceOf } from './try-it';
 import { withTurnContext } from './turn-context';
 import { createWorkThreads, openWorkSession, type WorkThreads } from './work-threads';
 import {
@@ -414,5 +420,15 @@ export async function getChatSession(resourceId: string = CHAT_RESOURCE_ID): Pro
   for (const tool of AUTO_ALLOWED_TOOLS) {
     session.grantTool(tool);
   }
+  return session;
+}
+
+/**
+ * The Session a person tries the team's agent in (lib/try-it.ts): its own resource id, so
+ * its threads and memory stay apart from their real chats, always in the `try` mode.
+ */
+export async function getChatTrySession(resourceId: string = CHAT_RESOURCE_ID): Promise<Session> {
+  const session = await getChatSession(tryResourceOf(resourceId));
+  if (session.mode.get() !== 'try') await session.mode.switch({ modeId: 'try' });
   return session;
 }

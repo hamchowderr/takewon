@@ -4,14 +4,14 @@ import { fetchAuthQuery, getToken } from "@/lib/auth-server";
 import { studioLink } from "@/lib/agent-studio";
 
 /**
- * Opens Mastra Studio for this copy's agent, signed in: Settings → Agent links here with the
+ * Opens Mastra Studio for this copy's agent, signed in: the Agent page links here with the
  * team. Convex decides who may (agentStudio.access: owners and admins on a self-hosted copy,
  * the operator on any), then this signs a token for the agent server and hands it to Studio
  * in the address, which Studio keeps in memory only and takes out of the address bar.
  */
 export async function GET(request: Request) {
   const back = (problem: string) =>
-    Response.redirect(new URL(`/settings/agent?tab=studio&studio=${problem}`, request.url), 303);
+    Response.redirect(new URL(`/agent?studio=${problem}`, request.url), 303);
 
   const team = new URL(request.url).searchParams.get("team");
   if (!team) return back("no-team");

@@ -10,7 +10,7 @@
  * These are Takewon's own, written for editing through the toolkit. The paid FFmpeg skills
  * plugin is a separate product and is not part of this repository.
  */
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { packageRelative } from '../../lib/env';
 
@@ -24,4 +24,15 @@ export function chatSkillPaths(dir = SKILLS_DIR): string[] {
     .filter((entry) => entry.isDirectory() && existsSync(path.join(dir, entry.name, 'SKILL.md')))
     .map((entry) => path.join(dir, entry.name))
     .sort();
+}
+
+/** The name and description of each built-in skill, from its SKILL.md frontmatter. */
+export function builtInSkillSummaries(dir = SKILLS_DIR): Array<{ name: string; description: string }> {
+  return chatSkillPaths(dir).map((folder) => {
+    const text = readFileSync(path.join(folder, 'SKILL.md'), 'utf8');
+    const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+    const field = (key: string) =>
+      new RegExp(`^${key}:\\s*(.*)$`, 'm').exec(front)?.[1]?.trim().replace(/^(["'])(.*)\1$/, '$2');
+    return { name: field('name') || path.basename(folder), description: field('description') ?? '' };
+  });
 }

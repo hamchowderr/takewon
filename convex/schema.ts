@@ -253,10 +253,54 @@ export const libraryKindValidator = v.union(
   v.literal("other"),
 );
 
+const skillFindingValidator = v.object({
+  severity: v.union(v.literal("ok"), v.literal("warning"), v.literal("block")),
+  title: v.string(),
+  detail: v.string(),
+});
+
+/** What the skill check said (automation-core skill-check.ts). */
+export const skillCheckValidator = v.object({
+  level: v.union(v.literal("passed"), v.literal("warnings"), v.literal("blocked")),
+  score: v.number(),
+  findings: v.array(skillFindingValidator),
+  checkers: v.array(v.string()),
+  registry: v.optional(v.union(v.literal("passed"), v.literal("failed"))),
+  fingerprint: v.string(),
+  at: v.number(),
+});
+
 export const teamSkillValidator = v.object({
   name: v.string(),
   description: v.string(),
   instructions: v.string(),
+  // Pages the skill brings along, read by the agent only when the skill needs them.
+  references: v.optional(v.array(v.object({ path: v.string(), content: v.string() }))),
+  // A library skill's licence, so its author is credited.
+  license: v.optional(v.string()),
+  // Someone can call it by name in a chat.
+  invocable: v.optional(v.boolean()),
+  source: v.optional(
+    v.object({
+      kind: v.union(v.literal("chat"), v.literal("library"), v.literal("written")),
+      byName: v.string(),
+      at: v.number(),
+      repo: v.optional(v.string()),
+      skillId: v.optional(v.string()),
+    }),
+  ),
+  check: v.optional(skillCheckValidator),
+  // An owner or admin accepted the check's warnings.
+  accepted: v.optional(v.object({ byName: v.string(), at: v.number() })),
+});
+
+/** What the agent gets from a skill on a turn: no source or check. */
+export const agentSkillValidator = v.object({
+  name: v.string(),
+  description: v.string(),
+  instructions: v.string(),
+  references: v.array(v.object({ path: v.string(), content: v.string() })),
+  invocable: v.boolean(),
 });
 
 export const teamAgentContentValidator = v.object({
@@ -617,6 +661,14 @@ export default defineSchema({
     captions: v.optional(captionSetupValidator),
     // How motion graphics and sound effects look and sound (Settings > Motion).
     motion: v.optional(motionSetupValidator),
+    // The edit style an Edit In A Style step uses when it picks none (set on the Effects
+    // page), and how strongly.
+    editStyle: v.optional(
+      v.object({
+        id: v.string(),
+        strength: v.union(v.literal("light"), v.literal("normal"), v.literal("strong")),
+      }),
+    ),
     // The team's own Anthropic API key, when it brings one: the agent and the AI steps then
     // run on the team's Anthropic account (anthropicKey.ts). Kept encrypted; only the agent
     // server reads it back, never a member's browser.
@@ -3183,9 +3235,14 @@ export default defineSchema({
     shotSeconds: v.optional(v.number()),
     proposal: v.optional(v.any()),
     error: v.optional(v.string()),
+    // Set when the style setup studies it as one of a team's example videos: the set it
+    // belongs to. Left out for Copy a Look.
+    styleSetupBatch: v.optional(v.string()),
     createdBy: v.string(),
     at: v.number(),
-  }).index("by_organization", ["organizationId"]),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_style_setup_batch", ["styleSetupBatch"]),
 
   // A team's saved looks, which the Match A Saved Look step puts videos into with plain
   // FFmpeg. `frame` is a FrameLook (step-catalog looks.ts); its captions are a team

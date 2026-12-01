@@ -350,6 +350,36 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
           "Every take in its scene, joined in order and kept in your Library",
         ],
       };
+    case "skill":
+      return {
+        title: isText(given?.name) ? `Used ${given.name}` : plainTitle(name),
+        question: "",
+        lines: [],
+      };
+    case "team_agent_draft":
+      return { title: "Reading your team's skills", question: "", lines: [] };
+    case "save_team_skill":
+      return {
+        title: isText(given?.name)
+          ? `Saving skill ${given.name} to your draft`
+          : "Saving a skill to your draft",
+        question: "",
+        lines: [],
+      };
+    case "remove_team_skill":
+      return {
+        title: isText(given?.name)
+          ? `Taking ${given.name} out of your draft`
+          : "Taking a skill out of your draft",
+        question: "",
+        lines: [],
+      };
+    case "would_do":
+      return {
+        title: `Would make ${WOULD_MAKE[String(given?.kind)] ?? "something"} (not made while trying)`,
+        question: "",
+        lines: [],
+      };
     case "make_carousel": {
       const count = isText(given?.slides)
         ? given.slides.split(/\n\s*\n|\n-{3,}\n/).filter((block) => block.trim()).length
@@ -370,6 +400,24 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
       return { title: plainTitle(name), question: "", lines: [] };
   }
 }
+
+/** What would_do says it would make, while the agent is being tried. */
+const WOULD_MAKE: Record<string, string> = {
+  automation: "an automation",
+  change: "a change",
+  workflow: "a workflow",
+  run: "a run",
+  folder: "a folder",
+  post: "a post",
+  other: "something",
+};
+
+/** What the skill check said, in a few words. */
+const CHECK_WORDS: Record<string, string> = {
+  passed: "check passed",
+  warnings: "check found warnings an owner or admin has to accept",
+  blocked: "blocked by the check, so it can't be published",
+};
 
 /**
  * Tools the agent has beyond the dashboard's own: its plan, its notes, schedules, the
@@ -442,6 +490,12 @@ export function resultWords(name: string | undefined, result: unknown): string[]
       (row: { name?: string; on?: boolean; steps?: number }) =>
         `${row.name ?? "Untitled"}: ${row.on ? "on" : "off"}, ${count(row.steps ?? 0, "step", "steps")}`,
     );
+  }
+  if (name === "would_do") return isText(value.summary) ? [value.summary] : [];
+  if (name === "save_team_skill") {
+    if (isText(value.error)) return [value.error];
+    const level = CHECK_WORDS[String(value.level)];
+    return [`${value.made ? "Made" : "Changed"} in your draft${level ? ` · ${level}` : ""}`];
   }
   if (name === "describe_automation" || name === "change_automation") {
     const problems = Array.isArray(value.problems) ? value.problems : [];

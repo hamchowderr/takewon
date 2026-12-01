@@ -18,7 +18,8 @@ import { TURN_USER_KEY } from '../lib/turn-user';
 import { resourceIdOf } from './resource';
 import { sessionEventStream } from './session-sse';
 import { streamBodyLimit, streamBodySchema, timeZone } from './stream-body';
-import { sessionForThread } from './thread-session';
+import { sessionForRequest } from './thread-session';
+import { parseTry, TRY_KEY, type Trying } from '../lib/try-it';
 import type { ChatServerDeps } from './types';
 import { MODEL_PICKED_KEY } from '../lib/cost';
 
@@ -31,7 +32,10 @@ function turnRequestContext({
   timeZone,
   connectorsOff,
   userId,
+  trying,
 }: {
+  /** The version the Try It panel is trying (lib/try-it.ts), when it is. */
+  trying?: Trying | undefined;
   /** Whose turn it is (the resource id), for what the turn context reads about them. */
   userId?: string | undefined;
   // `| undefined` so callers can pass a parsed-but-absent field under
@@ -45,6 +49,7 @@ function turnRequestContext({
   if (timeZone) requestContext.set(TIME_ZONE_KEY, timeZone);
   if (connectorsOff?.length) requestContext.set(CONNECTORS_OFF_KEY, connectorsOff);
   if (userId) requestContext.set(TURN_USER_KEY, userId);
+  if (trying !== undefined) requestContext.set(TRY_KEY, trying);
   return requestContext;
 }
 
@@ -108,6 +113,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       }
       const { text, threadId, model, mode, webSearch, files, timeZone, connectorsOff } =
         parsed.data;
+      // The Try It panel's turn, only when the server has try Sessions.
+      const trying = deps.getTrySession ? parsed.data.try : undefined;
       // Route the composer's "Search" toggle through the request context (not the
       // user message) so the agent's dynamic instructions flip into browse-the-web
       // mode — driving the workspace browser the Browser panel screencasts.
@@ -117,6 +124,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         timeZone,
         connectorsOff,
         userId: resourceIdOf(c),
+        trying,
       });
       // Map the composer's attachments onto sendMessage's file shape ({ data, ... }).
       // `createMessageInput` accepts a data URL as `data` for both text and binary parts.
@@ -130,7 +138,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
 
       // A work thread runs on its own Session (./thread-session.ts); any other thread on the
       // user's.
-      const target = await sessionForThread(deps, resourceIdOf(c), threadId);
+      const target = await sessionForRequest(deps, resourceIdOf(c), threadId, trying);
       if (!target) return c.json({ error: 'thread not found' }, 404);
       const { session } = target;
       // Resume the given thread, or start a fresh thread when none is sent. No
@@ -183,7 +191,15 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
           // (and so saved on the thread) even when the Session is already in it, so a chat
           // opened later in another mode comes back in this one. A work thread keeps the
           // mode it was started in (lib/work-threads.ts), whatever the request names.
-          if (mode && !target.work && agentController.listModes().some((m) => m.id === mode)) {
+          // A try turn always runs in the try mode, and only a try turn does.
+          if (trying !== undefined) {
+            if (session.mode.get() !== 'try') await session.mode.switch({ modeId: 'try' });
+          } else if (
+            mode &&
+            mode !== 'try' &&
+            !target.work &&
+            agentController.listModes().some((m) => m.id === mode)
+          ) {
             await session.mode.switch({ modeId: mode });
           }
           await session.sendMessage({
@@ -207,7 +223,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
     method: 'POST',
     handler: async (c) => {
       const body = await c.req
-        .json<{ decision?: unknown; toolCallId?: unknown; threadId?: unknown }>()
+        .json<{ decision?: unknown; toolCallId?: unknown; threadId?: unknown; try?: unknown }>()
         .catch(() => undefined);
       const decision = body?.decision;
       if (
@@ -222,7 +238,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         return c.json({ error: 'toolCallId is required: the id of the pending approval' }, 400);
       }
       // A gate parked in a work thread is answered on that thread's Session.
-      const target = await sessionForThread(deps, resourceIdOf(c), body?.threadId);
+      const target = await sessionForRequest(deps, resourceIdOf(c), body?.threadId, body?.try);
       if (!target) return c.json({ error: 'thread not found' }, 404);
       const result = target.session.respondToToolApproval({ decision, toolCallId });
       if (!result.accepted) {
@@ -256,6 +272,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         timeZone?: string;
         threadId?: string;
         connectorsOff?: unknown;
+        try?: unknown;
       }>();
       const { answer, plan, toolCallId } = body;
       let resumeData: string | string[] | { action: 'approved' | 'rejected'; feedback?: string };
@@ -275,7 +292,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         return c.json({ error: 'answer must be a string or string[], or plan an object' }, 400);
       }
       // A question asked in a work thread is answered on that thread's Session.
-      const target = await sessionForThread(deps, resourceIdOf(c), body.threadId);
+      const trying = deps.getTrySession ? parseTry(body.try) : undefined;
+      const target = await sessionForRequest(deps, resourceIdOf(c), body.threadId, trying);
       if (!target) return c.json({ error: 'thread not found' }, 404);
       const { session } = target;
       return sessionEventStream({
@@ -295,6 +313,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
               userId: resourceIdOf(c),
               timeZone: timeZone.parse(body.timeZone),
               connectorsOff: readConnectorsOff(body.connectorsOff),
+              trying,
             }),
           }),
       });
@@ -307,9 +326,9 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
     method: 'POST',
     handler: async (c) => {
       const body = await c.req
-        .json<{ threadId?: string }>()
-        .catch(() => ({}) as { threadId?: string });
-      const target = await sessionForThread(deps, resourceIdOf(c), body.threadId);
+        .json<{ threadId?: string; try?: unknown }>()
+        .catch(() => ({}) as { threadId?: string; try?: unknown });
+      const target = await sessionForRequest(deps, resourceIdOf(c), body.threadId, body.try);
       if (!target) return c.json({ error: 'thread not found' }, 404);
       target.session.abort();
       return c.json({ ok: true });
@@ -323,7 +342,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
     method: 'GET',
     handler: async (c) => {
       const threadId = c.req.param('id');
-      const target = await sessionForThread(deps, resourceIdOf(c), threadId);
+      const target = await sessionForRequest(deps, resourceIdOf(c), threadId, undefined);
       if (!target) return c.json({ error: 'not found' }, 404);
       if (!target.work) return c.json({ running: false, events: [] });
       const state = target.session.displayState.get();

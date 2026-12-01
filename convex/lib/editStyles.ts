@@ -38,6 +38,18 @@ export async function editStyleEntryOf(
   return savedEntry(doc);
 }
 
+/** The team's default edit style, as set on the Effects page; null when it has none. */
+export async function teamEditStyleOf(
+  ctx: QueryCtx,
+  organizationId: string,
+): Promise<{ id: string; strength: EditStrength } | null> {
+  const settings = await ctx.db
+    .query("teamSettings")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .first();
+  return settings?.editStyle ?? null;
+}
+
 /**
  * The run's steps with each Edit In A Style step's style laid on, and the styles used.
  * A style that cannot be found (deleted, or not the team's) leaves the steps as they are.
@@ -51,11 +63,19 @@ export async function withEditStyles(
 ): Promise<{ nodes: AutomationNode[]; used: UsedEditStyle[] }> {
   const styleNodes = nodes.filter((node) => node.kind === EDIT_STYLE_KIND && !node.off);
   if (styleNodes.length === 0) return { nodes, used: [] };
+  const teamDefault = await teamEditStyleOf(ctx, organizationId);
 
   const recipes: Record<string, { recipe: EditStyleRecipe; strength: EditStrength }> = {};
   const used: UsedEditStyle[] = [];
   for (const node of styleNodes) {
-    const { style, strength } = editStyleSettings(node.input ?? {});
+    const own = editStyleSettings(node.input ?? {});
+    // A step that picks no style uses the team's default, at the team's strength unless
+    // the step sets its own.
+    const style = own.style || teamDefault?.id || "";
+    const strength =
+      own.style || node.input?.strength !== undefined
+        ? own.strength
+        : (teamDefault?.strength ?? "normal");
     const entry = style ? await editStyleEntryOf(ctx, organizationId, style) : null;
     if (!entry || entry.kind !== "edit_style") continue;
     // References inside a saved style (a saved look, a saved caption style) are looked up first.
