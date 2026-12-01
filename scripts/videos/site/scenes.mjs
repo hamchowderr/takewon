@@ -51,7 +51,9 @@ async function showFrame(page, seconds) {
     .catch(() => {});
 }
 
-const footage = (page, origin) => footageUrl(page, origin, FOOTAGE[0].file.replace(/\.mp4$/, ""));
+const title = FOOTAGE[0].file.replace(/\.mp4$/, "");
+const footage = (page, origin) => footageUrl(page, origin, title);
+const carousel = (page, origin) => footageUrl(page, origin, `${title} carousel slides`);
 
 export const SCENES = [
   {
@@ -85,6 +87,37 @@ export const SCENES = [
       await page.waitForTimeout(1200);
       await press(page, page.getByRole("tab", { name: "Thumbnails" }), { pause: 2200 });
       await glide(page, 420);
+      await page.waitForTimeout(1800);
+    },
+  },
+  {
+    // Carousel kit: slides written from the video in the team's colours, swiped through,
+    // with every slide and the PDF ready to download.
+    name: "carousels",
+    prepare: async (page, { origin }) => {
+      await page.goto(await carousel(page, origin));
+    },
+    async run(page, { origin, ready }) {
+      await page.goto(await carousel(page, origin));
+      await page.getByRole("region", { name: "Carousel" }).waitFor({ timeout: 30_000 });
+      // Start once every slide picture is drawn, not on the empty frame before it loads.
+      await page.waitForFunction(
+        () => {
+          const imgs = [...document.querySelectorAll('[aria-label="Carousel"] img')];
+          return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+        },
+        null,
+        { timeout: 30_000, polling: 250 },
+      );
+      await page.waitForTimeout(500);
+      await ready();
+      await page.mouse.move(500, 420);
+      await page.waitForTimeout(1500);
+      const next = page.getByRole("button", { name: "Next slide" });
+      for (let i = 0; i < 4; i++) await press(page, next, { pause: 1300 });
+      await glide(page, 300);
+      await page.waitForTimeout(600);
+      await page.mouse.move(470, 640, { steps: 18 });
       await page.waitForTimeout(1800);
     },
   },
