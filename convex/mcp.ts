@@ -5,6 +5,7 @@ import {
   type CarouselLayout,
   getStep,
 } from "@takewon/step-catalog";
+import { STYLE_KINDS, type StyleKind } from "@takewon/style-library";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -60,7 +61,7 @@ import { withTeamSteps } from "./lib/teamSteps";
  */
 
 const INSTRUCTIONS =
-  "This is Takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video. make_carousel draws an Instagram or LinkedIn carousel from slides you write, in the team's brand, and check_carousel says when it is in the Library.";
+  "This is Takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video. make_carousel draws an Instagram or LinkedIn carousel from slides you write, in the team's brand, and check_carousel says when it is in the Library. search_styles finds effects, caption looks, transitions, sounds and kits in the team's Style Library with when to use each (get_style reads one in full); suggest by those, never by guessing. preview_style draws an effect on 6 seconds of the team's newest video, and check_style_preview gives the video once it is ready.";
 
 const SERVER_INFO = { name: "takewon", title: PRODUCT_NAME, version: "2.0.0" };
 
@@ -689,6 +690,93 @@ const TOOLS: McpTool[] = [
     }),
   },
   {
+    name: "search_styles",
+    title: "Find effects and styles",
+    description: `Finds effects, styles and kits in the team's Style Library: Takewon's own and the ones the team, its clients and the person saved. Best matches first, each with when to use it and its page. Kinds: ${STYLE_KINDS.join(", ")}.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          maxLength: 200,
+          description:
+            "Words to look for, like 'lower third' or 'calm podcast'. Leave out to list.",
+        },
+        kind: { type: "string", enum: [...STYLE_KINDS], description: "Only this kind." },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 20,
+          description: "How many, 10 unless asked.",
+        },
+      },
+      additionalProperties: false,
+    },
+    readOnly: true,
+    icons: icon("swatch-book"),
+    outputSchema: shape({
+      total: { type: "integer" },
+      entries: { type: "array", items: { type: "object" } },
+    }),
+  },
+  {
+    name: "get_style",
+    title: "Read an effect or style",
+    description:
+      "Reads one effect, style or kit in full by the id search_styles gave: what it does, when to use it and when to leave it out, the words it is filled with, and whether preview_style can draw it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", maxLength: 300, description: "Like builtin:piece/lower_third." },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    icons: icon("swatch-book"),
+    outputSchema: shape({ id: { type: "string" }, name: { type: "string" } }),
+  },
+  {
+    name: "preview_style",
+    title: "Preview an effect",
+    description:
+      "Draws an effect on 6 seconds of the team's newest video, so the person sees it on footage like theirs. Works for motion graphics, transitions, camera moves and sounds (get_style says can_preview). It takes about a minute: check_style_preview says when it is ready. Everyone on the team sees the preview on the effect's page.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", maxLength: 300, description: "The effect's id, from search_styles." },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    destructive: false,
+    icons: icon("film"),
+    outputSchema: shape({ id: { type: "string" }, status: { type: "string" } }),
+  },
+  {
+    name: "check_style_preview",
+    title: "Check an effect preview",
+    description:
+      "The latest preview of an effect: still drawing, failed and why, or ready with the video to watch.",
+    inputSchema: {
+      type: "object",
+      properties: { id: { type: "string", maxLength: 300, description: "The effect's id." } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    icons: icon("film"),
+    outputSchema: shape({
+      id: { type: "string" },
+      status: { type: "string", enum: ["none", "working", "ready", "failed"] },
+      video: { type: "string" },
+      on: { type: "string" },
+      error: { type: "string" },
+      address: { type: "string" },
+    }),
+  },
+  {
     name: "ask_for_help",
     title: "Ask Takewon support",
     description:
@@ -828,6 +916,8 @@ export function linksOf(result: unknown): McpLink[] {
 }
 
 const site = () => (process.env.SITE_URL ?? "").replace(/\/+$/, "");
+/** An effect's page in the Style Library. */
+const effectLink = (id: string) => `${site()}/effects/view?id=${encodeURIComponent(id)}`;
 const automationLink = (id: string) => `${site()}/automations/${id}`;
 const storyboardLink = (id: string) => `${site()}/projects/${id}?view=storyboard`;
 const runLink = (automation: string, run: string) =>
@@ -1774,6 +1864,55 @@ async function callTool(
           status: "done",
           files: progress.shortIds,
           address: `${site()}/library/${progress.itemId}`,
+        };
+      }
+      case "search_styles": {
+        const query = text(args.query);
+        const kind = (STYLE_KINDS as readonly string[]).includes(String(args.kind))
+          ? (args.kind as StyleKind)
+          : undefined;
+        const limit = typeof args.limit === "number" ? Math.round(args.limit) : undefined;
+        const found = await ctx.runQuery(internal.styleLibrary.searchAs, {
+          organizationId,
+          userId,
+          ...(query ? { query } : {}),
+          ...(kind ? { kind } : {}),
+          ...(limit ? { limit } : {}),
+        });
+        return {
+          total: found.total,
+          entries: found.entries.map((entry) => ({ ...entry, address: effectLink(entry.id) })),
+        };
+      }
+      case "get_style": {
+        const id = text(args.id);
+        if (!id) throw new ToolSaid("id is needed, as search_styles gave it.");
+        const entry = await ctx.runQuery(internal.styleLibrary.detailAs, {
+          organizationId,
+          userId,
+          id,
+        });
+        if (!entry) throw new ToolSaid(`There is no ${id} in the team's library.`);
+        return { ...entry, address: effectLink(entry.id) };
+      }
+      case "preview_style": {
+        const id = text(args.id);
+        if (!id) throw new ToolSaid("id is needed, as search_styles gave it.");
+        await ctx.runMutation(internal.stylePreviews.makeAs, { organizationId, userId, id });
+        return { id, status: "working", address: effectLink(id) };
+      }
+      case "check_style_preview": {
+        const id = text(args.id);
+        if (!id) throw new ToolSaid("id is needed, as search_styles gave it.");
+        const preview = await ctx.runQuery(internal.stylePreviews.latestAs, { organizationId, id });
+        if (!preview) return { id, status: "none", address: effectLink(id) };
+        return {
+          id,
+          status: preview.status,
+          on: preview.sourceName,
+          ...(preview.videoUrl ? { video: preview.videoUrl } : {}),
+          ...(preview.error ? { error: preview.error } : {}),
+          address: effectLink(id),
         };
       }
       case "ask_for_help": {

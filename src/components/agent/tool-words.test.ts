@@ -224,6 +224,26 @@ describe("what came back", () => {
     ]);
   });
 
+  test("the Style Library: what matched, and a preview drawing, failed or ready", () => {
+    expect(
+      resultWords("search_styles", {
+        total: 2,
+        entries: [{ name: "Lower Third" }, { name: "Stat Card" }],
+      }),
+    ).toEqual(["Found 2 matches: Lower Third, Stat Card"]);
+    expect(resultWords("search_styles", { total: 0, entries: [] })).toEqual(["Nothing matched."]);
+    expect(resultWords("preview_style", { status: "working" })).toEqual([
+      "Drawing it on your video.",
+    ]);
+    expect(resultWords("check_style_preview", { status: "ready", on: "Intro.mp4" })).toEqual([
+      "Ready, on Intro.mp4",
+    ]);
+    expect(resultWords("check_style_preview", { status: "failed", error: "No upload." })).toEqual([
+      "It failed: No upload.",
+    ]);
+    expect(resultWords("check_style_preview", { status: "none" })).toEqual(["Not previewed yet."]);
+  });
+
   test("the automations, one line each", () => {
     expect(
       resultWords("dash_overview", {
@@ -508,5 +528,17 @@ describe("the storyboard tools", () => {
       "Headline look, 4:5, in your brand",
     ]);
     expect(toolWords("check_carousel", {}).title).toBe("Checking the carousel");
+  });
+
+  test("the Style Library: looking needs no question, a preview asks first", () => {
+    expect(toolWords("search_styles", { query: "lower third" })).toEqual({
+      title: 'Looking for "lower third" in your Style Library',
+      question: "",
+      lines: [],
+    });
+    expect(toolWords("get_style", { id: "builtin:piece/lower_third" }).question).toBe("");
+    expect(toolWords("preview_style", { id: "builtin:piece/lower_third" })).toMatchObject({
+      question: "Draw this effect on your newest video?",
+    });
   });
 });

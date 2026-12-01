@@ -133,3 +133,50 @@ describe("the style library a team sees", () => {
     expect(await read("bold-hook")).toBeNull();
   });
 });
+
+describe("what the agent and AI apps are told", () => {
+  test("search finds the best matches first, each with when to use it", async () => {
+    const { t, team, maya } = await setUp();
+    await t.run((ctx) =>
+      ctx.db.insert("styleEntries", { organizationId: team, level: "team", ...entry({}) }),
+    );
+    const found = await maya.as.query(api.styleLibrary.search, {
+      organizationId: team,
+      query: "price tag",
+    });
+    expect(found.total).toBeGreaterThan(0);
+    expect(found.entries[0]).toMatchObject({
+      name: "Neon Price Tag",
+      kind: "Motion graphic",
+      owner: "Team",
+      when_to_use: "When a price is said.",
+      draft: false,
+    });
+    const sounds = await maya.as.query(api.styleLibrary.search, {
+      organizationId: team,
+      kind: "sound",
+      limit: 3,
+    });
+    expect(sounds.entries).toHaveLength(3);
+    expect(sounds.total).toBeGreaterThan(3);
+    expect(sounds.entries.every((one) => one.kind === "Sound effect")).toBe(true);
+    const all = await maya.as.query(api.styleLibrary.search, { organizationId: team, limit: 99 });
+    expect(all.entries).toHaveLength(20);
+  });
+
+  test("the detail says what fills an effect, and why one can't be previewed", async () => {
+    const { team, maya, stranger } = await setUp();
+    const detail = (id: string) =>
+      maya.as.query(api.styleLibrary.detail, { organizationId: team, id });
+    const third = await detail("builtin:piece/lower_third");
+    expect(third).toMatchObject({ can_preview: true, name: expect.any(String) });
+    expect(third?.no_preview_reason).toBeUndefined();
+    const look = await detail("builtin:caption_look/highlight");
+    expect(look?.can_preview).toBe(false);
+    expect(look?.no_preview_reason).toMatch(/not ready yet/);
+    expect(await detail("builtin:piece/nothing")).toBeNull();
+    await expect(
+      stranger.as.query(api.styleLibrary.search, { organizationId: team }),
+    ).rejects.toThrow("You are not on this team.");
+  });
+});

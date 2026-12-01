@@ -3,6 +3,7 @@ import { z } from "zod";
 import { dash, dashFor, plainError } from "./convex";
 import { LIBRARY_INSTRUCTIONS, libraryTools } from "./library";
 import { CAROUSEL_INSTRUCTIONS, carouselTools } from "./carousel";
+import { STYLE_INSTRUCTIONS, styleTools } from "./styles";
 import { CHAT_SHARE_INSTRUCTIONS, shareInChatTool } from "./chat-share";
 import { CHAT_UPLOAD_INSTRUCTIONS, sendUploadPage } from "./chat-upload";
 import { STORYBOARD_INSTRUCTIONS, storyboardTools } from "./storyboard";
@@ -844,6 +845,7 @@ export const takewonTools = {
   ...libraryTools,
   ...storyboardTools,
   ...carouselTools,
+  ...styleTools,
   send_upload_page: sendUploadPage,
   share_in_chat: shareInChatTool,
 };
@@ -864,6 +866,9 @@ export const TAKEWON_READ_TOOLS = [
   "library_file",
   "read_storyboard",
   "check_carousel",
+  "search_styles",
+  "get_style",
+  "check_style_preview",
   // Posts a button for an upload page in the chat it is asked in; changes nothing else.
   "send_upload_page",
   // Posts the person's own Library files in the chat they asked in.
@@ -907,5 +912,6 @@ ${CHAT_UPLOAD_INSTRUCTIONS}
 ${CHAT_SHARE_INSTRUCTIONS}
 ${STORYBOARD_INSTRUCTIONS}
 ${CAROUSEL_INSTRUCTIONS}
+${STYLE_INSTRUCTIONS}
 ${SUPPORT_INSTRUCTIONS}
 - You do not post to social platforms, generate video from text, dub voices or make avatars. Say so if asked.`;

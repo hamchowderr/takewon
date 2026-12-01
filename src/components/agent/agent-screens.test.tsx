@@ -89,6 +89,7 @@ describe("the card that asks first", () => {
       "make_storyboard_video",
       "match_storyboard_takes",
       "move_files",
+      "preview_style",
       "rename_file",
       "save_team_step",
       "set_up_workflow",

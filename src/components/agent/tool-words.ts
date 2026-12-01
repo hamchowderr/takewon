@@ -304,6 +304,27 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
       return { title: "Reading the storyboard", question: "", lines: [] };
     case "check_carousel":
       return { title: "Checking the carousel", question: "", lines: [] };
+    case "search_styles":
+      return {
+        title: isText(given?.query)
+          ? `Looking for "${given.query}" in your Style Library`
+          : "Looking in your Style Library",
+        question: "",
+        lines: [],
+      };
+    case "get_style":
+      return { title: "Reading an effect", question: "", lines: [] };
+    case "check_style_preview":
+      return { title: "Checking the effect's preview", question: "", lines: [] };
+    case "preview_style":
+      return {
+        title: "Previewing an effect on your video",
+        question: "Draw this effect on your newest video?",
+        lines: [
+          "6 seconds of your newest upload, ready in about a minute",
+          "Everyone on your team sees it on the effect's page",
+        ],
+      };
     case "write_storyboard": {
       const script = isText(given?.script) ? given.script : "";
       const takes = script.split("\n").filter((line) => line.trim().startsWith("[")).length;
@@ -569,6 +590,26 @@ export function resultWords(name: string | undefined, result: unknown): string[]
       return [`It failed${isText(value.error) ? `: ${String(value.error).slice(0, 200)}` : "."}`];
     }
     return ["Drawing."];
+  }
+  if (name === "search_styles" && typeof value.total === "number") {
+    const entries = Array.isArray(value.entries) ? value.entries : [];
+    const names = entries
+      .map((entry) => (entry as { name?: unknown }).name)
+      .filter(isText)
+      .slice(0, 5);
+    return value.total === 0
+      ? ["Nothing matched."]
+      : [
+          `Found ${count(value.total as number, "match", "matches")}${names.length ? `: ${names.join(", ")}` : ""}`,
+        ];
+  }
+  if (name === "preview_style" || name === "check_style_preview") {
+    if (value.status === "ready") return [`Ready${isText(value.on) ? `, on ${value.on}` : ""}`];
+    if (value.status === "failed") {
+      return [`It failed${isText(value.error) ? `: ${String(value.error).slice(0, 200)}` : "."}`];
+    }
+    if (value.status === "none") return ["Not previewed yet."];
+    return ["Drawing it on your video."];
   }
   if (name === "check_job") {
     if (value.status === "done") {

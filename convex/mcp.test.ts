@@ -184,6 +184,10 @@ describe("the MCP server", () => {
       ["make_storyboard_video", false],
       ["make_carousel", false],
       ["check_carousel", true],
+      ["search_styles", true],
+      ["get_style", true],
+      ["preview_style", false],
+      ["check_style_preview", true],
       ["ask_for_help", false],
     ]);
     // Directories ask for explicit hints: anything that changes, stops or sends counts as
@@ -212,11 +216,56 @@ describe("the MCP server", () => {
       "storyboard_from_upload",
       "make_storyboard_video",
       "make_carousel",
+      "preview_style",
     ]);
     expect(hello.body.result.capabilities.extensions).toEqual({
       "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
       "io.modelcontextprotocol/skills": {},
     });
+  });
+
+  test("finds effects in the Style Library, reads one, and says how its preview is going", async () => {
+    const { t, team, owner, key } = await setUp();
+    const found = await call(t, key, "search_styles", { query: "lower third", limit: 2 });
+    expect(found.isError).toBe(false);
+    expect(found.data.entries[0]).toMatchObject({
+      id: "builtin:piece/lower_third",
+      owner: "Takewon",
+      address: expect.stringContaining("/effects/view?id=builtin%3Apiece%2Flower_third"),
+    });
+    const read = await call(t, key, "get_style", { id: "builtin:piece/lower_third" });
+    expect(read.data).toMatchObject({ can_preview: true, when_not_to: expect.any(String) });
+    expect(await call(t, key, "get_style", { id: "builtin:piece/nothing" })).toMatchObject({
+      isError: true,
+      text: expect.stringMatching(/no builtin:piece\/nothing/),
+    });
+    expect(
+      (await call(t, key, "check_style_preview", { id: "builtin:piece/lower_third" })).data,
+    ).toMatchObject({ status: "none" });
+    // The team has no video yet, so the preview is refused with what to do.
+    expect(await call(t, key, "preview_style", { id: "builtin:sound/pop" })).toMatchObject({
+      isError: true,
+      text: expect.stringMatching(/Upload a video first/),
+    });
+    await t.run((ctx) =>
+      ctx.db.insert("uploads", {
+        organizationId: team,
+        key: "uploads/abc/talk.mp4",
+        fileName: "Talk.mp4",
+        contentType: "video/mp4",
+        size: 1000,
+        status: "ready",
+        createdBy: owner.id,
+        details: { duration: 60, width: 1080, height: 1920, hasVideo: true },
+      }),
+    );
+    expect((await call(t, key, "preview_style", { id: "builtin:sound/pop" })).data).toMatchObject({
+      status: "working",
+      address: expect.stringContaining("/effects/view?id="),
+    });
+    expect(
+      (await call(t, key, "check_style_preview", { id: "builtin:sound/pop" })).data,
+    ).toMatchObject({ status: "working", on: "Talk.mp4" });
   });
 
   test("draws a carousel from slides written as text, from a file in the Library", async () => {
