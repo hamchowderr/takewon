@@ -2,8 +2,11 @@ import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
 import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
+import { readFileSync } from "node:fs";
 import {
+  BLOCK_GUIDE,
   checkStylePreview,
+  draftStyle,
   getStyle,
   previewStyle,
   searchStyles,
@@ -50,6 +53,7 @@ const client = {
   mutation: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
+    if (name === "styleLibrary:draft") return { id: "saved:d1", name: args.name };
     if (name === "stylePreviews:make") {
       if (args.id === "builtin:piece/wall")
         throw new Error("This effect shows pictures, so its preview needs pictures of yours.");
@@ -157,5 +161,47 @@ describe("preview_style and check_style_preview", () => {
     );
     expect(TAKEWON_READ_TOOLS).not.toContain("preview_style");
     expect(TAKEWON_INSTRUCTIONS).toMatch(/search_styles/);
+  });
+});
+
+describe("draft_style", () => {
+  it("saves a new motion graphic as a draft and links its page", async () => {
+    const html = "<style>.t{}</style><div class='t'>{{title}}</div>";
+    const saved = await run(draftStyle, {
+      name: "Price Tag",
+      summary: "A price on a tag.",
+      when_to_use: "When a price is said.",
+      place: "bottom",
+      html,
+      fields: [{ name: "title", kind: "text" }],
+    });
+    expect(calls.at(-1)).toEqual({
+      name: "styleLibrary:draft",
+      args: {
+        organizationId: "team_1",
+        kind: "piece",
+        name: "Price Tag",
+        summary: "A price on a tag.",
+        whenToUse: "When a price is said.",
+        place: "bottom",
+        block: { html, fields: [{ name: "title", kind: "text" }] },
+      },
+    });
+    expect(saved).toEqual({
+      id: "saved:d1",
+      name: "Price Tag",
+      status: "draft",
+      link: "/effects/view?id=saved%3Ad1",
+    });
+  });
+
+  it("asks first, and tells the agent how to write a block as the library does", () => {
+    expect(takewonTools).toHaveProperty("draft_style");
+    expect(TAKEWON_READ_TOOLS).not.toContain("draft_style");
+    const library = readFileSync(
+      new URL("../../../style-library/src/draft.ts", import.meta.url),
+      "utf8",
+    );
+    expect(library.replace(/\s+/g, " ")).toContain(JSON.stringify(BLOCK_GUIDE).slice(1, -1));
   });
 });

@@ -13,7 +13,7 @@ import {
 import { useMutation, useQuery } from "convex/react";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -146,6 +146,62 @@ function EffectPreview({ entry }: { entry: StyleEntry }) {
   );
 }
 
+/**
+ * A draft the agent wrote waits here: a team owner or admin approves it for the team (a
+ * draft just for one person is theirs to approve), and it can be deleted instead.
+ */
+function DraftBar({ entry }: { entry: StyleEntry }) {
+  const team = useActiveTeam();
+  const router = useRouter();
+  const manager = useQuery(api.styleLibrary.canApprove, { organizationId: team.id });
+  const approve = useMutation(api.styleLibrary.approve);
+  const discard = useMutation(api.styleLibrary.discard);
+  const [busy, setBusy] = useState(false);
+  const own = entry.owner.level === "profile";
+  const mayApprove = own || manager === true;
+
+  const act = async (what: "approve" | "delete") => {
+    setBusy(true);
+    try {
+      if (what === "approve") {
+        await approve({ organizationId: team.id, id: entry.id });
+        toast.success(`${entry.name} is in your library.`);
+      } else {
+        await discard({ organizationId: team.id, id: entry.id });
+        toast.success(`${entry.name} was deleted.`);
+        router.push("/effects");
+      }
+    } catch (caught) {
+      toast.error(errorMessage(caught, "That did not work. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      aria-label="Waiting for approval"
+      className="bg-surface flex flex-wrap items-center gap-3 rounded-xl px-4 py-3"
+    >
+      <p className="text-muted-foreground min-w-0 flex-1 text-sm">
+        {own
+          ? "The agent drafted this for you. Preview it, then approve it to use it."
+          : mayApprove
+            ? "The agent drafted this. Preview it, then approve it for the team."
+            : "The agent drafted this. A team owner or admin approves it before the team uses it."}
+      </p>
+      {mayApprove && (
+        <Button size="sm" disabled={busy} onClick={() => act("approve")}>
+          Approve
+        </Button>
+      )}
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => act("delete")}>
+        Delete
+      </Button>
+    </section>
+  );
+}
+
 /** What each part of the edit looks like in an edit style, one line each. */
 function EditStyleParts({ entry }: { entry: StyleEntry }) {
   const lines = recipeText(entry.name, editStyleRecipe(entry, builtinEntry), "normal")
@@ -182,6 +238,7 @@ function EntryPage({ entry, clients }: { entry: StyleEntry; clients: Record<stri
         </p>
       </div>
       <p className="text-base">{entry.summary}</p>
+      {entry.status === "draft" && <DraftBar entry={entry} />}
       <EffectPreview entry={entry} />
       <Part title="When to use it">{entry.whenToUse}</Part>
       {entry.whenNotTo && <Part title="When to leave it out">{entry.whenNotTo}</Part>}

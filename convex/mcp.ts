@@ -5,7 +5,7 @@ import {
   type CarouselLayout,
   getStep,
 } from "@takewon/step-catalog";
-import { STYLE_KINDS, type StyleKind } from "@takewon/style-library";
+import { BLOCK_GUIDE, DRAFT_PLACES, STYLE_KINDS, type StyleKind } from "@takewon/style-library";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -61,7 +61,7 @@ import { withTeamSteps } from "./lib/teamSteps";
  */
 
 const INSTRUCTIONS =
-  "This is Takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video. make_carousel draws an Instagram or LinkedIn carousel from slides you write, in the team's brand, and check_carousel says when it is in the Library. search_styles finds effects, caption looks, transitions, sounds and kits in the team's Style Library with when to use each (get_style reads one in full); suggest by those, never by guessing. preview_style draws an effect on 6 seconds of the team's newest video, and check_style_preview gives the video once it is ready.";
+  "This is Takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video. make_carousel draws an Instagram or LinkedIn carousel from slides you write, in the team's brand, and check_carousel says when it is in the Library. search_styles finds effects, caption looks, transitions, sounds and kits in the team's Style Library with when to use each (get_style reads one in full); suggest by those, never by guessing. preview_style draws an effect on 6 seconds of the team's newest video, and check_style_preview gives the video once it is ready. When nothing fits, draft_style writes a new motion graphic as a draft that a team owner or admin approves on the Effects page.";
 
 const SERVER_INFO = { name: "takewon", title: PRODUCT_NAME, version: "2.0.0" };
 
@@ -773,6 +773,59 @@ const TOOLS: McpTool[] = [
       video: { type: "string" },
       on: { type: "string" },
       error: { type: "string" },
+      address: { type: "string" },
+    }),
+  },
+  {
+    name: "draft_style",
+    title: "Draft a new effect",
+    description: `Writes a new motion graphic for the team's Style Library when nothing in search_styles fits. It is saved as a draft: it shows on the Effects page, where preview_style can draw it, and joins the library only once a team owner or admin approves it there (a draft just for the person is theirs to approve). ${BLOCK_GUIDE}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", maxLength: 60, description: "In Title Case, our own words." },
+        summary: { type: "string", maxLength: 300, description: "What it does." },
+        when_to_use: { type: "string", maxLength: 300 },
+        when_not_to: { type: "string", maxLength: 300 },
+        tags: { type: "array", items: { type: "string" }, maxItems: 10 },
+        place: { type: "string", enum: [...DRAFT_PLACES], description: "Where it sits." },
+        seconds: { type: "number", minimum: 0.5, maximum: 30, description: "How long it shows." },
+        html: { type: "string", maxLength: 200000, description: "The block's HTML." },
+        fields: {
+          type: "array",
+          maxItems: 40,
+          description: "Each {{field}} the HTML fills in.",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              kind: {
+                type: "string",
+                enum: ["text", "number", "color", "font", "image", "items", "logo"],
+              },
+              label: { type: "string" },
+              default: {},
+              optional: { type: "boolean" },
+            },
+            required: ["name"],
+          },
+        },
+        for: {
+          type: "string",
+          enum: ["team", "me"],
+          description: "team unless it is only for the person.",
+        },
+      },
+      required: ["name", "summary", "when_to_use", "html", "fields"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    destructive: false,
+    icons: icon("swatch-book"),
+    outputSchema: shape({
+      id: { type: "string" },
+      name: { type: "string" },
+      status: { type: "string" },
       address: { type: "string" },
     }),
   },
@@ -1914,6 +1967,35 @@ async function callTool(
           ...(preview.error ? { error: preview.error } : {}),
           address: effectLink(id),
         };
+      }
+      case "draft_style": {
+        const name = text(args.name);
+        const summary = text(args.summary);
+        const whenToUse = text(args.when_to_use);
+        const html = text(args.html);
+        if (!name || !summary || !whenToUse || !html) {
+          throw new ToolSaid("name, summary, when_to_use and html are all needed.");
+        }
+        const place = (DRAFT_PLACES as string[]).includes(String(args.place))
+          ? (args.place as (typeof DRAFT_PLACES)[number])
+          : undefined;
+        const saved = await ctx.runMutation(internal.styleLibrary.draftAs, {
+          organizationId,
+          userId,
+          kind: "piece",
+          name,
+          summary,
+          whenToUse,
+          ...(text(args.when_not_to) ? { whenNotTo: text(args.when_not_to)! } : {}),
+          ...(Array.isArray(args.tags)
+            ? { tags: args.tags.filter((tag) => typeof tag === "string") }
+            : {}),
+          ...(place ? { place } : {}),
+          ...(typeof args.seconds === "number" ? { seconds: args.seconds } : {}),
+          block: { html, fields: Array.isArray(args.fields) ? args.fields : [] },
+          ...(args.for === "me" || args.for === "team" ? { for: args.for } : {}),
+        });
+        return { ...saved, status: "draft", address: effectLink(saved.id) };
       }
       case "ask_for_help": {
         const subject = text(args.subject);

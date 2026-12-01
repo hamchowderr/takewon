@@ -180,3 +180,79 @@ describe("what the agent and AI apps are told", () => {
     ).rejects.toThrow("You are not on this team.");
   });
 });
+
+describe("effects the agent drafts", () => {
+  const HTML =
+    '<style>.t{animation:in .4s both}@keyframes in{from{opacity:0}}</style><div class="t">{{title}}</div>';
+  const written = (organizationId: string, over: Record<string, unknown> = {}) => ({
+    organizationId,
+    kind: "piece" as const,
+    name: "Price Tag",
+    summary: "A price on a tag.",
+    whenToUse: "When a price is said.",
+    block: { html: HTML, fields: [{ name: "title", kind: "text", default: "$49" }] },
+    ...over,
+  });
+
+  test("wait as drafts until a team owner or admin approves them", async () => {
+    const { team, maya, olu } = await setUp();
+    const { id } = await olu.as.mutation(api.styleLibrary.draft, written(team));
+    const shown = await maya.as.query(api.styleLibrary.get, { organizationId: team, id });
+    expect(shown).toMatchObject({ status: "draft", owner: { level: "team" } });
+    // Search leaves drafts out, so the agent never suggests one.
+    const found = await maya.as.query(api.styleLibrary.search, {
+      organizationId: team,
+      query: "price tag",
+    });
+    expect(found.entries.some((one) => one.id === id)).toBe(false);
+
+    await expect(
+      olu.as.mutation(api.styleLibrary.approve, { organizationId: team, id }),
+    ).rejects.toThrow("Only a team owner or admin");
+    expect(await olu.as.query(api.styleLibrary.canApprove, { organizationId: team })).toBe(false);
+    expect(await maya.as.query(api.styleLibrary.canApprove, { organizationId: team })).toBe(true);
+    await maya.as.mutation(api.styleLibrary.approve, { organizationId: team, id });
+    expect(await olu.as.query(api.styleLibrary.get, { organizationId: team, id })).toMatchObject({
+      status: "approved",
+    });
+    const again = await maya.as.query(api.styleLibrary.search, {
+      organizationId: team,
+      query: "price tag",
+    });
+    expect(again.entries[0]?.id).toBe(id);
+  });
+
+  test("a draft for one person is theirs to approve or delete, and no one else's to see", async () => {
+    const { team, maya, olu } = await setUp();
+    const { id } = await olu.as.mutation(api.styleLibrary.draft, written(team, { for: "me" }));
+    expect(await maya.as.query(api.styleLibrary.get, { organizationId: team, id })).toBeNull();
+    await olu.as.mutation(api.styleLibrary.approve, { organizationId: team, id });
+    expect(await olu.as.query(api.styleLibrary.get, { organizationId: team, id })).toMatchObject({
+      status: "approved",
+      owner: { level: "profile" },
+    });
+
+    const second = await olu.as.mutation(api.styleLibrary.draft, written(team, { for: "me" }));
+    await olu.as.mutation(api.styleLibrary.discard, { organizationId: team, id: second.id });
+    expect(
+      await olu.as.query(api.styleLibrary.get, { organizationId: team, id: second.id }),
+    ).toBeNull();
+  });
+
+  test("refuse a block that runs a script, and people outside the team", async () => {
+    const { team, maya, stranger } = await setUp();
+    await expect(
+      maya.as.mutation(
+        api.styleLibrary.draft,
+        written(team, { block: { html: `${HTML}<script>x()</script>`, fields: [] } }),
+      ),
+    ).rejects.toThrow("no scripts");
+    await expect(stranger.as.mutation(api.styleLibrary.draft, written(team))).rejects.toThrow(
+      "You are not on this team.",
+    );
+    const { id } = await maya.as.mutation(api.styleLibrary.draft, written(team));
+    await expect(
+      stranger.as.mutation(api.styleLibrary.discard, { organizationId: team, id }),
+    ).rejects.toThrow();
+  });
+});

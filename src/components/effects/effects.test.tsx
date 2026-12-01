@@ -271,3 +271,48 @@ describe("an effect's preview", () => {
     }
   });
 });
+
+describe("a draft the agent wrote", () => {
+  const teamDraft: StyleEntry = {
+    ...draft,
+    id: "saved:e3",
+    name: "Price Tag",
+    owner: { level: "team", organizationId: TEAM.id },
+  };
+
+  function opened(entry: StyleEntry, canApprove: boolean) {
+    place.search = `id=${encodeURIComponent(entry.id)}`;
+    answerQuery(api.styleLibrary.get, entry);
+    answerQuery(api.styleLibrary.canApprove, canApprove);
+    answerQuery(api.stylePreviews.latest, null);
+    library([entry]);
+    renderInApp(<EffectView />);
+    return screen.getByRole("region", { name: "Waiting for approval" });
+  }
+
+  test("a team owner or admin approves it for the team", async () => {
+    const bar = opened(teamDraft, true);
+    expect(bar).toHaveTextContent("approve it for the team");
+    await userEvent.click(within(bar).getByRole("button", { name: "Approve" }));
+    expect(mutationOf(api.styleLibrary.approve)).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      id: "saved:e3",
+    });
+  });
+
+  test("anyone else is told who approves it, and can delete it", async () => {
+    const bar = opened(teamDraft, false);
+    expect(bar).toHaveTextContent("A team owner or admin approves it");
+    expect(within(bar).queryByRole("button", { name: "Approve" })).toBeNull();
+    await userEvent.click(within(bar).getByRole("button", { name: "Delete" }));
+    expect(mutationOf(api.styleLibrary.discard)).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      id: "saved:e3",
+    });
+  });
+
+  test("a draft just for you is yours to approve", () => {
+    const bar = opened(draft, false);
+    expect(within(bar).getByRole("button", { name: "Approve" })).toBeVisible();
+  });
+});

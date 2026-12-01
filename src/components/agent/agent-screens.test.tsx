@@ -84,6 +84,7 @@ describe("the card that asks first", () => {
       "computer_save_for_editor",
       "computer_watch_folder",
       "create_automation",
+      "draft_style",
       "make_carousel",
       "make_folder",
       "make_storyboard_video",
@@ -157,7 +158,9 @@ describe("telling the agent what is on screen", () => {
       </TeamContext.Provider>,
     );
   const sent = () => {
-    const raw = document.cookie.split("; ").find((part) => part.startsWith("takewon_agent_context="));
+    const raw = document.cookie
+      .split("; ")
+      .find((part) => part.startsWith("takewon_agent_context="));
     return raw ? JSON.parse(decodeURIComponent(raw.split("=")[1] ?? "")) : null;
   };
 

@@ -316,6 +316,17 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
       return { title: "Reading an effect", question: "", lines: [] };
     case "check_style_preview":
       return { title: "Checking the effect's preview", question: "", lines: [] };
+    case "draft_style":
+      return {
+        title: "Drafting a new effect",
+        question: "Save this effect as a draft?",
+        lines: [
+          isText(given?.name) ? `"${given.name}", a new motion graphic` : "A new motion graphic",
+          given?.for === "me"
+            ? "Just for you, until you approve it on the Effects page"
+            : "On the Effects page, waiting for a team owner or admin to approve it",
+        ],
+      };
     case "preview_style":
       return {
         title: "Previewing an effect on your video",
@@ -602,6 +613,9 @@ export function resultWords(name: string | undefined, result: unknown): string[]
       : [
           `Found ${count(value.total as number, "match", "matches")}${names.length ? `: ${names.join(", ")}` : ""}`,
         ];
+  }
+  if (name === "draft_style" && isText(value.name)) {
+    return [`Saved "${value.name}" as a draft`];
   }
   if (name === "preview_style" || name === "check_style_preview") {
     if (value.status === "ready") return [`Ready${isText(value.on) ? `, on ${value.on}` : ""}`];
