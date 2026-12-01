@@ -271,7 +271,14 @@ export async function finishPicking(
   }
 
   if (node.kind === "motion-plan") {
-    const { setup } = await motionPlanOf(ctx, run.organizationId, node.id, nodes, edges);
+    const { setup } = await motionPlanOf(
+      ctx,
+      run.organizationId,
+      node.id,
+      nodes,
+      edges,
+      run.brandUserId,
+    );
     const allowed = motionPlanSettings(setup, 0, node.input);
     const plan: { source: string; beats: PlacedPiece[] }[] = [];
     let dropped = 0;

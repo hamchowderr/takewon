@@ -225,7 +225,7 @@ export const remove = mutation({
       for (const row of rows) await ctx.db.patch(row._id, { clientId: undefined });
     }
     // Its brand kit goes with it.
-    const kit = await kitRow(ctx, client.organizationId, client._id);
+    const kit = await kitRow(ctx, client.organizationId, { clientId: client._id, userId: null });
     if (kit) await ctx.db.delete(kit._id);
     // Its portal link stops working, and so do the review rooms it opened.
     const portals = await ctx.db
@@ -239,17 +239,26 @@ export const remove = mutation({
 
 /** Makes an automation work for a client, or for the team itself with null. */
 export const setForAutomation = mutation({
-  args: { automationId: v.id("automations"), clientId: v.union(v.id("clients"), v.null()) },
+  args: {
+    automationId: v.id("automations"),
+    clientId: v.union(v.id("clients"), v.null()),
+    // "Brand: Me": the team's own work, in the caller's own kit. Never with a client.
+    me: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     const automation = await ctx.db.get(args.automationId);
     if (!automation) return fail("not_found", "That automation is gone.");
-    await requireMember(ctx, automation.organizationId);
+    const { userId } = await requireMember(ctx, automation.organizationId);
     if (args.clientId) {
+      if (args.me) fail("invalid_input", "Your own kit is never used for a client's work.");
       const client = await ctx.db.get(args.clientId);
       if (!client || client.organizationId !== automation.organizationId) {
         fail("not_found", "That client is gone.");
       }
     }
-    await ctx.db.patch(automation._id, { clientId: args.clientId ?? undefined });
+    await ctx.db.patch(automation._id, {
+      clientId: args.clientId ?? undefined,
+      brandUserId: args.me ? userId : undefined,
+    });
   },
 });

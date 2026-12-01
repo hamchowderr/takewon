@@ -141,6 +141,9 @@ export const startUpload = action({
     purpose: v.optional(v.literal("brand")),
     // Automations that run on every upload, unticked for this one in "On this upload".
     skipAutomations: v.optional(v.array(v.id("automations"))),
+    // "Brand: Me" picked in "On this upload": runs on it that are not for a client use
+    // the sender's own kit.
+    brandAsMe: v.optional(v.boolean()),
     // Sent by the desktop app from a folder another app saves to (Zoom, OBS, Google
     // Drive...): kept in Uploads/<that app>/, and skipped when the team already has it.
     fromComputer: v.optional(fromComputerValidator),
@@ -179,6 +182,7 @@ export async function startUploadAs(
     size: number;
     purpose?: "brand";
     skipAutomations?: Doc<"automations">["_id"][];
+    brandAsMe?: boolean;
     source?: UploadSource;
     inParts?: boolean;
     fromComputer?: (typeof FROM_COMPUTER)[number];
@@ -234,6 +238,7 @@ export async function startUploadAs(
     ...(args.skipAutomations?.length
       ? { skipAutomations: args.skipAutomations.slice(0, 100) }
       : {}),
+    ...(args.brandAsMe && args.purpose !== "brand" ? { brandUserId: args.userId } : {}),
   });
   return { uploadId, uploadUrl: plan.uploadUrl, parts: plan.parts };
 }
@@ -821,6 +826,7 @@ export const recordUpload = internalMutation({
     ),
     partsUploadId: v.optional(v.string()),
     skipAutomations: v.optional(v.array(v.id("automations"))),
+    brandUserId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     return await ctx.db.insert("uploads", { ...args, status: "uploading" });

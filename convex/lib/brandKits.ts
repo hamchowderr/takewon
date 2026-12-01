@@ -5,23 +5,32 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { brandKitValidator } from "../schema";
 import { checkedMusic, checkFile, goneMessage } from "./brand";
+import { membersOf } from "./members";
 
 /**
- * Brand kits: what a team, or one of its clients, looks and sounds like.
+ * Brand kits: what a team, one of its clients, or one person on it looks and sounds like.
  *
- * A team has one kit, and each client may have its own. A client's kit holds only what is
- * different: anything it leaves out comes from the team's kit (`resolveBrandKit`). Steps,
- * the agent, MCP and the Brand page all read the finished kit from that one function, so
- * none of them can disagree.
+ * A team has one kit, each client may have its own, and so may each person on the team.
+ * A client's or a person's kit holds only what is different: anything it leaves out comes
+ * from the team's kit (`resolveBrandKit`). Steps, the agent, MCP and the Brand page all
+ * read the finished kit from that one function, so none of them can disagree.
  *
- * Kits live in `brandKits`, one row for the team and one for each client that has its own.
- * A team or client without a row has an empty kit; the first save makes the row.
+ * A person's kit is used only for work they pick "Brand: Me" for, never for team or client
+ * work, and it belongs to the one team it was made in. It also says who they are on
+ * camera (name, title, headshot), which lower thirds use.
+ *
+ * Kits live in `brandKits`: one row for the team, one for each client and one for each
+ * person that has its own. Without a row a kit is empty; the first save makes the row.
  */
 export type BrandKit = Infer<typeof brandKitValidator>;
 export type MusicTrack = { name: string; file: string };
 
 /** Where a finished kit's setting came from. */
-export type KitSource = "client" | "team";
+export type KitSource = "client" | "person" | "team";
+
+/** Whose kit a row is: the team's (both null), a client's, or one person's. */
+export type KitOwner = { clientId: Id<"clients"> | null; userId: string | null };
+export const TEAM_OWNER: KitOwner = { clientId: null, userId: null };
 
 /** Every single-value setting in a kit, by its path: "logos.full", "colors.primary", "card". */
 export const KIT_PATHS = [
@@ -84,6 +93,12 @@ export const KIT_WORDS: Record<KitPath, string> = {
 /** The most extra colours a kit keeps beside its four named ones. */
 export const MAX_EXTRA_COLORS = 4;
 
+/** The longest name or title a person's lower third holds. */
+export const MAX_PERSON_TEXT = 60;
+
+/** Who a person is on camera, from their kit. */
+export type PersonOnCamera = NonNullable<BrandKit["person"]>;
+
 export function kitValue(kit: BrandKit, path: KitPath): string | undefined {
   const [group, key] = path.split(".") as [string, string | undefined];
   if (!key) return (kit as Record<string, unknown>)[group] as string | undefined;
@@ -129,28 +144,42 @@ export function brandOfKit(kit: BrandKit): Brand {
   return brand;
 }
 
-/** The kit row for a team (no client) or for one of its clients, if it has one yet. */
+/** The kit row for a team, one of its clients or one person on it, if it has one yet. */
 export async function kitRow(
   ctx: QueryCtx,
   organizationId: string,
-  clientId: Id<"clients"> | null,
+  owner: KitOwner,
 ): Promise<Doc<"brandKits"> | null> {
   return await ctx.db
     .query("brandKits")
-    .withIndex("by_organization_and_client", (q) =>
-      q.eq("organizationId", organizationId).eq("clientId", clientId ?? undefined),
+    .withIndex("by_organization_client_and_user", (q) =>
+      q
+        .eq("organizationId", organizationId)
+        .eq("clientId", owner.clientId ?? undefined)
+        .eq("userId", owner.userId ?? undefined),
     )
     .first();
 }
 
 /** The team's own kit, as saved. Empty until the team saves one. */
 export async function teamKit(ctx: QueryCtx, organizationId: string): Promise<BrandKit> {
-  return (await kitRow(ctx, organizationId, null))?.kit ?? {};
+  return (await kitRow(ctx, organizationId, TEAM_OWNER))?.kit ?? {};
 }
 
 /** A client's own kit, as saved: only what the client sets. */
 export async function clientKit(ctx: QueryCtx, client: Doc<"clients">): Promise<BrandKit> {
-  return (await kitRow(ctx, client.organizationId, client._id))?.kit ?? {};
+  return (
+    (await kitRow(ctx, client.organizationId, { clientId: client._id, userId: null }))?.kit ?? {}
+  );
+}
+
+/** One person's own kit on a team, as saved: only what they set. */
+export async function personKit(
+  ctx: QueryCtx,
+  organizationId: string,
+  userId: string,
+): Promise<BrandKit> {
+  return (await kitRow(ctx, organizationId, { clientId: null, userId }))?.kit ?? {};
 }
 
 export type FinishedKit = {
@@ -160,40 +189,59 @@ export type FinishedKit = {
   music: MusicTrack[];
 };
 
-/** A client's kit on top of its team's: each setting the client has wins; music is whole. */
-export function stackKits(team: BrandKit, client: BrandKit | null): FinishedKit {
+/**
+ * A client's or a person's kit on top of its team's: each setting it has wins; music is
+ * whole. Who a person is on camera comes only from their own kit.
+ */
+export function stackKits(
+  team: BrandKit,
+  top: BrandKit | null,
+  from: Exclude<KitSource, "team"> = "client",
+): FinishedKit {
   let kit: BrandKit = {};
   const sources: FinishedKit["sources"] = {};
   for (const path of KIT_PATHS) {
-    const own = client ? kitValue(client, path) : undefined;
+    const own = top ? kitValue(top, path) : undefined;
     const value = own ?? kitValue(team, path);
     if (!value) continue;
     kit = withValue(kit, path, value);
-    sources[path] = own ? "client" : "team";
+    sources[path] = own ? from : "team";
   }
-  const extra = client?.colors?.extra?.length ? client.colors.extra : team.colors?.extra;
+  const extra = top?.colors?.extra?.length ? top.colors.extra : team.colors?.extra;
   if (extra?.length) kit = { ...kit, colors: { ...kit.colors, extra } };
-  // A client's music, when it has any, replaces the team's library.
-  const music = client?.music?.length ? client.music : (team.music ?? []);
+  // The top kit's music, when it has any, replaces the team's library.
+  const music = top?.music?.length ? top.music : (team.music ?? []);
   if (music.length > 0) {
     kit = { ...kit, music };
-    sources.music = client?.music?.length ? "client" : "team";
+    sources.music = top?.music?.length ? from : "team";
   }
+  if (from === "person" && top?.person) kit = { ...kit, person: top.person };
   return { kit, sources, music };
 }
 
 /**
- * The finished kit for work for the team, or for one of its clients: the client's kit on
- * top of the team's. A client of another team is ignored.
+ * The finished kit for a piece of work: for a client, the client's kit on top of the
+ * team's; for "Brand: Me", that person's kit on top of the team's; otherwise the team's.
+ * A person's kit never joins a client's work, and a client of another team is ignored.
  */
 export async function resolveBrandKit(
   ctx: QueryCtx,
-  args: { organizationId: string; clientId?: Id<"clients"> | null },
+  args: {
+    organizationId: string;
+    clientId?: Id<"clients"> | null;
+    asUserId?: string | null;
+  },
 ): Promise<FinishedKit> {
   const team = await teamKit(ctx, args.organizationId);
-  const client = args.clientId ? await ctx.db.get(args.clientId) : null;
-  const own = client && client.organizationId === args.organizationId ? client : null;
-  return stackKits(team, own ? await clientKit(ctx, own) : null);
+  if (args.clientId) {
+    const client = await ctx.db.get(args.clientId);
+    const own = client && client.organizationId === args.organizationId ? client : null;
+    return stackKits(team, own ? await clientKit(ctx, own) : null);
+  }
+  if (args.asUserId) {
+    return stackKits(team, await personKit(ctx, args.organizationId, args.asUserId), "person");
+  }
+  return stackKits(team, null);
 }
 
 const invalid = (message: string) => new ConvexError({ code: "invalid_input", message });
@@ -235,24 +283,61 @@ export async function checkedKit(
   if (input.music && input.music.length > 0) {
     kit = { ...kit, music: await checkedMusic(ctx, organizationId, input.music, saved.music) };
   }
+  if (input.person) {
+    const person = await checkedPerson(ctx, organizationId, input.person, saved.person);
+    if (person) kit = { ...kit, person };
+  }
   return kit;
 }
 
-/** Saves a team's (no client) or a client's kit, replacing what was there. */
+/** Who a person is on camera, as saved: a short name and title, and a headshot upload. */
+async function checkedPerson(
+  ctx: MutationCtx,
+  organizationId: string,
+  input: PersonOnCamera,
+  saved: PersonOnCamera | undefined,
+): Promise<PersonOnCamera | null> {
+  const person: PersonOnCamera = {};
+  for (const [key, words] of [
+    ["name", "name"],
+    ["title", "title"],
+  ] as const) {
+    const value = input[key]?.trim().replace(/\s+/g, " ");
+    if (!value) continue;
+    if (value.length > MAX_PERSON_TEXT) {
+      throw invalid(`Keep the ${words} to ${MAX_PERSON_TEXT} characters.`);
+    }
+    person[key] = value;
+  }
+  const headshot = input.headshot?.trim();
+  if (headshot) {
+    const problem = brandProblem("logo", headshot);
+    if (problem) throw invalid(`The headshot: ${problem}`);
+    await checkFile(ctx, organizationId, "logo", headshot, {
+      saved: saved?.headshot === headshot,
+      missing: goneMessage("headshot"),
+    });
+    person.headshot = headshot;
+  }
+  return Object.keys(person).length > 0 ? person : null;
+}
+
+/** Saves a team's, a client's or a person's kit, replacing what was there. */
 export async function writeKit(
   ctx: MutationCtx,
   organizationId: string,
-  clientId: Id<"clients"> | null,
+  owner: KitOwner,
   kit: BrandKit,
   userId: string,
 ): Promise<void> {
-  const row = await kitRow(ctx, organizationId, clientId);
+  const row = await kitRow(ctx, organizationId, owner);
   const fields = { kit, updatedAt: Date.now(), updatedBy: userId };
   if (row) await ctx.db.replace(row._id, { ...row, ...fields });
   else {
     await ctx.db.insert("brandKits", {
       organizationId,
-      ...(clientId ? { clientId } : {}),
+      ...(owner.clientId ? { clientId: owner.clientId } : {}),
+      ...(owner.userId ? { userId: owner.userId } : {}),
       ...fields,
     });
   }
@@ -269,14 +354,36 @@ export function kitFiles(
     if (value && kind !== "color" && kind !== "font") files.push({ value, as: kind });
   }
   for (const track of kit.music ?? []) files.push({ value: track.file, as: "music" });
+  if (kit.person?.headshot) files.push({ value: kit.person.headshot, as: "logo" });
   return files;
 }
 
-/** Every kit row on a team, its own and its clients'. */
+/** Every kit row on a team: its own, its clients' and its people's. */
 export async function teamKitRows(ctx: QueryCtx, organizationId: string) {
   return await ctx.db
     .query("brandKits")
-    .withIndex("by_organization_and_client", (q) => q.eq("organizationId", organizationId))
-    .take(500);
+    .withIndex("by_organization_client_and_user", (q) => q.eq("organizationId", organizationId))
+    .take(1000);
 }
 
+/**
+ * Who a person is on camera for their lower thirds: the name, title and headshot in their
+ * own kit on this team, or else their account name and the title on their profile.
+ */
+export async function personOnCamera(
+  ctx: QueryCtx,
+  organizationId: string,
+  userId: string,
+): Promise<{ name: string; title: string; headshot: string | null }> {
+  const own = (await personKit(ctx, organizationId, userId)).person ?? {};
+  const member = (await membersOf(ctx, organizationId)).find((each) => each.userId === userId);
+  const profile = await ctx.db
+    .query("profiles")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+  return {
+    name: own.name ?? member?.name ?? "",
+    title: own.title ?? profile?.title ?? "",
+    headshot: own.headshot ?? null,
+  };
+}

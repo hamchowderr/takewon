@@ -28,10 +28,11 @@ import { titleFromFileName } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { personOnCamera } from "./brandKits";
 import { finishCleanup } from "./cleanup";
 import { heardFrom, wordsFor } from "./moments";
 import { startingFileName } from "./outputs";
-import { brandOf } from "./queue";
+import { brandOfRun } from "./queue";
 import { advance, enqueueAll, failStep } from "./runner";
 
 /**
@@ -59,6 +60,22 @@ export async function motionSetupOf(ctx: QueryCtx, organizationId: string): Prom
 }
 
 /**
+ * The team's Motion settings for one piece of work. For "Brand: Me" work the name lower
+ * third shows that person, from their own kit or their account and profile, not the
+ * team's usual speaker.
+ */
+export async function motionSetupForWork(
+  ctx: QueryCtx,
+  organizationId: string,
+  brandUserId?: string | null,
+): Promise<MotionSetup> {
+  const team = await motionSetupOf(ctx, organizationId);
+  if (!brandUserId) return team;
+  const person = await personOnCamera(ctx, organizationId, brandUserId);
+  return person.name ? { ...team, hostName: person.name, hostRole: person.title } : team;
+}
+
+/**
  * For a Plan Motion Graphics step: the style of the Add Motion Graphics step after it that
  * will draw the plan, and the sound level that step plays at. With no motion step after it,
  * the team's own style.
@@ -69,6 +86,7 @@ export async function motionPlanOf(
   planNodeId: string,
   nodes: AutomationNode[],
   edges: AutomationEdge[],
+  brandUserId?: string | null,
 ): Promise<{ setup: MotionSetup; level: SoundLevel }> {
   const carried = nodes.find(
     (node) =>
@@ -76,7 +94,7 @@ export async function motionPlanOf(
       nearestUpstreamOfKind(node.id, "motion-plan", nodes, edges)?.id === planNodeId,
   );
   const settings = motionStepSettings(carried?.input ?? {});
-  const team = await motionSetupOf(ctx, organizationId);
+  const team = await motionSetupForWork(ctx, organizationId, brandUserId);
   const setup = withStepBusy(
     motionSetupFor(team, settings.style === TEAM_STYLE ? undefined : settings.style),
     settings,
@@ -162,8 +180,8 @@ export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Do
     await finishCleanup(ctx, run, node, step, byNode, jobs);
     return;
   }
-  const team = await motionSetupOf(ctx, run.organizationId);
-  const brand = await brandOf(ctx, run.organizationId, run.clientId);
+  const team = await motionSetupForWork(ctx, run.organizationId, run.brandUserId);
+  const brand = await brandOfRun(ctx, run);
   // As uploaded, or from its address when the run was started with a link or Run now.
   const fileName = startingFileName(run.trigger) ?? "";
 

@@ -37,7 +37,7 @@ import {
 import { callStep, getStep } from "@takewon/step-catalog";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { clientKit, kitFiles, teamKit, teamKitRows } from "./lib/brandKits";
+import { kitFiles, teamKitRows } from "./lib/brandKits";
 import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -748,13 +748,9 @@ async function brandUploads(
     const id = readUploadRef(value);
     if (id && !used.has(id)) used.set(id, as);
   };
-  for (const { value, as } of kitFiles(await teamKit(ctx, organizationId))) add(value, as);
-  const clients = await ctx.db
-    .query("clients")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .take(200);
-  for (const client of clients) {
-    for (const { value, as } of kitFiles(await clientKit(ctx, client))) add(value, as);
+  // The team's kit, its clients' and its people's.
+  for (const row of await teamKitRows(ctx, organizationId)) {
+    for (const { value, as } of kitFiles(row.kit)) add(value, as);
   }
   return used;
 }

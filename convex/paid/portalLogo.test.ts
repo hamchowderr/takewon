@@ -109,7 +109,7 @@ describe("the agency's uploaded logo in a client's portal", () => {
     await t.run(async (ctx) => {
       const kit = await ctx.db
         .query("brandKits")
-        .withIndex("by_organization_and_client", (q) =>
+        .withIndex("by_organization_client_and_user", (q) =>
           q.eq("organizationId", team).eq("clientId", undefined),
         )
         .first();

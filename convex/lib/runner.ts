@@ -96,7 +96,7 @@ import { finishFootageCheck, startFootageCheck } from "./footage";
 import { startSubtitles } from "./subtitles";
 import { fillProjectSlots } from "./projects";
 import { withEditStyles } from "./editStyles";
-import { brandOf, enqueueJob, pump } from "./queue";
+import { brandOfRun, enqueueJob, pump } from "./queue";
 import { closeReviewForStep, openReviewForApproval } from "./reviews";
 import { refusalFor } from "./access";
 import { workflowRunGraph } from "./workflows";
@@ -120,6 +120,23 @@ export async function uploadOfRun(
   if (named) return named;
   if (!parentRunId) return null;
   return (await ctx.db.get(parentRunId))?.uploadId ?? null;
+}
+
+/**
+ * Whose own kit a run that is not for a client uses ("Brand: Me"): the person of the run
+ * that started it, else the person who sent its file with "Brand: Me" picked, else the
+ * automation's own pick. Null for the team's kit.
+ */
+async function brandUserOfRun(
+  ctx: MutationCtx,
+  automation: Doc<"automations">,
+  uploadId: Id<"uploads"> | null,
+  parentRunId: Id<"runs"> | undefined,
+): Promise<string | null> {
+  const parent = parentRunId ? await ctx.db.get(parentRunId) : null;
+  if (parent?.brandUserId) return parent.brandUserId;
+  const upload = uploadId ? await ctx.db.get(uploadId) : null;
+  return upload?.brandUserId ?? automation.brandUserId ?? null;
 }
 
 /**
@@ -204,6 +221,9 @@ export async function startRun(
   );
   const graph = { ...workflowGraph, nodes: styled.nodes };
   const uploadId = await uploadOfRun(ctx, trigger, parent?.runId);
+  const brandUserId = clientId
+    ? null
+    : await brandUserOfRun(ctx, automation, uploadId, parent?.runId);
 
   const runId = await ctx.db.insert("runs", {
     organizationId: automation.organizationId,
@@ -222,6 +242,7 @@ export async function startRun(
     finishedAt: null,
     ...(options.test ? { test: options.test } : {}),
     ...(clientId ? { clientId } : {}),
+    ...(brandUserId ? { brandUserId } : {}),
     ...(graph.workflowId ? { workflowId: graph.workflowId } : {}),
     ...(options.callbackUrl ? { callbackUrl: options.callbackUrl } : {}),
     ...(uploadId ? { uploadId } : {}),
@@ -649,7 +670,7 @@ async function startToolkitStep(
     ...(nodeType
       ? withStart(
           nodeType,
-          withBrand(nodeType, node.input, await brandOf(ctx, run.organizationId, run.clientId)),
+          withBrand(nodeType, node.input, await brandOfRun(ctx, run)),
           (run.trigger ?? {}) as Record<string, unknown>,
         )
       : node.input),
@@ -789,7 +810,7 @@ async function startToolkitStep(
       }
     }
     const details = new Map([...knownDetails(run.trigger), ...(sizes ?? [])]);
-    const brandFont = (await brandOf(ctx, run.organizationId, run.clientId)).font;
+    const brandFont = (await brandOfRun(ctx, run)).font;
     planned = planned.map((input) =>
       withCaptionSetup(input, setup, { details: details.get(urlOf(input)), brandFont }),
     );

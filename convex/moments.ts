@@ -136,6 +136,7 @@ export const loadPick = internalQuery({
               node.id,
               run.nodes as AutomationNode[],
               run.edges as AutomationEdge[],
+              run.brandUserId,
             )
           : null,
       title: fileName ?? run.automationName,
@@ -566,18 +567,18 @@ export const pick = internalAction({
               : loaded.kind === "carousel"
                 ? carouselAsk(carouselNodeSettings(loaded.input))
                 : loaded.kind === "moments"
-                ? (() => {
-                    const s = momentSettings(loaded.input);
-                    return {
-                      count: s.count,
-                      minSeconds: s.minSeconds,
-                      maxSeconds: s.maxSeconds,
-                      platform: s.platform,
-                      topics: s.topics,
-                      lookFor: s.lookFor,
-                    };
-                  })()
-                : chapterSettings(loaded.input);
+                  ? (() => {
+                      const s = momentSettings(loaded.input);
+                      return {
+                        count: s.count,
+                        minSeconds: s.minSeconds,
+                        maxSeconds: s.maxSeconds,
+                        platform: s.platform,
+                        topics: s.topics,
+                        lookFor: s.lookFor,
+                      };
+                    })()
+                  : chapterSettings(loaded.input);
         const body = {
           kind:
             loaded.kind === "broll-plan"

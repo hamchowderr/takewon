@@ -315,8 +315,9 @@ export const agentSettingsValidator = v.object({
 });
 
 /**
- * A brand kit: what a team or one of its clients looks and sounds like (convex/lib/brandKits.ts).
- * Every part can be left out; a client's kit fills in on top of its team's.
+ * A brand kit: what a team, one of its clients or one person on it looks and sounds like
+ * (convex/lib/brandKits.ts). Every part can be left out; a client's or a person's kit fills
+ * in on top of its team's.
  */
 export const brandKitValidator = v.object({
   logos: v.optional(
@@ -348,6 +349,14 @@ export const brandKitValidator = v.object({
   intro: v.optional(v.string()),
   outro: v.optional(v.string()),
   music: v.optional(musicValidator),
+  // A person's own kit only: who they are on camera, for lower thirds.
+  person: v.optional(
+    v.object({
+      name: v.optional(v.string()),
+      title: v.optional(v.string()),
+      headshot: v.optional(v.string()),
+    }),
+  ),
 });
 
 export const captionLookValidator = v.object({
@@ -834,6 +843,9 @@ export default defineSchema({
     // The client this automation works for. Its runs use that client's brand over the
     // team's, and keep their finished files in the client's folder. Not part of versions.
     clientId: v.optional(v.id("clients")),
+    // "Brand: Me": the person whose own kit its runs use over the team's, when it is not
+    // for a client. Not part of versions.
+    brandUserId: v.optional(v.string()),
     // The folder it sits in on the Automations page, only for keeping the list tidy.
     // Not part of versions.
     folderId: v.optional(v.id("automationFolders")),
@@ -974,6 +986,9 @@ export default defineSchema({
     workflowId: v.optional(v.id("workflows")),
     // The client the automation was for when the run started.
     clientId: v.optional(v.id("clients")),
+    // The person whose own kit the run uses over the team's ("Brand: Me"). Never set
+    // together with a client.
+    brandUserId: v.optional(v.string()),
     // The project the run works for, and the slot it started from. Its finished files
     // fill the project's empty slots.
     projectId: v.optional(v.id("projects")),
@@ -2501,6 +2516,9 @@ export default defineSchema({
     partsUploadId: v.optional(v.string()),
     // Automations that run on every upload, unticked for this one when it was sent.
     skipAutomations: v.optional(v.array(v.id("automations"))),
+    // "Brand: Me" picked when it was sent: the runs it starts that are not for a client
+    // use this person's own kit over the team's.
+    brandUserId: v.optional(v.string()),
   })
     .index("by_organization", ["organizationId"])
     // Finds the upload behind a file in the bucket, for the Files page.
@@ -2642,15 +2660,17 @@ export default defineSchema({
     createdBy: v.string(),
   }).index("by_organization", ["organizationId"]),
 
-  // A brand kit, one for the team (no clientId) and one per client that has its own
-  // (convex/lib/brandKits.ts).
+  // A brand kit, one for the team (no clientId or userId), one per client that has its own,
+  // and one per person on the team who made one, for "Brand: Me" (convex/lib/brandKits.ts).
+  // A person's kit belongs to this team only and never follows them to another.
   brandKits: defineTable({
     organizationId: v.string(),
     clientId: v.optional(v.id("clients")),
+    userId: v.optional(v.string()),
     kit: brandKitValidator,
     updatedAt: v.number(),
     updatedBy: v.string(),
-  }).index("by_organization_and_client", ["organizationId", "clientId"]),
+  }).index("by_organization_client_and_user", ["organizationId", "clientId", "userId"]),
 
   // A workflow: a chain of linked automations with a name, a kind of work, a client, and
   // one review for the whole chain (automation-core workflows.ts). The automations are

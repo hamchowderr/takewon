@@ -36,6 +36,8 @@ function kitPage(over: Record<string, unknown> = {}) {
     finished: teamKit,
     sources: {},
     team: null,
+    mine: false,
+    onCamera: null,
     canEdit: true,
     ...over,
   };
@@ -50,6 +52,7 @@ describe("the Brand page", () => {
   test("lists the team's kit, then each client's, each opening its own kit", () => {
     answerQuery(api.brandKits.list, {
       team: { name: "Salt House", ...summary() },
+      mine: null,
       clients: [
         { clientId: "k1", name: "Example Studio", ...summary({ filled: 0 }) },
         { clientId: "k2", name: "Bright Co", ...summary({ filled: 2, colors: ["#FF0000"] }) },
@@ -69,12 +72,76 @@ describe("the Brand page", () => {
   test("without clients, says each one gets a kit and links to adding one", () => {
     answerQuery(api.brandKits.list, {
       team: { name: "Salt House", ...summary({ filled: 0, colors: [], heading: null }) },
+      mine: null,
       clients: [],
       canEditTeam: true,
     });
     renderInApp(<BrandKitsView />);
     expect(screen.getByText("Nothing set yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add a client" })).toHaveAttribute("href", "/clients");
+  });
+});
+
+describe("My Brand Kit", () => {
+  test("shows on the Brand page after the team's, used when you pick Brand: Me", () => {
+    answerQuery(api.brandKits.list, {
+      team: { name: "Salt House", ...summary() },
+      mine: summary({ filled: 0 }),
+      clients: [],
+      canEditTeam: false,
+    });
+    renderInApp(<BrandKitsView />);
+    const rows = screen.getAllByRole("listitem");
+    expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/brand/me");
+    expect(within(rows[1]).getByText("My Brand Kit")).toBeInTheDocument();
+    expect(
+      within(rows[1]).getByText("Uses your team's kit. Used when you pick Brand: Me."),
+    ).toBeInTheDocument();
+  });
+
+  test("is not there on a team of one, which has only the team's kit", () => {
+    answerQuery(api.brandKits.list, {
+      team: { name: "Salt House", ...summary() },
+      mine: null,
+      clients: [],
+      canEditTeam: true,
+    });
+    renderInApp(<BrandKitsView />);
+    expect(screen.queryByText("My Brand Kit")).toBeNull();
+  });
+
+  test("any member edits it, with who they are on camera, and it saves as theirs", async () => {
+    const user = userEvent.setup();
+    answerQuery(
+      api.brandKits.get,
+      kitPage({
+        name: "My",
+        mine: true,
+        own: { colors: { primary: "#FF0000" } },
+        team: teamKit,
+        onCamera: { name: "Dev Patel", title: "Editor", headshot: null },
+      }),
+    );
+    answerQuery(api.storage.listUploads, []);
+    const save = mutationOf(api.brandKits.save);
+    renderInApp(<KitEditor mine />);
+    expect(screen.getByRole("heading", { name: "My Brand Kit" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Set up my style" })).toBeNull();
+    // Left empty, the lower third shows the account name and profile title.
+    expect(screen.getByLabelText("Name")).toHaveAttribute("placeholder", "Dev Patel");
+    const preview = screen.getByRole("figure", { name: "Preview of my brand kit" });
+    expect(within(preview).getAllByText("Dev Patel").length).toBeGreaterThan(0);
+    expect(within(preview).getByText("Editor")).toBeInTheDocument();
+    expect(screen.getByText("From your team's kit: Upbeat")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Title"), "Host");
+    expect(within(preview).getByText("Host")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save brand kit" }));
+    expect(save).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      mine: true,
+      kit: { colors: { primary: "#FF0000" }, person: { title: "Host" } },
+    });
   });
 });
 

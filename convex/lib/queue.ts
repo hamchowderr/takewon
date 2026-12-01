@@ -40,18 +40,31 @@ export async function brandAndMusicOf(
   ctx: QueryCtx,
   organizationId: string,
   clientId?: Id<"clients"> | null,
+  asUserId?: string | null,
 ): Promise<{ brand: Brand; music: MusicTrack[] }> {
-  const finished = await resolveBrandKit(ctx, { organizationId, clientId });
+  const finished = await resolveBrandKit(ctx, { organizationId, clientId, asUserId });
   return { brand: brandOfKit(finished.kit), music: finished.music };
 }
 
-/** The logo, colour, font and first music track steps use. Empty when none are set. */
+/**
+ * The logo, colour, font and first music track steps use. Empty when none are set. For
+ * "Brand: Me" work (`asUserId`, never with a client) that person's kit fills in first.
+ */
 export async function brandOf(
   ctx: QueryCtx,
   organizationId: string,
   clientId?: Id<"clients"> | null,
+  asUserId?: string | null,
 ): Promise<Brand> {
-  return (await brandAndMusicOf(ctx, organizationId, clientId)).brand;
+  return (await brandAndMusicOf(ctx, organizationId, clientId, asUserId)).brand;
+}
+
+/** The brand a run's steps use: its client's, the person's it is for, or the team's. */
+export async function brandOfRun(
+  ctx: QueryCtx,
+  run: Pick<Doc<"runs">, "organizationId" | "clientId" | "brandUserId">,
+): Promise<Brand> {
+  return await brandOf(ctx, run.organizationId, run.clientId, run.brandUserId);
 }
 
 type Enqueued =

@@ -19,7 +19,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, mutation, query } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
-import { checkedKit, teamKit, withValue, writeKit } from "./lib/brandKits";
+import { checkedKit, TEAM_OWNER, teamKit, withValue, writeKit } from "./lib/brandKits";
 import { captionSetupOf } from "./lib/captions";
 import { motionSetupOf } from "./lib/motion";
 import { outboundProblem } from "./lib/outbound";
@@ -191,7 +191,7 @@ export const apply = mutation({
         if (value) kit = withValue(kit, path, value);
       }
       const checked = await checkedKit(ctx, args.organizationId, kit, saved);
-      await writeKit(ctx, args.organizationId, null, checked, userId);
+      await writeKit(ctx, args.organizationId, TEAM_OWNER, checked, userId);
     }
 
     if (args.captionStyle) {

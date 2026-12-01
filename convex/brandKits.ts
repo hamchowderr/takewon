@@ -8,18 +8,25 @@ import {
   checkedKit,
   clientKit,
   KIT_PATHS,
+  type KitOwner,
   kitValue,
+  personKit,
+  personOnCamera,
   resolveBrandKit,
+  TEAM_OWNER,
   teamKit,
   writeKit,
 } from "./lib/brandKits";
+import { membersOf } from "./lib/members";
 import { brandKitValidator } from "./schema";
 
 /**
- * The Brand page: the team's kit and one per client. A client's kit holds only what is
- * different; everything it leaves out comes from the team's (convex/lib/brandKits.ts).
- * Owners and admins change the team's kit; anyone on the team changes a client's, as with
- * the rest of a client.
+ * The Brand page: the team's kit, one per client and your own. A client's kit and yours
+ * hold only what is different; everything they leave out comes from the team's
+ * (convex/lib/brandKits.ts). Owners and admins change the team's kit; anyone on the team
+ * changes a client's, as with the rest of a client; only you change your own.
+ *
+ * A team of one sees only the team's kit, as its own, so nobody fills in two.
  */
 
 const fail = (code: string, message: string): never => {
@@ -31,7 +38,8 @@ function filled(kit: BrandKit): number {
   return (
     KIT_PATHS.filter((path) => kitValue(kit, path)).length +
     (kit.colors?.extra?.length ? 1 : 0) +
-    (kit.music?.length ? 1 : 0)
+    (kit.music?.length ? 1 : 0) +
+    Object.values(kit.person ?? {}).filter(Boolean).length
   );
 }
 
@@ -57,8 +65,9 @@ async function teamName(ctx: QueryCtx, organizationId: string): Promise<string> 
 export const list = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const { role } = await requireMember(ctx, args.organizationId);
+    const { role, userId } = await requireMember(ctx, args.organizationId);
     const team = await teamKit(ctx, args.organizationId);
+    const solo = (await membersOf(ctx, args.organizationId)).length <= 1;
     const clients = await ctx.db
       .query("clients")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
@@ -79,8 +88,19 @@ export const list = query({
         };
       }),
     );
+    // Your kit, as your "Brand: Me" work gets it: yours over the team's.
+    const mine = solo
+      ? null
+      : {
+          ...summary(
+            (await resolveBrandKit(ctx, { organizationId: args.organizationId, asUserId: userId }))
+              .kit,
+          ),
+          filled: filled(await personKit(ctx, args.organizationId, userId)),
+        };
     return {
       team: { name: await teamName(ctx, args.organizationId), ...summary(team) },
+      mine,
       clients: rows.sort((a, b) => a.name.localeCompare(b.name)),
       canEditTeam: MANAGER_ROLES.includes(role),
     };
@@ -89,13 +109,36 @@ export const list = query({
 
 /**
  * One kit for the Brand page: what it sets itself, the finished kit its videos get, and
- * where each setting of that came from. A client's kit also says what the team's gives it.
- * Null when the client is gone or is another team's.
+ * where each setting of that came from. A client's kit and yours also say what the team's
+ * gives them. Null when the client is gone or is another team's.
  */
 export const get = query({
-  args: { organizationId: v.string(), clientId: v.optional(v.id("clients")) },
+  args: {
+    organizationId: v.string(),
+    clientId: v.optional(v.id("clients")),
+    // Your own kit on this team, for "Brand: Me".
+    mine: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
-    const { role } = await requireMember(ctx, args.organizationId);
+    const { role, userId } = await requireMember(ctx, args.organizationId);
+    if (args.mine) {
+      const finished = await resolveBrandKit(ctx, {
+        organizationId: args.organizationId,
+        asUserId: userId,
+      });
+      return {
+        name: "My",
+        clientId: null,
+        mine: true,
+        own: await personKit(ctx, args.organizationId, userId),
+        finished: finished.kit,
+        sources: finished.sources,
+        team: await teamKit(ctx, args.organizationId),
+        // What lower thirds show when the kit leaves the name or title empty.
+        onCamera: await personOnCamera(ctx, args.organizationId, userId),
+        canEdit: true,
+      };
+    }
     let client: Doc<"clients"> | null = null;
     if (args.clientId) {
       client = await ctx.db.get(args.clientId);
@@ -109,10 +152,12 @@ export const get = query({
     return {
       name: client ? client.name : await teamName(ctx, args.organizationId),
       clientId: client?._id ?? null,
+      mine: false,
       own,
       finished: finished.kit,
       sources: finished.sources,
       team: client ? await teamKit(ctx, args.organizationId) : null,
+      onCamera: null,
       // A client's kit is changed like the rest of the client: by anyone on the team.
       canEdit: client ? true : MANAGER_ROLES.includes(role),
     };
@@ -120,34 +165,60 @@ export const get = query({
 });
 
 /**
- * Saves a kit as typed: the team's (no client) or one client's. Each part is checked; an
- * empty one is left out, so for a client it comes from the team's kit again.
+ * Saves a kit as typed: the team's, one client's, or your own. Each part is checked; an
+ * empty one is left out, so for a client or for you it comes from the team's kit again.
+ * Who someone is on camera is kept only in their own kit.
  */
 export const save = mutation({
   args: {
     organizationId: v.string(),
     clientId: v.optional(v.id("clients")),
+    mine: v.optional(v.boolean()),
     kit: brandKitValidator,
   },
   handler: async (ctx, args) => {
+    if (args.mine && args.clientId) fail("invalid_input", "Pick your kit or a client's.");
     const { userId } = await requireMember(
       ctx,
       args.organizationId,
-      args.clientId ? undefined : MANAGER_ROLES,
+      args.clientId || args.mine ? undefined : MANAGER_ROLES,
     );
-    let clientId: Id<"clients"> | null = null;
+    let owner: KitOwner = TEAM_OWNER;
     let saved: BrandKit;
     if (args.clientId) {
       const client = await ctx.db.get(args.clientId);
       if (!client || client.organizationId !== args.organizationId) {
         return fail("not_found", "That client is gone.");
       }
-      clientId = client._id;
+      owner = { clientId: client._id as Id<"clients">, userId: null };
       saved = await clientKit(ctx, client);
+    } else if (args.mine) {
+      owner = { clientId: null, userId };
+      saved = await personKit(ctx, args.organizationId, userId);
     } else {
       saved = await teamKit(ctx, args.organizationId);
     }
-    const kit = await checkedKit(ctx, args.organizationId, args.kit, saved);
-    await writeKit(ctx, args.organizationId, clientId, kit, userId);
+    const { person, ...rest } = args.kit;
+    const input = args.mine && person ? { ...rest, person } : rest;
+    const kit = await checkedKit(ctx, args.organizationId, input, saved);
+    await writeKit(ctx, args.organizationId, owner, kit, userId);
+  },
+});
+
+/**
+ * For the "Brand: Me" pickers on automations and uploads: whether you can pick your own
+ * kit (not on a team of one, which has only the team's), who you are, and everyone's
+ * names, so an automation another person set to their kit says whose it is.
+ */
+export const picker = query({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => {
+    const { userId } = await requireMember(ctx, args.organizationId);
+    const members = await membersOf(ctx, args.organizationId);
+    return {
+      canUseMine: members.length > 1,
+      you: userId,
+      people: members.map(({ userId: id, name }) => ({ userId: id, name })),
+    };
   },
 });
