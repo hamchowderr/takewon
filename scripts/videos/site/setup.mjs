@@ -63,7 +63,8 @@ const logoDrawn = () =>
   page.evaluate(() =>
     [...document.images].some((img) => /northlight-logo/.test(img.src) && img.naturalWidth > 0),
   );
-if (!(await logoDrawn())) {
+// The old brand form; teams on brand kits set the logo on the Brand page instead.
+if (!(await logoDrawn()) && (await page.getByLabel("Upload logo").count())) {
   const clear = page.getByRole("button", { name: "Clear Logo" });
   if (await clear.count()) await clear.click();
   await page.getByLabel("Upload logo").setInputFiles(join(HERE, "demo", "northlight-logo.png"));
@@ -72,12 +73,14 @@ if (!(await logoDrawn())) {
     .first()
     .waitFor({ timeout: 60_000 });
 }
-await page.locator("#brand-color").fill(TEAM.color);
-const save = page.getByRole("button", { name: "Save brand" });
-// Save stays off when nothing changed.
-if (await save.isEnabled()) {
-  await save.click();
-  await page.getByText("Saved").first().waitFor({ timeout: 20_000 });
+if (await page.locator("#brand-color").count()) {
+  await page.locator("#brand-color").fill(TEAM.color);
+  const save = page.getByRole("button", { name: "Save brand" });
+  // Save stays off when nothing changed.
+  if (await save.isEnabled()) {
+    await save.click();
+    await page.getByText("Saved").first().waitFor({ timeout: 20_000 });
+  }
 }
 console.log("brand saved");
 
@@ -85,9 +88,10 @@ await page.goto(`${app.origin}/library`);
 await settled(page);
 for (const clip of FOOTAGE) {
   const title = clip.file.replace(/\.mp4$/, "");
-  if (await page.getByText(title, { exact: true }).count()) continue;
+  // Tiles start with a short ID, like "V2 Meet Zena Cardman", so match the way footageUrl does.
+  if (await footageUrl(page, app.origin, title).catch(() => null)) continue;
   await page.getByLabel("Choose files to upload").setInputFiles(join(FOOTAGE_DIR, clip.file));
-  await page.getByText(title, { exact: true }).first().waitFor({ timeout: 300_000 });
+  await page.getByText(new RegExp(`^(?:[A-Z]\\d+\\s+)?${title}$`)).first().waitFor({ timeout: 300_000 });
   console.log(`uploaded ${clip.file}`);
 }
 

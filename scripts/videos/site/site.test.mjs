@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { appFrom } from "./app.mjs";
+import { appFrom, tileMatches } from "./app.mjs";
 import { SCENES } from "./scenes.mjs";
 import { encodeArgs, SITE_SIZE, viewportFor } from "./video.mjs";
 
@@ -48,4 +48,19 @@ test("every scene has a unique name and a recorded part", () => {
     assert.match(scene.name, /^[a-z-]+$/);
     assert.equal(typeof scene.run, "function");
   }
+});
+
+test("finds a Library tile by its title, with or without the short ID in front", () => {
+  assert.ok(tileMatches("Meet Zena Cardman\nVideo", "Meet Zena Cardman"));
+  assert.ok(tileMatches("F2 Meet Zena Cardman carousel slides\nMade by Carousel From A Video", "Meet Zena Cardman carousel slides"));
+  // The video's own title must not pick its carousel, and the other way round.
+  assert.ok(!tileMatches("F2 Meet Zena Cardman carousel slides", "Meet Zena Cardman"));
+  assert.ok(!tileMatches("V2 Meet Zena Cardman", "Meet Zena Cardman carousel slides"));
+});
+
+test("records the carousel kit beside effects and thumbnails", () => {
+  assert.deepEqual(
+    SCENES.map((scene) => scene.name),
+    ["effects", "thumbnails", "carousels"],
+  );
 });

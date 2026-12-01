@@ -104,20 +104,19 @@ export async function settled(page) {
   await page.waitForTimeout(500);
 }
 
-/** The address of the demo footage's own page: the one video in the Library, titled `title`. */
+/** Whether a Library tile's text has `title` on a line of its own, after the short ID like "F2". */
+export function tileMatches(text, title) {
+  return text.split("\n").some((line) => line.trim().replace(/^[A-Z]\d+\s+/, "") === title);
+}
+
+/** The address of a Library file's own page, found by the title on its tile. */
 export async function footageUrl(page, origin, title) {
   await page.goto(`${origin}/library`);
   await settled(page);
-  const links = await page.locator('a[href^="/library/"]').evaluateAll(
-    (all, wanted) =>
-      all
-        .filter((a) => {
-          const tile = a.closest("li") ?? a.parentElement?.parentElement;
-          return tile?.innerText.split("\n").some((line) => line.trim() === wanted);
-        })
-        .map((a) => a.getAttribute("href")),
-    title,
+  const tiles = await page.locator('a[href^="/library/"]').evaluateAll((all) =>
+    all.map((a) => [a.getAttribute("href"), (a.closest("li") ?? a.parentElement?.parentElement)?.innerText ?? ""]),
   );
+  const links = tiles.filter(([, text]) => tileMatches(text, title)).map(([href]) => href);
   if (!links.length) throw new Error(`No "${title}" in the Library. Run setup.mjs first.`);
   return origin + links[0];
 }
