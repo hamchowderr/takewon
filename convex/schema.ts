@@ -2501,6 +2501,14 @@ export default defineSchema({
     partsUploadId: v.optional(v.string()),
     // Automations that run on every upload, unticked for this one when it was sent.
     skipAutomations: v.optional(v.array(v.id("automations"))),
+    // The edit style picked for this upload: an Edit In A Style step that picks no style
+    // uses it ahead of the team's default.
+    editStyle: v.optional(
+      v.object({
+        id: v.string(),
+        strength: v.union(v.literal("light"), v.literal("normal"), v.literal("strong")),
+      }),
+    ),
   })
     .index("by_organization", ["organizationId"])
     // Finds the upload behind a file in the bucket, for the Files page.

@@ -157,7 +157,7 @@ const LOGIC_TINT = "text-indigo-600 dark:text-indigo-400";
 /** "Boardroom, Normal": the style an Edit In A Style step uses, and how strongly. */
 export function editStyleLine(input: Record<string, unknown> | undefined): string {
   const { style, strength } = editStyleSettings(input ?? {});
-  if (!style) return "Your team's default style";
+  if (!style) return "The upload's or team's style";
   const name = style.startsWith("builtin:") ? builtinEntry(style)?.name : "Saved style";
   return `${name ?? "Style no longer there"}, ${STRENGTH_LABELS[strength]}`;
 }

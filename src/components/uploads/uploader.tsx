@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 
 import { FromThisComputerButton } from "./from-this-computer";
 import { PasteLink } from "./paste-link";
+import type { UploadStyle } from "./upload-edit-style";
 import { UploadingCard } from "./upload-media";
 
 /**
@@ -79,6 +80,8 @@ export function useUploader() {
   const [dragging, setDragging] = useState(false);
   // Automations that run by themselves, unticked under On this upload for the files sent now.
   const [skipped, setSkipped] = useState<Id<"automations">[]>([]);
+  // The edit style picked under On this upload for the files sent now; null for the team's.
+  const [editStyle, setEditStyle] = useState<UploadStyle>(null);
   const sending = Object.keys(inFlight).length > 0;
   // In the desktop app, files are chosen in the computer's own picker and sent from disk;
   // an upload that stopped part way is listed to carry on from where it got to.
@@ -202,6 +205,7 @@ export function useUploader() {
           contentType: file.type,
           size: file.size,
           ...(skipped.length > 0 ? { skipAutomations: skipped } : {}),
+          ...(editStyle ? { editStyle } : {}),
         });
         uploadId = started.uploadId;
         const id = started.uploadId;
@@ -290,6 +294,8 @@ export function useUploader() {
     drop,
     skipped,
     setSkipped,
+    editStyle,
+    setEditStyle,
   };
 }
 
