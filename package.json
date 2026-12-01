@@ -13,7 +13,7 @@
     "test:packages": "pnpm -r test",
     "test:convex": "vitest run --config vitest.convex.config.ts",
     "test:screens": "vitest run --config vitest.screens.config.ts",
-    "test:scripts": "node --test scripts/setup-agent.test.mjs scripts/setup-beads.test.mjs scripts/images.test.mjs scripts/desktop-release.test.mjs scripts/preview-origins.test.mjs scripts/e2e-shard.test.mjs",
+    "test:scripts": "node --test scripts/setup-agent.test.mjs scripts/setup-beads.test.mjs scripts/images.test.mjs scripts/desktop-release.test.mjs scripts/preview-origins.test.mjs scripts/e2e-shard.test.mjs scripts/videos/site/site.test.mjs",
     "test:e2e": "playwright test",
     "setup:agent": "node scripts/setup-agent.mjs",
     "setup:beads": "node scripts/setup-beads.mjs",

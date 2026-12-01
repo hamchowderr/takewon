@@ -1,0 +1,69 @@
+// Records the takewon.com screen recordings from a deployed build of the app.
+//
+//   APP_URL=<preview url, with ?_vercel_share=… if it is protected>
+//   DEMO_EMAIL=… DEMO_PASSWORD=…   (the demo person on that build's backend; see README)
+//   node scripts/videos/site/record.mjs [scene …]
+//
+// Each scene first runs its `prepare` in an unrecorded browser, to warm the pages and leave
+// the team as the scene needs it, then `run` in a recorded one. The recording is cut to start
+// where the scene calls ready(), so every file opens on the whole app window, and is encoded
+// at 1600x1000 for the site.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { join } from "node:path";
+
+import { chromium } from "@playwright/test";
+
+import { appFrom, LAUNCH, OUT, settled, signedInContext } from "./app.mjs";
+import { SCENES } from "./scenes.mjs";
+import { encodeArgs, viewportFor } from "./video.mjs";
+
+const RAW = join(OUT, "raw");
+const app = appFrom();
+
+async function record(browser, scene) {
+  const { viewport, deviceScaleFactor, size } = viewportFor();
+  const shape = { viewport, deviceScaleFactor, reducedMotion: "no-preference" };
+
+  const warm = await signedInContext(browser, app, shape);
+  await scene.prepare?.(warm.page, { origin: app.origin });
+  await warm.context.close();
+
+  rmSync(RAW, { recursive: true, force: true });
+  const { context, page, startedAt } = await signedInContext(browser, app, {
+    ...shape,
+    recordVideo: { dir: RAW, size },
+  });
+  let readyAt = 0;
+  await scene.run(page, {
+    origin: app.origin,
+    ready: async () => {
+      await settled(page);
+      readyAt = Date.now();
+    },
+  });
+  await page.waitForTimeout(1200);
+  await context.close();
+  if (!readyAt) throw new Error(`${scene.name} never called ready().`);
+
+  const [raw] = readdirSync(RAW).filter((f) => f.endsWith(".webm"));
+  const out = join(OUT, `${scene.name}.mp4`);
+  execFileSync("ffmpeg", encodeArgs(join(RAW, raw), out, (readyAt - startedAt) / 1000), {
+    stdio: "inherit",
+  });
+  renameSync(join(RAW, raw), join(OUT, `${scene.name}.webm`));
+  console.log(`${scene.name}: ${out}`);
+}
+
+const wanted = process.argv.slice(2);
+const chosen = wanted.length ? SCENES.filter((s) => wanted.includes(s.name)) : SCENES;
+if (wanted.length && chosen.length !== wanted.length) {
+  throw new Error(`Unknown scene. Scenes: ${SCENES.map((s) => s.name).join(", ")}`);
+}
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch(LAUNCH);
+try {
+  for (const scene of chosen) await record(browser, scene);
+} finally {
+  await browser.close();
+}
