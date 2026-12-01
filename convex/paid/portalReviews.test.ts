@@ -29,9 +29,9 @@ async function agency() {
   const team = await addTeam(t, "Northlight Media");
   const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
   await connectToolkit(t, team, owner.id);
-  await owner.as.mutation(api.teamSettings.setBrand, {
+  await owner.as.mutation(api.brandKits.save, {
     organizationId: team,
-    brand: { color: "#112233" },
+    kit: { colors: { primary: "#112233" } },
   });
   const acme = await owner.as.mutation(api.clients.create, { organizationId: team, name: "Acme" });
   const bright = await owner.as.mutation(api.clients.create, {
@@ -172,9 +172,9 @@ describe("review rooms opened from a client's portal", () => {
     });
     const logo = started.uploadId as Id<"uploads">;
     await t.run((ctx) => ctx.db.patch(logo, { status: "ready" }));
-    await owner.as.mutation(api.teamSettings.setBrand, {
+    await owner.as.mutation(api.brandKits.save, {
       organizationId: team,
-      brand: { logo: uploadRef(logo), color: "#112233" },
+      kit: { logos: { full: uploadRef(logo) }, colors: { primary: "#112233" } },
     });
     const share = await t.mutation(api.paid.portal.openReview, { token, projectId: episode });
     const room = (await t.query(api.paid.sharedReview.room, { token: share }))!;

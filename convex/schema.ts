@@ -314,16 +314,6 @@ export const agentSettingsValidator = v.object({
   platforms: v.array(v.string()),
 });
 
-export const brandValidator = v.object({
-  logo: v.optional(v.string()),
-  color: v.optional(v.string()),
-  font: v.optional(v.string()),
-  music: v.optional(v.string()),
-  card: v.optional(v.string()),
-  intro: v.optional(v.string()),
-  outro: v.optional(v.string()),
-});
-
 /**
  * A brand kit: what a team or one of its clients looks and sounds like (convex/lib/brandKits.ts).
  * Every part can be left out; a client's kit fills in on top of its team's.
@@ -655,12 +645,6 @@ export default defineSchema({
     organizationId: v.string(),
     // How many jobs this team may have on the toolkit at the same time.
     maxParallelJobs: v.number(),
-    // Set once, used by every automation: a logo and music (an "upload:<id>" pointer to
-    // one of the team's uploads, or an address), a colour and a font.
-    brand: v.optional(brandValidator),
-    // The team's music library. A step that adds music uses the first track unless it
-    // picks another by name.
-    music: v.optional(musicValidator),
     // How many times a failed step in a run tries again before the run fails.
     stepRetries: v.optional(v.number()),
     // Days after a run finishes that its in-between files are taken away (inBetweenFiles.ts).
@@ -2647,23 +2631,19 @@ export default defineSchema({
     .index("by_review", ["reviewId"])
     .index("by_organization", ["organizationId"]),
 
-  // A client an agency works for, inside one team. Its brand fills in before the team's
-  // for the automations that are for it, and its finished files are kept in its own folder.
+  // A client an agency works for, inside one team. Its brand kit (brandKits) fills in before
+  // the team's for the automations that are for it, and its finished files are kept in its
+  // own folder.
   clients: defineTable({
     organizationId: v.string(),
     name: v.string(),
-    // Only what the client sets; anything left out comes from the team's brand.
-    brand: v.optional(brandValidator),
-    // The client's own music. Left out, its automations use the team's.
-    music: v.optional(musicValidator),
     // Where its finished files go, inside the team's folder. Left out: Clients/<name>/.
     deliveryFolder: v.optional(v.string()),
     createdBy: v.string(),
   }).index("by_organization", ["organizationId"]),
 
-  // A brand kit, one for the team (no clientId) and one per client that has its own. Once a
-  // team or client has a row, its old teamSettings.brand/music or clients.brand/music is no
-  // longer read (convex/lib/brandKits.ts).
+  // A brand kit, one for the team (no clientId) and one per client that has its own
+  // (convex/lib/brandKits.ts).
   brandKits: defineTable({
     organizationId: v.string(),
     clientId: v.optional(v.id("clients")),

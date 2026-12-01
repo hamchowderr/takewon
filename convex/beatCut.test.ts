@@ -112,10 +112,11 @@ const NODES: Node[] = [{ id: "beat_1", stepId: "recipe-beat-cut", input: { lengt
 
 async function withMusic(ready: Awaited<ReturnType<typeof setUp>>) {
   await ready.t.run((ctx) =>
-    ctx.db.insert("teamSettings", {
+    ctx.db.insert("brandKits", {
       organizationId: ready.team,
-      maxParallelJobs: 4,
-      music: [{ name: "Upbeat", file: SONG }],
+      kit: { music: [{ name: "Upbeat", file: SONG }] },
+      updatedAt: 0,
+      updatedBy: "test",
     }),
   );
 }

@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { components } from "./_generated/api";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import {
@@ -8,8 +8,6 @@ import {
   checkedKit,
   clientKit,
   KIT_PATHS,
-  kitFromBrand,
-  kitRow,
   kitValue,
   resolveBrandKit,
   teamKit,
@@ -151,38 +149,5 @@ export const save = mutation({
     }
     const kit = await checkedKit(ctx, args.organizationId, args.kit, saved);
     await writeKit(ctx, args.organizationId, clientId, kit, userId);
-  },
-});
-
-/**
- * Gives every team and client that still keeps its brand the old way a kit row with the
- * same settings. Nothing needs it, since a team without a row is read the old way, but
- * once it has run the old fields can go. Run in batches: pass back `cursor` until done.
- */
-export const copyOldBrands = internalMutation({
-  args: {
-    table: v.union(v.literal("teamSettings"), v.literal("clients")),
-    cursor: v.optional(v.union(v.string(), v.null())),
-  },
-  handler: async (ctx, args) => {
-    const page =
-      args.table === "teamSettings"
-        ? await ctx.db
-            .query("teamSettings")
-            .paginate({ cursor: args.cursor ?? null, numItems: 100 })
-        : await ctx.db.query("clients").paginate({ cursor: args.cursor ?? null, numItems: 100 });
-    let copied = 0;
-    for (const row of page.page) {
-      const clientId = args.table === "clients" ? (row._id as Id<"clients">) : null;
-      if (await kitRow(ctx, row.organizationId, clientId)) continue;
-      const kit = kitFromBrand(
-        row.brand,
-        args.table === "clients" ? (row.music ?? []) : (row as Doc<"teamSettings">).music,
-      );
-      if (Object.keys(kit).length === 0) continue;
-      await writeKit(ctx, row.organizationId, clientId, kit, "copy-old-brands");
-      copied += 1;
-    }
-    return { copied, cursor: page.isDone ? null : page.continueCursor };
   },
 });

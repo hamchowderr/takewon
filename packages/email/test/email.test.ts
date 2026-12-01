@@ -436,7 +436,7 @@ describe("first days", () => {
     homeUrl: "https://d/",
     uploadsUrl: "https://d/uploads",
     readyMadeUrl: "https://d/automations/new",
-    brandUrl: "https://d/settings/brand",
+    brandUrl: "https://d/brand",
   };
 
   it("welcomes someone with three first steps and the trial's length", () => {
@@ -584,7 +584,7 @@ describe("what every good email has", () => {
     homeUrl: "https://d/",
     uploadsUrl: "https://d/uploads",
     readyMadeUrl: "https://d/automations/new",
-    brandUrl: "https://d/settings/brand",
+    brandUrl: "https://d/brand",
   };
 
   it("sends replies to the support inbox and says so in the footer", () => {

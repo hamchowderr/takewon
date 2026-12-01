@@ -1015,24 +1015,11 @@ export const followLinks = internalMutation({
       }
     }
 
-    // Brand kits follow too. A team or client without a kit row yet keeps its brand on its
-    // settings or its own row, so those follow as well.
+    // Brand kits follow too.
     for (const row of await teamKitRows(ctx, args.organizationId)) {
       // Never a list here, so a deleted file's address is left for the Brand page to show.
       const kit = followMoves(storage, row.kit, moved);
       if (kit !== row.kit) await ctx.db.patch(row._id, { kit });
-    }
-    const settings = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .first();
-    if (settings) {
-      const brand = settings.brand && followMoves(storage, { ...settings.brand }, moved);
-      const music = settings.music?.map((track) => followMoves(storage, track, moved));
-      await ctx.db.patch(settings._id, {
-        ...(brand ? { brand } : {}),
-        ...(music ? { music } : {}),
-      });
     }
 
     if (args.folders.length > 0) {

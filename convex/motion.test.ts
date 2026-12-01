@@ -120,19 +120,12 @@ async function setUp(nodes: Node[], motion?: Record<string, unknown>) {
       lastError: null,
       createdBy: maya.id,
     });
-    const settings = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", team))
-      .first();
-    if (settings)
-      await ctx.db.patch(settings._id, { brand: { color: "#FF2A6D", font: "Archivo Black" } });
-    else {
-      await ctx.db.insert("teamSettings", {
-        organizationId: team,
-        maxParallelJobs: 4,
-        brand: { color: "#FF2A6D", font: "Archivo Black" },
-      });
-    }
+    await ctx.db.insert("brandKits", {
+      organizationId: team,
+      kit: { colors: { primary: "#FF2A6D" }, fonts: { heading: "Archivo Black" } },
+      updatedAt: 0,
+      updatedBy: "test",
+    });
     return await ctx.db.insert("automations", {
       organizationId: team,
       name: "Motion",

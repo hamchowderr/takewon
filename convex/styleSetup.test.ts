@@ -144,9 +144,9 @@ describe("saving the style board", () => {
 
   test("saves the brand, a caption style for every shape and the motion style", async () => {
     const { t, id, owner } = await team();
-    await owner.as.mutation(api.teamSettings.setBrand, {
+    await owner.as.mutation(api.brandKits.save, {
       organizationId: id,
-      brand: { font: "Old Font", music: undefined },
+      kit: { fonts: { heading: "Old Font" } },
     });
     await owner.as.mutation(api.styleSetup.apply, {
       organizationId: id,
@@ -198,9 +198,13 @@ describe("saving the style board", () => {
 
   test("keeps the parts of the brand it was not sent", async () => {
     const { t, id, owner } = await team();
-    await owner.as.mutation(api.teamSettings.setBrand, {
+    await owner.as.mutation(api.brandKits.save, {
       organizationId: id,
-      brand: { color: "#112233", font: "Team Font", intro: "https://example.com/intro.mp4" },
+      kit: {
+        colors: { primary: "#112233" },
+        fonts: { heading: "Team Font" },
+        intro: "https://example.com/intro.mp4",
+      },
     });
     await owner.as.mutation(api.styleSetup.apply, {
       organizationId: id,

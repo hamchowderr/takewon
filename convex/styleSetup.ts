@@ -19,8 +19,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, mutation, query } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
-import { checkedBrand } from "./lib/brand";
-import { brandOfKit, kitWithBrand, teamKit, writeKit } from "./lib/brandKits";
+import { checkedKit, teamKit, withValue, writeKit } from "./lib/brandKits";
 import { captionSetupOf } from "./lib/captions";
 import { motionSetupOf } from "./lib/motion";
 import { outboundProblem } from "./lib/outbound";
@@ -184,13 +183,15 @@ export const apply = mutation({
 
     // The brand goes into the team's brand kit, keeping every part the board does not set.
     if (args.brand) {
-      const kit = await teamKit(ctx, args.organizationId);
-      const saved = brandOfKit(kit) as Record<string, string>;
-      const merged = { ...saved };
-      for (const [key, value] of Object.entries(args.brand))
-        if (value?.trim()) merged[key] = value.trim();
-      const brand = await checkedBrand(ctx, args.organizationId, merged, saved);
-      await writeKit(ctx, args.organizationId, null, kitWithBrand(kit, brand, undefined), userId);
+      const saved = await teamKit(ctx, args.organizationId);
+      let kit = saved;
+      const paths = { logo: "logos.full", color: "colors.primary", font: "fonts.heading" } as const;
+      for (const [key, path] of Object.entries(paths)) {
+        const value = args.brand[key as keyof typeof paths]?.trim();
+        if (value) kit = withValue(kit, path, value);
+      }
+      const checked = await checkedKit(ctx, args.organizationId, kit, saved);
+      await writeKit(ctx, args.organizationId, null, checked, userId);
     }
 
     if (args.captionStyle) {

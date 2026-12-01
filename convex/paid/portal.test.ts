@@ -10,9 +10,9 @@ async function agency() {
   const team = await addTeam(t, "Salt House");
   const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
   const outsider = await addPerson(t, "Someone Else", [await addTeam(t, "Other Team")]);
-  await owner.as.mutation(api.teamSettings.setBrand, {
+  await owner.as.mutation(api.brandKits.save, {
     organizationId: team,
-    brand: { color: "#112233" },
+    kit: { colors: { primary: "#112233" } },
   });
   const acme = await owner.as.mutation(api.clients.create, { organizationId: team, name: "Acme" });
   const bright = await owner.as.mutation(api.clients.create, {

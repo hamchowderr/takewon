@@ -53,7 +53,7 @@ async function agency() {
 }
 
 async function setLogo(owner: Awaited<ReturnType<typeof addPerson>>, team: string, logo: string) {
-  await owner.as.mutation(api.teamSettings.setBrand, { organizationId: team, brand: { logo } });
+  await owner.as.mutation(api.brandKits.save, { organizationId: team, kit: { logos: { full: logo } } });
 }
 
 describe("the agency's uploaded logo in a client's portal", () => {

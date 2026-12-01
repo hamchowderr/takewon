@@ -17,8 +17,8 @@ vi.mock("@/lib/use-team", () => ({
 }));
 vi.mock("@/lib/use-guard-redirect", () => ({ useGuardRedirect: () => {} }));
 // The brand form and the content goals screens have their own tests.
-vi.mock("@/components/settings/brand-form", () => ({
-  BrandForm: () => <p>Brand form</p>,
+vi.mock("@/components/onboarding/brand-step", () => ({
+  BrandStep: () => <p>Brand form</p>,
 }));
 vi.mock("@/components/onboarding/content-goals-flow", () => ({
   ContentGoalsFlow: ({ hasToolkit }: { hasToolkit: boolean }) => (

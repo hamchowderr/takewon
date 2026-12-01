@@ -145,9 +145,18 @@ async function setUp(input: Record<string, unknown> = {}) {
     await ctx.db.insert("teamSettings", {
       organizationId: team,
       maxParallelJobs: 4,
-      brand: { color: "#1d4ed8", font: "The Bold Font", logo: "https://files.example/logo.png" },
       agent: { model: null, houseRules: "", platforms: [] },
     } as never);
+    await ctx.db.insert("brandKits", {
+      organizationId: team,
+      kit: {
+        colors: { primary: "#1d4ed8" },
+        fonts: { heading: "The Bold Font" },
+        logos: { full: "https://files.example/logo.png" },
+      },
+      updatedAt: 0,
+      updatedBy: "test",
+    });
     return await ctx.db.insert("automations", {
       organizationId: team,
       name: "Podcast carousels",

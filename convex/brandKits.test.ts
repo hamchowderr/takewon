@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { api, internal } from "./_generated/api";
+import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { brandOfKit, resolveBrandKit, stackKits } from "./lib/brandKits";
 import { brandAndMusicOf } from "./lib/queue";
@@ -201,75 +201,21 @@ describe("the Brand page", () => {
   });
 });
 
-describe("the brand teams kept before there were kits", () => {
-  test("is read until the first save, which keeps it and adds the rest", async () => {
-    const { t, team, owner } = await agency();
-    await t.run((ctx) =>
-      ctx.db.insert("teamSettings", {
-        organizationId: team,
-        maxParallelJobs: 3,
-        brand: { color: "#ABCDEF", font: "Old Font", music: "https://example.com/old.mp3" },
-      }),
-    );
-    expect(await t.run((ctx) => brandAndMusicOf(ctx, team))).toEqual({
-      brand: { color: "#ABCDEF", font: "Old Font", music: "https://example.com/old.mp3" },
-      music: [{ name: "Background music", file: "https://example.com/old.mp3" }],
-    });
-    const page = await owner.as.query(api.brandKits.get, { organizationId: team });
+describe("a team or client without a kit", () => {
+  test("has an empty one until the first save, which makes its row", async () => {
+    const { t, team, owner, client } = await agency();
+    expect(await t.run((ctx) => brandAndMusicOf(ctx, team))).toEqual({ brand: {}, music: [] });
+    expect(
+      await t.run((ctx) => resolveBrandKit(ctx, { organizationId: team, clientId: client })),
+    ).toMatchObject({ kit: {}, music: [] });
     await owner.as.mutation(api.brandKits.save, {
       organizationId: team,
-      kit: { ...page!.own, colors: { ...page!.own.colors, accent: "#000000" } },
+      kit: { colors: { primary: "#333333" } },
     });
-    const finished = await t.run((ctx) => resolveBrandKit(ctx, { organizationId: team }));
-    expect(finished.kit).toEqual({
-      colors: { primary: "#ABCDEF", accent: "#000000" },
-      fonts: { heading: "Old Font" },
-      music: [{ name: "Background music", file: "https://example.com/old.mp3" }],
-    });
-  });
-
-  test("the old brand form still saves into the kit and keeps its other parts", async () => {
-    const { t, team, owner } = await agency();
-    await owner.as.mutation(api.brandKits.save, {
-      organizationId: team,
-      kit: { colors: { primary: "#111111", accent: "#222222" }, fonts: { body: "Geist" } },
-    });
-    await owner.as.mutation(api.teamSettings.setBrand, {
-      organizationId: team,
-      brand: { color: "#333333", font: "Archivo" },
-    });
-    const finished = await t.run((ctx) => resolveBrandKit(ctx, { organizationId: team }));
-    expect(finished.kit).toEqual({
-      colors: { primary: "#333333", accent: "#222222" },
-      fonts: { heading: "Archivo", body: "Geist" },
-    });
-  });
-
-  test("copying old brands makes kit rows once, and leaves teams with nothing alone", async () => {
-    const { t, team, client } = await agency();
-    const empty = await addTeam(t, "Empty Team");
-    await t.run(async (ctx) => {
-      await ctx.db.insert("teamSettings", {
-        organizationId: team,
-        maxParallelJobs: 3,
-        brand: { logo: "https://example.com/logo.png" },
-      });
-      await ctx.db.insert("teamSettings", { organizationId: empty, maxParallelJobs: 3 });
-      await ctx.db.patch(client, { brand: { color: "#FF0000" } });
-    });
-    const teams = await t.mutation(internal.brandKits.copyOldBrands, { table: "teamSettings" });
-    const clients = await t.mutation(internal.brandKits.copyOldBrands, { table: "clients" });
-    expect([teams.copied, clients.copied]).toEqual([1, 1]);
-    expect((await t.mutation(internal.brandKits.copyOldBrands, { table: "clients" })).copied).toBe(
-      0,
-    );
     const rows = await t.run((ctx) => ctx.db.query("brandKits").collect());
-    expect(rows.map((row) => row.kit)).toEqual(
-      expect.arrayContaining([
-        { logos: { full: "https://example.com/logo.png" } },
-        { colors: { primary: "#FF0000" } },
-      ]),
-    );
+    expect(rows.map((row) => [row.clientId ?? null, row.kit])).toEqual([
+      [null, { colors: { primary: "#333333" } }],
+    ]);
   });
 
   test("deleting a client deletes its kit", async () => {

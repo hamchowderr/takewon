@@ -14,9 +14,8 @@ import { checkedMusic, checkFile, goneMessage } from "./brand";
  * the agent, MCP and the Brand page all read the finished kit from that one function, so
  * none of them can disagree.
  *
- * Kits live in `brandKits`. Before there were kits, a team kept its logo, colour, font,
- * card, intro, outro and music on `teamSettings`, and a client on its own row. Those are
- * still read for a team or client that has no kit row yet; the first save makes the row.
+ * Kits live in `brandKits`, one row for the team and one for each client that has its own.
+ * A team or client without a row has an empty kit; the first save makes the row.
  */
 export type BrandKit = Infer<typeof brandKitValidator>;
 export type MusicTrack = { name: string; file: string };
@@ -93,7 +92,7 @@ export function kitValue(kit: BrandKit, path: KitPath): string | undefined {
   return typeof value === "string" && value ? value : undefined;
 }
 
-function withValue(kit: BrandKit, path: KitPath, value: string | undefined): BrandKit {
+export function withValue(kit: BrandKit, path: KitPath, value: string | undefined): BrandKit {
   const [group, key] = path.split(".") as [string, string | undefined];
   const copy = { ...kit } as Record<string, unknown>;
   if (!key) {
@@ -107,24 +106,6 @@ function withValue(kit: BrandKit, path: KitPath, value: string | undefined): Bra
   if (Object.keys(inner).length > 0) copy[group] = inner;
   else delete copy[group];
   return copy as BrandKit;
-}
-
-/** A kit made from the brand a team or client kept before there were kits. */
-export function kitFromBrand(
-  brand: Partial<Record<string, string | undefined>> | undefined,
-  music: MusicTrack[] | undefined,
-): BrandKit {
-  let kit: BrandKit = {};
-  if (brand?.logo) kit = withValue(kit, "logos.full", brand.logo);
-  if (brand?.color) kit = withValue(kit, "colors.primary", brand.color);
-  if (brand?.font) kit = withValue(kit, "fonts.heading", brand.font);
-  for (const key of ["card", "intro", "outro"] as const) {
-    if (brand?.[key]) kit = withValue(kit, key, brand[key]);
-  }
-  // Before the library there was one track, kept on the brand itself.
-  const tracks = music ?? (brand?.music ? [{ name: "Background music", file: brand.music }] : []);
-  if (tracks.length > 0) kit = { ...kit, music: tracks };
-  return kit;
 }
 
 /**
@@ -162,22 +143,14 @@ export async function kitRow(
     .first();
 }
 
-/** The team's own kit, as saved: its kit row, or what it kept before there were kits. */
+/** The team's own kit, as saved. Empty until the team saves one. */
 export async function teamKit(ctx: QueryCtx, organizationId: string): Promise<BrandKit> {
-  const row = await kitRow(ctx, organizationId, null);
-  if (row) return row.kit;
-  const settings = await ctx.db
-    .query("teamSettings")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .first();
-  return kitFromBrand(settings?.brand, settings?.music);
+  return (await kitRow(ctx, organizationId, null))?.kit ?? {};
 }
 
 /** A client's own kit, as saved: only what the client sets. */
 export async function clientKit(ctx: QueryCtx, client: Doc<"clients">): Promise<BrandKit> {
-  const row = await kitRow(ctx, client.organizationId, client._id);
-  if (row) return row.kit;
-  return kitFromBrand(client.brand, client.music && client.music.length > 0 ? client.music : []);
+  return (await kitRow(ctx, client.organizationId, client._id))?.kit ?? {};
 }
 
 export type FinishedKit = {
@@ -285,28 +258,6 @@ export async function writeKit(
   }
 }
 
-/**
- * A kit with the brand an older form sends (logo, colour, font, card, intro, outro and
- * music) put in: those settings are replaced, an empty one cleared, and every other part
- * of the kit kept.
- */
-export function kitWithBrand(
-  kit: BrandKit,
-  brand: Partial<Record<string, string>>,
-  music: MusicTrack[] | undefined,
-): BrandKit {
-  let next = kit;
-  next = withValue(next, "logos.full", brand.logo);
-  next = withValue(next, "colors.primary", brand.color);
-  next = withValue(next, "fonts.heading", brand.font);
-  for (const key of ["card", "intro", "outro"] as const) next = withValue(next, key, brand[key]);
-  if (music) {
-    next = { ...next, music };
-    if (music.length === 0) delete next.music;
-  }
-  return next;
-}
-
 /** Every upload a kit points at, with the brand file it is used as. */
 export function kitFiles(
   kit: BrandKit,
@@ -329,18 +280,3 @@ export async function teamKitRows(ctx: QueryCtx, organizationId: string) {
     .take(500);
 }
 
-/**
- * Saves the brand an older form or helper sends (logo, colour, font, card, intro, outro,
- * music) into the team's kit, keeping the kit's other parts. Checks nothing: call
- * `checkedBrand` and `checkedMusic` first.
- */
-export async function saveTeamKitFromBrand(
-  ctx: MutationCtx,
-  organizationId: string,
-  brand: Partial<Record<string, string>>,
-  music: MusicTrack[] | undefined,
-  userId: string,
-): Promise<void> {
-  const kit = kitWithBrand(await teamKit(ctx, organizationId), brand, music);
-  await writeKit(ctx, organizationId, null, kit, userId);
-}

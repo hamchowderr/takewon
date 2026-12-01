@@ -4,10 +4,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { deliveryFolderOf } from "./lib/clients";
 import { MANAGER_ROLES, isMember, requireMember } from "./lib/authz";
-import { checkedBrand, checkedMusic } from "./lib/brand";
-import { brandOfKit, clientKit, kitRow, kitWithBrand, writeKit } from "./lib/brandKits";
+import { brandOfKit, clientKit, kitRow } from "./lib/brandKits";
 import { brandAndMusicOf } from "./lib/queue";
-import { brandValidator, musicValidator } from "./schema";
 import { removePortal } from "./paid/portal";
 
 /** The most clients one team keeps, and the longest name one can have. */
@@ -167,26 +165,6 @@ export const rename = mutation({
       fail("conflict", `There is already a client called ${name}.`);
     }
     await ctx.db.patch(client._id, { name });
-  },
-});
-
-/** Sets the client's own logo, colour, font and music. Anything left empty uses the team's. */
-export const setBrand = mutation({
-  args: { clientId: v.id("clients"), brand: brandValidator, music: v.optional(musicValidator) },
-  handler: async (ctx, args) => {
-    const { client, userId } = await loadForMember(ctx, args.clientId);
-    const saved = await clientKit(ctx, client);
-    const brand = await checkedBrand(ctx, client.organizationId, args.brand, brandOfKit(saved));
-    const music = args.music
-      ? await checkedMusic(ctx, client.organizationId, args.music, saved.music)
-      : undefined;
-    await writeKit(
-      ctx,
-      client.organizationId,
-      client._id,
-      kitWithBrand(saved, brand, music),
-      userId,
-    );
   },
 });
 

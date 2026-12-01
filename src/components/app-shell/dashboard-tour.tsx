@@ -13,7 +13,7 @@ import { CALENDAR_TOUR } from "@/components/calendar/calendar-tour";
 import { LIBRARY_TOUR } from "@/components/library/library-tour";
 import { PROJECT_TOUR } from "@/components/projects/project-tour";
 import { REVIEW_TOUR } from "@/components/review/review-tour";
-import { BRAND_TOUR } from "@/components/settings/brand-tour";
+import { BRAND_TOUR } from "@/components/brand/brand-tour";
 import type { TourId } from "@/components/tours/page-tour";
 import { useSidebar } from "@/components/ui/sidebar";
 import { type Tour, type TourEnd, TourProvider, useTour } from "@/components/ui/tour";

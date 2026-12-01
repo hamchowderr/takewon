@@ -5,7 +5,7 @@ import { NEW_AUTOMATION_TOUR } from "../src/components/automations/new-automatio
 import { LIBRARY_TOUR } from "../src/components/library/library-tour";
 import { PROJECT_TOUR } from "../src/components/projects/project-tour";
 import { REVIEW_TOUR } from "../src/components/review/review-tour";
-import { BRAND_TOUR } from "../src/components/settings/brand-tour";
+import { BRAND_TOUR } from "../src/components/brand/brand-tour";
 import type { Tour } from "../src/components/ui/tour";
 
 // Each page's own guided tour, in a real browser against a real local backend: it starts
