@@ -299,9 +299,17 @@ export function UploadInput({ uploader }: { uploader: Uploader }) {
 }
 
 /** Upload and Paste a link, for the top of the Library. */
-export function UploadButtons({ uploader }: { uploader: Uploader }) {
+export function UploadButtons({
+  uploader,
+  inDropArea = false,
+}: {
+  uploader: Uploader;
+  /** The drop area below already has Choose files and the link field: say each once. */
+  inDropArea?: boolean;
+}) {
   const [pasting, setPasting] = useState(false);
   if (!uploader.storage) return null;
+  if (inDropArea) return <FromThisComputerButton />;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <FromThisComputerButton />
