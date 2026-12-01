@@ -1,7 +1,7 @@
 import { CLEANUP_DEFAULTS } from "@takewon/automation-core";
 import { describe, expect, test } from "vitest";
 import type { Id } from "./_generated/dataModel";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { startRun } from "./lib/runner";
 import { addPerson, addTeam, backend } from "./test.setup";
 
@@ -51,14 +51,17 @@ async function setUp() {
         updatedAt: 0,
       }),
     );
-  const start = (automationId: Id<"automations">) =>
+  const start = (automationId: Id<"automations">, uploadId?: Id<"uploads">) =>
     t.run(async (ctx) => {
       const automation = (await ctx.db.get(automationId))!;
       const started = await startRun(
         ctx,
         automation,
         "webhook",
-        { file_url: "https://files.example/talk.mp4" },
+        {
+          file_url: "https://files.example/talk.mp4",
+          ...(uploadId ? { upload_id: uploadId } : {}),
+        },
         maya.id,
       );
       if (!started.ok) throw new Error(started.message);
@@ -200,5 +203,61 @@ describe("the team's default edit style", () => {
     });
     const run = await start(await add(team, styledNodes("")));
     expect(run.editStyles).toBeUndefined();
+  });
+});
+
+describe("the edit style picked for an upload", () => {
+  const record = (
+    t: ReturnType<typeof backend>,
+    organizationId: string,
+    createdBy: string,
+    editStyle?: { id: string; strength: "light" | "normal" | "strong" },
+  ) =>
+    t.mutation(internal.storage.recordUpload, {
+      organizationId,
+      key: `Uploads/talk-${Math.random()}.mp4`,
+      fileName: "talk.mp4",
+      contentType: "video/mp4",
+      size: 5000,
+      createdBy,
+      ...(editStyle ? { editStyle } : {}),
+    });
+
+  test("comes before the team's default, and after a style the step picks", async () => {
+    const { t, team, maya, add, start } = await setUp();
+    await maya.as.mutation(api.editStyleDefault.set, {
+      organizationId: team,
+      style: "builtin:edit_style/boardroom",
+    });
+    const upload = await record(t, team, maya.id, {
+      id: "builtin:edit_style/rapid-fire",
+      strength: "light",
+    });
+    const graph = styledNodes("");
+    graph.nodes[0]!.input = {};
+    const styled = await start(await add(team, graph), upload);
+    expect(styled.editStyles?.[0]).toMatchObject({ name: "Rapid Fire", strength: "light" });
+
+    // The step's own strength still counts with the upload's style.
+    const strong = await start(await add(team, styledNodes("", "strong")), upload);
+    expect(strong.editStyles?.[0]).toMatchObject({ name: "Rapid Fire", strength: "strong" });
+
+    const own = await start(await add(team, styledNodes("builtin:edit_style/bare-take")), upload);
+    expect(own.editStyles?.[0]).toMatchObject({ name: "Bare Take" });
+
+    // An upload with no style picked uses the team's default.
+    const plain = await record(t, team, maya.id);
+    const teams = await start(await add(team, styledNodes("")), plain);
+    expect(teams.editStyles?.[0]).toMatchObject({ name: "Boardroom" });
+  });
+
+  test("must be a style in the team's library", async () => {
+    const { t, team, maya } = await setUp();
+    await expect(
+      record(t, team, maya.id, { id: "saved:nope", strength: "normal" }),
+    ).rejects.toThrow(/not in your library/);
+    await expect(
+      record(t, team, maya.id, { id: "builtin:piece/lower_third", strength: "normal" }),
+    ).rejects.toThrow(/not in your library/);
   });
 });

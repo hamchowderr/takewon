@@ -113,3 +113,50 @@ test("the style picker fits a phone", async ({ page }) => {
   if (SHOTS)
     await page.screenshot({ path: `${SHOTS}/Edit Styles Phone.png`, animations: "disabled" });
 });
+
+test("an upload picks its own edit style for a step that picks none", async ({ page }) => {
+  await signUp(page, "Tomas Reyes", `tomas.styles.${stamp}@example.test`, "Reyes Reels");
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+
+  // The ready-made's step picks Keynote; taken off, it follows each upload's style.
+  const node = await openStyledAutomation(page);
+  await expect(async () => {
+    await node.click();
+    await expect(page.getByRole("combobox", { name: "Style" })).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  const panel = page.getByRole("complementary", { name: "Settings for this step" });
+  await panel.getByRole("combobox", { name: "Style" }).click();
+  await page.getByRole("option", { name: "The upload's, or your team's default" }).click();
+  await expect(node).toContainText("The upload's or team's style");
+  await page.getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+  await page.goto("/library");
+  const onUpload = page.getByRole("region", { name: "On this upload" });
+  const style = onUpload.getByRole("combobox", { name: "Edit style" });
+  await expect(style).toContainText("Your team's default");
+  await style.click();
+  await page.getByRole("option", { name: "Rapid Fire" }).click();
+  await onUpload.getByRole("radio", { name: "Strong" }).click();
+  if (SHOTS)
+    await onUpload.screenshot({
+      path: `${SHOTS}/Edit Style On This Upload.png`,
+      animations: "disabled",
+    });
+  await page.getByLabel("Choose files to upload").setInputFiles("e2e/fixtures/clip.webm");
+  await expect(page.getByLabel(/^Open V\d+ clip$/)).toBeVisible({ timeout: 30_000 });
+
+  // Run on the file, it is edited in the upload's style.
+  await page.getByLabel(/^Open V\d+ clip$/).click();
+  await page.getByRole("button", { name: "Pick an automation" }).click();
+  await page.getByRole("menuitem", { name: /Edit In A Style/ }).click();
+  const ran = page.getByRole("list", { name: "Ran on this file" });
+  await ran.getByRole("link").first().click({ timeout: 30_000 });
+  await expect(page.getByText("Edited in Rapid Fire, Strong.")).toBeVisible();
+  if (SHOTS)
+    await page.screenshot({ path: `${SHOTS}/Run Edited In Style.png`, animations: "disabled" });
+});

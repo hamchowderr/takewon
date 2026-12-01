@@ -657,6 +657,8 @@ export function LibraryView() {
               organizationId={team.id}
               skipped={uploader.skipped}
               onSkippedChange={uploader.setSkipped}
+              editStyle={uploader.editStyle}
+              onEditStyleChange={uploader.setEditStyle}
             />
           ) : null}
 
