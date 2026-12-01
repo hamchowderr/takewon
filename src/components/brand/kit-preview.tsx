@@ -11,9 +11,20 @@ const color = (value: string | undefined, fallback: string) =>
 /**
  * A vertical frame drawn from a kit: its background, logo, a heading in its heading font
  * and a caption line with the spoken word in the accent colour, and its colours under it.
- * It is a sketch of the kit, not a render: the toolkit draws the real thing.
+ * With a person on camera, their name lower third too. It is a sketch of the kit, not a
+ * render: the toolkit draws the real thing.
  */
-export function KitPreview({ kit, name }: { kit: BrandKit; name: string }) {
+export function KitPreview({
+  kit,
+  name,
+  lowerThird,
+  label = `Preview of ${name}'s brand kit`,
+}: {
+  kit: BrandKit;
+  name: string;
+  label?: string;
+  lowerThird?: { name: string; title: string } | null;
+}) {
   const logo = useFileLink(kit.logos?.light ?? kit.logos?.full ?? kit.logos?.mark);
   const background = color(kit.colors?.background, "#18181B");
   const text = color(kit.colors?.text, "#FFFFFF");
@@ -28,7 +39,7 @@ export function KitPreview({ kit, name }: { kit: BrandKit; name: string }) {
   ].filter((value): value is string => Boolean(value && HEX.test(value)));
   const heading = kit.fonts?.heading;
   return (
-    <figure className="flex w-56 flex-col gap-3" aria-label={`Preview of ${name}'s brand kit`}>
+    <figure className="flex w-56 flex-col gap-3" aria-label={label}>
       <div
         className="relative flex aspect-[9/16] flex-col justify-between overflow-hidden rounded-2xl p-4 shadow-sm"
         style={{ backgroundColor: background }}
@@ -49,6 +60,24 @@ export function KitPreview({ kit, name }: { kit: BrandKit; name: string }) {
         >
           How we film a week of posts in one day
         </p>
+        {lowerThird?.name && (
+          <div className="flex flex-col self-start" data-lower-third>
+            <span
+              className="rounded-t-sm px-2 py-0.5 text-sm font-bold"
+              style={{ backgroundColor: main, color: background }}
+            >
+              {lowerThird.name}
+            </span>
+            {lowerThird.title && (
+              <span
+                className="rounded-b-sm px-2 py-0.5 text-xs"
+                style={{ backgroundColor: background, color: text }}
+              >
+                {lowerThird.title}
+              </span>
+            )}
+          </div>
+        )}
         <p
           className="self-center rounded-md px-2 py-1 text-center text-sm font-bold uppercase"
           style={{

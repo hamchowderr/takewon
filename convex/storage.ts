@@ -143,6 +143,9 @@ export const startUpload = action({
     purpose: v.optional(v.literal("brand")),
     // Automations that run on every upload, unticked for this one in "On this upload".
     skipAutomations: v.optional(v.array(v.id("automations"))),
+    // "Brand: Me" picked in "On this upload": runs on it that are not for a client use
+    // the sender's own kit.
+    brandAsMe: v.optional(v.boolean()),
     // The edit style picked in "On this upload" for the files sent now.
     editStyle: v.optional(editStyleChoiceValidator),
     // Sent by the desktop app from a folder another app saves to (Zoom, OBS, Google
@@ -183,6 +186,7 @@ export async function startUploadAs(
     size: number;
     purpose?: "brand";
     skipAutomations?: Doc<"automations">["_id"][];
+    brandAsMe?: boolean;
     editStyle?: { id: string; strength: EditStrength };
     source?: UploadSource;
     inParts?: boolean;
@@ -239,6 +243,7 @@ export async function startUploadAs(
     ...(args.skipAutomations?.length
       ? { skipAutomations: args.skipAutomations.slice(0, 100) }
       : {}),
+    ...(args.brandAsMe && args.purpose !== "brand" ? { brandUserId: args.userId } : {}),
     ...(args.editStyle ? { editStyle: args.editStyle } : {}),
   });
   return { uploadId, uploadUrl: plan.uploadUrl, parts: plan.parts };
@@ -827,6 +832,7 @@ export const recordUpload = internalMutation({
     ),
     partsUploadId: v.optional(v.string()),
     skipAutomations: v.optional(v.array(v.id("automations"))),
+    brandUserId: v.optional(v.string()),
     editStyle: v.optional(editStyleChoiceValidator),
   },
   handler: async (ctx, args) => {

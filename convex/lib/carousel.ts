@@ -18,7 +18,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { addLibraryItem } from "./library";
 import type { PickAnswer } from "./moments";
 import { wordsFor } from "./moments";
-import { brandOf } from "./queue";
+import { brandOfRun } from "./queue";
 import { advance, enqueueAll, failStep } from "./runner";
 
 /**
@@ -165,7 +165,7 @@ async function drawCarousels(
   }
   const nodeType = getNodeType("carousel");
   const brand = nodeType
-    ? withBrand(nodeType, {}, await brandOf(ctx, run.organizationId, run.clientId))
+    ? withBrand(nodeType, {}, await brandOfRun(ctx, run))
     : {};
   const wanted = plan.map(({ source, slides }) => ({
     stepId: CAROUSEL_STEP,

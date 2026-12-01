@@ -1,17 +1,19 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, test } from "vitest";
 
 import { answerQuery } from "@/test/convex";
-import { renderInApp, TEAM } from "@/test/render";
+import { pick, renderInApp, TEAM } from "@/test/render";
 
 import { fileTypesLine, OnThisUpload } from "./on-this-upload";
 
-const seen: { skipped: Id<"automations">[] } = { skipped: [] };
+const seen: { skipped: Id<"automations">[]; asMe: boolean } = { skipped: [], asMe: false };
 function Host() {
   const [skipped, setSkipped] = useState<Id<"automations">[]>([]);
+  const [asMe, setAsMe] = useState(false);
   return (
     <OnThisUpload
       organizationId={TEAM.id}
@@ -20,9 +22,17 @@ function Host() {
         seen.skipped = next;
         setSkipped(next);
       }}
+      asMe={asMe}
+      onAsMeChange={(next) => {
+        seen.asMe = next;
+        setAsMe(next);
+      }}
     />
   );
 }
+
+const picker = (canUseMine: boolean) =>
+  answerQuery(api.brandKits.picker, { canUseMine, you: "u1", people: [] });
 
 describe("On this upload", () => {
   test("names the kinds of file in words", () => {
@@ -56,5 +66,28 @@ describe("On this upload", () => {
     renderInApp(<Host />);
     expect(screen.getByText(/No automation runs on uploads by itself/)).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  test("Brand: Me sends the next files in your own kit", async () => {
+    const user = userEvent.setup();
+    answerQuery(api.automations.runOnUpload, [
+      { _id: "a1", name: "Podcast clips", fileTypes: ["video"] },
+    ]);
+    picker(true);
+    renderInApp(<Host />);
+    const brand = screen.getByLabelText("Brand kit for these files");
+    expect(brand).toHaveTextContent("Team kit");
+    await pick(user, brand, "Me, in my brand kit");
+    expect(seen.asMe).toBe(true);
+    expect(brand).toHaveTextContent("Me, in my brand kit");
+  });
+
+  test("a team of one, with only the team's kit, gets no brand choice", () => {
+    answerQuery(api.automations.runOnUpload, [
+      { _id: "a1", name: "Podcast clips", fileTypes: ["video"] },
+    ]);
+    picker(false);
+    renderInApp(<Host />);
+    expect(screen.queryByLabelText("Brand kit for these files")).toBeNull();
   });
 });

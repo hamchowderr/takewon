@@ -6,6 +6,7 @@ import { useQuery } from "convex/react";
 import Link from "next/link";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { PickList } from "@/components/ui/pick-list";
 
 import { UploadEditStyle, type UploadStyle } from "./upload-edit-style";
 
@@ -24,27 +25,54 @@ export function fileTypesLine(types: readonly (keyof typeof FILE_WORDS)[]): stri
  * upload gets, then each automation set to run by itself, ticked, so one can sit out the
  * files sent now. Those set to ask first show on each file's page instead. Also the edit
  * style for those files, when one is picked.
+ *
+ * "Brand: Me" makes the runs on the files sent now use your own kit over the team's,
+ * except automations that are for a client, which keep the client's.
  */
 export function OnThisUpload({
   organizationId,
   skipped,
   onSkippedChange,
+  asMe = false,
+  onAsMeChange,
   editStyle = null,
   onEditStyleChange,
 }: {
   organizationId: string;
   skipped: Id<"automations">[];
   onSkippedChange: (skipped: Id<"automations">[]) => void;
+  asMe?: boolean;
+  onAsMeChange?: (asMe: boolean) => void;
   editStyle?: UploadStyle;
   onEditStyleChange?: (editStyle: UploadStyle) => void;
 }) {
   const automations = useQuery(api.automations.runOnUpload, { organizationId });
+  const picker = useQuery(api.brandKits.picker, { organizationId });
+  const showBrand = Boolean(onAsMeChange && picker?.canUseMine && automations?.length);
   return (
     <section aria-labelledby="on-this-upload" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h2 id="on-this-upload" className="text-sm font-medium">
-          On this upload
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="on-this-upload" className="text-sm font-medium">
+            On this upload
+          </h2>
+          {showBrand && (
+            <label className="text-muted-foreground flex items-center gap-2 text-sm">
+              Brand
+              <PickList
+                aria-label="Brand kit for these files"
+                size="sm"
+                className="text-foreground"
+                value={asMe ? "me" : ""}
+                onChange={(next) => onAsMeChange?.(next === "me")}
+                options={[
+                  { value: "", label: "Team kit" },
+                  { value: "me", label: "Me, in my brand kit" },
+                ]}
+              />
+            </label>
+          )}
+        </div>
         <p className="text-muted-foreground text-sm">
           Every upload gets its transcript, SRT and storyboard draft.
           {automations && automations.length > 0

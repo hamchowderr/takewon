@@ -284,6 +284,8 @@ export const get = query({
       enabled: automation.enabled,
       // The client it works for; null when it is for the team itself.
       clientId: automation.clientId ?? null,
+      // "Brand: Me": whose own kit its runs use, when it is not for a client.
+      brandUserId: automation.brandUserId ?? null,
       // The version triggers run, when the canvas is showing a draft of something else.
       // Null when what is above is the live version.
       live: draft ? versionOf(automation) : null,
@@ -622,13 +624,20 @@ async function makeFollowOn(
     nodes: starter.nodes,
     edges: starter.edges,
   };
-  const brand = await brandOf(ctx, automation.organizationId, automation.clientId);
+  const brand = await brandOf(
+    ctx,
+    automation.organizationId,
+    automation.clientId,
+    automation.brandUserId,
+  );
   const problem = automationProblem(content.trigger, content.nodes, content.edges, brand);
   const automationId = await ctx.db.insert("automations", {
     organizationId: automation.organizationId,
     ...content,
-    // Made for the same client, it uses that client's brand like the one it follows.
+    // Made for the same client, or the same person's kit, it uses that brand like the one
+    // it follows.
     ...(automation.clientId ? { clientId: automation.clientId } : {}),
+    ...(automation.brandUserId ? { brandUserId: automation.brandUserId } : {}),
     starterId: starter.id,
     enabled: problem === null,
     hookToken: randomToken(),
@@ -760,7 +769,10 @@ async function problemOf(
   const { organizationId } = automation;
   await withTeamSteps(ctx, organizationId);
   return (
-    versionProblem(version, await brandOf(ctx, organizationId, automation.clientId)) ??
+    versionProblem(
+      version,
+      await brandOf(ctx, organizationId, automation.clientId, automation.brandUserId),
+    ) ??
     (await storageProblemOf(ctx, organizationId, version)) ??
     (await linkProblem(ctx, automation, version))
   );
@@ -957,6 +969,7 @@ async function describeAutomation(ctx: QueryCtx, automation: Doc<"automations">)
     ctx,
     automation.organizationId,
     automation.clientId,
+    automation.brandUserId,
   );
   return {
     outline: outline(draft, brand),
@@ -1097,7 +1110,12 @@ async function changeAutomation(
     throw caught;
   }
   const { enabled, draft } = await storeChanges(ctx, automation, next, userId, asDraft);
-  const brand = await brandOf(ctx, automation.organizationId, automation.clientId);
+  const brand = await brandOf(
+    ctx,
+    automation.organizationId,
+    automation.clientId,
+    automation.brandUserId,
+  );
   const links = await linkProblem(ctx, automation, next);
   return {
     outline: outline(next, brand),
@@ -1128,7 +1146,7 @@ export async function switchAutomation(
     const problem =
       versionProblem(
         automation,
-        await brandOf(ctx, automation.organizationId, automation.clientId),
+        await brandOf(ctx, automation.organizationId, automation.clientId, automation.brandUserId),
       ) ??
       (await storageProblemOf(ctx, automation.organizationId, automation)) ??
       (await linkProblem(ctx, automation, automation));

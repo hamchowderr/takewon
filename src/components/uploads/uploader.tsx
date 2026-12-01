@@ -80,6 +80,8 @@ export function useUploader() {
   const [dragging, setDragging] = useState(false);
   // Automations that run by themselves, unticked under On this upload for the files sent now.
   const [skipped, setSkipped] = useState<Id<"automations">[]>([]);
+  // "Brand: Me" under On this upload: runs on the files sent now use your own kit.
+  const [asMe, setAsMe] = useState(false);
   // The edit style picked under On this upload for the files sent now; null for the team's.
   const [editStyle, setEditStyle] = useState<UploadStyle>(null);
   const sending = Object.keys(inFlight).length > 0;
@@ -205,6 +207,7 @@ export function useUploader() {
           contentType: file.type,
           size: file.size,
           ...(skipped.length > 0 ? { skipAutomations: skipped } : {}),
+          ...(asMe ? { brandAsMe: true } : {}),
           ...(editStyle ? { editStyle } : {}),
         });
         uploadId = started.uploadId;
@@ -294,6 +297,8 @@ export function useUploader() {
     drop,
     skipped,
     setSkipped,
+    asMe,
+    setAsMe,
     editStyle,
     setEditStyle,
   };

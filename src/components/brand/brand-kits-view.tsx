@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTeam } from "@/lib/team-context";
 
 type Listed = NonNullable<ReturnType<typeof useQuery<typeof api.brandKits.list>>>;
-type Summary = Listed["team"];
+type Summary = Omit<Listed["team"], "name">;
 
 function Swatches({ colors }: { colors: string[] }) {
   if (colors.length === 0) {
@@ -71,8 +71,9 @@ const count = (amount: number, one: string, many: string) =>
   `${amount} ${amount === 1 ? one : many}`;
 
 /**
- * Brand: the team's kit, and one for each client on top of it. Every automation and the
- * agent use these by themselves; a client's work uses its kit.
+ * Brand: the team's kit, your own and one for each client, both on top of the team's.
+ * Every automation and the agent use these by themselves; a client's work uses its kit,
+ * and work you pick "Brand: Me" for uses yours. A team of one sees only the team's kit.
  */
 export function BrandKitsView() {
   const team = useActiveTeam();
@@ -108,6 +109,23 @@ export function BrandKitsView() {
               />
             </ul>
           </section>
+          {kits.mine && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-muted-foreground text-sm font-medium">Just you</h2>
+              <ul>
+                <KitRow
+                  href="/brand/me"
+                  name="My Brand Kit"
+                  kit={kits.mine}
+                  line={
+                    kits.mine.filled === 0
+                      ? "Uses your team's kit. Used when you pick Brand: Me."
+                      : `${count(kits.mine.filled, "setting", "settings")} of your own. Used when you pick Brand: Me.`
+                  }
+                />
+              </ul>
+            </section>
+          )}
           <section className="flex flex-col gap-3">
             <h2 className="text-muted-foreground text-sm font-medium">Clients</h2>
             {kits.clients.length === 0 ? (

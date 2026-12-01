@@ -1002,6 +1002,7 @@ function Editor({ automation }: { automation: Loaded }) {
                 <ClientPicker
                   automationId={automation._id}
                   clientId={automation.clientId ?? null}
+                  brandUserId={automation.brandUserId ?? null}
                 />
                 <DropboxSend automationId={automation._id} />
                 <div role="group" aria-label="History" className="flex items-center">

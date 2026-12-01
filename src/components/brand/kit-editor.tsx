@@ -42,8 +42,8 @@ function setAt(kit: BrandKit, path: KitPath, value: string): BrandKit {
 }
 
 /**
- * Under a client's empty setting: what its videos get from the team's kit instead, so
- * nobody wonders what an empty box means.
+ * Under an empty setting in a client's kit or yours: what its videos get from the team's
+ * kit instead, so nobody wonders what an empty box means.
  */
 function FromTeam({ show, children }: { show: boolean; children: ReactNode }) {
   if (!show) return null;
@@ -273,6 +273,74 @@ function ExtraColors({
   );
 }
 
+type OnCamera = NonNullable<Loaded["onCamera"]>;
+
+/**
+ * Who you are on camera, in your own kit: what your name lower third says, and the photo
+ * used for you. Left empty, your account name and the title on your profile are used.
+ */
+function YouOnCamera({
+  kit,
+  onCamera,
+  onChange,
+}: {
+  kit: BrandKit;
+  onCamera: OnCamera;
+  onChange: (kit: BrandKit) => void;
+}) {
+  const person = kit.person ?? {};
+  const set = (key: "name" | "title" | "headshot", value: string) =>
+    onChange({ ...kit, person: { ...person, [key]: value } });
+  return (
+    <SettingsSection
+      title="You On Camera"
+      description="Your name lower third in videos made with Brand: Me. Left empty, your account name and profile title are used."
+    >
+      <SettingRow label="Name" htmlFor="kit-person-name" description="As it shows under you.">
+        <Input
+          id="kit-person-name"
+          value={person.name ?? ""}
+          onChange={(event) => set("name", event.target.value)}
+          placeholder={onCamera.name || "Your name"}
+          maxLength={60}
+          autoComplete="off"
+          className="w-72"
+        />
+      </SettingRow>
+      <SettingRow
+        label="Title"
+        htmlFor="kit-person-title"
+        description="The line under your name, such as Host or Founder."
+      >
+        <Input
+          id="kit-person-title"
+          value={person.title ?? ""}
+          onChange={(event) => set("title", event.target.value)}
+          placeholder={onCamera.title || "Host"}
+          maxLength={60}
+          autoComplete="off"
+          className="w-72"
+        />
+      </SettingRow>
+      <SettingRow
+        label="Headshot"
+        description="A photo of you, for cards that show who is talking."
+      >
+        <div className="flex w-72 flex-col gap-1">
+          <FileChoice
+            id="kit-person-headshot"
+            label="Headshot"
+            value={person.headshot ?? ""}
+            onChange={(next) => set("headshot", next)}
+            upload="image"
+            preview
+          />
+        </div>
+      </SettingRow>
+    </SettingsSection>
+  );
+}
+
 /** Drops what was typed empty, so a client's empty setting comes from the team again. */
 function cleaned(kit: BrandKit): BrandKit {
   const out: Record<string, unknown> = {};
@@ -307,9 +375,18 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
   const team = loaded.team;
   const disabled = !loaded.canEdit;
   const isClient = loaded.clientId !== null;
+  // A client's kit and yours fill in on top of the team's.
+  const layered = isClient || loaded.mine;
   const field = { kit, team, onChange: setTyped, disabled };
   // The preview shows what videos get: what is typed here, on top of the team's kit.
-  const shown = isClient ? stack(team ?? {}, cleaned(kit)) : cleaned(kit);
+  const shown = layered ? stack(team ?? {}, cleaned(kit)) : cleaned(kit);
+  const onCamera = loaded.onCamera;
+  const lowerThird = onCamera
+    ? {
+        name: kit.person?.name?.trim() || onCamera.name,
+        title: kit.person?.title?.trim() || onCamera.title,
+      }
+    : null;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -319,6 +396,7 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
       await save({
         organizationId,
         ...(loaded.clientId ? { clientId: loaded.clientId } : {}),
+        ...(loaded.mine ? { mine: true } : {}),
         kit: cleaned(typed),
       });
       setTyped(null);
@@ -332,12 +410,18 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-10">
-      {!isClient && <StartPageTour tourId="brand" />}
+      {!layered && <StartPageTour tourId="brand" />}
       <div className="flex flex-col gap-8 lg:flex-row-reverse lg:items-start lg:gap-12">
         <div className="lg:sticky lg:top-6" data-tour-step-id="tour-brand-welcome">
-          <KitPreview kit={shown} name={loaded.name} />
+          <KitPreview
+            kit={shown}
+            name={loaded.mine ? (lowerThird?.name ?? "You") : loaded.name}
+            {...(loaded.mine ? { label: "Preview of my brand kit" } : {})}
+            lowerThird={lowerThird}
+          />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-10">
+          {onCamera && <YouOnCamera kit={kit} onCamera={onCamera} onChange={setTyped} />}
           <SettingsSection
             title="Logos"
             description="A PNG with a clear background works best. Each version is used where it fits."
@@ -463,9 +547,11 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
           <SettingsSection
             title="Music"
             description={
-              isClient
-                ? "Tracks set here replace your team's library for this client."
-                : "A step that adds music lets you pick a track by name, and uses the first one until you do."
+              loaded.mine
+                ? "Tracks set here replace your team's library for your own videos."
+                : isClient
+                  ? "Tracks set here replace your team's library for this client."
+                  : "A step that adds music lets you pick a track by name, and uses the first one until you do."
             }
             data-tour-step-id="tour-brand-music"
           >
@@ -475,7 +561,7 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
                 onChange={(music) => setTyped({ ...kit, music })}
                 canEdit={!disabled}
               />
-              {isClient && !kit.music?.length && (team?.music?.length ?? 0) > 0 && (
+              {layered && !kit.music?.length && (team?.music?.length ?? 0) > 0 && (
                 <span className="text-muted-foreground text-xs" data-from-team>
                   From your team&apos;s kit: {team!.music!.map((track) => track.name).join(", ")}
                 </span>
@@ -507,7 +593,10 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
   );
 }
 
-/** A client's kit on top of its team's, as videos get it (the same rule the backend uses). */
+/**
+ * A client's kit or yours on top of the team's, as videos get it (the same rule the
+ * backend uses).
+ */
 function stack(team: BrandKit, own: BrandKit): BrandKit {
   const out: Record<string, unknown> = { ...team };
   for (const [group, value] of Object.entries(own)) {
@@ -520,12 +609,13 @@ function stack(team: BrandKit, own: BrandKit): BrandKit {
   return out as BrandKit;
 }
 
-/** One kit on the Brand page: the team's, or a client's on top of it. */
-export function KitEditor({ clientId }: { clientId?: Id<"clients"> }) {
+/** One kit on the Brand page: the team's, or a client's or yours on top of it. */
+export function KitEditor({ clientId, mine }: { clientId?: Id<"clients">; mine?: boolean }) {
   const team = useActiveTeam();
   const loaded = useQuery(api.brandKits.get, {
     organizationId: team.id,
     ...(clientId ? { clientId } : {}),
+    ...(mine ? { mine: true } : {}),
   });
   return (
     <>
@@ -543,7 +633,9 @@ export function KitEditor({ clientId }: { clientId?: Id<"clients"> }) {
           <p className="text-muted-foreground max-w-prose text-sm">
             {clientId
               ? "Only what's different for this client. Anything left empty comes from your team's kit."
-              : "Set once. Every automation uses it by itself, and each client's kit fills in on top of it."}
+              : mine
+                ? "Only what's different when you make content as yourself, with Brand: Me. Anything left empty comes from your team's kit, and only you can see or change it."
+                : "Set once. Every automation uses it by itself, and each client's kit fills in on top of it."}
           </p>
         </div>
         {clientId && loaded && (
@@ -551,7 +643,7 @@ export function KitEditor({ clientId }: { clientId?: Id<"clients"> }) {
             <Link href={`/clients/${clientId}`}>Open client</Link>
           </Button>
         )}
-        {!clientId && loaded?.canEdit && (
+        {!clientId && !mine && loaded?.canEdit && (
           <Button asChild variant="secondary" size="sm" className="ml-auto">
             <Link href="/brand/style-setup">Set up my style</Link>
           </Button>
@@ -571,7 +663,11 @@ export function KitEditor({ clientId }: { clientId?: Id<"clients"> }) {
           </Link>
         </p>
       ) : (
-        <Editor key={loaded.clientId ?? "team"} loaded={loaded} organizationId={team.id} />
+        <Editor
+          key={loaded.clientId ?? (loaded.mine ? "mine" : "team")}
+          loaded={loaded}
+          organizationId={team.id}
+        />
       )}
     </>
   );
