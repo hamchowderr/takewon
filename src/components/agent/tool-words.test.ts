@@ -245,6 +245,9 @@ describe("what came back", () => {
     expect(resultWords("draft_style", { id: "saved:d1", name: "Price Tag" })).toEqual([
       'Saved "Price Tag" as a draft',
     ]);
+    expect(resultWords("draft_edit_style", { id: "saved:e1", name: "Quiet Morning" })).toEqual([
+      'Saved "Quiet Morning" as a draft',
+    ]);
   });
 
   test("the automations, one line each", () => {
@@ -550,6 +553,31 @@ describe("the storyboard tools", () => {
     });
     expect(toolWords("draft_style", { name: "Price Tag", for: "me" }).lines[1]).toMatch(
       /Just for you/,
+    );
+    expect(
+      toolWords("draft_edit_style", {
+        name: "Quiet Morning",
+        pace: "gentle",
+        captions: "Karaoke",
+        graphics: "builtin:motion_preset/calm-creator",
+        broll: "light",
+        music: true,
+      }),
+    ).toEqual({
+      title: "Drafting a new edit style",
+      question: "Save this edit style as a draft?",
+      lines: [
+        '"Quiet Morning", a new edit style',
+        "Gentle cuts that keep breaths",
+        "Karaoke captions",
+        "Motion graphics: calm creator",
+        "B-Roll: light",
+        "A music bed",
+        "On the Effects page, waiting for a team owner or admin to approve it",
+      ],
+    });
+    expect(toolWords("draft_edit_style", { name: "Bare", captions: "none" }).lines[1]).toBe(
+      "No captions",
     );
     expect(toolWords("preview_style", { id: "builtin:piece/lower_third" })).toMatchObject({
       question: "Draw this effect on your newest video?",

@@ -3,9 +3,14 @@ import {
   builtinEntry,
   captionStyleEntry,
   checkDraft,
+  checkEditStyleDraft,
   DRAFT_FOR,
   DRAFT_KINDS,
   DRAFT_PLACES,
+  EDIT_BROLL,
+  EDIT_PACES,
+  EDIT_SHAPES,
+  EDIT_SOUNDS,
   entryBrief,
   entryDetail,
   lookEntry,
@@ -26,6 +31,7 @@ import {
   query,
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
+import { captionSetupOf } from "./lib/captions";
 import { teamLooksOf } from "./lib/looks";
 
 /**
@@ -229,7 +235,33 @@ async function saveDraft(ctx: MutationCtx, userId: string, args: DraftArgs) {
   const checked = checkDraft(draft);
   if (!checked.ok) said("invalid", checked.reason);
   const { body, ...card } = (checked as Extract<typeof checked, { ok: true }>).draft;
+  return insertDraft(ctx, { organizationId, userId, owner, card, body });
+}
 
+/** Keeps a checked draft for the team, or for the person alone, within the team's limits. */
+export async function insertDraft(
+  ctx: MutationCtx,
+  {
+    organizationId,
+    userId,
+    owner,
+    card,
+    body,
+  }: {
+    organizationId: string;
+    userId: string;
+    owner: "team" | "me" | undefined;
+    card: {
+      kind: string;
+      name: string;
+      summary: string;
+      whenToUse: string;
+      whenNotTo: string;
+      tags: string[];
+    };
+    body: unknown;
+  },
+) {
   const saved = await ctx.db
     .query("styleEntries")
     .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
@@ -267,6 +299,67 @@ export const draft = mutation({
 export const draftAs = internalMutation({
   args: { ...draftArgs, userId: v.string() },
   handler: (ctx, { userId, ...args }) => saveDraft(ctx, userId, args),
+});
+
+const editStyleDraftArgs = {
+  organizationId: v.string(),
+  name: v.string(),
+  summary: v.string(),
+  whenToUse: v.string(),
+  whenNotTo: v.optional(v.string()),
+  tags: v.optional(v.array(v.string())),
+  filmed: v.optional(v.string()),
+  pace: v.optional(v.union(...EDIT_PACES.map((one) => v.literal(one)))),
+  captions: v.optional(v.string()),
+  graphics: v.optional(v.string()),
+  plan: v.optional(v.boolean()),
+  behind: v.optional(v.boolean()),
+  punchIns: v.optional(v.boolean()),
+  broll: v.optional(v.union(...EDIT_BROLL.map((one) => v.literal(one)))),
+  brollLook: v.optional(v.union(v.literal("full"), v.literal("window"))),
+  grade: v.optional(
+    v.object({
+      brightness: v.optional(v.number()),
+      contrast: v.optional(v.number()),
+      saturation: v.optional(v.number()),
+      warmth: v.optional(v.number()),
+    }),
+  ),
+  sounds: v.optional(v.union(...EDIT_SOUNDS.map((one) => v.literal(one)))),
+  music: v.optional(v.boolean()),
+  shapes: v.optional(v.array(v.union(...EDIT_SHAPES.map((one) => v.literal(one))))),
+  for: v.optional(v.union(...DRAFT_FOR.map((one) => v.literal(one)))),
+};
+
+type EditStyleDraftArgs = Infer<ReturnType<typeof v.object<typeof editStyleDraftArgs>>>;
+
+async function saveEditStyleDraft(ctx: MutationCtx, userId: string, args: EditStyleDraftArgs) {
+  const { organizationId, for: owner, ...draft } = args;
+  const setup = await captionSetupOf(ctx, organizationId);
+  const checked = checkEditStyleDraft(
+    draft,
+    setup.styles.map((style) => style.name),
+  );
+  if (!checked.ok) said("invalid", checked.reason);
+  const { body, ...card } = (checked as Extract<typeof checked, { ok: true }>).draft;
+  return insertDraft(ctx, { organizationId, userId, owner, card, body });
+}
+
+/**
+ * Saves an edit style described in words (the agent, or an AI app) as a draft: the cut,
+ * captions, motion style, B-Roll, grade, sounds and music, checked like a built-in style.
+ */
+export const draftEditStyle = mutation({
+  args: editStyleDraftArgs,
+  handler: async (ctx, args) => {
+    const { userId } = await requireMember(ctx, args.organizationId);
+    return saveEditStyleDraft(ctx, userId, args);
+  },
+});
+
+export const draftEditStyleAs = internalMutation({
+  args: { ...editStyleDraftArgs, userId: v.string() },
+  handler: (ctx, { userId, ...args }) => saveEditStyleDraft(ctx, userId, args),
 });
 
 /** A saved draft of the team's, and whether the caller may approve or delete it. */

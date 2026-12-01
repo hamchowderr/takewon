@@ -1,3 +1,5 @@
+import { execSync } from "node:child_process";
+
 import { expect, type Page, test } from "./test";
 
 // Edit In A Style in a real browser against a real backend: the ready-made starts with a
@@ -159,4 +161,143 @@ test("an upload picks its own edit style for a step that picks none", async ({ p
   await expect(page.getByText("Edited in Rapid Fire, Strong.")).toBeVisible();
   if (SHOTS)
     await page.screenshot({ path: `${SHOTS}/Run Edited In Style.png`, animations: "disabled" });
+});
+
+const sse = (events: object[]) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
+const DESCRIBED = {
+  name: "Quiet Morning",
+  summary:
+    "Gentle cuts that keep breaths, karaoke captions, calm graphics and a warm grade over a quiet music bed.",
+  whenToUse: "Slow sit-down videos and morning routines.",
+  filmed: "Sit-down",
+  pace: "gentle",
+  captions: "Karaoke",
+  graphics: "builtin:motion_preset/calm-creator",
+  grade: { warmth: 0.3 },
+  sounds: "off",
+  music: true,
+};
+
+test("the agent drafts an edit style from a description, approved on its page", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await signUp(page, "Iris Moreau", `iris.styles.${stamp}@example.test`, "Moreau Mornings");
+  const ask = "Make me a calm, warm style with karaoke captions and quiet music.";
+  await page.route("**/api/agent-controller/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/agent-controller", "");
+    if (path === "/stream") {
+      return route.fulfill({
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+        body: sse([
+          { type: "__thread__", threadId: "t-describe" },
+          {
+            type: "message_start",
+            message: { id: "u-1", role: "user", content: [{ type: "text", text: ask }] },
+          },
+          {
+            type: "message_start",
+            message: {
+              id: "a-1",
+              role: "assistant",
+              content: [
+                {
+                  type: "text",
+                  text: "None of your edit styles is quite that, so I'll save one as a draft: gentle cuts, karaoke captions, Calm Creator graphics, a warm grade and a music bed.",
+                },
+              ],
+            },
+          },
+          {
+            type: "tool_approval_required",
+            toolCallId: "call-draft",
+            toolName: "draft_edit_style",
+            category: null,
+            args: {
+              name: DESCRIBED.name,
+              pace: "gentle",
+              captions: "Karaoke",
+              graphics: DESCRIBED.graphics,
+              music: true,
+            },
+          },
+        ]),
+      });
+    }
+    if (path === "/approve") return route.fulfill({ json: { ok: true } });
+    if (path === "/threads") return route.fulfill({ json: { threads: [] } });
+    if (path.endsWith("/pending")) return route.fulfill({ json: { running: false, events: [] } });
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto("/effects");
+  const agent = page.getByRole("complementary", { name: "Agent" });
+  if (!(await agent.isVisible())) {
+    await page.locator("header").getByRole("button", { name: "Open the agent" }).click();
+  }
+  const box = agent.getByRole("textbox").first();
+  await box.fill(ask);
+  await box.press("Enter");
+  await expect(agent.getByText("Save this edit style as a draft?")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(agent.getByText("Gentle cuts that keep breaths")).toBeVisible();
+  await expect(agent.getByText("Motion graphics: calm creator")).toBeVisible();
+  await expect(agent.getByText("draft_edit_style")).toHaveCount(0);
+  if (SHOTS) {
+    await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${SHOTS}/Agent Drafts An Edit Style.png` });
+  }
+
+  // Saved as the tool saves it once the person says yes.
+  const session = await page.evaluate(async () => {
+    const response = await fetch("/api/auth/get-session");
+    return (await response.json()) as {
+      user: { id: string };
+      session: { activeOrganizationId: string };
+    };
+  });
+  const saved = JSON.parse(
+    execSync(
+      `npx convex run styleLibrary:draftEditStyleAs '${JSON.stringify({
+        organizationId: session.session.activeOrganizationId,
+        userId: session.user.id,
+        ...DESCRIBED,
+      }).replaceAll("'", "'\\''")}'`,
+      { encoding: "utf8" },
+    ),
+  ) as { id: string };
+
+  await page.goto(`/effects/view?id=${encodeURIComponent(saved.id)}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Quiet Morning" })).toBeVisible();
+  await expect(page.getByText(/^Edit style · .* · Waiting for approval$/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What it does" })).toBeVisible();
+  await expect(page.getByText(/Karaoke/).first()).toBeVisible();
+  const bar = page.getByRole("region", { name: "Waiting for approval" });
+  await expect(bar).toContainText("approve it for the team");
+  if (SHOTS) {
+    await page.screenshot({
+      path: `${SHOTS}/Described Edit Style Waiting For Approval.png`,
+      animations: "disabled",
+    });
+  }
+  await bar.getByRole("button", { name: "Approve" }).click();
+  await expect(bar).toBeHidden();
+
+  // Approved, it is one of the team's styles to pick for an upload.
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await page.goto("/library");
+  await page
+    .getByRole("region", { name: "On this upload" })
+    .getByRole("combobox", { name: "Edit style" })
+    .click();
+  await expect(page.getByRole("group", { name: "Saved by your team" })).toContainText(
+    "Quiet Morning",
+  );
 });

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import {
   BLOCK_GUIDE,
   checkStylePreview,
+  draftEditStyle,
   draftStyle,
   getStyle,
   previewStyle,
@@ -54,6 +55,7 @@ const client = {
     const name = getFunctionName(ref);
     calls.push({ name, args });
     if (name === "styleLibrary:draft") return { id: "saved:d1", name: args.name };
+    if (name === "styleLibrary:draftEditStyle") return { id: "saved:e1", name: args.name };
     if (name === "stylePreviews:make") {
       if (args.id === "builtin:piece/wall")
         throw new Error("This effect shows pictures, so its preview needs pictures of yours.");
@@ -203,5 +205,64 @@ describe("draft_style", () => {
       "utf8",
     );
     expect(library.replace(/\s+/g, " ")).toContain(JSON.stringify(BLOCK_GUIDE).slice(1, -1));
+  });
+});
+
+describe("draft_edit_style", () => {
+  it("saves an edit style the person described as a draft, in the library's words", async () => {
+    const saved = await run(draftEditStyle, {
+      name: "Quiet Morning",
+      summary: "Gentle cuts, karaoke captions and a warm grade.",
+      when_to_use: "Slow sit-down videos.",
+      pace: "gentle",
+      captions: "Karaoke",
+      graphics: "builtin:motion_preset/calm-creator",
+      punch_ins: true,
+      broll_look: "window",
+      broll: "light",
+      grade: { warmth: 0.3 },
+      music: true,
+    });
+    expect(calls.at(-1)).toEqual({
+      name: "styleLibrary:draftEditStyle",
+      args: {
+        organizationId: "team_1",
+        name: "Quiet Morning",
+        summary: "Gentle cuts, karaoke captions and a warm grade.",
+        whenToUse: "Slow sit-down videos.",
+        pace: "gentle",
+        captions: "Karaoke",
+        graphics: "builtin:motion_preset/calm-creator",
+        punchIns: true,
+        brollLook: "window",
+        broll: "light",
+        grade: { warmth: 0.3 },
+        music: true,
+      },
+    });
+    expect(saved).toEqual({
+      id: "saved:e1",
+      name: "Quiet Morning",
+      status: "draft",
+      link: "/effects/view?id=saved%3Ae1",
+    });
+  });
+
+  it("asks first, and offers the same choices the library checks", () => {
+    expect(takewonTools).toHaveProperty("draft_edit_style");
+    expect(TAKEWON_READ_TOOLS).not.toContain("draft_edit_style");
+    expect(TAKEWON_INSTRUCTIONS).toMatch(/draft_edit_style/);
+    const library = readFileSync(
+      new URL("../../../style-library/src/edit-style-draft.ts", import.meta.url),
+      "utf8",
+    );
+    for (const words of [
+      '["gentle", "normal", "tight", "tightest"]',
+      '["none", "light", "medium", "busy"]',
+      '["off", "light", "heavy"]',
+      '["vertical", "wide", "square"]',
+    ]) {
+      expect(library).toContain(words);
+    }
   });
 });

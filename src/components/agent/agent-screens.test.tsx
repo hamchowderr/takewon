@@ -84,6 +84,7 @@ describe("the card that asks first", () => {
       "computer_save_for_editor",
       "computer_watch_folder",
       "create_automation",
+      "draft_edit_style",
       "draft_style",
       "make_carousel",
       "make_folder",

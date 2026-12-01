@@ -189,6 +189,7 @@ describe("the MCP server", () => {
       ["preview_style", false],
       ["check_style_preview", true],
       ["draft_style", false],
+      ["draft_edit_style", false],
       ["ask_for_help", false],
     ]);
     // Directories ask for explicit hints: anything that changes, stops or sends counts as
@@ -219,6 +220,7 @@ describe("the MCP server", () => {
       "make_carousel",
       "preview_style",
       "draft_style",
+      "draft_edit_style",
     ]);
     expect(hello.body.result.capabilities.extensions).toEqual({
       "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
@@ -297,6 +299,36 @@ describe("the MCP server", () => {
         fields: [{ name: "title" }],
       }),
     ).toMatchObject({ isError: true, text: expect.stringMatching(/no scripts/) });
+  });
+
+  test("drafts an edit style from a description, checked like Takewon's own", async () => {
+    const { t, key } = await setUp();
+    const drafted = await call(t, key, "draft_edit_style", {
+      name: "Quiet Morning",
+      summary: "Gentle cuts, karaoke captions and a warm grade.",
+      when_to_use: "Slow sit-down videos.",
+      pace: "gentle",
+      captions: "Karaoke",
+      graphics: "builtin:motion_preset/calm-creator",
+      grade: { warmth: 0.3 },
+      music: true,
+    });
+    expect(drafted.isError).toBe(false);
+    expect(drafted.data).toMatchObject({
+      name: "Quiet Morning",
+      status: "draft",
+      address: expect.stringContaining("/effects/view?id=saved%3A"),
+    });
+    const read = await call(t, key, "get_style", { id: drafted.data.id });
+    expect(read.data).toMatchObject({ kind: "Edit style", draft: true });
+    expect(
+      await call(t, key, "draft_edit_style", {
+        name: "Odd",
+        summary: "x",
+        when_to_use: "x",
+        graphics: "spinning-cube",
+      }),
+    ).toMatchObject({ isError: true, text: expect.stringMatching(/not a motion style/) });
   });
 
   test("draws a carousel from slides written as text, from a file in the Library", async () => {

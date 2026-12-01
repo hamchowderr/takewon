@@ -239,12 +239,103 @@ export const draftStyle = createTool({
   },
 });
 
+/** The choices an edit style is made of (packages/style-library edit-style-draft.ts). */
+const PACES = ["gentle", "normal", "tight", "tightest"] as const;
+const BROLL = ["none", "light", "medium", "busy"] as const;
+const SOUNDS = ["off", "light", "heavy"] as const;
+const SHAPES = ["vertical", "wide", "square"] as const;
+
+export const draftEditStyle = createTool({
+  id: "draft_edit_style",
+  description:
+    "Save a new edit style the person described, such as \"calm, warm, captions at the top, no sounds\", when none of the team's edit styles fits (search_styles with kind edit_style). An edit style sets the whole edit at once for the Edit In A Style step: how tight the cut is, the captions, a motion style, how much B-Roll, the colour, the sounds and music. It never holds the brand's colours, fonts or logo: those come from the brand kit when a video runs. It is saved as a draft that a team owner or admin approves on its page (a draft just for the person is theirs to approve).",
+  inputSchema: z.object({
+    name: z.string().max(60).describe("In Title Case, our own words, never a real person's name."),
+    summary: z.string().max(300).describe("What the edit looks and sounds like, in a sentence."),
+    when_to_use: z.string().max(300),
+    when_not_to: z.string().max(300).optional(),
+    filmed: z
+      .string()
+      .max(30)
+      .optional()
+      .describe("What it is filmed for, like Sit-down, Phone, Podcast or Any."),
+    tags: z.array(z.string()).max(10).optional().describe("Lowercase words for search."),
+    pace: z
+      .enum(PACES)
+      .optional()
+      .describe("How tight the cut is: gentle keeps breaths, tightest cuts every pause."),
+    captions: z
+      .string()
+      .optional()
+      .describe(
+        "none, team (the team's own caption style), Clean, Bold highlight, Karaoke, One word, or one of the team's caption styles by name. \"team\" unless the person says.",
+      ),
+    graphics: z
+      .string()
+      .optional()
+      .describe(
+        "A motion style's id from search_styles with kind motion_preset (like builtin:motion_preset/calm-creator), or none.",
+      ),
+    plan: z.boolean().optional().describe("Graphics planned by AI on the words said."),
+    behind: z.boolean().optional().describe("Big words behind the speaker."),
+    punch_ins: z.boolean().optional().describe("A punch-in on the speaker as each graphic lands."),
+    broll: z.enum(BROLL).optional().describe("How often B-Roll cuts in."),
+    broll_look: z.enum(["full", "window"]).optional(),
+    grade: z
+      .object({
+        brightness: z.number().min(-0.3).max(0.3).optional(),
+        contrast: z.number().min(0.6).max(1.6).optional().describe("1 is ordinary."),
+        saturation: z
+          .number()
+          .min(0)
+          .max(2)
+          .optional()
+          .describe("1 is ordinary, 0 black and white."),
+        warmth: z.number().min(-1).max(1).optional().describe("Above 0 warmer, below cooler."),
+      })
+      .optional(),
+    sounds: z.enum(SOUNDS).optional().describe("Whooshes and hits under the graphics."),
+    music: z.boolean().optional().describe("A music bed from the brand kit, ducked under speech."),
+    shapes: z.array(z.enum(SHAPES)).optional().describe("Only when it suits some shapes alone."),
+    for: z.enum(["team", "me"]).optional().describe("team unless it is only for the person."),
+  }),
+  outputSchema: z.object({
+    id: z.string(),
+    name: z.string(),
+    status: z.string(),
+    link: z.string(),
+  }),
+  execute: async (input, ctx) => {
+    const { client, organizationId } = teamOf(ctx);
+    const { when_to_use, when_not_to, punch_ins, broll_look, ...rest } = input;
+    const given = Object.fromEntries(
+      Object.entries({
+        ...rest,
+        whenToUse: when_to_use,
+        whenNotTo: when_not_to,
+        punchIns: punch_ins,
+        brollLook: broll_look,
+      }).filter(([, value]) => value !== undefined),
+    );
+    try {
+      const saved = (await client.mutation(dash.styleLibrary.draftEditStyle, {
+        organizationId,
+        ...given,
+      })) as { id: string; name: string };
+      return { ...saved, status: "draft", link: link(saved.id) };
+    } catch (caught) {
+      throw new Error(plainError(caught));
+    }
+  },
+});
+
 export const styleTools = {
   search_styles: searchStyles,
   get_style: getStyle,
   preview_style: previewStyle,
   check_style_preview: checkStylePreview,
   draft_style: draftStyle,
+  draft_edit_style: draftEditStyle,
 };
 
-export const STYLE_INSTRUCTIONS = `- Style Library: when the person asks what effects, captions, transitions, sounds or kits there are, or which would suit a video, look with search_styles (and get_style for one in full) and suggest by when_to_use and when_not_to, never by guessing. Name each by its name and link it. When they want to see one, preview_style draws it on 6 seconds of their newest video; it takes a minute, and check_style_preview gives the video once it is ready. Effects that need pictures, caption looks, grades and kits can't be previewed yet: say so instead of trying. When nothing fits and the person wants a new motion graphic, draft_style writes one as a draft; preview it, link its page and say a team owner or admin approves it there.`;
+export const STYLE_INSTRUCTIONS = `- Style Library: when the person asks what effects, captions, transitions, sounds or kits there are, or which would suit a video, look with search_styles (and get_style for one in full) and suggest by when_to_use and when_not_to, never by guessing. Name each by its name and link it. When they want to see one, preview_style draws it on 6 seconds of their newest video; it takes a minute, and check_style_preview gives the video once it is ready. Effects that need pictures, caption looks, grades and kits can't be previewed yet: say so instead of trying. When nothing fits and the person wants a new motion graphic, draft_style writes one as a draft; preview it, link its page and say a team owner or admin approves it there. When the person describes a whole edit (pace, captions, graphics, colour, sound) and no edit style fits, draft_edit_style saves it as a draft edit style the same way; name what you chose for each part.`;
