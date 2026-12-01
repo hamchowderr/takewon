@@ -3255,9 +3255,14 @@ export default defineSchema({
     shotSeconds: v.optional(v.number()),
     proposal: v.optional(v.any()),
     error: v.optional(v.string()),
+    // Set when the style setup studies it as one of a team's example videos: the set it
+    // belongs to. Left out for Copy a Look.
+    styleSetupBatch: v.optional(v.string()),
     createdBy: v.string(),
     at: v.number(),
-  }).index("by_organization", ["organizationId"]),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_style_setup_batch", ["styleSetupBatch"]),
 
   // A team's saved looks, which the Match A Saved Look step puts videos into with plain
   // FFmpeg. `frame` is a FrameLook (step-catalog looks.ts); its captions are a team

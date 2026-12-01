@@ -2,8 +2,11 @@ import {
   type CaptionLook,
   type CaptionSetup,
   getPreset,
+  type LookProposal,
+  MAX_EXAMPLE_VIDEOS,
   MOTION_BUSY,
   type MotionSetup,
+  proposalFromExamples,
   proposalFromFindings,
   readSite,
   type StyleProposal,
@@ -14,7 +17,7 @@ import {
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { action, mutation } from "./_generated/server";
+import { action, mutation, query } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { checkedBrand } from "./lib/brand";
 import { brandOfKit, kitWithBrand, teamKit, writeKit } from "./lib/brandKits";
@@ -22,6 +25,7 @@ import { captionSetupOf } from "./lib/captions";
 import { motionSetupOf } from "./lib/motion";
 import { outboundProblem } from "./lib/outbound";
 import { DEFAULT_PARALLEL_JOBS } from "./lib/queue";
+import { beginStudy } from "./looks";
 import { captionLookValidator } from "./schema";
 
 /**
@@ -230,5 +234,69 @@ export const apply = mutation({
         ...changes,
       });
     }
+  },
+});
+
+// ---------------------------------------------------------------------------------------
+// Example videos: up to three of the team's own videos, each studied the way Copy a Look
+// studies one (looks.ts), side by side. automation-core read-videos.ts turns what was seen
+// into the board.
+
+/** Starts studying the example videos. Returns the set's id, which `examples` reads. */
+export const studyExamples = mutation({
+  args: { organizationId: v.string(), uploadIds: v.array(v.id("uploads")) },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const { userId } = await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    const ids = [...new Set(args.uploadIds)];
+    if (ids.length === 0) throw refuse("Pick at least one of your videos.");
+    if (ids.length > MAX_EXAMPLE_VIDEOS) {
+      throw refuse(`Pick up to ${MAX_EXAMPLE_VIDEOS} videos.`);
+    }
+    const uploads = [];
+    for (const id of ids) {
+      const upload = await ctx.db.get(id);
+      if (!upload || upload.organizationId !== args.organizationId || upload.status !== "ready") {
+        throw new ConvexError({
+          code: "not_found",
+          message: "That file is no longer in your uploads.",
+        });
+      }
+      uploads.push(upload);
+    }
+    const batch = crypto.randomUUID();
+    for (const upload of uploads) await beginStudy(ctx, upload, userId, batch);
+    return batch;
+  },
+});
+
+/**
+ * How the example videos' studies are going, and the board once every one has finished
+ * and at least one could be read.
+ */
+export const examples = query({
+  args: { organizationId: v.string(), batch: v.string() },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    const studies = (
+      await ctx.db
+        .query("lookStudies")
+        .withIndex("by_style_setup_batch", (q) => q.eq("styleSetupBatch", args.batch))
+        .take(MAX_EXAMPLE_VIDEOS)
+    ).filter((study) => study.organizationId === args.organizationId);
+    const videos = studies.map((study) => ({
+      name: study.sourceName,
+      status: study.status === "closed" ? ("failed" as const) : study.status,
+      error: study.error ?? null,
+    }));
+    const finished = studies.length > 0 && studies.every((study) => study.status !== "working");
+    const read = studies
+      .filter((study) => study.status === "ready" && study.proposal)
+      .map((study) => ({ name: study.sourceName, look: study.proposal as LookProposal }));
+    return {
+      videos,
+      finished,
+      proposal: finished && read.length > 0 ? proposalFromExamples(read) : null,
+    };
   },
 });
