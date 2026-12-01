@@ -315,4 +315,19 @@ describe("a draft the agent wrote", () => {
     const bar = opened(draft, false);
     expect(within(bar).getByRole("button", { name: "Approve" })).toBeVisible();
   });
+
+  test("a drafted edit style is read part by part, since it has no preview yet", () => {
+    const bar = opened(
+      {
+        ...builtinEntry("builtin:edit_style/fireside")!,
+        id: "saved:e4",
+        name: "Quiet Morning",
+        status: "draft",
+        owner: { level: "team", organizationId: TEAM.id },
+      },
+      true,
+    );
+    expect(bar).toHaveTextContent("Read what it does, then approve it for the team.");
+    expect(screen.getByRole("heading", { name: "What it does" })).toBeVisible();
+  });
 });

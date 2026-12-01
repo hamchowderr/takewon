@@ -100,6 +100,37 @@ function workflowLines(given: Args): string[] {
   return lines.length > 0 ? lines : ["Its automations become one workflow with one review"];
 }
 
+const PACE_WORDS: Record<string, string> = {
+  gentle: "Gentle cuts that keep breaths",
+  normal: "Normal cuts",
+  tight: "Tight cuts",
+  tightest: "The tightest cuts",
+};
+
+/** What a drafted edit style does, one short line per part the agent chose. */
+function editStyleLines(given: Args): string[] {
+  if (!given) return [];
+  const lines: string[] = [];
+  if (isText(given.pace) && PACE_WORDS[given.pace]) lines.push(PACE_WORDS[given.pace]!);
+  if (isText(given.captions)) {
+    const captions = given.captions.toLowerCase();
+    lines.push(
+      captions === "none"
+        ? "No captions"
+        : captions === "team"
+          ? "Your team's captions"
+          : `${given.captions} captions`,
+    );
+  }
+  if (isText(given.graphics) && given.graphics.toLowerCase() !== "none") {
+    const slug = given.graphics.split("/").at(-1)!;
+    lines.push(`Motion graphics: ${slug.replace(/-/g, " ")}`);
+  }
+  if (isText(given.broll) && given.broll !== "none") lines.push(`B-Roll: ${given.broll}`);
+  if (given.music === true) lines.push("A music bed");
+  return lines;
+}
+
 export function toolWords(name: string | undefined, args: unknown): ToolWords {
   const given = (args && typeof args === "object" ? args : undefined) as Args;
   switch (name) {
@@ -322,6 +353,18 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         question: "Save this effect as a draft?",
         lines: [
           isText(given?.name) ? `"${given.name}", a new motion graphic` : "A new motion graphic",
+          given?.for === "me"
+            ? "Just for you, until you approve it on the Effects page"
+            : "On the Effects page, waiting for a team owner or admin to approve it",
+        ],
+      };
+    case "draft_edit_style":
+      return {
+        title: "Drafting a new edit style",
+        question: "Save this edit style as a draft?",
+        lines: [
+          isText(given?.name) ? `"${given.name}", a new edit style` : "A new edit style",
+          ...editStyleLines(given),
           given?.for === "me"
             ? "Just for you, until you approve it on the Effects page"
             : "On the Effects page, waiting for a team owner or admin to approve it",
@@ -614,7 +657,7 @@ export function resultWords(name: string | undefined, result: unknown): string[]
           `Found ${count(value.total as number, "match", "matches")}${names.length ? `: ${names.join(", ")}` : ""}`,
         ];
   }
-  if (name === "draft_style" && isText(value.name)) {
+  if ((name === "draft_style" || name === "draft_edit_style") && isText(value.name)) {
     return [`Saved "${value.name}" as a draft`];
   }
   if (name === "preview_style" || name === "check_style_preview") {

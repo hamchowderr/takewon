@@ -98,6 +98,9 @@ const mix = (music: boolean): EditStyleItem => ({
   settings: { music, loudness: true },
 });
 
+/** The part makers, for edit styles drafted from words or copied from a video (edit-style-draft.ts). */
+export const EDIT_PARTS = { cut, captions, motion, broll, grade, sounds, mix };
+
 function style(
   slug: string,
   name: string,

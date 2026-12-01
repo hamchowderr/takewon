@@ -5,7 +5,16 @@ import {
   type CarouselLayout,
   getStep,
 } from "@takewon/step-catalog";
-import { BLOCK_GUIDE, DRAFT_PLACES, STYLE_KINDS, type StyleKind } from "@takewon/style-library";
+import {
+  BLOCK_GUIDE,
+  DRAFT_PLACES,
+  EDIT_BROLL,
+  EDIT_PACES,
+  EDIT_SHAPES,
+  EDIT_SOUNDS,
+  STYLE_KINDS,
+  type StyleKind,
+} from "@takewon/style-library";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -61,7 +70,7 @@ import { withTeamSteps } from "./lib/teamSteps";
  */
 
 const INSTRUCTIONS =
-  "This is Takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video. make_carousel draws an Instagram or LinkedIn carousel from slides you write, in the team's brand, and check_carousel says when it is in the Library. search_styles finds effects, caption looks, transitions, sounds and kits in the team's Style Library with when to use each (get_style reads one in full); suggest by those, never by guessing. preview_style draws an effect on 6 seconds of the team's newest video, and check_style_preview gives the video once it is ready. When nothing fits, draft_style writes a new motion graphic as a draft that a team owner or admin approves on the Effects page.";
+  "This is Takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video. make_carousel draws an Instagram or LinkedIn carousel from slides you write, in the team's brand, and check_carousel says when it is in the Library. search_styles finds effects, caption looks, transitions, sounds and kits in the team's Style Library with when to use each (get_style reads one in full); suggest by those, never by guessing. preview_style draws an effect on 6 seconds of the team's newest video, and check_style_preview gives the video once it is ready. When nothing fits, draft_style writes a new motion graphic as a draft that a team owner or admin approves on the Effects page, and draft_edit_style saves a whole edit style the person describes (pace, captions, motion style, B-Roll, colour, sound) the same way.";
 
 const SERVER_INFO = { name: "takewon", title: PRODUCT_NAME, version: "2.0.0" };
 
@@ -817,6 +826,76 @@ const TOOLS: McpTool[] = [
         },
       },
       required: ["name", "summary", "when_to_use", "html", "fields"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    destructive: false,
+    icons: icon("swatch-book"),
+    outputSchema: shape({
+      id: { type: "string" },
+      name: { type: "string" },
+      status: { type: "string" },
+      address: { type: "string" },
+    }),
+  },
+  {
+    name: "draft_edit_style",
+    title: "Draft a new edit style",
+    description:
+      'Saves a new edit style the person described, such as "calm, warm, captions at the top, no sounds", when none of the team\'s edit styles fits (search_styles with kind edit_style). An edit style sets the whole edit at once for the Edit In A Style step: how tight the cut is, the captions, a motion style, how much B-Roll, the colour, the sounds and music. Brand colours, fonts and logo never go in it: the brand kit fills them when a video runs. It is saved as a draft that a team owner or admin approves on its page (a draft just for the person is theirs to approve).',
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", maxLength: 60, description: "In Title Case, our own words." },
+        summary: { type: "string", maxLength: 300, description: "What the edit is like." },
+        when_to_use: { type: "string", maxLength: 300 },
+        when_not_to: { type: "string", maxLength: 300 },
+        filmed: {
+          type: "string",
+          maxLength: 30,
+          description: "What it is filmed for, like Sit-down, Phone, Podcast or Any.",
+        },
+        tags: { type: "array", items: { type: "string" }, maxItems: 10 },
+        pace: {
+          type: "string",
+          enum: [...EDIT_PACES],
+          description: "How tight the cut is: gentle keeps breaths, tightest cuts every pause.",
+        },
+        captions: {
+          type: "string",
+          description:
+            "none, team (the team's own caption style), Clean, Bold highlight, Karaoke, One word, or one of the team's caption styles by name.",
+        },
+        graphics: {
+          type: "string",
+          description:
+            "A motion style's id from search_styles with kind motion_preset (like builtin:motion_preset/calm-creator), or none.",
+        },
+        plan: { type: "boolean", description: "Graphics planned by AI on the words said." },
+        behind: { type: "boolean", description: "Big words behind the speaker." },
+        punch_ins: { type: "boolean", description: "A punch-in as each graphic lands." },
+        broll: { type: "string", enum: [...EDIT_BROLL], description: "How often B-Roll cuts in." },
+        broll_look: { type: "string", enum: ["full", "window"] },
+        grade: {
+          type: "object",
+          properties: {
+            brightness: { type: "number", minimum: -0.3, maximum: 0.3 },
+            contrast: { type: "number", minimum: 0.6, maximum: 1.6 },
+            saturation: { type: "number", minimum: 0, maximum: 2 },
+            warmth: { type: "number", minimum: -1, maximum: 1 },
+          },
+          additionalProperties: false,
+        },
+        sounds: { type: "string", enum: [...EDIT_SOUNDS], description: "Whooshes and hits." },
+        music: { type: "boolean", description: "A music bed from the brand kit." },
+        shapes: { type: "array", items: { type: "string", enum: [...EDIT_SHAPES] } },
+        for: {
+          type: "string",
+          enum: ["team", "me"],
+          description: "team unless it is only for the person.",
+        },
+      },
+      required: ["name", "summary", "when_to_use"],
       additionalProperties: false,
     },
     readOnly: false,
@@ -1994,6 +2073,60 @@ async function callTool(
           ...(typeof args.seconds === "number" ? { seconds: args.seconds } : {}),
           block: { html, fields: Array.isArray(args.fields) ? args.fields : [] },
           ...(args.for === "me" || args.for === "team" ? { for: args.for } : {}),
+        });
+        return { ...saved, status: "draft", address: effectLink(saved.id) };
+      }
+      case "draft_edit_style": {
+        const name = text(args.name);
+        const summary = text(args.summary);
+        const whenToUse = text(args.when_to_use);
+        if (!name || !summary || !whenToUse) {
+          throw new ToolSaid("name, summary and when_to_use are all needed.");
+        }
+        const pick = <T extends string>(value: unknown, from: readonly T[]) =>
+          (from as readonly string[]).includes(String(value)) ? (value as T) : undefined;
+        const flag = (value: unknown) => (typeof value === "boolean" ? value : undefined);
+        const grade =
+          args.grade && typeof args.grade === "object"
+            ? Object.fromEntries(
+                Object.entries(args.grade as Record<string, unknown>).filter(
+                  ([key, value]) =>
+                    ["brightness", "contrast", "saturation", "warmth"].includes(key) &&
+                    typeof value === "number",
+                ),
+              )
+            : undefined;
+        const chosen = {
+          whenNotTo: text(args.when_not_to) ?? undefined,
+          filmed: text(args.filmed) ?? undefined,
+          tags: Array.isArray(args.tags)
+            ? args.tags.filter((tag): tag is string => typeof tag === "string")
+            : undefined,
+          pace: pick(args.pace, EDIT_PACES),
+          captions: text(args.captions) ?? undefined,
+          graphics: text(args.graphics) ?? undefined,
+          plan: flag(args.plan),
+          behind: flag(args.behind),
+          punchIns: flag(args.punch_ins),
+          broll: pick(args.broll, EDIT_BROLL),
+          brollLook: pick(args.broll_look, ["full", "window"] as const),
+          grade,
+          sounds: pick(args.sounds, EDIT_SOUNDS),
+          music: flag(args.music),
+          shapes: Array.isArray(args.shapes)
+            ? args.shapes.filter((one): one is (typeof EDIT_SHAPES)[number] =>
+                (EDIT_SHAPES as readonly unknown[]).includes(one),
+              )
+            : undefined,
+          for: pick(args.for, ["team", "me"] as const),
+        };
+        const saved = await ctx.runMutation(internal.styleLibrary.draftEditStyleAs, {
+          organizationId,
+          userId,
+          name,
+          summary,
+          whenToUse,
+          ...Object.fromEntries(Object.entries(chosen).filter(([, value]) => value !== undefined)),
         });
         return { ...saved, status: "draft", address: effectLink(saved.id) };
       }

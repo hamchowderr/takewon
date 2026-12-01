@@ -261,3 +261,64 @@ describe("the edit style picked for an upload", () => {
     ).rejects.toThrow(/not in your library/);
   });
 });
+
+describe("an edit style described in words", () => {
+  const described = (organizationId: string, over: Record<string, unknown> = {}) => ({
+    organizationId,
+    name: "Quiet Morning",
+    summary: "Gentle cuts, the team's yellow captions, calm graphics and a warm grade.",
+    whenToUse: "Slow sit-down videos.",
+    filmed: "Sit-down",
+    pace: "gentle" as const,
+    captions: "big yellow",
+    graphics: "calm-creator",
+    grade: { warmth: 0.3 },
+    sounds: "off" as const,
+    music: true,
+    ...over,
+  });
+
+  test("is a draft the run leaves alone until it is approved, then runs like a built-in", async () => {
+    const { t, team, maya, add, start } = await setUp();
+    await t.run((ctx) =>
+      ctx.db.insert("teamSettings", {
+        organizationId: team,
+        maxParallelJobs: 3,
+        captions: {
+          fixes: [],
+          styles: [{ name: "Big Yellow", look: { style: "highlight", word_color: "#FFDD00" } }],
+          byShape: {},
+        },
+      }),
+    );
+    const { id } = await maya.as.mutation(api.styleLibrary.draftEditStyle, described(team));
+    const entry = await maya.as.query(api.styleLibrary.get, { organizationId: team, id });
+    expect(entry).toMatchObject({ kind: "edit_style", status: "draft", owner: { level: "team" } });
+
+    const automation = await add(team, styledNodes(id));
+    expect((await start(automation)).editStyles).toBeUndefined();
+
+    await maya.as.mutation(api.styleLibrary.approve, { organizationId: team, id });
+    const run = await start(automation);
+    expect(nodeOf(run, "cleanup").input).toMatchObject({ cutPausesOver: 1, leavePause: 0.4 });
+    expect(nodeOf(run, "captions").input.caption_style).toBe("Big Yellow");
+    expect(nodeOf(run, "motion").input).toMatchObject({ style: "calm-creator" });
+    expect(run.editStyles?.[0]).toMatchObject({ id, name: "Quiet Morning" });
+  });
+
+  test("is refused when it names a caption style or motion style the team doesn't have", async () => {
+    const { team, other, maya } = await setUp();
+    await expect(
+      maya.as.mutation(api.styleLibrary.draftEditStyle, described(team)),
+    ).rejects.toThrow("is not a caption style");
+    await expect(
+      maya.as.mutation(
+        api.styleLibrary.draftEditStyle,
+        described(team, { captions: "Karaoke", graphics: "spinning-cube" }),
+      ),
+    ).rejects.toThrow("not a motion style");
+    await expect(
+      maya.as.mutation(api.styleLibrary.draftEditStyle, described(other, { captions: "team" })),
+    ).rejects.toThrow("You are not on this team.");
+  });
+});

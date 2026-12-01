@@ -1,0 +1,226 @@
+import { getPreset } from "@takewon/automation-core";
+
+import { EDIT_PARTS, type EditStyleBody, type EditStyleItem } from "./builtin/edit_styles";
+import { parseId } from "./ids";
+
+/**
+ * # Drafting an edit style
+ *
+ * A new edit style is made from plain choices: how tight the cut is, which captions, which
+ * motion style, how much B-Roll, the grade, the sounds and the music. The agent fills them
+ * in from what a person describes, and Copy Its Look fills them in from a video it studied.
+ * Either way the choices are checked here and turned into the same body a built-in style
+ * has, so a drafted style runs exactly like one of Takewon's own. It waits as a draft until
+ * a person approves it. Brand values never go in: the brand kit fills them at run time.
+ */
+
+export const EDIT_PACES = ["gentle", "normal", "tight", "tightest"] as const;
+export type EditPace = (typeof EDIT_PACES)[number];
+
+/** The pause a cut keeps at most, and the pause left in, for each pace (as the built-ins use). */
+const PACE_CUTS: Record<EditPace, [number, number]> = {
+  gentle: [1, 0.4],
+  normal: [0.6, 0.25],
+  tight: [0.45, 0.15],
+  tightest: [0.3, 0.1],
+};
+
+export const EDIT_BROLL = ["none", "light", "medium", "busy"] as const;
+export type EditBroll = (typeof EDIT_BROLL)[number];
+
+export const EDIT_SOUNDS = ["off", "light", "heavy"] as const;
+export type EditSounds = (typeof EDIT_SOUNDS)[number];
+
+/** Takewon's own caption styles an edit style can name. */
+export const EDIT_CAPTION_STYLES = ["Clean", "Bold highlight", "Karaoke", "One word"] as const;
+
+/** Captions left out, or the team's own caption style for each video. */
+export const NO_CAPTIONS = "none";
+export const TEAM_CAPTIONS = "team";
+
+export const EDIT_SHAPES = ["vertical", "wide", "square"] as const;
+
+export interface EditStyleDraft {
+  name: string;
+  summary: string;
+  whenToUse: string;
+  whenNotTo?: string;
+  tags?: string[];
+  /** What it is filmed for, such as "Sit-down" or "Phone". It groups the style on the page. */
+  filmed?: string;
+  pace?: EditPace;
+  /** "none", "team", one of EDIT_CAPTION_STYLES, or one of the team's caption styles by name. */
+  captions?: string;
+  /** A motion style: its id ("bold-hook" or "builtin:motion_preset/bold-hook"), or "none". */
+  graphics?: string;
+  /** Graphics planned by AI on the words said, rather than by plain rules. */
+  plan?: boolean;
+  /** Big words behind the speaker (needs the speaker cut out). */
+  behind?: boolean;
+  /** A punch-in on the speaker as each graphic lands. */
+  punchIns?: boolean;
+  broll?: EditBroll;
+  brollLook?: "full" | "window";
+  grade?: Partial<Record<"brightness" | "contrast" | "saturation" | "warmth", number>>;
+  sounds?: EditSounds;
+  music?: boolean;
+  /** Shapes it suits; none means any. */
+  shapes?: (typeof EDIT_SHAPES)[number][];
+}
+
+/** What is saved for a drafted edit style that passes. */
+export interface CheckedEditStyle {
+  kind: "edit_style";
+  name: string;
+  summary: string;
+  whenToUse: string;
+  whenNotTo: string;
+  tags: string[];
+  body: EditStyleBody;
+}
+
+export type EditStyleCheck = { ok: true; draft: CheckedEditStyle } | { ok: false; reason: string };
+
+const said = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+const clamp = (value: unknown, low: number, high: number, plain: number) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? Math.round(Math.min(high, Math.max(low, value)) * 100) / 100
+    : plain;
+
+/** How tight a cut is, from how long the shots of a video last. Unknown is normal. */
+export function paceFromShots(shotSeconds: number | null | undefined): EditPace {
+  if (!shotSeconds || shotSeconds <= 0) return "normal";
+  if (shotSeconds <= 2) return "tightest";
+  if (shotSeconds <= 3.5) return "tight";
+  if (shotSeconds <= 7) return "normal";
+  return "gentle";
+}
+
+/** The motion style an id names, as its bare id, or null. */
+function presetOf(value: string): string | null {
+  const parsed = parseId(value);
+  const id = parsed?.source === "builtin" && parsed.kind === "motion_preset" ? parsed.slug : value;
+  return getPreset(id) ? id : null;
+}
+
+/**
+ * Checks an edit style the agent described or Copy Its Look made, and puts it in the shape a
+ * saved entry keeps. `captionStyles` are the team's own caption styles, by name.
+ */
+export function checkEditStyleDraft(
+  input: EditStyleDraft,
+  captionStyles: readonly string[] = [],
+): EditStyleCheck {
+  const name = said(input.name);
+  if (!name || name.length > 60)
+    return { ok: false, reason: "Give it a name of 60 letters or fewer." };
+  const summary = said(input.summary);
+  if (!summary || summary.length > 300) {
+    return { ok: false, reason: "Say what it does in a sentence or two (300 letters or fewer)." };
+  }
+  const whenToUse = said(input.whenToUse);
+  if (!whenToUse || whenToUse.length > 300) {
+    return { ok: false, reason: "Say when to use it (300 letters or fewer)." };
+  }
+  const whenNotTo = said(input.whenNotTo).slice(0, 300);
+  const filmed = said(input.filmed).slice(0, 30) || "Any";
+
+  const pace = input.pace ?? "normal";
+  if (!EDIT_PACES.includes(pace)) {
+    return { ok: false, reason: `Pick a pace: ${EDIT_PACES.join(", ")}.` };
+  }
+  const items: EditStyleItem[] = [EDIT_PARTS.cut(...PACE_CUTS[pace])];
+
+  const captions = said(input.captions) || TEAM_CAPTIONS;
+  if (captions.toLowerCase() !== NO_CAPTIONS) {
+    if (captions.toLowerCase() === TEAM_CAPTIONS) items.push(EDIT_PARTS.captions(""));
+    else {
+      const builtin = EDIT_CAPTION_STYLES.find(
+        (one) => one.toLowerCase() === captions.toLowerCase(),
+      );
+      const own = captionStyles.find((one) => one.toLowerCase() === captions.toLowerCase());
+      if (builtin) items.push(EDIT_PARTS.captions(builtin));
+      else if (own) items.push({ role: "captions", settings: { captionStyle: own } });
+      else {
+        return {
+          ok: false,
+          reason: `"${captions}" is not a caption style. Use none, team, ${EDIT_CAPTION_STYLES.join(", ")}${
+            captionStyles.length ? `, or one of the team's: ${captionStyles.join(", ")}` : ""
+          }.`,
+        };
+      }
+    }
+  }
+
+  const graphics = said(input.graphics);
+  if (graphics && graphics.toLowerCase() !== "none") {
+    const preset = presetOf(graphics);
+    if (!preset) {
+      return {
+        ok: false,
+        reason: `"${graphics}" is not a motion style. search_styles with kind motion_preset lists them.`,
+      };
+    }
+    items.push(
+      EDIT_PARTS.motion(preset, {
+        plan: input.plan === true,
+        behind: input.behind === true,
+        punchIns: input.punchIns === true,
+      }),
+    );
+  }
+
+  const broll = input.broll ?? "none";
+  if (!EDIT_BROLL.includes(broll)) {
+    return { ok: false, reason: `Pick how much B-Roll: ${EDIT_BROLL.join(", ")}.` };
+  }
+  if (broll !== "none") {
+    items.push(EDIT_PARTS.broll(broll, input.brollLook === "window" ? "window" : "full"));
+  }
+
+  if (input.grade) {
+    const values = {
+      brightness: clamp(input.grade.brightness, -0.3, 0.3, 0),
+      contrast: clamp(input.grade.contrast, 0.6, 1.6, 1),
+      saturation: clamp(input.grade.saturation, 0, 2, 1),
+      warmth: clamp(input.grade.warmth, -1, 1, 0),
+    };
+    const plain =
+      values.brightness === 0 &&
+      values.contrast === 1 &&
+      values.saturation === 1 &&
+      values.warmth === 0;
+    if (!plain) items.push(EDIT_PARTS.grade(values));
+  }
+
+  const sounds = input.sounds ?? "off";
+  if (!EDIT_SOUNDS.includes(sounds)) {
+    return { ok: false, reason: `Pick a sound level: ${EDIT_SOUNDS.join(", ")}.` };
+  }
+  items.push(EDIT_PARTS.sounds(sounds));
+  items.push(EDIT_PARTS.mix(input.music === true));
+
+  const shapes = [...new Set(input.shapes ?? [])].filter((shape) => EDIT_SHAPES.includes(shape));
+  const tags = [
+    ...new Set(
+      ["edit style", filmed.toLowerCase(), ...(input.tags ?? [])].map((tag) =>
+        said(tag).toLowerCase(),
+      ),
+    ),
+  ]
+    .filter((tag) => tag && tag.length <= 30)
+    .slice(0, 12);
+
+  return {
+    ok: true,
+    draft: {
+      kind: "edit_style",
+      name,
+      summary,
+      whenToUse,
+      whenNotTo,
+      tags,
+      body: { items, filmed, shapes },
+    },
+  };
+}

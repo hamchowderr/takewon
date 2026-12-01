@@ -29,6 +29,7 @@ const DASHBOARD_VIEWS: ApprovalViews = Object.fromEntries(
     "make_carousel",
     "preview_style",
     "draft_style",
+    "draft_edit_style",
   ].map((name) => [
     name,
     ({ args }) => {
