@@ -277,6 +277,71 @@ describe("copying a look from a sample", () => {
     ).rejects.toThrow("This study is no longer waiting to be saved.");
   });
 
+  test("copies the whole edit as a draft edit style when asked, using the look's captions", async () => {
+    const answer = JSON.parse(LOOK_ANSWER) as Record<string, unknown>;
+    answer.plays = {
+      graphics: "many",
+      graphics_style: "big-word",
+      behind: false,
+      punch_ins: true,
+      broll: "some",
+      music: true,
+      sounds: "light",
+    };
+    const sent = fakeServers({ answer: JSON.stringify(answer) });
+    const { t, team, ines, uploadId } = await setUp();
+    await ines.as.mutation(api.looks.study, { organizationId: team, uploadId });
+    await settled(t);
+    const asked = sent.find((one) => one.url === `${AGENT_URL}/takewon/look`)!;
+    expect(asked.body.styles).toContainEqual({
+      id: "big-word",
+      name: "Big Word",
+      bestFor: "Challenges, entertainment and hooks",
+    });
+    const { study } = await ines.as.query(api.looks.list, { organizationId: team });
+    const saved = await ines.as.mutation(api.looks.save, {
+      organizationId: team,
+      studyId: study!._id,
+      name: "Cafe Reels",
+      editStyle: true,
+    });
+    expect(saved.editStyleId).toMatch(/^saved:/);
+    const entry = await ines.as.query(api.styleLibrary.get, {
+      organizationId: team,
+      id: saved.editStyleId!,
+    });
+    expect(entry).toMatchObject({
+      kind: "edit_style",
+      name: "Cafe Reels",
+      status: "draft",
+      summary:
+        "Copied from Cafe sample.mp4: tight cuts, Cafe Reels captions, Big Word graphics on most lines, some B-Roll, a music bed.",
+    });
+    const items = (entry!.body as { items: { role: string; settings?: unknown; ref?: string }[] })
+      .items;
+    expect(items.find((item) => item.role === "captions")?.settings).toEqual({
+      captionStyle: "Cafe Reels",
+    });
+    expect(items.find((item) => item.role === "grade")?.settings).toMatchObject({
+      contrast: 1.2,
+      warmth: 0.4,
+    });
+
+    // Without asking, only the look is saved.
+    await ines.as.mutation(api.looks.study, { organizationId: team, uploadId });
+    await settled(t);
+    const again = await ines.as.query(api.looks.list, { organizationId: team });
+    expect(
+      (
+        await ines.as.mutation(api.looks.save, {
+          organizationId: team,
+          studyId: again.study!._id,
+          name: "Cafe Two",
+        })
+      ).editStyleId,
+    ).toBeNull();
+  });
+
   test("a second look with a taken name is refused, and removing a look keeps its captions", async () => {
     fakeServers();
     const { t, team, ines, uploadId } = await setUp();

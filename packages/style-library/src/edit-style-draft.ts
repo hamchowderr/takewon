@@ -1,4 +1,4 @@
-import { getPreset } from "@takewon/automation-core";
+import { getPreset, type LookProposal } from "@takewon/automation-core";
 
 import { EDIT_PARTS, type EditStyleBody, type EditStyleItem } from "./builtin/edit_styles";
 import { parseId } from "./ids";
@@ -222,5 +222,71 @@ export function checkEditStyleDraft(
       tags,
       body: { items, filmed, shapes },
     },
+  };
+}
+
+const PACE_WORDS: Record<EditPace, string> = {
+  gentle: "gentle cuts",
+  normal: "normal cuts",
+  tight: "tight cuts",
+  tightest: "the tightest cuts",
+};
+
+/**
+ * An edit style copied from a video Copy Its Look studied: its pace from how long its
+ * shots last, its grade and captions from the look, and its graphics, B-Roll and sound
+ * from how the model saw it play. `captionStyle` is the name its captions were saved
+ * under, with the look. The model looked once, when the video was studied; this is plain
+ * rules.
+ */
+export function editStyleFromLook(
+  proposal: Pick<LookProposal, "frame" | "captions" | "shotSeconds" | "plays">,
+  {
+    name,
+    sourceName,
+    captionStyle,
+  }: { name: string; sourceName: string; captionStyle: string | null },
+): EditStyleDraft {
+  const plays = proposal.plays;
+  const pace = paceFromShots(proposal.shotSeconds);
+  const graphics =
+    !plays || plays.graphics === "none"
+      ? "none"
+      : (plays.graphicsStyle ?? (plays.graphics === "many" ? "bold-hook" : "clean-talking-head"));
+  const broll = plays?.broll === "lots" ? "medium" : plays?.broll === "some" ? "light" : "none";
+  const sounds = plays?.sounds === "heavy" ? "heavy" : plays?.sounds === "light" ? "light" : "off";
+  const captions = proposal.captions && captionStyle ? captionStyle : NO_CAPTIONS;
+
+  const words = [
+    PACE_WORDS[pace],
+    captions === NO_CAPTIONS ? "no captions" : `${captionStyle} captions`,
+    graphics === "none"
+      ? "no motion graphics"
+      : `${getPreset(graphics)?.name ?? graphics} graphics${plays?.graphics === "many" ? " on most lines" : ""}`,
+    ...(broll === "none" ? [] : [`${broll === "medium" ? "lots of" : "some"} B-Roll`]),
+    ...(plays?.music ? ["a music bed"] : []),
+  ];
+  const summary = `Copied from ${sourceName}: ${words.join(", ")}.`;
+  return {
+    name,
+    summary: summary.length > 300 ? `${summary.slice(0, 297)}...` : summary,
+    whenToUse: `Videos you want edited like ${sourceName}.`.slice(0, 300),
+    filmed: "Any",
+    tags: ["copied"],
+    pace,
+    captions,
+    graphics,
+    behind: plays?.behind === true,
+    punchIns: plays?.punchIns === true,
+    broll,
+    ...(plays?.brollLook === "window" ? { brollLook: "window" as const } : {}),
+    grade: {
+      brightness: proposal.frame.brightness,
+      contrast: proposal.frame.contrast,
+      saturation: proposal.frame.saturation,
+      warmth: proposal.frame.warmth,
+    },
+    sounds,
+    music: plays?.music === true,
   };
 }
