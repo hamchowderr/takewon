@@ -349,6 +349,14 @@ export const brandKitValidator = v.object({
   intro: v.optional(v.string()),
   outro: v.optional(v.string()),
   music: v.optional(musicValidator),
+  // Picks from the library, by entry id: a caption kit (a look for each shape) and a
+  // titles kit (lower third, title and chapter designs). See lib/kitPicks.ts.
+  kits: v.optional(
+    v.object({
+      captions: v.optional(v.string()),
+      titles: v.optional(v.string()),
+    }),
+  ),
   // A person's own kit only: who they are on camera, for lower thirds.
   person: v.optional(
     v.object({

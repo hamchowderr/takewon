@@ -103,6 +103,7 @@ import type * as lib_googleMeet from "../lib/googleMeet.js";
 import type * as lib_hooks from "../lib/hooks.js";
 import type * as lib_inBetween from "../lib/inBetween.js";
 import type * as lib_items from "../lib/items.js";
+import type * as lib_kitPicks from "../lib/kitPicks.js";
 import type * as lib_knownWords from "../lib/knownWords.js";
 import type * as lib_library from "../lib/library.js";
 import type * as lib_limits from "../lib/limits.js";
@@ -336,6 +337,7 @@ declare const fullApi: ApiFromModules<{
   "lib/hooks": typeof lib_hooks;
   "lib/inBetween": typeof lib_inBetween;
   "lib/items": typeof lib_items;
+  "lib/kitPicks": typeof lib_kitPicks;
   "lib/knownWords": typeof lib_knownWords;
   "lib/library": typeof lib_library;
   "lib/limits": typeof lib_limits;

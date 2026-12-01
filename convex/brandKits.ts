@@ -17,6 +17,7 @@ import {
   teamKit,
   writeKit,
 } from "./lib/brandKits";
+import { checkKitPicks } from "./lib/kitPicks";
 import { membersOf } from "./lib/members";
 import { brandKitValidator } from "./schema";
 
@@ -201,6 +202,7 @@ export const save = mutation({
     const { person, ...rest } = args.kit;
     const input = args.mine && person ? { ...rest, person } : rest;
     const kit = await checkedKit(ctx, args.organizationId, input, saved);
+    await checkKitPicks(ctx, args.organizationId, kit, saved);
     await writeKit(ctx, args.organizationId, owner, kit, userId);
   },
 });

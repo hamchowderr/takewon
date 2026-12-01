@@ -235,7 +235,7 @@ describe("Brand: Me on automations and uploads", () => {
     await maya.as.mutation(api.teamSettings.setMotion, {
       organizationId: salt,
       motion: {
-        ...(await t.run((ctx) => motionSetupForWork(ctx, salt))),
+        ...(await t.run((ctx) => motionSetupForWork(ctx, { organizationId: salt }))),
         hostName: "Maya Ortiz",
         hostRole: "Founder",
       },
@@ -246,8 +246,8 @@ describe("Brand: Me on automations and uploads", () => {
       kit: { person: { title: "Host" } },
     });
     const setups = await t.run(async (ctx) => ({
-      team: await motionSetupForWork(ctx, salt),
-      dev: await motionSetupForWork(ctx, salt, dev.id),
+      team: await motionSetupForWork(ctx, { organizationId: salt }),
+      dev: await motionSetupForWork(ctx, { organizationId: salt, brandUserId: dev.id }),
     }));
     expect(setups.team).toMatchObject({ hostName: "Maya Ortiz", hostRole: "Founder" });
     expect(setups.dev).toMatchObject({ hostName: "Dev Patel", hostRole: "Host" });
