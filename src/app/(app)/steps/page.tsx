@@ -17,8 +17,8 @@ export default function StepsPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Steps</h1>
         <p className="text-muted-foreground text-sm">
-          A workbench for building automations: every single thing your toolkit can do, to try by
-          hand on a sample file. Day to day, an automation runs these for you.
+          A workbench for building automations: every step there is, to try by hand on a sample
+          file. Day to day, an automation runs these for you.
         </p>
       </div>
       {CATEGORY_ORDER.filter((category) => category !== "team" && grouped[category]?.length).map(

@@ -88,7 +88,7 @@ export function CleanupMain({
         </Field>
       </div>
       <FieldDescription>
-        Pauses are where the toolkit hears silence. A cut never reaches into a word.
+        Pauses are the silent parts of the video. A cut never reaches into a word.
       </FieldDescription>
       <Field orientation="horizontal">
         <Switch

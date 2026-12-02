@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: { default: PRODUCT_NAME, template: `%s · ${PRODUCT_NAME}` },
-  description: "Content automations that run on your own NCA Toolkit.",
+  description: "Your content, social media ready.",
   // Added to an iPhone's home screen, Takewon opens as an app of its own, named Takewon,
   // with the time and battery in dark text over its white top bar.
   appleWebApp: { capable: true, title: PRODUCT_NAME, statusBarStyle: "default" },
