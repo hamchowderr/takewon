@@ -84,6 +84,51 @@ describe("reading what the model saw in a sample", () => {
   });
 });
 
+describe("how a sample's edit plays", () => {
+  it("is kept with the look, with a motion style only when it is one of ours", () => {
+    const read = readLookAnswer(
+      JSON.stringify({
+        fill: "crop",
+        captions: null,
+        plays: {
+          graphics: "many",
+          graphics_style: "bold-hook",
+          behind: true,
+          punch_ins: true,
+          broll: "some",
+          broll_look: "window",
+          music: true,
+          sounds: "heavy",
+        },
+      }),
+      facts,
+    );
+    expect(read?.plays).toEqual({
+      graphics: "many",
+      graphicsStyle: "bold-hook",
+      behind: true,
+      punchIns: true,
+      broll: "some",
+      brollLook: "window",
+      music: true,
+      sounds: "heavy",
+    });
+    expect(
+      readLookAnswer(
+        JSON.stringify({ plays: { graphics: "few", graphics_style: "made-up", sounds: "loud" } }),
+        facts,
+      )?.plays,
+    ).toMatchObject({ graphicsStyle: null, broll: "none", music: null, sounds: "none" });
+  });
+
+  it("is left out when the model said nothing about it, or saw only pictures", () => {
+    expect(readLookAnswer(JSON.stringify({ fill: "crop" }), facts)?.plays).toBeUndefined();
+    expect(
+      readLookAnswer(JSON.stringify({ plays: { graphics: "none", music: null } }), facts)?.plays,
+    ).toMatchObject({ graphics: "none", music: null, sounds: null });
+  });
+});
+
 describe("plain facts about a look", () => {
   it("knows the shape from the picture size", () => {
     expect(lookShapeOf(1080, 1920)).toBe("vertical");

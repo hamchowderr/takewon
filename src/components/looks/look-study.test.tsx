@@ -158,6 +158,7 @@ describe("copying a look", () => {
     libraryVideo();
     answerQuery(api.looks.list, shown({ study: STUDY() }));
     const save = mutationOf(api.looks.save);
+    save.mockResolvedValue({ lookId: "look_1", editStyleId: null });
     const user = userEvent.setup();
     renderInApp(<LibraryItemView itemId={"item_1" as never} />);
     expect(screen.getByRole("img", { name: "Six frames from Cafe sample.mp4" })).toBeTruthy();
@@ -173,8 +174,37 @@ describe("copying a look", () => {
       studyId: "study_1",
       name: "Cafe Reels",
       captionsForShape: true,
+      editStyle: false,
     });
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Saved "Cafe Reels"'));
+  });
+
+  test("the whole edit can be copied too, as a draft edit style", async () => {
+    libraryVideo();
+    answerQuery(api.looks.list, shown({ study: STUDY() }));
+    const save = mutationOf(api.looks.save);
+    save.mockResolvedValue({ lookId: "look_1", editStyleId: "saved:s1" });
+    const user = userEvent.setup();
+    renderInApp(<LibraryItemView itemId={"item_1" as never} />);
+    const name = screen.getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Cafe Reels");
+    const copy = screen.getByRole("checkbox", {
+      name: /Also copy how it's edited, as an edit style/,
+    });
+    expect(copy).not.toBeChecked();
+    expect(
+      screen.getByText(/with tight cuts, Cafe Reels captions, no motion graphics/),
+    ).toBeTruthy();
+    await user.click(copy);
+    await user.click(screen.getByRole("button", { name: "Save look" }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ editStyle: true }));
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        'Saved "Cafe Reels", and drafted an edit style from it',
+        expect.objectContaining({ action: expect.objectContaining({ label: "Open it" }) }),
+      ),
+    );
   });
 
   test("someone who cannot change looks sees no copy button on a video", () => {
@@ -210,7 +240,7 @@ describe("copying a look", () => {
   test("saving the look inside the step makes the step use it", async () => {
     answerQuery(api.looks.list, shown({ study: STUDY() }));
     const save = mutationOf(api.looks.save);
-    save.mockResolvedValue("look_1");
+    save.mockResolvedValue({ lookId: "look_1", editStyleId: null });
     const user = userEvent.setup();
     const onChange = step();
     const name = screen.getByLabelText("Name");

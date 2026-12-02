@@ -15,6 +15,7 @@ import {
   captionLookProblem,
   SHAPE_HEIGHT,
 } from "./captions";
+import { getPreset } from "./motion";
 
 /**
  * # Saved looks
@@ -49,6 +50,22 @@ export interface LookProposal {
    * measure its exact colours there before the look is shown. Left out when not known.
    */
   captionSpot?: CaptionSpot;
+  /** How the sample's edit plays, to copy it as an edit style. Left out by older studies. */
+  plays?: PlayLook;
+}
+
+/** How an edit plays: its graphics, B-Roll and sound, as the model saw and heard it. */
+export interface PlayLook {
+  graphics: "none" | "few" | "many";
+  /** The closest motion style's id, or null. */
+  graphicsStyle: string | null;
+  behind: boolean;
+  punchIns: boolean;
+  broll: "none" | "some" | "lots";
+  brollLook: "full" | "window";
+  /** null when only pictures were seen. */
+  music: boolean | null;
+  sounds: "none" | "light" | "heavy" | null;
 }
 
 /** A spot on one frame: seconds into the sample, and a box as [top, left, bottom, right] in thousandths. */
@@ -116,6 +133,27 @@ const choice = <T extends string>(value: unknown, options: readonly T[], fallbac
 
 const colour = (value: unknown, fallback: string) =>
   typeof value === "string" && HEX.test(value.trim()) ? value.trim().toUpperCase() : fallback;
+
+/** The "plays" part of the model's answer, or undefined when it gave none. */
+export function playLookOf(value: unknown): PlayLook | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const said = value as Record<string, unknown>;
+  const graphics = choice(said.graphics, ["none", "few", "many"] as const, "none");
+  const style = typeof said.graphics_style === "string" ? said.graphics_style.trim() : "";
+  return {
+    graphics,
+    graphicsStyle: graphics !== "none" && getPreset(style) ? style : null,
+    behind: said.behind === true,
+    punchIns: said.punch_ins === true,
+    broll: choice(said.broll, ["none", "some", "lots"] as const, "none"),
+    brollLook: said.broll_look === "window" ? "window" : "full",
+    music: typeof said.music === "boolean" ? said.music : null,
+    sounds:
+      said.sounds === null || said.sounds === undefined
+        ? null
+        : choice(said.sounds, ["none", "light", "heavy"] as const, "none"),
+  };
+}
 
 /** The caption part of the model's answer as a caption look the toolkit takes, or null. */
 function captionsOf(value: unknown, shape: LookShape): CaptionLook | null {
@@ -201,12 +239,14 @@ export function readLookAnswer(text: string, facts: LookFacts): LookProposal | n
   const notes = typeof said.notes === "string" ? said.notes.trim().slice(0, 400) : "";
   const captions = captionsOf(said.captions, shape);
   const spot = captions ? captionSpotOf(said.captions, facts) : null;
+  const plays = playLookOf(said.plays);
   return {
     frame,
     captions,
     shotSeconds: facts.shotSeconds,
     notes,
     ...(spot ? { captionSpot: spot } : {}),
+    ...(plays ? { plays } : {}),
   };
 }
 

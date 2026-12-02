@@ -159,8 +159,10 @@ function DraftBar({ entry }: { entry: StyleEntry }) {
   const [busy, setBusy] = useState(false);
   const own = entry.owner.level === "profile";
   const mayApprove = own || manager === true;
-  // An edit style has no preview yet: its parts are read below instead.
-  const look = entry.kind === "edit_style" ? "Read what it does" : "Preview it";
+  // An edit style has no preview yet, and is drafted by the agent or copied from a video.
+  const editStyle = entry.kind === "edit_style";
+  const who = editStyle ? "This edit style is a draft" : "The agent drafted this";
+  const look = editStyle ? "Read what it does" : "Preview it";
 
   const act = async (what: "approve" | "delete") => {
     setBusy(true);
@@ -187,10 +189,10 @@ function DraftBar({ entry }: { entry: StyleEntry }) {
     >
       <p className="text-muted-foreground min-w-0 flex-1 text-sm">
         {own
-          ? `The agent drafted this for you. ${look}, then approve it to use it.`
+          ? `${who}${editStyle ? "" : " for you"}. ${look}, then approve it to use it.`
           : mayApprove
-            ? `The agent drafted this. ${look}, then approve it for the team.`
-            : "The agent drafted this. A team owner or admin approves it before the team uses it."}
+            ? `${who}. ${look}, then approve it for the team.`
+            : `${who}. A team owner or admin approves it before the team uses it.`}
       </p>
       {mayApprove && (
         <Button size="sm" disabled={busy} onClick={() => act("approve")}>

@@ -4,6 +4,7 @@ import {
   builtinEntry,
   checkEditStyleDraft,
   type EditStyleDraft,
+  editStyleFromLook,
   editStyleRecipe,
   paceFromShots,
   type StyleEntry,
@@ -105,5 +106,85 @@ describe("the pace of a video's shots", () => {
     [12, "gentle"],
   ] as const)("%s seconds a shot is %s", (seconds, pace) => {
     expect(paceFromShots(seconds)).toBe(pace);
+  });
+});
+
+describe("an edit style copied from a video", () => {
+  const frame = {
+    shape: "vertical" as const,
+    fill: "crop" as const,
+    brightness: 0.05,
+    contrast: 1.2,
+    saturation: 1.1,
+    warmth: 0.2,
+  };
+  const captions = { style: "highlight" } as never;
+
+  test("plays like the video: its pace, captions, graphics, B-Roll, grade and sound", () => {
+    const draft = editStyleFromLook(
+      {
+        frame,
+        captions,
+        shotSeconds: 1.8,
+        plays: {
+          graphics: "many",
+          graphicsStyle: "big-word",
+          behind: true,
+          punchIns: true,
+          broll: "lots",
+          brollLook: "window",
+          music: true,
+          sounds: "heavy",
+        },
+      },
+      { name: "Cafe Reel", sourceName: "cafe.mp4", captionStyle: "Cafe Reel" },
+    );
+    expect(draft.summary).toBe(
+      "Copied from cafe.mp4: the tightest cuts, Cafe Reel captions, Big Word graphics on most lines, lots of B-Roll, a music bed.",
+    );
+    const recipe = editStyleRecipe(entryOf(draft, ["Cafe Reel"]), builtinEntry);
+    expect(recipe.cut).toMatchObject({ cutPausesOver: 0.3 });
+    expect(recipe.captions).toEqual({ style: "Cafe Reel" });
+    expect(recipe.graphics).toMatchObject({ preset: "big-word", behind: true, punchIns: true });
+    expect(recipe.broll).toMatchObject({ often: "medium", look: "window" });
+    expect(recipe.grade).toMatchObject({ brightness: 0.05, contrast: 1.2, warmth: 0.2 });
+    expect(recipe.sounds).toBe("heavy");
+    expect(recipe.music).toBe(true);
+  });
+
+  test("from a study that only saw pictures, keeps the look and leaves the rest out", () => {
+    const draft = editStyleFromLook(
+      {
+        frame: { ...frame, brightness: 0, contrast: 1, saturation: 1, warmth: 0 },
+        captions: null,
+        shotSeconds: null,
+      },
+      { name: "Plain", sourceName: "plain.mp4", captionStyle: null },
+    );
+    const recipe = editStyleRecipe(entryOf(draft), builtinEntry);
+    expect(recipe.cut).toMatchObject({ cutPausesOver: 0.6 });
+    expect(recipe.captions).toBeNull();
+    expect(recipe.graphics).toBeNull();
+    expect(recipe.grade).toBeNull();
+    expect(recipe.music).toBe(false);
+  });
+
+  test("picks a motion style by how busy the graphics are when none was named", () => {
+    const plays = {
+      graphicsStyle: null,
+      behind: false,
+      punchIns: false,
+      broll: "none" as const,
+      brollLook: "full" as const,
+      music: null,
+      sounds: null,
+    };
+    const of = (graphics: "few" | "many") =>
+      editStyleFromLook(
+        { frame, captions: null, shotSeconds: 5, plays: { ...plays, graphics } },
+        { name: "X", sourceName: "x.mp4", captionStyle: null },
+      ).graphics;
+    expect(of("few")).toBe("clean-talking-head");
+    expect(of("many")).toBe("bold-hook");
   });
 });
