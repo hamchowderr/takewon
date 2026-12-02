@@ -39,15 +39,15 @@ type Settings = Record<string, unknown>;
 
 const ANSWERS: { value: AgentAnswer; label: string }[] = [
   { value: "text", label: "Text" },
-  { value: "yes-no", label: "Yes or no" },
-  { value: "pick-files", label: "Pick files" },
+  { value: "yes-no", label: "Yes or No" },
+  { value: "pick-files", label: "Pick Files" },
   { value: "fields", label: "Fields" },
 ];
 
 const FIELD_TYPE_LABELS: Record<AgentFieldType, string> = {
   text: "Text",
   number: "Number",
-  "yes-no": "Yes or no",
+  "yes-no": "Yes or No",
   list: "List",
 };
 
@@ -85,7 +85,7 @@ export function AgentStepMain({
       </Field>
 
       <Field>
-        <FieldLabel htmlFor={id("instructions")}>Rules for this step</FieldLabel>
+        <FieldLabel htmlFor={id("instructions")}>Rules for This Step</FieldLabel>
         <Textarea
           id={id("instructions")}
           defaultValue={settings.instructions}
@@ -162,7 +162,7 @@ export function AgentStepMore({
   return (
     <>
       <Field>
-        <FieldLabel htmlFor={id("fallback")}>If your team&apos;s model fails</FieldLabel>
+        <FieldLabel htmlFor={id("fallback")}>Fallback Model</FieldLabel>
         <Select
           value={settings.fallbackModel ?? NO_FALLBACK}
           onValueChange={(value) => set("fallbackModel", value === NO_FALLBACK ? "" : value)}
@@ -179,10 +179,10 @@ export function AgentStepMore({
             ))}
           </SelectContent>
         </Select>
-        <FieldDescription>Try this model instead.</FieldDescription>
+        <FieldDescription>Tried when your team&apos;s model fails.</FieldDescription>
       </Field>
       <Field>
-        <FieldLabel htmlFor={id("rounds")}>Most turns in one run</FieldLabel>
+        <FieldLabel htmlFor={id("rounds")}>Most Turns in One Run</FieldLabel>
         <NumberBox
           id={id("rounds")}
           value={node.input.maxRounds ?? settings.maxRounds}
@@ -272,7 +272,7 @@ function AnswerFields({
             htmlFor={`node-${nodeId}-field-${index}-description`}
             className="text-muted-foreground -mb-1 text-xs"
           >
-            What goes in it
+            What Goes in It
           </label>
           <Input
             id={`node-${nodeId}-field-${index}-description`}
@@ -295,7 +295,7 @@ function AnswerFields({
           onClick={() => onChange([...fields, { name: "", description: "", type: "text" }])}
         >
           <Plus />
-          Add field
+          Add Field
         </Button>
       )}
     </div>

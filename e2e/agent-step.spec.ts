@@ -47,7 +47,7 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
       "From the clips that reach this step, pick the one that fits LinkedIn best and write its post.",
     );
   await panel
-    .getByRole("textbox", { name: "Rules for this step" })
+    .getByRole("textbox", { name: "Rules for This Step" })
     .fill("Never pick a clip under 20 seconds. Keep the post under 150 words.");
   await expect(box).toContainText("Answers in text");
   await shot(page, "agent-step-text");
@@ -59,7 +59,7 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   await panel
     .getByRole("textbox", { name: "Field 1 description" })
     .fill("The post, under 150 words");
-  await panel.getByRole("button", { name: "Add field" }).click();
+  await panel.getByRole("button", { name: "Add Field" }).click();
   await panel.getByRole("textbox", { name: "Field 2 name" }).fill("why");
   await panel
     .getByRole("textbox", { name: "Field 2 description" })

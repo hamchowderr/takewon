@@ -35,7 +35,7 @@ describe("the Agent step's panel", () => {
     expect(screen.getAllByText("Agent").length).toBeGreaterThan(0);
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "W");
     expect(onChange).toHaveBeenLastCalledWith({ input: { prompt: "W" } });
-    await user.type(screen.getByRole("textbox", { name: "Rules for this step" }), "N");
+    await user.type(screen.getByRole("textbox", { name: "Rules for This Step" }), "N");
     expect(onChange).toHaveBeenLastCalledWith({ input: { instructions: "N" } });
   });
 
@@ -77,7 +77,7 @@ describe("the Agent step's panel", () => {
         fields: [{ name: "posts", description: "The post", type: "text" }],
       },
     });
-    await user.click(screen.getByRole("button", { name: /Add field/ }));
+    await user.click(screen.getByRole("button", { name: /Add Field/ }));
     expect(onChange.mock.lastCall?.[0].input.fields).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Remove field 1 (post)" }));
     expect(onChange.mock.lastCall?.[0].input.fields).toEqual([]);
@@ -86,13 +86,13 @@ describe("the Agent step's panel", () => {
   test("keeps the fallback model and the turn limit under More options", async () => {
     const user = userEvent.setup();
     const onChange = panel({ prompt: "Write a post." });
-    expect(screen.queryByRole("textbox", { name: "Most turns in one run" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Most Turns in One Run" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "More options" }));
-    const turns = screen.getByRole("textbox", { name: "Most turns in one run" });
+    const turns = screen.getByRole("textbox", { name: "Most Turns in One Run" });
     await user.clear(turns);
     await user.type(turns, "4");
     expect(onChange).toHaveBeenLastCalledWith({ input: { prompt: "Write a post.", maxRounds: 4 } });
-    expect(screen.getByRole("combobox", { name: "If your team's model fails" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Fallback Model" })).toBeVisible();
   });
 
   test("says what is wrong with a field", () => {
