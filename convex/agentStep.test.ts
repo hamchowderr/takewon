@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Doc } from "./_generated/dataModel";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { fileNames, nowIn } from "./agentStep";
+import { isStuck, STUCK_AFTER_MS } from "./stuck";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 type Node = Doc<"automations">["nodes"][number];
@@ -321,5 +322,144 @@ describe("what the agent is told", () => {
     const at = Date.UTC(2026, 11, 2, 21, 20);
     expect(nowIn("America/Los_Angeles", at)).toBe("Wednesday, December 2, 2026 at 1:20 PM");
     expect(nowIn("Not/AZone", at)).toBe("Wednesday, December 2, 2026 at 9:20 PM");
+  });
+});
+
+/** Answers the agent server's calls in turn with `replies`, and keeps what was asked. */
+function agentReplies(replies: { status?: number; body: Record<string, unknown> }[]) {
+  const asked: { url: string; body: Record<string, unknown> }[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    asked.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+    const reply = replies[Math.min(asked.length, replies.length) - 1];
+    return Response.json(
+      {
+        model: "anthropic/claude-haiku-5-5",
+        usage: { inputTokens: 900, outputTokens: 40 },
+        ...reply.body,
+      },
+      { status: reply.status ?? 200 },
+    );
+  });
+  return asked;
+}
+
+const PAUSED = {
+  runId: "run_1",
+  toolCallId: "toolu_1",
+  tool: "trim_video",
+  input: { file: "interview cut.mp4", seconds: 30 },
+};
+
+describe("an Agent step that pauses for the dashboard", () => {
+  /** A run whose Agent step is paused on a tool, as if the tool were still working. */
+  async function pausedRun() {
+    const setup = await setUp({ prompt: "Trim the best part." });
+    agentReplies([{ body: { answer: { text: "unused" } } }]);
+    await setup.start();
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent, run } = await setup.state();
+    await setup.t.run(async (ctx) => {
+      await ctx.db.patch(run._id, { status: "running" });
+      await ctx.db.patch(agent._id, {
+        status: "running",
+        stage: "paused",
+        answer: undefined,
+        finishedAt: null,
+        startedAt: Date.now(),
+        agentPause: { ...PAUSED, since: Date.now() },
+      });
+    });
+    return { ...setup, stepId: agent._id };
+  }
+
+  test("is told which tools it has, and a tool the step does not offer fails it plainly", async () => {
+    vi.useFakeTimers();
+    const asked = agentReplies([{ body: { paused: PAUSED } }]);
+    const { t, start, state } = await setUp({ prompt: "Trim the best part." });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].body.tools).toEqual([]);
+    const { agent, run } = await state();
+    expect(agent.status).toBe("failed");
+    expect(agent.error).toBe("The agent asked to use trim_video, which this step does not offer.");
+    expect(run.status).toBe("failed");
+  });
+
+  test("picks up where it stopped with the tool's result, and answers", async () => {
+    vi.useFakeTimers();
+    const { t, state, stepId } = await pausedRun();
+    const asked = agentReplies([{ body: { answer: { text: "Trimmed to 30 seconds." } } }]);
+    await t.mutation(internal.agentStep.pickUp, {
+      runStepId: stepId,
+      result: { urls: ["https://files.example/out/trim.mp4"] },
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(asked).toHaveLength(1);
+    expect(asked[0].url).toBe(`${AGENT_URL}/takewon/agent-step/resume`);
+    expect(asked[0].body.resume).toEqual({
+      runId: "run_1",
+      toolCallId: "toolu_1",
+      result: { urls: ["https://files.example/out/trim.mp4"] },
+    });
+    // The same job goes with it, so the agent carries on with the same settings.
+    expect(asked[0].body.prompt).toBe("Trim the best part.");
+    const { agent, run } = await state();
+    expect(agent.status).toBe("done");
+    expect(agent.answer).toEqual({ text: "Trimmed to 30 seconds." });
+    expect(agent.agentPause).toBeUndefined();
+    expect(run.status).toBe("done");
+  });
+
+  test("can pause again after it is picked up", async () => {
+    vi.useFakeTimers();
+    const { t, state, stepId } = await pausedRun();
+    const again = { ...PAUSED, toolCallId: "toolu_2", input: { file: "trim.mp4", seconds: 15 } };
+    agentReplies([{ body: { paused: again } }]);
+    await t.mutation(internal.agentStep.pickUp, { runStepId: stepId, result: { urls: [] } });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    // Not offered by this step yet, so it fails; the reply was read as a pause, not an answer.
+    expect((await state()).agent.error).toContain("trim_video");
+  });
+
+  test("waits as long as its tool takes: the stuck check leaves it alone", async () => {
+    vi.useFakeTimers();
+    const { t, stepId } = await pausedRun();
+    const later = Date.now() + 3 * STUCK_AFTER_MS;
+    const stuck = await t.run(async (ctx) => isStuck(ctx, (await ctx.db.get(stepId))!, later));
+    expect(stuck).toBe(false);
+  });
+
+  test("fails plainly when the agent server no longer has the run", async () => {
+    vi.useFakeTimers();
+    const { t, state, stepId } = await pausedRun();
+    await t.run(async (ctx) => {
+      const team = (await ctx.db.get(stepId))!.organizationId;
+      const settings = await ctx.db
+        .query("teamSettings")
+        .withIndex("by_organization", (q) => q.eq("organizationId", team))
+        .first();
+      await ctx.db.patch(settings!._id, { stepRetries: 0 } as never);
+    });
+    agentReplies([{ status: 502, body: { error: "The model did not answer." } }]);
+    await t.mutation(internal.agentStep.pickUp, { runStepId: stepId, result: {} });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent } = await state();
+    expect(agent.status).toBe("failed");
+    expect(agent.error).toBe("The agent did not answer.");
+  });
+
+  test("a stopped run is not picked up", async () => {
+    vi.useFakeTimers();
+    const { t, state, stepId } = await pausedRun();
+    const asked = agentReplies([{ body: { answer: { text: "x" } } }]);
+    await t.run(async (ctx) => {
+      await ctx.db.patch((await ctx.db.get(stepId))!.runId, { status: "cancelled" });
+    });
+    await t.mutation(internal.agentStep.pickUp, { runStepId: stepId, result: {} });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(0);
+    expect((await state()).agent.stage).toBe("paused");
   });
 });
