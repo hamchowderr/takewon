@@ -2,6 +2,31 @@
   "fixtures": [
     {
       "match": {
+        "userMessage": "AGENT STEP TEST: trim the best clip",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "toolu_agent_step_trim",
+            "name": "trim_video",
+            "arguments": { "file": "Keynote Q&A.mp4", "seconds": 30 }
+          }
+        ]
+      },
+      "_comment": "TAKEWON AGENT STEP (src/mastra/takewon/agent-step.ts). The agent calls a tool the dashboard carries out, so the run pauses."
+    },
+    {
+      "match": {
+        "toolCallId": "toolu_agent_step_trim"
+      },
+      "response": {
+        "content": "{\"text\": \"Trimmed the keynote to its best 30 seconds.\"}"
+      },
+      "_comment": "TAKEWON AGENT STEP. The run picked up with the tool's result, then answers."
+    },
+    {
+      "match": {
         "userMessage": "AGENT STEP TEST: write a post for the clip"
       },
       "response": {

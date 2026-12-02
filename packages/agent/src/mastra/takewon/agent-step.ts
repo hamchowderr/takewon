@@ -39,6 +39,22 @@ const answerField = z.object({
   type: z.enum(["text", "number", "yes-no", "list"]).default("text"),
 });
 
+/**
+ * A tool the dashboard carries out for the step: running one of the team's steps, or
+ * asking a person. The agent calls it here; the run pauses until the dashboard has done
+ * the work and resumes it with the result (POST /takewon/agent-step/resume).
+ */
+const dashboardToolSpec = z.object({
+  name: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]{0,39}$/)
+    .refine((name) => name !== "read_skill", "read_skill is taken"),
+  description: z.string().min(1).max(1000),
+  inputs: z.array(answerField).max(12).default([]),
+});
+
+export type DashboardToolSpec = z.infer<typeof dashboardToolSpec>;
+
 export const agentStepRequest = z.object({
   team: z.string().max(200),
   automation: z.string().max(200),
@@ -53,6 +69,7 @@ export const agentStepRequest = z.object({
   fallbackModel: z.string().max(100).optional(),
   teamInstructions: z.string().max(8000).default(""),
   skills: z.array(skill).max(20).default([]),
+  tools: z.array(dashboardToolSpec).max(20).default([]),
   context: z.object({
     /** "Wednesday 2 December 2026, 1:20 PM", in the team's time zone. */
     now: z.string().max(100),
@@ -72,6 +89,16 @@ export const agentStepRequest = z.object({
 });
 
 export type AgentStepRequest = z.infer<typeof agentStepRequest>;
+
+/** Picking up a paused run: the same request, plus the run and what the dashboard got. */
+export const agentStepResume = agentStepRequest.extend({
+  resume: z.object({
+    runId: z.string().min(1).max(200),
+    toolCallId: z.string().min(1).max(200),
+    /** What the tool gave: the step's results, or the person's answer. */
+    result: z.unknown(),
+  }),
+});
 
 /**
  * Our part of the system prompt, the same for every team. The team's instructions, its
@@ -180,6 +207,7 @@ function fieldSchema(type: "text" | "number" | "yes-no" | "list") {
 export const STEP_MODEL = "agentStepModel";
 export const STEP_FALLBACK = "agentStepFallback";
 export const STEP_SKILLS = "agentStepSkills";
+export const STEP_TOOLS = "agentStepTools";
 
 /** The team's own skill pages, read only when the agent asks for one. */
 export const readSkill = createTool({
@@ -193,6 +221,34 @@ export const readSkill = createTool({
     return { instructions: found.instructions, pages: found.references };
   },
 });
+
+/**
+ * One dashboard tool. It does no work here: called, it pauses the run with what the agent
+ * asked for; resumed, it hands the agent the result the dashboard sent back.
+ */
+export function dashboardTool(spec: DashboardToolSpec) {
+  return createTool({
+    id: spec.name,
+    description: spec.description,
+    inputSchema: z.object(
+      Object.fromEntries(
+        spec.inputs.map((one) => [one.name, fieldSchema(one.type).describe(one.description)]),
+      ),
+    ),
+    suspendSchema: z.object({ tool: z.string(), input: z.record(z.string(), z.unknown()) }),
+    resumeSchema: z.object({ result: z.unknown() }),
+    execute: async (input, context) => {
+      const { resumeData, suspend } = context?.agent ?? {};
+      if (resumeData) return (resumeData as { result: unknown }).result;
+      return await suspend?.({ tool: spec.name, input: input as Record<string, unknown> });
+    },
+  });
+}
+
+function stepTools(requestContext: RequestContext) {
+  const specs = (requestContext.get(STEP_TOOLS) ?? []) as DashboardToolSpec[];
+  return Object.fromEntries(specs.map((spec) => [spec.name, dashboardTool(spec)]));
+}
 
 function modelOf(requestContext: RequestContext, key: string, fallbackTo: string) {
   const picked = requestContext.get(key);
@@ -216,5 +272,6 @@ export const agentStepAgent = new Agent({
       ? [{ id: "fallback", model: modelOf(requestContext, STEP_FALLBACK, env.CHAT_MODEL), maxRetries: 1 }]
       : []),
   ],
-  tools: { read_skill: readSkill },
+  // read_skill, then the tools the dashboard carries out for this step.
+  tools: ({ requestContext }) => ({ read_skill: readSkill, ...stepTools(requestContext) }),
 });
