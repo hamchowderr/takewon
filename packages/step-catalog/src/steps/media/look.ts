@@ -14,6 +14,13 @@ export const mediaLook = defineStep({
   endpoint: "/v1/media/look",
   method: "POST",
   output: "json",
+  results: {
+    media: "The video's duration, width and height",
+    frames: "Frames looked at, each with its time in seconds and how much of it is a face, 0 to 1",
+    cuts: "When the picture changes shot, in seconds, when cuts were asked for",
+    pictures: "Each picture given, with its url",
+    texts: "Each text given",
+  },
   primaryInput: null,
   input: z.object({
     media_url: z.string().url().optional().describe("URL of a video or picture to sample"),
