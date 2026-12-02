@@ -35,6 +35,16 @@ import {
 } from "./page-recording";
 import { scenesAgent, scenesPrompt, scenesRequest } from "./scenes";
 import {
+  agentStepAgent,
+  agentStepMessage,
+  agentStepRequest,
+  agentStepSystem,
+  answerSchema,
+  STEP_FALLBACK,
+  STEP_MODEL,
+  STEP_SKILLS,
+} from "./agent-step";
+import {
   finishSignIn,
   finishSignInRequest,
   SignInProblem,
@@ -215,6 +225,54 @@ export const createTakewonRoutes = () => [
         // What it used, so the dashboard can keep the run under its AI limit.
         return c.json({
           answer,
+          model,
+          usage: dashboardUsage(result.usage, result.providerMetadata),
+        });
+      } catch {
+        return c.json({ error: "The model did not answer." }, 502);
+      }
+    },
+  }),
+  // POST /takewon/agent-step: Convex runs an automation's Agent step. The run's context,
+  // the team's instructions and skills and the step's settings all come in the request;
+  // the answer goes back in the shape the step asks for.
+  registerApiRoute("/takewon/agent-step", {
+    method: "POST",
+    handler: async (c) => {
+      if (!resourceIdOf(c)) {
+        return c.json(
+          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
+          401,
+        );
+      }
+      const body = await c.req.json().catch(() => undefined);
+      const parsed = agentStepRequest.safeParse(body);
+      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
+      const request = parsed.data;
+      try {
+        const requestContext = new RequestContext();
+        const key = await teamKey(organizationOf(body));
+        if (key) requestContext.set(TEAM_KEY, key);
+        const model =
+          request.model && MODEL_ALLOWLIST.has(request.model) ? request.model : env.CHAT_MODEL;
+        requestContext.set(STEP_MODEL, model);
+        if (request.fallbackModel && MODEL_ALLOWLIST.has(request.fallbackModel)) {
+          requestContext.set(STEP_FALLBACK, request.fallbackModel);
+        }
+        requestContext.set(STEP_SKILLS, request.skills);
+        const result = await agentStepAgent.generate(
+          [{ role: "user", content: agentStepMessage(request) }],
+          {
+            instructions: agentStepSystem(request),
+            requestContext,
+            maxSteps: request.maxRounds,
+            structuredOutput: { schema: answerSchema(request) },
+          },
+        );
+        if (!result.object) return c.json({ error: "The agent gave no answer." }, 502);
+        return c.json({
+          answer: result.object,
+          rounds: result.steps?.length ?? 1,
           model,
           usage: dashboardUsage(result.usage, result.providerMetadata),
         });

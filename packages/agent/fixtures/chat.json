@@ -2,6 +2,24 @@
   "fixtures": [
     {
       "match": {
+        "userMessage": "AGENT STEP TEST: write a post for the clip"
+      },
+      "response": {
+        "content": "{\"post\": \"The one rule I keep for every client call.\", \"score\": 8}"
+      },
+      "_comment": "TAKEWON AGENT STEP (src/mastra/takewon/agent-step.ts). An automation's Agent step answering in named fields."
+    },
+    {
+      "match": {
+        "userMessage": "AGENT STEP TEST: is this clip about pricing"
+      },
+      "response": {
+        "content": "{\"yes\": true, \"why\": \"It talks about how client calls are priced.\"}"
+      },
+      "_comment": "TAKEWON AGENT STEP (src/mastra/takewon/agent-step.ts). An Agent step answering yes or no."
+    },
+    {
+      "match": {
         "userMessage": "Translate these spoken caption lines into Spanish"
       },
       "response": {
