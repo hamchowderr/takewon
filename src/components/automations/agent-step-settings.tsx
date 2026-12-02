@@ -1,0 +1,303 @@
+"use client";
+
+import {
+  AGENT_FIELD_TYPES,
+  AGENT_MODELS,
+  type AgentAnswer,
+  type AgentField,
+  type AgentFieldType,
+  type AutomationNode,
+  agentAnswerReads,
+  agentStepProblem,
+  agentStepSettings,
+  MAX_AGENT_FIELDS,
+  MAX_AGENT_INSTRUCTIONS,
+  MAX_AGENT_PROMPT,
+  MAX_AGENT_ROUNDS,
+  MIN_AGENT_ROUNDS,
+} from "@takewon/automation-core";
+import { Plus, X } from "lucide-react";
+import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+
+import { NumberBox, setOrClear } from "./moments-settings";
+
+type NodeContent = Omit<AutomationNode, "position">;
+type Settings = Record<string, unknown>;
+
+const ANSWERS: { value: AgentAnswer; label: string }[] = [
+  { value: "text", label: "Text" },
+  { value: "yes-no", label: "Yes or no" },
+  { value: "pick-files", label: "Pick files" },
+  { value: "fields", label: "Fields" },
+];
+
+const FIELD_TYPE_LABELS: Record<AgentFieldType, string> = {
+  text: "Text",
+  number: "Number",
+  "yes-no": "Yes or no",
+  list: "List",
+};
+
+const NO_FALLBACK = "none";
+
+/** The Agent step's main settings: its job, its rules and the shape of its answer. */
+export function AgentStepMain({
+  node,
+  onChange,
+}: {
+  node: NodeContent;
+  onChange: (patch: Partial<NodeContent>) => void;
+}) {
+  const settings = agentStepSettings(node.input);
+  const set = (name: string, value: unknown) =>
+    onChange({ input: setOrClear(node.input as Settings, name, value) });
+  const setFields = (fields: AgentField[]) => set("fields", fields);
+  // Said once a prompt is written, so a new step does not open on an error.
+  const problem = settings.prompt.trim() ? agentStepProblem(settings) : null;
+  const id = (name: string) => `node-${node.id}-${name}`;
+
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor={id("prompt")}>Prompt</FieldLabel>
+        <Textarea
+          id={id("prompt")}
+          defaultValue={settings.prompt}
+          placeholder="From the clips that reach this step, pick the one that fits LinkedIn best and write its post."
+          maxLength={MAX_AGENT_PROMPT}
+          rows={5}
+          onChange={(event) => set("prompt", event.target.value)}
+        />
+        <FieldDescription>The job, in plain words.</FieldDescription>
+      </Field>
+
+      <Field>
+        <FieldLabel htmlFor={id("instructions")}>Rules for this step</FieldLabel>
+        <Textarea
+          id={id("instructions")}
+          defaultValue={settings.instructions}
+          placeholder="Never pick a clip under 20 seconds. Keep the post under 150 words."
+          maxLength={MAX_AGENT_INSTRUCTIONS}
+          rows={3}
+          onChange={(event) => set("instructions", event.target.value)}
+        />
+        <FieldDescription>
+          Added after your team&apos;s instructions and skills from the{" "}
+          <Link href="/agent" className="text-foreground underline underline-offset-4">
+            Agent page
+          </Link>
+          .
+        </FieldDescription>
+      </Field>
+
+      <Field>
+        <FieldLabel id={id("answer-label")}>Answer</FieldLabel>
+        <Segmented<AgentAnswer>
+          aria-labelledby={id("answer-label")}
+          value={settings.answer}
+          onValueChange={(answer) => {
+            const next = setOrClear(node.input as Settings, "answer", answer);
+            // A new Fields answer starts with one field to fill in.
+            if (answer === "fields" && settings.fields.length === 0) {
+              next.fields = [{ name: "", description: "", type: "text" }];
+            }
+            onChange({ input: next });
+          }}
+          options={ANSWERS}
+        />
+        {settings.answer === "fields" && (
+          <AnswerFields nodeId={node.id} fields={settings.fields} onChange={setFields} />
+        )}
+        {problem ? (
+          <FieldError>{problem}</FieldError>
+        ) : (
+          <FieldDescription>
+            Later steps can use its {answerWords(settings)}
+            {settings.answer === "pick-files"
+              ? ". Only the files it picks go on to the next step."
+              : ". The files it was given go on to the next step."}
+          </FieldDescription>
+        )}
+      </Field>
+    </>
+  );
+}
+
+/** The names a later step can use from the answer, in plain words. */
+function answerWords(settings: ReturnType<typeof agentStepSettings>): string {
+  const names = agentAnswerReads(settings)
+    .map(({ read }) => read)
+    .filter(Boolean);
+  if (names.length === 0) return "answer";
+  const list =
+    names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `${names.length === 1 ? "answer" : "answers"}: ${list}`;
+}
+
+/** The Agent step's rarely changed settings, under More options: a fallback model and a limit. */
+export function AgentStepMore({
+  node,
+  onChange,
+}: {
+  node: NodeContent;
+  onChange: (input: Settings) => void;
+}) {
+  const settings = agentStepSettings(node.input);
+  const set = (name: string, value: unknown) =>
+    onChange(setOrClear(node.input as Settings, name, value));
+  const id = (name: string) => `node-${node.id}-${name}`;
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor={id("fallback")}>If your team&apos;s model fails</FieldLabel>
+        <Select
+          value={settings.fallbackModel ?? NO_FALLBACK}
+          onValueChange={(value) => set("fallbackModel", value === NO_FALLBACK ? "" : value)}
+        >
+          <SelectTrigger id={id("fallback")} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NO_FALLBACK}>None</SelectItem>
+            {AGENT_MODELS.map((model) => (
+              <SelectItem key={model.id} value={model.id}>
+                {model.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FieldDescription>Try this model instead.</FieldDescription>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={id("rounds")}>Most turns in one run</FieldLabel>
+        <NumberBox
+          id={id("rounds")}
+          value={node.input.maxRounds ?? settings.maxRounds}
+          min={MIN_AGENT_ROUNDS}
+          max={MAX_AGENT_ROUNDS}
+          onSave={(value) => set("maxRounds", value)}
+        />
+        <FieldDescription>
+          Each read, choice or answer is one turn, up to {MAX_AGENT_ROUNDS}.
+        </FieldDescription>
+      </Field>
+    </>
+  );
+}
+
+/** The named fields of a Fields answer: a name later steps read, its kind, and what goes in. */
+function AnswerFields({
+  nodeId,
+  fields,
+  onChange,
+}: {
+  nodeId: string;
+  fields: AgentField[];
+  onChange: (fields: AgentField[]) => void;
+}) {
+  const change = (index: number, patch: Partial<AgentField>) =>
+    onChange(fields.map((one, at) => (at === index ? { ...one, ...patch } : one)));
+  return (
+    <div className="flex flex-col gap-5 pt-1">
+      {fields.map((one, index) => (
+        <div key={index} className="flex flex-col gap-2">
+          <div className="flex items-end gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <label
+                htmlFor={`node-${nodeId}-field-${index}-name`}
+                className="text-muted-foreground text-xs"
+              >
+                Name
+              </label>
+              <Input
+                id={`node-${nodeId}-field-${index}-name`}
+                aria-label={`Field ${index + 1} name`}
+                value={one.name}
+                placeholder="post"
+                maxLength={40}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoComplete="off"
+                className="bg-background"
+                onChange={(event) => change(index, { name: event.target.value })}
+              />
+            </div>
+            <Select
+              value={one.type}
+              onValueChange={(type) => change(index, { type: type as AgentFieldType })}
+            >
+              <SelectTrigger
+                aria-label={`Field ${index + 1} kind`}
+                className="bg-background w-28 shrink-0"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {AGENT_FIELD_TYPES.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {FIELD_TYPE_LABELS[type]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              onClick={() => onChange(fields.filter((_, at) => at !== index))}
+            >
+              <X />
+              <span className="sr-only">
+                Remove field {index + 1}
+                {one.name ? ` (${one.name})` : ""}
+              </span>
+            </Button>
+          </div>
+          <label
+            htmlFor={`node-${nodeId}-field-${index}-description`}
+            className="text-muted-foreground -mb-1 text-xs"
+          >
+            What goes in it
+          </label>
+          <Input
+            id={`node-${nodeId}-field-${index}-description`}
+            aria-label={`Field ${index + 1} description`}
+            value={one.description}
+            placeholder="The post, under 150 words"
+            maxLength={300}
+            className="bg-background"
+            onChange={(event) => change(index, { description: event.target.value })}
+          />
+        </div>
+      ))}
+      {fields.length < MAX_AGENT_FIELDS && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          id={`node-${nodeId}-add-field`}
+          onClick={() => onChange([...fields, { name: "", description: "", type: "text" }])}
+        >
+          <Plus />
+          Add field
+        </Button>
+      )}
+    </div>
+  );
+}

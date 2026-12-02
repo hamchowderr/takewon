@@ -131,9 +131,8 @@ describe("node registry", () => {
   it("lists only steps that can be added, with no trigger among them", () => {
     const listed = actionTypesByGroup().flatMap((group) => group.types);
     expect(listed.every((nodeType) => nodeType.role === "action")).toBe(true);
-    // The Agent step runs but is not offered until its panel ships.
-    expect(listed.length).toBe(allSteps.length + 19);
-    expect(listed.some((nodeType) => nodeType.type === "agent")).toBe(false);
+    expect(listed.length).toBe(allSteps.length + 20);
+    expect(listed.some((nodeType) => nodeType.type === "agent")).toBe(true);
   });
 
   it("knows the type of every node in every template", () => {
