@@ -101,6 +101,7 @@ import { brandOfRun, enqueueJob, pump } from "./queue";
 import { closeReviewForStep, openReviewForApproval } from "./reviews";
 import { refusalFor } from "./access";
 import { workflowRunGraph } from "./workflows";
+import { runPlaceholders } from "./placeholders";
 
 // One step may fan out over this many incoming files at most.
 const MAX_JOBS_PER_STEP = 100;
@@ -714,7 +715,7 @@ async function startToolkitStep(
     planned = planJobs(
       { primaryInput: definition.primaryInput, listInput: definition.listInput },
       settings,
-      { inputs, trigger: (run.trigger ?? {}) as Record<string, unknown>, steps },
+      { inputs, ...(await runPlaceholders(ctx, run, settings)), steps },
     );
   } catch (error) {
     if (!(error instanceof TemplateError)) throw error;

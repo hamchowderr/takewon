@@ -194,6 +194,41 @@ describe("Agent step", () => {
     expect((await state()).run.status).toBe("done");
   });
 
+  test("fills in the run, who it is for and what the starting file says", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "x" });
+    const { t, start } = await setUp({
+      prompt: "For {{client.name}} in {{run.automation}}: {{trigger.transcript}}",
+    });
+    await t.run(async (ctx) => {
+      const team = (await ctx.db.query("teamSettings").first())!.organizationId;
+      await ctx.db.insert("spokenWords", {
+        organizationId: team,
+        source: CLIP,
+        words: [
+          { t: "Pricing", s: 0, e: 0.4 },
+          { t: "matters.", s: 0.4, e: 0.9 },
+        ],
+        duration: 1,
+      });
+    });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked[0].body.prompt).toBe(
+      "For Salt House's own brand in Weekly clips: [0:00] Pricing matters.",
+    );
+  });
+
+  test("a run with no project can't fill in the project", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "x" });
+    const { t, start, state } = await setUp({ prompt: "Write for {{project.name}}." });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(0);
+    expect((await state()).agent.error).toBe("Nothing to fill in for {{project.name}}.");
+  });
+
   test("a picked name that matches no file hands nothing on", async () => {
     vi.useFakeTimers();
     agentAnswers({ picked: ["made-up.mp4"], why: "Guess." });
