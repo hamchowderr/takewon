@@ -38,6 +38,7 @@ const NOTHING: StackSaved = {
   backupsFolder: "/Users/me/Documents/Backups",
   tunnel: null,
   usesTunnel: false,
+  provider: null,
 };
 const DOMAIN: Domain = { id: "zone1", name: "example.com", account: "acct1" };
 const MADE = {
@@ -159,6 +160,50 @@ describe("running it on this computer", () => {
     expect(api.save).not.toHaveBeenCalled();
   });
 
+  test("asks which model provider, and names the key it needs", async () => {
+    const { api } = fakeApi();
+    const { root } = await render(api);
+    const select = $<HTMLSelectElement>(root, "[name=provider]");
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      "OpenRouter",
+      "Anthropic",
+      "OpenAI",
+    ]);
+    expect(select.value).toBe("openrouter");
+    expect($(root, ".model-key span").textContent).toBe("OpenRouter key");
+    expect($<HTMLAnchorElement>(root, ".model-key a").href).toBe("https://openrouter.ai/keys");
+
+    select.value = "anthropic";
+    select.dispatchEvent(new Event("change"));
+    expect($(root, ".model-key span").textContent).toBe("Anthropic key");
+    fill(root);
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "";
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await flush();
+    expect($(root, ".settings .error").textContent).toBe("Enter the Anthropic key.");
+
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "sk-ant-key";
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await vi.waitFor(() =>
+      expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ provider: "anthropic" })),
+    );
+  });
+
+  test("shows the provider a saved copy uses", async () => {
+    const { api } = fakeApi({
+      saved: vi.fn(async () => ({
+        ...NOTHING,
+        saved: true,
+        bucketEndpoint: "https://acct.r2.cloudflarestorage.com",
+        bucketName: "videos",
+        provider: "openai" as const,
+      })),
+    });
+    const { root } = await render(api);
+    expect($<HTMLSelectElement>(root, "[name=provider]").value).toBe("openai");
+    expect($(root, ".model-key span").textContent).toBe("OpenAI key");
+  });
+
   test("saves, starts each piece in order, then opens the dashboard", async () => {
     const { api, ran } = fakeApi();
     const { root } = await render(api);
@@ -168,6 +213,7 @@ describe("running it on this computer", () => {
     expect(api.save).toHaveBeenCalledWith(
       expect.objectContaining({
         bucket: expect.objectContaining({ name: "videos", region: "" }),
+        provider: "openrouter",
         modelKey: "sk-ant-key",
         addresses: expect.objectContaining({ toolkit: "https://toolkit.example.com" }),
         tunnel: false,
@@ -219,6 +265,7 @@ describe("running it on this computer", () => {
       backupsFolder: "",
       tunnel: null,
       usesTunnel: false,
+      provider: "anthropic",
     };
     const { root } = await render(fakeApi({ saved: async () => saved }).api);
     expect($<HTMLInputElement>(root, "[name=way][value=own]").checked).toBe(true);

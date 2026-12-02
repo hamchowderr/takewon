@@ -23,6 +23,29 @@ export type StackSaved = {
   /** The Cloudflare Tunnel made for it, and whether the stack uses it. */
   tunnel: { domain: Domain; name: string; tunnel: string } | null;
   usesTunnel: boolean;
+  /** The model provider it has a key for. */
+  provider: Provider | null;
+};
+
+/** Where the agent's model comes from (stack.rs Provider). */
+export type Provider = "openrouter" | "anthropic" | "openai";
+
+export const PROVIDERS: Record<Provider, { name: string; key: string; hint: string }> = {
+  openrouter: {
+    name: "OpenRouter",
+    key: "OpenRouter key",
+    hint: 'One key for Claude, GPT and hundreds more. From <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai</a>.',
+  },
+  anthropic: {
+    name: "Anthropic",
+    key: "Anthropic key",
+    hint: 'For Claude. From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">console.anthropic.com</a>.',
+  },
+  openai: {
+    name: "OpenAI",
+    key: "OpenAI key",
+    hint: 'For GPT. From <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">platform.openai.com</a>.',
+  },
 };
 
 export type Settings = {
@@ -34,6 +57,7 @@ export type Settings = {
     region: string;
     publicUrl: string;
   };
+  provider: Provider;
   modelKey: string;
   addresses: { dashboard: string; api: string; site: string; agent: string; toolkit: string };
   /** Reached through the Cloudflare Tunnel the app made. */
@@ -167,7 +191,20 @@ export async function startRun(
         ${field("secretKey", "Secret key", "", "password")}
         ${field("region", "Region", "Leave empty for R2.")}
         ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
-        ${field("modelKey", "Anthropic key", "The agent's model. From console.anthropic.com.", "password")}
+        <label class="field">
+          <span>Model provider</span>
+          <select name="provider">
+            ${(Object.keys(PROVIDERS) as Provider[])
+              .map((id) => html`<option value="${id}">${PROVIDERS[id].name}</option>`)
+              .join("")}
+          </select>
+          <small>Where the agent's model comes from.</small>
+        </label>
+        <label class="field model-key">
+          <span>${PROVIDERS.openrouter.key}</span>
+          <input name="modelKey" type="password" spellcheck="false" autocomplete="off" />
+          <small>${PROVIDERS.openrouter.hint}</small>
+        </label>
         <h2>Addresses</h2>
         <p class="hint">
           Teammates, phones and webhooks reach this computer at https addresses on your own domain.
@@ -337,6 +374,17 @@ export async function startRun(
     }
   }
 
+  const providerSelect = root.querySelector<HTMLSelectElement>("[name=provider]")!;
+  const provider = () => providerSelect.value as Provider;
+  /** Names the key the chosen provider needs. */
+  function showProvider() {
+    const chosen = PROVIDERS[provider()];
+    const keyField = root.querySelector(".model-key")!;
+    keyField.querySelector("span")!.textContent = chosen.key;
+    keyField.querySelector("small")!.innerHTML = chosen.hint;
+  }
+  providerSelect.addEventListener("change", showProvider);
+
   function settings(): Settings {
     const value = (name: string) => input(name).value.trim();
     return {
@@ -348,6 +396,7 @@ export async function startRun(
         region: value("region"),
         publicUrl: value("publicUrl"),
       },
+      provider: provider(),
       modelKey: value("modelKey"),
       addresses: {
         dashboard: value("dashboard"),
@@ -455,7 +504,7 @@ export async function startRun(
         ["name", "the bucket name"],
         ["accessKey", "the access key"],
         ["secretKey", "the secret key"],
-        ["modelKey", "the Anthropic key"],
+        ["modelKey", `the ${PROVIDERS[typed.provider].key}`],
       ] as const
     ).find(([name]) => !input(name).value.trim());
     if (missing) {
@@ -590,6 +639,10 @@ export async function startRun(
   input("tunnelName").value = saved?.tunnel?.name ?? DEFAULT_NAME;
   if (saved?.tunnel) listDomains([saved.tunnel.domain], saved.tunnel.domain.id);
   if (saved?.saved) {
+    if (saved.provider) {
+      providerSelect.value = saved.provider;
+      showProvider();
+    }
     input("endpoint").value = saved.bucketEndpoint;
     input("name").value = saved.bucketName;
     if (!saved.usesTunnel) {

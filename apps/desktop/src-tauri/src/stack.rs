@@ -52,11 +52,64 @@ pub struct Addresses {
     pub toolkit: String,
 }
 
+/// Where the agent's model comes from (docs/self-hosting.md, Model provider).
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Provider {
+    /// A gateway to every provider's models; the Claude models run through it.
+    OpenRouter,
+    #[default]
+    Anthropic,
+    OpenAi,
+}
+
+impl Provider {
+    pub const ALL: [Provider; 3] = [Provider::OpenRouter, Provider::Anthropic, Provider::OpenAi];
+
+    /// The setting the agent reads the key from.
+    pub fn key_name(self) -> &'static str {
+        match self {
+            Provider::OpenRouter => "OPENROUTER_API_KEY",
+            Provider::Anthropic => "ANTHROPIC_API_KEY",
+            Provider::OpenAi => "OPENAI_API_KEY",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Provider::OpenRouter => "OpenRouter key",
+            Provider::Anthropic => "Anthropic key",
+            Provider::OpenAi => "OpenAI key",
+        }
+    }
+
+    /// The agent's model. On OpenRouter the Claude model is reached through it.
+    pub fn chat_model(self) -> &'static str {
+        match self {
+            Provider::OpenRouter | Provider::Anthropic => "anthropic/claude-sonnet-5-5",
+            Provider::OpenAi => "openai/gpt-5.5",
+        }
+    }
+
+    /// The provider a saved settings file holds a key for.
+    pub fn saved(values: &BTreeMap<String, String>) -> Option<Provider> {
+        Provider::ALL.into_iter().find(|provider| {
+            values
+                .get(provider.key_name())
+                .is_some_and(|key| !key.is_empty())
+        })
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub bucket: Bucket,
-    /// The Anthropic key the agent uses.
+    /// Where the agent's model comes from. Settings saved before there was a choice were
+    /// Anthropic's.
+    #[serde(default)]
+    pub provider: Provider,
+    /// The key for that provider.
     pub model_key: String,
     pub addresses: Addresses,
     /// Reached through the Cloudflare Tunnel the app made (tunnel.rs), rather than the
@@ -169,9 +222,10 @@ pub fn render(
         ("TOOLKIT_CPUS", share.cpus.to_string()),
         ("TOOLKIT_MEMORY", format!("{}g", share.memory_gb)),
         (
-            "ANTHROPIC_API_KEY",
-            needed("Anthropic key", &settings.model_key)?,
+            settings.provider.key_name(),
+            needed(settings.provider.label(), &settings.model_key)?,
         ),
+        ("CHAT_MODEL", settings.provider.chat_model().into()),
         ("SIGN_UPS", "invite-only".into()),
     ];
     for name in SECRETS {
@@ -344,6 +398,7 @@ mod tests {
                 region: String::new(),
                 public_url: String::new(),
             },
+            provider: Provider::Anthropic,
             model_key: "sk-ant-key".into(),
             addresses: Addresses {
                 dashboard: "https://app.example.com/".into(),
@@ -429,6 +484,57 @@ mod tests {
             render(&bad, SHARE, &BTreeMap::new(), secret).unwrap_err(),
             "Enter the Anthropic key."
         );
+    }
+
+    #[test]
+    fn writes_the_chosen_providers_key_and_model() {
+        for (provider, key, model) in [
+            (
+                Provider::OpenRouter,
+                "OPENROUTER_API_KEY",
+                "anthropic/claude-sonnet-5-5",
+            ),
+            (
+                Provider::Anthropic,
+                "ANTHROPIC_API_KEY",
+                "anthropic/claude-sonnet-5-5",
+            ),
+            (Provider::OpenAi, "OPENAI_API_KEY", "openai/gpt-5.5"),
+        ] {
+            let mut picked = settings();
+            picked.provider = provider;
+            let values = parse(&render(&picked, SHARE, &BTreeMap::new(), counter()).unwrap());
+            assert_eq!(values[key], "sk-ant-key");
+            assert_eq!(values["CHAT_MODEL"], model);
+            // Only the one key: compose passes every provider's, and a leftover would win.
+            for other in Provider::ALL.into_iter().filter(|other| *other != provider) {
+                assert!(!values.contains_key(other.key_name()));
+            }
+            assert_eq!(Provider::saved(&values), Some(provider));
+            // compose.yml hands the agent each provider's key.
+            assert!(COMPOSE.contains(&format!("{key}: ${{{key}:-}}")), "{key}");
+        }
+        let mut bad = settings();
+        bad.provider = Provider::OpenRouter;
+        bad.model_key = String::new();
+        assert_eq!(
+            render(&bad, SHARE, &BTreeMap::new(), secret).unwrap_err(),
+            "Enter the OpenRouter key."
+        );
+    }
+
+    #[test]
+    fn settings_saved_before_the_choice_are_anthropics() {
+        let old = r#"{"bucket":{"endpoint":"e","accessKey":"a","secretKey":"s","name":"n"},
+            "modelKey":"k","addresses":{"dashboard":"d","api":"a","site":"s","agent":"g",
+            "toolkit":"t"}}"#;
+        let settings: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(settings.provider, Provider::Anthropic);
+        let picked: Settings = serde_json::from_str(
+            &old.replace("{\"bucket\"", "{\"provider\":\"openrouter\",\"bucket\""),
+        )
+        .unwrap();
+        assert_eq!(picked.provider, Provider::OpenRouter);
     }
 
     #[test]

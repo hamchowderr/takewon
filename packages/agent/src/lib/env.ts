@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { cheapModelFor, throughGateway } from './model-provider';
 
 /**
  * Resolve a relative `file:` libSQL URL to an ABSOLUTE path at load time. Under
@@ -142,8 +143,9 @@ const envSchema = z
     // medium suits multistep tool use on Claude Sonnet 5.5 and costs far less than high.
     CHAT_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
     // The model for a turn that only asks something or says thanks, when neither the team
-    // nor the composer picked one. Empty turns this off (every turn on CHAT_MODEL).
-    SIMPLE_CHAT_MODEL: z.string().default('anthropic/claude-haiku-5-5'),
+    // nor the composer picked one. Unset: a small model from CHAT_MODEL's provider (Claude
+    // Haiku 5.5 for Anthropic). Empty turns this off (every turn on CHAT_MODEL).
+    SIMPLE_CHAT_MODEL: z.string().optional(),
     // Observational memory: how many tokens of conversation it waits for before it writes
     // notes. Each time it does, the conversation's start changes and the prompt cache is
     // written again, so a low number costs a lot. 30,000 is Mastra's own default.
@@ -190,6 +192,14 @@ const envSchema = z
     ANTHROPIC_API_KEY: z.string().optional(),
     OPENAI_API_KEY: z.string().optional(),
     GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
+    // A gateway key (openrouter.ai). With it and no key of a model's own provider, the
+    // `anthropic/…` and `openai/…` models (the defaults and the dashboard's picks) are
+    // called through OpenRouter (lib/model-provider.ts). CHAT_MODEL may also name any
+    // OpenRouter model directly: `openrouter/<provider>/<model>`.
+    OPENROUTER_API_KEY: z
+      .string()
+      .optional()
+      .transform((v) => v?.trim() || undefined),
 
     // The model the chat agent uses (the Agent Controller wraps it).
     // `provider/model` form, resolved by Mastra's model router — set it to any provider
@@ -271,9 +281,18 @@ const envSchema = z
       ),
     {
       message:
-        'Set the API key for your CHAT_MODEL provider (e.g. OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, GROQ_API_KEY, …). See https://mastra.ai/models/environment-variables.',
+        'Set the API key for your CHAT_MODEL provider (e.g. OPENROUTER_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, …). See https://mastra.ai/models/environment-variables.',
     },
-  );
+  )
+  .transform((e) => {
+    const chat = throughGateway(e.CHAT_MODEL, e);
+    const simple = e.SIMPLE_CHAT_MODEL ?? cheapModelFor(e.CHAT_MODEL);
+    return {
+      ...e,
+      CHAT_MODEL: chat,
+      SIMPLE_CHAT_MODEL: simple && throughGateway(simple, e),
+    };
+  });
 
 const parsed = envSchema.safeParse(process.env);
 
