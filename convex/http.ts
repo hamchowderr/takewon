@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
 import { settingsUrl } from "./discord";
+import { rolePageUrl } from "./discordLinkedRole";
 import { activityStorageHost, discordUserFromCode } from "./discordActivity";
 import { fromAgent } from "./lib/agentToken";
 import { decryptSecret } from "./lib/crypto";
@@ -585,6 +586,23 @@ http.route({
         ...(url.searchParams.get("guild_id") ? { guildId: url.searchParams.get("guild_id")! } : {}),
       });
     }
+    return new Response(null, { status: 302, headers: { location } });
+  }),
+});
+
+// Discord sends people back here from the Linked Roles sign-in that /discord/linked-role
+// started (discordLinkedRole.ts). The state is the one-time id that page started it with.
+http.route({
+  path: "/discord/role-callback",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const url = new URL(request.url);
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    const location =
+      code && state
+        ? await ctx.runAction(internal.discordLinkedRole.finish, { code, state })
+        : rolePageUrl(url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused");
     return new Response(null, { status: 302, headers: { location } });
   }),
 });
