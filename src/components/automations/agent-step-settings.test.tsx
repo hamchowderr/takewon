@@ -4,6 +4,9 @@ import { actionTypesByGroup } from "@takewon/automation-core";
 import { describe, expect, test, vi } from "vitest";
 
 import { nodeTitle } from "@/lib/automations";
+import { api } from "@convex/_generated/api";
+
+import { answerQuery } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
 import { nodeLook } from "./flow-nodes";
@@ -11,12 +14,13 @@ import { NodePanel } from "./node-panel";
 
 type PanelNode = Parameters<typeof NodePanel>[0]["node"];
 
-function panel(input: Record<string, unknown>) {
+function panel(input: Record<string, unknown>, before: PanelNode[] = []) {
   const onChange = vi.fn();
   renderInApp(
     <NodePanel
       node={{ id: "agent_1", kind: "agent", input } as PanelNode}
-      before={[]}
+      automationId="automation_1"
+      before={before}
       startGivesFile
       filled={{}}
       brand={{}}
@@ -93,6 +97,32 @@ describe("the Agent step's panel", () => {
     await user.type(turns, "4");
     expect(onChange).toHaveBeenLastCalledWith({ input: { prompt: "Write a post.", maxRounds: 4 } });
     expect(screen.getByRole("combobox", { name: "Fallback Model" })).toBeVisible();
+  });
+
+  test("Insert Data puts a placeholder where the cursor is, with the last run's values", async () => {
+    answerQuery(api.insertData.lastRun, {
+      trigger: { file_url: "https://x/talk.mp4", "body.title": "Episode 4" },
+      run: { "client.name": "Northwind Talks", "run.automation": "Weekly clips" },
+      steps: { trim: { urls: "1 file" } },
+    });
+    const user = userEvent.setup();
+    const onChange = panel({ prompt: "Write for ." }, [
+      { id: "trim", kind: "step", stepId: "video-trim", input: {} } as PanelNode,
+    ]);
+    const box = screen.getByRole("textbox", { name: "Prompt" }) as HTMLTextAreaElement;
+    await user.click(screen.getByRole("button", { name: "Insert Data" }));
+    expect(screen.getByText(/Values from the last run/)).toBeVisible();
+    expect(screen.getByRole("region", { name: /trim/i })).toBeVisible();
+    box.setSelectionRange(10, 10);
+    await user.click(screen.getByRole("button", { name: /Who It Is For\s*Northwind Talks/ }));
+    expect(onChange).toHaveBeenLastCalledWith({ input: { prompt: "Write for {{client.name}}." } });
+    expect(screen.getByRole("button", { name: /Title\s*Episode 4/ })).toBeVisible();
+  });
+
+  test("reads a prompt with placeholders back in plain words", () => {
+    answerQuery(api.insertData.lastRun, null);
+    panel({ prompt: "Write for {{client.name}}." });
+    expect(screen.getByText("Write for [Who It Is For].")).toBeVisible();
   });
 
   test("says what is wrong with a field", () => {

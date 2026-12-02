@@ -15,9 +15,11 @@ import {
   MAX_AGENT_PROMPT,
   MAX_AGENT_ROUNDS,
   MIN_AGENT_ROUNDS,
+  promptPreview,
 } from "@takewon/automation-core";
 import { Plus, X } from "lucide-react";
 import Link from "next/link";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -32,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
+import { InsertData, type InsertSource, useLastRun } from "./insert-data";
 import { NumberBox, setOrClear } from "./moments-settings";
 
 type NodeContent = Omit<AutomationNode, "position">;
@@ -57,11 +60,27 @@ const NO_FALLBACK = "none";
 export function AgentStepMain({
   node,
   onChange,
+  insert,
 }: {
   node: NodeContent;
   onChange: (patch: Partial<NodeContent>) => void;
+  /** Where Insert Data finds what earlier steps and the last run made. */
+  insert: InsertSource;
 }) {
   const settings = agentStepSettings(node.input);
+  const promptBox = useRef<HTMLTextAreaElement>(null);
+  const [inserting, setInserting] = useState(false);
+  const last = useLastRun(insert.automationId);
+  // Puts a placeholder where the cursor was in the prompt, or at its end.
+  const put = (read: string) => {
+    const box = promptBox.current;
+    if (!box) return;
+    const at = box.selectionStart ?? box.value.length;
+    box.setRangeText(`{{${read}}}`, at, box.selectionEnd ?? at, "end");
+    box.focus();
+    set("prompt", box.value);
+  };
+  const preview = settings.prompt.includes("{{") ? promptPreview(settings.prompt, last) : null;
   const set = (name: string, value: unknown) =>
     onChange({ input: setOrClear(node.input as Settings, name, value) });
   const setFields = (fields: AgentField[]) => set("fields", fields);
@@ -72,8 +91,21 @@ export function AgentStepMain({
   return (
     <>
       <Field>
-        <FieldLabel htmlFor={id("prompt")}>Prompt</FieldLabel>
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel htmlFor={id("prompt")}>Prompt</FieldLabel>
+          <Button
+            type="button"
+            variant={inserting ? "secondary" : "ghost"}
+            size="sm"
+            aria-expanded={inserting}
+            aria-controls={id("insert")}
+            onClick={() => setInserting((open) => !open)}
+          >
+            Insert Data
+          </Button>
+        </div>
         <Textarea
+          ref={promptBox}
           id={id("prompt")}
           defaultValue={settings.prompt}
           placeholder="From the clips that reach this step, pick the one that fits LinkedIn best and write its post."
@@ -81,7 +113,17 @@ export function AgentStepMain({
           rows={5}
           onChange={(event) => set("prompt", event.target.value)}
         />
-        <FieldDescription>The job, in plain words.</FieldDescription>
+        {inserting && <InsertData id={id("insert")} source={insert} last={last} onPick={put} />}
+        <FieldDescription>
+          {preview ? (
+            <>
+              {last ? "In the last run it read: " : "It reads: "}
+              <span className="text-foreground">{preview}</span>
+            </>
+          ) : (
+            "The job, in plain words."
+          )}
+        </FieldDescription>
       </Field>
 
       <Field>

@@ -552,7 +552,13 @@ export function NodePanel({
         />
       )}
 
-      {node.kind === "agent" && <AgentStepMain node={node} onChange={onChange} />}
+      {node.kind === "agent" && (
+        <AgentStepMain
+          node={node}
+          onChange={onChange}
+          insert={{ automationId, before, startGivesFile }}
+        />
+      )}
 
       {node.kind === "approval" && <TeamApprovalSettings node={node} onChange={onChange} />}
 
