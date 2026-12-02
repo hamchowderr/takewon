@@ -38,6 +38,8 @@ export const nodeValidator = v.object({
     v.literal("send"),
     // Edit In A Style: its edit style is laid onto the steps after it as a run starts.
     v.literal("edit-style"),
+    // The team's agent does one job written in its prompt (automation-core agent-step.ts).
+    v.literal("agent"),
   ),
   stepId: v.optional(v.string()),
   label: v.optional(v.string()),
@@ -1116,8 +1118,13 @@ export default defineSchema({
         v.literal("frames"),
         // A "cleanup" step checking each cleaned file's lip sync against the recording.
         v.literal("sync"),
+        // An Agent step waiting for the team's agent to answer.
+        v.literal("think"),
       ),
     ),
+    // An Agent step's answer, in the shape its settings ask for. Later steps read it as
+    // steps.<id>.result.
+    answer: v.optional(v.any()),
     // For "Caption video" with a caption language, or Translate Subtitles: its videos have
     // been heard ("hear").
     heardWords: v.optional(v.boolean()),

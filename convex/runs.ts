@@ -431,7 +431,7 @@ export const retryAgentStep = internalMutation({
   args: {
     runStepId: v.id("runSteps"),
     retry: v.number(),
-    ask: v.union(v.literal("pick"), v.literal("match"), v.literal("choose")),
+    ask: v.union(v.literal("pick"), v.literal("match"), v.literal("choose"), v.literal("agent")),
   },
   handler: async (ctx, args) => {
     await retryAgentStepNow(ctx, args.runStepId, args.retry, args.ask);
