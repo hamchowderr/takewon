@@ -38,6 +38,8 @@ export const nodeValidator = v.object({
     v.literal("send"),
     // Edit In A Style: its edit style is laid onto the steps after it as a run starts.
     v.literal("edit-style"),
+    // The team's agent does one job written in its prompt (automation-core agent-step.ts).
+    v.literal("agent"),
   ),
   stepId: v.optional(v.string()),
   label: v.optional(v.string()),
