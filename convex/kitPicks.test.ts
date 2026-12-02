@@ -1,0 +1,104 @@
+import { describe, expect, test } from "vitest";
+
+import { api } from "./_generated/api";
+import { captionSetupForWork } from "./lib/kitPicks";
+import { motionSetupForWork } from "./lib/motion";
+import { addPerson, addTeam, backend } from "./test.setup";
+
+const PREMIUM = "builtin:kit/caption-premium";
+const MUSIC = "builtin:kit/caption-music";
+const NEWS = "builtin:kit/titles-news";
+
+async function team() {
+  const t = backend();
+  const salt = await addTeam(t, "Salt House");
+  const maya = await addPerson(t, "Maya Ortiz", [salt], "owner");
+  const dev = await addPerson(t, "Dev Patel", [salt], "member");
+  const acme = await maya.as.mutation(api.clients.create, { organizationId: salt, name: "Acme" });
+  return { t, salt, maya, dev, acme };
+}
+
+describe("a kit picks a caption kit and a titles kit", () => {
+  test("team work gets the team kit's caption look for each shape", async () => {
+    const { t, salt, maya } = await team();
+    await maya.as.mutation(api.brandKits.save, {
+      organizationId: salt,
+      kit: { kits: { captions: PREMIUM } },
+    });
+    const setup = await t.run((ctx) => captionSetupForWork(ctx, { organizationId: salt }));
+    expect(setup.byShape).toMatchObject({ vertical: "Quiet", square: "Quiet", wide: "Arthouse" });
+    const kit = await maya.as.query(api.brandKits.get, { organizationId: salt });
+    expect(kit?.sources["kits.captions"]).toBe("team");
+  });
+
+  test("a client's pick wins on its work only, and Brand: Me falls back to the team's", async () => {
+    const { t, salt, maya, dev, acme } = await team();
+    await maya.as.mutation(api.brandKits.save, {
+      organizationId: salt,
+      kit: { kits: { captions: PREMIUM } },
+    });
+    await dev.as.mutation(api.brandKits.save, {
+      organizationId: salt,
+      clientId: acme,
+      kit: { kits: { captions: MUSIC } },
+    });
+    const setups = await t.run(async (ctx) => ({
+      team: await captionSetupForWork(ctx, { organizationId: salt }),
+      client: await captionSetupForWork(ctx, { organizationId: salt, clientId: acme }),
+      me: await captionSetupForWork(ctx, { organizationId: salt, brandUserId: dev.id }),
+    }));
+    expect(setups.client.byShape.vertical).toBe("Downbeat");
+    expect(setups.team.byShape.vertical).toBe("Quiet");
+    expect(setups.me.byShape.vertical).toBe("Quiet");
+  });
+
+  test("a person's own pick is used for Brand: Me", async () => {
+    const { t, salt, dev } = await team();
+    await dev.as.mutation(api.brandKits.save, {
+      organizationId: salt,
+      mine: true,
+      kit: { kits: { captions: MUSIC } },
+    });
+    const setups = await t.run(async (ctx) => ({
+      team: await captionSetupForWork(ctx, { organizationId: salt }),
+      me: await captionSetupForWork(ctx, { organizationId: salt, brandUserId: dev.id }),
+    }));
+    expect(setups.me.byShape.vertical).toBe("Downbeat");
+    expect(setups.team.byShape.vertical).toBeUndefined();
+  });
+
+  test("the titles kit sets the lower third, title and chapter designs", async () => {
+    const { t, salt, maya, acme } = await team();
+    await maya.as.mutation(api.brandKits.save, {
+      organizationId: salt,
+      clientId: acme,
+      kit: { kits: { titles: NEWS } },
+    });
+    const setups = await t.run(async (ctx) => ({
+      team: await motionSetupForWork(ctx, { organizationId: salt }),
+      client: await motionSetupForWork(ctx, { organizationId: salt, clientId: acme }),
+    }));
+    expect(setups.client.style.designs).toMatchObject({
+      lower_third: "news",
+      title: "stack",
+      chapter: "band",
+    });
+    expect(setups.team.style.designs).not.toMatchObject({ lower_third: "news", title: "stack" });
+  });
+
+  test("a pick that isn't a kit of that kind in the library is refused in plain words", async () => {
+    const { salt, maya } = await team();
+    await expect(
+      maya.as.mutation(api.brandKits.save, {
+        organizationId: salt,
+        kit: { kits: { captions: NEWS } },
+      }),
+    ).rejects.toThrow(/That caption kit isn't in your library/);
+    await expect(
+      maya.as.mutation(api.brandKits.save, {
+        organizationId: salt,
+        kit: { kits: { titles: "saved:nothing-here" } },
+      }),
+    ).rejects.toThrow(/That titles kit isn't in your library/);
+  });
+});

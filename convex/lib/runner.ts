@@ -83,7 +83,6 @@ import { notify } from "./alerts";
 import { earlierFiles, runEnded, startAutomationStep, startingFiles } from "./chain";
 import { cutListOf, finishedFiles } from "./exports";
 import { collectUrls } from "./outputs";
-import { captionSetupOf } from "./captions";
 import { knownWordsFor } from "./knownWords";
 import { finishCheck, knownDetails, startIf, startWait } from "./logic";
 import { finishListening, listenRequest, startListening, wordsFor } from "./moments";
@@ -96,6 +95,7 @@ import { finishFootageCheck, startFootageCheck } from "./footage";
 import { startSubtitles } from "./subtitles";
 import { fillProjectSlots } from "./projects";
 import { withEditStyles } from "./editStyles";
+import { captionSetupForWork } from "./kitPicks";
 import { brandOfRun, enqueueJob, pump } from "./queue";
 import { closeReviewForStep, openReviewForApproval } from "./reviews";
 import { refusalFor } from "./access";
@@ -746,8 +746,9 @@ async function startToolkitStep(
   }
 
   if (isCaptionStep(definition.id)) {
-    // The team's word fixes, and its caption style for each video's shape, from Settings.
-    const setup = await captionSetupOf(ctx, run.organizationId);
+    // The team's word fixes, and its caption style for each video's shape, from Settings,
+    // with the caption kit of the run's brand kit (client, "Brand: Me" or team) laid on.
+    const setup = await captionSetupForWork(ctx, run);
     const field = definition.primaryInput ?? "";
     const urlOf = (input: Record<string, unknown>) =>
       typeof input[field] === "string" ? (input[field] as string) : "";

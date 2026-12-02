@@ -49,11 +49,13 @@ export const KIT_PATHS = [
   "card",
   "intro",
   "outro",
+  "kits.captions",
+  "kits.titles",
 ] as const;
 export type KitPath = (typeof KIT_PATHS)[number];
 
 /** How each setting is checked: as a file (an upload or an address), a colour or a font. */
-const KIND_OF: Record<KitPath, "logo" | "card" | "intro" | "outro" | "color" | "font"> = {
+const KIND_OF: Record<KitPath, "logo" | "card" | "intro" | "outro" | "color" | "font" | "kit"> = {
   "logos.full": "logo",
   "logos.mark": "logo",
   "logos.light": "logo",
@@ -69,6 +71,8 @@ const KIND_OF: Record<KitPath, "logo" | "card" | "intro" | "outro" | "color" | "
   card: "card",
   intro: "intro",
   outro: "outro",
+  "kits.captions": "kit",
+  "kits.titles": "kit",
 };
 
 /** What each setting is called in a sentence, for saying which one is wrong or gone. */
@@ -88,6 +92,8 @@ export const KIT_WORDS: Record<KitPath, string> = {
   card: "card template",
   intro: "intro",
   outro: "outro",
+  "kits.captions": "caption kit",
+  "kits.titles": "titles kit",
 };
 
 /** The most extra colours a kit keeps beside its four named ones. */
@@ -261,6 +267,11 @@ export async function checkedKit(
     const value = kitValue(input, path)?.trim();
     if (!value) continue;
     const kind = KIND_OF[path];
+    // A library pick is checked against the team's library by the caller (kitPicks.ts).
+    if (kind === "kit") {
+      kit = withValue(kit, path, value);
+      continue;
+    }
     const problem = brandProblem(kind, value);
     if (problem) throw invalid(`The ${KIT_WORDS[path]}: ${problem}`);
     if (isBrandFile(kind)) {
@@ -351,7 +362,9 @@ export function kitFiles(
   for (const path of KIT_PATHS) {
     const kind = KIND_OF[path];
     const value = kitValue(kit, path);
-    if (value && kind !== "color" && kind !== "font") files.push({ value, as: kind });
+    if (value && kind !== "color" && kind !== "font" && kind !== "kit") {
+      files.push({ value, as: kind });
+    }
   }
   for (const track of kit.music ?? []) files.push({ value: track.file, as: "music" });
   if (kit.person?.headshot) files.push({ value: kit.person.headshot, as: "logo" });

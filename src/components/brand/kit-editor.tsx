@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
+import { KitPicks } from "./kit-picks";
 import { KitPreview } from "./kit-preview";
 import { MusicLibrary } from "./music-library";
 
@@ -515,6 +516,8 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
               {...field}
             />
           </SettingsSection>
+
+          <KitPicks organizationId={organizationId} {...field} />
 
           <SettingsSection
             title="Opening And Closing"

@@ -30,6 +30,7 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { personOnCamera } from "./brandKits";
 import { finishCleanup } from "./cleanup";
+import { type Work, withKitTitles } from "./kitPicks";
 import { heardFrom, wordsFor } from "./moments";
 import { startingFileName } from "./outputs";
 import { brandOfRun } from "./queue";
@@ -60,18 +61,15 @@ export async function motionSetupOf(ctx: QueryCtx, organizationId: string): Prom
 }
 
 /**
- * The team's Motion settings for one piece of work. For "Brand: Me" work the name lower
- * third shows that person, from their own kit or their account and profile, not the
- * team's usual speaker.
+ * The team's Motion settings for one piece of work, with the finished kit's titles kit laid
+ * on (the client's, the person's for "Brand: Me", or the team's). For "Brand: Me" work the
+ * name lower third shows that person, from their own kit or their account and profile, not
+ * the team's usual speaker.
  */
-export async function motionSetupForWork(
-  ctx: QueryCtx,
-  organizationId: string,
-  brandUserId?: string | null,
-): Promise<MotionSetup> {
-  const team = await motionSetupOf(ctx, organizationId);
-  if (!brandUserId) return team;
-  const person = await personOnCamera(ctx, organizationId, brandUserId);
+export async function motionSetupForWork(ctx: QueryCtx, work: Work): Promise<MotionSetup> {
+  const team = await withKitTitles(ctx, work, await motionSetupOf(ctx, work.organizationId));
+  if (!work.brandUserId || work.clientId) return team;
+  const person = await personOnCamera(ctx, work.organizationId, work.brandUserId);
   return person.name ? { ...team, hostName: person.name, hostRole: person.title } : team;
 }
 
@@ -82,11 +80,10 @@ export async function motionSetupForWork(
  */
 export async function motionPlanOf(
   ctx: QueryCtx,
-  organizationId: string,
+  work: Work,
   planNodeId: string,
   nodes: AutomationNode[],
   edges: AutomationEdge[],
-  brandUserId?: string | null,
 ): Promise<{ setup: MotionSetup; level: SoundLevel }> {
   const carried = nodes.find(
     (node) =>
@@ -94,7 +91,7 @@ export async function motionPlanOf(
       nearestUpstreamOfKind(node.id, "motion-plan", nodes, edges)?.id === planNodeId,
   );
   const settings = motionStepSettings(carried?.input ?? {});
-  const team = await motionSetupForWork(ctx, organizationId, brandUserId);
+  const team = await motionSetupForWork(ctx, work);
   const setup = withStepBusy(
     motionSetupFor(team, settings.style === TEAM_STYLE ? undefined : settings.style),
     settings,
@@ -180,7 +177,7 @@ export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Do
     await finishCleanup(ctx, run, node, step, byNode, jobs);
     return;
   }
-  const team = await motionSetupForWork(ctx, run.organizationId, run.brandUserId);
+  const team = await motionSetupForWork(ctx, run);
   const brand = await brandOfRun(ctx, run);
   // As uploaded, or from its address when the run was started with a link or Run now.
   const fileName = startingFileName(run.trigger) ?? "";

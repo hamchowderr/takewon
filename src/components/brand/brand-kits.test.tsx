@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { navMain } from "@/components/app-shell/app-sidebar";
 import { BRAND_TOUR } from "@/components/brand/brand-tour";
 import { answerQuery, mutationOf, toastSuccess } from "@/test/convex";
-import { renderInApp, TEAM } from "@/test/render";
+import { pick, renderInApp, TEAM } from "@/test/render";
 import { missingTourTargets } from "@/test/tours";
 
 import { BrandKitsView } from "./brand-kits-view";
@@ -263,5 +263,77 @@ describe("a brand kit", () => {
     const preview = screen.getByRole("figure", { name: "Preview of Salt House's brand kit" });
     expect(within(preview).getByText("Archivo and Geist")).toBeInTheDocument();
     expect(within(preview).getByTitle("#00FF00")).toBeInTheDocument();
+  });
+});
+
+const kitEntry = (id: string, name: string, kitKind: string) => ({
+  id,
+  kind: "kit",
+  kitKind,
+  name,
+  summary: "",
+  whenToUse: "",
+  whenNotTo: "",
+  group: "",
+  tags: [],
+  owner: { level: "builtin" },
+  preview: null,
+  status: "approved",
+  version: 1,
+  body: { items: [] },
+});
+
+const library = {
+  entries: [
+    kitEntry("builtin:kit/caption-premium", "Premium Quiet", "caption"),
+    kitEntry("builtin:kit/caption-music", "Music", "caption"),
+    kitEntry("builtin:kit/titles-news", "News Titles", "titles"),
+  ],
+  clients: {},
+};
+
+describe("captions and titles in a kit", () => {
+  test("the team's kit picks a caption kit and a titles kit from the library", async () => {
+    const user = userEvent.setup();
+    answerQuery(api.brandKits.get, kitPage());
+    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.styleLibrary.list, library);
+    const save = mutationOf(api.brandKits.save);
+    renderInApp(<KitEditor />);
+    const captions = screen.getByLabelText("Caption kit");
+    expect(captions).toHaveTextContent("Captions from Settings");
+    await pick(user, captions, "Premium Quiet");
+    await pick(user, screen.getByLabelText("Titles kit"), "News Titles");
+    await user.click(screen.getByRole("button", { name: "Save brand kit" }));
+    expect(save).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      kit: {
+        ...teamKit,
+        kits: { captions: "builtin:kit/caption-premium", titles: "builtin:kit/titles-news" },
+      },
+    });
+  });
+
+  test("a client's kit says which kit it gets from the team's, and can pick its own", async () => {
+    const user = userEvent.setup();
+    const team = { ...teamKit, kits: { captions: "builtin:kit/caption-premium" } };
+    answerQuery(
+      api.brandKits.get,
+      kitPage({ name: "Example Studio", clientId: "k1", own: {}, finished: team, team }),
+    );
+    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.styleLibrary.list, library);
+    const save = mutationOf(api.brandKits.save);
+    renderInApp(<KitEditor clientId={"k1" as never} />);
+    const captions = screen.getByLabelText("Caption kit");
+    expect(captions).toHaveTextContent("From your team's kit: Premium Quiet");
+    expect(screen.getByLabelText("Titles kit")).toHaveTextContent("Your team's titles");
+    await pick(user, captions, "Music");
+    await user.click(screen.getByRole("button", { name: "Save brand kit" }));
+    expect(save).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      clientId: "k1",
+      kit: { kits: { captions: "builtin:kit/caption-music" } },
+    });
   });
 });
