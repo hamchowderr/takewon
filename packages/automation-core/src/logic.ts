@@ -49,7 +49,8 @@ export function canFailOver(kind: string | undefined): boolean {
     kind === "subtitles" ||
     kind === "export" ||
     kind === "automation" ||
-    kind === "send"
+    kind === "send" ||
+    kind === "agent"
   );
 }
 
