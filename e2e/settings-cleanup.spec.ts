@@ -90,8 +90,8 @@ test("the platform owner sees the toolkit he runs, not one of his own", async ()
   await pause(page, 2000);
   await shot(page, "1 Toolkit Settings For The Platform Owner");
 
-  // Its load, which other teams on it never see.
-  await run.getByRole("link", { name: "See its load and jobs" }).click();
+  // Its load, which other teams on it never see, is on the Toolkit page in the sidebar.
+  await page.locator(`a[href="/toolkit"]`).first().click();
   await expect(page).toHaveURL(/\/toolkit$/);
   await expect(page.getByRole("button", { name: "Check now" })).toBeVisible();
   await pause(page, 2000);
