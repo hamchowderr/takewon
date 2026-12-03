@@ -5,7 +5,8 @@ import { DRIVE_FOLDERS, GOOGLE, GOOGLE_USER } from "./google-meet-data.mjs";
 // Google Drive both ways, in a real browser against a real backend: a member connects
 // Google Drive from Settings (the Google stand-in signs in at once), the dashboard lists
 // the Drive's folders with media (not the one holding only a document), two are ticked and
-// brought in with one press, and their files reach the Library.
+// brought in with one press, and their files reach the Library. Then an automation is
+// switched to send its finished files to Google Drive.
 
 const TOOLKIT = "http://127.0.0.1:8767";
 const stamp = Date.now().toString(36);
@@ -16,7 +17,7 @@ if (process.env.RECORD_VIDEO === "1") {
   });
 }
 
-test("connects Google Drive, and ticks folders to bring in", async ({ page }) => {
+test("connects Google Drive, ticks folders to bring in, and sends clips back", async ({ page }) => {
   await page.goto("/sign-up");
   await page.locator("#name").fill("Harbour Editor");
   await page.locator("#email").fill(`editor.drive.${stamp}@example.test`);
@@ -79,4 +80,19 @@ test("connects Google Drive, and ticks folders to bring in", async ({ page }) =>
   for (const name of ["Interview", "Street broll", "Episode 12"]) {
     await expect(uploads.getByText(name, { exact: true })).toBeVisible({ timeout: 30_000 });
   }
+
+  // An automation switched to send its finished files to Google Drive.
+  await page.goto("/automations/new");
+  await page.getByRole("button", { name: /Vertical And Captioned From A Watched Folder/ }).click();
+  await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
+  const send = page.getByRole("switch", { name: "Send finished files to Google Drive" });
+  await expect(send).not.toBeChecked();
+  await send.click();
+  await expect(send).toBeChecked();
+  await expect(page.getByText(/^takewon\//)).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("switch", { name: "Send finished files to Google Drive" }),
+  ).toBeChecked();
+  await page.waitForTimeout(1500);
 });
