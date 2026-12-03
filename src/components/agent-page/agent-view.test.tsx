@@ -433,21 +433,23 @@ describe("the Agent page", () => {
   });
 
   describe("What It Can Do", () => {
-    test("lists only what the server has, what it asks first and what it can't", async () => {
+    test("a hosted team sees grouped rows, each saying whether it asks first", async () => {
       hosted();
       serve();
       renderInApp(<AgentView />);
       await openTab("What It Can Do");
-      const can = await screen.findByRole("list", { name: "It can" });
-      expect(within(can).getByText("Build And Change Automations")).toBeInTheDocument();
-      expect(within(can).getByText(/Here: Writer, Review\./)).toBeInTheDocument();
-      expect(within(can).queryByText("Use A Browser")).toBeNull();
-      expect(screen.queryByRole("list", { name: "Off on your agent server" })).toBeNull();
-      expect(
-        within(screen.getByRole("list", { name: "It can't" })).getByText(
-          "Change your Settings, brand, members or billing",
-        ),
-      ).toBeInTheDocument();
+      const automations = await screen.findByRole("list", { name: "Automations" });
+      const build = within(automations).getByText("Build And Change Automations").closest("li")!;
+      expect(within(build).getByText("Asks First")).toBeInTheDocument();
+      const files = screen.getByRole("list", { name: "Your Files" });
+      const read = within(files).getByText("Read What Your Team Has").closest("li")!;
+      expect(within(read).getByText("On Its Own")).toBeInTheDocument();
+      expect(screen.getByText(/Here: Writer, Review\./)).toBeInTheDocument();
+      // A hosted team only sees what it has: no Off rows, no server settings.
+      expect(screen.queryByText("Use A Browser")).toBeNull();
+      expect(screen.queryByText("Off")).toBeNull();
+      expect(screen.queryByRole("link", { name: "See how" })).toBeNull();
+      expect(document.body.textContent).not.toMatch(/[A-Z_]{6,}=|agent server/);
     });
 
     test("says so when the agent can't be reached, rather than listing nothing", async () => {
@@ -458,7 +460,7 @@ describe("the Agent page", () => {
       expect(await screen.findByText(/The agent could not be reached/)).toBeInTheDocument();
     });
 
-    test("a self-hosted owner sees what is off, how to switch it on, and opens Studio", async () => {
+    test("a self-hosted owner sees what is off and where to switch it on, and opens Studio", async () => {
       answerQuery(api.agentStudio.access, {
         edition: "self-hosted",
         canOpen: true,
@@ -470,10 +472,18 @@ describe("the Agent page", () => {
       expect(open).toHaveAttribute("href", `/api/agent-studio?team=${TEAM.id}`);
       expect(open).toHaveAttribute("target", "_blank");
       await openTab("What It Can Do");
-      const off = await screen.findByRole("list", { name: "Off on your agent server" });
-      expect(within(off).getByText("WORKSPACE_BROWSER=true")).toBeInTheDocument();
+      const web = await screen.findByRole("list", { name: "The Web" });
+      const browser = within(web).getByText("Use A Browser").closest("li")!;
+      expect(within(browser).getByText("Off")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "See how" })).toHaveAttribute(
+        "href",
+        expect.stringContaining("self-hosting.md#agent-server"),
+      );
+      // Setting names stay in the guide, not on the page.
+      expect(document.body.textContent).not.toMatch(/WORKSPACE_BROWSER|AGENT_STUDIO/);
     });
-    test("with Studio off on the server, the owner is told how to switch it on", async () => {
+
+    test("with Studio off on the server, the page says nothing about it", async () => {
       answerQuery(api.agentStudio.access, {
         edition: "self-hosted",
         canOpen: true,
@@ -481,8 +491,23 @@ describe("the Agent page", () => {
       });
       serve();
       renderInApp(<AgentView />);
-      expect(await screen.findByText("AGENT_STUDIO=true")).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Agent" })).toBeInTheDocument();
+      expect(screen.queryByText(/Mastra Studio is off/)).toBeNull();
+      expect(screen.queryByText(/AGENT_STUDIO/)).toBeNull();
       expect(screen.queryByRole("link", { name: /Open In Studio/ })).toBeNull();
+    });
+
+    test("a self-hosted member is told who can switch the rest on, with no link", async () => {
+      answerQuery(api.agentStudio.access, {
+        edition: "self-hosted",
+        canOpen: false,
+        address: null,
+      });
+      serve();
+      renderInApp(<AgentView />);
+      await openTab("What It Can Do");
+      expect(await screen.findByText(/whoever runs takewon for your team/)).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "See how" })).toBeNull();
     });
 
     test("says why Studio did not open when sent back", () => {

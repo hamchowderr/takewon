@@ -31,7 +31,7 @@ export function jobTiming(job: {
   // Under a second of waiting says nothing worth reading.
   if (waited >= 1000) parts.push(`waited ${formatDuration(waited)} for a free slot`);
   if (job.finishedAt !== null) {
-    parts.push(`${formatDuration(Math.max(job.finishedAt - sent, 0))} on the toolkit`);
+    parts.push(`${formatDuration(Math.max(job.finishedAt - sent, 0))} to make`);
   } else {
     parts.push(`sent ${clock.format(sent)}`);
   }
@@ -73,9 +73,7 @@ function LogBody({ runStepId, title }: { runStepId: Id<"runSteps">; title: strin
   const nameOf = useFileName();
   if (log === undefined) return <Spinner className="mt-2 size-4" />;
   if (log === null || (log.jobs.length === 0 && log.tries.length === 0)) {
-    return (
-      <p className="text-muted-foreground mt-2 text-sm">This step sent nothing to the toolkit.</p>
-    );
+    return <p className="text-muted-foreground mt-2 text-sm">This step had nothing to make.</p>;
   }
   return (
     <section aria-label={`What ${title} sent`} className="mt-2 flex flex-col gap-3">
@@ -110,7 +108,7 @@ function LogBody({ runStepId, title }: { runStepId: Id<"runSteps">; title: strin
             {job.error && (
               <p className="text-destructive text-sm">
                 <FailureText text={job.error} />
-                {job.permanent && " The toolkit refused it, so it was not tried again."}
+                {job.permanent && " It was refused, so it was not tried again."}
               </p>
             )}
             <pre className="text-muted-foreground max-h-48 overflow-auto text-xs whitespace-pre-wrap break-all">

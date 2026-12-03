@@ -14,8 +14,8 @@ export function SignUpNote() {
   if (settings.betaFormUrl) {
     return (
       <p className="text-muted-foreground mt-4 px-4 text-center text-sm text-pretty">
-        takewon is in a closed beta. If you were invited, sign up with the email address your
-        invite went to. If not,{" "}
+        takewon is in a closed beta. If you were invited, sign up with the email address your invite
+        went to. If not,{" "}
         <a className="text-foreground underline underline-offset-4" href={settings.betaFormUrl}>
           join the beta
         </a>{" "}
@@ -24,9 +24,9 @@ export function SignUpNote() {
     );
   }
   const text = settings.inviteOnly
-    ? "This dashboard is invite-only. Use the email address your invitation went to."
+    ? "Sign-up here is by invitation only. Use the email address your invitation went to."
     : settings.trialDays
-      ? `Free for ${settings.trialDays} ${settings.trialDays === 1 ? "day" : "days"}, with no card needed. You will name your team and connect your toolkit next.`
+      ? `Free for ${settings.trialDays} ${settings.trialDays === 1 ? "day" : "days"}, with no card needed. You will name your team next.`
       : null;
   if (!text) return null;
   return <p className="text-muted-foreground mt-4 px-4 text-center text-sm text-pretty">{text}</p>;

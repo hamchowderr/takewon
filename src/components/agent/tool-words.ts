@@ -180,7 +180,7 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         title: "Trying the automation",
         question: "Try this automation on a file?",
         lines: [
-          "It runs the real steps on your toolkit, so it takes a while and uses your server.",
+          "It runs the real steps, so it takes a while.",
           "It runs whether or not the automation is switched on.",
         ],
       };
@@ -191,7 +191,7 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         question: "Try this step on a file?",
         lines: [
           isText(step.title) ? `"${step.title}"` : "A step written for you",
-          "It runs once on your toolkit, so it takes a moment and uses your server.",
+          "It runs once, so it takes a moment.",
         ],
       };
     }
@@ -208,7 +208,7 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         lines: [
           isText(step.title) ? `"${step.title}"` : "A step written for you",
           settings.length ? `Settings: ${settings.join(", ")}` : "No settings to fill in",
-          "It runs on your toolkit by plain rules, with no AI each time.",
+          "Each run follows the same settings, with no AI.",
         ],
       };
     }

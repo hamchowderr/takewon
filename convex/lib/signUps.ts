@@ -1,5 +1,5 @@
 export const INVITE_ONLY_MESSAGE =
-  "This dashboard is invite-only. Ask someone on a team here to invite this email address.";
+  "Sign-up here is by invitation only. Ask someone on a team here to invite this email address.";
 
 /** The website's beta page: what the beta is, what happens after applying, and the form to ask for an invite. */
 export const BETA_FORM_URL = "https://takewon.com/beta";

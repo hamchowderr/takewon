@@ -166,22 +166,35 @@ test("a member sees the team's settings and agent but cannot change them", async
   await expect(maya.getByRole("button", { name: /Add From Library/ })).toHaveCount(0);
 });
 
-test("What It Can Do lists what this agent server has, what it asks first and what it can't", async () => {
+test("What It Can Do lists what this agent server has, grouped, and says what asks first", async () => {
   await jordan.goto("/agent?tab=abilities");
-  const can = jordan.getByRole("list", { name: "It can", exact: true });
-  await expect(can.getByText("Build And Change Automations")).toBeVisible();
-  await expect(can.getByText("Try Them On Your Files")).toBeVisible();
-  // The test agent server has no sandbox, so there is no browser and no Code helper.
-  await expect(can.getByText("Use A Browser")).toHaveCount(0);
-  // A self-hosted owner runs the server, so is told what is off and how to switch it on.
-  const off = jordan.getByRole("list", { name: "Off on your agent server" });
-  await expect(off.getByText("Use A Browser")).toBeVisible();
+  const automations = jordan.getByRole("list", { name: "Automations", exact: true });
+  const build = automations
+    .getByRole("listitem")
+    .filter({ hasText: "Build And Change Automations" });
+  await expect(build.getByText("Asks First")).toBeVisible();
+  await expect(automations.getByText("Try Them On Your Files")).toBeVisible();
+  const files = jordan.getByRole("list", { name: "Your Files", exact: true });
   await expect(
-    jordan.getByRole("list", { name: "It asks you first" }).getByText(/changing one/),
+    files
+      .getByRole("listitem")
+      .filter({ hasText: "Read What Your Team Has" })
+      .getByText("On Its Own"),
   ).toBeVisible();
-  await expect(
-    jordan.getByRole("list", { name: "It can't" }).getByText(/Delete your files/),
-  ).toBeVisible();
+  // The test agent server has no sandbox, so there is no browser: a self-hosted owner sees
+  // it as Off, with a link to where it is switched on, and no setting names on the page.
+  const browser = jordan
+    .getByRole("list", { name: "The Web", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: "Use A Browser" });
+  await expect(browser.getByText("Off", { exact: true })).toBeVisible();
+  await expect(jordan.getByRole("link", { name: "See how" })).toHaveAttribute(
+    "href",
+    /self-hosting\.md#agent-server/,
+  );
+  await expect(jordan.getByRole("main")).not.toContainText(
+    /WORKSPACE_BROWSER|AGENT_STUDIO|It Can't/,
+  );
   // Settings → Agent names the model a team on Default gets.
   await jordan.goto("/settings/agent");
   await card(jordan).getByRole("combobox", { name: "Model" }).click();

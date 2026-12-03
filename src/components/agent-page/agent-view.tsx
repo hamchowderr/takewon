@@ -6,7 +6,7 @@ import { ExternalLink } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
-import { AgentAbilities } from "@/components/settings/agent-abilities";
+import { AGENT_SERVER_DOCS, AgentAbilities } from "@/components/settings/agent-abilities";
 import { useAgentProfile } from "@/components/settings/agent-profile";
 import { SettingsTabs } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
@@ -27,10 +27,9 @@ import type { LoadedAgent } from "./types";
 /** Why Studio did not open: /api/agent-studio sends people back with `?studio=`. */
 const STUDIO_PROBLEMS: Record<string, string> = {
   "not-allowed": "Only a team owner or admin on a self-hosted copy can open Studio.",
-  "no-address":
-    "Studio needs the agent server's address. Set AGENT_URL on the Convex backend, then try again.",
+  "no-address": "Studio could not open: this copy does not know where its agent server is yet.",
   "no-secret":
-    "Studio needs a signed sign-in. Set MASTRA_JWT_SECRET on the web app and the agent server, then try again.",
+    "Studio could not open: the web app and the agent server do not share a sign-in secret yet.",
 };
 
 // The address's `studio` note is read once; nothing changes it while the page is open.
@@ -53,7 +52,6 @@ export function AgentView() {
   // What the Try It panel is for: trying, or asking Takewon to make or change a skill.
   const [focus, setFocus] = useState<TryFocus>({ kind: "try" });
   const studioProblem = useSyncExternalStore(noChanges, studioNote, () => null);
-  const studioOff = studio?.canOpen && profile.status === "ready" && !profile.profile.studio;
 
   return (
     <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
@@ -85,13 +83,19 @@ export function AgentView() {
         {studioProblem && STUDIO_PROBLEMS[studioProblem] && (
           <p role="alert" className="bg-surface rounded-xl px-4 py-3 text-sm text-pretty">
             {STUDIO_PROBLEMS[studioProblem]}
-          </p>
-        )}
-        {studioOff && (
-          <p className="text-muted-foreground text-sm text-pretty">
-            Mastra Studio is off on your agent server. Set{" "}
-            <code className="bg-muted rounded px-1 font-mono text-xs">AGENT_STUDIO=true</code> there
-            and restart it to open it from here. It changes the agent for every team on this copy.
+            {studioProblem !== "not-allowed" && (
+              <>
+                {" "}
+                <a
+                  href={AGENT_SERVER_DOCS}
+                  target="_blank"
+                  rel="noopener"
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  See how to set it up
+                </a>
+              </>
+            )}
           </p>
         )}
 

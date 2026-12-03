@@ -300,10 +300,10 @@ describe("what a failed turn says", () => {
 });
 
 describe("trying an automation", () => {
-  test("asks first, and says it uses the toolkit", () => {
+  test("asks first, and says it runs the real steps", () => {
     const words = toolWords("try_automation", {});
     expect(words?.question).toBe("Try this automation on a file?");
-    expect(words?.lines.join(" ")).toMatch(/toolkit/);
+    expect(words?.lines.join(" ")).toMatch(/runs the real steps/);
   });
 
   test("looking at uploads and runs never asks", () => {
