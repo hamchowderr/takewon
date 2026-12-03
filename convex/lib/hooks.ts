@@ -1,3 +1,4 @@
+import { hmacHex } from "./hmac";
 import { outboundPool } from "./pools";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
@@ -81,26 +82,9 @@ export function hookTokenOf(request: Request, url: URL): string | null {
   return url.searchParams.get("token");
 }
 
-/** Whether two secrets are the same, taking as long whichever character differs. */
-export function sameSecret(given: string, kept: string): boolean {
-  let differs = given.length === kept.length ? 0 : 1;
-  for (let i = 0; i < kept.length; i++) {
-    differs |= kept.charCodeAt(i) ^ given.charCodeAt(i % Math.max(given.length, 1));
-  }
-  return differs === 0;
-}
-
 /** The signature of a callback body: HMAC-SHA256 with the automation's token, in hex. */
 export async function signCallback(body: string, token: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(token),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
-  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return await hmacHex(token, body);
 }
 
 /** When a run ends: books the report to its callback address, if its webhook gave one. */

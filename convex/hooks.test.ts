@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { readHookCall, sameSecret, signCallback } from "./lib/hooks";
+import { sameSecret } from "./lib/hmac";
+import { readHookCall, signCallback } from "./lib/hooks";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 type Node = Doc<"automations">["nodes"][number];

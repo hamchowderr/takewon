@@ -1,3 +1,4 @@
+import { sameSecret } from "./lib/hmac";
 import { teamFolder } from "@takewon/automation-core";
 import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
@@ -26,7 +27,6 @@ import {
   PIECES_PER_TURN,
   type PickedFile,
   pickFile,
-  sameSecret,
   sendFolderOf,
   signatureOf,
 } from "./lib/dropbox";

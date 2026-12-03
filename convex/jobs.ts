@@ -1,3 +1,4 @@
+import { sameSecret } from "./lib/hmac";
 import { onCarouselJob } from "./lib/carousel";
 import { onStoryboardVideoJob } from "./lib/storyboardVideos";
 import { onTipPreviewJob } from "./trialTips";
@@ -476,7 +477,9 @@ export const finish = internalMutation({
   handler: async (ctx, args) => {
     const job = await ctx.db.get(args.jobId);
     if (!job) return "ignored";
-    if (args.token !== undefined && args.token !== job.webhookToken) return "forbidden";
+    if (args.token !== undefined && !sameSecret(args.token, job.webhookToken)) {
+      return "forbidden";
+    }
     if (job.status === "done" || job.status === "failed") return "ignored";
     const now = Date.now();
     // A picture given to Caption video and the like: the file can never work, so it is
