@@ -41,6 +41,23 @@ describe("putting a look on the page", () => {
     expect(html.classList.contains("dark")).toBe(false);
   });
 
+  test("in dark, the browser's own controls and the phone's bars turn dark too", () => {
+    const tags = [0, 1].map(() => {
+      const meta = document.createElement("meta");
+      meta.name = "theme-color";
+      meta.content = "#ffffff";
+      document.head.append(meta);
+      return meta;
+    });
+    applyAppearance({ ...DEFAULT_APPEARANCE, mode: "dark" });
+    expect(html.style.colorScheme).toBe("dark");
+    expect(tags.map((meta) => meta.content)).toEqual(["#0a0a0a", "#0a0a0a"]);
+    applyAppearance(DEFAULT_APPEARANCE);
+    expect(html.style.colorScheme).toBe("light");
+    expect(tags.map((meta) => meta.content)).toEqual(["#ffffff", "#ffffff"]);
+    for (const meta of tags) meta.remove();
+  });
+
   test("a changed look is kept in this browser; the app's own look is forgotten", () => {
     rememberAppearance(look);
     expect(rememberedAppearance().color).toBe("indigo");

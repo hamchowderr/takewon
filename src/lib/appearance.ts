@@ -31,7 +31,16 @@ export function applyAppearance(look: Appearance, root: HTMLElement = document.d
   }
   // Dark is the .dark class shadcn's colors in globals.css answer to.
   root.classList.toggle("dark", look.mode === "dark");
+  root.style.colorScheme = look.mode;
+  // The phone's own bars (status bar, browser bar) take the page's background.
+  // Next can leave more than one of these after moving between pages; each is set.
+  for (const meta of root.ownerDocument.querySelectorAll('meta[name="theme-color"]')) {
+    meta.setAttribute("content", THEME_COLOR[look.mode]);
+  }
 }
+
+/** The page's background in each mode, for the phone's own bars (globals.css --background). */
+export const THEME_COLOR = { light: "#ffffff", dark: "#0a0a0a" } as const;
 
 /** Keeps a look in this browser for the next page load. The app's own look is forgotten. */
 export function rememberAppearance(look: Appearance) {
@@ -48,7 +57,7 @@ export function rememberAppearance(look: Appearance) {
  * Runs in the page's head before anything is drawn: puts the remembered look on <html>.
  * Only values on the lists are used, so nothing stored can inject anything.
  */
-export const LOOK_HEAD_SCRIPT = `(function(){try{var c=${JSON.stringify(APPEARANCE_CHOICES)};var l=JSON.parse(localStorage.getItem(${JSON.stringify(LOOK_STORAGE_KEY)})||"null");if(!l)return;var d=${JSON.stringify(DEFAULT_APPEARANCE)};for(var k in c){var v=l[k];if(v!==d[k]&&c[k].indexOf(v)>-1)document.documentElement.setAttribute(${JSON.stringify(ATTRIBUTE_PREFIX)}+k,v)}if(l.mode==="dark")document.documentElement.classList.add("dark")}catch(e){}})();`;
+export const LOOK_HEAD_SCRIPT = `(function(){try{var c=${JSON.stringify(APPEARANCE_CHOICES)};var l=JSON.parse(localStorage.getItem(${JSON.stringify(LOOK_STORAGE_KEY)})||"null");if(!l)return;var d=${JSON.stringify(DEFAULT_APPEARANCE)};for(var k in c){var v=l[k];if(v!==d[k]&&c[k].indexOf(v)>-1)document.documentElement.setAttribute(${JSON.stringify(ATTRIBUTE_PREFIX)}+k,v)}if(l.mode==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",${JSON.stringify(THEME_COLOR.dark)})}}catch(e){}})();`;
 
 /** Reads the look kept in this browser, for drawing the sidebar before the account answers. */
 export function rememberedAppearance(): Appearance {
@@ -153,6 +162,11 @@ export const SIDEBAR_OPTIONS: readonly Option<"sidebar">[] = [
   { value: "inset", label: "Card" },
   { value: "sidebar", label: "Edge" },
   { value: "floating", label: "Floating" },
+];
+
+export const MODE_OPTIONS: readonly Option<"mode">[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
 
 export const FOLD_OPTIONS: readonly Option<"fold">[] = [

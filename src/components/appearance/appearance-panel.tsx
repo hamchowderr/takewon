@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import type { OptimisticLocalStore } from "convex/browser";
 import { useMutation } from "convex/react";
-import { Check, PanelRightClose, RotateCcw, Shuffle } from "lucide-react";
+import { Check, Moon, PanelRightClose, RotateCcw, Shuffle, Sun } from "lucide-react";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import {
   FONT_OPTIONS,
   HEADING_OPTIONS,
   LAYOUT_OPTIONS,
+  MODE_OPTIONS,
   RADIUS_OPTIONS,
   randomAppearance,
   SCALE_OPTIONS,
@@ -36,8 +37,14 @@ import { cn } from "@/lib/utils";
 import { useAppearance } from "./use-appearance";
 
 /** Whether the check on a swatch is dark, as text on that color is. */
-function darkMark(color: Appearance["color"]) {
-  return color !== "default" && ACCENTS[color][3] === "dark";
+function darkMark(color: Appearance["color"], mode: Appearance["mode"]) {
+  if (color === "default") return mode === "dark";
+  return ACCENTS[color][3] === "dark";
+}
+
+/** Neutral is the app's own accent: near black in light, near white in dark (globals.css). */
+function swatchOf(option: (typeof COLOR_OPTIONS)[number], mode: Appearance["mode"]) {
+  return option.value === "default" && mode === "dark" ? "oklch(0.922 0 0)" : option.swatch;
 }
 
 type Change = { [K in keyof Appearance]?: string } & { reset?: boolean };
@@ -104,6 +111,28 @@ export function AppearancePanel({ onClose }: { onClose: () => void }) {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+        <Setting label="Color Mode" id="look-mode">
+          <Segmented
+            aria-labelledby="look-mode"
+            value={look.mode}
+            options={MODE_OPTIONS.map((option) => ({
+              value: option.value,
+              label: (
+                <>
+                  {option.value === "dark" ? (
+                    <Moon aria-hidden="true" />
+                  ) : (
+                    <Sun aria-hidden="true" />
+                  )}
+                  {option.label}
+                </>
+              ),
+            }))}
+            onValueChange={(mode) => change({ mode })}
+            itemClassName="[&_svg]:size-4"
+          />
+        </Setting>
+
         <Setting label="Theme Color" value={color?.label} id="look-color">
           <RadioGroupPrimitive.Root
             aria-labelledby="look-color"
@@ -121,13 +150,13 @@ export function AppearancePanel({ onClose }: { onClose: () => void }) {
               >
                 <span
                   className="ring-offset-sidebar group-focus-visible:ring-ring/50 group-data-[state=checked]:ring-foreground/60 group-hover:ring-foreground/20 flex size-8 items-center justify-center rounded-full ring-offset-2 transition-shadow group-hover:ring-2 group-focus-visible:ring-3 group-data-[state=checked]:ring-2"
-                  style={{ background: option.swatch }}
+                  style={{ background: swatchOf(option, look.mode) }}
                 >
                   <Check
                     aria-hidden="true"
                     className={cn(
                       "size-4 opacity-0 group-data-[state=checked]:opacity-100",
-                      darkMark(option.value) ? "text-black/80" : "text-white",
+                      darkMark(option.value, look.mode) ? "text-black/80" : "text-white",
                     )}
                   />
                 </span>
