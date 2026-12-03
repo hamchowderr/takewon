@@ -26,6 +26,7 @@
     "@better-auth/cimd": "1.7.27",
     "@better-auth/mcp": "1.7.27",
     "@better-auth/oauth-provider": "1.7.27",
+    "@chat-adapter/slack": "4.45.0",
     "@convex-dev/better-auth": "^0.13.1",
     "@convex-dev/presence": "0.4.0",
     "@convex-dev/rate-limiter": "0.4.3",
