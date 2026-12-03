@@ -107,8 +107,8 @@ export function AgentCard({
               <FieldDescription>
                 {chosen?.note ??
                   (defaultModel
-                    ? `Default is ${defaultModel}, the model your agent server is set up with.`
-                    : "The model your agent server is set up with.")}
+                    ? `Default is ${defaultModel}.`
+                    : "The model Takewon uses unless you pick one.")}
               </FieldDescription>
             </FieldContent>
             <Select
