@@ -161,7 +161,7 @@ function field(name: string, label: string, hint = "", type = "text") {
 }
 
 /**
- * Runs the whole of the product on this computer with Docker: checks the machine, takes
+ * Runs the whole of the product on this computer (in Docker, behind the scenes): checks the machine, takes
  * the model key and the addresses, then starts everything and opens it.
  */
 export async function startRun(
@@ -176,9 +176,8 @@ export async function startRun(
         <div class="brand">${mark}<span>${NAME}</span></div>
         <h1>Run ${NAME} on this computer</h1>
         <p class="lead">
-          Everything runs here, in Docker. Automations only run while this computer is on and awake,
-          so for a team an always-on computer, such as a Mac Mini, or a rented server is the better
-          home.
+          Everything runs here. Automations only run while this computer is on and awake, so for a
+          team an always-on computer, such as a Mac Mini, or a rented server is the better home.
         </p>
         <ol class="parts" aria-label="Setup">
           ${PARTS.map(

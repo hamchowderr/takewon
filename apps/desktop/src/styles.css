@@ -296,9 +296,11 @@ button:focus-visible {
   justify-self: center;
   width: 100%;
   max-width: 720px;
-  padding: 72px 40px 0;
+  /* The step sits in the middle of the window, both ways. */
+  min-height: 100vh;
+  padding: 40px;
   display: grid;
-  align-content: start;
+  align-content: center;
   gap: 16px;
 }
 .settings {
@@ -575,7 +577,9 @@ button:focus-visible {
     display: none;
   }
   .run-main {
+    min-height: 0;
     padding: 24px 16px 0;
+    align-content: start;
   }
   .row,
   .ways {

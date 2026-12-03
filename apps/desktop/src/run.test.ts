@@ -224,6 +224,8 @@ describe("running it on this computer", () => {
     const { root } = await render(fakeApi().api);
     expect($(root, "h1").textContent).toBe(`Run ${NAME} on this computer`);
     expect(root.textContent).toContain("only run while this computer is on");
+    // Docker is only named where the computer check needs it.
+    expect($(root, ".lead").textContent).not.toMatch(/docker/i);
     expect(root.textContent).not.toMatch(/no server required/i);
   });
 
