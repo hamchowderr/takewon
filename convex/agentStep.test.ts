@@ -643,6 +643,23 @@ describe("Agent step tools", () => {
     );
   });
 
+  test("the run page and the team's approvals show what the agent wants to do", async () => {
+    const { state, maya } = await asking();
+    const { run, agent } = await state();
+    const page = await maya.as.query(api.runs.get, { runId: run._id });
+    const shown = page!.steps.find((one) => one._id === agent._id)!;
+    expect(shown.approval).toMatchObject({ mayDecide: true, asked: [] });
+    expect(shown.toolAsk).toMatchObject({ tool: "trim_video", files: ["interview cut.mp4"] });
+    expect(shown.toolAsk!.settings.find((one) => one.name === "end")).toMatchObject({
+      value: "00:00:30",
+      mayChange: true,
+    });
+    const waiting = await maya.as.query(api.runs.waitingApprovals, {
+      organizationId: run.organizationId,
+    });
+    expect(waiting.map((one) => one.toolAsk?.tool)).toEqual(["trim_video"]);
+  });
+
   test("approved with a change: the job runs with the person's setting, once", async () => {
     const { t, state, maya } = await asking();
     const { agent } = await state();

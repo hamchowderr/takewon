@@ -46,6 +46,7 @@ import { nodeTitle, RUN_TRIGGER_LABELS } from "@/lib/automations";
 import { formatDuration } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
+import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 import { nodeLook, RUN_TRIGGER_ICONS, TRIGGER_ID, TRIGGER_TINT } from "./flow-nodes";
 import { RunStatusBadge, shownStatus } from "./run-status";
@@ -144,7 +145,11 @@ function stepSentence(
   }
   const note = logicNote(step);
   if (note) return `${note}.`;
-  if (step.status === "waiting_approval") return "Waiting for someone to check the files.";
+  if (step.status === "waiting_approval") {
+    return step.toolAsk
+      ? "Waiting for someone to approve a tool the agent wants to use."
+      : "Waiting for someone to check the files.";
+  }
   if (node.kind === "automation" && step.status !== "failed") {
     if (step.status === "running") return "Waiting for its run to finish.";
     return waitsForRun(node)
@@ -414,7 +419,7 @@ export function RunSteps({
   /** The step chosen on the canvas, shown marked. */
   highlighted: string | null;
   busy: boolean;
-  onDecide: (runStepId: Id<"runSteps">, approved: boolean) => void;
+  onDecide: (runStepId: Id<"runSteps">, approved: boolean, decision?: ToolDecision) => void;
 }) {
   const byNode = new Map(run.steps.map((step) => [step.nodeId, step]));
   const rows = inCanvasOrder(run.nodes as AutomationNode[]).filter((node) => byNode.has(node.id));
@@ -575,7 +580,14 @@ export function RunSteps({
                 {step.status === "waiting_approval" && step.approval && (
                   <ApprovalWaitingNote view={step.approval} />
                 )}
-                {step.status === "waiting_approval" && (
+                {step.status === "waiting_approval" && step.toolAsk && (
+                  <AgentToolAskCard
+                    ask={step.toolAsk}
+                    disabled={busy || step.approval?.mayDecide === false}
+                    onDecide={(approved, decision) => onDecide(step._id, approved, decision)}
+                  />
+                )}
+                {step.status === "waiting_approval" && !step.toolAsk && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
