@@ -2236,6 +2236,43 @@ export default defineSchema({
     .index("by_organization", ["organizationId"])
     .index("by_run", ["runId"]),
 
+  // A member's Google Drive, connected from Settings through the same Google app as
+  // Google Meet. Each member connects their own.
+  googleDriveConnections: defineTable({
+    organizationId: v.string(),
+    userId: v.string(),
+    // Google's own id for the account ("sub").
+    googleUserId: v.string(),
+    googleEmail: v.string(),
+    googleName: v.string(),
+    accessTokenCipher: v.string(),
+    refreshTokenCipher: v.string(),
+    // When the access token stops working.
+    expiresAt: v.number(),
+    connectedAt: v.number(),
+    // False: new files in watched folders wait to be brought in by hand from Settings.
+    autoImport: v.boolean(),
+    // Where Drive's list of changes was read up to, for finding new files.
+    changesToken: v.optional(v.string()),
+    // Set when Google stopped accepting the sign-in (taken back, or run out).
+    signInLostAt: v.optional(v.number()),
+    lastCheckedAt: v.optional(v.number()),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_member", ["organizationId", "userId"])
+    .index("by_google_user", ["googleUserId"]),
+
+  // A Google Drive sign-in someone started from Settings, matched when Google sends them
+  // back.
+  googleDriveLinkStarts: defineTable({
+    nonce: v.string(),
+    organizationId: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_nonce", ["nonce"])
+    .index("by_organization", ["organizationId"]),
+
   // The toSend account this dashboard sends email through: failed-run alerts, sign-in
   // emails and team invitations. One for the whole deployment, set once in Settings by
   // the team named here. TOSEND_API_KEY and EMAIL_FROM on the deployment win over it.
