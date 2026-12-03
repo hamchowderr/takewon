@@ -831,7 +831,7 @@ describe("the Teams app a team uploads", () => {
   });
 
   test("is a zip with the manifest and both icons, served to anyone", async () => {
-    const bytes = teamsAppPackage({ botId: "b", name: "Takewon", siteUrl: "https://dash.test" });
+    const bytes = teamsAppPackage({ botId: "b", name: "takewon", siteUrl: "https://dash.test" });
     const text = Buffer.from(bytes).toString("latin1");
     expect(text.startsWith("PK\u0003\u0004")).toBe(true);
     for (const name of ["manifest.json", "color.png", "outline.png"]) expect(text).toContain(name);
@@ -841,11 +841,11 @@ describe("the Teams app a team uploads", () => {
     expect(Object.keys(opened).sort()).toEqual(["color.png", "manifest.json", "outline.png"]);
     const inside = JSON.parse(new TextDecoder().decode(opened["manifest.json"]));
     expect(inside).toEqual(
-      teamsManifest({ botId: "b", name: "Takewon", siteUrl: "https://dash.test" }),
+      teamsManifest({ botId: "b", name: "takewon", siteUrl: "https://dash.test" }),
     );
     expect(opened["color.png"].slice(0, 4)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
     // The same package every time, so Teams does not see a new upload when nothing changed.
-    expect(teamsAppPackage({ botId: "b", name: "Takewon", siteUrl: "https://dash.test" })).toEqual(
+    expect(teamsAppPackage({ botId: "b", name: "takewon", siteUrl: "https://dash.test" })).toEqual(
       bytes,
     );
 
@@ -853,7 +853,7 @@ describe("the Teams app a team uploads", () => {
     const served = await t.fetch("/teams/app.zip", { method: "GET" });
     expect(served.status).toBe(200);
     expect(served.headers.get("content-type")).toBe("application/zip");
-    expect(served.headers.get("content-disposition")).toContain("Takewon for Teams.zip");
+    expect(served.headers.get("content-disposition")).toContain("takewon for Teams.zip");
   });
 });
 

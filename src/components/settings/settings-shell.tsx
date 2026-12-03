@@ -209,7 +209,7 @@ export function SettingsTabs({
         <TabsList
           variant="line"
           aria-label={label}
-          className="-ml-3 max-w-[calc(100%+0.75rem)] flex-wrap justify-start gap-y-3 group-data-horizontal/tabs:h-auto"
+          className="-ml-3 max-w-[calc(100%+0.75rem)] flex-wrap justify-start gap-y-3 group-data-horizontal/tabs:h-auto pointer-coarse:group-data-horizontal/tabs:h-auto"
         >
           {tabs.map((tab) => (
             <TabsTrigger

@@ -43,7 +43,7 @@ export function HistoryTab({ agent }: { agent: LoadedAgent }) {
       </p>
       {agent.versions.length === 0 ? (
         <p className={cn(LIST_ROW, "text-muted-foreground text-sm")}>
-          Nothing published yet. The agent uses Takewon&apos;s own setup until your team publishes
+          Nothing published yet. The agent uses takewon&apos;s own setup until your team publishes
           its first version.
         </p>
       ) : (

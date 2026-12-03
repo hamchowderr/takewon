@@ -71,7 +71,7 @@ export function StepForm({ stepId }: { stepId: string }) {
           <CardTitle>
             <h2>Input</h2>
           </CardTitle>
-          <CardDescription>Runs on your toolkit with these settings.</CardDescription>
+          <CardDescription>Runs with these settings.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit}>
@@ -126,8 +126,7 @@ export function StepForm({ stepId }: { stepId: string }) {
             <JobResult jobId={jobId} />
           ) : (
             <p className="text-muted-foreground text-sm">
-              Fill in the input and run the step. The result appears here when your toolkit
-              finishes.
+              Fill in the input and run the step. The result appears here when it finishes.
             </p>
           )}
         </CardContent>

@@ -51,7 +51,7 @@ describe('an error the dashboard gave no reason for', () => {
   it('tells the model what to check instead of "Server Error"', () => {
     const message = plainError(new Error('[Request ID: 53d19a3d2110cc4d] Server Error'));
     expect(message).not.toContain('Request ID');
-    expect(message).toMatch(/^Takewon could not do that/);
+    expect(message).toMatch(/^takewon could not do that/);
     expect(message).not.toContain('dashboard');
     expect(message).toContain('list_step_types');
   });

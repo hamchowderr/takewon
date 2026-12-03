@@ -18,7 +18,7 @@ const userOf = (ctx: ToolCtx) => ctx?.agent?.resourceId;
 
 function teamOf(ctx: ToolCtx) {
   const { client, session } = dashFor(userOf(ctx));
-  if (!session.organizationId) throw new Error('No team is open in Takewon.');
+  if (!session.organizationId) throw new Error('No team is open in takewon.');
   return { client, organizationId: session.organizationId };
 }
 

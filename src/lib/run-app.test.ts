@@ -141,7 +141,7 @@ describe("run page", () => {
       params: { url: "https://files.example.com/team/clip.mp4" },
     });
     const open = document.getElementById("open") as HTMLAnchorElement;
-    expect(open.textContent).toBe("Open in Takewon");
+    expect(open.textContent).toBe("Open in takewon");
     open.click();
     expect(sent.at(-1)).toMatchObject({
       method: "ui/open-link",
@@ -149,7 +149,7 @@ describe("run page", () => {
     });
   });
 
-  it("sends someone who may not decide to Takewon, and lists only six files", () => {
+  it("sends someone who may not decide to takewon, and lists only six files", () => {
     const { chat } = openPage();
     chat({
       jsonrpc: "2.0",
@@ -178,9 +178,9 @@ describe("run page", () => {
     expect(steps()[1]).toBe("Review before postingWaiting for Mara Diaz to decide");
     // Someone else decides: no buttons for this person.
     expect(document.querySelector("#review button")).toBeNull();
-    expect(document.getElementById("open")!.textContent).toBe("Review in Takewon");
+    expect(document.getElementById("open")!.textContent).toBe("Review in takewon");
     expect(files()).toHaveLength(6);
-    expect(document.querySelector("#files .more")!.textContent).toBe("And 2 more in Takewon");
+    expect(document.querySelector("#files .more")!.textContent).toBe("And 2 more in takewon");
   });
 
   it("takes the chat's theme and colours", async () => {
@@ -227,7 +227,7 @@ describe("run page", () => {
     });
     expect(steps()).toEqual(["ApprovalWaiting for your decision"]);
     expect(names("#review")).toEqual(["clip-1.mp4"]);
-    // Deciding replaces the Open in Takewon button.
+    // Deciding replaces the Open in takewon button.
     expect(document.getElementById("footer")!.hidden).toBe(true);
     const approve = [...document.querySelectorAll("#review button")].find(
       (button) => button.textContent === "Approve",
@@ -319,7 +319,7 @@ describe("run page", () => {
     expect(blocks[0].textContent).toContain("Asks you");
     expect(blocks[1].textContent).toContain("Asks Mara Diaz");
     expect(blocks[1].querySelector("button")).toBeNull();
-    expect(blocks[1].querySelector("a.button")!.textContent).toBe("Open in Takewon");
+    expect(blocks[1].querySelector("a.button")!.textContent).toBe("Open in takewon");
 
     (blocks[0].querySelector("button") as HTMLButtonElement).click();
     const asked = sent.at(-1)!;

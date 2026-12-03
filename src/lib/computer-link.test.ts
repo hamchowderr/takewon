@@ -145,7 +145,7 @@ describe("a job from the agent on this computer", () => {
   test("a file the app did not save is refused", async () => {
     const d = deps({ open: vi.fn(async () => false) });
     await expect(runJob(job("open_saved", { path: "C:\\Windows\\x.exe" }), d)).rejects.toThrow(
-      /Only files Takewon saved/,
+      /Only files takewon saved/,
     );
   });
 

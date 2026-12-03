@@ -5,7 +5,7 @@
 // ID token, and which models the plan offers. convex/chatgptPlan.ts does the calls.
 
 /** What OpenAI calls the app on its consent screen. */
-export const APP_NAME = "Takewon";
+export const APP_NAME = "takewon";
 
 /** The client id an app signs in with the first time; OpenAI then issues its own. */
 export const FIRST_CLIENT_ID = "dynamic_agent_client";

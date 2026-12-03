@@ -59,7 +59,7 @@ const color = z
 const font = z
   .string()
   .regex(/^[A-Za-z0-9 ._-]{1,80}$/)
-  .describe("A font installed on your toolkit");
+  .describe("A font name");
 
 // Top right first: it is where viewers expect a channel's logo, and the default.
 const LOGO_CORNERS = ["top right", "top left", "bottom left", "bottom right"] as const;
@@ -148,7 +148,7 @@ export const recipes: StepDefinition[] = [
     listInput: { field: "video_urls", itemKey: "video_url" },
     blanks: {
       video_urls: z
-        .array(z.object({ video_url: z.string().url() }))
+        .array(z.object({ video_url: z.string().url().describe("URL of one video") }))
         .min(2)
         .max(20)
         .describe("The videos, in the order they should play"),

@@ -13,7 +13,7 @@ export const audioConcatenate = defineStep({
   listInput: { field: "audio_urls", itemKey: "audio_url" },
   input: z.object({
     audio_urls: z
-      .array(z.object({ audio_url: z.string().url() }))
+      .array(z.object({ audio_url: z.string().url().describe("URL of one audio file") }))
       .min(1)
       .describe("Array of audio file URLs to concatenate in order"),
     webhook_url: z.string().url().optional().describe("Callback URL for async job completion"),
