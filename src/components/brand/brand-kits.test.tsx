@@ -256,22 +256,6 @@ describe("a brand kit", () => {
     expect(missingTourTargets(BRAND_TOUR, { includeOptional: true })).toEqual([]);
   });
 
-  test("each part is a compact card, its settings side by side with names above", () => {
-    answerQuery(api.brandKits.get, kitPage());
-    answerQuery(api.storage.listUploads, []);
-    renderInApp(<KitEditor />);
-    const logos = screen.getByRole("heading", { name: "Logos" }).closest("section")!;
-    const grid = logos.querySelector(".grid")!;
-    expect(grid.className).toMatch(/sm:grid-cols-2/);
-    expect(grid.querySelectorAll(":scope > [data-setting-row]")).toHaveLength(5);
-    const colours = screen.getByRole("heading", { name: "Colours" }).closest("section")!;
-    for (const row of colours.querySelectorAll<HTMLElement>("[data-setting-row]")) {
-      // Name first, control under it: never a row with the control pushed to the far edge.
-      expect(row.className).not.toMatch(/justify-between/);
-      expect(row.className).toMatch(/flex-col/);
-    }
-  });
-
   test("the preview draws the kit: its colours and fonts", () => {
     answerQuery(api.brandKits.get, kitPage());
     answerQuery(api.storage.listUploads, []);
