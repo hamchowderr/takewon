@@ -60,7 +60,7 @@ function FromWebsite({ onRead }: { onRead: (proposal: StyleProposal, logos: stri
         Your website
       </label>
       <p className="text-muted-foreground max-w-prose text-sm">
-        Takewon reads the logo, colours, fonts and social accounts from the page. Nothing is saved
+        takewon reads the logo, colours, fonts and social accounts from the page. Nothing is saved
         until you say so.
       </p>
       <div className="flex max-w-xl flex-wrap gap-2">
@@ -96,7 +96,7 @@ function FromGuide({ onRead }: { onRead: (proposal: StyleProposal, logos: string
         Your brand guide
       </label>
       <p className="text-muted-foreground max-w-prose text-sm">
-        Paste a DESIGN.md, or the text of your brand guide. Takewon picks out its colours, fonts and
+        Paste a DESIGN.md, or the text of your brand guide. takewon picks out its colours, fonts and
         links.
       </p>
       <Textarea

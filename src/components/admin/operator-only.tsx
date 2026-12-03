@@ -15,7 +15,7 @@ export function OperatorOnly({ children }: { children: ReactNode }) {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Platform Admin</h1>
         <p className="text-muted-foreground text-sm">
-          Only the people who run this copy of Takewon can see this page.
+          Only the people who run this copy of takewon can see this page.
         </p>
       </div>
     );

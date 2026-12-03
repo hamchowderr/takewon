@@ -107,7 +107,7 @@ code=$(sign_up Owner owner@example.test)
 echo "The first account (the owner) signed up"
 
 code=$(sign_up Stranger stranger@example.test)
-if [ "$code" = 200 ] || ! grep -q "invite-only" "$work/answer"; then
+if [ "$code" = 200 ] || ! grep -q "by invitation only" "$work/answer"; then
   echo "A stranger was not turned away ($code): $(cat "$work/answer")" >&2
   exit 1
 fi

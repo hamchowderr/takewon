@@ -24,7 +24,7 @@ export type Branding = {
   supportEmail?: string;
 };
 
-export const DEFAULT_APP_NAME = "Takewon";
+export const DEFAULT_APP_NAME = "takewon";
 
 export function escapeHtml(value: string): string {
   return value
@@ -216,7 +216,7 @@ export function compose(subject: string, layout: Layout, branding: Branding): Co
 }
 
 /** Who signs the welcome email in Takewon's own copy. */
-export const FOUNDER = { name: "Chowderr", role: "Founder, Takewon" } as const;
+export const FOUNDER = { name: "Chowderr", role: "Founder, takewon" } as const;
 
 export function verificationEmail(args: { name?: string; url: string }, branding: Branding) {
   return compose(
@@ -754,7 +754,7 @@ export function welcomeEmail(
       button: { label: `Open ${app}`, url: args.homeUrl },
       signoff: {
         lines: [
-          "I built Takewon so your videos come out as clips ready to post, without an afternoon in an editor. If anything gets in your way, just reply: it comes to me.",
+          "I built takewon so your videos come out as clips ready to post, without an afternoon in an editor. If anything gets in your way, just reply: it comes to me.",
         ],
         ...FOUNDER,
       },
