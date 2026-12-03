@@ -145,6 +145,12 @@ export const INTEGRATION_GROUPS = [
         description:
           "Footage in the folders you pick comes into the Library; finished clips can go back.",
       },
+      {
+        slug: "google-drive",
+        title: "Google Drive",
+        description:
+          "Footage in the folders you pick comes into the Library; finished clips can go back.",
+      },
     ],
   },
   {

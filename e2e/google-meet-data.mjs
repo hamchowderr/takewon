@@ -98,3 +98,35 @@ export function codeNamedEvent() {
     conferenceData: { conferenceId: "kqp-wmzt-rsv" },
   };
 }
+
+/** Google Drive's own folders for the watched-folders test, as Drive lists them. */
+export const DRIVE_FOLDERS = [
+  { id: "driveFolderRawFootage01", name: "Raw footage" },
+  { id: "driveFolderPodcast0002", name: "Podcast" },
+  { id: "driveFolderPaperwork03", name: "Paperwork" },
+];
+
+/** One file in a Drive folder, as Drive lists it with the fields the dashboard asks for. */
+export function driveFile(id, name, mimeType, folderId, size) {
+  return {
+    id,
+    name,
+    mimeType,
+    size: String(size),
+    md5Checksum: `md5${id}`,
+    modifiedTime: new Date(Date.now() - 3 * 864e5).toISOString(),
+    trashed: false,
+    parents: [folderId],
+  };
+}
+
+/** What is in those folders to start with: two videos, a sound, and a document. */
+export function driveFiles() {
+  const [raw, podcast, paperwork] = DRIVE_FOLDERS.map((one) => one.id);
+  return [
+    driveFile("driveMediaInterview001", "Interview.mov", "video/quicktime", raw, 41_000_000),
+    driveFile("driveMediaStreetBroll02", "Street broll.mp4", "video/mp4", raw, 22_000_000),
+    driveFile("driveMediaEpisode12003", "Episode 12.mp3", "audio/mpeg", podcast, 9_000_000),
+    driveFile("driveDocInvoice0000004", "Invoice.pdf", "application/pdf", paperwork, 80_000),
+  ];
+}

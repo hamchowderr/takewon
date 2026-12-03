@@ -21,6 +21,7 @@ function nothingConnected() {
   answerQuery(api.googleMeet.forTeam, { ready: true, me: null });
   answerQuery(api.microsoft.forTeam, { ready: true, me: null });
   answerQuery(api.dropbox.forTeam, { ready: true, me: null });
+  answerQuery(api.googleDrive.forTeam, { ready: true, me: null });
   answerQuery(api.email.get, { configured: false, canEdit: true });
   answerQuery(api.oauth.connections, []);
 }
@@ -75,7 +76,9 @@ describe("the Integrations page", () => {
       expect(screen.getByRole("img", { name: `${name} logo` })).toBeInTheDocument();
     }
     await openTab("Files");
-    expect(screen.getByRole("img", { name: "Dropbox logo" })).toBeInTheDocument();
+    for (const name of ["Dropbox", "Google Drive"]) {
+      expect(screen.getByRole("img", { name: `${name} logo` })).toBeInTheDocument();
+    }
     expect(screen.queryByText("Connected")).toBeNull();
   });
 
@@ -135,6 +138,7 @@ describe("the Integrations page", () => {
     expect(integrationsTabHref("slack")).toBe("/settings/integrations");
     expect(integrationsTabHref("zoom")).toBe("/settings/integrations?tab=meetings");
     expect(integrationsTabHref("dropbox")).toBe("/settings/integrations?tab=files");
+    expect(integrationsTabHref("google-drive")).toBe("/settings/integrations?tab=files");
     expect(integrationsTabHref("mcp")).toBe("/settings/integrations?tab=ai-apps");
     expect(integrationsTabHref("email")).toBe("/settings/integrations?tab=email");
   });
