@@ -8,6 +8,8 @@ import { ArrowRight, Check, CheckCheck, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTeam } from "@/lib/team-context";
@@ -131,41 +133,24 @@ export function InboxView() {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Show" className="flex flex-wrap gap-1.5">
-        {VIEWS.map((each) => {
-          const unseen = alerts.filter((alert) => !alert.seen && inView(each.id, alert)).length;
-          const active = view === each.id;
-          return (
-            <button
-              key={each.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setView(each.id)}
-              className={cn(
-                "focus-visible:ring-ring/50 inline-flex h-8 pointer-coarse:h-11 items-center gap-1.5 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
-                active
-                  ? "bg-foreground text-background"
-                  : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              {each.label}
-              {unseen > 0 && <span className="sr-only">{`, ${unseen} new`}</span>}
-              {unseen > 0 && (
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "min-w-5 rounded-full px-1.5 text-xs leading-5 font-medium tabular-nums",
-                    active ? "bg-background/20" : "bg-destructive text-white",
-                  )}
-                >
-                  {unseen}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs value={view} onValueChange={(next) => setView(next as typeof view)}>
+        <TabsList aria-label="Show">
+          {VIEWS.map((each) => {
+            const unseen = alerts.filter((alert) => !alert.seen && inView(each.id, alert)).length;
+            return (
+              <TabsTrigger key={each.id} value={each.id}>
+                {each.label}
+                {unseen > 0 && <span className="sr-only">{`, ${unseen} new`}</span>}
+                {unseen > 0 && (
+                  <Badge variant="destructive" className="tabular-nums" aria-hidden="true">
+                    {unseen}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
 
       {!data ? (
         <div className="grid gap-2">

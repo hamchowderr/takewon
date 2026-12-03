@@ -53,4 +53,15 @@ describe("stack components", () => {
   test("radios use RadioGroupItem, not a native radio", () => {
     expect(hits(/type="radio"/)).toEqual([]);
   });
+
+  test("list filters use Tabs, not a hand-built tab list", () => {
+    // Carousel slide dots follow the shadcn Carousel example; the MCP page is being
+    // reworked with the other integration pages.
+    const found = hits(/role="(tab|tablist)"/).filter(
+      (hit) =>
+        !hit.startsWith("components/library/carousel-view.tsx") &&
+        !hit.startsWith("components/settings/mcp-settings.tsx"),
+    );
+    expect(found).toEqual([]);
+  });
 });
