@@ -244,7 +244,7 @@ function LipSync({
       <p className="text-muted-foreground text-xs">
         {sync.some((one) => one !== null)
           ? syncSentence({ inSync: null, checked: 0, off: [], worstMs: null })
-          : "Lip sync was not checked: this toolkit can’t check it yet."}
+          : "Lip sync was not checked: it can’t be checked here yet."}
       </p>
     );
   }

@@ -11,7 +11,7 @@ test("creating an account, signing out, and signing back in to the page you were
   const email = `sign.in.${Date.now()}@example.test`;
 
   await page.goto("/sign-up");
-  await expect(page.getByRole("heading", { name: "Create your Takewon account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your takewon account" })).toBeVisible();
   await expect(page.getByText("Your content, social media ready.")).toBeVisible();
   await page.locator("#name").fill("Robin Vale");
   await page.locator("#email").fill(email);

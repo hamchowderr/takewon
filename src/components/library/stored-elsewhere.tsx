@@ -5,9 +5,9 @@
  */
 export const STORED_ELSEWHERE = {
   hosted: {
-    label: "On Takewon's storage",
+    label: "On takewon's storage",
     title:
-      "Uploaded before your team switched to its own server. It stays on Takewon's storage and still plays and runs from there.",
+      "Uploaded before your team switched to its own server. It stays on takewon's storage and still plays and runs from there.",
   },
   earlier: {
     label: "On earlier storage",

@@ -2,6 +2,49 @@
   "fixtures": [
     {
       "match": {
+        "userMessage": "AGENT STEP TEST: trim the best clip",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "toolu_agent_step_trim",
+            "name": "trim_video",
+            "arguments": { "file": "Keynote Q&A.mp4", "seconds": 30 }
+          }
+        ]
+      },
+      "_comment": "TAKEWON AGENT STEP (src/mastra/takewon/agent-step.ts). The agent calls a tool the dashboard carries out, so the run pauses."
+    },
+    {
+      "match": {
+        "toolCallId": "toolu_agent_step_trim"
+      },
+      "response": {
+        "content": "{\"text\": \"Trimmed the keynote to its best 30 seconds.\"}"
+      },
+      "_comment": "TAKEWON AGENT STEP. The run picked up with the tool's result, then answers."
+    },
+    {
+      "match": {
+        "userMessage": "AGENT STEP TEST: write a post for the clip"
+      },
+      "response": {
+        "content": "{\"post\": \"The one rule I keep for every client call.\", \"score\": 8}"
+      },
+      "_comment": "TAKEWON AGENT STEP (src/mastra/takewon/agent-step.ts). An automation's Agent step answering in named fields."
+    },
+    {
+      "match": {
+        "userMessage": "AGENT STEP TEST: is this clip about pricing"
+      },
+      "response": {
+        "content": "{\"yes\": true, \"why\": \"It talks about how client calls are priced.\"}"
+      },
+      "_comment": "TAKEWON AGENT STEP (src/mastra/takewon/agent-step.ts). An Agent step answering yes or no."
+    },
+    {
+      "match": {
         "userMessage": "Translate these spoken caption lines into Spanish"
       },
       "response": {
