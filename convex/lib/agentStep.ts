@@ -4,6 +4,12 @@
 import {
   type AutomationNode,
   agentHandsOn,
+  agentToolJob,
+  agentToolSpec,
+  agentToolsOf,
+  agentToolsProblem,
+  getNodeType,
+  withBrand,
   agentStepProblem,
   agentStepSettings,
   fillTemplates,
@@ -13,7 +19,17 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { runPlaceholders } from "./placeholders";
-import { advance, bookAgentRetry, failStep, incomingFiles, templateSteps } from "./runner";
+import { fileNames } from "./fileNames";
+import { collectUrls } from "./outputs";
+import { brandOfRun } from "./queue";
+import {
+  advance,
+  bookAgentRetry,
+  enqueueAll,
+  failStep,
+  incomingFiles,
+  templateSteps,
+} from "./runner";
 
 type StepsByNode = Map<string, Doc<"runSteps">>;
 
@@ -48,7 +64,9 @@ export async function startAgentStep(
   step: Doc<"runSteps">,
   byNode: StepsByNode,
 ) {
-  const problem = agentStepProblem(agentStepSettings(node.input));
+  const problem =
+    agentStepProblem(agentStepSettings(node.input)) ??
+    agentToolsProblem(agentToolsOf(node.input.tools));
   if (problem) {
     await failStep(ctx, run, step, byNode, problem);
     return;
@@ -63,6 +81,7 @@ export async function startAgentStep(
     stage: "think",
     startedAt: Date.now(),
     agentPause: undefined,
+    toolUses: undefined,
     // The files it was given, until its answer says which go on.
     outputs: incomingFiles(node, run, byNode),
   });
@@ -129,11 +148,11 @@ export interface AgentPaused {
 }
 
 /**
- * The tools this step offers its agent, which the dashboard carries out. The run pauses
- * while one works; the tool's own code picks it up with the result (pickUpAgentStep).
+ * The tools this step offers its agent, which the dashboard carries out: the team's own
+ * steps, run as jobs. The run pauses while one works and picks up when it is done.
  */
-export function agentStepTools(_node: AutomationNode): { name: string; description: string }[] {
-  return [];
+export function agentStepTools(node: AutomationNode) {
+  return agentToolsOf(node.input.tools).map(agentToolSpec);
 }
 
 /**
@@ -151,8 +170,10 @@ export async function pauseAgentStep(
   if (!live) return;
   const { step, run } = live;
   const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
-  const offered = node ? agentStepTools(node).some((tool) => tool.name === paused.tool) : false;
-  if (!offered) {
+  const tool = node
+    ? agentToolsOf(node.input.tools).find((one) => one.name === paused.tool)
+    : undefined;
+  if (!tool) {
     const steps = await ctx.db
       .query("runSteps")
       .withIndex("by_run", (q) => q.eq("runId", run._id))
@@ -170,6 +191,59 @@ export async function pauseAgentStep(
   await ctx.db.patch(step._id, {
     stage: "paused",
     agentPause: { ...paused, since: Date.now() },
+  });
+  // A call the tool can't take is told back to the agent at once, which can try again.
+  const used = step.toolUses?.[tool.name] ?? 0;
+  if (used >= tool.maxUses) {
+    await pickUpAgentStep(ctx, runStepId, {
+      error: `${tool.name} was already used ${used} time${used === 1 ? "" : "s"}, the most this step allows. Answer without it.`,
+    });
+    return;
+  }
+  const job = agentToolJob(tool, paused.input, fileNames(step.outputs));
+  if ("problem" in job) {
+    await pickUpAgentStep(ctx, runStepId, { error: job.problem });
+    return;
+  }
+  // The team's brand fills whatever the tool's step leaves empty, as on the canvas.
+  const nodeType = getNodeType(tool.type);
+  const input = nodeType ? withBrand(nodeType, job.input, await brandOfRun(ctx, run)) : job.input;
+  const queued = await enqueueAll(ctx, run, step, [{ stepId: job.stepId, input }]);
+  if (!queued.ok) {
+    await pickUpAgentStep(ctx, runStepId, { error: queued.message });
+    return;
+  }
+  await ctx.db.patch(step._id, {
+    jobIds: [...step.jobIds, ...queued.jobIds],
+    toolUses: { ...step.toolUses, [tool.name]: used + 1 },
+  });
+}
+
+/**
+ * A tool's job is done: its new files join the ones the agent can use and hand on, and
+ * the agent carries on with what the job made, or with why it failed.
+ */
+export async function finishAgentTool(
+  ctx: MutationCtx,
+  step: Doc<"runSteps">,
+  jobs: Doc<"jobs">[],
+) {
+  const pause = step.agentPause;
+  const last = jobs.at(-1);
+  if (!pause || !last) return;
+  if (last.status !== "done") {
+    await pickUpAgentStep(ctx, step._id, {
+      error: `${pause.tool} failed: ${last.error ?? "the toolkit gave no reason"}.`,
+    });
+    return;
+  }
+  const made = last.outputs.length ? last.outputs : collectUrls(last.result);
+  const outputs = [...step.outputs, ...made.filter((url) => !step.outputs.includes(url))];
+  await ctx.db.patch(step._id, { outputs });
+  const named = fileNames(outputs);
+  await pickUpAgentStep(ctx, step._id, {
+    files: named.filter((one) => made.includes(one.url)).map((one) => one.name),
+    result: last.result ?? null,
   });
 }
 

@@ -2,6 +2,7 @@ export * from "./files";
 export * from "./bucket";
 export * from "./graph";
 export * from "./agent-step";
+export * from "./agent-tools";
 export * from "./schedule";
 export * from "./stock";
 export * from "./starters";

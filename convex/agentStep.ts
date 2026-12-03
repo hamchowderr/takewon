@@ -22,7 +22,10 @@ import {
   pauseAgentStep,
   pickUpAgentStep,
 } from "./lib/agentStep";
+import { fileNames } from "./lib/fileNames";
 import { briefOf, startingItemOf } from "./lib/library";
+
+export { fileNames };
 import { wordsFor } from "./lib/moments";
 import { fileKindOf } from "./lib/packages";
 import { brandOfRun } from "./lib/queue";
@@ -35,22 +38,6 @@ const AGENT_TIMEOUT_MS = 240_000;
 const MAX_FILES = 50;
 const MAX_TRANSCRIPT = 200_000;
 const MAX_EARLIER = 20_000;
-
-/** A file's name as the agent sees it and picks it by: the end of its address. */
-export function fileNames(urls: string[]): { name: string; url: string }[] {
-  const seen = new Map<string, number>();
-  return urls.map((url) => {
-    let name: string;
-    try {
-      name = decodeURIComponent(new URL(url).pathname.split("/").pop() || "file");
-    } catch {
-      name = "file";
-    }
-    const count = (seen.get(name) ?? 0) + 1;
-    seen.set(name, count);
-    return { name: count > 1 ? `${name} (${count})` : name, url };
-  });
-}
 
 /** What the agent is asked, for a step waiting at "think". */
 export const load = internalQuery({

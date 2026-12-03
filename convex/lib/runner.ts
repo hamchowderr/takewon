@@ -71,7 +71,7 @@ import {
   readSource,
 } from "@takewon/automation-core";
 import { startSend } from "./send";
-import { startAgentStep } from "./agentStep";
+import { finishAgentTool, startAgentStep } from "./agentStep";
 import { type Item, recordItems } from "./items";
 import { mustWaitForSlot } from "./runLimit";
 import { getStep, pictureGivenForVideo } from "@takewon/step-catalog";
@@ -1569,6 +1569,12 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
     if (job) jobs.push(job);
   }
   if (jobs.some((job) => job.status === "queued" || job.status === "running")) return;
+
+  // An Agent step's tool: the agent hears how it went, failed or not, and carries on.
+  if (step.stage === "paused") {
+    await finishAgentTool(ctx, step, jobs);
+    return;
+  }
 
   // Clean Up Pauses And Retakes' lip-sync checks: a failed one is not tried again and
   // never fails the step, whose files are already made.
