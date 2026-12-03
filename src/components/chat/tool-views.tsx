@@ -33,6 +33,7 @@ import type { AgentControllerGoal, PendingSuspension } from '@/lib/agent-control
 import { useGeneratedImage } from '@/lib/agent-controller/use-workspace';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
 /**
@@ -324,7 +325,7 @@ export function AskUserPrompt({
         ) : (
           // free-text: Enter sends, Shift+Enter for a newline.
           <div className="flex items-end gap-2">
-            <textarea
+            <Textarea
               ref={inputRef}
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -336,7 +337,7 @@ export function AskUserPrompt({
               }}
               rows={1}
               placeholder="Type your answer…"
-              className="min-h-9 flex-1 resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-9 flex-1 resize-none bg-background"
             />
             <button
               type="button"

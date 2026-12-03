@@ -3,6 +3,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useMutation, useQuery } from "convex/react";
+import { format } from "date-fns";
 import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,8 +11,16 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { LIST_ROW_LINK, LIST_ROWS } from "@/components/ui/item-list";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
@@ -36,6 +45,15 @@ function Section({ title, line, children }: { title: string; line?: string; chil
 }
 
 /** The boxes for a deal: the client, the last day, organic or paid, and a note. */
+/** The Select's value for "no client": Radix keeps "" for clearing the choice. */
+const OWN = "own";
+
+/** A "YYYY-MM-DD" day as local midnight. */
+function parseDay(day: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
 function DealForm({
   creator,
   start,
@@ -92,29 +110,32 @@ function DealForm({
           <label htmlFor={`deal-client-${key}`} className="text-sm font-medium">
             Client
           </label>
-          <select
-            id={`deal-client-${key}`}
-            value={clientId}
-            onChange={(event) => setClientId(event.target.value)}
-            className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-8 rounded-lg border bg-transparent px-2 text-sm outline-none focus-visible:ring-3"
+          <Select
+            value={clientId || OWN}
+            onValueChange={(next) => setClientId(next === OWN ? "" : next)}
           >
-            <option value="">Your own content</option>
-            {creator.clients.map((client) => (
-              <option key={client._id} value={client._id}>
-                {client.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id={`deal-client-${key}`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={OWN}>Your own content</SelectItem>
+              {creator.clients.map((client) => (
+                <SelectItem key={client._id} value={client._id}>
+                  {client.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`deal-ends-${key}`} className="text-sm font-medium">
             Last day of use
           </label>
-          <Input
+          <DatePicker
             id={`deal-ends-${key}`}
-            type="date"
-            value={endsOn}
-            onChange={(event) => setEndsOn(event.target.value)}
+            className="w-full"
+            value={endsOn ? parseDay(endsOn) : undefined}
+            onChange={(day) => setEndsOn(day ? format(day, "yyyy-MM-dd") : "")}
           />
         </div>
       </div>
