@@ -165,7 +165,7 @@ describe("the Agent page", () => {
     const bar = screen.getByRole("region", { name: "Unpublished changes" });
     expect(bar).toHaveTextContent("The agent uses version 2 until you publish.");
     expect(screen.getByTestId("try-it")).toHaveTextContent("try · version 2 · draft");
-    expect(screen.getByText(/Takewon, as Salt House set it up/)).toBeInTheDocument();
+    expect(screen.getByText(/takewon, as Salt House set it up/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Open In Studio/ })).toBeNull();
   });
 
@@ -230,7 +230,7 @@ describe("the Agent page", () => {
   });
 
   describe("Skills", () => {
-    test("lists the team's own skills with what changed, and Takewon's built-in ones", async () => {
+    test("lists the team's own skills with what changed, and takewon's built-in ones", async () => {
       hosted();
       serve();
       renderInApp(<AgentView />);
@@ -241,23 +241,23 @@ describe("the Agent page", () => {
       expect(
         within(own).getByText("From the library · checked, no problems found"),
       ).toBeInTheDocument();
-      const builtIn = await screen.findByRole("list", { name: "Takewon's own skills" });
+      const builtIn = await screen.findByRole("list", { name: "takewon's own skills" });
       expect(within(builtIn).getByText("captions")).toBeInTheDocument();
       expect(within(builtIn).getByText("Built in")).toBeInTheDocument();
     });
 
-    test("asking Takewon to make one points the Try It panel at making a skill", async () => {
+    test("asking takewon to make one points the Try It panel at making a skill", async () => {
       hosted();
       serve();
       renderInApp(<AgentView />);
       await openTab("Skills");
       await userEvent
         .setup()
-        .click(await screen.findByRole("button", { name: /Ask Takewon To Make One/ }));
+        .click(await screen.findByRole("button", { name: /Ask takewon To Make One/ }));
       expect(screen.getByTestId("try-it")).toHaveTextContent("make");
     });
 
-    test("one skill shows what it does, is changed through Takewon, and can be removed", async () => {
+    test("one skill shows what it does, is changed through takewon, and can be removed", async () => {
       hosted();
       serve();
       renderInApp(<AgentView />);
@@ -506,7 +506,7 @@ describe("the Agent page", () => {
       serve();
       renderInApp(<AgentView />);
       await openTab("What It Can Do");
-      expect(await screen.findByText(/whoever runs Takewon for your team/)).toBeInTheDocument();
+      expect(await screen.findByText(/whoever runs takewon for your team/)).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "See how" })).toBeNull();
     });
 

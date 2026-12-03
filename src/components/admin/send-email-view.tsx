@@ -163,7 +163,7 @@ function SendEmailForm() {
               value={subject}
               maxLength={150}
               onChange={(event) => setSubject(event.target.value)}
-              placeholder="New in Takewon: Best Moments"
+              placeholder="New in takewon: Best Moments"
             />
             <FieldDescription>
               Say plainly what&rsquo;s inside. Honest subjects are the law.

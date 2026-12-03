@@ -375,8 +375,9 @@ describe("replies written in Teams", () => {
       aadObjectId: "aad-dev",
       rootActivityId: posted[1].id,
       activityId: "reply-2",
+      // A Teams app uploaded before the name went lowercase still shows its old capitalised name.
       text: "<at>Takewon</at> looks good to me",
-      botName: "Takewon",
+      botName: "takewon",
     });
     const [reply] = await setup.t.run((ctx) =>
       ctx.db

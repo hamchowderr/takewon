@@ -80,7 +80,7 @@ export const KIND_LABELS: Record<StyleKind, string> = {
 };
 
 export const OWNER_LABELS: Record<OwnerLevel, string> = {
-  builtin: "Takewon",
+  builtin: "takewon",
   profile: "Mine",
   team: "Team",
   client: "Client",
