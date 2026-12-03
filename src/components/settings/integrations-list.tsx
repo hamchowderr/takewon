@@ -73,6 +73,7 @@ export function useAppStates(): Partial<Record<IntegrationSlug, AppState>> {
   const meet = useQuery(api.googleMeet.forTeam, args);
   const microsoft = useQuery(api.microsoft.forTeam, args);
   const dropbox = useQuery(api.dropbox.forTeam, args);
+  const oneDrive = useQuery(api.oneDrive.forTeam, args);
   const email = useQuery(api.email.get, args);
   const mcp = useQuery(api.oauth.connections, args);
 
@@ -90,6 +91,7 @@ export function useAppStates(): Partial<Record<IntegrationSlug, AppState>> {
     "google-meet": meet ? state(meet.ready, meet.me !== null) : undefined,
     microsoft: microsoft ? state(microsoft.ready, microsoft.me !== null) : undefined,
     dropbox: dropbox ? state(dropbox.ready, dropbox.me !== null) : undefined,
+    onedrive: oneDrive ? state(oneDrive.ready, oneDrive.me !== null) : undefined,
     email: email ? state(true, email.configured) : undefined,
     mcp: mcp ? state(true, mcp.length > 0) : undefined,
   };
