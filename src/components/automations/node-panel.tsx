@@ -55,6 +55,7 @@ import { fieldLabel } from "@/lib/catalog";
 
 import { TeamApprovalSettings } from "./approval-panel.paid";
 import { AgentStepMain, AgentStepMore } from "./agent-step-settings";
+import { AgentTools } from "./agent-tools-settings";
 import { AutomationPicker } from "./automation-picker";
 import { nodeLook } from "./flow-nodes";
 import { LogicSettings } from "./logic-panel";
@@ -558,6 +559,10 @@ export function NodePanel({
           onChange={onChange}
           insert={{ automationId, before, startGivesFile }}
         />
+      )}
+
+      {node.kind === "agent" && (
+        <AgentTools node={node} onChange={(input) => onChange({ input })} />
       )}
 
       {node.kind === "approval" && <TeamApprovalSettings node={node} onChange={onChange} />}
