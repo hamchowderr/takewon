@@ -50,7 +50,7 @@ export function categoryForPage(page: string | null | undefined): SupportCategor
   const path = page.split(/[?#]/)[0];
   const starts = (...prefixes: string[]) =>
     prefixes.some((p) => path === p || path.startsWith(`${p}/`));
-  if (starts("/automations", "/runs", "/jobs", "/steps", "/toolkit", "/settings/runs"))
+  if (starts("/automations", "/runs", "/jobs", "/steps", "/toolkit", "/settings/toolkit"))
     return "automations";
   if (starts("/review", "/projects", "/outputs", "/settings/captions", "/settings/motion"))
     return "results";

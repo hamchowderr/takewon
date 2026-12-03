@@ -29,6 +29,7 @@ import {
 } from "@/lib/toolkit-agent-prompt";
 
 import { OpenInAiApps } from "./ai-apps";
+import { RunsSettings } from "./settings-view";
 import { SettingRow, SettingsSection } from "./settings-shell";
 
 const COMPOSE_GUIDE = `${FORK_REPO}/blob/main/docker-compose.md`;
@@ -67,6 +68,8 @@ export function ToolkitCard() {
   // Whoever runs this copy is on the toolkit they lend everyone: they look after that one,
   // and their team has no reason to move to another.
   const runsIt = operator === true && connection?.ours === true;
+  // Runs settings belong to whoever runs the toolkit. A team on ours uses the platform's.
+  const ownsRuns = connection ? !connection.ours || runsIt : !offersOurs;
 
   return (
     <div className="flex flex-col gap-10">
@@ -84,6 +87,8 @@ export function ToolkitCard() {
       </SettingsSection>
 
       {runsIt && <RunForEveryone connection={connection} />}
+
+      {ownsRuns && <RunsSettings />}
 
       {manager && !runsIt && (
         <SettingsSection

@@ -67,11 +67,6 @@ export const SETTINGS_GROUPS = [
         description: "How the agent builds automations for your team, in every chat.",
       },
       {
-        slug: "runs",
-        title: "Runs",
-        description: "How runs use your toolkit, and what happens when a step fails.",
-      },
-      {
         slug: "broll",
         title: "B-Roll",
         description: "Where cutaway footage comes from: your own library first, then free stock.",
@@ -233,8 +228,9 @@ const LEFT_SETTINGS: Record<string, string> = {
 
 /** Addresses settings used to have, and the page each now lives on. */
 const MOVED: Record<string, SettingsSlug | IntegrationSlug> = {
-  jobs: "runs",
-  failures: "runs",
+  runs: "toolkit",
+  jobs: "toolkit",
+  failures: "toolkit",
   chat: "slack",
   members: "team",
   "ai-agents": "mcp",

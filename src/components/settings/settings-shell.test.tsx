@@ -162,8 +162,9 @@ describe("the settings pages", () => {
   test("old addresses and old section links open the page they moved to", () => {
     expect(settingsPathFor("#notifications")).toBe("/settings/notifications");
     expect(settingsPathFor("#agent")).toBe("/settings/agent");
-    expect(settingsPathFor("#jobs")).toBe("/settings/runs");
-    expect(settingsPathFor("#failures")).toBe("/settings/runs");
+    expect(settingsPathFor("#jobs")).toBe("/settings/toolkit");
+    expect(settingsPathFor("#failures")).toBe("/settings/toolkit");
+    expect(settingsPathFor("runs")).toBe("/settings/toolkit");
     expect(settingsPathFor("#slack")).toBe("/settings/integrations/slack");
     expect(settingsPathFor("discord")).toBe("/settings/integrations/discord");
     expect(settingsPathFor("google-meet")).toBe("/settings/integrations/google-meet");
