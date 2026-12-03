@@ -70,10 +70,10 @@ describe("the Match A Saved Look step", () => {
     expect(onChange).toHaveBeenCalledWith({ input: { look: "Square Bars" } });
   });
 
-  test("offers Takewon's looks kits beside the team's own, even with none saved", async () => {
+  test("offers takewon's looks kits beside the team's own, even with none saved", async () => {
     answerQuery(api.looks.list, { canEdit: true, study: null, looks: [] });
     const onChange = panel();
-    expect(screen.getByText(/Pick one of Takewon's, or copy one/)).toBeInTheDocument();
+    expect(screen.getByText(/Pick one of takewon's, or copy one/)).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByLabelText("Look"));
     expect(await screen.findByRole("option", { name: "Warm Creator" })).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("the Match A Saved Look step", () => {
     expect(onChange).toHaveBeenCalledWith({ input: { look: "Moody Film" } });
   });
 
-  test("a picked Takewon look says what it does", () => {
+  test("a picked takewon look says what it does", () => {
     answerQuery(api.looks.list, { canEdit: true, study: null, looks: [look("Square Bars")] });
     panel({ look: "moody film" });
     expect(screen.getByText(/Dark, cool colour, cut to fill the frame\./)).toBeInTheDocument();

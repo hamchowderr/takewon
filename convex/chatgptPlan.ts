@@ -47,7 +47,7 @@ import { DEFAULT_PARALLEL_JOBS } from "./lib/queue";
  * refreshed here when it is about to run out.
  */
 
-const HOSTED_REFUSAL = "Signing in with ChatGPT is only for self-hosted copies of Takewon.";
+const HOSTED_REFUSAL = "Signing in with ChatGPT is only for self-hosted copies of takewon.";
 
 function refuseOnHosted() {
   if (getEdition() === "hosted") {
@@ -351,7 +351,7 @@ export const finish = action({
       throw new ConvexError({
         code: "invalid_input",
         message:
-          "ChatGPT didn't finish setting up Takewon. Start again with Continue with ChatGPT.",
+          "ChatGPT didn't finish setting up takewon. Start again with Continue with ChatGPT.",
       });
     }
 
@@ -380,7 +380,7 @@ export const finish = action({
       throw new ConvexError({
         code: "invalid_input",
         message:
-          "ChatGPT signed you in but didn't allow Takewon to use your plan. Start again and allow it.",
+          "ChatGPT signed you in but didn't allow takewon to use your plan. Start again and allow it.",
       });
     }
     const who =
@@ -396,7 +396,7 @@ export const finish = action({
     if (typeof body.refresh_token !== "string") {
       throw new ConvexError({
         code: "invalid_input",
-        message: "ChatGPT didn't let Takewon stay signed in. Start again and allow it.",
+        message: "ChatGPT didn't let takewon stay signed in. Start again and allow it.",
       });
     }
     const tokens: Tokens = {

@@ -159,8 +159,8 @@ export function BrollCard() {
             <Link href="/library" className="underline underline-offset-2">
               Content Library
             </Link>{" "}
-            first. Each video is looked at once on your own toolkit, with no AI tokens spent, and
-            ones without a talking face count as B-Roll. Mark any video yourself from its page.
+            first. Each video is checked once, and ones without a talking face count as B-Roll. Mark
+            any video yourself from its page.
           </>
         }
       >

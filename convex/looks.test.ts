@@ -157,7 +157,12 @@ describe("copying a look from a sample", () => {
     expect(shown.study).toMatchObject({ status: "working", sourceName: "Cafe sample.mp4" });
     await settled(t);
 
-    const sheet = sent.find((one) => one.url.endsWith("/v1/ffmpeg/compose"))!;
+    // The sheet and the 24fps proxy are both compose calls, and they can finish in either order.
+    const sheet = sent.find(
+      (one) =>
+        one.url.endsWith("/v1/ffmpeg/compose") &&
+        JSON.stringify(one.body.filters).includes("tile="),
+    )!;
     expect((sheet.body.inputs as { file_url: string }[])[0].file_url).toBe(SAMPLE);
     expect(JSON.stringify(sheet.body.filters)).toContain("scale=360:-2,tile=3x2");
     const asked = sent.filter((one) => one.url === `${AGENT_URL}/takewon/look`);

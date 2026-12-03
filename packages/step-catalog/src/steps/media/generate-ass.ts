@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineStep } from "../../define";
-import { captionSettings } from "../video/caption";
+import { captionSettings, findReplace, timeRange } from "../video/caption";
 
 export const mediaGenerateAss = defineStep({
   id: "media-generate-ass",
@@ -24,22 +24,29 @@ export const mediaGenerateAss = defineStep({
       .describe("Height to lay captions out for. Give both width and height, or neither."),
     settings: captionSettings.optional().describe("Caption styling settings"),
     replace: z
-      .array(z.object({ find: z.string(), replace: z.string() }))
+      .array(findReplace)
       .optional()
       .describe("Find-and-replace pairs for caption text"),
     exclude_time_ranges: z
-      .array(z.object({ start: z.string(), end: z.string() }))
+      .array(timeRange)
       .optional()
       .describe("Time ranges to leave captions out of"),
     segments: z
       .array(
         z.object({
-          start: z.number().min(0),
-          end: z.number().min(0),
-          text: z.string().optional(),
+          start: z.number().min(0).describe("When the line starts, in seconds"),
+          end: z.number().min(0).describe("When the line ends, in seconds"),
+          text: z.string().optional().describe("The line's words as one piece of text"),
           words: z
-            .array(z.object({ word: z.string(), start: z.number().min(0), end: z.number().min(0) }))
-            .max(2000),
+            .array(
+              z.object({
+                word: z.string().describe("One spoken word"),
+                start: z.number().min(0).describe("When the word starts, in seconds"),
+                end: z.number().min(0).describe("When the word ends, in seconds"),
+              }),
+            )
+            .max(2000)
+            .describe("Each word in the line with its time"),
         }),
       )
       .max(20000)

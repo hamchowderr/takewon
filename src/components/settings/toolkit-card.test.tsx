@@ -107,7 +107,7 @@ describe("Settings, Toolkit", () => {
     await user.click(within(prompt).getByRole("button", { name: "Copy prompt" }));
     expect(writeText).toHaveBeenCalledTimes(1);
     const copied = writeText.mock.calls[0]![0];
-    expect(copied).toContain(`Takewon dashboard at ${window.location.origin}`);
+    expect(copied).toContain(`takewon dashboard at ${window.location.origin}`);
     expect(copied).toContain(`CORS on that bucket for ${window.location.origin}`);
     // The prompt can be read before it is copied.
     expect(within(prompt).getByText("Prompt for your AI agent")).toBeInTheDocument();

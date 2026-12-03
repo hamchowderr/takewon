@@ -10,6 +10,15 @@ export const audioAlign = defineStep({
   endpoint: "/v1/audio/align",
   method: "POST",
   output: "json",
+  results: {
+    matched: "Whether the two files were found to line up",
+    offset: "Seconds to shift the other file by, or null when not matched",
+    drift: "How much faster or slower the other file runs",
+    confidence: "How sure the match is",
+    overlap: "Seconds the two files share",
+    reference_duration: "Length of the reference file, in seconds",
+    other_duration: "Length of the other file, in seconds",
+  },
   primaryInput: "reference_url",
   input: z.object({
     reference_url: z
