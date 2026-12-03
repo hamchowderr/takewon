@@ -35,17 +35,24 @@ test("a new team's home shows getting set up, fits the window, and leaves templa
   // Nothing about the toolkit on Home: that is in Settings.
   await expect(page.getByTestId("processing-status")).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(/toolkit/i);
-  const glance = page.getByRole("complementary", { name: "Your team at a glance" });
-  const setup = glance.getByRole("region", { name: /^Getting started, 0 of 4 done$/ });
+  const setup = page.getByRole("region", { name: /^Getting started, 0 of 4 done$/ });
   await expect(setup.getByRole("link", { name: /Add your logo/ })).toBeVisible();
-  // Getting started and This week sit in a narrow column on the right, at the top.
+  // A dashboard: getting started across the top, the week's figures as four cards in one
+  // row under it, then the latest runs. No side column.
+  await expect(page.getByRole("complementary")).toHaveCount(0);
+  const week = page.getByRole("region", { name: "This week" });
   const latest = page.getByRole("region", { name: "Latest runs" });
-  const side = (await glance.boundingBox())!;
-  const main = (await latest.boundingBox())!;
-  expect(side.x).toBeGreaterThan(main.x + main.width - 1);
-  expect(side.width).toBeLessThan(main.width / 2);
-  expect(Math.abs(side.y - main.y)).toBeLessThan(40);
-  await expect(glance.getByRole("region", { name: "This week" })).toBeVisible();
+  const top = (await setup.boundingBox())!;
+  const figures = (await week.boundingBox())!;
+  const runs = (await latest.boundingBox())!;
+  expect(figures.y).toBeGreaterThan(top.y);
+  expect(runs.y).toBeGreaterThan(figures.y);
+  expect(Math.abs(figures.width - runs.width)).toBeLessThan(2);
+  const cards = await week
+    .locator("dl > div")
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().y));
+  expect(cards).toHaveLength(4);
+  expect(Math.max(...cards) - Math.min(...cards)).toBeLessThan(1);
 
   // Templates are not on Home: they live on the Automations page.
   await expect(page.getByRole("region", { name: /Ready-made/ })).toHaveCount(0);
