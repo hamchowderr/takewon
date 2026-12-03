@@ -104,7 +104,7 @@ describe("creating an account", () => {
 
   test("on an invite-only copy, says an invitation is needed", () => {
     show("signUp", { inviteOnly: true });
-    expect(screen.getByText(/invite-only/)).toBeTruthy();
+    expect(screen.getByText(/by invitation only/)).toBeTruthy();
   });
 
   test("on the hosted Takewon in its closed beta, points strangers at the beta form", () => {

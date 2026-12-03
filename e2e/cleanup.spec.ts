@@ -67,7 +67,7 @@ test("cleans up pauses and retakes before editing, splitting hook takes for UGC"
     "When the creator says them",
   );
   await expect(panel.getByText(/Say “hook one”, “hook two”/)).toBeVisible();
-  await expect(panel.getByText("where the toolkit hears silence in the video")).toBeVisible();
+  await expect(panel.getByText("where the video goes silent")).toBeVisible();
   await pause(1500);
   await panel.getByRole("textbox", { name: "Take down pauses over" }).fill("0.8");
   await pause(800);

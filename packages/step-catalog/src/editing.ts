@@ -47,7 +47,7 @@ const color = z
 const font = z
   .string()
   .regex(/^[A-Za-z0-9 ._-]{1,80}$/)
-  .describe("A font installed on your toolkit");
+  .describe("A font name");
 
 /** Rounds down to an even number, which H.264 needs for a width or height. */
 const evenDown = (value: number) => Math.max(2, Math.floor(value / 2) * 2);
