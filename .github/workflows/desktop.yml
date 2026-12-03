@@ -12,6 +12,7 @@ name: Desktop app
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "apps/desktop/**"
       - "src/app/api/desktop/**"
@@ -38,6 +39,8 @@ env:
 
 jobs:
   test:
+    # Drafts skip this: it runs once the PR is marked ready, to keep the shared job queue short.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -82,6 +85,8 @@ jobs:
   # The same browser tests on Windows, through Edge's WebView2 driver. (Apple has no
   # driver for app web views, so the Mac builds are checked by hand.)
   test-windows:
+    # Drafts skip this: it runs once the PR is marked ready, to keep the shared job queue short.
+    if: github.event.pull_request.draft != true
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:
@@ -148,6 +153,8 @@ jobs:
 
   # Decides whether this run publishes, and opens the draft release the builds add to.
   release:
+    # Drafts skip this: it runs once the PR is marked ready, to keep the shared job queue short.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
