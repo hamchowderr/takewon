@@ -25,6 +25,7 @@ export function PickList({
   className,
   size,
   placeholder,
+  disabled,
   ...aria
 }: {
   id?: string;
@@ -34,6 +35,7 @@ export function PickList({
   className?: string;
   size?: "sm" | "default";
   placeholder?: string;
+  disabled?: boolean;
   "aria-label"?: string;
   "data-tour-step-id"?: string;
 }) {
@@ -41,6 +43,7 @@ export function PickList({
     <Select
       value={value === "" ? NONE : value}
       onValueChange={(next) => onChange(next === NONE ? "" : next)}
+      disabled={disabled}
     >
       <SelectTrigger id={id} size={size} className={className} {...aria}>
         <SelectValue placeholder={placeholder} />

@@ -3,10 +3,14 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { LookProposal } from "@takewon/automation-core";
+import { editStyleFromLook } from "@takewon/style-library";
 import { useMutation, useQuery } from "convex/react";
 import { SwatchBook } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+
+import { entryHref } from "@/components/effects/effects";
 
 import { CaptionPreview } from "@/components/settings/caption-preview";
 import { LinkRow, PasteLink, useLinks } from "@/components/uploads/paste-link";
@@ -155,8 +159,8 @@ export function CopyLookFromVideo({
       )}
       <PasteLink forLook />
       <p className="text-muted-foreground text-xs text-pretty">
-        The toolkit takes six frames and finds the cuts, and the agent looks at them once. Every run
-        after that runs on your toolkit by plain rules, with no AI spent per video.
+        takewon looks at the video once to learn its look. Every video after that gets the same
+        look.
       </p>
     </div>
   );
@@ -232,19 +236,34 @@ function Proposal({
   const save = useMutation(api.looks.save);
   const [name, setName] = useState(() => nameFrom(study.sourceName));
   const [forShape, setForShape] = useState(false);
+  const [copyEdit, setCopyEdit] = useState(false);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   const shape = proposal.frame.shape;
+  // What the edit style would hold, in the same words its page will say.
+  const editWords = editStyleFromLook(proposal, {
+    name: name.trim(),
+    sourceName: study.sourceName,
+    captionStyle: proposal.captions ? name.trim() || "its" : null,
+  })
+    .summary.replace(/^Copied from .*?: /, "")
+    .replace(/\.$/, "");
 
   async function onSave() {
     setBusy(true);
     try {
-      await save({
+      const { editStyleId } = await save({
         organizationId: team.id,
         studyId: study._id,
         name,
         captionsForShape: forShape,
+        editStyle: copyEdit,
       });
-      toast.success(`Saved "${name.trim()}"`);
+      if (editStyleId) {
+        toast.success(`Saved "${name.trim()}", and drafted an edit style from it`, {
+          action: { label: "Open it", onClick: () => router.push(entryHref(editStyleId)) },
+        });
+      } else toast.success(`Saved "${name.trim()}"`);
       onSaved?.(name.trim());
     } catch (caught) {
       toast.error(errorMessage(caught, "The look could not be saved. Try again."));
@@ -308,6 +327,21 @@ function Proposal({
               </label>
             </div>
           )}
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="look-edit-style"
+              checked={copyEdit}
+              onCheckedChange={(on) => setCopyEdit(on === true)}
+              className="mt-0.5"
+            />
+            <label htmlFor="look-edit-style" className="grid gap-0.5 text-sm">
+              <span>Also copy how it&apos;s edited, as an edit style</span>
+              <span className="text-muted-foreground text-pretty">
+                A draft for the Edit In A Style step, with {editWords}. A team owner or admin
+                approves it on the Effects page.
+              </span>
+            </label>
+          </div>
           <div className="flex gap-2">
             <Button disabled={busy || !name.trim()} onClick={onSave}>
               {busy ? "Saving" : "Save look"}

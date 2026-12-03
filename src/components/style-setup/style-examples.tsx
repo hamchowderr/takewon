@@ -111,7 +111,7 @@ export function FromExamples({
         Your example videos
       </p>
       <p className="text-muted-foreground max-w-prose text-sm">
-        Pick up to {MAX_EXAMPLE_VIDEOS} videos that look the way you want yours to. Takewon copies
+        Pick up to {MAX_EXAMPLE_VIDEOS} videos that look the way you want yours to. takewon copies
         their captions, main colour and pace. Nothing is saved until you say so.
       </p>
       {uploads !== undefined && videos.length === 0 ? (

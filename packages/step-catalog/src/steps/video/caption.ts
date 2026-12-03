@@ -1,6 +1,18 @@
 import { z } from "zod";
 import { defineStep } from "../../define";
 
+/** A word or phrase to change in the captions, shared by both caption steps. */
+export const findReplace = z.object({
+  find: z.string().describe("The words to look for"),
+  replace: z.string().describe("What to write instead"),
+});
+
+/** A stretch of the media to leave captions out of. */
+export const timeRange = z.object({
+  start: z.string().describe("Start time, hh:mm:ss.ms"),
+  end: z.string().describe("End time, hh:mm:ss.ms"),
+});
+
 /** Caption styling, shared by "Caption video" and "Generate caption file". */
 export const captionSettings = z.object({
   line_color: z.string().optional().describe("Hex color for caption lines"),
@@ -24,21 +36,24 @@ export const captionSettings = z.object({
     ])
     .optional()
     .describe("Caption position on screen"),
-  alignment: z.enum(["left", "center", "right"]).optional(),
+  alignment: z
+    .enum(["left", "center", "right"])
+    .optional()
+    .describe("How the words line up within the position"),
   font_family: z.string().optional().describe("Font family name"),
   font_size: z.number().int().optional().describe("Font size"),
-  bold: z.boolean().optional(),
-  italic: z.boolean().optional(),
-  underline: z.boolean().optional(),
-  strikeout: z.boolean().optional(),
+  bold: z.boolean().optional().describe("Bold text"),
+  italic: z.boolean().optional().describe("Italic text"),
+  underline: z.boolean().optional().describe("Underlined text"),
+  strikeout: z.boolean().optional().describe("Text with a line through it"),
   style: z
     .enum(["classic", "karaoke", "highlight", "underline", "word_by_word"])
     .optional()
     .describe("Caption display style"),
-  outline_width: z.number().int().optional(),
-  spacing: z.number().int().optional(),
-  angle: z.number().int().optional(),
-  shadow_offset: z.number().int().optional(),
+  outline_width: z.number().int().optional().describe("Thickness of the text outline, in pixels"),
+  spacing: z.number().int().optional().describe("Extra space between letters, in pixels"),
+  angle: z.number().int().optional().describe("Turns the text by this many degrees"),
+  shadow_offset: z.number().int().optional().describe("How far the shadow sits from the text, in pixels"),
   box: z.boolean().optional().describe("Each line sits on a solid box instead of an outline"),
   box_color: z.string().optional().describe("Hex color of the box"),
   box_padding: z.number().int().optional().describe("Pixels of box around the words"),
@@ -78,11 +93,11 @@ export const videoCaption = defineStep({
     language: z.string().optional().describe("Language code for transcription (default: auto)"),
     settings: captionSettings.optional().describe("Caption styling settings"),
     replace: z
-      .array(z.object({ find: z.string(), replace: z.string() }))
+      .array(findReplace)
       .optional()
       .describe("Find-and-replace pairs for caption text"),
     exclude_time_ranges: z
-      .array(z.object({ start: z.string(), end: z.string() }))
+      .array(timeRange)
       .optional()
       .describe("Time ranges to exclude captions from (string timestamps)"),
     webhook_url: z.string().url().optional().describe("Webhook URL for async notification"),

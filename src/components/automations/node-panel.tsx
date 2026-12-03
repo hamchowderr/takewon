@@ -54,6 +54,8 @@ import { nodeTitle } from "@/lib/automations";
 import { fieldLabel } from "@/lib/catalog";
 
 import { TeamApprovalSettings } from "./approval-panel.paid";
+import { AgentStepMain, AgentStepMore } from "./agent-step-settings";
+import { AgentTools } from "./agent-tools-settings";
 import { AutomationPicker } from "./automation-picker";
 import { nodeLook } from "./flow-nodes";
 import { LogicSettings } from "./logic-panel";
@@ -291,12 +293,12 @@ export function NodePanel({
     });
   }
   if (node.kind === "cleanup") {
-    handled.push({ label: "Pauses", text: "where the toolkit hears silence in the video" });
+    handled.push({ label: "Pauses", text: "where the video goes silent" });
   }
   if (node.kind === "footage-check") {
     handled.push({
       label: "Videos",
-      text: "every video before this step and, from a creator's folder, each hook and ending take, measured by your toolkit",
+      text: "every video before this step and, from a creator's folder, each hook and ending take",
     });
   }
   // Length Cuts and Hook And Ending Variants keeping a paid creator's ad disclosure.
@@ -551,6 +553,18 @@ export function NodePanel({
         />
       )}
 
+      {node.kind === "agent" && (
+        <AgentStepMain
+          node={node}
+          onChange={onChange}
+          insert={{ automationId, before, startGivesFile }}
+        />
+      )}
+
+      {node.kind === "agent" && (
+        <AgentTools node={node} onChange={(input) => onChange({ input })} />
+      )}
+
       {node.kind === "approval" && <TeamApprovalSettings node={node} onChange={onChange} />}
 
       {(node.kind === "if" || node.kind === "wait" || node.kind === "send") && (
@@ -660,6 +674,9 @@ export function NodePanel({
             )}
             {node.kind === "broll" && (
               <BrollMore node={node} onChange={(input) => onChange({ input })} />
+            )}
+            {node.kind === "agent" && (
+              <AgentStepMore node={node} onChange={(input) => onChange({ input })} />
             )}
             {node.kind === "step" && fields && (
               <StepFields

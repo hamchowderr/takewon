@@ -8,6 +8,7 @@ import {
   lookSummary,
   MAX_CAPTION_STYLES,
   MAX_LOOKS,
+  MOTION_PRESETS,
   measureCaptionColours,
   measureSize,
   readLookAnswer,
@@ -16,6 +17,7 @@ import {
   withMeasuredColours,
 } from "@takewon/automation-core";
 import { contactSheetRequest, lookClipRequest } from "@takewon/step-catalog";
+import { checkEditStyleDraft, editStyleFromLook } from "@takewon/style-library";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -35,6 +37,7 @@ import { captionSetupOf } from "./lib/captions";
 import { forgetLutFile, teamLooksOf } from "./lib/looks";
 import { DEFAULT_PARALLEL_JOBS, enqueueJob, pump } from "./lib/queue";
 import { signAgentToken } from "./reviewAgent";
+import { insertDraft } from "./styleLibrary";
 
 /**
  * # Looks
@@ -290,6 +293,8 @@ export const ask = internalAction({
             ...(studied.clipUrl ? { video: studied.clipUrl } : {}),
             name: studied.sourceName,
             ...facts,
+            // The model names the closest of these, to copy the look as an edit style.
+            styles: MOTION_PRESETS.map(({ id, name, bestFor }) => ({ id, name, bestFor })),
             organizationId: studied.organizationId,
           }),
           signal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
@@ -400,7 +405,9 @@ export const dismiss = mutation({
 
 /**
  * Saves a study as a named look. Its captions become a caption style of the same name,
- * with the team's others, and can be made the style for videos of its shape.
+ * with the team's others, and can be made the style for videos of its shape. With
+ * `editStyle`, the whole edit is copied too, as a draft edit style of the same name: its
+ * pace, captions, graphics, B-Roll, grade and sound (packages/style-library).
  */
 export const save = mutation({
   args: {
@@ -408,8 +415,9 @@ export const save = mutation({
     studyId: v.id("lookStudies"),
     name: v.string(),
     captionsForShape: v.optional(v.boolean()),
+    editStyle: v.optional(v.boolean()),
   },
-  handler: async (ctx, args): Promise<Id<"teamLooks">> => {
+  handler: async (ctx, args): Promise<{ lookId: Id<"teamLooks">; editStyleId: string | null }> => {
     const { userId } = await requireMember(ctx, args.organizationId, MANAGER_ROLES);
     const studied = await ctx.db.get(args.studyId);
     if (!studied || studied.organizationId !== args.organizationId || studied.status !== "ready") {
@@ -444,8 +452,29 @@ export const save = mutation({
       createdBy: userId,
       at: Date.now(),
     });
+    let editStyleId: string | null = null;
+    if (args.editStyle) {
+      const setup = await captionSetupOf(ctx, args.organizationId);
+      const checked = checkEditStyleDraft(
+        editStyleFromLook(proposal, {
+          name,
+          sourceName: studied.sourceName,
+          captionStyle: proposal.captions ? name : null,
+        }),
+        setup.styles.map((style) => style.name),
+      );
+      if (!checked.ok) fail("invalid_input", checked.reason);
+      const { body, ...card } = checked.draft;
+      ({ id: editStyleId } = await insertDraft(ctx, {
+        organizationId: args.organizationId,
+        userId,
+        owner: "team",
+        card,
+        body,
+      }));
+    }
     await ctx.db.patch(studied._id, { status: "closed" });
-    return lookId;
+    return { lookId, editStyleId };
   },
 });
 

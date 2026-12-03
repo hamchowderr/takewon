@@ -152,7 +152,7 @@ export function checkSkill(
     findings.push({
       severity: "warning",
       title: scripts.length === 1 ? "Comes with a script" : `Comes with ${scripts.length} scripts`,
-      detail: "Takewon keeps only the instructions; the scripts are left out and never run.",
+      detail: "takewon keeps only the instructions; the scripts are left out and never run.",
     });
   }
 

@@ -59,6 +59,10 @@ test("connects Google Meet, brings past meetings over at once, and a finished on
   await expect(shared).not.toBeChecked();
   await shared.click();
   await expect(shared).toBeChecked();
+  // The check every few minutes takes only recordings shared since then, never the ones
+  // already in Drive: run it now, as it can land at any moment of this test.
+  execSync("npx convex run googleMeet:checkAll", { stdio: "pipe" });
+  await page.waitForTimeout(3000);
 
   // A past recording, brought in by hand.
   // Every past recording found at once: the recent one, and one from over a year ago that

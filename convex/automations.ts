@@ -200,7 +200,7 @@ export function automationProblem(
       approvalSettings(node.input).reviewers.length > 0 &&
       !hasFeature("approvals")
     ) {
-      return `${title}: asking named reviewers needs a Takewon licence key.`;
+      return `${title}: asking named reviewers needs a takewon licence key.`;
     }
   }
   const all = { trigger, ...more, nodes, edges } as AutomationDraft;

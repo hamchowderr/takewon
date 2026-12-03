@@ -21,7 +21,7 @@ const PAGE = 100;
 
 /**
  * Whether a running step has stopped moving: no try booked, not waiting on purpose (a
- * Wait, another automation, a batch of questions), none of its jobs still going, and
+ * Wait, a paused agent, another automation, a batch of questions), none of its jobs still going, and
  * nothing heard from it for STUCK_AFTER_MS.
  */
 export async function isStuck(
@@ -29,7 +29,12 @@ export async function isStuck(
   step: Doc<"runSteps">,
   now: number,
 ): Promise<boolean> {
-  if (step.status !== "running" || step.retryAt !== undefined || step.stage === "wait") {
+  if (
+    step.status !== "running" ||
+    step.retryAt !== undefined ||
+    step.stage === "wait" ||
+    step.stage === "paused"
+  ) {
     return false;
   }
   const run = await ctx.db.get(step.runId);

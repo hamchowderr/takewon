@@ -38,6 +38,8 @@ export const nodeValidator = v.object({
     v.literal("send"),
     // Edit In A Style: its edit style is laid onto the steps after it as a run starts.
     v.literal("edit-style"),
+    // The team's agent does one job written in its prompt (automation-core agent-step.ts).
+    v.literal("agent"),
   ),
   stepId: v.optional(v.string()),
   label: v.optional(v.string()),
@@ -349,6 +351,14 @@ export const brandKitValidator = v.object({
   intro: v.optional(v.string()),
   outro: v.optional(v.string()),
   music: v.optional(musicValidator),
+  // Picks from the library, by entry id: a caption kit (a look for each shape) and a
+  // titles kit (lower third, title and chapter designs). See lib/kitPicks.ts.
+  kits: v.optional(
+    v.object({
+      captions: v.optional(v.string()),
+      titles: v.optional(v.string()),
+    }),
+  ),
   // A person's own kit only: who they are on camera, for lower thirds.
   person: v.optional(
     v.object({
@@ -1108,8 +1118,31 @@ export default defineSchema({
         v.literal("frames"),
         // A "cleanup" step checking each cleaned file's lip sync against the recording.
         v.literal("sync"),
+        // An Agent step waiting for the team's agent to answer.
+        v.literal("think"),
+        // An Agent step whose agent called a tool the dashboard carries out, waiting for
+        // it (agentPause). Paused on purpose: stuck.ts leaves it alone.
+        v.literal("paused"),
       ),
     ),
+    // An Agent step's paused agent run: the run and tool call on the agent server, the tool
+    // and what the agent gave it, and once the work is done, its result (pickedUpAt).
+    agentPause: v.optional(
+      v.object({
+        runId: v.string(),
+        toolCallId: v.string(),
+        tool: v.string(),
+        input: v.any(),
+        since: v.number(),
+        result: v.optional(v.any()),
+        pickedUpAt: v.optional(v.number()),
+      }),
+    ),
+    // An Agent step's tool calls so far in this run, by tool name, for its most uses.
+    toolUses: v.optional(v.record(v.string(), v.number())),
+    // An Agent step's answer, in the shape its settings ask for. Later steps read it as
+    // steps.<id>.result.
+    answer: v.optional(v.any()),
     // For "Caption video" with a caption language, or Translate Subtitles: its videos have
     // been heard ("hear").
     heardWords: v.optional(v.boolean()),
@@ -1679,6 +1712,14 @@ export default defineSchema({
     .index("by_member", ["organizationId", "userId"]),
 
   // A Discord sign-in someone started from Settings, matched when Discord sends them back.
+  // A Linked Roles sign-in started from /discord/linked-role (discordLinkedRole.ts): the
+  // one-time state Discord sends back, and who started it. Used once, within 15 minutes.
+  discordRoleLinkStarts: defineTable({
+    nonce: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+  }).index("by_nonce", ["nonce"]),
+
   discordLinkStarts: defineTable({
     nonce: v.string(),
     organizationId: v.string(),

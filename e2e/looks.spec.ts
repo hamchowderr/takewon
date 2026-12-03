@@ -10,6 +10,8 @@ import { expect, test } from "./test";
 // STAND_IN_PLAIN (see e2e/stand-ins.mjs) and LOOK_SAMPLE to the sample's path.
 
 const stamp = Date.now().toString(36);
+// EDIT_STYLE_SHOTS=dir saves screenshots for the pull request.
+const SHOTS = process.env.EDIT_STYLE_SHOTS;
 const TOOLKIT = "http://127.0.0.1:8767";
 const FILES = "http://127.0.0.1:8766";
 const SAMPLE = process.env.LOOK_SAMPLE ?? null;
@@ -83,9 +85,37 @@ test("a look is copied from a video once, then any video is put into it", async 
   await page.locator("#look-name").fill("Crew Interview");
   const forShape = page.getByLabel(/Use its captions for every/);
   if (await forShape.count()) await forShape.click();
+  // The whole edit is copied too, as a draft edit style.
+  const copyEdit = page.getByRole("checkbox", { name: /Also copy how it's edited/ });
+  await copyEdit.click();
+  await expect(page.getByText(/A draft for the Edit In A Style step, with /)).toBeVisible();
+  if (SHOTS) {
+    await page.locator("[data-look-study='ready']").screenshot({
+      path: `${SHOTS}/Copy The Edit As An Edit Style.png`,
+      animations: "disabled",
+    });
+  }
   await pause(1200);
   await page.getByRole("button", { name: "Save look" }).click();
-  await expect(page.getByText('Saved "Crew Interview"')).toBeVisible();
+  await expect(
+    page.getByText('Saved "Crew Interview", and drafted an edit style from it'),
+  ).toBeVisible();
+  await pause(2500);
+  await page.getByRole("button", { name: "Open it" }).click();
+  await expect(page).toHaveURL(/\/effects\/view\?id=saved/);
+  await expect(page.getByRole("heading", { level: 1, name: "Crew Interview" })).toBeVisible();
+  await expect(page.getByText(`Copied from ${SAMPLE_NAME}:`, { exact: false })).toBeVisible();
+  const bar = page.getByRole("region", { name: "Waiting for approval" });
+  await expect(bar).toContainText("This edit style is a draft. Read what it does");
+  await expect(page.getByRole("heading", { name: "What it does" })).toBeVisible();
+  if (SHOTS) {
+    await page.screenshot({
+      path: `${SHOTS}/Copied Edit Style Waiting For Approval.png`,
+      animations: "disabled",
+    });
+  }
+  await bar.getByRole("button", { name: "Approve" }).click();
+  await expect(bar).toBeHidden();
   await pause(2500);
 
   // Any video, into the saved look, with plain FFmpeg.

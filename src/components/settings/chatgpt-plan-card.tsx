@@ -98,7 +98,7 @@ export function ChatGptPlanCard({ plan, canEdit }: { plan: ChatGptPlan; canEdit:
       id="chatgpt-plan"
       description={
         <>
-          On your own copy of Takewon, the agent can run on your ChatGPT plan instead of an API key.
+          On your own copy of takewon, the agent can run on your ChatGPT plan instead of an API key.
           Go, Plus, Pro and Business plans work, and what the agent does counts toward your
           plan&apos;s usage limits.
         </>
@@ -157,7 +157,7 @@ export function ChatGptPlanCard({ plan, canEdit }: { plan: ChatGptPlan; canEdit:
       {!plan && canEdit && (
         <SettingRow
           label="ChatGPT"
-          description="Opens ChatGPT in a new tab, where you sign in and allow Takewon to use your plan."
+          description="Opens ChatGPT in a new tab, where you sign in and allow takewon to use your plan."
         >
           <Button
             type="button"

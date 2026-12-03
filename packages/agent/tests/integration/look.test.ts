@@ -175,6 +175,36 @@ describe("the look prompt", () => {
     );
   });
 
+  it("lists the motion styles to name the closest of, when it is given them", () => {
+    const prompt = lookPrompt(
+      lookRequest.parse({
+        ...ASKED,
+        styles: [
+          { id: "bold-hook", name: "Bold Hook", bestFor: "Coaching, business and sales clips" },
+        ],
+      }),
+    );
+    expect(prompt).toContain("Motion styles to pick graphics_style from:");
+    expect(prompt).toContain("- bold-hook: Bold Hook, for Coaching, business and sales clips");
+    expect(lookPrompt(lookRequest.parse(ASKED))).not.toContain("graphics_style");
+  });
+
+  it("asks how the edit plays, to copy it as an edit style", async () => {
+    const { LOOK_INSTRUCTIONS } = await import("../../src/mastra/takewon/look");
+    for (const field of [
+      '"plays"',
+      '"graphics"',
+      '"graphics_style"',
+      '"behind"',
+      '"punch_ins"',
+      '"broll"',
+      '"music"',
+      '"sounds"',
+    ]) {
+      expect(LOOK_INSTRUCTIONS).toContain(field);
+    }
+  });
+
   it("asks where a caption sits, so its colours can be measured there", async () => {
     const { LOOK_INSTRUCTIONS } = await import("../../src/mastra/takewon/look");
     for (const field of ['"box_2d"', '"at"', '"frame"', '"box"', '"pop"', '"dimmed"', '"font"']) {

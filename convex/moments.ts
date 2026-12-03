@@ -132,11 +132,10 @@ export const loadPick = internalQuery({
         node.kind === "motion-plan"
           ? await motionPlanOf(
               ctx,
-              run.organizationId,
+              run,
               node.id,
               run.nodes as AutomationNode[],
               run.edges as AutomationEdge[],
-              run.brandUserId,
             )
           : null,
       title: fileName ?? run.automationName,

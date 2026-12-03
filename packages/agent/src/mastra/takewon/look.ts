@@ -26,6 +26,13 @@ export const lookRequest = z.object({
   height: z.number().int().positive().max(20_000),
   duration: z.number().nonnegative().max(1_000_000),
   shotSeconds: z.number().nonnegative().max(1_000_000).nullable(),
+  /** The motion styles to name the closest of, for an edit style copied from the sample. */
+  styles: z
+    .array(
+      z.object({ id: z.string().max(60), name: z.string().max(60), bestFor: z.string().max(200) }),
+    )
+    .max(40)
+    .optional(),
 });
 
 export type LookRequest = z.infer<typeof lookRequest>;
@@ -56,6 +63,14 @@ Your answer is read by a program, so answer with one JSON object and nothing els
   - "box_2d": [top, left, bottom, right] of the caption at one moment it is clearly on screen, in thousandths of the frame (0 to 1000): round the box when there is one, else round the words.
   - "at": the seconds into the video of that moment, when you watched the video. "frame": which of the six frames (1 to 6) it is on, when you looked at the picture.
 - "notes": one or two plain sentences on the look, for the team to read, such as how it is framed and what stands out. No advice.
+- "plays": how the edit plays, so the team can copy it as an edit style. An object:
+  - "graphics": how often motion graphics (titles, cards, big words, lower thirds, numbers) come up: "none", "few" (now and then) or "many" (on most lines).
+  - "graphics_style": the id of the motion style in the list you are given that is closest to the graphics you see, or null when there are none or you are given no list.
+  - "behind": true when big words sit behind the person, between them and the background.
+  - "punch_ins": true when the picture zooms in on the person between or on lines.
+  - "broll": how often other footage (cutaways, stock, screen shots) replaces the person: "none", "some" or "lots". "broll_look": "window" when it shows in a box over the person, else "full".
+  - "music": true when music plays under the voice, false when not. null when you only see pictures.
+  - "sounds": sound effects (whooshes, pops, hits) on cuts and graphics: "none", "light" or "heavy". null when you only see pictures.
 
 Judge only from what you can see. Small differences from ordinary footage are 0 or 1: only set a number away from ordinary when the difference is clear. Titles, logos and stickers that stay put are not captions.`;
 
@@ -106,5 +121,11 @@ export function lookPrompt(request: LookRequest, watching = false): string {
       ? `The video is the sample, made small: its first ${seconds(Math.min(60, request.duration))}.`
       : "The picture is six frames spread over it, three across and two down, in order.",
   ];
+  if (request.styles?.length) {
+    lines.push(
+      "Motion styles to pick graphics_style from:",
+      ...request.styles.map((style) => `- ${style.id}: ${style.name}, for ${style.bestFor}`),
+    );
+  }
   return lines.join("\n");
 }

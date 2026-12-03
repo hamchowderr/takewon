@@ -71,6 +71,7 @@ import {
   readSource,
 } from "@takewon/automation-core";
 import { startSend } from "./send";
+import { finishAgentTool, startAgentStep } from "./agentStep";
 import { type Item, recordItems } from "./items";
 import { mustWaitForSlot } from "./runLimit";
 import { getStep, pictureGivenForVideo } from "@takewon/step-catalog";
@@ -83,7 +84,6 @@ import { notify } from "./alerts";
 import { earlierFiles, runEnded, startAutomationStep, startingFiles } from "./chain";
 import { cutListOf, finishedFiles } from "./exports";
 import { collectUrls } from "./outputs";
-import { captionSetupOf } from "./captions";
 import { knownWordsFor } from "./knownWords";
 import { finishCheck, knownDetails, startIf, startWait } from "./logic";
 import { finishListening, listenRequest, startListening, wordsFor } from "./moments";
@@ -96,10 +96,12 @@ import { finishFootageCheck, startFootageCheck } from "./footage";
 import { startSubtitles } from "./subtitles";
 import { fillProjectSlots } from "./projects";
 import { withEditStyles } from "./editStyles";
+import { captionSetupForWork } from "./kitPicks";
 import { brandOfRun, enqueueJob, pump } from "./queue";
 import { closeReviewForStep, openReviewForApproval } from "./reviews";
 import { refusalFor } from "./access";
 import { workflowRunGraph } from "./workflows";
+import { runPlaceholders } from "./placeholders";
 
 // One step may fan out over this many incoming files at most.
 const MAX_JOBS_PER_STEP = 100;
@@ -507,6 +509,11 @@ async function startNode(
     return;
   }
 
+  if (node.kind === "agent") {
+    await startAgentStep(ctx, run, node, step, byNode);
+    return;
+  }
+
   if (node.kind === "automation") {
     await startAutomationStep(ctx, run, node, step, byNode, incomingFiles(node, run, byNode));
     return;
@@ -623,6 +630,29 @@ function pairPartners(
 }
 
 /**
+ * What placeholders can read of every finished step: its files and, for a step that ran
+ * as a single job, that job's result. An Agent step's result is its answer.
+ */
+export async function templateSteps(
+  ctx: QueryCtx,
+  run: Doc<"runs">,
+  node: AutomationNode,
+  byNode: Map<string, Doc<"runSteps">>,
+): Promise<TemplateContext["steps"]> {
+  const steps: TemplateContext["steps"] = {};
+  for (const [nodeId, other] of byNode) {
+    if (other.status !== "done") continue;
+    const only =
+      other.answer === undefined && other.jobIds.length === 1
+        ? await ctx.db.get(other.jobIds[0])
+        : null;
+    const urls = outputsToward(other, node, run);
+    steps[nodeId] = { url: urls[0], urls, result: other.answer ?? only?.result };
+  }
+  return steps;
+}
+
+/**
  * Starts a toolkit step: works out its settings and queues one job per file. A caption
  * step may first read its videos' sizes ("size" stage); it comes back here with them.
  */
@@ -646,13 +676,7 @@ async function startToolkitStep(
 
   // What placeholders can read: every finished step's files and, for a step that ran
   // as a single job, that job's result.
-  const steps: TemplateContext["steps"] = {};
-  for (const [nodeId, other] of byNode) {
-    if (other.status !== "done") continue;
-    const only = other.jobIds.length === 1 ? await ctx.db.get(other.jobIds[0]) : null;
-    const urls = outputsToward(other, node, run);
-    steps[nodeId] = { url: urls[0], urls, result: only?.result };
-  }
+  const steps = await templateSteps(ctx, run, node, byNode);
 
   const inputs = filesFor(
     wantedKind(definition.primaryInput ?? definition.listInput?.field),
@@ -691,7 +715,7 @@ async function startToolkitStep(
     planned = planJobs(
       { primaryInput: definition.primaryInput, listInput: definition.listInput },
       settings,
-      { inputs, trigger: (run.trigger ?? {}) as Record<string, unknown>, steps },
+      { inputs, ...(await runPlaceholders(ctx, run, settings)), steps },
     );
   } catch (error) {
     if (!(error instanceof TemplateError)) throw error;
@@ -746,8 +770,9 @@ async function startToolkitStep(
   }
 
   if (isCaptionStep(definition.id)) {
-    // The team's word fixes, and its caption style for each video's shape, from Settings.
-    const setup = await captionSetupOf(ctx, run.organizationId);
+    // The team's word fixes, and its caption style for each video's shape, from Settings,
+    // with the caption kit of the run's brand kit (client, "Brand: Me" or team) laid on.
+    const setup = await captionSetupForWork(ctx, run);
     const field = definition.primaryInput ?? "";
     const urlOf = (input: Record<string, unknown>) =>
       typeof input[field] === "string" ? (input[field] as string) : "";
@@ -1363,7 +1388,7 @@ export async function bookAgentRetry(
 }
 
 /** The parts of a step that ask the agent, which can be tried again on their own. */
-export type AgentAsk = "pick" | "match" | "choose";
+export type AgentAsk = "pick" | "match" | "choose" | "agent";
 
 /** Runs a booked try of asking the agent. Does nothing if the run was stopped meanwhile. */
 export async function retryAgentStepNow(
@@ -1381,6 +1406,8 @@ export async function retryAgentStepNow(
   await ctx.db.patch(step._id, { retryAt: undefined });
   if (ask === "pick") {
     await ctx.scheduler.runAfter(0, internal.moments.pick, { runStepId, live: true });
+  } else if (ask === "agent") {
+    await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId });
   } else if (ask === "match") {
     await ctx.scheduler.runAfter(0, internal.broll.match, { runStepId });
   } else {
@@ -1542,6 +1569,12 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
     if (job) jobs.push(job);
   }
   if (jobs.some((job) => job.status === "queued" || job.status === "running")) return;
+
+  // An Agent step's tool: the agent hears how it went, failed or not, and carries on.
+  if (step.stage === "paused") {
+    await finishAgentTool(ctx, step, jobs);
+    return;
+  }
 
   // Clean Up Pauses And Retakes' lip-sync checks: a failed one is not tried again and
   // never fails the step, whose files are already made.

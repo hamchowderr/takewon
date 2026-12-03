@@ -96,7 +96,7 @@ test("a coach is asked what they make and their first upload starts the fitting 
   await page.getByRole("button", { name: /Go to the dashboard/ }).click();
   await expect(page).toHaveURL(/\/$/);
   // Setting up ends with the tour of the dashboard (e2e/tour.spec.ts walks it).
-  await expect(page.getByRole("dialog")).toContainText("Welcome to Takewon");
+  await expect(page.getByRole("dialog")).toContainText("Welcome to takewon");
   // Escape closes it wherever the card sits; it moves while Home settles on a slow machine.
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-tour-card]")).toHaveCount(0);
@@ -159,7 +159,7 @@ test("setting up never asks about a toolkit; a copy that lends none connects one
   await expect(page.getByText(/Coaching Session Pack/).first()).toBeVisible();
   await page.getByRole("button", { name: /Go to the dashboard/ }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("dialog")).toContainText("Welcome to Takewon");
+  await expect(page.getByRole("dialog")).toContainText("Welcome to takewon");
   // Escape closes it wherever the card sits; it moves while Home settles on a slow machine.
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-tour-card]")).toHaveCount(0);

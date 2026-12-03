@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  agentStepSettings,
   type AutomationEdge,
   carouselNodeSettings,
   type AutomationNode,
@@ -162,6 +163,19 @@ export function editStyleLine(input: Record<string, unknown> | undefined): strin
   return `${name ?? "Style no longer there"}, ${STRENGTH_LABELS[strength]}`;
 }
 
+/** The Agent step's line under its name: what it answers with, or what it still needs. */
+export function agentLine(input: Record<string, unknown>): string {
+  const settings = agentStepSettings(input);
+  if (!settings.prompt.trim()) return "Needs a prompt";
+  if (settings.answer === "yes-no") return "Answers yes or no";
+  if (settings.answer === "pick-files") return "Picks files";
+  if (settings.answer === "fields") {
+    const count = settings.fields.length;
+    return `Answers in ${count} field${count === 1 ? "" : "s"}`;
+  }
+  return "Answers in text";
+}
+
 /** The icon, colour and second line for a step, shared by the canvas and the small previews. */
 export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">): {
   icon: LucideIcon;
@@ -214,7 +228,9 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
     };
   }
   if (node.kind === "carousel") {
-    const layout = CAROUSEL_LAYOUTS.find((one) => one.id === carouselNodeSettings(node.input).layout);
+    const layout = CAROUSEL_LAYOUTS.find(
+      (one) => one.id === carouselNodeSettings(node.input).layout,
+    );
     return {
       icon: GalleryHorizontal,
       tint: "text-orange-600 dark:text-orange-400",
@@ -287,6 +303,9 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
   }
   if (node.kind === "send") {
     return { icon: Send, tint: LOGIC_TINT, kind: sendSentence(node.input) };
+  }
+  if (node.kind === "agent") {
+    return { icon: Bot, tint: "text-teal-700 dark:text-teal-400", kind: agentLine(node.input) };
   }
   if (node.kind === "automation") {
     return {

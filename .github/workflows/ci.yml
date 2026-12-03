@@ -67,13 +67,17 @@ jobs:
       # The recipe tests run every recipe through a real FFmpeg. Its packages are kept
       # between runs: the runner's Ubuntu mirror is sometimes slow enough that fetching
       # them alone used up the job's 15 minutes.
+      # ImageOS and ImageVersion are set in the runner's shell, not in the env context, so the
+      # key is named here; the image's Ubuntu decides which package versions apt wants.
+      - name: Name the FFmpeg packages
+        id: apt-key
+        run: echo "key=apt-ffmpeg-$RUNNER_OS-$ImageOS-$ImageVersion-v2" >> "$GITHUB_OUTPUT"
       - name: Restore the FFmpeg packages
         id: apt-restore
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/apt-archives
-          key: apt-ffmpeg-${{ runner.os }}-${{ env.ImageOS }}-${{ env.ImageVersion }}-v1
-          restore-keys: apt-ffmpeg-${{ runner.os }}-${{ env.ImageOS }}-
+          key: ${{ steps.apt-key.outputs.key }}
       - name: Install FFmpeg
         run: |
           mkdir -p ~/apt-archives/partial
@@ -91,7 +95,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/apt-archives
-          key: apt-ffmpeg-${{ runner.os }}-${{ env.ImageOS }}-${{ env.ImageVersion }}-v1
+          key: ${{ steps.apt-key.outputs.key }}
       # The timeline export tests read every file back with OpenTimelineIO, an independent
       # reader. Its downloads are kept between runs.
       - name: Restore the OpenTimelineIO downloads
@@ -163,13 +167,20 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       # The stand-in toolkit runs a real FFmpeg for the steps a test checks the picture of,
-      # such as the sheet of frames a look is copied from. The test job keeps the packages.
+      # such as the sheet of frames a look is copied from. This job runs on a pinned image,
+      # so it keeps packages of its own: ones kept by a job on another Ubuntu don't match,
+      # and apt fetched them all again from a slow mirror, past the time limit.
+      # ImageOS and ImageVersion are set in the runner's shell, not in the env context, so the
+      # key is named here; the image's Ubuntu decides which package versions apt wants.
+      - name: Name the FFmpeg packages
+        id: apt-key
+        run: echo "key=apt-ffmpeg-$RUNNER_OS-$ImageOS-$ImageVersion-v2" >> "$GITHUB_OUTPUT"
       - name: Restore the FFmpeg packages
+        id: apt-restore
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/apt-archives
-          key: apt-ffmpeg-${{ runner.os }}-${{ env.ImageOS }}-${{ env.ImageVersion }}-v1
-          restore-keys: apt-ffmpeg-${{ runner.os }}-${{ env.ImageOS }}-
+          key: ${{ steps.apt-key.outputs.key }}
       - name: Install FFmpeg
         run: |
           mkdir -p ~/apt-archives/partial
@@ -178,6 +189,13 @@ jobs:
             -o Acquire::Retries=3 \
             ffmpeg || ((sudo apt-get update || true) && sudo apt-get install -y --no-install-recommends \
             -o Dir::Cache::Archives="$HOME/apt-archives" -o Acquire::Retries=3 ffmpeg)
+          sudo chown -R "$USER" ~/apt-archives
+      - name: Keep the FFmpeg packages
+        if: steps.apt-restore.outputs.cache-hit != 'true' && matrix.shard == 1
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/apt-archives
+          key: ${{ steps.apt-key.outputs.key }}
       - name: This machine's tests
         run: |
           node scripts/e2e-shard.mjs ${{ matrix.shard }} "$E2E_MACHINES" > shard-files.txt
