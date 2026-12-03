@@ -114,7 +114,7 @@ describe("node registry", () => {
     expect(missingSettingsOf(getNodeType("subtitles")!, { languages: ["es"] })).toEqual([]);
     // The toolkit's footage check is only sent by it, never listed as a step.
     expect(names).not.toContain("step:media-check");
-    expect(names.length).toBe(6 + allSteps.length + 19);
+    expect(names.length).toBe(6 + allSteps.length + 20);
   });
 
   it("gives every type a title, a description and an object schema for its settings", () => {
@@ -131,7 +131,8 @@ describe("node registry", () => {
   it("lists only steps that can be added, with no trigger among them", () => {
     const listed = actionTypesByGroup().flatMap((group) => group.types);
     expect(listed.every((nodeType) => nodeType.role === "action")).toBe(true);
-    expect(listed.length).toBe(allSteps.length + 19);
+    expect(listed.length).toBe(allSteps.length + 20);
+    expect(listed.some((nodeType) => nodeType.type === "agent")).toBe(true);
   });
 
   it("knows the type of every node in every template", () => {
@@ -142,7 +143,8 @@ describe("node registry", () => {
 
   it("has a one-line-per-type index a model can read", () => {
     const lines = nodeTypeIndex().split("\n");
-    expect(lines.length).toBe(NODE_TYPES.length);
+    expect(lines.length).toBe(NODE_TYPES.length - 1);
+    expect(lines.some((line) => line.startsWith("agent "))).toBe(false);
     expect(lines.find((line) => line.startsWith("step:video-caption "))).toMatch(/takes file/);
   });
 });

@@ -33,7 +33,7 @@ export interface EntryDetail extends EntryBrief {
 }
 
 const OWNER_WORDS = {
-  builtin: "Takewon",
+  builtin: "takewon",
   team: "Team",
   client: "Client",
   profile: "Just you",

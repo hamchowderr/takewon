@@ -11,6 +11,7 @@ import {
   graphProblem,
   nextRunAt,
   planJobs,
+  readsPlaceholder,
   readyNodes,
   scheduleProblem,
   TemplateError,
@@ -111,6 +112,26 @@ describe("templates", () => {
     ).toEqual([
       { video_urls: [{ video_url: "https://x/clip1.mp4" }, { video_url: "https://x/clip2.mp4" }] },
     ]);
+  });
+  it("reads the run, who it is for and the project", () => {
+    const withRun = {
+      ...context,
+      run: { automation: "Weekly clips" },
+      client: { name: "Salt House's own brand" },
+    };
+    expect(fillTemplates("{{run.automation}} for {{client.name}}", withRun)).toBe(
+      "Weekly clips for Salt House's own brand",
+    );
+    expect(() => fillTemplates("{{project.name}}", withRun)).toThrow(
+      "Nothing to fill in for {{project.name}}.",
+    );
+  });
+  it("tells which placeholders a step's settings read", () => {
+    const settings = { prompt: "Post for {{ client.name }} about {{trigger.transcript}}" };
+    expect(readsPlaceholder(settings, "client")).toBe(true);
+    expect(readsPlaceholder(settings, "trigger.transcript")).toBe(true);
+    expect(readsPlaceholder(settings, "project")).toBe(false);
+    expect(readsPlaceholder("{{clients}}", "client")).toBe(false);
   });
   it("fails clearly when no file arrives", () => {
     expect(() => planJobs({ primaryInput: "video_url" }, {}, { ...context, inputs: [] })).toThrow(

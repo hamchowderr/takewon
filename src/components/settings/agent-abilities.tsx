@@ -109,7 +109,7 @@ const GROUPS: Group[] = [
         id: "knowledge",
         icon: <BookOpen />,
         title: "Keep Your Team's Guide",
-        text: "Reads the Takewon guide, and keeps pages on how your team and each client like things.",
+        text: "Reads the takewon guide, and keeps pages on how your team and each client like things.",
         approval: "asks",
         on: (profile) => profile.knowledge,
       },
@@ -283,7 +283,7 @@ export function AgentAbilities({
               </a>
             </>
           ) : (
-            "What is Off can be switched on by whoever runs Takewon for your team."
+            "What is Off can be switched on by whoever runs takewon for your team."
           )}
         </p>
       )}

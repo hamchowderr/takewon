@@ -20,6 +20,16 @@ import { CAPTION_LANGUAGE_SETTING, CAPTION_STYLE_SETTING, isCaptionStep } from "
 import { CAROUSEL_DEFAULTS, CAROUSEL_NODE_MAX, MIN_CAROUSEL_SLIDES } from "./carousel";
 import { CLEANUP_DEFAULTS, HOOK_MODES, MAX_HOOKS, MAX_JCUT } from "./cleanup";
 import { FOOTAGE_ACTIONS, FOOTAGE_DEFAULTS, FOOTAGE_SHAPES } from "./footage";
+import {
+  AGENT_ANSWERS,
+  AGENT_FIELD_TYPES,
+  AGENT_STEP_DEFAULTS,
+  MAX_AGENT_FIELDS,
+  MAX_AGENT_INSTRUCTIONS,
+  MAX_AGENT_PROMPT,
+  MAX_AGENT_ROUNDS,
+  MIN_AGENT_ROUNDS,
+} from "./agent-step";
 import { FINISH_CHOICES } from "./chain";
 import { PLATFORMS } from "./clips";
 import type { AutomationNode } from "./graph";
@@ -119,6 +129,35 @@ export interface NodeType {
    * and each way hands on only the files that went that way.
    */
   branches?: string[];
+  /**
+   * What a later step can read from it, each as the part after "steps.<node id>." in a
+   * placeholder, such as "urls" or "result.tempo", with what is there.
+   */
+  results?: NodeResult[];
+}
+
+export interface NodeResult {
+  read: string;
+  description: string;
+}
+
+/** Fills in `results` from what a node type gives. Triggers are read as trigger.* instead. */
+function withResults(nodeType: NodeType, step?: StepDefinition): NodeType {
+  if (nodeType.role === "trigger") return nodeType;
+  const results: NodeResult[] = [];
+  if (nodeType.gives === "file" || nodeType.gives === "files") {
+    results.push(
+      { read: "url", description: "The first file it hands on." },
+      { read: "urls", description: "Every file it hands on, as a list." },
+    );
+  }
+  for (const [path, description] of Object.entries(step?.results ?? {})) {
+    results.push({
+      read: path ? `result.${path}` : "result",
+      description: `${description}. Only there when the step ran as one job.`,
+    });
+  }
+  return { ...nodeType, results };
 }
 
 export const GROUP_LABELS: Record<NodeGroup, string> = {
@@ -243,19 +282,24 @@ const TRIGGERS: NodeType[] = [
       type: "object",
       properties: {
         schedule: {
+          description: "When it runs: every so many minutes, or once a day at a set time.",
           oneOf: [
             {
               type: "object",
               properties: {
-                mode: { const: "interval" },
-                minutes: { type: "number", minimum: MIN_INTERVAL_MINUTES },
+                mode: { const: "interval", description: "Every so many minutes." },
+                minutes: {
+                  type: "number",
+                  minimum: MIN_INTERVAL_MINUTES,
+                  description: "How many minutes between runs.",
+                },
               },
               required: ["mode", "minutes"],
             },
             {
               type: "object",
               properties: {
-                mode: { const: "daily" },
+                mode: { const: "daily", description: "Once a day at a set time." },
                 time: { type: "string", description: "24-hour time, for example 09:30." },
                 timeZone: { type: "string", description: "For example America/Los_Angeles." },
               },
@@ -367,7 +411,12 @@ const APPROVAL: NodeType = {
         description:
           "How long to wait for a decision, in timeLimitUnit. Leave it out to wait until someone decides. 6 days at most.",
       },
-      timeLimitUnit: { type: "string", enum: [...TIME_LIMIT_UNITS], default: "hours" },
+      timeLimitUnit: {
+        type: "string",
+        enum: [...TIME_LIMIT_UNITS],
+        default: "hours",
+        description: "Whether timeLimit counts hours or days.",
+      },
       whenTimeUp: {
         type: "string",
         enum: [...TIME_UP_CHOICES],
@@ -960,6 +1009,80 @@ const IF: NodeType = {
   branches: [...IF_BRANCHES],
 };
 
+const AGENT: NodeType = {
+  type: "agent",
+  role: "action",
+  group: "logic",
+  title: "Agent",
+  description:
+    "Your team's agent does one job you describe: it picks, writes or decides from the files that reach it, their transcripts and what earlier steps made, following your team's instructions and skills. Its answer goes to the steps after it.",
+  takes: "files",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      prompt: {
+        type: "string",
+        maxLength: MAX_AGENT_PROMPT,
+        description:
+          "The job for the agent, in plain words. Placeholders such as {{trigger.file_name}} or {{steps.<id>.result.text}} are filled in when the step runs.",
+      },
+      instructions: {
+        type: "string",
+        maxLength: MAX_AGENT_INSTRUCTIONS,
+        default: "",
+        description:
+          "Rules for this step only, such as limits on length or what never to pick. Added after the team's own instructions.",
+      },
+      answer: {
+        type: "string",
+        enum: [...AGENT_ANSWERS],
+        default: AGENT_STEP_DEFAULTS.answer,
+        description:
+          "What the answer looks like: text, yes-no (with why), pick-files (names of the files that go on, with why) or fields (the named fields below).",
+      },
+      fields: {
+        type: "array",
+        maxItems: MAX_AGENT_FIELDS,
+        default: [],
+        description: "The answer's fields, when answer is fields.",
+        items: {
+          type: "object",
+          properties: {
+            name: {
+              type: "string",
+              description:
+                "How later steps read it, as steps.<id>.result.<name>: lowercase letters, numbers and _.",
+            },
+            description: { type: "string", description: "What goes in this field." },
+            type: {
+              type: "string",
+              enum: [...AGENT_FIELD_TYPES],
+              default: "text",
+              description: "The kind of value: text, number, yes-no or a list of text.",
+            },
+          },
+          required: ["name", "description"],
+        },
+      },
+      maxRounds: {
+        type: "number",
+        minimum: MIN_AGENT_ROUNDS,
+        maximum: MAX_AGENT_ROUNDS,
+        default: AGENT_STEP_DEFAULTS.maxRounds,
+        description: "Most times the agent may think and act in one run of the step.",
+      },
+      fallbackModel: {
+        type: "string",
+        description:
+          "A model to try when the team's model fails, such as anthropic/claude-haiku-5-5. Leave empty for none.",
+      },
+    },
+    required: ["prompt"],
+  },
+  automatic: null,
+};
+
 const WAIT: NodeType = {
   type: "wait",
   role: "action",
@@ -978,7 +1101,12 @@ const WAIT: NodeType = {
         default: 30,
         description: "How many minutes, hours or days to wait.",
       },
-      unit: { type: "string", enum: [...WAIT_UNITS], default: "minutes" },
+      unit: {
+        type: "string",
+        enum: [...WAIT_UNITS],
+        default: "minutes",
+        description: "Whether amount counts minutes, hours or days.",
+      },
     },
     required: ["amount", "unit"],
   },
@@ -1084,7 +1212,8 @@ function stepSettings(step: StepDefinition): JsonSchema {
 }
 
 function stepType(step: StepDefinition): NodeType {
-  return {
+  return withResults(
+    {
     type: `step:${step.id}`,
     role: "action",
     group: step.category,
@@ -1107,7 +1236,9 @@ function stepType(step: StepDefinition): NodeType {
           ),
         }
       : {}),
-  };
+    },
+    step,
+  );
 }
 
 /** Every node type, triggers first, then in the order the step list shows them. */
@@ -1128,12 +1259,15 @@ export const NODE_TYPES: NodeType[] = [
   EXPORT,
   IF,
   WAIT,
+  AGENT,
   SEND,
   RUN_AUTOMATION,
   EDIT_STYLE,
   ...allSteps.map(stepType),
   APPROVAL,
-].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+]
+  .map((nodeType) => (nodeType.results ? nodeType : withResults(nodeType)))
+  .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
 
 const byType = new Map(NODE_TYPES.map((nodeType) => [nodeType.type, nodeType]));
 
@@ -1159,12 +1293,19 @@ export function getNodeType(type: string): NodeType | undefined {
 }
 
 /** The types that can be added as steps, grouped for the step list. */
+/**
+ * Kinds left out of the agent's index of steps until the chat agent and MCP can set them
+ * up properly: the Agent step's prompt and answer fields.
+ */
+export const NOT_IN_AGENT_INDEX: ReadonlySet<string> = new Set(["agent"]);
+
 export function actionTypesByGroup(): { group: NodeGroup; label: string; types: NodeType[] }[] {
   return GROUP_ORDER.map((group) => ({
     group,
     label: GROUP_LABELS[group],
     types: allNodeTypes().filter(
-      (nodeType) => nodeType.role === "action" && nodeType.group === group,
+      (nodeType) =>
+        nodeType.role === "action" && nodeType.group === group,
     ),
   })).filter((entry) => entry.types.length > 0);
 }
@@ -1201,6 +1342,7 @@ export function savedKind(type: string): Pick<AutomationNode, "kind" | "stepId">
     type === "export" ||
     type === "if" ||
     type === "wait" ||
+    type === "agent" ||
     type === "send" ||
     type === "automation" ||
     type === "edit-style"
@@ -1321,6 +1463,7 @@ export function withStart(
  */
 export function nodeTypeIndex(): string {
   return allNodeTypes()
+    .filter((nodeType) => !NOT_IN_AGENT_INDEX.has(nodeType.type))
     .map(
       (nodeType) =>
         `${nodeType.type} (${GROUP_LABELS[nodeType.group]}; takes ${nodeType.takes}, gives ${nodeType.gives}${

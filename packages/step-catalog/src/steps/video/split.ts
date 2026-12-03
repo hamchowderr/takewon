@@ -14,7 +14,12 @@ export const videoSplit = defineStep({
   input: z.object({
     video_url: z.string().url().describe("URL of the video to split"),
     splits: z
-      .array(z.object({ start: z.string(), end: z.string() }))
+      .array(
+        z.object({
+          start: z.string().describe("Start of the part to keep as its own video, hh:mm:ss.ms"),
+          end: z.string().describe("End of the part to keep as its own video, hh:mm:ss.ms"),
+        }),
+      )
       .min(1)
       .describe("Clips to make, each with a start and end time (e.g. '00:01:00')"),
     video_codec: z.string().optional().describe("Video codec (e.g. 'libx264')"),

@@ -38,6 +38,7 @@ import { getSharedStore, getSharedVector, MESSAGE_VECTOR_INDEX } from './lib/mem
 import { workspaceRootFor } from './lib/workspace';
 import { readWorkspaceFile, readWorkspaceTree } from './lib/workspace-files';
 import { createTakewonRoutes } from './takewon/routes';
+import { agentStepAgent } from './takewon/agent-step';
 import { scheduleHooks } from './takewon/schedule-gate';
 import { MODEL_ALLOWLIST } from './lib/model-allowlist';
 import { teamModelFor, teamSection } from './takewon/team-brief';
@@ -186,7 +187,7 @@ const serverConfig = {
 
 export const mastra = new Mastra({
   server: serverConfig,
-  agents: { chat: chatAgent },
+  agents: { chat: chatAgent, agentStep: agentStepAgent },
   // Registered so the controller runs on THIS Mastra (and its observability). Left
   // unregistered, its init() moves chatAgent onto an internal Mastra with no
   // tracing, and no run creates spans (mastra-chat-kit-9m3).

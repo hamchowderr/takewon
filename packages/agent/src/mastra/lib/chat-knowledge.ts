@@ -41,8 +41,8 @@ export const clientScope = (teamId: string, clientId: string) => `client:${teamI
 export const CHAT_KNOWLEDGE_SCOPES = {
   ...knowledgeMemoryScopes({ org: 'team:$teamId' }),
   'docs:$guide': {
-    description: 'The Takewon guide: how the dashboard, automations and the toolkit work.',
-    displayLabel: 'Takewon guide',
+    description: 'The takewon guide: how the dashboard, automations and the toolkit work.',
+    displayLabel: 'takewon guide',
     access: [{ principal: 'self', role: 'viewer' as const }],
   },
   'client:$teamId:$clientId': {
@@ -68,7 +68,7 @@ export const chatKnowledge = createChatKnowledge({
   embedder: fastembed,
   scopes: CHAT_KNOWLEDGE_SCOPES,
   description:
-    "Takewon's knowledge: the Takewon guide, the team's own pages, the pages for the client whose work is on screen, and the person's own notes.",
+    "takewon's knowledge: the takewon guide, the team's own pages, the pages for the client whose work is on screen, and the person's own notes.",
 });
 
 /** Mirror KNOWLEDGE_DIR into the guide scope. index.ts runs it at boot. */

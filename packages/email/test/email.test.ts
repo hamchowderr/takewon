@@ -31,7 +31,7 @@ import {
   testEmail,
 } from "../src";
 
-const branding = { appName: "Takewon" };
+const branding = { appName: "takewon" };
 
 // The official toSend SDK calls the global fetch, so the tests stand in for it there.
 function answer(status: number, body: unknown) {
@@ -390,7 +390,7 @@ describe("messages", () => {
 });
 
 describe("the look", () => {
-  it("carries Takewon's mark, motto and maker, and a link to change notifications", () => {
+  it("carries takewon's mark, motto and maker, and a link to change notifications", () => {
     const failed = runFailedEmail(
       {
         automationName: "Clips",
@@ -399,7 +399,7 @@ describe("the look", () => {
         runUrl: "https://d/runs/1",
         settingsUrl: "https://d/settings/notifications",
       },
-      { appName: "Takewon" },
+      { appName: "takewon" },
     );
     expect(failed.html).toContain("Your content, social media ready.");
     expect(failed.html).toContain(
@@ -442,9 +442,9 @@ describe("first days", () => {
   it("welcomes someone with three first steps and the trial's length", () => {
     const welcome = welcomeEmail(
       { name: "Maya", teamName: "Salt <House>", trialDays: 3, ...links },
-      { appName: "Takewon" },
+      { appName: "takewon" },
     );
-    expect(welcome.subject).toBe("Welcome to Takewon");
+    expect(welcome.subject).toBe("Welcome to takewon");
     expect(welcome.text).toContain("Your team Salt <House> is ready.");
     expect(welcome.text).toContain("free trial runs for 3 days, and no card is needed");
     expect(welcome.html).toContain("Salt &lt;House&gt;");
@@ -456,23 +456,23 @@ describe("first days", () => {
   it("tells a beta tester it's a beta instead of a trial", () => {
     const beta = welcomeEmail(
       { teamName: "Salt House", trialDays: 3, beta: true, ...links },
-      { appName: "Takewon" },
+      { appName: "takewon" },
     );
-    expect(beta.text).toContain("You're one of the first people testing Takewon");
+    expect(beta.text).toContain("You're one of the first people testing takewon");
     expect(beta.text).not.toContain("trial");
   });
 
   it("invites a beta tester, naming where they met when it was an event", () => {
     const invite = betaInviteEmail(
       { name: "Ana Lopez", metAt: "The KINN", signUpUrl: "https://app/sign-up" },
-      { appName: "Takewon", supportEmail: "support@takewon.com" },
+      { appName: "takewon", supportEmail: "support@takewon.com" },
     );
-    expect(invite.subject).toBe("You're in the Takewon beta");
+    expect(invite.subject).toBe("You're in the takewon beta");
     expect(invite.text).toContain("Hi Ana, it was good to meet you at The KINN. Thanks for signing up");
     expect(invite.text).toContain("https://app/sign-up");
     expect(invite.text).toContain("Chowderr");
     expect(invite.replyTo).toBe("support@takewon.com");
-    const plain = betaInviteEmail({ signUpUrl: "https://app/sign-up" }, { appName: "Takewon" });
+    const plain = betaInviteEmail({ signUpUrl: "https://app/sign-up" }, { appName: "takewon" });
     expect(plain.text).toContain("Hi, thanks for signing up");
     expect(plain.text).not.toContain("good to meet you");
   });
@@ -480,16 +480,16 @@ describe("first days", () => {
   it("checks in once, with questions that fit whether a video went through", () => {
     const used = betaCheckInEmail(
       { name: "Ana", uploaded: true, uploadsUrl: "https://app/library" },
-      { appName: "Takewon" },
+      { appName: "takewon" },
     );
-    expect(used.subject).toBe("How is Takewon going?");
+    expect(used.subject).toBe("How is takewon going?");
     expect(used.text).toContain("What would make you use it every week?");
     expect(used.text).not.toContain("https://app/library");
     const idle = betaCheckInEmail(
       { name: "Ana", uploaded: false, uploadsUrl: "https://app/library" },
-      { appName: "Takewon" },
+      { appName: "takewon" },
     );
-    expect(idle.subject).toBe("Anything stopping you trying Takewon?");
+    expect(idle.subject).toBe("Anything stopping you trying takewon?");
     expect(idle.text).toContain("What stopped you from trying it?");
     expect(idle.text).toContain("https://app/library");
   });
@@ -497,17 +497,17 @@ describe("first days", () => {
   it("warns a day before a trial ends, then says it has, pointing at where to buy", () => {
     const ending = trialEndingEmail(
       { teamName: "Salt House", buyUrl: "https://takewon.com/pricing", homeUrl: "https://d/" },
-      { appName: "Takewon" },
+      { appName: "takewon" },
     );
-    expect(ending.subject).toBe("Your Takewon trial ends tomorrow");
-    expect(ending.text).toContain("Get Takewon: https://takewon.com/pricing");
+    expect(ending.subject).toBe("Your takewon trial ends tomorrow");
+    expect(ending.text).toContain("Get takewon: https://takewon.com/pricing");
     const ended = trialEndedEmail(
       { name: "Maya", teamName: "Salt House", buyUrl: null, homeUrl: "https://d/" },
-      { appName: "Takewon" },
+      { appName: "takewon" },
     );
-    expect(ended.subject).toBe("Your Takewon trial has ended");
+    expect(ended.subject).toBe("Your takewon trial has ended");
     expect(ended.text).toContain("Everything you made is kept");
-    expect(ended.text).toContain("Open Takewon: https://d/");
+    expect(ended.text).toContain("Open takewon: https://d/");
   });
 });
 
@@ -565,7 +565,7 @@ describe("trial tips", () => {
     const back = trialTipEmail({ ...base, tip: "come_back" }, branding);
     expect(back.subject).toBe("Still want your content social media ready?");
     expect(back.text).toContain("Your content, social media ready.");
-    expect(back.text).toContain("Get Takewon: https://takewon.com/pricing");
+    expect(back.text).toContain("Get takewon: https://takewon.com/pricing");
   });
 
   it("the thanks has no buy button and names the team", () => {
@@ -573,9 +573,9 @@ describe("trial tips", () => {
       { name: "Maya", teamName: "Salt House", homeUrl: "https://d/" },
       branding,
     );
-    expect(thanks.subject).toBe("Thanks for getting Takewon");
+    expect(thanks.subject).toBe("Thanks for getting takewon");
     expect(thanks.text).toContain("Salt House is all set.");
-    expect(thanks.text).toContain("Open Takewon: https://d/");
+    expect(thanks.text).toContain("Open takewon: https://d/");
   });
 });
 
@@ -590,7 +590,7 @@ describe("what every good email has", () => {
   it("sends replies to the support inbox and says so in the footer", () => {
     const email = welcomeEmail(
       { teamName: "Salt House", trialDays: 3, ...links },
-      { appName: "Takewon", supportEmail: "support@takewon.com" },
+      { appName: "takewon", supportEmail: "support@takewon.com" },
     );
     expect(email.replyTo).toBe("support@takewon.com");
     expect(email.text).toContain("Questions? Reply to this email or write to support@takewon.com.");
@@ -602,11 +602,11 @@ describe("what every good email has", () => {
     expect(without.text).not.toContain("Questions?");
   });
 
-  it("signs the welcome from the founder, only in Takewon's own emails", () => {
+  it("signs the welcome from the founder, only in takewon's own emails", () => {
     const ours = welcomeEmail({ teamName: "Salt House", trialDays: 3, ...links }, branding);
     expect(ours.text).toContain("just reply: it comes to me.");
-    expect(ours.text).toContain("Chowderr\nFounder, Takewon");
-    expect(ours.html).toContain("Founder, Takewon");
+    expect(ours.text).toContain("Chowderr\nFounder, takewon");
+    expect(ours.html).toContain("Founder, takewon");
     const theirs = welcomeEmail(
       { teamName: "Salt House", trialDays: 3, ...links },
       { appName: "Studio Desk" },
@@ -656,7 +656,7 @@ describe("what every good email has", () => {
     const { calls } = answer(200, { message_id: "m1" });
     await sendEmail(
       "tsend_key",
-      { email: "no-reply@takewon.com", name: "Takewon" },
+      { email: "no-reply@takewon.com", name: "takewon" },
       { to: "maya@example.test", subject: "Hi", text: "Hi", html: "<p>Hi</p>", replyTo: "support@takewon.com" },
     );
     const body = JSON.parse(String(calls[0].init.body));

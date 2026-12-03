@@ -281,7 +281,7 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         lines: [
           isText(given?.path)
             ? (given.path.split(/[\\/]/).pop() ?? given.path)
-            : "A file Takewon saved",
+            : "A file takewon saved",
         ],
       };
     case "ask_for_help":

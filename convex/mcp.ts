@@ -70,7 +70,7 @@ import { withTeamSteps } from "./lib/teamSteps";
  */
 
 const INSTRUCTIONS =
-  "This is Takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video. make_carousel draws an Instagram or LinkedIn carousel from slides you write, in the team's brand, and check_carousel says when it is in the Library. search_styles finds effects, caption looks, transitions, sounds and kits in the team's Style Library with when to use each (get_style reads one in full); suggest by those, never by guessing. preview_style draws an effect on 6 seconds of the team's newest video, and check_style_preview gives the video once it is ready. When nothing fits, draft_style writes a new motion graphic as a draft that a team owner or admin approves on the Effects page, and draft_edit_style saves a whole edit style the person describes (pace, captions, motion style, B-Roll, colour, sound) the same way.";
+  "This is takewon, a content automation dashboard. Each automation is a set of plain steps (cut clips, add captions, reframe, and so on) that runs by itself on the team's own toolkit, with no AI per video. Read the content-automations skill before building. list_automations and describe_automation show what the team has; create_automation and change_automation build (changes are kept as a draft until publish_automation makes them live); switch_automation switches one on or off; start_automation runs one on an upload or a file link; check_run shows how a run is going and the files it made. list_approvals shows what waits for someone to approve, and decide_approval approves it or sends it back when the person asks you to. A chain of linked automations can be one workflow (set_up_workflow) with a single review before its files go out. A project's storyboard plans its video line by line: read_storyboard reads it, write_storyboard writes it from a script or a transcript you have read, storyboard_from_upload adds the lines said in an upload, match_storyboard_takes puts recorded takes in by what was said, and make_storyboard_video makes it into one finished video. make_carousel draws an Instagram or LinkedIn carousel from slides you write, in the team's brand, and check_carousel says when it is in the Library. search_styles finds effects, caption looks, transitions, sounds and kits in the team's Style Library with when to use each (get_style reads one in full); suggest by those, never by guessing. preview_style draws an effect on 6 seconds of the team's newest video, and check_style_preview gives the video once it is ready. When nothing fits, draft_style writes a new motion graphic as a draft that a team owner or admin approves on the Effects page, and draft_edit_style saves a whole edit style the person describes (pace, captions, motion style, B-Roll, colour, sound) the same way.";
 
 const SERVER_INFO = { name: "takewon", title: PRODUCT_NAME, version: "2.0.0" };
 
@@ -701,7 +701,7 @@ const TOOLS: McpTool[] = [
   {
     name: "search_styles",
     title: "Find effects and styles",
-    description: `Finds effects, styles and kits in the team's Style Library: Takewon's own and the ones the team, its clients and the person saved. Best matches first, each with when to use it and its page. Kinds: ${STYLE_KINDS.join(", ")}.`,
+    description: `Finds effects, styles and kits in the team's Style Library: takewon's own and the ones the team, its clients and the person saved. Best matches first, each with when to use it and its page. Kinds: ${STYLE_KINDS.join(", ")}.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -910,9 +910,9 @@ const TOOLS: McpTool[] = [
   },
   {
     name: "ask_for_help",
-    title: "Ask Takewon support",
+    title: "Ask takewon support",
     description:
-      "Sends a help request to the people who run Takewon, as the person, when something is broken or you can't do what they need with the other tools. Only when the person asked for help from a human or agreed to it: show them the subject and message first. Write it as they would, in plain words: what they tried, what happened and what they expected, with names of automations and runs. Their team and latest runs travel with it. The answer reaches them in Takewon's Get Help and by email; give them the address.",
+      "Sends a help request to the people who run takewon, as the person, when something is broken or you can't do what they need with the other tools. Only when the person asked for help from a human or agreed to it: show them the subject and message first. Write it as they would, in plain words: what they tried, what happened and what they expected, with names of automations and runs. Their team and latest runs travel with it. The answer reaches them in takewon's Get Help and by email; give them the address.",
     inputSchema: {
       type: "object",
       properties: {
@@ -931,7 +931,7 @@ const TOOLS: McpTool[] = [
     icons: icon("life-buoy"),
     outputSchema: shape({
       number: { type: "integer", description: "The request's number, to quote." },
-      address: { type: "string", description: "The request in Takewon, where the answer shows." },
+      address: { type: "string", description: "The request in takewon, where the answer shows." },
     }),
   },
 ];
@@ -944,7 +944,7 @@ const PROMPTS: McpPrompt[] = [
     description: "Runs waiting for an approval, with the files to look at.",
     icons: icon("inbox"),
     text: () =>
-      "Show me what's waiting in Takewon for an approval. For each one, say which automation, since when, who is asked and what the files are. Don't decide any yourself: I'll say which to approve or send back.",
+      "Show me what's waiting in takewon for an approval. For each one, say which automation, since when, who is asked and what the files are. Don't decide any yourself: I'll say which to approve or send back.",
   },
   {
     name: "run_automation",
@@ -956,7 +956,7 @@ const PROMPTS: McpPrompt[] = [
     ],
     icons: icon("play"),
     text: (args) =>
-      `Run my Takewon automation "${args.automation}" on ${
+      `Run my takewon automation "${args.automation}" on ${
         args.file ? `"${args.file}"` : "a file: ask me which one"
       }. Then show me how the run goes and the files it makes.`,
   },
@@ -967,7 +967,7 @@ const PROMPTS: McpPrompt[] = [
     arguments: [{ name: "goal", description: "What it should do, in your words.", required: true }],
     icons: icon("layout-template"),
     text: (args) =>
-      `Build me a Takewon automation that ${args.goal}. Read the content-automations skill first. Keep it as a draft, tell me in plain words what it will do and what starts it, and try it on a file before you publish it or switch it on.`,
+      `Build me a takewon automation that ${args.goal}. Read the content-automations skill first. Keep it as a draft, tell me in plain words what it will do and what starts it, and try it on a file before you publish it or switch it on.`,
   },
   {
     name: "how_runs_went",
@@ -976,7 +976,7 @@ const PROMPTS: McpPrompt[] = [
     arguments: [{ name: "automation", description: "Only this automation, by name." }],
     icons: icon("history"),
     text: (args) =>
-      `Show my latest Takewon runs${
+      `Show my latest takewon runs${
         args.automation ? ` of "${args.automation}"` : ""
       } and how each went. For any that failed, say which step, why, and what to change.`,
   },
