@@ -60,6 +60,7 @@ const SOURCES = [
   ["google_meet", "Google Meet"],
   ["microsoft", "Microsoft Teams"],
   ["dropbox", "Dropbox"],
+  ["onedrive", "OneDrive"],
 ] as const;
 
 export type Uploader = ReturnType<typeof useUploader>;
