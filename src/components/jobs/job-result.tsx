@@ -3,11 +3,14 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useQuery } from "convex/react";
+import { ChevronDown } from "lucide-react";
 
 import { siteForLink } from "@convex/lib/cookiesTxt";
 
 import { FailureText } from "@/components/failure-text";
 import { WithSettingsLink } from "@/components/uploads/paste-link";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDuration } from "@/lib/catalog";
 
@@ -66,12 +69,22 @@ export function JobResult({ jobId }: { jobId: Id<"jobs"> }) {
       )}
 
       {job.status === "done" && hasData && (
-        <details className="group" open={job.outputs.length === 0}>
-          <summary className="text-muted-foreground cursor-pointer text-sm">Returned data</summary>
-          <pre className="bg-surface mt-2 max-h-96 overflow-auto rounded-lg p-3 text-xs">
-            {JSON.stringify(job.result, null, 2)}
-          </pre>
-        </details>
+        <Collapsible defaultOpen={job.outputs.length === 0}>
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" size="sm" className="group text-muted-foreground -ml-2">
+              Returned Data
+              <ChevronDown
+                aria-hidden
+                className="transition-transform group-data-[state=open]:rotate-180"
+              />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <pre className="bg-surface mt-2 max-h-96 overflow-auto rounded-lg p-3 text-xs">
+              {JSON.stringify(job.result, null, 2)}
+            </pre>
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </div>
   );
