@@ -81,8 +81,7 @@ export function CategoryPicker({
               }
             }}
             className={cn(
-              // In two columns the odd one out at the end takes the whole row.
-              "focus-visible:ring-ring/50 flex items-start gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-3 sm:last:odd:col-span-2",
+              "focus-visible:ring-ring/50 flex items-start gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-3",
               picked ? "row-selected" : "hover:bg-muted/70",
             )}
           >
