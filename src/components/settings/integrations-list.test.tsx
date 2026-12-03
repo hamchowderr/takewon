@@ -1,8 +1,9 @@
 import { api } from "@convex/_generated/api";
-import { screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { AppTile } from "@/components/brand-logos";
 import { answerQuery, resetConvex } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
@@ -74,6 +75,13 @@ describe("the Integrations page", () => {
     for (const name of ["Zoom", "Google Meet"]) {
       expect(screen.getByRole("img", { name: `${name} logo` })).toBeInTheDocument();
     }
+    // Teams meeting recordings wear the Teams mark, the same one as the Teams chat app.
+    const recordings = screen.getByRole("img", { name: "Microsoft 365 logo" });
+    expect(recordings).toHaveAttribute("data-app-tile", "microsoft");
+    const { container } = render(<AppTile app="teams" />);
+    expect(recordings.querySelector("svg path")?.getAttribute("d")).toBe(
+      container.querySelector("svg path")?.getAttribute("d"),
+    );
     await openTab("Files");
     expect(screen.getByRole("img", { name: "Dropbox logo" })).toBeInTheDocument();
     expect(screen.queryByText("Connected")).toBeNull();
