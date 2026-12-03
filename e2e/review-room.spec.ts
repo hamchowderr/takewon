@@ -539,18 +539,18 @@ test("the room gives a tall clip only the width it needs and the comments the re
   );
 });
 
-test("the Review list uses the whole width, with what waits for a decision first", async () => {
+test("the Review list is a grid of compact cards, with what waits for a decision first", async () => {
   await jordan.goto("/review");
   const waiting = jordan.getByRole("region", { name: "Waiting for a decision" });
   const decided = jordan.getByRole("region", { name: "Decided" });
   await expect(waiting.getByRole("link")).toContainText("station-interview");
   await expect(decided.getByRole("link")).toContainText("Approved");
-  // Each review is a row across the page, with a picture of each of its clips.
+  // Each review is a card, a third of the page wide or less, with a picture of its clips.
   await jordan.setViewportSize({ width: 1600, height: 900 });
-  const row = await decided.getByRole("link").boundingBox();
+  const card = await decided.getByRole("link").boundingBox();
   const heading = await jordan.getByRole("heading", { name: "Review", level: 1 }).boundingBox();
   const main = await jordan.locator("[data-page-frame]").boundingBox();
-  expect(row!.x).toBeCloseTo(heading!.x, 0);
-  expect(row!.width).toBeGreaterThan(main!.width * 0.9);
+  expect(card!.x).toBeCloseTo(heading!.x, 0);
+  expect(card!.width).toBeLessThan(main!.width / 2.5);
   await expect(decided.locator("[data-strip] video")).toHaveCount(2);
 });

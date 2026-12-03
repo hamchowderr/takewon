@@ -3,14 +3,13 @@
 import { api } from "@convex/_generated/api";
 import { statusLabel } from "@takewon/review-core";
 import { useQuery } from "convex/react";
-import { Check, ChevronRight, Workflow } from "lucide-react";
+import { Check, Workflow } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTeam } from "@/lib/team-context";
-import { cn } from "@/lib/utils";
 
 import { isStill } from "./clip-stage";
 
@@ -45,23 +44,13 @@ function Cover({ url }: { url: string }) {
   );
 }
 
-/** One fact in its own column of a review's row, shown on wide screens. */
-function Fact({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
-  return (
-    <span
-      data-fact={label}
-      className={cn("hidden shrink-0 flex-col gap-0.5 2xl:flex", wide ? "w-44" : "w-36")}
-    >
-      <span className="text-muted-foreground text-xs">{label}</span>
-      <span className="text-sm first-letter:uppercase">{value}</span>
-    </span>
-  );
-}
+/** How many clip pictures a card shows before it says how many more there are. */
+const SHOWN = 3;
 
-/** A review as one full-width row: every clip's picture, what it is, and where it stands. */
-function ReviewRow({ review }: { review: Listed }) {
+/** A review as a compact card: a strip of its clips, what it is, and where it stands. */
+function ReviewCard({ review }: { review: Listed }) {
   // A backend older than this screen sends only the first clip's picture.
-  const covers: string[] = review.covers ?? (review.cover ? [review.cover] : []);
+  const covers: string[] = (review.covers ?? (review.cover ? [review.cover] : [])).slice(0, SHOWN);
   const more = review.clips - covers.length;
   const comments =
     review.comments === 0
@@ -70,13 +59,16 @@ function ReviewRow({ review }: { review: Listed }) {
         ? "all comments resolved"
         : `${review.open} to resolve`;
   return (
-    <li>
+    <li className="min-w-0">
       <Link
         href={`/review/${review._id}`}
         transitionTypes={["nav-forward"]}
-        className="group hover:bg-muted focus-visible:ring-ring/50 flex flex-col gap-4 rounded-xl bg-surface p-3 outline-none transition-colors focus-visible:ring-3 sm:flex-row sm:items-center"
+        className="group hover:bg-muted focus-visible:ring-ring/50 flex h-full flex-col gap-3 rounded-xl bg-surface p-3 outline-none transition-colors focus-visible:ring-3"
       >
-        <span data-strip="" className="flex h-36 shrink-0 gap-1.5 overflow-hidden">
+        <span
+          data-strip=""
+          className="bg-background flex h-40 items-stretch justify-center gap-1.5 overflow-hidden rounded-lg p-1.5"
+        >
           {covers.map((url, at) => (
             <Cover key={`${at}:${url}`} url={url} />
           ))}
@@ -87,30 +79,17 @@ function ReviewRow({ review }: { review: Listed }) {
           )}
         </span>
 
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="line-clamp-2 text-base leading-snug font-medium">{review.title}</span>
-          {/* On a narrow screen the facts sit under the title; wide, they get columns. */}
-          <span className="text-muted-foreground text-sm 2xl:hidden">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="line-clamp-2 text-sm leading-snug font-medium">{review.title}</span>
+          <span className="text-muted-foreground text-xs">
             {count(review.clips, "clip", "clips")} · {comments}
           </span>
-          <span className="text-muted-foreground text-xs 2xl:hidden">
+          <span className="text-muted-foreground text-xs">
             Opened {opened.format(review.createdAt)}
           </span>
-          {review.fromRun && (
-            <span className="pt-1">
-              <Badge variant="outline">
-                <Workflow />
-                From an automation
-              </Badge>
-            </span>
-          )}
         </span>
 
-        <Fact label="Clips" value={String(review.clips)} />
-        <Fact label="Comments" value={comments} />
-        <Fact label="Opened" value={opened.format(review.createdAt)} wide />
-
-        <span className="flex shrink-0 items-center justify-end gap-3 sm:pr-2 2xl:w-40">
+        <span className="flex flex-wrap items-center gap-2">
           <Badge
             variant={
               review.status === "open"
@@ -123,10 +102,12 @@ function ReviewRow({ review }: { review: Listed }) {
             {review.status === "approved" && <Check />}
             {statusLabel(review.status)}
           </Badge>
-          <ChevronRight
-            aria-hidden="true"
-            className="text-muted-foreground size-4 transition-transform group-hover:translate-x-0.5"
-          />
+          {review.fromRun && (
+            <Badge variant="outline">
+              <Workflow />
+              From an automation
+            </Badge>
+          )}
         </span>
       </Link>
     </li>
@@ -144,9 +125,9 @@ function Section({ title, reviews, empty }: { title: string; reviews: Listed[]; 
       {reviews.length === 0 ? (
         <p className="text-muted-foreground rounded-xl bg-surface px-4 py-3 text-sm">{empty}</p>
       ) : (
-        <ul className="reveal flex flex-col gap-2">
+        <ul className="reveal grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {reviews.map((review) => (
-            <ReviewRow key={review._id} review={review} />
+            <ReviewCard key={review._id} review={review} />
           ))}
         </ul>
       )}
@@ -188,9 +169,9 @@ export function ReviewsView() {
       </div>
 
       {reviews === undefined ? (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-38 rounded-xl" />
-          <Skeleton className="h-38 rounded-xl" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <Skeleton className="h-72 rounded-xl" />
+          <Skeleton className="h-72 rounded-xl" />
         </div>
       ) : reviews.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-xl bg-surface p-6">
