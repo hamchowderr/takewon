@@ -64,7 +64,9 @@ describe("Takewon's own entries", () => {
 
   test("names are Title Case", () => {
     for (const entry of BUILTIN_ENTRIES) {
-      expect(entry.name, entry.id).toBe(titleCase(entry.name));
+      // The product name is always lowercase, even inside a Title Case name.
+      const expected = titleCase(entry.name).replace(/\bTakewon\b/g, "takewon");
+      expect(entry.name, entry.id).toBe(expected);
     }
   });
 
