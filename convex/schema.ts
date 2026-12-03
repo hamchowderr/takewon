@@ -1120,7 +1120,23 @@ export default defineSchema({
         v.literal("sync"),
         // An Agent step waiting for the team's agent to answer.
         v.literal("think"),
+        // An Agent step whose agent called a tool the dashboard carries out, waiting for
+        // it (agentPause). Paused on purpose: stuck.ts leaves it alone.
+        v.literal("paused"),
       ),
+    ),
+    // An Agent step's paused agent run: the run and tool call on the agent server, the tool
+    // and what the agent gave it, and once the work is done, its result (pickedUpAt).
+    agentPause: v.optional(
+      v.object({
+        runId: v.string(),
+        toolCallId: v.string(),
+        tool: v.string(),
+        input: v.any(),
+        since: v.number(),
+        result: v.optional(v.any()),
+        pickedUpAt: v.optional(v.number()),
+      }),
     ),
     // An Agent step's answer, in the shape its settings ask for. Later steps read it as
     // steps.<id>.result.

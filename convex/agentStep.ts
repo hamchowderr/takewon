@@ -14,7 +14,14 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { filledPrompt, finishAgentStep } from "./lib/agentStep";
+import {
+  type AgentPaused,
+  agentStepTools,
+  filledPrompt,
+  finishAgentStep,
+  pauseAgentStep,
+  pickUpAgentStep,
+} from "./lib/agentStep";
 import { briefOf, startingItemOf } from "./lib/library";
 import { wordsFor } from "./lib/moments";
 import { fileKindOf } from "./lib/packages";
@@ -116,7 +123,18 @@ export const load = internalQuery({
       });
     }
 
+    const pause = step.agentPause;
     return {
+      // A paused run picked up with its tool's result carries on; otherwise it starts.
+      ...(pause?.pickedUpAt
+        ? {
+            resume: {
+              runId: pause.runId,
+              toolCallId: pause.toolCallId,
+              result: pause.result ?? null,
+            },
+          }
+        : {}),
       askedBy: run.startedBy ?? "automation",
       organizationId: run.organizationId,
       files,
@@ -132,6 +150,7 @@ export const load = internalQuery({
         maxRounds: settings.maxRounds,
         ...(team?.agent?.model ? { model: team.agent.model } : {}),
         ...(settings.fallbackModel ? { fallbackModel: settings.fallbackModel } : {}),
+        tools: agentStepTools(node),
         teamInstructions: (agent?.content.instructions ?? team?.agent?.houseRules ?? "").slice(
           0,
           8000,
@@ -235,14 +254,15 @@ export const run = internalAction({
     let spent = 0;
     try {
       let response: Response;
+      const path = loaded.resume ? "/takewon/agent-step/resume" : "/takewon/agent-step";
       try {
-        response = await fetch(new URL("/takewon/agent-step", url), {
+        response = await fetch(new URL(path, url), {
           method: "POST",
           headers: {
             "content-type": "application/json",
             authorization: `Bearer ${await signAgentToken(secret, loaded.askedBy)}`,
           },
-          body: text,
+          body: loaded.resume ? JSON.stringify({ ...body, resume: loaded.resume }) : text,
           signal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
         });
       } catch {
@@ -250,10 +270,24 @@ export const run = internalAction({
       }
       const result = (await response.json().catch(() => null)) as {
         answer?: unknown;
+        paused?: AgentPaused;
         usage?: unknown;
         model?: unknown;
       } | null;
       if (result) spent = answerCost(result);
+      if (response.ok && result?.paused) {
+        // The agent called one of the dashboard's tools: the step waits for it.
+        await ctx.runMutation(internal.agentStep.paused, {
+          runStepId: args.runStepId,
+          paused: {
+            runId: String(result.paused.runId),
+            toolCallId: String(result.paused.toolCallId),
+            tool: String(result.paused.tool),
+            input: result.paused.input ?? {},
+          },
+        });
+        return;
+      }
       if (!response.ok || !result?.answer || typeof result.answer !== "object") {
         throw new StepError("The agent did not answer.", response.status >= 500);
       }
@@ -280,5 +314,29 @@ export const finish = internalMutation({
   },
   handler: async (ctx, args) => {
     await finishAgentStep(ctx, args.runStepId, args.outcome);
+  },
+});
+
+export const paused = internalMutation({
+  args: {
+    runStepId: v.id("runSteps"),
+    paused: v.object({
+      runId: v.string(),
+      toolCallId: v.string(),
+      tool: v.string(),
+      input: v.record(v.string(), v.any()),
+    }),
+  },
+  handler: async (ctx, args) => {
+    const { runId, toolCallId, tool, input } = args.paused;
+    await pauseAgentStep(ctx, args.runStepId, { runId, toolCallId, tool, input });
+  },
+});
+
+/** A dashboard tool has done its work: the paused agent carries on with the result. */
+export const pickUp = internalMutation({
+  args: { runStepId: v.id("runSteps"), result: v.any() },
+  handler: async (ctx, args) => {
+    await pickUpAgentStep(ctx, args.runStepId, args.result);
   },
 });
