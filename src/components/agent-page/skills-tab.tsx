@@ -106,7 +106,7 @@ export function SkillsTab({
               </Button>
               <Button variant="secondary" onClick={() => onFocus({ kind: "make" })}>
                 <MessageCircle />
-                Ask Takewon To Make One
+                Ask takewon To Make One
               </Button>
             </div>
           )}
@@ -117,7 +117,7 @@ export function SkillsTab({
         </p>
         {agent.content.skills.length === 0 ? (
           <p className={cn(LIST_ROW, "text-muted-foreground text-sm text-pretty")}>
-            No skills of your own yet. Tell Takewon how your team does something, such as how you
+            No skills of your own yet. Tell takewon how your team does something, such as how you
             write hooks, and it makes a skill of it.
           </p>
         ) : (
@@ -154,9 +154,9 @@ export function SkillsTab({
       {builtIn.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-muted-foreground text-sm">
-            Takewon&apos;s own, the same for every team
+            takewon&apos;s own, the same for every team
           </h2>
-          <ItemList label="Takewon's own skills">
+          <ItemList label="takewon's own skills">
             {builtIn.map((skill) => (
               <ItemRow
                 key={skill.name}
@@ -220,7 +220,7 @@ function origin(skill: TeamSkill, checking: boolean): string {
     return `From ${source.repo ?? "the library"} on skills.sh, added by ${source.byName || "someone on the team"}, ${day(source.at)} · ${check}`;
   }
   if (source?.kind === "chat") {
-    return `Made by Takewon from a chat with ${source.byName}, ${day(source.at)} · ${check}`;
+    return `Made by takewon from a chat with ${source.byName}, ${day(source.at)} · ${check}`;
   }
   return check.charAt(0).toUpperCase() + check.slice(1);
 }
@@ -317,7 +317,7 @@ function OneSkill({
               onClick={() => onFocus({ kind: "change", skill: skill.name })}
             >
               <MessageCircle />
-              Ask Takewon To Change It
+              Ask takewon To Change It
             </Button>
             <Button
               variant="ghost"
@@ -336,7 +336,7 @@ function OneSkill({
             </Button>
           </div>
           <p className="text-muted-foreground text-sm text-pretty">
-            Nobody writes skills by hand. Tell Takewon what to change in the chat on the right; it
+            Nobody writes skills by hand. Tell takewon what to change in the chat on the right; it
             updates the draft, the check runs again, and you try it before publishing.
           </p>
         </div>
@@ -349,8 +349,8 @@ function OneSkill({
 function Findings({ check }: { check: SkillCheck }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">What Takewon checked</h3>
-      <ul aria-label="What Takewon checked" className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium">What takewon checked</h3>
+      <ul aria-label="What takewon checked" className="flex flex-col gap-2">
         {check.findings.map((finding) => (
           <li
             key={`${finding.title}:${finding.detail}`}
@@ -419,7 +419,7 @@ function Library({
       <div className="flex flex-col gap-1">
         <h2 className="font-medium">Add From Library</h2>
         <p className="text-muted-foreground text-sm text-pretty">
-          Skills people share on skills.sh. Takewon checks each one before it can come in: its
+          Skills people share on skills.sh. takewon checks each one before it can come in: its
           instructions and pages are copied, its scripts never are.
         </p>
       </div>

@@ -186,7 +186,7 @@ function RunForEveryone({ connection }: { connection: Connection }) {
   return (
     <SettingsSection
       title="The Toolkit You Run"
-      description="Lent to every team on this copy of Takewon. Only you see this."
+      description="Lent to every team on this copy of takewon. Only you see this."
       data-testid="toolkit-you-run"
     >
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">

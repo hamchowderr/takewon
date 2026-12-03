@@ -2,8 +2,8 @@ import { execSync } from "node:child_process";
 
 import { expect, test } from "./test";
 
-// A team that moved from Takewon's server to its own: a video it uploaded before stays on
-// Takewon's storage. In a real browser, it is labelled so in the library and on its page,
+// A team that moved from takewon's server to its own: a video it uploaded before stays on
+// takewon's storage. In a real browser, it is labelled so in the library and on its page,
 // instead of looking like any other file that then cannot be opened.
 
 const stamp = Date.now().toString(36);
@@ -11,7 +11,7 @@ const TOOLKIT = "http://127.0.0.1:8767";
 // Set to a folder to keep screenshots, as sent with the pull request.
 const SHOTS = process.env.LEFT_BEHIND_SHOTS;
 
-test("a video left on Takewon's storage is labelled in the library and on its page", async ({
+test("a video left on takewon's storage is labelled in the library and on its page", async ({
   page,
 }) => {
   await page.goto("/sign-up");
@@ -52,7 +52,7 @@ test("a video left on Takewon's storage is labelled in the library and on its pa
   );
 
   await page.goto("/library");
-  const label = page.getByText("On Takewon's storage").first();
+  const label = page.getByText("On takewon's storage").first();
   await expect(label).toBeVisible({ timeout: 30_000 });
   await expect(label).toHaveAttribute("title", /still plays and runs from there/);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Library.png` });
@@ -62,6 +62,6 @@ test("a video left on Takewon's storage is labelled in the library and on its pa
     .first()
     .click();
   await expect(page).toHaveURL(/\/library\//);
-  await expect(page.getByText("On Takewon's storage")).toBeVisible();
+  await expect(page.getByText("On takewon's storage")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/File Page.png` });
 });

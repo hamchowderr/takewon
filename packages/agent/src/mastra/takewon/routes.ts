@@ -330,7 +330,7 @@ export const createTakewonRoutes = () => [
     method: "GET",
     handler: async (c) => {
       const teamId = sessionOf(resourceIdOf(c))?.organizationId;
-      if (!teamId) return c.json({ error: "Open a team in Takewon first." }, 401);
+      if (!teamId) return c.json({ error: "Open a team in takewon first." }, 401);
       try {
         return c.json(await agentKnowledge(teamId));
       } catch (caught) {
@@ -345,7 +345,7 @@ export const createTakewonRoutes = () => [
       const resourceId = resourceIdOf(c);
       const teamId = sessionOf(resourceId)?.organizationId;
       const person = resourceId ? personOf(resourceId) : null;
-      if (!teamId || !person) return c.json({ error: "Open a team in Takewon first." }, 401);
+      if (!teamId || !person) return c.json({ error: "Open a team in takewon first." }, 401);
       const parsed = newPage.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) return c.json({ error: "A page needs a name and some text." }, 400);
       try {

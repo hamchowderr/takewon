@@ -35,7 +35,7 @@ test("the tour walks someone new around the dashboard once, and again when they 
   await page.goto("/?tour=start");
   // The card itself: on a phone the menu sheet closing is a dialog too for a moment.
   const card = page.locator("[data-tour-card]");
-  await expect(card).toContainText("Welcome to Takewon");
+  await expect(card).toContainText("Welcome to takewon");
   await expect(card).toContainText("Step 1 of 10");
   await expect(page).toHaveURL(/\/$/);
 
@@ -73,7 +73,7 @@ test("the tour walks someone new around the dashboard once, and again when they 
   // It can always be taken again from the user menu, and Escape closes it.
   await page.getByRole("button", { name: "Open user menu" }).click();
   await page.getByRole("menuitem", { name: "Take The Tour" }).click();
-  await expect(card).toContainText("Welcome to Takewon");
+  await expect(card).toContainText("Welcome to takewon");
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
 
@@ -97,7 +97,7 @@ test("the tour walks someone new around the dashboard once, and again when they 
   await page.getByRole("button", { name: "Toggle Sidebar" }).click();
   await page.getByRole("button", { name: "Open user menu" }).click();
   await page.getByRole("menuitem", { name: "Take The Tour" }).click();
-  await expect(card).toContainText("Welcome to Takewon");
+  await expect(card).toContainText("Welcome to takewon");
   await card.getByRole("button", { name: "Show me" }).click();
   await expect(card).toContainText("Step 2 of 10");
   const box = (await card.boundingBox())!;
