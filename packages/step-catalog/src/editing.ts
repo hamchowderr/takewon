@@ -756,7 +756,7 @@ export const editingRecipes: StepDefinition[] = [
     readsFirst: ["audio_url"],
     blanks: {
       image_urls: z
-        .array(z.object({ image_url: z.string().url() }))
+        .array(z.object({ image_url: z.string().url().describe("URL of one picture") }))
         .min(1)
         .max(30)
         .describe("The pictures, in the order they show"),

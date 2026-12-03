@@ -52,7 +52,7 @@ afterEach(() => {
 
 const draft = {
   subject: "New: Best Moments",
-  body: "Takewon now finds the best parts of a video.\n\nTry it on your next upload.",
+  body: "takewon now finds the best parts of a video.\n\nTry it on your next upload.",
   audience: "news" as const,
 };
 
@@ -122,7 +122,7 @@ describe("sending an email", () => {
       "b@example.com",
     ]);
     expect(emails[0].subject).toBe("New: Best Moments");
-    expect(emails[0].text).toContain("You get this because you asked for Takewon product news.");
+    expect(emails[0].text).toContain("You get this because you asked for takewon product news.");
     const links = emails.map((email) => email.headers?.["List-Unsubscribe"]);
     expect(new Set(links).size).toBe(2);
     expect(emails[0].headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");

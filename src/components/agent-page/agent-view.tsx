@@ -60,7 +60,7 @@ export function AgentView() {
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold tracking-tight">Agent</h1>
             <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-              Takewon, as {team.name} set it up. Anyone on the team can see it; owners and admins
+              takewon, as {team.name} set it up. Anyone on the team can see it; owners and admins
               change it.
             </p>
           </div>
@@ -204,7 +204,7 @@ function PublishBar({ agent }: { agent: LoadedAgent }) {
           <span className="text-muted-foreground">
             {agent.published
               ? `The agent uses version ${agent.published} until you publish.`
-              : "The agent uses Takewon's own setup until you publish."}
+              : "The agent uses takewon's own setup until you publish."}
           </span>
         </p>
         {agent.canEdit && !writingNote && (

@@ -36,10 +36,10 @@ describe("the Slack app manifest", () => {
     expect(manifest.oauth_config.scopes.bot).toContain("files:write");
   });
 
-  test("names the app and its bot Takewon", () => {
+  test("names the app and its bot takewon", () => {
     const manifest = slackManifest("https://d.test");
-    expect(manifest.display_information.name).toBe("Takewon");
-    expect(manifest.features.bot_user.display_name).toBe("Takewon");
+    expect(manifest.display_information.name).toBe("takewon");
+    expect(manifest.features.bot_user.display_name).toBe("takewon");
   });
 
   test("opens Slack's create-an-app page with the manifest filled in", () => {

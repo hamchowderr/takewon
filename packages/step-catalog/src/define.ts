@@ -42,6 +42,12 @@ export interface StepDefinition<TInput extends z.ZodObject = z.ZodObject> {
    */
   values?: Record<string, string>;
   /**
+   * For a step whose result is data, what its result holds: a path in the result (as a
+   * later step's placeholder reads it, after "result.") and what is there. "" is the whole
+   * result, for a step that answers with a bare list.
+   */
+  results?: Record<string, string>;
+  /**
    * Settings this step needs switched on to make one of its values. Applied by the runner
    * only when a later step is waiting for that value.
    */

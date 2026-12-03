@@ -33,7 +33,7 @@ describe("team limits by edition", () => {
     expect(org.membershipLimit).toBe(1);
     expect(org.organizationLimit).toBe(1);
     await expect(org.organizationHooks.beforeCreateInvitation()).rejects.toThrow(
-      /Team Members And Sharing needs a Takewon licence key/,
+      /Team Members And Sharing needs a takewon licence key/,
     );
   });
 });

@@ -148,7 +148,7 @@ export const recipes: StepDefinition[] = [
     listInput: { field: "video_urls", itemKey: "video_url" },
     blanks: {
       video_urls: z
-        .array(z.object({ video_url: z.string().url() }))
+        .array(z.object({ video_url: z.string().url().describe("URL of one video") }))
         .min(2)
         .max(20)
         .describe("The videos, in the order they should play"),

@@ -26,7 +26,7 @@ describe("the agent card", () => {
   test("shows the server's model with nothing set, and nothing to save yet", () => {
     show();
     expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("Default");
-    expect(screen.getByText("The model Takewon uses unless you pick one.")).toBeInTheDocument();
+    expect(screen.getByText("The model takewon uses unless you pick one.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "TikTok" })).toHaveAttribute(
       "aria-checked",
       "false",

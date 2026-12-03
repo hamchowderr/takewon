@@ -10,6 +10,12 @@ export const codeExecutePython = defineStep({
   endpoint: "/v1/code/execute/python",
   method: "POST",
   output: "json",
+  results: {
+    result: "What the code returned",
+    stdout: "What the code printed",
+    stderr: "Errors and warnings the code printed",
+    exit_code: "0 when the code finished without an error",
+  },
   primaryInput: null,
   input: z.object({
     code: z.string().describe("Python code to execute"),

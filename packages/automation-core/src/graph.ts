@@ -24,7 +24,8 @@ export interface AutomationNode {
    * "subtitles" writes each video's subtitles in other languages (translated-captions.ts);
    * "send" posts the files that reach it, with the run's details, to an address (send.ts);
    * "edit-style" does no work itself: its edit style is laid onto the steps after it when
-   * a run starts (edit-style.ts).
+   * a run starts (edit-style.ts); "agent" has the team's agent do the job in its prompt
+   * and hand its answer on (agent-step.ts).
    */
   kind:
     | "step"
@@ -44,6 +45,7 @@ export interface AutomationNode {
     | "sound-effects"
     | "cleanup"
     | "footage-check"
+    | "agent"
     | "subtitles"
     | "send"
     | "edit-style";

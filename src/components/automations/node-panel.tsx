@@ -54,6 +54,7 @@ import { nodeTitle } from "@/lib/automations";
 import { fieldLabel } from "@/lib/catalog";
 
 import { TeamApprovalSettings } from "./approval-panel.paid";
+import { AgentStepMain, AgentStepMore } from "./agent-step-settings";
 import { AutomationPicker } from "./automation-picker";
 import { nodeLook } from "./flow-nodes";
 import { LogicSettings } from "./logic-panel";
@@ -551,6 +552,14 @@ export function NodePanel({
         />
       )}
 
+      {node.kind === "agent" && (
+        <AgentStepMain
+          node={node}
+          onChange={onChange}
+          insert={{ automationId, before, startGivesFile }}
+        />
+      )}
+
       {node.kind === "approval" && <TeamApprovalSettings node={node} onChange={onChange} />}
 
       {(node.kind === "if" || node.kind === "wait" || node.kind === "send") && (
@@ -660,6 +669,9 @@ export function NodePanel({
             )}
             {node.kind === "broll" && (
               <BrollMore node={node} onChange={(input) => onChange({ input })} />
+            )}
+            {node.kind === "agent" && (
+              <AgentStepMore node={node} onChange={(input) => onChange({ input })} />
             )}
             {node.kind === "step" && fields && (
               <StepFields

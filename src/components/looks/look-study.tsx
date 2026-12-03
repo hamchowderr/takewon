@@ -159,7 +159,7 @@ export function CopyLookFromVideo({
       )}
       <PasteLink forLook />
       <p className="text-muted-foreground text-xs text-pretty">
-        Takewon looks at the video once to learn its look. Every video after that gets the same
+        takewon looks at the video once to learn its look. Every video after that gets the same
         look.
       </p>
     </div>

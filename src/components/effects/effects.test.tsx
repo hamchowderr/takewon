@@ -112,7 +112,7 @@ describe("the Effects page", () => {
     expect(screen.getByText(/No edit styles yet/)).toBeVisible();
   });
 
-  test("lists Takewon's twelve edit styles on their tab", () => {
+  test("lists takewon's twelve edit styles on their tab", () => {
     place.search = "tab=edit-styles";
     library();
     renderInApp(<EffectsView />);
@@ -130,7 +130,7 @@ describe("an effect's own page", () => {
     library();
     renderInApp(<EffectView />);
     expect(screen.getByRole("heading", { name: "Big Words" })).toBeVisible();
-    expect(screen.getByText("Motion graphic · Takewon")).toBeVisible();
+    expect(screen.getByText("Motion graphic · takewon")).toBeVisible();
     expect(screen.getByText(/It sits at the top for about 3 seconds\./)).toBeVisible();
     expect(screen.getByText(/It needs the speaker cut out from the background\./)).toBeVisible();
     expect(screen.getByText("builtin:piece/big_text")).toBeVisible();
@@ -168,7 +168,7 @@ describe("an effect's own page", () => {
     library();
     renderInApp(<EffectView />);
     expect(screen.getByRole("heading", { name: "Boardroom" })).toBeVisible();
-    expect(screen.getByText("Edit style · Takewon")).toBeVisible();
+    expect(screen.getByText("Edit style · takewon")).toBeVisible();
     expect(screen.getByText("Captions: Clean.")).toBeVisible();
     expect(screen.getByText(/Use it with the Edit In A Style step/)).toBeVisible();
   });

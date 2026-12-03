@@ -113,7 +113,7 @@ const KITS: {
 }[] = [
   {
     slug: "sounds-takewon",
-    name: "Takewon Sounds",
+    name: "takewon Sounds",
     summary: "The sounds every motion style plays when no kit is picked.",
     whenToUse: "Any video; a safe, neutral set.",
     tags: ["default", "neutral"],
