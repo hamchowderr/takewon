@@ -1306,6 +1306,11 @@ export const keepFinished = internalAction({
       runId: args.runId,
       keys: [...placed.map((one) => one.key), ...extra],
     });
+    // And to OneDrive.
+    await ctx.runMutation(internal.oneDriveSend.queueSends, {
+      runId: args.runId,
+      keys: [...placed.map((one) => one.key), ...extra],
+    });
     return kept;
   },
 });

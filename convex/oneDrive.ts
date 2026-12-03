@@ -104,6 +104,11 @@ export const forTeam = query({
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .order("desc")
       .take(20);
+    const sends = await ctx.db
+      .query("oneDriveSends")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .order("desc")
+      .take(10);
     return {
       ready: ready(),
       me: mine
@@ -125,6 +130,18 @@ export const forTeam = query({
         _id: one._id,
         name: one.name,
         path: one.path,
+        status: one.status,
+        error: one.error ?? null,
+      })),
+      sends: sends.map((one) => ({
+        _id: one._id,
+        name: one.name,
+        automationName: one.automationName,
+        folder: one.folder,
+        oneDrivePath: one.oneDrivePath ?? null,
+        webUrl: one.webUrl ?? null,
+        size: one.size,
+        offset: one.offset,
         status: one.status,
         error: one.error ?? null,
       })),
@@ -194,6 +211,16 @@ export const disconnect = mutation({
 /** Removes a OneDrive connection and everything kept only for it. */
 async function forget(ctx: MutationCtx, row: Doc<"oneDriveConnections">): Promise<void> {
   await forgetFolders(ctx, row._id);
+  // Automations that sent files to it stop doing so.
+  const automations = await ctx.db
+    .query("automations")
+    .withIndex("by_organization", (q) => q.eq("organizationId", row.organizationId))
+    .take(500);
+  for (const automation of automations) {
+    if (automation.oneDriveSend?.connectionId === row._id) {
+      await ctx.db.patch(automation._id, { oneDriveSend: undefined });
+    }
+  }
   if (row.subscriptionId) {
     await ctx.scheduler.runAfter(0, internal.oneDriveWatch.unwatch, {
       subscriptionId: row.subscriptionId,
