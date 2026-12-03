@@ -43,6 +43,12 @@ crons.hourly(
 // change notice missed.
 crons.interval("check Microsoft 365 recordings", { minutes: 15 }, internal.microsoft.sweep, {});
 crons.interval("check watched Dropbox folders", { minutes: 15 }, internal.dropbox.sweep, {});
+crons.interval(
+  "check watched Google Drive folders",
+  { minutes: 5 },
+  internal.googleDrive.sweep,
+  {},
+);
 
 // Forgets webhook calls' Idempotency-Keys after a day.
 crons.daily(
