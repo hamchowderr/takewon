@@ -29,59 +29,52 @@ export type StackSaved = {
 
 /** The AI gateways Mastra has built in, which the agent's model runs through (stack.rs). */
 export type Gateway =
-  | "openrouter"
-  | "vercel"
-  | "mastra"
-  | "requesty"
-  | "merge-gateway"
-  | "netlify"
-  | "neon";
+  "openrouter" | "vercel" | "mastra" | "requesty" | "merge-gateway" | "netlify" | "neon";
 
-export const GATEWAYS: Record<Gateway, { name: string; key: string; site: string; url: string }> =
-  {
-    openrouter: {
-      name: "OpenRouter",
-      key: "OpenRouter key",
-      site: "openrouter.ai",
-      url: "https://openrouter.ai/keys",
-    },
-    vercel: {
-      name: "Vercel AI Gateway",
-      key: "Vercel AI Gateway key",
-      site: "vercel.com",
-      url: "https://vercel.com/ai-gateway",
-    },
-    mastra: {
-      name: "Mastra Gateway",
-      key: "Mastra Gateway key",
-      site: "projects.mastra.ai",
-      url: "https://projects.mastra.ai",
-    },
-    requesty: {
-      name: "Requesty",
-      key: "Requesty key",
-      site: "requesty.ai",
-      url: "https://requesty.ai",
-    },
-    "merge-gateway": {
-      name: "Merge Gateway",
-      key: "Merge Gateway key",
-      site: "merge.dev",
-      url: "https://docs.merge.dev/merge-gateway",
-    },
-    netlify: {
-      name: "Netlify AI Gateway",
-      key: "Netlify token",
-      site: "netlify.com",
-      url: "https://docs.netlify.com/build/ai-gateway/overview/",
-    },
-    neon: {
-      name: "Neon AI Gateway",
-      key: "Neon AI Gateway token",
-      site: "neon.com",
-      url: "https://neon.com/docs",
-    },
-  };
+export const GATEWAYS: Record<Gateway, { name: string; key: string; site: string; url: string }> = {
+  openrouter: {
+    name: "OpenRouter",
+    key: "OpenRouter key",
+    site: "openrouter.ai",
+    url: "https://openrouter.ai/keys",
+  },
+  vercel: {
+    name: "Vercel AI Gateway",
+    key: "Vercel AI Gateway key",
+    site: "vercel.com",
+    url: "https://vercel.com/ai-gateway",
+  },
+  mastra: {
+    name: "Mastra Gateway",
+    key: "Mastra Gateway key",
+    site: "projects.mastra.ai",
+    url: "https://projects.mastra.ai",
+  },
+  requesty: {
+    name: "Requesty",
+    key: "Requesty key",
+    site: "requesty.ai",
+    url: "https://requesty.ai",
+  },
+  "merge-gateway": {
+    name: "Merge Gateway",
+    key: "Merge Gateway key",
+    site: "merge.dev",
+    url: "https://docs.merge.dev/merge-gateway",
+  },
+  netlify: {
+    name: "Netlify AI Gateway",
+    key: "Netlify token",
+    site: "netlify.com",
+    url: "https://docs.netlify.com/build/ai-gateway/overview/",
+  },
+  neon: {
+    name: "Neon AI Gateway",
+    key: "Neon AI Gateway token",
+    site: "neon.com",
+    url: "https://neon.com/docs",
+  },
+};
 
 function keyHint(gateway: Gateway): string {
   const { site, url } = GATEWAYS[gateway];
@@ -152,6 +145,14 @@ const TOKEN_PAGE = "https://dash.cloudflare.com/profile/api-tokens";
 
 const MARKS = { ok: "✓", warn: "!", fail: "✕" } as const;
 
+/** The setup's parts, listed beside the form; each scrolls to its section. */
+const PARTS = [
+  { id: "check", label: "This computer" },
+  { id: "storage", label: "Storage" },
+  { id: "model", label: "AI model" },
+  { id: "addresses", label: "Addresses" },
+] as const;
+
 /** A backup's folder name (its time in UTC) in the person's own time. */
 export function whenBackedUp(name: string): string {
   const match = /^(\d{4}-\d{2}-\d{2}) (\d{2})(\d{2})$/.exec(name);
@@ -181,141 +182,180 @@ export async function startRun(
 ): Promise<void> {
   document.title = NAME;
   root.innerHTML = html`
-    <div class="connect run">
-      <div class="brand">${mark}<span>${NAME}</span></div>
-      <h1>Run ${NAME} on this computer</h1>
-      <p class="lead">
-        Everything runs here, in Docker. Automations only run while this computer is on and awake,
-        so for a team an always-on computer, such as a Mac Mini, or a rented server is the better
-        home.
-      </p>
+    <div class="run">
+      <aside class="run-side">
+        <div class="brand">${mark}<span>${NAME}</span></div>
+        <h1>Run ${NAME} on this computer</h1>
+        <p class="lead">
+          Everything runs here, in Docker. Automations only run while this computer is on and awake,
+          so for a team an always-on computer, such as a Mac Mini, or a rented server is the better
+          home.
+        </p>
+        <ol class="parts" aria-label="Setup">
+          ${PARTS.map(
+            ({ id, label }, index) =>
+              html`<li data-part="${id}">
+                <button type="button" class="part">
+                  <span class="part-mark" aria-hidden="true">${index + 1}</span>${label}
+                </button>
+              </li>`,
+          ).join("")}
+        </ol>
+        <button type="button" class="link back">Back</button>
+      </aside>
 
-      <section class="here" hidden aria-labelledby="here-title">
-        <h2 id="here-title">On this computer</h2>
-        <p class="hint here-status"></p>
-        <div class="actions">
-          <button type="button" class="primary open-here">Open it</button>
-          <button type="button" class="secondary update">Update</button>
-          <button type="button" class="secondary back-up">Back up now</button>
-        </div>
-        <p class="hint backup-result" aria-live="polite"></p>
-        <div class="restore" hidden>
-          <label for="restore-from">Bring back a backup</label>
-          <div class="restore-pick">
-            <select id="restore-from"></select>
-            <button type="button" class="secondary restore-ask">Bring it back</button>
+      <div class="run-main">
+        <section class="panel here" hidden aria-labelledby="here-title">
+          <h2 id="here-title">On this computer</h2>
+          <p class="hint here-status"></p>
+          <div class="actions">
+            <button type="button" class="primary open-here">Open it</button>
+            <button type="button" class="secondary update">Update</button>
+            <button type="button" class="secondary back-up">Back up now</button>
           </div>
-          <div class="restore-confirm" hidden>
-            <p class="hint restore-what"></p>
-            <div class="actions">
-              <button type="button" class="primary restore-go">Bring it back</button>
-              <button type="button" class="link restore-cancel">Cancel</button>
+          <p class="hint backup-result" aria-live="polite"></p>
+          <div class="restore" hidden>
+            <label for="restore-from">Bring back a backup</label>
+            <div class="restore-pick">
+              <select id="restore-from"></select>
+              <button type="button" class="secondary restore-ask">Bring it back</button>
             </div>
+            <div class="restore-confirm" hidden>
+              <p class="hint restore-what"></p>
+              <div class="actions">
+                <button type="button" class="primary restore-go">Bring it back</button>
+                <button type="button" class="link restore-cancel">Cancel</button>
+              </div>
+            </div>
+            <p class="hint restore-result" aria-live="polite"></p>
           </div>
-          <p class="hint restore-result" aria-live="polite"></p>
-        </div>
-        <button type="button" class="link change">Change its settings</button>
-      </section>
+          <button type="button" class="link change">Change its settings</button>
+        </section>
 
-      <section class="check" aria-labelledby="check-title">
-        <h2 id="check-title">This computer</h2>
-        <ul class="items" aria-live="polite"></ul>
-        <button type="button" class="secondary check-again">Check again</button>
-      </section>
+        <section class="panel check" id="part-check" aria-labelledby="check-title">
+          <h2 id="check-title">This computer</h2>
+          <p class="hint">What ${NAME} needs here, checked now.</p>
+          <ul class="items" aria-live="polite"></ul>
+          <button type="button" class="secondary check-again">Check again</button>
+        </section>
 
-      <form class="settings" novalidate hidden aria-labelledby="settings-title">
-        <h2 id="settings-title">Your bucket and keys</h2>
-        <p class="hint">
-          Videos are kept in your own bucket: Cloudflare R2, AWS S3, Backblaze B2 or any S3-style
-          storage. Only this computer holds its keys.
-        </p>
-        ${field("endpoint", "Bucket endpoint", "For R2: https://&lt;account id&gt;.r2.cloudflarestorage.com")}
-        ${field("name", "Bucket name")} ${field("accessKey", "Access key")}
-        ${field("secretKey", "Secret key", "", "password")}
-        ${field("region", "Region", "Leave empty for R2.")}
-        ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
-        <label class="field">
-          <span>AI gateway</span>
-          <select name="gateway">
-            ${(Object.keys(GATEWAYS) as Gateway[])
-              .map((id) => html`<option value="${id}">${GATEWAYS[id].name}</option>`)
-              .join("")}
-          </select>
-          <small>Where the agent's model runs.</small>
-        </label>
-        <label class="field model-key">
-          <span>${GATEWAYS.openrouter.key}</span>
-          <input name="modelKey" type="password" spellcheck="false" autocomplete="off" />
-          <small>${keyHint("openrouter")}</small>
-        </label>
-        <div class="netlify-site" hidden>${field("siteId", "Netlify site ID")}</div>
-        <h2>Addresses</h2>
-        <p class="hint">
-          Teammates, phones and webhooks reach this computer at https addresses on your own domain.
-        </p>
-        <fieldset class="ways">
-          <legend>How they're made</legend>
-          <label class="way">
-            <input type="radio" name="way" value="cloudflare" checked />
-            <span
-              ><strong>Make them with Cloudflare</strong><br /><small
-                >A free Cloudflare Tunnel. Nothing to open on your router.</small
-              ></span
-            >
-          </label>
-          <label class="way">
-            <input type="radio" name="way" value="own" />
-            <span
-              ><strong>I have my own</strong><br /><small
-                >A tunnel or reverse proxy you set up yourself.</small
-              ></span
-            >
-          </label>
-        </fieldset>
-        <div class="cloudflare">
-          ${field(
-            "cfToken",
-            "Cloudflare token",
-            html`Make one at
-              <a href="${TOKEN_PAGE}" target="_blank" rel="noreferrer">dash.cloudflare.com</a>
-              with Zone: Read, DNS: Edit and Cloudflare Tunnel: Edit. ${NAME} uses it once and
-              doesn't keep it.`,
-            "password",
-          )}
-          <button type="button" class="secondary find-domains">Find my domains</button>
-          <label class="field">
-            <span>Domain</span>
-            <select name="domain" disabled>
-              <option value="">Find your domains first</option>
-            </select>
-          </label>
-          ${field("tunnelName", "Name", "The first part of every address.")}
-          <p class="hint preview" aria-live="polite"></p>
-        </div>
-        <div class="own" hidden>
-          ${field("dashboard", "Dashboard", "Such as https://app.example.com, to port 3000")}
-          ${field("api", "Convex API", "To port 3210")}
-          ${field("site", "Convex HTTP actions", "To port 3211")}
-          ${field("agent", "Agent server", "To port 4111")}
-          ${field("toolkit", "Toolkit", "To port 8080")}
-        </div>
-        <p class="error" role="alert" hidden></p>
-        <button type="submit" class="primary">Save and start</button>
-      </form>
+        <form class="settings" novalidate hidden aria-label="Settings">
+          <section class="panel" id="part-storage" aria-labelledby="storage-title">
+            <h2 id="storage-title">Storage</h2>
+            <p class="hint">
+              Videos are kept in your own bucket: Cloudflare R2, AWS S3, Backblaze B2 or any
+              S3-style storage. Only this computer holds its keys.
+            </p>
+            ${field("endpoint", "Bucket endpoint", "For R2: https://&lt;account id&gt;.r2.cloudflarestorage.com")}
+            <div class="row">
+              ${field("name", "Bucket name")} ${field("region", "Region", "Leave empty for R2.")}
+            </div>
+            <div class="row">
+              ${field("accessKey", "Access key")}
+              ${field("secretKey", "Secret key", "", "password")}
+            </div>
+            ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
+          </section>
 
-      <section class="start" hidden aria-labelledby="start-title">
-        <h2 id="start-title">Starting ${NAME}</h2>
-        <ol class="steps"></ol>
-        <p class="hint awake">
-          From now on ${NAME} keeps this computer awake and opens when you sign in, so automations
-          keep running. Turn either off from its icon in the menu bar or taskbar. A laptop with its
-          lid closed still sleeps.
-        </p>
-        <p class="error start-error" role="alert" hidden></p>
-        <button type="button" class="primary try-again" hidden>Try again</button>
-      </section>
+          <section class="panel" id="part-model" aria-labelledby="model-title">
+            <h2 id="model-title">AI model</h2>
+            <p class="hint">The agent's model runs through an AI gateway. One key covers it.</p>
+            <div class="row">
+              <label class="field">
+                <span>AI gateway</span>
+                <select name="gateway">
+                  ${(Object.keys(GATEWAYS) as Gateway[])
+                    .map((id) => html`<option value="${id}">${GATEWAYS[id].name}</option>`)
+                    .join("")}
+                </select>
+              </label>
+              <label class="field model-key">
+                <span>${GATEWAYS.openrouter.key}</span>
+                <input name="modelKey" type="password" spellcheck="false" autocomplete="off" />
+                <small>${keyHint("openrouter")}</small>
+              </label>
+            </div>
+            <div class="netlify-site" hidden>${field("siteId", "Netlify site ID")}</div>
+          </section>
 
-      <button type="button" class="link back">Back</button>
+          <section class="panel" id="part-addresses" aria-labelledby="addresses-title">
+            <h2 id="addresses-title">Addresses</h2>
+            <p class="hint">
+              Teammates, phones and webhooks reach this computer at https addresses on your own
+              domain.
+            </p>
+            <fieldset class="ways">
+              <legend class="sr-only">How they're made</legend>
+              <label class="way">
+                <input type="radio" name="way" value="cloudflare" checked />
+                <span
+                  ><strong>Make them with Cloudflare</strong
+                  ><small>A free Cloudflare Tunnel. Nothing to open on your router.</small></span
+                >
+              </label>
+              <label class="way">
+                <input type="radio" name="way" value="own" />
+                <span
+                  ><strong>I have my own</strong
+                  ><small>A tunnel or reverse proxy you set up yourself.</small></span
+                >
+              </label>
+            </fieldset>
+            <div class="cloudflare">
+              <div class="with-button">
+                ${field(
+                  "cfToken",
+                  "Cloudflare token",
+                  html`Make one at
+                    <a href="${TOKEN_PAGE}" target="_blank" rel="noreferrer">dash.cloudflare.com</a>
+                    with Zone: Read, DNS: Edit and Cloudflare Tunnel: Edit. ${NAME} uses it once and
+                    doesn't keep it.`,
+                  "password",
+                )}
+                <button type="button" class="secondary find-domains">Find my domains</button>
+              </div>
+              <div class="row">
+                <label class="field">
+                  <span>Domain</span>
+                  <select name="domain" disabled>
+                    <option value="">Find your domains first</option>
+                  </select>
+                </label>
+                ${field("tunnelName", "Name", "The first part of every address.")}
+              </div>
+              <p class="hint preview" aria-live="polite"></p>
+            </div>
+            <div class="own" hidden>
+              ${field("dashboard", "Dashboard", "Such as https://app.example.com, to port 3000")}
+              <div class="row">
+                ${field("api", "Convex API", "To port 3210")}
+                ${field("site", "Convex HTTP actions", "To port 3211")}
+              </div>
+              <div class="row">
+                ${field("agent", "Agent server", "To port 4111")}
+                ${field("toolkit", "Toolkit", "To port 8080")}
+              </div>
+            </div>
+          </section>
+
+          <div class="save-bar">
+            <p class="error" role="alert" hidden></p>
+            <button type="submit" class="primary">Save and start</button>
+          </div>
+        </form>
+
+        <section class="panel start" hidden aria-labelledby="start-title">
+          <h2 id="start-title">Starting ${NAME}</h2>
+          <ol class="steps"></ol>
+          <p class="hint awake">
+            From now on ${NAME} keeps this computer awake and opens when you sign in, so automations
+            keep running. Turn either off from its icon in the menu bar or taskbar. A laptop with
+            its lid closed still sleeps.
+          </p>
+          <p class="error start-error" role="alert" hidden></p>
+          <button type="button" class="primary try-again" hidden>Try again</button>
+        </section>
+      </div>
     </div>
   `;
 
@@ -340,6 +380,12 @@ export async function startRun(
   const startError = root.querySelector<HTMLElement>(".start-error")!;
   const tryAgain = root.querySelector<HTMLButtonElement>(".try-again")!;
   root.querySelector<HTMLButtonElement>(".back")!.addEventListener("click", back);
+  const checkPart = root.querySelector<HTMLElement>("[data-part=check]")!;
+  for (const part of root.querySelectorAll<HTMLElement>("[data-part]")) {
+    part.querySelector("button")!.addEventListener("click", () => {
+      root.querySelector(`#part-${part.dataset.part}`)?.scrollIntoView({ behavior: "smooth" });
+    });
+  }
 
   const input = (name: string) => form.querySelector<HTMLInputElement>(`[name=${name}]`)!;
   const cloudflare = form.querySelector<HTMLElement>(".cloudflare")!;
@@ -405,6 +451,7 @@ export async function startRun(
         }),
       );
       form.hidden = !result.ready || !wantForm;
+      checkPart.dataset.state = result.ready ? "done" : "blocked";
     } catch (problem) {
       items.replaceChildren(
         Object.assign(document.createElement("li"), {

@@ -112,6 +112,42 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("the setup's layout", () => {
+  test("lists its parts beside the form, each going to its section", async () => {
+    const { root } = await render(fakeApi().api);
+    const parts = [...root.querySelectorAll<HTMLElement>(".parts [data-part]")];
+    expect(parts.map((part) => part.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      "1This computer",
+      "2Storage",
+      "3AI model",
+      "4Addresses",
+    ]);
+    for (const part of parts) {
+      expect(root.querySelector(`#part-${part.dataset.part}`)).not.toBeNull();
+    }
+    const scroll = vi.fn();
+    $<HTMLElement>(root, "#part-model").scrollIntoView = scroll;
+    $<HTMLButtonElement>(root, "[data-part=model] button").click();
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  test("marks the computer check done, or blocked when something is missing", async () => {
+    const ready = await render(fakeApi().api);
+    expect($<HTMLElement>(ready.root, "[data-part=check]").dataset.state).toBe("done");
+    document.body.innerHTML = "";
+    const blocked = await render(fakeApi({ check: vi.fn(async () => NO_DOCKER) }).api);
+    expect($<HTMLElement>(blocked.root, "[data-part=check]").dataset.state).toBe("blocked");
+  });
+
+  test("puts short bucket fields side by side and the save button after every section", async () => {
+    const { root } = await render(fakeApi().api);
+    const row = $<HTMLElement>(root, "[name=name]").closest(".row");
+    expect(row?.querySelector("[name=region]")).not.toBeNull();
+    const form = $<HTMLFormElement>(root, ".settings");
+    expect(form.lastElementChild?.querySelector("button[type=submit]")).not.toBeNull();
+  });
+});
+
 describe("running it on this computer", () => {
   test("is offered from the Connect screen", async () => {
     const root = document.createElement("main");
