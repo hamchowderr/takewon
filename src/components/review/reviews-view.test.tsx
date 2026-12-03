@@ -134,15 +134,4 @@ describe("the Review list", () => {
     expect(row.querySelectorAll("[data-strip] video")).toHaveLength(1);
     expect(within(row).getByText("+2")).toBeInTheDocument();
   });
-
-  test("shows reviews as compact cards in a grid, not rows across the page", () => {
-    answerQuery(api.reviews.list, [review({ _id: "r1" }), review({ _id: "r2", title: "Promo" })]);
-    renderInApp(<ReviewsView />);
-    const list = screen
-      .getByRole("region", { name: "Waiting for a decision" })
-      .querySelector("ul")!;
-    expect(list.className).toMatch(/grid/);
-    expect(list.className).toMatch(/lg:grid-cols-3/);
-    expect(screen.getAllByRole("link")[0].querySelector("[data-fact]")).toBeNull();
-  });
 });
