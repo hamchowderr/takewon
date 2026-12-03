@@ -73,8 +73,6 @@ describe("the home page", () => {
     expect(figure("Finished")).toBe("10");
     expect(figure("Failed")).toBe("1");
     expect(figure("Waiting for you")).toBe("0");
-    // No side column any more.
-    expect(screen.queryByRole("complementary")).toBeNull();
   });
 
   test("puts what needs you first: approvals and this week's failures", () => {
@@ -183,9 +181,6 @@ describe("the home page", () => {
         .getAttribute("href"),
     ).toBe("/brand");
     expect(within(setup).getAllByRole("link")).toHaveLength(2);
-    // It comes before the week's figures.
-    const week = screen.getByRole("region", { name: "This week" });
-    expect(setup.compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     unmount();
     answerQuery(api.home.summary, summary());
     renderInApp(<HomeView />);

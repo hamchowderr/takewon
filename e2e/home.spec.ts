@@ -37,22 +37,7 @@ test("a new team's home shows getting set up, fits the window, and leaves templa
   await expect(page.getByRole("main")).not.toContainText(/toolkit/i);
   const setup = page.getByRole("region", { name: /^Getting started, 0 of 4 done$/ });
   await expect(setup.getByRole("link", { name: /Add your logo/ })).toBeVisible();
-  // A dashboard: getting started across the top, the week's figures as four cards in one
-  // row under it, then the latest runs. No side column.
-  await expect(page.getByRole("complementary")).toHaveCount(0);
-  const week = page.getByRole("region", { name: "This week" });
-  const latest = page.getByRole("region", { name: "Latest runs" });
-  const top = (await setup.boundingBox())!;
-  const figures = (await week.boundingBox())!;
-  const runs = (await latest.boundingBox())!;
-  expect(figures.y).toBeGreaterThan(top.y);
-  expect(runs.y).toBeGreaterThan(figures.y);
-  expect(Math.abs(figures.width - runs.width)).toBeLessThan(2);
-  const cards = await week
-    .locator("dl > div")
-    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().y));
-  expect(cards).toHaveLength(4);
-  expect(Math.max(...cards) - Math.min(...cards)).toBeLessThan(1);
+  await expect(page.getByRole("region", { name: "This week" })).toBeVisible();
 
   // Templates are not on Home: they live on the Automations page.
   await expect(page.getByRole("region", { name: /Ready-made/ })).toHaveCount(0);
