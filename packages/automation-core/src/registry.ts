@@ -6,19 +6,34 @@
  */
 import {
   allSteps,
+  CAROUSEL_LAYOUT_IDS,
+  CAROUSEL_LAYOUTS,
   currentTeamSteps,
   getStep,
   isHiddenStep,
   userInputJsonSchema,
-} from "@ncat-dash/step-catalog";
-import type { StepCategory, StepDefinition } from "@ncat-dash/step-catalog";
+} from "@takewon/step-catalog";
+import type { StepCategory, StepDefinition } from "@takewon/step-catalog";
 
 import type { Brand, BrandKey } from "./brand";
-import { CAPTION_STYLE_SETTING, isCaptionStep } from "./captions";
+import { CAPTION_LANGUAGE_SETTING, CAPTION_STYLE_SETTING, isCaptionStep } from "./captions";
+import { CAROUSEL_DEFAULTS, CAROUSEL_NODE_MAX, MIN_CAROUSEL_SLIDES } from "./carousel";
+import { CLEANUP_DEFAULTS, HOOK_MODES, MAX_HOOKS, MAX_JCUT } from "./cleanup";
+import { FOOTAGE_ACTIONS, FOOTAGE_DEFAULTS, FOOTAGE_SHAPES } from "./footage";
+import {
+  AGENT_ANSWERS,
+  AGENT_FIELD_TYPES,
+  AGENT_STEP_DEFAULTS,
+  MAX_AGENT_FIELDS,
+  MAX_AGENT_INSTRUCTIONS,
+  MAX_AGENT_PROMPT,
+  MAX_AGENT_ROUNDS,
+  MIN_AGENT_ROUNDS,
+} from "./agent-step";
 import { FINISH_CHOICES } from "./chain";
 import { PLATFORMS } from "./clips";
 import type { AutomationNode } from "./graph";
-import { TIME_LIMIT_UNITS, TIME_UP_CHOICES } from "./approval";
+import { TIME_LIMIT_UNITS, TIME_UP_CHOICES } from "./approval.paid";
 import {
   CHECK_NAMES,
   CHECKS,
@@ -38,8 +53,21 @@ import {
   MIN_BROLL_SECONDS,
 } from "./broll";
 import { MAX_CHAPTERS, MAX_MOMENTS, MAX_PADDING, MOMENT_DEFAULTS, MOMENT_EDGES } from "./moments";
-import { MOTION_PRESETS, SOUND_LEVELS, STYLE_SOUNDS, TEAM_STYLE } from "./motion";
+import { EDIT_STRENGTHS, EDIT_STYLE_KIND } from "./edit-style";
+import {
+  MOTION_BUSY,
+  MOTION_PRESETS,
+  SOUND_LEVELS,
+  SPEAKER_EFFECT_GAP,
+  SPEAKER_EFFECT_STYLES,
+  SPEAKER_EFFECTS,
+  STYLE_BUSY,
+  STYLE_SOUNDS,
+  TEAM_STYLE,
+} from "./motion";
 import { MIN_INTERVAL_MINUTES } from "./schedule";
+import { MAX_SUBTITLE_LANGUAGES } from "./translated-captions";
+import { LANGUAGES } from "./translation";
 import type { StarterTrigger } from "./starters";
 
 /** What moves along a connection. Only files do today; "data" is a step's JSON result. */
@@ -57,8 +85,8 @@ export interface JsonSchema {
 export interface NodeType {
   /**
    * Stable name: "trigger:upload", "approval", "clips", "moments", "chapters", "broll",
-   * "broll-plan", "motion", "sound-effects", "export",
-   * "if", "wait", "automation", or "step:<catalog id>".
+   * "broll-plan", "motion", "sound-effects", "cleanup", "footage-check", "subtitles", "export",
+   * "if", "wait", "send", "automation", "edit-style", or "step:<catalog id>".
    * Never rename one that has shipped.
    */
   type: string;
@@ -79,8 +107,13 @@ export interface NodeType {
   makes?: string[];
   /** Settings filled by a named value from an earlier step when left empty. */
   fills?: Record<string, string>;
-  /** Settings filled from the team's brand in Settings when left empty. */
+  /** Settings filled from the team's brand kit on the Brand page when left empty. */
   brand?: Record<string, BrandKey>;
+  /**
+   * A setting the step is passed over without, such as the music it lays under a video:
+   * left empty and not in the team's brand, the run makes nothing there.
+   */
+  skipsWithout?: string;
   /**
    * Settings filled from the file that started the run when left empty, such as its name.
    * Nobody fills these in; they are not shown as settings.
@@ -96,6 +129,35 @@ export interface NodeType {
    * and each way hands on only the files that went that way.
    */
   branches?: string[];
+  /**
+   * What a later step can read from it, each as the part after "steps.<node id>." in a
+   * placeholder, such as "urls" or "result.tempo", with what is there.
+   */
+  results?: NodeResult[];
+}
+
+export interface NodeResult {
+  read: string;
+  description: string;
+}
+
+/** Fills in `results` from what a node type gives. Triggers are read as trigger.* instead. */
+function withResults(nodeType: NodeType, step?: StepDefinition): NodeType {
+  if (nodeType.role === "trigger") return nodeType;
+  const results: NodeResult[] = [];
+  if (nodeType.gives === "file" || nodeType.gives === "files") {
+    results.push(
+      { read: "url", description: "The first file it hands on." },
+      { read: "urls", description: "Every file it hands on, as a list." },
+    );
+  }
+  for (const [path, description] of Object.entries(step?.results ?? {})) {
+    results.push({
+      read: path ? `result.${path}` : "result",
+      description: `${description}. Only there when the step ran as one job.`,
+    });
+  }
+  return { ...nodeType, results };
 }
 
 export const GROUP_LABELS: Record<NodeGroup, string> = {
@@ -108,7 +170,7 @@ export const GROUP_LABELS: Record<NodeGroup, string> = {
   image: "Image",
   recipe: "Recipes",
   team: "Your team's steps",
-  ffmpeg: "FFmpeg",
+  ffmpeg: "Custom edits",
   code: "Code",
   storage: "Storage",
   people: "People",
@@ -194,9 +256,15 @@ const TRIGGERS: NodeType[] = [
         prefix: {
           type: "string",
           description:
-            'The folder to watch, for example "incoming/". Empty watches the whole bucket.',
+            'The folder to watch, for example "Source Videos/". Empty watches the whole bucket.',
         },
         fileType,
+        layout: {
+          type: "string",
+          enum: ["creators"],
+          description:
+            'Set to "creators" when the folder holds one folder per creator, each with hooks/, body/ and optionally endings/ inside: each creator\'s takes then start one run together, a few minutes after the last one lands, with the hook and ending variants step given every take. Leave it out for one run per new file.',
+        },
       },
       required: ["prefix", "fileType"],
     },
@@ -214,19 +282,24 @@ const TRIGGERS: NodeType[] = [
       type: "object",
       properties: {
         schedule: {
+          description: "When it runs: every so many minutes, or once a day at a set time.",
           oneOf: [
             {
               type: "object",
               properties: {
-                mode: { const: "interval" },
-                minutes: { type: "number", minimum: MIN_INTERVAL_MINUTES },
+                mode: { const: "interval", description: "Every so many minutes." },
+                minutes: {
+                  type: "number",
+                  minimum: MIN_INTERVAL_MINUTES,
+                  description: "How many minutes between runs.",
+                },
               },
               required: ["mode", "minutes"],
             },
             {
               type: "object",
               properties: {
-                mode: { const: "daily" },
+                mode: { const: "daily", description: "Once a day at a set time." },
                 time: { type: "string", description: "24-hour time, for example 09:30." },
                 timeZone: { type: "string", description: "For example America/Los_Angeles." },
               },
@@ -338,7 +411,12 @@ const APPROVAL: NodeType = {
         description:
           "How long to wait for a decision, in timeLimitUnit. Leave it out to wait until someone decides. 6 days at most.",
       },
-      timeLimitUnit: { type: "string", enum: [...TIME_LIMIT_UNITS], default: "hours" },
+      timeLimitUnit: {
+        type: "string",
+        enum: [...TIME_LIMIT_UNITS],
+        default: "hours",
+        description: "Whether timeLimit counts hours or days.",
+      },
       whenTimeUp: {
         type: "string",
         enum: [...TIME_UP_CHOICES],
@@ -379,7 +457,7 @@ const MOMENTS: NodeType = {
   type: "moments",
   role: "action",
   group: "ready-made",
-  title: "Best moments",
+  title: "Best Moments",
   description:
     "Finds the strongest moments in each video from its transcript and cuts each one as a clip for a platform. Every clip starts and ends on whole words, from the words' own timestamps. The AI only picks, once per video; the cutting is plain editing. Moments already picked from a video are skipped next time, so running it again finds new ones.",
   takes: "file",
@@ -449,6 +527,64 @@ const MOMENTS: NodeType = {
     required: ["platform"],
   },
   ask: ["platform"],
+  automatic: null,
+};
+
+const CAROUSEL: NodeType = {
+  type: "carousel",
+  role: "action",
+  group: "ready-made",
+  title: "Carousel From A Video",
+  description:
+    "AI reads each video's transcript and writes a carousel from what was said: a hook, the points, a list, a quote or a number, then your call to action. The toolkit draws it in the team's brand colour, font and logo: a PNG for each slide for Instagram and one PDF for a LinkedIn document post. Every slide quotes the words it was made from, and one whose words are not in the transcript word for word is left out. Frame Above and Full Bleed put a picture from the video, from the moment it was said, on each slide.",
+  takes: "file",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      count: {
+        type: "number",
+        minimum: MIN_CAROUSEL_SLIDES,
+        maximum: CAROUSEL_NODE_MAX,
+        default: CAROUSEL_DEFAULTS.count,
+        description: "How many slides, the hook and the call to action included.",
+      },
+      layout: {
+        type: "string",
+        enum: [...CAROUSEL_LAYOUT_IDS],
+        default: CAROUSEL_DEFAULTS.layout,
+        description: `How the slides look: ${CAROUSEL_LAYOUTS.map((one) => `${one.id} (${one.title}: ${one.description})`).join(" ")}`,
+      },
+      size: {
+        type: "string",
+        enum: ["4:5", "1:1"],
+        default: CAROUSEL_DEFAULTS.size,
+        description: "4:5 is Instagram's tall 1080 by 1350; 1:1 is square. LinkedIn takes the PDF of either.",
+      },
+      cta: {
+        type: "string",
+        default: CAROUSEL_DEFAULTS.cta,
+        description: "The last slide's words, such as Follow for more. Empty for no last slide.",
+      },
+      handle: {
+        type: "string",
+        default: "",
+        description: 'Your handle, such as "@anaruiz", on the foot of each slide and the last slide.',
+      },
+      name: {
+        type: "string",
+        default: "",
+        description: "Your name, on the foot of each slide and under quotes.",
+      },
+      lookFor: {
+        type: "string",
+        default: "",
+        description:
+          "What the carousel should be about, in plain words, such as the three tips or the story of the launch. Empty uses the strongest points.",
+      },
+    },
+  },
+  brand: { color: "color", font: "font", logo: "logo" },
   automatic: null,
 };
 
@@ -594,7 +730,7 @@ const MOTION: NodeType = {
   group: "video",
   title: "Add Motion Graphics",
   description:
-    "Draws designed motion graphics onto each video in the team's style from Settings > Motion: an opening title, the speaker's name, the numbers that are said, a card at each chapter, a follow card at the end, each with its own sound. Placed by plain rules from the transcript, with no AI, unless a Plan Motion Graphics step comes before it. Put it after Chapters to get chapter cards.",
+    "Draws designed motion graphics onto each video in the team's style from Settings > Motion: an opening title, the speaker's name, the numbers that are said, a card at each chapter, a follow card at the end, each with its own sound. Placed by plain rules from the transcript, with no AI, unless a Plan Motion Graphics step comes before it. Can put the title and keywords behind the speaker, ring them with a sticker outline, punch in on keywords and numbers, and add speaker effects (echoes, a lineup, a focus pull, layers, a double exposure) on the bigger moments. Put it after Chapters to get chapter cards.",
   takes: "file",
   gives: "files",
   settings: {
@@ -611,11 +747,45 @@ const MOTION: NodeType = {
         default: "",
         description: "The opening title. Empty uses the name of the file that started the run.",
       },
+      busy: {
+        type: "string",
+        enum: [STYLE_BUSY, ...MOTION_BUSY],
+        default: STYLE_BUSY,
+        description: `How many pieces. ${STYLE_BUSY}: as the style says. light, medium or busy.`,
+      },
       sounds: {
         type: "string",
         enum: [STYLE_SOUNDS, ...SOUND_LEVELS],
         default: STYLE_SOUNDS,
         description: `How loud each piece's sound is. ${STYLE_SOUNDS}: as the style says. off, light or heavy.`,
+      },
+      behind: {
+        type: "boolean",
+        default: false,
+        description:
+          "Behind the speaker: the opening title becomes big words behind their head, and keyword slams sit behind them too. The speaker is cut out once, with no green screen, and the cut-out is kept with the video.",
+      },
+      outline: {
+        type: "boolean",
+        default: false,
+        description:
+          "A white sticker outline around the speaker while something sits behind them, or for the first seconds when nothing does.",
+      },
+      punchIns: {
+        type: "boolean",
+        default: false,
+        description: "A quick punch-in on the picture as each keyword or number lands.",
+      },
+      speakerEffects: {
+        type: "boolean",
+        default: false,
+        description: `Speaker effects on the bigger moments (numbers and quotes, else keywords), at least ${SPEAKER_EFFECT_GAP} seconds apart, taking turns: ${SPEAKER_EFFECTS.map((effect) => `${effect.style} (${effect.title}: ${effect.description})`).join(" ")} Uses the speaker's cut-out, made once and kept.`,
+      },
+      speakerStyles: {
+        type: "array",
+        items: { type: "string", enum: [...SPEAKER_EFFECT_STYLES] },
+        default: [],
+        description: "Which speaker effects take turns. Empty uses all of them.",
       },
     },
   },
@@ -645,13 +815,162 @@ const SOUND_EFFECTS: NodeType = {
   automatic: null,
 };
 
+const CLEANUP: NodeType = {
+  type: "cleanup",
+  role: "action",
+  group: "video",
+  title: "Clean Up Pauses And Retakes",
+  description:
+    'Gets a raw recording ready to edit, by plain rules with no AI: long pauses heard by the toolkit\'s silence detection are taken down to a short breath, and a line said more than once is kept only as its last take. When the creator says "hook one", "hook two"… before each opening and "body" before the main part, each hook take comes back as a file of its own with the body as another, kept in hooks and body folders (per creator when one is named), ready for UGC Ad Variants. Optional J-cuts start the sound of each next line a few frames before its picture, and the lip sync of every file is checked at each join against the recording. Put it first, before any editing.',
+  takes: "file",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      cutPausesOver: {
+        type: "number",
+        minimum: 0.3,
+        maximum: 5,
+        default: CLEANUP_DEFAULTS.cutPausesOver,
+        description: "Pauses longer than this, in seconds, are taken down.",
+      },
+      leavePause: {
+        type: "number",
+        minimum: 0,
+        maximum: 1,
+        default: CLEANUP_DEFAULTS.leavePause,
+        description: "How much of each long pause is left, in seconds, so speech still breathes.",
+      },
+      retakes: {
+        type: "boolean",
+        default: CLEANUP_DEFAULTS.retakes,
+        description: "Keep only the last take of a line said more than once.",
+      },
+      hooks: {
+        type: "string",
+        enum: [...HOOK_MODES],
+        default: CLEANUP_DEFAULTS.hooks,
+        description:
+          "How hook takes are found. said: the creator says hook one, hook two… and body. count: the first hookCount takes, split at pauses of a second or more, are hooks. none: always one video.",
+      },
+      hookCount: {
+        type: "integer",
+        minimum: 1,
+        maximum: MAX_HOOKS,
+        default: CLEANUP_DEFAULTS.hookCount,
+        description: "For hooks: count, how many takes at the start are hooks.",
+      },
+      creator: {
+        type: "string",
+        default: "",
+        description:
+          "Who filmed it. Their hook and body files are kept in a folder of their own, such as Jane/hooks.",
+      },
+      jcut: {
+        type: "integer",
+        minimum: 0,
+        maximum: MAX_JCUT,
+        default: CLEANUP_DEFAULTS.jcut,
+        description:
+          "J-cuts: at every join the next line's sound starts this many frames before its picture, so cuts feel smoother. 0 is off; 4 suits most talking videos. Lip sync is checked at every join either way.",
+      },
+    },
+  },
+  automatic: null,
+};
+
+const SUBTITLES: NodeType = {
+  type: "subtitles",
+  role: "action",
+  group: "media",
+  title: "Translate Subtitles",
+  description:
+    "Writes each video's subtitles in other languages, as SRT files to upload beside the video on YouTube and other platforms, where each viewer sees their own language. Uses the words heard in the video (transcribed once and kept) and translates each video into each language once. The files are kept in Files under Subtitles and listed on the run page; the video carries on to the next step unchanged.",
+  takes: "file",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      languages: {
+        type: "array",
+        items: { type: "string", enum: LANGUAGES.map((language) => language.code) },
+        minItems: 1,
+        maxItems: MAX_SUBTITLE_LANGUAGES,
+        default: [],
+        description: `The languages to write subtitles in, as codes such as es, ja or pt-BR. Up to ${MAX_SUBTITLE_LANGUAGES}.`,
+      },
+    },
+    required: ["languages"],
+  },
+  automatic: null,
+};
+
+const FOOTAGE_CHECK: NodeType = {
+  type: "footage-check",
+  role: "action",
+  group: "video",
+  title: "Check Footage",
+  description:
+    "Checks each video before editing, by plain rules on what the toolkit measures, with no AI: the shape it was filmed in, enough pixels, sound that is there, clear and not clipped, no black or frozen picture, and long enough. For a creator's folder it checks every hook, body and ending take. When something is wrong the team is told in the bell and their chat apps, a note is left in the creator's folder, and the run stops before editing (or carries on, if you choose). Put it first.",
+  takes: "file",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      shape: {
+        type: "string",
+        enum: [...FOOTAGE_SHAPES],
+        default: FOOTAGE_DEFAULTS.shape,
+        description:
+          "The shape the footage must be filmed in: vertical, horizontal, square or any.",
+      },
+      minShortSide: {
+        type: "integer",
+        minimum: 0,
+        maximum: 4320,
+        default: FOOTAGE_DEFAULTS.minShortSide,
+        description: "The fewest pixels on the short side, such as 1080 for 1080x1920. 0 skips it.",
+      },
+      minSeconds: {
+        type: "number",
+        minimum: 0,
+        maximum: 600,
+        default: FOOTAGE_DEFAULTS.minSeconds,
+        description: "The shortest a body or single video may be, in seconds.",
+      },
+      minTakeSeconds: {
+        type: "number",
+        minimum: 0,
+        maximum: 60,
+        default: FOOTAGE_DEFAULTS.minTakeSeconds,
+        description: "The shortest a hook or ending take may be, in seconds.",
+      },
+      quietBelow: {
+        type: "number",
+        minimum: -70,
+        maximum: -10,
+        default: FOOTAGE_DEFAULTS.quietBelow,
+        description: "Sound quieter than this, in LUFS, is too quiet to use.",
+      },
+      whenFound: {
+        type: "string",
+        enum: [...FOOTAGE_ACTIONS],
+        default: FOOTAGE_DEFAULTS.whenFound,
+        description:
+          "stop: the run stops before editing until better footage lands. tell: the team is told and editing goes on.",
+      },
+    },
+  },
+  automatic: null,
+};
+
 const IF: NodeType = {
   type: "if",
   role: "action",
   group: "logic",
   title: "If",
   description:
-    "Sends each file one of two ways. A file leaves by Yes when it passes a check on its length, type, shape, picture size or sound, and by No when it does not.",
+    "Sends each file one of two ways. A file leaves by Yes when it passes a check on its length, type, shape, picture size, sound or what is said in it, and by No when it does not.",
   takes: "files",
   gives: "files",
   settings: {
@@ -678,11 +997,90 @@ const IF: NodeType = {
         default: DEFAULT_CONDITION.value,
         description: `The number to compare against. For length: seconds. For size: pixels on the shorter side (${PICTURE_SIZES.map((size) => size.value).join(", ")}). Not used by the other checks.`,
       },
+      text: {
+        type: "string",
+        description:
+          "For words: the words to look for in what is said, matched without regard to capitals. The words come from a Transcribe step before the If; a file nothing transcribed leaves by No. Not used by the other checks.",
+      },
     },
     required: ["check", "is"],
   },
   automatic: null,
   branches: [...IF_BRANCHES],
+};
+
+const AGENT: NodeType = {
+  type: "agent",
+  role: "action",
+  group: "logic",
+  title: "Agent",
+  description:
+    "Your team's agent does one job you describe: it picks, writes or decides from the files that reach it, their transcripts and what earlier steps made, following your team's instructions and skills. Its answer goes to the steps after it.",
+  takes: "files",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      prompt: {
+        type: "string",
+        maxLength: MAX_AGENT_PROMPT,
+        description:
+          "The job for the agent, in plain words. Placeholders such as {{trigger.file_name}} or {{steps.<id>.result.text}} are filled in when the step runs.",
+      },
+      instructions: {
+        type: "string",
+        maxLength: MAX_AGENT_INSTRUCTIONS,
+        default: "",
+        description:
+          "Rules for this step only, such as limits on length or what never to pick. Added after the team's own instructions.",
+      },
+      answer: {
+        type: "string",
+        enum: [...AGENT_ANSWERS],
+        default: AGENT_STEP_DEFAULTS.answer,
+        description:
+          "What the answer looks like: text, yes-no (with why), pick-files (names of the files that go on, with why) or fields (the named fields below).",
+      },
+      fields: {
+        type: "array",
+        maxItems: MAX_AGENT_FIELDS,
+        default: [],
+        description: "The answer's fields, when answer is fields.",
+        items: {
+          type: "object",
+          properties: {
+            name: {
+              type: "string",
+              description:
+                "How later steps read it, as steps.<id>.result.<name>: lowercase letters, numbers and _.",
+            },
+            description: { type: "string", description: "What goes in this field." },
+            type: {
+              type: "string",
+              enum: [...AGENT_FIELD_TYPES],
+              default: "text",
+              description: "The kind of value: text, number, yes-no or a list of text.",
+            },
+          },
+          required: ["name", "description"],
+        },
+      },
+      maxRounds: {
+        type: "number",
+        minimum: MIN_AGENT_ROUNDS,
+        maximum: MAX_AGENT_ROUNDS,
+        default: AGENT_STEP_DEFAULTS.maxRounds,
+        description: "Most times the agent may think and act in one run of the step.",
+      },
+      fallbackModel: {
+        type: "string",
+        description:
+          "A model to try when the team's model fails, such as anthropic/claude-haiku-5-5. Leave empty for none.",
+      },
+    },
+    required: ["prompt"],
+  },
+  automatic: null,
 };
 
 const WAIT: NodeType = {
@@ -703,11 +1101,71 @@ const WAIT: NodeType = {
         default: 30,
         description: "How many minutes, hours or days to wait.",
       },
-      unit: { type: "string", enum: [...WAIT_UNITS], default: "minutes" },
+      unit: {
+        type: "string",
+        enum: [...WAIT_UNITS],
+        default: "minutes",
+        description: "Whether amount counts minutes, hours or days.",
+      },
     },
     required: ["amount", "unit"],
   },
   automatic: null,
+};
+
+const SEND: NodeType = {
+  type: "send",
+  role: "action",
+  group: "logic",
+  title: "Send to a URL",
+  description:
+    "Posts the files that reach it, with the run's details, to an address as JSON, such as an n8n webhook, then hands the same files to the next step. The post is signed with the automation's token. If the address does not answer, it is tried three more times.",
+  takes: "files",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      url: {
+        type: "string",
+        format: "uri",
+        description: "The http or https address to post to.",
+      },
+    },
+    required: ["url"],
+  },
+  automatic: null,
+  ask: ["url"],
+};
+
+const EDIT_STYLE: NodeType = {
+  type: EDIT_STYLE_KIND,
+  role: "action",
+  group: "ready-made",
+  title: "Edit In A Style",
+  description:
+    "Edits each video in one style from the Effects page: how tightly pauses are cut, the captions, motion graphics, B-Roll, colour and sound. The steps after it follow the style unless you changed a setting on them yourself, and steps for parts the style leaves out are skipped. Your brand kit still gives the colours, fonts, logo and music. Put it straight after the trigger.",
+  takes: "files",
+  gives: "files",
+  settings: {
+    type: "object",
+    properties: {
+      style: {
+        type: "string",
+        default: "",
+        description:
+          "The edit style's id, such as builtin:edit_style/boardroom, or a saved style's id. Empty: the steps after it keep their own settings.",
+      },
+      strength: {
+        type: "string",
+        enum: [...EDIT_STRENGTHS],
+        default: "normal",
+        description:
+          "light: gentler cuts, fewer graphics and cutaways, quieter sounds. normal: the style as made. strong: tighter cuts, more graphics and cutaways, louder sounds.",
+      },
+    },
+  },
+  automatic: null,
+  ask: ["style"],
 };
 
 const EXPORT: NodeType = {
@@ -716,7 +1174,7 @@ const EXPORT: NodeType = {
   group: "ready-made",
   title: "Export for editors",
   description:
-    "Makes timeline files that open this run's cuts in Premiere Pro, DaVinci Resolve and Final Cut Pro, with every cut still adjustable. Put it after Clips for a platform or Best moments. It has nothing to set up: the editors are picked once in Settings. CapCut cannot open a timeline, so it uses the finished clips.",
+    "Makes timeline files that open this run's cuts in Premiere Pro, DaVinci Resolve and Final Cut Pro, with every cut still adjustable. Put it after Clips for a platform or Best Moments. It has nothing to set up: the editors are picked once in Settings. CapCut cannot open a timeline, so it uses the finished clips.",
   takes: "files",
   gives: "files",
   settings: { type: "object", properties: {} },
@@ -740,12 +1198,22 @@ function stepSettings(step: StepDefinition): JsonSchema {
         description:
           "The name of a caption style from Settings. Leave it and settings blank to use the team's style for the video's shape.",
       },
+      ...(step.id === "video-caption"
+        ? {
+            [CAPTION_LANGUAGE_SETTING]: {
+              type: "string",
+              description:
+                "A language code (such as es, ja or pt-BR) to caption in instead of the language spoken. The words are translated once and still light up as they are said. Leave it blank to caption in the spoken language.",
+            },
+          }
+        : {}),
     },
   };
 }
 
 function stepType(step: StepDefinition): NodeType {
-  return {
+  return withResults(
+    {
     type: `step:${step.id}`,
     role: "action",
     group: step.category,
@@ -759,6 +1227,7 @@ function stepType(step: StepDefinition): NodeType {
     automatic: step.primaryInput ?? step.listInput?.field ?? null,
     ...(step.values ? { makes: Object.keys(step.values) } : {}),
     ...(step.brandInputs ? { brand: step.brandInputs } : {}),
+    ...(step.skipsWithout ? { skipsWithout: step.skipsWithout } : {}),
     ...(step.startInputs ? { fromStart: step.startInputs } : {}),
     ...(step.valueInputs
       ? {
@@ -767,7 +1236,9 @@ function stepType(step: StepDefinition): NodeType {
           ),
         }
       : {}),
-  };
+    },
+    step,
+  );
 }
 
 /** Every node type, triggers first, then in the order the step list shows them. */
@@ -775,19 +1246,28 @@ export const NODE_TYPES: NodeType[] = [
   ...TRIGGERS,
   CLIPS,
   MOMENTS,
+  CAROUSEL,
   CHAPTERS,
   BROLL,
   BROLL_PLAN,
   MOTION_PLAN,
   MOTION,
   SOUND_EFFECTS,
+  CLEANUP,
+  FOOTAGE_CHECK,
+  SUBTITLES,
   EXPORT,
   IF,
   WAIT,
+  AGENT,
+  SEND,
   RUN_AUTOMATION,
+  EDIT_STYLE,
   ...allSteps.map(stepType),
   APPROVAL,
-].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+]
+  .map((nodeType) => (nodeType.results ? nodeType : withResults(nodeType)))
+  .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
 
 const byType = new Map(NODE_TYPES.map((nodeType) => [nodeType.type, nodeType]));
 
@@ -813,12 +1293,19 @@ export function getNodeType(type: string): NodeType | undefined {
 }
 
 /** The types that can be added as steps, grouped for the step list. */
+/**
+ * Kinds left out of the agent's index of steps until the chat agent and MCP can set them
+ * up properly: the Agent step's prompt and answer fields.
+ */
+export const NOT_IN_AGENT_INDEX: ReadonlySet<string> = new Set(["agent"]);
+
 export function actionTypesByGroup(): { group: NodeGroup; label: string; types: NodeType[] }[] {
   return GROUP_ORDER.map((group) => ({
     group,
     label: GROUP_LABELS[group],
     types: allNodeTypes().filter(
-      (nodeType) => nodeType.role === "action" && nodeType.group === group,
+      (nodeType) =>
+        nodeType.role === "action" && nodeType.group === group,
     ),
   })).filter((entry) => entry.types.length > 0);
 }
@@ -842,16 +1329,23 @@ export function savedKind(type: string): Pick<AutomationNode, "kind" | "stepId">
     type === "approval" ||
     type === "clips" ||
     type === "moments" ||
+    type === "carousel" ||
     type === "chapters" ||
     type === "broll" ||
     type === "broll-plan" ||
     type === "motion" ||
     type === "motion-plan" ||
     type === "sound-effects" ||
+    type === "cleanup" ||
+    type === "footage-check" ||
+    type === "subtitles" ||
     type === "export" ||
     type === "if" ||
     type === "wait" ||
-    type === "automation"
+    type === "agent" ||
+    type === "send" ||
+    type === "automation" ||
+    type === "edit-style"
   ) {
     return { kind: type };
   }
@@ -886,7 +1380,12 @@ export function missingSettingsOf(
   return (nodeType.settings.required ?? []).filter((name) => {
     if (name === nodeType.automatic) return false;
     const value = input[name];
-    if (!(value === undefined || value === null || value === "")) return false;
+    const blank =
+      value === undefined ||
+      value === null ||
+      value === "" ||
+      (Array.isArray(value) && value.length === 0);
+    if (!blank) return false;
     const key = nodeType.brand?.[name];
     return !(key && brand?.[key]);
   });
@@ -899,6 +1398,25 @@ export function missingBrandOf(
   brand: Brand,
 ): BrandKey[] {
   return missingSettingsOf(nodeType, input, brand).flatMap((name) => nodeType.brand?.[name] ?? []);
+}
+
+/**
+ * The brand item a node is passed over without, when the node leaves it empty and the
+ * team has not set it: "music" for Music Under Each Variant before any music is added.
+ * Null when the node will run.
+ */
+export function passedOverWithout(
+  nodeType: NodeType,
+  input: Record<string, unknown>,
+  brand: Brand,
+): BrandKey | null {
+  const name = nodeType.skipsWithout;
+  if (!name) return null;
+  const value = input[name];
+  if (!(value === undefined || value === null || value === "")) return null;
+  const key = nodeType.brand?.[name];
+  if (key && brand[key]) return null;
+  return key ?? null;
 }
 
 /** A node's settings with every blank brand setting filled from the team's brand. */
@@ -945,6 +1463,7 @@ export function withStart(
  */
 export function nodeTypeIndex(): string {
   return allNodeTypes()
+    .filter((nodeType) => !NOT_IN_AGENT_INDEX.has(nodeType.type))
     .map(
       (nodeType) =>
         `${nodeType.type} (${GROUP_LABELS[nodeType.group]}; takes ${nodeType.takes}, gives ${nodeType.gives}${

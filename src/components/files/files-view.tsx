@@ -11,7 +11,7 @@ import {
   isFolderKey,
   nameProblem,
   parentOf,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
 import { useAction, useMutation, useQuery } from "convex/react";
 import {
   ArrowDown,
@@ -73,6 +73,8 @@ import { errorMessage, formatBytes } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { useSendFile } from "@/lib/send-file";
 
+import { PlatformFits, PlatformTag } from "@/components/platform-tag";
+
 import { FilePreview } from "./file-preview";
 import { MoveDialog } from "./move-dialog";
 
@@ -84,6 +86,7 @@ export type FileEntry = {
   kind: "video" | "audio" | "image" | "other";
   uploadId: Id<"uploads"> | null;
   details: FileDetails | null;
+  platform: string | null;
   usedAs: BrandFileKey | null;
 };
 type FolderEntry = { key: string; name: string };
@@ -102,7 +105,7 @@ type Listing = { bucket: string; folders: FolderEntry[]; files: FileEntry[]; nex
 type SortBy = "name" | "size" | "changed";
 
 // Marks a drag that started on a row here, as opposed to files dragged in from the computer.
-const ROW_DRAG = "application/x-ncat-files";
+const ROW_DRAG = "application/x-takewon-files";
 const KIND_ICONS: Record<FileEntry["kind"], LucideIcon> = {
   video: FileVideo,
   audio: FileAudio,
@@ -212,6 +215,8 @@ export function FilesView() {
   const prefix = useSearchParams().get("path") ?? "";
 
   const storage = useQuery(api.storage.get, { organizationId: team.id });
+  // Where the team posts, so a video lists only the apps it is posted to that it fits.
+  const goals = useQuery(api.contentGoals.get, { organizationId: team.id });
   // Live, so a file's details appear as soon as they are read, without reading the folder again.
   const uploads = useQuery(api.storage.listUploads, connectedArgs(storage, team.id));
   // Also live: details of files that did not come through this app, as each is read.
@@ -269,13 +274,23 @@ export function FilesView() {
     };
   }, [connected, list, prefix, team.id, version]);
 
+  // The folder as it was last read, shown at once while the bucket is read again.
+  const saved = useQuery(
+    api.files.savedListing,
+    storage ? { organizationId: team.id, prefix } : "skip",
+  );
+  const live = loaded?.prefix === prefix ? loaded.listing : null;
+  // Still reading the bucket, with the last listing on screen.
+  const refreshing = !live && !!saved;
   const listing = useMemo(() => {
-    if (loaded?.prefix !== prefix) return null;
+    const base: Listing | null =
+      live ?? (saved && storage ? { bucket: storage.bucket ?? "", ...saved, next: null } : null);
+    if (!base) return null;
     const fresh = new Map(uploads?.map((upload) => [upload._id, upload.details]));
     const outside = new Map(readSince?.map((row) => [row.key, row.details]));
     return {
-      ...loaded.listing,
-      files: loaded.listing.files.map((file) =>
+      ...base,
+      files: base.files.map((file) =>
         file.details
           ? file
           : {
@@ -284,7 +299,7 @@ export function FilesView() {
             },
       ),
     };
-  }, [loaded, prefix, uploads, readSince]);
+  }, [live, saved, storage, uploads, readSince]);
   const error = failed?.prefix === prefix ? failed.message : null;
   const selected = selection.prefix === prefix ? selection.keys : new Set<string>();
   const refresh = () => setVersion((current) => current + 1);
@@ -445,31 +460,11 @@ export function FilesView() {
     };
   }
 
-  const heading = (
-    <div className="flex flex-col gap-1">
-      <h1 className="text-2xl font-semibold tracking-tight">Files</h1>
-      <p className="text-muted-foreground text-sm">
-        Everything in your storage. Rename, move and sort files into folders here, and the
-        automations that use them keep working.
-      </p>
-    </div>
-  );
-
   if (storage === undefined) {
-    return (
-      <>
-        {heading}
-        <Skeleton className="h-64 rounded-xl" />
-      </>
-    );
+    return <Skeleton className="h-64 rounded-xl" />;
   }
   if (storage === null) {
-    return (
-      <>
-        {heading}
-        <NeedsToolkit />
-      </>
-    );
+    return <NeedsToolkit />;
   }
 
   const trail = folderTrail(prefix);
@@ -535,37 +530,12 @@ export function FilesView() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        {heading}
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setNaming("folder")}>
-            <FolderPlus />
-            New folder
-          </Button>
-          <input
-            ref={input}
-            type="file"
-            multiple
-            className="sr-only"
-            aria-label="Choose files to upload"
-            onChange={(event) => {
-              if (event.target.files?.length) void upload(event.target.files);
-              event.target.value = "";
-            }}
-          />
-          <Button onClick={() => input.current?.click()}>
-            <Upload />
-            Upload
-          </Button>
-        </div>
-      </div>
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Folder" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
           <button
             type="button"
             aria-current={prefix === "" ? "page" : undefined}
-            className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium data-[drop=true]:ring-2"
+            className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium pointer-coarse:min-h-10 data-[drop=true]:ring-2"
             onClick={() => open("")}
             {...dropTarget("")}
           >
@@ -581,7 +551,7 @@ export function FilesView() {
               <button
                 type="button"
                 aria-current={index === trail.length - 1 ? "page" : undefined}
-                className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary aria-[current=page]:text-foreground text-muted-foreground max-w-48 truncate rounded-md px-1.5 py-1 font-medium data-[drop=true]:ring-2"
+                className="hover:bg-muted data-[drop=true]:bg-accent data-[drop=true]:ring-primary aria-[current=page]:text-foreground text-muted-foreground max-w-48 truncate rounded-md px-1.5 py-1 font-medium pointer-coarse:min-h-10 data-[drop=true]:ring-2"
                 onClick={() => open(folder.prefix)}
                 {...dropTarget(folder.prefix)}
               >
@@ -612,18 +582,39 @@ export function FilesView() {
             </Button>
           </div>
         ) : (
-          <div className="relative w-full sm:w-64">
-            <Search
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-              aria-hidden="true"
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Find in this folder"
+                aria-label="Find in this folder"
+                className="pl-8"
+              />
+            </div>
+            <Button variant="outline" onClick={() => setNaming("folder")}>
+              <FolderPlus />
+              New folder
+            </Button>
+            <input
+              ref={input}
+              type="file"
+              multiple
+              className="sr-only"
+              aria-label="Choose files to upload"
+              onChange={(event) => {
+                if (event.target.files?.length) void upload(event.target.files);
+                event.target.value = "";
+              }}
             />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Find in this folder"
-              aria-label="Find in this folder"
-              className="pl-8"
-            />
+            <Button onClick={() => input.current?.click()}>
+              <Upload />
+              Upload
+            </Button>
           </div>
         )}
       </div>
@@ -642,7 +633,7 @@ export function FilesView() {
         </ul>
       )}
 
-      {error && !listing ? (
+      {error && !live ? (
         <div className="flex flex-col items-start gap-3 rounded-xl bg-surface p-6">
           <p className="text-muted-foreground text-sm">{error}</p>
           <Button size="sm" variant="outline" onClick={refresh}>
@@ -654,7 +645,8 @@ export function FilesView() {
       ) : (
         <div
           data-dragging={draggingIn}
-          className="data-[dragging=true]:border-primary data-[dragging=true]:bg-accent/40 overflow-hidden rounded-xl bg-surface transition-colors"
+          aria-busy={refreshing}
+          className="data-[dragging=true]:bg-accent/40 -my-2 rounded-xl transition-colors"
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
@@ -668,7 +660,7 @@ export function FilesView() {
             void upload(event.dataTransfer.files);
           }}
         >
-          <Table>
+          <Table rows="spaced">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10">
@@ -682,11 +674,14 @@ export function FilesView() {
                   />
                 </TableHead>
                 {sortHead("name", "Name")}
-                <TableHead>Type</TableHead>
-                <TableHead>Length</TableHead>
-                <TableHead>Picture size</TableHead>
-                {sortHead("size", "Size")}
-                {sortHead("changed", "Changed")}
+                {/* A phone keeps the name; a tablet adds size and date; the details come
+                  back where the table has room for them, so nothing scrolls sideways. */}
+                <TableHead className="hidden lg:table-cell">Type</TableHead>
+                <TableHead className="hidden lg:table-cell">Length</TableHead>
+                <TableHead className="hidden lg:table-cell">Picture size</TableHead>
+                <TableHead className="hidden lg:table-cell">Platforms</TableHead>
+                {sortHead("size", "Size", "hidden sm:table-cell")}
+                {sortHead("changed", "Changed", "hidden sm:table-cell")}
                 <TableHead>
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -709,7 +704,7 @@ export function FilesView() {
                       onCheckedChange={(on) => toggle(folder.key, on === true)}
                     />
                   </TableCell>
-                  <TableCell className="w-2/5 max-w-0 font-medium">
+                  <TableCell className="max-w-0 font-medium sm:w-2/5">
                     <button
                       type="button"
                       className="flex max-w-full items-center gap-2 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:underline"
@@ -722,11 +717,14 @@ export function FilesView() {
                       <span className="truncate">{folder.name}</span>
                     </button>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">Folder</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
-                  <TableCell className="text-muted-foreground">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">
+                    Folder
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell">–</TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell">–</TableCell>
                   <TableCell className="text-right">
                     {menu(folder.key, folder.name, false)}
                   </TableCell>
@@ -749,7 +747,7 @@ export function FilesView() {
                         onCheckedChange={(on) => toggle(file.key, on === true)}
                       />
                     </TableCell>
-                    <TableCell className="w-2/5 max-w-0 font-medium">
+                    <TableCell className="max-w-0 font-medium sm:w-2/5">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -765,19 +763,26 @@ export function FilesView() {
                         {file.usedAs && <Badge variant="secondary">{USED_AS[file.usedAs]}</Badge>}
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap">
                       {columns?.type ?? KIND_NAMES[file.kind]}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap tabular-nums">
                       {columns?.length ?? "–"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap tabular-nums">
                       {columns?.picture ?? "–"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden lg:table-cell whitespace-nowrap">
+                      {file.platform ? (
+                        <PlatformTag platform={file.platform} />
+                      ) : file.kind === "video" && file.details ? (
+                        <PlatformFits video={file.details} apps={goals?.apps} />
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground hidden sm:table-cell whitespace-nowrap tabular-nums">
                       {formatBytes(file.size)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap tabular-nums">
+                    <TableCell className="text-muted-foreground hidden sm:table-cell whitespace-nowrap tabular-nums">
                       {changedAt.format(file.lastModified)}
                     </TableCell>
                     <TableCell className="text-right">{menu(file.key, file.name, true)}</TableCell>
@@ -786,7 +791,7 @@ export function FilesView() {
               })}
               {visibleKeys.length === 0 && (
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={8} className="text-muted-foreground py-10 text-center">
+                  <TableCell colSpan={9} className="text-muted-foreground py-10 text-center">
                     {search.trim()
                       ? `Nothing in this folder matches "${search.trim()}".`
                       : "This folder is empty. Drop files here, or move some in."}

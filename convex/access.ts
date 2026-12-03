@@ -1,12 +1,21 @@
 import { v } from "convex/values";
 
-import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { components } from "./_generated/api";
+import {
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
 import { blockOf, rateLimitedMessage, refusalFor, takeAgentTurn } from "./lib/access";
 import { requireMember } from "./lib/authz";
 import { emailKey } from "./lib/emailKey";
 import { UNKNOWN_NETWORK } from "./lib/clientIp";
 import { getEdition } from "./lib/edition";
+import { CLOSED_BETA_MESSAGE, INVITE_ONLY_MESSAGE, signUpsMode } from "./lib/signUps";
 import { limiter, waitLabel } from "./lib/limits";
+import { normalEmail } from "./lib/news";
 
 const refusal = v.object({
   reason: v.union(
@@ -73,6 +82,44 @@ export const userBlocked = internalQuery({
 });
 
 /**
+ * On an invite-only copy (SIGN_UPS=invite-only), what to tell someone who may not make an
+ * account: everyone but the first person needs an open invitation to a team, or a beta
+ * invite sent from Admin, Beta Testers. On the hosted Takewon (a closed beta) a stranger
+ * is sent to the beta form on takewon.com. Null when they may.
+ */
+export const signUpRefusal = internalQuery({
+  args: { email: v.string() },
+  returns: v.union(v.null(), v.string()),
+  handler: async (ctx, args) => await refusalForSignUp(ctx, args.email),
+});
+
+/**
+ * The same answer for the sign-up form, asked before it sends anything: with email
+ * confirmation on, a refused sign-up would otherwise look like it worked.
+ */
+export const signUpAllowed = query({
+  args: { email: v.string() },
+  returns: v.union(v.null(), v.string()),
+  handler: async (ctx, args) => await refusalForSignUp(ctx, args.email.slice(0, 254)),
+});
+
+async function refusalForSignUp(ctx: QueryCtx, address: string): Promise<string | null> {
+  if (signUpsMode() !== "invite-only") return null;
+  const check = await ctx.runQuery(components.betterAuth.members.signUpCheck, {
+    email: address,
+  });
+  if (!check.hasAccounts || check.invited) return null;
+  // Someone the operator invited from Admin, Beta Testers may make their account.
+  const email = normalEmail(address);
+  const tester = await ctx.db
+    .query("betaTesters")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .first();
+  if (tester?.status === "invited") return null;
+  return getEdition() === "hosted" ? CLOSED_BETA_MESSAGE : INVITE_ONLY_MESSAGE;
+}
+
+/**
  * Takes one sign-up from the network's allowance and everyone's, on the hosted edition.
  * Returns what to tell the person when there is none left, or null.
  */
@@ -88,6 +135,46 @@ export const takeSignUp = internalMutation({
     const everyone = network.ok ? await limiter.limit(ctx, "signUps") : network;
     if (everyone.ok) return null;
     return `Too many accounts have been made from here in a short time. Try again ${waitLabel(everyone.retryAfter ?? 60_000)}.`;
+  },
+});
+
+/**
+ * Takes one try from the allowances of the network and of the account it is for: a
+ * password sign-in, or an email sent on request (a password reset or a confirmation
+ * link). Every edition, since guessing passwords is a risk on a self-hosted copy too.
+ * Returns what to tell the person when there is none left, or null.
+ */
+export const takeAuthAttempt = internalMutation({
+  args: {
+    kind: v.union(v.literal("signIn"), v.literal("email")),
+    networkKey: v.string(),
+    email: v.optional(v.string()),
+  },
+  returns: v.union(v.null(), v.string()),
+  handler: async (ctx, args) => {
+    const unknown = args.networkKey === UNKNOWN_NETWORK;
+    const account = args.email ? emailKey(args.email) || args.email.trim().toLowerCase() : "";
+    const checks =
+      args.kind === "signIn"
+        ? [
+            unknown
+              ? () => limiter.limit(ctx, "signInFromUnknown")
+              : () => limiter.limit(ctx, "signInFromNetwork", { key: args.networkKey }),
+            ...(account ? [() => limiter.limit(ctx, "signInToAccount", { key: account })] : []),
+          ]
+        : [
+            () => limiter.limit(ctx, "authEmailFromNetwork", { key: args.networkKey }),
+            ...(account ? [() => limiter.limit(ctx, "authEmailToAddress", { key: account })] : []),
+          ];
+    for (const check of checks) {
+      const status = await check();
+      if (status.ok) continue;
+      const wait = waitLabel(status.retryAfter ?? 60_000);
+      return args.kind === "signIn"
+        ? `Too many sign-in attempts. Try again ${wait}.`
+        : `Too many emails have been asked for. Try again ${wait}.`;
+    }
+    return null;
   },
 });
 
@@ -162,5 +249,27 @@ export const scheduledTurn = internalMutation({
       reason: "rate_limited" as const,
       message: rateLimitedMessage(team.retryAfter),
     };
+  },
+});
+
+/**
+ * For the operator, once, when an existing copy turns email confirmation on (switching to
+ * the hosted edition does by itself): everyone who already has an account is marked
+ * confirmed, so nobody is locked out. New sign-ups still confirm theirs.
+ * `npx convex run access:confirmExistingEmails` until it answers `done: true`.
+ */
+export const confirmExistingEmails = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  returns: v.object({ done: v.boolean(), cursor: v.union(v.string(), v.null()) }),
+  handler: async (ctx, args) => {
+    const page = await ctx.runMutation(components.betterAuth.adapter.updateMany, {
+      input: {
+        model: "user",
+        where: [{ field: "emailVerified", value: false }],
+        update: { emailVerified: true },
+      },
+      paginationOpts: { numItems: 200, cursor: args.cursor ?? null },
+    });
+    return { done: page.isDone, cursor: page.isDone ? null : page.continueCursor };
   },
 });

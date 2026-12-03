@@ -1,6 +1,8 @@
-import { teamFolder } from "@ncat-dash/automation-core";
+import { teamFolder } from "@takewon/automation-core";
+import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
+import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   action,
@@ -14,7 +16,6 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { safeName } from "./lib/bucket";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import {
   CALENDAR_EVENT_FIELDS,
@@ -41,7 +42,7 @@ import {
   titleFromEvent,
 } from "./lib/googleMeet";
 import { addUploadToLibrary } from "./lib/library";
-import { enqueueJob, pump } from "./lib/queue";
+import { enqueueJob } from "./lib/queue";
 import { recordingFileName } from "./lib/zoom";
 
 /**
@@ -102,7 +103,7 @@ function ready(): boolean {
 /** Back to Settings, saying how the Google sign-in went. */
 export function settingsUrl(result: string): string {
   const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${base}/settings/google-meet?meet=${encodeURIComponent(result)}`;
+  return `${base}/settings/integrations/google-meet?meet=${encodeURIComponent(result)}`;
 }
 
 function clientFields() {
@@ -820,7 +821,7 @@ export const startImport = internalMutation({
     }
 
     const fileName = recordingFileName(recording.topic, recording.startTime, "mp4", FALLBACK_TOPIC);
-    const key = `uploads/${crypto.randomUUID()}/${safeName(fileName)}`;
+    const key = await freeUploadKey(ctx, organizationId, "Uploads/Google Meet/", fileName);
     const importId =
       before?._id ??
       (await ctx.db.insert("googleMeetImports", {
@@ -872,7 +873,9 @@ export const startImport = internalMutation({
       jobId: queued.jobId,
       error: undefined,
     });
-    await pump(ctx, organizationId);
+    // Sent on separately, so bringing in several recordings never clashes with jobs other
+    // work on the team is starting or finishing at the same moment.
+    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, { organizationId });
     return "started";
   },
 });
@@ -1187,12 +1190,12 @@ export const checkAll = internalMutation({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("googleMeetConnections").take(2000);
-    let at = 0;
     for (const row of rows) {
       if (!row.autoImport || row.signInLostAt !== undefined) continue;
-      // Spread out a little, so many accounts do not all ask Google at once.
-      await ctx.scheduler.runAfter(at, internal.googleMeet.checkOne, { connectionId: row._id });
-      at += 250;
+      // A few at a time (lib/pools.ts), so many accounts do not all ask Google at once.
+      await backgroundPool.enqueueAction(ctx, internal.googleMeet.checkOne, {
+        connectionId: row._id,
+      });
     }
   },
 });

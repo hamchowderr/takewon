@@ -1,0 +1,16 @@
+{
+  "format": "takewon-automation",
+  "version": 1,
+  "name": "Captions on uploads",
+  "trigger": { "kind": "upload", "fileType": "video" },
+  "nodes": [
+    {
+      "id": "caps",
+      "kind": "step",
+      "stepId": "video-caption",
+      "input": {},
+      "position": { "x": 0, "y": 0 }
+    }
+  ],
+  "edges": []
+}

@@ -60,7 +60,7 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill("Haddad Media");
   await page.getByRole("button", { name: "Create team" }).click();
-  await expect(page.getByRole("heading", { name: "Do You Have A Toolkit?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible();
 
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();
@@ -84,7 +84,8 @@ test("no part of the automation editor scrolls sideways, for any step, at any wi
   };
   const names = (await palette.getByRole("button").allTextContents())
     .map((name) => name.trim())
-    .filter((name) => name && name !== "Close the list of steps");
+    // "Another trigger" adds a trigger, not a step, so it has no step settings.
+    .filter((name) => name && name !== "Close the list of steps" && name !== "Another trigger");
   expect(names.length).toBeGreaterThan(40);
 
   // Every kind of step, one at a time, with its extra settings open.

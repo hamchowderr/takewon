@@ -5,11 +5,13 @@ import "@xyflow/react/style.css";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import {
+  atATime,
   type AutomationEdge,
   type AutomationNode,
   failsOver,
   readClipsSetup,
-} from "@ncat-dash/automation-core";
+  STRENGTH_LABELS,
+} from "@takewon/automation-core";
 import { Background, ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import { useMutation, useQuery } from "convex/react";
 import { ArrowLeft, CircleStop, RotateCw, StepForward } from "lucide-react";
@@ -191,7 +193,7 @@ export function RunView({
           </p>
         </div>
         <div className="ml-auto flex items-center gap-3">
-          <RunStatusBadge status={run.status} />
+          <RunStatusBadge status={run.status} partly={run.partly} />
           {run.hasCuts && <EditorExport runId={runId} />}
           {clipsSetup && (
             <Button variant="ghost" size="sm" onClick={() => setShowClips((shown) => !shown)}>
@@ -236,6 +238,23 @@ export function RunView({
           )}
         </div>
       </div>
+
+      {run.waitingForTurn != null && (
+        <p className="text-muted-foreground text-sm text-pretty">
+          Waiting for its turn. {run.automationName} runs {atATime(run.waitingForTurn)}, so this run
+          starts when an earlier one ends.
+        </p>
+      )}
+
+      {run.editStyles?.length ? (
+        <p className="text-muted-foreground text-sm">
+          Edited in{" "}
+          {run.editStyles
+            .map(({ name, strength }) => `${name}, ${STRENGTH_LABELS[strength]}`)
+            .join("; ")}
+          .
+        </p>
+      ) : null}
 
       {(run.startedByRun || followed.length > 0) && (
         <nav aria-label="Linked runs" className="flex flex-wrap items-center gap-x-6 gap-y-1">

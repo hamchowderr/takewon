@@ -1,4 +1,5 @@
-import { teamFolder } from "@ncat-dash/automation-core";
+import { teamFolder } from "@takewon/automation-core";
+import { ConvexError } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { decryptSecret } from "./crypto";
@@ -69,6 +70,23 @@ export class BucketError extends Error {
   }
 }
 
+export const TOOLKIT_UNREACHABLE =
+  "Your toolkit can't be reached right now. Check that it is running, then try again.";
+
+/**
+ * What a toolkit's answer means, in plain words. A proxy in front of a toolkit that is down
+ * answers 502, 503 or 504; people are told the toolkit can't be reached, not a status number.
+ */
+export function plainStatus(status: number): string {
+  if (status === 0 || status === 502 || status === 503 || status === 504)
+    return TOOLKIT_UNREACHABLE;
+  if (status === 401 || status === 403) {
+    return "The toolkit did not accept the API key. Check it in Settings.";
+  }
+  if (status >= 500) return "The toolkit ran into a problem of its own. Try again in a moment.";
+  return `The toolkit answered ${status}.`;
+}
+
 function joinUrl(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, "")}${path}`;
 }
@@ -88,7 +106,7 @@ async function ask<T>(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    throw new BucketError("The toolkit could not be reached.", 0);
+    throw new BucketError(TOOLKIT_UNREACHABLE, 0);
   }
   let json: { response?: T; message?: unknown } | null = null;
   try {
@@ -97,11 +115,10 @@ async function ask<T>(
     json = null;
   }
   if (!res.ok || !json || json.response === undefined || json.response === null) {
-    const message =
-      typeof json?.message === "string" && json.message
-        ? json.message
-        : `The toolkit answered ${res.status}.`;
-    throw new BucketError(message, res.status);
+    const said = typeof json?.message === "string" && json.message ? json.message : null;
+    // A toolkit that answers in its own words is up, and says what is wrong; anything else
+    // (a proxy's error page in front of a stopped toolkit) is said in plain words.
+    throw new BucketError(said ?? plainStatus(res.status), res.status);
   }
   return json.response;
 }
@@ -163,6 +180,45 @@ export async function bucketOf(connection: Doc<"toolkitConnections">): Promise<B
     bucket: connection.storage?.bucket ?? "",
     root: teamFolder(connection.organizationId),
   };
+}
+
+/** Which storage a file was left on when the team switched servers (schema storedOn). */
+export interface StoredOn {
+  hosted: boolean;
+  bucket: string;
+  endpoint: string | null;
+}
+
+/** Whether a file left on `on` is on this storage after all. */
+export function sameStorage(
+  on: StoredOn,
+  storage: { bucket: string; endpoint: string | null } | undefined,
+): boolean {
+  return !!storage && storage.bucket === on.bucket && storage.endpoint === on.endpoint;
+}
+
+/** Said when a file is on a storage the team no longer has a way into. */
+export const LEFT_BEHIND_MESSAGE =
+  "This file is on the storage the team used before it switched servers, which can no longer be reached. Upload it again to use it.";
+
+/**
+ * The bucket a team's file is in. Usually the team's own storage now; a file left on the
+ * hosted storage after the team moved to its own server is read from there with the
+ * operator's server (still the team's own folder). A file left on another earlier storage
+ * cannot be reached, and says so.
+ */
+export async function bucketForFile(
+  connection: Doc<"toolkitConnections">,
+  file: { storedOn?: StoredOn },
+): Promise<Bucket> {
+  const on = file.storedOn;
+  if (!on || sameStorage(on, connection.storage)) return await bucketOf(connection);
+  const baseUrl = process.env.HOSTED_TOOLKIT_URL?.trim();
+  const apiKey = process.env.HOSTED_TOOLKIT_API_KEY?.trim();
+  if (on.hosted && baseUrl && apiKey) {
+    return { baseUrl, apiKey, bucket: on.bucket, root: teamFolder(connection.organizationId) };
+  }
+  throw new ConvexError({ code: "left_behind", message: LEFT_BEHIND_MESSAGE });
 }
 
 /** A link that lets its holder PUT or GET one file for a limited time. */
@@ -268,6 +324,64 @@ export async function deleteObject(bucket: Bucket, key: string): Promise<void> {
   );
   if (answer.failed.length > 0)
     throw new BucketError("The toolkit would not delete the file.", 502);
+}
+
+/** The most keys the toolkit deletes in one request. */
+export const DELETE_AT_ONCE = 1000;
+
+async function deleteInBucket(bucket: Bucket, keys: string[]): Promise<string[]> {
+  if (keys.length === 0) return [];
+  const answer = await ask<{ failed: string[] }>(bucket, "delete", { keys }, 60_000);
+  return answer.failed;
+}
+
+/**
+ * Deletes up to DELETE_AT_ONCE files inside the team's folder in one request, and returns
+ * the keys the bucket would not delete.
+ */
+export async function deleteObjects(bucket: Bucket, keys: string[]): Promise<string[]> {
+  const failed = await deleteInBucket(
+    bucket,
+    keys.slice(0, DELETE_AT_ONCE).map((key) => inBucket(bucket, key)),
+  );
+  return failed.flatMap((key) => inTeam(bucket, key) ?? []);
+}
+
+/**
+ * Deletes files the toolkit wrote at the top of the bucket for this team's jobs: the
+ * toolkit names each result after its own job, outside any team's folder. Used only when
+ * the team is deleted (teamDeletion.ts), with keys taken from the team's own job records.
+ * Never touches a key in any team's folder.
+ */
+export async function deleteJobOutputs(bucket: Bucket, keys: string[]): Promise<string[]> {
+  const outside = keys.filter((key) => key && !key.startsWith("teams/"));
+  return await deleteInBucket(bucket, outside.slice(0, DELETE_AT_ONCE));
+}
+
+/**
+ * Writes a small text file, such as a CSV list, through a short-lived upload link. The
+ * toolkit has no request for writing a file's contents, so the bytes go straight to the
+ * bucket the way a browser upload does.
+ */
+export async function putText(
+  bucket: Bucket,
+  key: string,
+  text: string,
+  contentType = "text/plain; charset=utf-8",
+): Promise<void> {
+  const url = await presign(bucket, "PUT", key, 300);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      body: text,
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch {
+    throw new BucketError("The bucket could not be reached.", 0);
+  }
+  if (!res.ok) throw new BucketError(`The bucket answered ${res.status}.`, res.status);
 }
 
 /** An empty object whose key ends in a slash: what every S3 console shows as an empty folder. */

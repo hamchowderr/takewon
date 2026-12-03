@@ -1,5 +1,10 @@
+import { siteSignIns } from "./videoCookies";
 import {
   AGENT_MODELS,
+  aiLimitProblem,
+  MAX_AI_LIMIT_DOLLARS,
+  MICROS_PER_DOLLAR,
+  MIN_AI_LIMIT_DOLLARS,
   agentSettingsProblem,
   agentSettingsText,
   BUILT_IN_BY_SHAPE,
@@ -14,11 +19,16 @@ import {
   type MotionSetup,
   motionSetupText,
   retryLimit,
+  savedLooksText,
+  teamInstructionsText,
   tidyMotionSetup,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
+import { skillContent, type TeamAgentContent } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { publishedTeamAgent } from "./teamAgent";
+import { agentBriefValidator, agentBriefWith, planModelOptions } from "./lib/agentBrief";
 import {
   brandAndMusicOf,
   DEFAULT_PARALLEL_JOBS,
@@ -27,16 +37,18 @@ import {
   pump,
 } from "./lib/queue";
 import { captionSetupOf } from "./lib/captions";
+import { PLAN_PREFIX, planModelId } from "./lib/chatgptPlan";
+import { getEdition } from "./lib/edition";
+import { teamLooksOf } from "./lib/looks";
 import { motionSetupOf } from "./lib/motion";
-import { checkedBrand, checkedMusic } from "./lib/brand";
 import { editorsOf } from "./lib/exports";
+import { DEFAULT_KEEP_DAYS, MAX_KEEP_DAYS, MIN_KEEP_DAYS } from "./lib/inBetween";
 import {
   agentSettingsValidator,
-  brandValidator,
   captionSetupValidator,
   editorValidator,
   motionSetupValidator,
-  musicValidator,
+  agentSkillValidator,
 } from "./schema";
 
 export const get = query({
@@ -50,6 +62,13 @@ export const get = query({
     return {
       stepRetries: retryLimit(settings?.stepRetries),
       mostRetries: MAX_STEP_RETRIES,
+      // Days a finished run's in-between files are kept before the daily clean-up takes them
+      // away; null while the clean-up is off, which it is until the team switches it on.
+      clearInBetweenDays: settings?.clearInBetweenDays ?? null,
+      clearInBetweenRange: { min: MIN_KEEP_DAYS, max: MAX_KEEP_DAYS, usual: DEFAULT_KEEP_DAYS },
+      // The most one run may spend on AI steps, in dollars; null for no limit.
+      aiLimit: settings?.aiLimit === undefined ? null : settings.aiLimit / MICROS_PER_DOLLAR,
+      aiLimitRange: { min: MIN_AI_LIMIT_DOLLARS, max: MAX_AI_LIMIT_DOLLARS },
       maxParallelJobs: await parallelLimit(ctx, args.organizationId),
       ...(await brandAndMusicOf(ctx, args.organizationId)),
       editors: await editorsOf(ctx, args.organizationId),
@@ -58,12 +77,28 @@ export const get = query({
       anthropicKey: settings?.anthropicKey
         ? { hint: settings.anthropicKey.hint, setAt: settings.anthropicKey.setAt }
         : null,
+      // Whether this copy offers signing in with ChatGPT (self-hosted only), and who is
+      // signed in when someone is (chatgptPlan.ts). Never the tokens.
+      chatgptPlanOffered: getEdition() !== "hosted",
+      chatgptPlan:
+        getEdition() !== "hosted" && settings?.chatgptPlan
+          ? {
+              email: settings.chatgptPlan.email,
+              setAt: settings.chatgptPlan.setAt,
+              models: settings.chatgptPlan.models,
+            }
+          : null,
+      // The sites the team has cookies for (Site Sign-Ins), never the cookies (videoCookies.ts).
+      siteSignIns: siteSignIns(settings),
       captions: await captionSetupOf(ctx, args.organizationId),
       builtInCaptionStyles: BUILT_IN_STYLES,
       builtInByShape: BUILT_IN_BY_SHAPE,
       motion: await motionSetupOf(ctx, args.organizationId),
       motionPresets: MOTION_PRESETS,
-      agentModels: AGENT_MODELS.map(({ id, name, note }) => ({ id, name, note })),
+      agentModels: [
+        ...AGENT_MODELS.map(({ id, name, note }) => ({ id, name, note })),
+        ...planModelOptions(settings),
+      ],
       mostHouseRules: MAX_HOUSE_RULES_CHARS,
       mostAllowed: MAX_PARALLEL_JOBS,
       canEdit: MANAGER_ROLES.includes(role),
@@ -154,28 +189,61 @@ export const setStepRetries = mutation({
 });
 
 /**
- * Sets the team's brand: the logo, colour and font every automation uses, and its music
- * library. An empty value clears that item. Owners and admins only.
+ * Switches the daily clean-up of in-between files on, keeping them `days` after their run
+ * finished, or off with null. Owners and admins only.
  */
-export const setBrand = mutation({
-  args: { organizationId: v.string(), brand: brandValidator, music: v.optional(musicValidator) },
+export const setClearInBetween = mutation({
+  args: { organizationId: v.string(), days: v.union(v.null(), v.number()) },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    const days = args.days;
+    if (
+      days !== null &&
+      (!Number.isInteger(days) || days < MIN_KEEP_DAYS || days > MAX_KEEP_DAYS)
+    ) {
+      throw new ConvexError({
+        code: "invalid_input",
+        message: `Choose a whole number of days from ${MIN_KEEP_DAYS} to ${MAX_KEEP_DAYS}.`,
+      });
+    }
     const existing = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
-    const brand = await checkedBrand(ctx, args.organizationId, args.brand, existing?.brand);
-    const music = args.music
-      ? await checkedMusic(ctx, args.organizationId, args.music, existing?.music)
-      : existing?.music;
-    if (existing) await ctx.db.patch(existing._id, { brand, ...(music ? { music } : {}) });
+    const value = days ?? undefined;
+    if (existing) await ctx.db.patch(existing._id, { clearInBetweenDays: value });
     else {
       await ctx.db.insert("teamSettings", {
         organizationId: args.organizationId,
         maxParallelJobs: DEFAULT_PARALLEL_JOBS,
-        brand,
-        ...(music ? { music } : {}),
+        ...(value === undefined ? {} : { clearInBetweenDays: value }),
+      });
+    }
+  },
+});
+
+/**
+ * Sets the most one run may spend on AI steps, in dollars, or null for no limit. Owners
+ * and admins only.
+ */
+export const setAiLimit = mutation({
+  args: { organizationId: v.string(), dollars: v.union(v.null(), v.number()) },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    const problem = aiLimitProblem(args.dollars);
+    if (problem) throw new ConvexError({ code: "invalid_input", message: problem });
+    const aiLimit =
+      args.dollars === null ? undefined : Math.round(args.dollars * MICROS_PER_DOLLAR);
+    const existing = await ctx.db
+      .query("teamSettings")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .first();
+    if (existing) await ctx.db.patch(existing._id, { aiLimit });
+    else {
+      await ctx.db.insert("teamSettings", {
+        organizationId: args.organizationId,
+        maxParallelJobs: DEFAULT_PARALLEL_JOBS,
+        ...(aiLimit === undefined ? {} : { aiLimit }),
       });
     }
   },
@@ -247,12 +315,15 @@ export const setAgent = mutation({
       houseRules: args.agent.houseRules.trim(),
       platforms: [...new Set(args.agent.platforms)],
     };
-    const problem = agentSettingsProblem(agent);
-    if (problem) throw new ConvexError({ code: "invalid_input", message: problem });
     const existing = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .first();
+    const problem = agentSettingsProblem(
+      agent,
+      planModelOptions(existing).map((model) => model.id),
+    );
+    if (problem) throw new ConvexError({ code: "invalid_input", message: problem });
     if (existing) await ctx.db.patch(existing._id, { agent });
     else {
       await ctx.db.insert("teamSettings", {
@@ -270,23 +341,10 @@ export const setAgent = mutation({
  */
 export const agentBrief = query({
   args: { organizationId: v.string() },
-  returns: v.object({ model: v.union(v.string(), v.null()), text: v.union(v.string(), v.null()) }),
+  returns: agentBriefValidator,
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
-    const settings = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .first();
-    const agent = settings?.agent ?? NO_AGENT_SETTINGS;
-    // What caption steps do by themselves, so the agent leaves their look blank.
-    const setup = await captionSetupOf(ctx, args.organizationId);
-    const custom = setup.fixes.length + setup.styles.length + Object.keys(setup.byShape).length;
-    const captions = custom > 0 ? captionSetupText(setup) : null;
-    // The team's motion style, once it has picked one, so the agent can talk about it.
-    const motion = settings?.motion
-      ? motionSetupText(await motionSetupOf(ctx, args.organizationId))
-      : null;
-    const text = [agentSettingsText(agent), captions, motion].filter(Boolean).join("\n\n");
-    return { model: agent.model, text: text || null };
+    const own = await publishedTeamAgent(ctx, args.organizationId);
+    return await agentBriefWith(ctx, args.organizationId, own?.content ?? null);
   },
 });

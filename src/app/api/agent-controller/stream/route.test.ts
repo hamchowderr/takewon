@@ -14,7 +14,7 @@ const withTeam = (organizationId: string | null) =>
     body: "{}",
     headers: organizationId
       ? {
-          cookie: `ncat_agent_context=${encodeURIComponent(
+          cookie: `takewon_agent_context=${encodeURIComponent(
             JSON.stringify({ organizationId, automationId: null }),
           )}`,
         }

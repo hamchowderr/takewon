@@ -109,30 +109,12 @@ function useNow(): number {
  * queue), its build, and every job of the team's it is working on now, like a hosting
  * dashboard's resource view beside a job queue's.
  */
-/** A team on a toolkit run for it has nothing to look after here; its own team does. */
+/**
+ * Every team sees its toolkit here. On the one we run, the server's load is everyone's and
+ * not shown (except to whoever runs it); the team's own jobs on it are.
+ */
 export function ToolkitView() {
-  const team = useActiveTeam();
-  const shown = useQuery(api.toolkitHealth.shown, { organizationId: team.id });
-  if (shown === undefined) return <Skeleton className="h-64 rounded-xl" />;
-  if (!shown) return <RunForYou />;
   return <ToolkitDetails />;
-}
-
-function RunForYou() {
-  return (
-    <div className="flex w-full flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Toolkit</h1>
-      <div className="bg-surface flex flex-col items-start gap-3 rounded-xl p-6">
-        <p className="text-muted-foreground max-w-prose text-sm">
-          Your toolkit is run for you, so there is no server here to look after. Your runs and jobs
-          are on the Runs and Jobs pages.
-        </p>
-        <Button asChild size="sm" variant="outline">
-          <Link href="/runs">See your runs</Link>
-        </Button>
-      </div>
-    </div>
-  );
 }
 
 function ToolkitDetails() {
@@ -193,13 +175,12 @@ function ServerLoad({ reading, failed }: { reading: Reading | null; failed: bool
         <div className="bg-surface flex flex-col items-start gap-3 rounded-xl p-6">
           <p className="text-muted-foreground text-sm">No toolkit is connected yet.</p>
           <Button asChild size="sm">
-            <Link href="/onboarding?toolkit=connect">Connect your toolkit</Link>
+            <Link href="/settings/toolkit">Connect your toolkit</Link>
           </Button>
         </div>
       );
     }
     const text = {
-      hosted: "This toolkit is run for you, so its load is not shown here.",
       unreachable: "The toolkit did not answer at its address. It may be restarting or stopped.",
       unauthorized: "The toolkit no longer accepts the saved key. Connect it again with its key.",
       no_health:
@@ -353,8 +334,8 @@ export function TeamJobs({ activity, now }: { activity: Activity | undefined; no
           Nothing is being worked on for your team right now. Jobs show up here while they run.
         </p>
       ) : (
-        <div className="reveal overflow-hidden rounded-xl bg-surface">
-          <Table>
+        <div className="reveal -my-2">
+          <Table rows="spaced">
             <TableHeader>
               <TableRow>
                 <TableHead>Step</TableHead>

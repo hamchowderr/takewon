@@ -8,6 +8,14 @@ import { type DragEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { NeedsToolkit } from "@/components/uploads/needs-toolkit";
 import {
   Dialog,
@@ -20,6 +28,7 @@ import { errorMessage, formatBytes } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { useSendFile } from "@/lib/send-file";
 import { cn } from "@/lib/utils";
+import { useTouch } from "@/hooks/use-narrow";
 
 /**
  * Hands an automation one file to run on now: drop one, or pick one already uploaded.
@@ -34,19 +43,28 @@ export function RunDialog({
   title = "Try it on one file",
   description = "Starts one run straight away, the same way it will run by itself.",
   withoutFile = true,
+  triggers,
+  triggerId,
+  onTriggerChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The automation is on and starts on uploads, so a dropped file starts it by itself. */
   startsOnUpload: boolean;
-  start: (fileUrl?: string) => Promise<void>;
+  /** `uploadId` is the upload the file is, when one was picked or dropped. */
+  start: (fileUrl?: string, uploadId?: Id<"uploads">) => Promise<void>;
   /** Called when a dropped file started the run through the upload trigger. */
   onUploadedOnly: () => void;
   title?: string;
   description?: string;
   /** Offers to run with no file at all. */
   withoutFile?: boolean;
+  /** With several triggers: which one's steps to run, as if it had started it. */
+  triggers?: { id: string; label: string }[];
+  triggerId?: string;
+  onTriggerChange?: (id: string) => void;
 }) {
+  const touch = useTouch();
   const team = useActiveTeam();
   const storage = useQuery(api.storage.get, open ? { organizationId: team.id } : "skip");
   const uploads = useQuery(api.storage.listUploads, open ? { organizationId: team.id } : "skip");
@@ -105,7 +123,10 @@ export function RunDialog({
       onUploadedOnly();
       return;
     }
-    await run(async () => start(await linkFor({ uploadId: id })), "The run could not be started.");
+    await run(
+      async () => start(await linkFor({ uploadId: id }), id),
+      "The run could not be started.",
+    );
   }
 
   function onDrop(event: DragEvent<HTMLDivElement>) {
@@ -121,6 +142,26 @@ export function RunDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+
+        {triggers && triggers.length > 1 && onTriggerChange && (
+          <Field>
+            <FieldLabel htmlFor="run-trigger">Run the steps of</FieldLabel>
+            <Select value={triggerId ?? triggers[0].id} onValueChange={onTriggerChange}>
+              <SelectTrigger id="run-trigger" className="w-full">
+                <SelectValue>
+                  {triggers.find((each) => each.id === triggerId)?.label ?? triggers[0].label}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {triggers.map((each) => (
+                  <SelectItem key={each.id} value={each.id}>
+                    {each.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
 
         {storage === undefined ? (
           <div className="bg-muted h-36 animate-pulse rounded-xl" />
@@ -168,9 +209,15 @@ export function RunDialog({
                     <Upload className="size-5" aria-hidden="true" />
                   </span>
                   <span className="font-medium">
-                    {dragging ? "Let go to add it" : "Drop a file here"}
+                    {dragging
+                      ? "Let go to add it"
+                      : touch
+                        ? "Tap to choose a file"
+                        : "Drop a file here"}
                   </span>
-                  <span className="text-muted-foreground text-sm">or click to choose one</span>
+                  {!touch && (
+                    <span className="text-muted-foreground text-sm">or click to choose one</span>
+                  )}
                 </button>
               )}
             </div>
@@ -197,7 +244,7 @@ export function RunDialog({
                     disabled={busy}
                     onClick={() =>
                       run(
-                        async () => start(await linkFor({ uploadId: upload._id })),
+                        async () => start(await linkFor({ uploadId: upload._id }), upload._id),
                         "The run could not be started.",
                       )
                     }

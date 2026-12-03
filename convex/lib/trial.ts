@@ -1,19 +1,23 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getEdition } from "./edition";
 
-/** How long a new team on the hosted edition can use everything for free, unless TRIAL_DAYS says otherwise. */
+/**
+ * The trial length to set once trials come back (TRIAL_DAYS=3). Trials are off unless
+ * TRIAL_DAYS is set: Takewon is a closed beta, and nobody in it is on a trial
+ * (Chowderr, 2026-11-30).
+ */
 export const DEFAULT_TRIAL_DAYS = 3;
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
- * The length of a new team's free trial in days, or null when new teams get none: always
- * null on a self-hosted copy (the owner bought it), and on the hosted edition when
- * TRIAL_DAYS is 0. No card is asked for at any point.
+ * The length of a new team's free trial in days, or null when trials are off: always null
+ * on a self-hosted copy (the owner bought it), and on the hosted edition unless TRIAL_DAYS
+ * is a number above 0. No card is asked for at any point.
  */
 export function trialDays(env: Record<string, string | undefined> = process.env): number | null {
   if (getEdition() !== "hosted") return null;
   const raw = env.TRIAL_DAYS?.trim();
-  if (!raw) return DEFAULT_TRIAL_DAYS;
+  if (!raw) return null;
   const days = Number(raw);
   return Number.isFinite(days) && days > 0 ? days : null;
 }
@@ -30,11 +34,21 @@ export function buyUrl(env: Record<string, string | undefined> = process.env): s
   return url && /^https?:\/\//.test(url) ? url : null;
 }
 
+/** Whether free trials are on at all. While they are off, no trial limits anyone. */
+export function trialsOn(env: Record<string, string | undefined> = process.env): boolean {
+  return trialDays(env) !== null;
+}
+
+/**
+ * A team's trial. `none` while trials are off, even for a team that has a trial from
+ * before: its row is kept, so a trial can mean something again once they are back on.
+ */
 export async function trialOf(
   ctx: QueryCtx | MutationCtx,
   organizationId: string,
   now = Date.now(),
 ): Promise<TrialState> {
+  if (!trialsOn()) return { kind: "none" };
   const trial = await ctx.db
     .query("teamTrials")
     .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
@@ -49,7 +63,7 @@ export async function trialOf(
 
 /** Said wherever something would have started for a team whose trial is over. */
 export const TRIAL_ENDED_MESSAGE =
-  "Your free trial has ended, so nothing new starts. Everything you made is kept and starts again once you have Kontifi.";
+  "Your free trial has ended, so nothing new starts. Everything you made is kept and starts again once you have takewon.";
 
 /** The end of a trial that starts at `startedAt` and lasts `days` days. */
 export function trialEnd(startedAt: number, days: number): number {

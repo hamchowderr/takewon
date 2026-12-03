@@ -28,6 +28,8 @@ import {
 import { useThreads } from "@/lib/agent-controller/use-threads";
 import { cn } from "@/lib/utils";
 
+import { forgetLastChat, useReopenLastChat } from "./last-chat";
+
 export type ChatPanelSuggestion = { label: string; prompt: string };
 
 export type ChatPanelProps = {
@@ -67,15 +69,29 @@ export type ChatPanelProps = {
    */
   approvalViews?: ApprovalViews;
   /**
-   * ncat-dash: draws a tool call the host's own way (a line of plain words in place of the
+   * Takewon: draws a tool call the host's own way (a line of plain words in place of the
    * raw input and output). Returning undefined leaves the call to the default view.
    */
   renderTool?: (
     call: { id: string; name: string; args: unknown },
     result: { result?: unknown; isError?: boolean } | undefined,
   ) => ReactNode | undefined;
-  /** ncat-dash: the words shown when a turn fails, in place of the raw error. */
+  /** Takewon: the words shown when a turn fails, in place of the raw error. */
   errorWords?: (error: string) => string;
+  /**
+   * Takewon: fields sent with every turn, answer, approval and stop (the Agent page's Try
+   * It panel sends the version it tries).
+   */
+  extra?: () => Record<string, unknown> | undefined;
+  /**
+   * Takewon: show the chat history menu and reopen the last chat (default true). A chat
+   * that starts afresh each time, such as Try It, turns it off.
+   */
+  history?: boolean;
+  /** Takewon: a line under the header, shown above the conversation. */
+  intro?: ReactNode;
+  /** Takewon: classes for the composer's wrapper, e.g. its background. */
+  composerClassName?: string;
 };
 
 /**
@@ -105,12 +121,17 @@ export function ChatPanel({
   approvalViews,
   renderTool,
   errorWords,
+  extra,
+  history = true,
+  intro,
+  composerClassName,
 }: ChatPanelProps) {
-  const controller = useAgentControllerChat({ onToolEnd });
+  const controller = useAgentControllerChat({ onToolEnd, extra });
   const { transcript, status, sendMessage, answerQuestion, pendingSuspension } = controller;
   const { threads } = useThreads({ refreshSignal: controller.refreshSignal });
   // Archived chats stay out of the menu, as they do in the full shell's sidebar.
-  const recent = threads.filter((t) => !t.archived);
+  const recent = history ? threads.filter((t) => !t.archived) : [];
+  useReopenLastChat(controller, recent, history);
   const busy = status === "streaming";
   // Nothing to show yet. A parked approval or question is something to show, even with
   // no messages, so it is never hidden behind the greeting.
@@ -147,40 +168,46 @@ export function ChatPanel({
           header height so the two headers' bottom borders run on one line. */}
         <header className="flex h-[var(--chat-panel-header-height,3rem)] shrink-0 items-center gap-1 px-3">
           <div className="min-w-0 flex-1 truncate font-medium text-sm">{title}</div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8" aria-label="Chat history">
-                <HistoryIcon className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
-              <DropdownMenuLabel>Recent chats</DropdownMenuLabel>
-              {recent.length === 0 ? (
-                <p className="px-2 py-1.5 text-muted-foreground text-sm">No chats yet.</p>
-              ) : (
-                recent.map((t) => (
-                  <DropdownMenuItem
-                    key={t.id}
-                    onSelect={() => void controller.openThread(t.id)}
-                    className={cn(t.id === controller.activeThreadId && "bg-accent")}
-                  >
-                    <span className="truncate">{t.title}</span>
-                  </DropdownMenuItem>
-                ))
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {history && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="size-8" aria-label="Chat history">
+                  <HistoryIcon className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
+                <DropdownMenuLabel>Recent chats</DropdownMenuLabel>
+                {recent.length === 0 ? (
+                  <p className="px-2 py-1.5 text-muted-foreground text-sm">No chats yet.</p>
+                ) : (
+                  recent.map((t) => (
+                    <DropdownMenuItem
+                      key={t.id}
+                      onSelect={() => void controller.openThread(t.id)}
+                      className={cn(t.id === controller.activeThreadId && "bg-accent")}
+                    >
+                      <span className="truncate">{t.title}</span>
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <Button
             variant="ghost"
             size="icon"
             className="size-8"
             aria-label="New chat"
-            onClick={() => controller.reset()}
+            onClick={() => {
+              if (history) forgetLastChat();
+              controller.reset();
+            }}
           >
             <SquarePenIcon className="size-4" />
           </Button>
           {actions}
         </header>
+        {intro && <div className="shrink-0 px-4 pb-2 text-muted-foreground text-sm">{intro}</div>}
 
         {empty ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 text-center">
@@ -256,7 +283,7 @@ export function ChatPanel({
 
         {/* The kit's shared composer: Plan and attach on the left, dictate beside the send
           button, one rounded card. No model picker and no web search in a side panel. */}
-        <div className="shrink-0 p-3 pt-1">
+        <div className={cn("shrink-0 p-3 pt-1", composerClassName)}>
           <Composer
             onSend={handleSend}
             status={busy ? "streaming" : status === "error" ? "error" : "ready"}

@@ -1,14 +1,15 @@
-'use client';
+"use client";
 
-import type { ChatStatus } from 'ai';
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, GlobeIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import type { ChatStatus } from "ai";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
+import posthog from "posthog-js";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   Attachment,
   AttachmentPreview,
   AttachmentRemove,
   Attachments,
-} from '@/components/ai-elements/attachments';
+} from "@/components/ai-elements/attachments";
 import {
   ModelSelector,
   ModelSelectorContent,
@@ -17,7 +18,7 @@ import {
   ModelSelectorLogo,
   ModelSelectorName,
   ModelSelectorTrigger,
-} from '@/components/ai-elements/model-selector';
+} from "@/components/ai-elements/model-selector";
 import {
   PromptInput,
   PromptInputActionAddAttachments,
@@ -34,8 +35,8 @@ import {
   PromptInputTextarea,
   PromptInputTools,
   usePromptInputAttachments,
-} from '@/components/ai-elements/prompt-input';
-import { SpeechInput } from '@/components/ai-elements/speech-input';
+} from "@/components/ai-elements/prompt-input";
+import { SpeechInput } from "@/components/ai-elements/speech-input";
 
 /** A model-router provider id, e.g. `anthropic`, `openai` — also picks the logo. */
 type Provider = string;
@@ -47,28 +48,32 @@ export type ModelOption = { id: string; name: string; provider: Provider };
 // beside it already conveys the vendor). OpenAI names keep "GPT" (it's the model
 // name, not a vendor word).
 export const MODELS: ModelOption[] = [
-  { id: 'anthropic/claude-sonnet-4-6', name: 'Sonnet 4.6', provider: 'anthropic' },
-  { id: 'anthropic/claude-opus-4-8', name: 'Opus 4.8', provider: 'anthropic' },
-  { id: 'anthropic/claude-haiku-4-5', name: 'Haiku 4.5', provider: 'anthropic' },
-  { id: 'openai/gpt-4.1-mini', name: 'GPT-4.1 mini', provider: 'openai' },
-  { id: 'openai/gpt-4o-mini', name: 'GPT-4o mini', provider: 'openai' },
-  { id: 'openai/gpt-4.1-nano', name: 'GPT-4.1 nano', provider: 'openai' },
+  { id: "anthropic/claude-sonnet-4-6", name: "Sonnet 4.6", provider: "anthropic" },
+  { id: "anthropic/claude-opus-4-8", name: "Opus 4.8", provider: "anthropic" },
+  { id: "anthropic/claude-haiku-4-5", name: "Haiku 4.5", provider: "anthropic" },
+  { id: "openai/gpt-4.1-mini", name: "GPT-4.1 mini", provider: "openai" },
+  { id: "openai/gpt-4o-mini", name: "GPT-4o mini", provider: "openai" },
+  { id: "openai/gpt-4.1-nano", name: "GPT-4.1 nano", provider: "openai" },
 ];
 
 // What the server's /agent-controller/stream accepts (server routes/stream-body.ts):
 // images, PDFs and plain text, at most 4 files of 5 MB each. Checked here too, so a file
 // the server would refuse is turned away when it is added, with a reason.
+const posthogConfigured = Boolean(
+  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST,
+);
+
 const ATTACH_ACCEPT =
-  'image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/markdown,text/csv';
+  "image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/markdown,text/csv";
 const MAX_FILES = 4;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ATTACH_ERRORS = {
-  accept: 'Attach an image, a PDF or a text file.',
+  accept: "Attach an image, a PDF or a text file.",
   max_files: `Attach up to ${MAX_FILES} files.`,
-  max_file_size: 'Each file can be up to 5 MB.',
+  max_file_size: "Each file can be up to 5 MB.",
 } as const;
 
-const PROVIDER_HEADINGS: Record<string, string> = { anthropic: 'Anthropic', openai: 'OpenAI' };
+const PROVIDER_HEADINGS: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI" };
 
 /** The picker's provider pages, in the order the models list them. */
 function providerGroups(models: ModelOption[]): { provider: Provider; heading: string }[] {
@@ -82,7 +87,7 @@ export type ComposerSubmit = {
   text: string;
   model: string;
   webSearch: boolean;
-  files?: PromptInputMessage['files'];
+  files?: PromptInputMessage["files"];
 };
 
 /** Renders the in-progress attachment chips above the textarea. */
@@ -121,7 +126,7 @@ function SubmitButton({
 }) {
   const attachments = usePromptInputAttachments();
   const empty = !hasText && attachments.files.length === 0;
-  const streaming = status === 'streaming';
+  const streaming = status === "streaming";
   return (
     <PromptInputSubmit
       disabled={streaming ? false : disabled || empty}
@@ -139,7 +144,7 @@ function SubmitButton({
 function useSpeechRecognitionSupport(): boolean {
   const [supported, setSupported] = useState(false);
   useEffect(() => {
-    setSupported('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+    setSupported("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
   }, []);
   return supported;
 }
@@ -153,14 +158,14 @@ function useSpeechRecognitionSupport(): boolean {
 export function Composer({
   onSend,
   status,
-  className = 'm-4',
+  className = "m-4",
   footerExtra,
   toolsExtra,
   menuExtra,
   models = MODELS,
   webSearch: showWebSearch = true,
-  placeholder = 'Ask anything…',
-  label = 'Message',
+  placeholder = "Ask anything…",
+  label = "Message",
   speech = true,
   disabled = false,
   onStop,
@@ -213,8 +218,8 @@ export function Composer({
   const speechSupported = useSpeechRecognitionSupport();
   const modelList = models === false ? [] : models;
   const MODEL_GROUPS = providerGroups(modelList);
-  const [text, setText] = useState('');
-  const [model, setModel] = useState(modelList[0]?.id ?? '');
+  const [text, setText] = useState("");
+  const [model, setModel] = useState(modelList[0]?.id ?? "");
   const [modelOpen, setModelOpen] = useState(false);
   const [webSearch, setWebSearch] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
@@ -222,12 +227,12 @@ export function Composer({
 
   // The model selector pages by provider: arrows switch provider, its models list
   // underneath. Opening the palette starts on the current model's provider.
-  const [activeProvider, setActiveProvider] = useState<Provider>(currentModel?.provider ?? '');
+  const [activeProvider, setActiveProvider] = useState<Provider>(currentModel?.provider ?? "");
   const providerIdx = Math.max(
     0,
     MODEL_GROUPS.findIndex((g) => g.provider === activeProvider),
   );
-  const activeGroup = MODEL_GROUPS[providerIdx] ?? { provider: '', heading: '' };
+  const activeGroup = MODEL_GROUPS[providerIdx] ?? { provider: "", heading: "" };
   const cycleProvider = (dir: 1 | -1) =>
     setActiveProvider(
       MODEL_GROUPS[(providerIdx + dir + MODEL_GROUPS.length) % MODEL_GROUPS.length].provider,
@@ -241,12 +246,12 @@ export function Composer({
     }
     // Enter while an answer streams, where the button is Stop: nothing sends, and the text
     // and files stay in the box.
-    if (onStop && status === 'streaming') {
-      throw new Error('still answering');
+    if (onStop && status === "streaming") {
+      throw new Error("still answering");
     }
-    const typed = message.text ?? '';
+    const typed = message.text ?? "";
     // PromptInput has already emptied the box (it resets the form on submit).
-    setText('');
+    setText("");
     setAttachError(null);
     const sent = await onSend({
       text: typed,
@@ -258,7 +263,14 @@ export function Composer({
       // Refused: put the text back (unless something new was typed meanwhile), and
       // throw so PromptInput keeps the attachments instead of clearing them.
       setText((now) => now || typed);
-      throw new Error('message not sent');
+      throw new Error("message not sent");
+    }
+    if (posthogConfigured) {
+      posthog.capture("chat_message_sent", {
+        attachment_count: message.files?.length ?? 0,
+        model,
+        web_search_enabled: showWebSearch && webSearch,
+      });
     }
   };
 
@@ -295,7 +307,7 @@ export function Composer({
           {toolsExtra}
           <PromptInputActionMenu>
             <PromptInputActionMenuTrigger
-              aria-label={menuExtra ? 'Add files and more' : 'Attach images or files'}
+              aria-label={menuExtra ? "Add files and more" : "Attach images or files"}
             />
             <PromptInputActionMenuContent className="w-56">
               <PromptInputActionAddAttachments />
@@ -306,8 +318,8 @@ export function Composer({
           {showWebSearch && (
             <PromptInputButton
               onClick={() => setWebSearch((v) => !v)}
-              tooltip={{ content: 'Search the web', shortcut: '⌘K' }}
-              variant={webSearch ? 'default' : 'ghost'}
+              tooltip={{ content: "Search the web", shortcut: "⌘K" }}
+              variant={webSearch ? "default" : "ghost"}
               className="transition active:scale-[0.96]"
             >
               <GlobeIcon className="size-4" />
@@ -330,7 +342,7 @@ export function Composer({
               <ModelSelectorTrigger asChild>
                 <PromptInputButton
                   variant="ghost"
-                  tooltip={{ content: 'Choose model' }}
+                  tooltip={{ content: "Choose model" }}
                   className="transition active:scale-[0.96]"
                 >
                   <ModelSelectorLogo provider={currentModel.provider} />
@@ -345,7 +357,7 @@ export function Composer({
                     type="button"
                     aria-label="Previous provider"
                     onClick={() => cycleProvider(-1)}
-                    className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-[0.96]"
+                    className="flex size-8 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-[0.96]"
                   >
                     <ChevronLeftIcon className="size-4" />
                   </button>
@@ -357,7 +369,7 @@ export function Composer({
                     type="button"
                     aria-label="Next provider"
                     onClick={() => cycleProvider(1)}
-                    className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-[0.96]"
+                    className="flex size-8 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-[0.96]"
                   >
                     <ChevronRightIcon className="size-4" />
                   </button>

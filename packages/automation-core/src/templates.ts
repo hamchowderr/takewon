@@ -1,3 +1,6 @@
+const WHOLE = /^\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/;
+const PART = /\{\{\s*([^{}]+?)\s*\}\}/g;
+
 /**
  * What a placeholder can read while a step is being prepared.
  *
@@ -5,6 +8,10 @@
  *   {{inputs}}                   every file that came into this step
  *   {{trigger.file_url}}         the file that started the run
  *   {{trigger.body.title}}       a value from the webhook body that started the run
+ *   {{trigger.transcript}}       what is said in the file that started the run
+ *   {{run.automation}}           the automation's name; also run.id and run.started_at
+ *   {{client.name}}              who the work is for: the client, or the team's own brand
+ *   {{project.name}}             the project the run works for; also project.slot
  *   {{steps.<id>.url}}           the first file an earlier step produced
  *   {{steps.<id>.urls}}          every file an earlier step produced
  *   {{steps.<id>.result.text}}   a value from an earlier step's result
@@ -14,10 +21,19 @@ export interface TemplateContext {
   inputs: string[];
   trigger: Record<string, unknown>;
   steps: Record<string, { url?: string; urls: string[]; result?: unknown }>;
+  run?: Record<string, unknown>;
+  client?: Record<string, unknown>;
+  project?: Record<string, unknown>;
 }
 
-const WHOLE = /^\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/;
-const PART = /\{\{\s*([^{}]+?)\s*\}\}/g;
+/** Whether a step's settings read a placeholder that starts with `prefix`, such as "client". */
+export function readsPlaceholder(settings: unknown, prefix: string): boolean {
+  const text = typeof settings === "string" ? settings : JSON.stringify(settings ?? "");
+  for (const [, path] of text.matchAll(PART)) {
+    if (path === prefix || path.startsWith(`${prefix}.`)) return true;
+  }
+  return false;
+}
 
 function lookup(path: string, context: TemplateContext): unknown {
   let current: unknown = context;

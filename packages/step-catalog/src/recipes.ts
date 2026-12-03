@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { shapeCode } from "./codes";
 import { defineStep, type StepDefinition } from "./define";
+import { duckedMix, MUSIC_UNDER_SPEECH } from "./ducking";
 
 /**
  * Recipes: ready-made FFmpeg jobs with a few blanks to fill in. Each one sends a
@@ -57,7 +59,7 @@ const color = z
 const font = z
   .string()
   .regex(/^[A-Za-z0-9 ._-]{1,80}$/)
-  .describe("A font installed on your toolkit");
+  .describe("A font name");
 
 // Top right first: it is where viewers expect a channel's logo, and the default.
 const LOGO_CORNERS = ["top right", "top left", "bottom left", "bottom right"] as const;
@@ -109,6 +111,8 @@ function recipe<Shape extends z.ZodRawShape>(args: {
   primaryInput: (keyof Shape & string) | null;
   listInput?: { field: string; itemKey: string };
   brandInputs?: StepDefinition["brandInputs"];
+  /** Codes for its files when the file it works on has one; see StepDefinition. */
+  followLabels?: (blanks: z.output<z.ZodObject<Shape>>) => string[];
   blanks: Shape;
   toRequest: (blanks: z.output<z.ZodObject<Shape>>) => Record<string, unknown>;
 }): StepDefinition {
@@ -123,6 +127,12 @@ function recipe<Shape extends z.ZodRawShape>(args: {
     primaryInput: args.primaryInput,
     listInput: args.listInput,
     brandInputs: args.brandInputs,
+    ...(args.followLabels
+      ? {
+          outputLabels: args.followLabels as unknown as StepDefinition["outputLabels"],
+          labelsFollow: true,
+        }
+      : {}),
     input: z.object(args.blanks),
     toRequest: args.toRequest,
   }) as unknown as StepDefinition;
@@ -138,7 +148,7 @@ export const recipes: StepDefinition[] = [
     listInput: { field: "video_urls", itemKey: "video_url" },
     blanks: {
       video_urls: z
-        .array(z.object({ video_url: z.string().url() }))
+        .array(z.object({ video_url: z.string().url().describe("URL of one video") }))
         .min(2)
         .max(20)
         .describe("The videos, in the order they should play"),
@@ -340,21 +350,35 @@ export const recipes: StepDefinition[] = [
     id: "recipe-background-music",
     title: "Add background music",
     description:
-      "Mixes a music track under a video's own sound without re-encoding the picture. The video needs sound.",
+      "Mixes a music track under a video's own sound without re-encoding the picture. The music dips while someone talks and comes back up in the pauses, or stays at one level if you pick that. The video needs sound.",
     primaryInput: "video_url",
     brandInputs: { music_url: "music" },
     blanks: {
       video_url: url("The video"),
       music_url: url("The music track"),
       video_volume: number("Loudness of the video's own sound (1 is unchanged)", 0, 10).default(1),
-      music_volume: number("Loudness of the music (1 is unchanged)", 0, 10).default(0.6),
+      music_volume: number(
+        "Loudness of the music where nobody talks (1 is unchanged)",
+        0,
+        10,
+      ).default(0.6),
+      music_under_speech: z
+        .enum(MUSIC_UNDER_SPEECH)
+        .describe("Whether the music dips while someone talks")
+        .default("dips while someone talks"),
     },
     toRequest: (b) =>
       request(
         [b.video_url, b.music_url],
-        [
-          `[0:a]volume=${b.video_volume}[audio1];[1:a]volume=${b.music_volume}[audio2];[audio1][audio2]amix=inputs=2:duration=longest[outa]`,
-        ],
+        b.music_under_speech === "stays at one level"
+          ? [
+              `[0:a]volume=${b.video_volume}[audio1];[1:a]volume=${b.music_volume}[audio2];[audio1][audio2]amix=inputs=2:duration=longest[outa]`,
+            ]
+          : [
+              `[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=${b.video_volume}[voice]`,
+              `[1:a]aresample=48000,aformat=channel_layouts=stereo,volume=${b.music_volume}[music]`,
+              ...duckedMix("voice", "music", "outa", "longest"),
+            ],
         [opt("-map", "0:v"), opt("-map", "[outa]"), opt("-c:v", "copy"), opt("-c:a", "aac")],
       ),
   }),
@@ -516,6 +540,23 @@ const even = (what: string, min: number, max: number) =>
  * toolkit's examples. They are the jobs people ask for most (see the FFmpeg automation
  * research) that one compose request can do today.
  */
+/** How an audiogram's sound wave is drawn, and FFmpeg's showwaves mode for each. */
+export const WAVE_STYLES = ["filled", "line", "dots", "peaks"] as const;
+const WAVE_MODE: Record<(typeof WAVE_STYLES)[number], string> = {
+  filled: "cline",
+  line: "line",
+  dots: "point",
+  peaks: "p2p",
+};
+export const ART_FILLS = ["black", "blur"] as const;
+export const WAVE_PLACES = ["bottom", "middle", "top"] as const;
+export const WAVE_SIZES = ["small", "medium", "large"] as const;
+const WAVE_SHARE: Record<(typeof WAVE_SIZES)[number], number> = {
+  small: 1 / 8,
+  medium: 1 / 5,
+  large: 1 / 3,
+};
+
 export const moreRecipes: StepDefinition[] = [
   recipe({
     id: "recipe-blur-fill",
@@ -529,6 +570,7 @@ export const moreRecipes: StepDefinition[] = [
       height: even("Height of the finished video", 2, 8000).default(1920),
       blur: whole("How blurred the background is", 1, 100).default(20),
     },
+    followLabels: (b) => [shapeCode(b.width, b.height)],
     toRequest: (b) => {
       const size = `${b.width}:${b.height}`;
       // The blur's reach cannot be more than half the shorter side.
@@ -563,13 +605,44 @@ export const moreRecipes: StepDefinition[] = [
       height: even("Height of the video", 2, 8000).default(1080),
       waveform: z.boolean().default(true).describe("Show a moving sound wave"),
       wave_color: color.default("white"),
+      fill: z
+        .enum(ART_FILLS)
+        .default("black")
+        .describe("What shows around cover art that is not the video's shape")
+        .meta({ title: "Around the art" }),
+      wave_style: z
+        .enum(WAVE_STYLES)
+        .default("filled")
+        .describe("How the sound wave is drawn")
+        .meta({ title: "Wave style" }),
+      wave_place: z
+        .enum(WAVE_PLACES)
+        .default("bottom")
+        .describe("Where the sound wave sits")
+        .meta({ title: "Wave place" }),
+      wave_size: z
+        .enum(WAVE_SIZES)
+        .default("medium")
+        .describe("How tall the sound wave is")
+        .meta({ title: "Wave size" }),
     },
     toRequest: (b) => {
       const size = `${b.width}:${b.height}`;
-      const background = `[0:v]scale=${size}:force_original_aspect_ratio=decrease,pad=${size}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=25`;
-      const waveHeight = Math.max(2, Math.round(b.height / 5 / 2) * 2);
+      // Art that is not the frame's shape sits on black bars, or on a blurred copy of itself.
+      const blur = Math.max(1, Math.min(40, Math.floor(Math.min(b.width, b.height) / 2) - 1));
+      const background =
+        b.fill === "blur"
+          ? `[0:v]split=2[back][front];[back]scale=${size}:force_original_aspect_ratio=increase,crop=${size},boxblur=${blur}:1[blurred];[front]scale=${size}:force_original_aspect_ratio=decrease[fitted];[blurred][fitted]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=25`
+          : `[0:v]scale=${size}:force_original_aspect_ratio=decrease,pad=${size}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=25`;
+      const waveHeight = Math.max(2, Math.round((b.height * WAVE_SHARE[b.wave_size]) / 2) * 2);
+      const margin = Math.round(b.height / 20);
+      const y = { bottom: `H-h-${margin}`, middle: "(H-h)/2", top: `${margin}` }[b.wave_place];
+      // Thin styles are drawn at a third of the size and scaled up, so their lines stay bold.
+      const bold = b.wave_style === "filled" ? 1 : 3;
+      const small = `${Math.max(2, Math.round(b.width / bold / 2) * 2)}x${Math.max(2, Math.round(waveHeight / bold / 2) * 2)}`;
+      const wave = `showwaves=s=${small}:mode=${WAVE_MODE[b.wave_style]}:draw=full:rate=25:colors=${b.wave_color}${bold > 1 ? `,scale=${b.width}:${waveHeight}:flags=neighbor` : ""}`;
       const filter = b.waveform
-        ? `${background}[art];[1:a]showwaves=s=${b.width}x${waveHeight}:mode=cline:rate=25:colors=${b.wave_color}[wave];[art][wave]overlay=0:H-h-${Math.round(b.height / 20)},format=yuv420p[v]`
+        ? `${background}[art];[1:a]${wave}[wave];[art][wave]overlay=0:${y},format=yuv420p[v]`
         : `${background},format=yuv420p[v]`;
       return {
         // The picture repeats for as long as the sound plays.

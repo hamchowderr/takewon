@@ -237,3 +237,88 @@ export function followFolder(prefix: string, folders: { from: string; to: string
   }
   return prefix;
 }
+
+/**
+ * The folders every team's storage starts with, so Files shows where things go before
+ * anything is in them. Uploads keep their own names in Uploads (imports from a service in
+ * a folder named for it), clips made for one platform go in that platform's folder, and
+ * the rest of what automations make goes in Finished (or the client's folder).
+ */
+export const TEAM_FOLDERS = [
+  "Uploads/",
+  "Uploads/Dropbox/",
+  "Uploads/Zoom/",
+  "Uploads/Google Meet/",
+  "Uploads/Microsoft Teams/",
+  "Uploads/Links/",
+  "Source Videos/",
+  "Source Audio/",
+  "Instagram/",
+  "Instagram/Reels/",
+  "Instagram/Stories/",
+  "Instagram/Feed/",
+  "Facebook/",
+  "Facebook/Reels/",
+  "Facebook/Stories/",
+  "Facebook/Feed/",
+  "TikTok/",
+  "YouTube/",
+  "YouTube/Shorts/",
+  "YouTube/Videos/",
+  "Snapchat/",
+  "Snapchat/Spotlight/",
+  "Snapchat/Stories/",
+  "Threads/",
+  "Pinterest/",
+  "LinkedIn/",
+  "X/",
+  "Finished/",
+  "Clients/",
+  "Subtitles/",
+  "Page Recordings/",
+  "Brand/",
+] as const;
+
+/** Where uploads go, and where each kind of import goes inside it. */
+export const UPLOADS_FOLDER = "Uploads/";
+export const BRAND_FOLDER = "Brand/";
+
+const PLATFORM_FOLDERS: Record<string, string> = {
+  "Instagram Reels": "Instagram/Reels/",
+  "Instagram Stories": "Instagram/Stories/",
+  "Instagram feed": "Instagram/Feed/",
+  "Facebook Reels": "Facebook/Reels/",
+  "Facebook Stories": "Facebook/Stories/",
+  "Facebook feed": "Facebook/Feed/",
+  TikTok: "TikTok/",
+  "YouTube Shorts": "YouTube/Shorts/",
+  YouTube: "YouTube/Videos/",
+  "Snapchat Spotlight": "Snapchat/Spotlight/",
+  "Snapchat Stories": "Snapchat/Stories/",
+  Threads: "Threads/",
+  Pinterest: "Pinterest/",
+  LinkedIn: "LinkedIn/",
+  X: "X/",
+};
+
+/** The folder a clip made for a platform goes in, such as "Instagram/Reels/". */
+export function platformFolder(platform: string | null | undefined): string | null {
+  return (platform && PLATFORM_FOLDERS[platform]) || null;
+}
+
+/**
+ * A file's own name made safe as the last part of a key: no slashes or control
+ * characters, spaces and letters kept, at most 120 characters with its ending.
+ */
+export function readableFileName(fileName: string): string {
+  const cleaned = fileName
+    .replace(/[/\\\u0000-\u001f\u007f]+/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\.+/, "");
+  if (!cleaned) return "file";
+  if (cleaned.length <= 120) return cleaned;
+  const dot = cleaned.lastIndexOf(".");
+  const ending = dot > 0 && cleaned.length - dot <= 10 ? cleaned.slice(dot) : "";
+  return `${cleaned.slice(0, 120 - ending.length).trim()}${ending}`;
+}

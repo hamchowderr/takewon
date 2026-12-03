@@ -151,11 +151,15 @@ describe("the team's folder", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
 
     expect(toolkit.files.has(`teams/${salt}/`)).toBe(true);
-    expect(toolkit.files.has(`teams/${salt}/${old}`)).toBe(true);
     expect(toolkit.files.has(old)).toBe(false);
-    // The record keeps its key, which now reads from inside the team's folder.
+    // Brought into the team's folder, then into Uploads under its own name; the record
+    // follows it, and the old random-ID folders are gone.
+    expect(toolkit.files.has(`teams/${salt}/Uploads/talk.mp4`)).toBe(true);
+    expect([...toolkit.files.keys()].some((key) => key.startsWith(`teams/${salt}/uploads/`))).toBe(
+      false,
+    );
     const uploads = await t.run((ctx) => ctx.db.query("uploads").collect());
-    expect(uploads.map((upload) => upload.key)).toEqual([old]);
+    expect(uploads.map((upload) => upload.key)).toEqual(["Uploads/talk.mp4"]);
 
     // Running it again changes nothing.
     expect(await t.action(internal.files.settleTeamFolder, { organizationId: salt })).toEqual({
@@ -223,8 +227,8 @@ describe("a finished run's files", () => {
   test("are copied into the team's folder with readable names", async () => {
     const { t, salt, runId, toolkit } = await finishedRun();
     const kept = await t.action(internal.files.keepFinished, { runId });
-    expect(kept).toEqual(["Finished/Shorts/Space clip.mp4"]);
-    expect(toolkit.files.has(`teams/${salt}/Finished/Shorts/Space clip.mp4`)).toBe(true);
+    expect(kept).toEqual(["Finished/Shorts/Space captioned.mp4"]);
+    expect(toolkit.files.has(`teams/${salt}/Finished/Shorts/Space captioned.mp4`)).toBe(true);
     // Only the run's finished files, not the ones made on the way.
     expect([...toolkit.files.keys()].filter((key) => key.includes("output_0"))).toEqual([
       `${JOB}_output_0.mp4`,
@@ -241,8 +245,8 @@ describe("a finished run's files", () => {
     const { t, salt, runId, toolkit } = await finishedRun();
     await t.action(internal.files.keepFinished, { runId });
     const again = await t.action(internal.files.keepFinished, { runId });
-    expect(again).toEqual(["Finished/Shorts/Space clip (2).mp4"]);
-    expect(toolkit.files.has(`teams/${salt}/Finished/Shorts/Space clip.mp4`)).toBe(true);
+    expect(again).toEqual(["Finished/Shorts/Space captioned (2).mp4"]);
+    expect(toolkit.files.has(`teams/${salt}/Finished/Shorts/Space captioned.mp4`)).toBe(true);
   });
 
   test("a run that did not finish keeps nothing", async () => {

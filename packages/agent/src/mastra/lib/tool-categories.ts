@@ -1,6 +1,9 @@
 import type { ToolCategory } from '@mastra/core/agent-controller';
 import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
-import { NCAT_EDIT_TOOLS, NCAT_READ_TOOLS } from '../ncat/tools';
+import { TEAM_AGENT_TOOLS } from '../takewon/team-agent-tools';
+import { COMPUTER_READ_TOOLS } from '../takewon/computer-link';
+import { TAKEWON_EDIT_TOOLS, TAKEWON_READ_TOOLS } from '../takewon/tools';
+import { WOULD_DO_TOOL } from './try-it';
 import { FIRECRAWL_TOOLS } from './firecrawl';
 import { START_THREAD_TOOL } from './work-thread-info';
 import {
@@ -69,6 +72,10 @@ export const BROWSER_ACTION_TOOLS = [
  * an always-allow on them then approves just that one call.
  *
  * - `mastra_workspace_delete`: destructive, so it asks every time.
+ * - `knowledge_page`: one tool creates, edits, moves, merges AND deletes pages, so an
+ *   "Always allow" on edits must not cover it; each call asks.
+ * - `knowledge_pin`: a pin puts a page in the context of every run in its audience, a
+ *   change to what the agent sees on every turn, not an edit; each call asks.
  * - `setGoal`, `start_schedule`, `stop_schedule`, `subagent`: each hands the
  *   agent more autonomy (a standing objective, a recurring background run, a
  *   delegated run). `ToolCategory` is a closed set, so they cannot get a category
@@ -82,14 +89,25 @@ export const BROWSER_ACTION_TOOLS = [
  *   purpose, not picked up by an existing grant.
  */
 const CATEGORIES: Record<string, ToolCategory> = {
-  // The dashboard (ncat/tools.ts): reads look, edits change an automation's design.
-  // switch_automation, move_files and rename_file have no category, so switching an
+  // The dashboard (takewon/tools.ts): reads look, edits change an automation's design.
+  // switch_automation, switch_workflow, move_files and rename_file have no category, so switching an
   // automation on or off, and moving or renaming the team's files, ask every time.
-  ...Object.fromEntries(NCAT_READ_TOOLS.map((name) => [name, 'read' as const])),
-  ...Object.fromEntries(NCAT_EDIT_TOOLS.map((name) => [name, 'edit' as const])),
+  ...Object.fromEntries(TAKEWON_READ_TOOLS.map((name) => [name, 'read' as const])),
+  ...Object.fromEntries(TAKEWON_EDIT_TOOLS.map((name) => [name, 'edit' as const])),
+  // The person's computer (takewon/computer-link.ts): computer_status only says whether the
+  // desktop app is connected. The rest (pick files, watch a folder, save for an editor,
+  // open a saved file) act on their computer, have no category, and ask every time.
+  ...Object.fromEntries(COMPUTER_READ_TOOLS.map((name) => [name, 'read' as const])),
   // Read: looks things up, changes nothing.
   getWeather: 'read',
-  searchKnowledge: 'read',
+  // Knowledge (lib/chat-knowledge.ts): searching, reading and listing pages change nothing.
+  knowledge_search: 'read',
+  knowledge_read: 'read',
+  knowledge_list: 'read',
+  // Skills (lib/agent-skills.ts): loading and reading the agent's own skill files.
+  skill: 'read',
+  skill_search: 'read',
+  skill_read: 'read',
   list_schedules: 'read',
   doltQuery: 'read',
   doltHistory: 'read',
@@ -111,6 +129,8 @@ const CATEGORIES: Record<string, ToolCategory> = {
 
   // Edit: changes files or data, but runs nothing.
   doltWrite: 'edit',
+  // Adds, restamps or removes a note on a Knowledge page.
+  knowledge_note: 'edit',
   [FILESYSTEM.WRITE_FILE]: 'edit',
   [FILESYSTEM.EDIT_FILE]: 'edit',
   [FILESYSTEM.AST_EDIT]: 'edit',
@@ -165,6 +185,8 @@ export const PLAN_MODE_TOOLS: readonly string[] = [
  *  - firecrawl_search / firecrawl_scrape — web lookups that change nothing. They spend
  *    Firecrawl credits, but the key's owner turned them on by setting the key, and a
  *    card before every search would make web search unusable.
+ *  - knowledge_search/read/list and skill/skill_search/skill_read — reading Knowledge
+ *    pages and the agent's own skill files changes nothing.
  *  - BROWSER_AUTO_ALLOWED_TOOLS — the Firecrawl browser's look-only tools (snapshot,
  *    screenshot, scroll, wait, back) and browser_close. Opening a new site
  *    (browser_goto) and every page action (click, type, …) stay GATED.
@@ -189,8 +211,41 @@ export const AUTO_ALLOWED_TOOLS = [
   ...FIRECRAWL_TOOLS,
   ...BROWSER_AUTO_ALLOWED_TOOLS,
   // Looking at the dashboard changes nothing, so it never needs a card.
-  ...NCAT_READ_TOOLS,
+  ...TAKEWON_READ_TOOLS,
+  // Nor does asking whether the desktop app is connected.
+  ...COMPUTER_READ_TOOLS,
+  // Nor does looking in Knowledge or loading one of the agent's skills.
+  'knowledge_search',
+  'knowledge_read',
+  'knowledge_list',
+  'skill',
+  'skill_search',
+  'skill_read',
+  // The team's own skills change only the draft, which nobody gets until it is published
+  // on the Agent page: publishing is the gate (takewon/team-agent-tools.ts).
+  ...TEAM_AGENT_TOOLS,
+  // Says what the agent would make while it is being tried, and makes nothing.
+  WOULD_DO_TOOL,
 ] as const;
+
+/**
+ * What the agent may use while it is being tried (lib/try-it.ts, the `try` mode's
+ * `availableTools`): the tools that look, the skill tools, asking the person, the task
+ * list, the tools that change the team's draft, and would_do in place of anything that
+ * makes or changes something for real.
+ */
+export const TRY_MODE_TOOLS: readonly string[] = [
+  ...new Set<string>([
+    ...READ_TOOLS.filter((name) => name !== 'browser_goto'),
+    'ask_user',
+    'task_write',
+    'task_update',
+    'task_complete',
+    'task_check',
+    ...TEAM_AGENT_TOOLS,
+    WOULD_DO_TOOL,
+  ]),
+];
 
 /**
  * What a forked subagent run may use. A forked subagent is the chat agent itself on a

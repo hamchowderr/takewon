@@ -6,11 +6,16 @@ import {
   type AutomationEdge,
   type AutomationNode,
   BRANCH_LABELS,
+  BRAND_WORDS,
+  coveredByWorkflow,
+  dollarsText,
   FAILURE_WAY,
   failsOver,
   IF_BRANCHES,
+  isWorkflowReview,
+  nodeTypeOf,
   waitsForRun,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
@@ -26,7 +31,13 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { MediaPreview, OutputNamesProvider, useFileName } from "@/components/jobs/media-preview";
+import {
+  MediaPreview,
+  OutputNamesProvider,
+  useFileName,
+  useFilePlatform,
+} from "@/components/jobs/media-preview";
+import { PlatformTag } from "@/components/platform-tag";
 import { FailureText } from "@/components/failure-text";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -35,9 +46,10 @@ import { nodeTitle, RUN_TRIGGER_LABELS } from "@/lib/automations";
 import { formatDuration } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
-import { ApprovalWaitingNote, decidedSentence } from "./approval-status";
+import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 import { nodeLook, RUN_TRIGGER_ICONS, TRIGGER_ID, TRIGGER_TINT } from "./flow-nodes";
 import { RunStatusBadge, shownStatus } from "./run-status";
+import { StepLog } from "./step-log";
 
 export type RunDetails = NonNullable<FunctionReturnType<typeof api.runs.get>>;
 type RunStep = RunDetails["steps"][number];
@@ -45,7 +57,7 @@ type RunStep = RunDetails["steps"][number];
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const timeOnly = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 
-/** How many files a step shows before pointing to Outputs for the rest. */
+/** How many files a step shows before pointing to Files for the rest. */
 const FILES_SHOWN = 8;
 
 const VIDEO = /\.(mp4|mov|webm|mkv|m4v)(\?|$)/i;
@@ -80,6 +92,7 @@ export function logicNote(step: {
   if (step.stage === "size" && step.status === "running") return "Reading each video's shape";
   if (step.stage === "place" && step.status === "running") return "Placing the pieces";
   if (step.stage === "render" && step.status === "running") return "Drawing on the video";
+  if (step.stage === "sync" && step.status === "running") return "Checking lip sync";
   if (step.stage === "wait" && step.status === "running" && step.resumeAt) {
     return `Until ${until(step.resumeAt)}`;
   }
@@ -105,10 +118,23 @@ function stepSentence(
   runStatus: string,
   failsOver = false,
 ): string {
+  if (step.status === "skipped" && isWorkflowReview(node) && runStatus === "failed") {
+    return "Not needed, since the run had already failed.";
+  }
   if (step.status === "skipped") {
-    return runStatus === "cancelled" ? "The run was stopped first." : "No files came this way.";
+    if (runStatus === "cancelled") return "The run was stopped first.";
+    // Passed over itself, with files waiting for it, for want of a brand item such as music.
+    const nodeType = step.startedAt ? nodeTypeOf(node) : undefined;
+    const wanted = nodeType?.skipsWithout ? nodeType.brand?.[nodeType.skipsWithout] : undefined;
+    if (wanted) {
+      return `Passed over until your team adds its ${BRAND_WORDS[wanted]} on the Brand page.`;
+    }
+    return "No files came this way.";
   }
   if (step.status === "pending") return "Not reached yet.";
+  if (coveredByWorkflow(node)) {
+    return "Passed straight on: the workflow's one review at the end covers it.";
+  }
   if (node.off) return "Turned off, so its files went straight on.";
   if (node.kind === "if" && step.branches) return sortedSentence(step.branches);
   if (node.kind === "wait" && step.resumeAt) {
@@ -138,10 +164,19 @@ function stepSentence(
   if (step.status === "failed") {
     return failsOver ? "Failed, so its files went the way for when it fails." : "Stopped here.";
   }
-  const made = node.kind === "step" ? step.outputs.length : 0;
+  // Add Motion Graphics or Add Sound Effects with nothing to put on a video says so.
+  if ((node.kind === "motion" || node.kind === "sound-effects") && step.pickNote) {
+    return step.pickNote;
+  }
+  const made = showsFiles(node) ? step.outputs.length : 0;
   if (made === 1) return "Made 1 file.";
   if (made > 1) return `Made ${made} files.`;
   return "Finished.";
+}
+
+/** Steps whose own files are shown on the run page: plain steps and the clip cutters. */
+function showsFiles(node: AutomationNode) {
+  return node.kind === "step" || node.kind === "clips" || node.kind === "moments";
 }
 
 /** Counts down to a step's next try. */
@@ -172,6 +207,7 @@ function ReviewLink({ runStepId }: { runStepId: Id<"runSteps"> }) {
 /** A small picture of one file a step made. Choosing it plays the file in a larger view. */
 function FileTile({ url, onOpen }: { url: string; onOpen: () => void }) {
   const name = useFileName()(url);
+  const platform = useFilePlatform()(url);
   return (
     <li>
       <button
@@ -209,9 +245,14 @@ function FileTile({ url, onOpen }: { url: string; onOpen: () => void }) {
             <FileText className="text-muted-foreground size-5" aria-hidden="true" />
           )}
         </span>
-        <span className="truncate px-2 py-1.5 text-xs font-medium" title={name}>
+        <span className="truncate px-2 pt-1.5 text-xs font-medium" title={name}>
           {name}
         </span>
+        {platform ? (
+          <PlatformTag platform={platform} className="mx-2 mb-1.5 mt-1 self-start" />
+        ) : (
+          <span className="pb-1.5" />
+        )}
       </button>
     </li>
   );
@@ -234,7 +275,7 @@ export function StepFacts({ facts }: { facts: { label: string; value: string }[]
 
 /**
  * The files a step made, as small tiles. Choosing one plays it larger. Past a handful,
- * the rest are left to Outputs.
+ * the rest are left to the Files page.
  */
 export function StepFiles({
   label,
@@ -264,8 +305,8 @@ export function StepFiles({
       {files.length > FILES_SHOWN && (
         <p className="text-muted-foreground text-sm">
           And {files.length - FILES_SHOWN} more in{" "}
-          <Link href="/outputs" className="underline underline-offset-4">
-            Outputs
+          <Link href="/library?tab=made" className="underline underline-offset-4">
+            Library
           </Link>
           .
         </p>
@@ -386,13 +427,23 @@ export function RunSteps({
   });
 
   return (
-    <OutputNamesProvider names={run.outputNames}>
+    <OutputNamesProvider names={run.outputNames} platforms={run.outputPlatforms}>
       <section aria-labelledby="run-steps-title" className="rounded-xl bg-surface">
         <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
           <h2 id="run-steps-title" className="text-sm font-semibold">
             What happened
           </h2>
-          <p className="text-muted-foreground text-xs">{tally(run.steps)}</p>
+          <p className="text-muted-foreground text-xs">
+            {tally(run.steps)}
+            {aiLine(run) && (
+              <>
+                {" · "}
+                <span data-ai-spent="run" className="tabular-nums">
+                  {aiLine(run)}
+                </span>
+              </>
+            )}
+          </p>
         </header>
 
         <ol className="py-2">
@@ -438,7 +489,7 @@ export function RunSteps({
                 : [];
             // Only what the step made: not what it handed on while off or after failing.
             const files =
-              (node.kind === "step" || (node.kind === "automation" && waitsForRun(node))) &&
+              (showsFiles(node) || (node.kind === "automation" && waitsForRun(node))) &&
               !node.off &&
               step.status !== "failed"
                 ? step.outputs
@@ -468,6 +519,15 @@ export function RunSteps({
                 got={quiet ? undefined : receivedBy(node.id, passed)}
                 aside={
                   <>
+                    {step.aiSpent ? (
+                      <span
+                        data-ai-spent="step"
+                        className="tabular-nums"
+                        title="What this step spent asking the AI"
+                      >
+                        AI {dollarsText(step.aiSpent)}
+                      </span>
+                    ) : null}
                     {took && <span className="tabular-nums">{took}</span>}
                     <RunStatusBadge status={shownStatus(step)} />
                   </>
@@ -541,6 +601,9 @@ export function RunSteps({
                 {/* A logic step reads its files only to decide; that is not news to anyone. */}
                 {node.kind === "step" && <StepFacts facts={step.facts} />}
                 <StepFiles label={`Files from ${nodeTitle(node)}`} files={files} />
+                {(step.jobs.length > 0 || step.retries > 0) && (
+                  <StepLog runStepId={step._id} title={nodeTitle(node)} />
+                )}
               </Row>
             );
           })}
@@ -548,6 +611,19 @@ export function RunSteps({
       </section>
     </OutputNamesProvider>
   );
+}
+
+/**
+ * What the run spent asking the AI, beside its limit when the team set one: "AI $0.12 of
+ * $1.00". Nothing for a run that asked nothing and has no limit.
+ */
+export function aiLine(run: { aiSpent?: number; aiLimit?: number | null }): string | null {
+  const spent = run.aiSpent ?? 0;
+  const limit = run.aiLimit ?? null;
+  if (spent === 0 && limit === null) return null;
+  return limit === null
+    ? `AI ${dollarsText(spent)}`
+    : `AI ${dollarsText(spent)} of ${dollarsText(limit)}`;
 }
 
 /** A link to a run another run started, or was started by. */

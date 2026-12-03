@@ -15,7 +15,7 @@ import { SettingRow, SettingsSection } from "./settings-shell";
 const CONSOLE = "https://console.anthropic.com/settings/keys";
 
 /**
- * The team's own Anthropic API key. With one, the agent's chats and the Best moments and
+ * The team's own Anthropic API key. With one, the agent's chats and the Best Moments and
  * Chapters steps run on the team's Anthropic account. Shown afterwards only by its end.
  */
 export function AnthropicKeyCard({
@@ -73,10 +73,9 @@ export function AnthropicKeyCard({
   return (
     <SettingsSection
       id="anthropic-key"
-      title="Your own Anthropic key"
       description={
         <>
-          The agent and the Best moments and Chapters steps run on your team&apos;s Anthropic
+          The agent and the Best Moments and Chapters steps run on your team&apos;s Anthropic
           account, and Anthropic bills you for them directly. Make a key in the{" "}
           <a
             href={CONSOLE}

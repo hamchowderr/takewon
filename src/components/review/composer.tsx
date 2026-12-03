@@ -6,14 +6,19 @@ import {
   formatMoment,
   matchPeople,
   mentionQuery,
-} from "@ncat-dash/review-core";
+} from "@takewon/review-core";
 import { ArrowUp, AtSign, Clock } from "lucide-react";
+import posthog from "posthog-js";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { Face, type Person } from "./person";
+
+const posthogConfigured = Boolean(
+  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST,
+);
 
 /**
  * Where a comment or a reply is written. Typing "@" offers the team's names; Enter
@@ -70,6 +75,9 @@ export function Composer({
     const saved = await onSend(body);
     setSending(false);
     if (saved) {
+      if (posthogConfigured) {
+        posthog.capture("review_comment_submitted", { has_timestamp: moment !== undefined });
+      }
       setText("");
       onTyping?.(false);
     }
@@ -144,7 +152,7 @@ export function Composer({
             void send();
           }
         }}
-        className="placeholder:text-muted-foreground block max-h-40 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 text-sm outline-none"
+        className="placeholder:text-muted-foreground block max-h-40 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 text-sm outline-none pointer-coarse:text-base"
       />
       <div className="flex items-center gap-1 px-2 pb-2">
         {moment !== undefined && (

@@ -8,7 +8,7 @@ import {
   placementsFor,
   type Starter,
   STARTERS,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { automationProblem, followedBy, randomToken, storageProblem } from "./automations";
@@ -145,7 +145,9 @@ export const turnOn = mutation({
     ];
     const made = [];
     for (const starter of ordered) {
-      const already = existing.find((automation) => automation.name === starter.name);
+      const already = existing.find(
+        (automation) => automation.name.toLowerCase() === starter.name.toLowerCase(),
+      );
       if (already) {
         made.push({
           starterId: starter.id,
@@ -162,7 +164,14 @@ export const turnOn = mutation({
           : null;
       const content = {
         name: starter.name,
-        trigger: followed ? followOnTrigger(starter, followed) : starter.trigger,
+        // Picked at signup, a ready-made that starts on an upload asks first: it shows on
+        // each upload it fits, ready to run with one press, and never runs by itself until
+        // someone sets it to. Follow-ons still start when what they follow ends.
+        trigger: followed
+          ? followOnTrigger(starter, followed)
+          : starter.trigger.kind === "upload"
+            ? { ...starter.trigger, ask: true }
+            : starter.trigger,
         nodes: nodesForPlatform(starter.nodes, platform),
         edges: starter.edges,
       };
@@ -205,6 +214,8 @@ export const turnOn = mutation({
 /**
  * The runs a team's first upload started, newest first, so setting up can show them as
  * they begin. Runs start a moment after the upload is in, once its details are read.
+ * Kept for screens already open on an older version; setting up now reads
+ * library.runsOnUpload, which also lists what is one press away.
  */
 export const runsForUpload = query({
   args: { organizationId: v.string(), uploadId: v.id("uploads") },

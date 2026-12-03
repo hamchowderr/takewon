@@ -1,5 +1,5 @@
 import { api } from "@convex/_generated/api";
-import { AGENT_MODELS, MAX_HOUSE_RULES_CHARS, NO_AGENT_SETTINGS } from "@ncat-dash/automation-core";
+import { AGENT_MODELS, MAX_HOUSE_RULES_CHARS, NO_AGENT_SETTINGS } from "@takewon/automation-core";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
@@ -26,7 +26,7 @@ describe("the agent card", () => {
   test("shows the server's model with nothing set, and nothing to save yet", () => {
     show();
     expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("Default");
-    expect(screen.getByText("The model your agent server is set up with.")).toBeInTheDocument();
+    expect(screen.getByText("The model takewon uses unless you pick one.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "TikTok" })).toHaveAttribute(
       "aria-checked",
       "false",
@@ -34,10 +34,11 @@ describe("the agent card", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  test("saves house rules and default platforms for the team", async () => {
+  test("saves default platforms for the team, keeping the house rules it had", async () => {
     const user = userEvent.setup();
-    show();
-    await user.type(screen.getByRole("textbox", { name: "House rules" }), "Never all capitals.");
+    show({ model: null, houseRules: "Never all capitals.", platforms: [] });
+    // House rules moved to the Agent page's Instructions.
+    expect(screen.queryByRole("textbox", { name: "House rules" })).toBeNull();
     await user.click(screen.getByRole("checkbox", { name: "YouTube Shorts" }));
     await user.click(screen.getByRole("checkbox", { name: "TikTok" }));
     expect(screen.getByRole("checkbox", { name: "TikTok" })).toHaveAttribute(
@@ -87,7 +88,6 @@ describe("the agent card", () => {
 
   test("is read-only for members who are not owners or admins", () => {
     show({ model: null, houseRules: "Be brief.", platforms: ["TikTok"] }, false);
-    expect(screen.getByRole("textbox", { name: "House rules" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "TikTok" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(screen.getByText("Only a team owner or admin can change this.")).toBeInTheDocument();

@@ -7,7 +7,7 @@ import {
   MAX_MOMENTS,
   MAX_PADDING,
   momentSettings,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
 import { useState } from "react";
 
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -80,7 +80,7 @@ export function setOrClear(input: Settings, name: string, value: unknown): Setti
 }
 
 /**
- * Best moments, up top: where the clips go, how many, and how long. Everything here has a
+ * Best Moments, up top: where the clips go, how many, and how long. Everything here has a
  * usual value, so only the platform must be picked.
  */
 export function MomentsMain({
@@ -161,7 +161,7 @@ export function MomentsMain({
   );
 }
 
-/** Best moments, under More options: what counts as good, and how the edges are cut. */
+/** Best Moments, under More options: what counts as good, and how the edges are cut. */
 export function MomentsMore({
   node,
   onChange,

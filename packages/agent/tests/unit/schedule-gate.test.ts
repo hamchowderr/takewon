@@ -4,8 +4,8 @@ import {
   ownerOf,
   scheduleHooks,
   useDashboardForTests,
-} from '../../src/mastra/ncat/schedule-gate';
-import { forgetSessions, rememberSession } from '../../src/mastra/ncat/session-store';
+} from '../../src/mastra/takewon/schedule-gate';
+import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
 
 // The agent's own schedules fire with nobody watching, so each fire asks the dashboard
 // first: none once the team's trial is over, or the team or person is blocked.
@@ -19,6 +19,15 @@ describe('who a schedule is for', () => {
   it('is the team and person signed in on the turn that made it', () => {
     rememberSession('user_1', { convexToken: 't', organizationId: 'team_1', automationId: null });
     expect(ownerOf('user_1')).toEqual({ organizationId: 'team_1', userId: 'user_1' });
+  });
+
+  it('is the person, not the team-and-person id the dashboard chat runs under', () => {
+    rememberSession('user_1~team_1', {
+      convexToken: 't',
+      organizationId: 'team_1',
+      automationId: null,
+    });
+    expect(ownerOf('user_1~team_1')).toEqual({ organizationId: 'team_1', userId: 'user_1' });
   });
 
   it('in Slack or Discord it is the team only, since the thread is not one person', () => {

@@ -38,6 +38,9 @@ let calendarWorks = true;
 const PICTURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
 beforeEach(() => {
+  // Work the backend schedules (the workpool, Google sign-out) waits for the test to run it,
+  // so none of it logs after the file's environment is gone.
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
   process.env.GOOGLE_MEET_CLIENT_ID = "google-client-id";
   process.env.GOOGLE_MEET_CLIENT_SECRET = "google-client-secret";
   process.env.GOOGLE_MEET_STAND_IN_URL = G;
@@ -392,7 +395,7 @@ describe("checking for finished recordings", () => {
       createdBy: setup.owner.id,
     });
     expect(uploads[0].fileName).toMatch(/^Weekly Sync Launch Plan \d{4}-\d{2}-\d{2}\.mp4$/);
-    expect(uploads[0].key).toMatch(/^uploads\/[0-9a-f-]+\/Weekly-Sync-Launch-Plan-[\d-]+\.mp4$/);
+    expect(uploads[0].key).toMatch(/^Uploads\/Google Meet\/Weekly Sync Launch Plan [\d-]+\.mp4$/);
 
     const jobs = await setup.t.run((ctx) => ctx.db.query("jobs").collect());
     expect(jobs).toHaveLength(1);

@@ -22,7 +22,7 @@ function pick(name: RegExp) {
 
 beforeEach(() => {
   answerQuery(api.contentGoals.get, UNANSWERED);
-  answerQuery(api.contentGoals.runsForUpload, []);
+  answerQuery(api.library.runsOnUpload, null);
 });
 
 describe("asking what the team makes", () => {
@@ -59,75 +59,68 @@ describe("asking what the team makes", () => {
     expect(screen.getByText("Step 4 of 7")).toBeTruthy();
   });
 
-  test("saves the answers and offers the coaching pack ticked, saying where AI is used", async () => {
+  test("saves the answers and offers one pack for coaching, unticked, saying where AI is used", async () => {
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
     pick(/Coaching or Courses/);
     pick(/Continue/);
     pick(/^TikTok$/);
     pick(/^Instagram$/);
     pick(/^Continue$/);
-    expect(await screen.findByRole("heading", { name: "Switch these on" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Suggest these on your uploads" }),
+    ).toBeTruthy();
     expect(mutationOf(api.contentGoals.save)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       kinds: ["coaching"],
       apps: ["tiktok", "instagram"],
     });
     const list = within(screen.getByRole("list", { name: "Ready-made automations for you" }));
-    const pack = list.getByRole("checkbox", { name: /Coaching session pack/ });
-    expect(pack.getAttribute("aria-checked")).toBe("true");
-    expect(list.getByRole("checkbox", { name: /Sermon, webinar or lecture pack/ })).toBeTruthy();
+    const boxes = list.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(1);
+    const pack = list.getByRole("checkbox", { name: /Coaching Session Pack/ });
+    expect(pack.getAttribute("aria-checked")).toBe("false");
     expect(list.getAllByText("AI picks the moments")).toHaveLength(1);
+    // Nothing that runs after another is offered while setting up.
+    expect(screen.queryByText(/Runs after/)).toBeNull();
     expect(
-      screen.getByRole("link", { name: /See all 73 ready-made automations/ }).getAttribute("href"),
+      screen.getByRole("link", { name: /See all 93 ready-made automations/ }).getAttribute("href"),
     ).toBe("/automations/new");
-    // What goes well after each pick is offered under it, ticked.
-    const after = within(
-      screen.getByRole("list", { name: "Goes well after Coaching session pack" }),
-    );
-    const brand = after.getByRole("checkbox", { name: /Brand Every Clip/ });
-    expect(brand.getAttribute("aria-checked")).toBe("true");
-    expect(after.getByText("Runs after Coaching session pack")).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: /Clips From The Episode/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Switch on 4 automations" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue without these" })).toBeTruthy();
+    fireEvent.click(pack);
+    expect(screen.getByRole("button", { name: "Add 1 automation" })).toBeTruthy();
   });
 
-  test("makes a follow-on only with what it runs after", async () => {
-    mutationOf(api.contentGoals.turnOn).mockResolvedValue([]);
+  test("never offers two that make clips from the same upload", async () => {
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
     pick(/Coaching or Courses/);
+    pick(/Entrepreneurs/);
     pick(/Continue/);
     pick(/Continue without one/);
-    await screen.findByRole("heading", { name: "Switch these on" });
-    fireEvent.click(screen.getByRole("checkbox", { name: /Sermon, webinar or lecture pack/ }));
-    const episode = screen.getByRole("checkbox", { name: /Clips From The Episode/ });
-    expect(episode.getAttribute("aria-checked")).toBe("false");
-    expect(episode).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: /Brand Every Clip/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Switch on 1 automation" }));
-    await screen.findByRole("heading", { name: "Upload your first recording" });
-    expect(mutationOf(api.contentGoals.turnOn)).toHaveBeenCalledWith({
-      organizationId: TEAM.id,
-      starterIds: ["coaching-session-pack"],
-    });
+    await screen.findByRole("heading", { name: "Suggest these on your uploads" });
+    const list = within(screen.getByRole("list", { name: "Ready-made automations for you" }));
+    expect(list.getAllByRole("checkbox")).toHaveLength(2);
+    expect(list.getByRole("checkbox", { name: /Coaching Session Pack/ })).toBeTruthy();
+    expect(list.getByRole("checkbox", { name: /Caption Every New Upload/ })).toBeTruthy();
+    expect(list.queryByRole("checkbox", { name: /Clips That Follow The Speaker/ })).toBeNull();
   });
 
   test("switches on only the ticked ones and says why any were left off", async () => {
     mutationOf(api.contentGoals.turnOn).mockResolvedValue([
       {
         starterId: "branded-clip",
-        name: "Captioned video with your logo",
+        name: "Captioned Video With Your Logo",
         automationId: "a1",
         on: false,
-        problem: "Add logo needs your team's logo. Add it in Settings, under Brand.",
+        problem: "Add logo needs your team's logo. Add it on the Brand page.",
       },
     ]);
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
     pick(/Business Videos/);
     pick(/Continue/);
     pick(/Continue without one/);
-    await screen.findByRole("heading", { name: "Switch these on" });
-    fireEvent.click(screen.getByRole("checkbox", { name: /Captioned video with your end card/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Switch on 1 automation" }));
+    await screen.findByRole("heading", { name: "Suggest these on your uploads" });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Captioned Video With Your Logo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 automation" }));
     expect(
       await screen.findByRole("heading", { name: "Upload your first recording" }),
     ).toBeTruthy();
@@ -136,7 +129,7 @@ describe("asking what the team makes", () => {
       starterIds: ["branded-clip"],
     });
     expect(screen.getByText(/is made but off/)).toBeTruthy();
-    expect(screen.getByText(/Add it in Settings, under Brand/)).toBeTruthy();
+    expect(screen.getByText(/Add it on the Brand page/)).toBeTruthy();
   });
 
   test("keeps a member's answers to suggestions, since only owners and admins save them", async () => {
@@ -145,7 +138,9 @@ describe("asking what the team makes", () => {
     pick(/Podcast/);
     pick(/Continue/);
     pick(/Continue without one/);
-    expect(await screen.findByRole("heading", { name: "Switch these on" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Suggest these on your uploads" }),
+    ).toBeTruthy();
     expect(mutationOf(api.contentGoals.save)).not.toHaveBeenCalled();
   });
 
@@ -166,6 +161,45 @@ describe("asking what the team makes", () => {
     );
   });
 
+  test("keeps the website for the agent, the person's own when there is no one to share with", async () => {
+    answerQuery(api.agentSites.canShare, false);
+    renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
+    pick(/Coaching or Courses/);
+    pick(/Continue/);
+    expect(screen.queryByRole("checkbox", { name: /Share with the team/ })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Your website" }), {
+      target: { value: "example.com" },
+    });
+    pick(/Continue without one/);
+    expect(
+      await screen.findByRole("heading", { name: "Suggest these on your uploads" }),
+    ).toBeTruthy();
+    expect(mutationOf(api.agentSites.remember)).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      url: "example.com",
+      share: false,
+    });
+  });
+
+  test("shares the website with the team when ticked, and leaves an empty one out", async () => {
+    answerQuery(api.agentSites.canShare, true);
+    renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
+    pick(/Music/);
+    pick(/Continue/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Your website" }), {
+      target: { value: "https://example.com" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Share with the team/ }));
+    pick(/Continue without one/);
+    await waitFor(() =>
+      expect(mutationOf(api.agentSites.remember)).toHaveBeenCalledWith({
+        organizationId: TEAM.id,
+        url: "https://example.com",
+        share: true,
+      }),
+    );
+  });
+
   test("tells the person when the answers could not be saved", async () => {
     mutationOf(api.contentGoals.save).mockRejectedValue(new Error("boom"));
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
@@ -182,7 +216,7 @@ describe("the first upload", () => {
     mutationOf(api.contentGoals.turnOn).mockResolvedValue([
       {
         starterId: "coaching-session-pack",
-        name: "Coaching session pack",
+        name: "Coaching Session Pack",
         automationId: "auto1",
         on: true,
         problem: null,
@@ -191,34 +225,44 @@ describe("the first upload", () => {
     pick(/Coaching or Courses/);
     pick(/Continue/);
     pick(/Continue without one/);
-    await screen.findByRole("heading", { name: "Switch these on" });
-    fireEvent.click(screen.getByRole("checkbox", { name: /Sermon, webinar or lecture pack/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Brand Every Clip/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Switch on 1 automation" }));
+    await screen.findByRole("heading", { name: "Suggest these on your uploads" });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Coaching Session Pack/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 automation" }));
     await screen.findByRole("heading", { name: "Upload your first recording" });
   }
 
-  test("sends the recording and shows the runs it starts, each linking to the run", async () => {
+  test("sends the recording and shows what ran on it, and what is one press away", async () => {
     actionOf(api.storage.startUpload).mockResolvedValue({
       uploadId: "up1",
       uploadUrl: "https://bucket.example/put",
     });
-    answerQuery(api.contentGoals.runsForUpload, (args: Record<string, unknown>) =>
+    answerQuery(api.library.runsOnUpload, (args: Record<string, unknown>) =>
       args.uploadId === "up1"
-        ? [
-            {
-              runId: "run1",
-              automationId: "auto1",
-              automationName: "Coaching session pack",
-              status: "running",
-            },
-          ]
-        : [],
+        ? {
+            itemId: "item1",
+            runs: [
+              {
+                _id: "run1",
+                automationId: "auto1",
+                automationName: "Coaching Session Pack",
+                status: "running",
+                byHand: true,
+                followed: false,
+                startedAt: 1,
+                finishedAt: null,
+                made: 0,
+              },
+            ],
+            suggested: [{ _id: "auto2", name: "Sermon pack" }],
+          }
+        : null,
     );
     const onFinish = vi.fn();
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={onFinish} />);
     await toUpload();
-    expect(screen.getByText(/Coaching session pack/).closest("li")?.textContent).toContain("is on");
+    expect(screen.getByText(/Coaching Session Pack/).closest("li")?.textContent).toContain(
+      "is ready for your uploads",
+    );
     expect(screen.getByText(/about 5 minutes long/)).toBeTruthy();
     expect(screen.getByText(/Longer recordings work too/)).toBeTruthy();
     const file = new File(["video"], "Session with Dana.mp4", { type: "video/mp4" });
@@ -230,11 +274,45 @@ describe("the first upload", () => {
     expect(within(started).getByText("Session with Dana.mp4")).toBeTruthy();
     expect(
       within(started)
-        .getByRole("link", { name: /Coaching session pack/ })
+        .getByRole("link", { name: /Coaching Session Pack/ })
         .getAttribute("href"),
     ).toBe("/automations/auto1/runs/run1");
+    fireEvent.click(within(started).getByRole("button", { name: "Run Sermon pack on this file" }));
+    await waitFor(() =>
+      expect(actionOf(api.library.runAutomation)).toHaveBeenCalledWith({
+        itemId: "item1",
+        automationId: "auto2",
+      }),
+    );
     fireEvent.click(screen.getByRole("button", { name: /Go to the dashboard/ }));
     expect(onFinish).toHaveBeenCalled();
+  });
+
+  test("offers a coach their meeting app, each opening in a new tab", async () => {
+    renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
+    await toUpload();
+    const apps = within(screen.getByRole("region", { name: "Record your sessions on a call?" }));
+    const zoom = apps.getByRole("link", { name: /Connect Zoom/ });
+    expect(zoom.getAttribute("href")).toBe("/settings/integrations/zoom");
+    expect(zoom.getAttribute("target")).toBe("_blank");
+    expect(apps.getByRole("link", { name: /Connect Google Meet/ }).getAttribute("href")).toBe(
+      "/settings/integrations/google-meet",
+    );
+    expect(apps.getByRole("link", { name: /Connect Microsoft Teams/ }).getAttribute("href")).toBe(
+      "/settings/integrations/microsoft",
+    );
+  });
+
+  test("leaves meeting apps out for music", async () => {
+    mutationOf(api.contentGoals.turnOn).mockResolvedValue([]);
+    renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
+    pick(/^Music/);
+    pick(/Continue/);
+    pick(/Continue without one/);
+    await screen.findByRole("heading", { name: "Suggest these on your uploads" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue without these" }));
+    await screen.findByRole("heading", { name: "Upload your first recording" });
+    expect(screen.queryByRole("region", { name: "Record your sessions on a call?" })).toBeNull();
   });
 
   test("can be skipped", async () => {
@@ -251,7 +329,7 @@ describe("setting up without a toolkit", () => {
     mutationOf(api.contentGoals.turnOn).mockResolvedValue([
       {
         starterId: "coaching-session-pack",
-        name: "Coaching session pack",
+        name: "Coaching Session Pack",
         automationId: "auto1",
         on: true,
         problem: null,
@@ -270,18 +348,19 @@ describe("setting up without a toolkit", () => {
     pick(/Coaching or Courses/);
     pick(/Continue/);
     pick(/Continue without one/);
-    await screen.findByRole("heading", { name: "Switch these on" });
-    fireEvent.click(screen.getByRole("checkbox", { name: /Sermon, webinar or lecture pack/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Brand Every Clip/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Switch on 1 automation" }));
+    await screen.findByRole("heading", { name: "Suggest these on your uploads" });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Coaching Session Pack/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 automation" }));
     expect(
       await screen.findByRole("heading", { name: "Connect A Toolkit When You're Ready" }),
     ).toBeTruthy();
     expect(screen.getByText("Step 7 of 7")).toBeTruthy();
     expect(screen.queryByLabelText("Choose a recording to upload")).toBeNull();
-    expect(screen.getByText(/Coaching session pack/).closest("li")?.textContent).toContain("is on");
+    expect(screen.getByText(/Coaching Session Pack/).closest("li")?.textContent).toContain(
+      "is ready for your uploads",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Connect A Toolkit" }));
-    expect(replaced).toHaveBeenCalledWith("/onboarding?toolkit=connect");
+    expect(replaced).toHaveBeenCalledWith("/settings/toolkit");
     fireEvent.click(screen.getByRole("button", { name: /Go to the dashboard/ }));
     expect(onFinish).toHaveBeenCalled();
   });

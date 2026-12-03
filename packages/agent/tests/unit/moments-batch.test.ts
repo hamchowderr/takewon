@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, it } from "vitest";
-import { MOMENTS_EFFORT, MOMENTS_INSTRUCTIONS } from "../../src/mastra/ncat/moments";
+import { MOMENTS_EFFORT, MOMENTS_INSTRUCTIONS } from "../../src/mastra/takewon/moments";
 import {
   batchAnswers,
   batchCheck,
@@ -8,9 +8,9 @@ import {
   batchSubmission,
   submitBatch,
   useAnthropicForTests,
-} from "../../src/mastra/ncat/moments-batch";
+} from "../../src/mastra/takewon/moments-batch";
 
-/** Best moments and Chapters through the Message Batches API, at half price (ncat/moments-batch.ts). */
+/** Best Moments and Chapters through the Message Batches API, at half price (takewon/moments-batch.ts). */
 
 const request = batchSubmission.parse({
   requests: [
@@ -70,6 +70,29 @@ describe("moments batches", () => {
       output_config: { effort: MOMENTS_EFFORT },
     });
     expect(JSON.stringify(body.requests[0]?.params)).not.toContain("budget_tokens");
+    // Room for the answer after thinking on a long recording.
+    expect(body.requests[0]?.params.max_tokens).toBe(64_000);
+    // The recording first, cached, then the question.
+    const content = (
+      body.requests[0]?.params.messages as { content: Record<string, unknown>[] }[]
+    )[0]?.content;
+    expect(content?.[0]?.cache_control).toEqual({ type: "ephemeral" });
+    expect(String(content?.[0]?.text)).toContain("The transcript:");
+    expect(content?.[1]?.cache_control).toBeUndefined();
+  });
+
+  it("asks on the model the team picked, when it is a Claude model the server allows", async () => {
+    const created = stand({ status: "in_progress" });
+    const ask = (model?: string) =>
+      request.map((r) => ({ ...r, request: { ...r.request, ...(model ? { model } : {}) } }));
+    await submitBatch("claude-sonnet-5-5", ask("anthropic/claude-opus-5-5"));
+    await submitBatch("claude-sonnet-5-5", ask("openai/gpt-4.1-mini"));
+    const models = created.map(
+      (body) => (body as { requests: { params: { model: string } }[] }).requests[0]?.params.model,
+    );
+    expect(models[0]).toBe("claude-opus-5-5");
+    // Another provider's model, so the server's own Claude model.
+    expect(models[1]).not.toContain("gpt");
   });
 
   it("sends and reads a team's batch on the team's own key", async () => {
@@ -98,7 +121,7 @@ describe("moments batches", () => {
     expect(await batchAnswers("msgbatch_abc")).toBeNull();
   });
 
-  it("returns each answer, and an error for a failed or empty one", async () => {
+  it("returns each answer with what it used, and an error for a failed or empty one", async () => {
     stand({
       status: "ended",
       results: [
@@ -107,6 +130,13 @@ describe("moments batches", () => {
           result: {
             type: "succeeded",
             message: {
+              model: "claude-sonnet-5-5",
+              usage: {
+                input_tokens: 12_000,
+                output_tokens: 900,
+                cache_read_input_tokens: 0,
+                cache_creation_input_tokens: 0,
+              },
               stop_reason: "end_turn",
               content: [
                 { type: "thinking", thinking: "…" },
@@ -124,7 +154,12 @@ describe("moments batches", () => {
       ],
     });
     expect(await batchAnswers("msgbatch_abc")).toEqual([
-      { id: "a", answer: '{"moments":[]}' },
+      {
+        id: "a",
+        answer: '{"moments":[]}',
+        model: "claude-sonnet-5-5",
+        usage: { inputTokens: 12_000, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      },
       { id: "b", error: "errored" },
       { id: "c", error: "expired" },
       { id: "d", error: "empty" },

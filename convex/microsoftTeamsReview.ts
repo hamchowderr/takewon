@@ -1,4 +1,4 @@
-import { formatMoment } from "@ncat-dash/review-core";
+import { formatMoment } from "@takewon/review-core";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
@@ -240,6 +240,8 @@ export const post = internalAction({
   handler: async (ctx, args) => {
     const context = await ctx.runQuery(internal.microsoftTeamsReview.postContext, args);
     if (!context) return;
+    // A teammate's plain reply only goes into a thread the channel already has.
+    if (args.post.kind === "team_reply" && !context.rootActivityId) return;
     const token = await botToken();
     if (!token) return;
     // Someone whose Microsoft account is known is tagged, so Teams tells them.
@@ -379,7 +381,9 @@ export const reply = internalAction({
     }
     let body = plainFromTeams(args.text);
     if (args.botName) {
-      body = body.split(`@${args.botName}`).join("").trim();
+      // Case-insensitive: a Teams app uploaded under an older capitalised name still mentions it that way.
+      const name = args.botName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      body = body.replace(new RegExp(`@${name}`, "gi"), "").trim();
     }
     if (!body) return { handled: true, added: false, message: null };
     const added = await ctx.runMutation(internal.reviews.commentFromTeams, {

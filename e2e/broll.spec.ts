@@ -17,11 +17,14 @@ test("B-Roll is set up in Settings and the ready-made needs nothing filled in", 
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill("Okafor Films");
   await page.getByRole("button", { name: "Create team" }).click();
-  await page.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/settings/broll");
   await expect(page.getByRole("heading", { name: "B-Roll" })).toBeVisible();
@@ -31,8 +34,8 @@ test("B-Roll is set up in Settings and the ready-made needs nothing filled in", 
 
   await page.goto("/automations/new");
   await page.getByLabel("Find a ready-made automation").fill("b-roll");
-  await expect(page.getByText("Clips with B-Roll", { exact: true })).toBeVisible();
-  await page.getByText("Talking head with B-Roll", { exact: true }).click();
+  await expect(page.getByText("Clips With B-Roll", { exact: true })).toBeVisible();
+  await page.getByText("Talking Head With B-Roll", { exact: true }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const steps = page.locator(".react-flow__node-step");
   await expect(steps).toHaveCount(2);

@@ -10,11 +10,11 @@ configureAIMock();
 import { Mastra } from '@mastra/core/mastra';
 import type { MastraMCPToolset } from '@mastra/core/server';
 import { MastraCompositeStore } from '@mastra/core/storage';
-import { DuckDBStore } from '@mastra/duckdb';
 import { MastraEditor } from '@mastra/editor';
 import { fastembed } from '@mastra/fastembed';
 import { PinoLogger } from '@mastra/loggers';
-import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability';
+import { Observability, SensitiveDataFilter } from '@mastra/observability';
+import { KNOWLEDGE_ROUTES, MASTRA_KNOWLEDGE_PRINCIPALS_KEY } from '@mastra/server/server-adapter';
 import { embed } from 'ai';
 import { chatAgent } from './agents/chat';
 import {
@@ -24,18 +24,30 @@ import {
   getChatBrowser,
   getChatSession,
   getChatThreadSession,
+  getChatTrySession,
   WORKSPACE_ROOT,
 } from './lib/agent-controller';
 import { createServerAuth } from './lib/auth';
+import { hideWelcomePage, STUDIO_BASE } from './lib/public-pages';
+import { chatKnowledge, syncChatKnowledge } from './lib/chat-knowledge';
 import { doltConfigured, ensureDatabase } from './lib/dolt';
+import { features } from './lib/features';
 import { getImage } from './lib/image-store';
 import { createMcpServer } from './lib/mcp';
 import { getSharedStore, getSharedVector, MESSAGE_VECTOR_INDEX } from './lib/memory';
+import { workspaceRootFor } from './lib/workspace';
 import { readWorkspaceFile, readWorkspaceTree } from './lib/workspace-files';
-import { createNcatRoutes } from './ncat/routes';
-import { scheduleHooks } from './ncat/schedule-gate';
-import { teamModelFor, teamSection } from './ncat/team-brief';
+import { createTakewonRoutes } from './takewon/routes';
+import { agentStepAgent } from './takewon/agent-step';
+import { scheduleHooks } from './takewon/schedule-gate';
+import { MODEL_ALLOWLIST } from './lib/model-allowlist';
+import { teamModelFor, teamSection } from './takewon/team-brief';
 import { turnContextSections } from './lib/turn-context';
+import {
+  createObservabilityStore,
+  observabilityExporters,
+  startObservabilityPruning,
+} from './lib/observability-store';
 // The AgentController route contract, split by surface — see routes/. The modules
 // are FACTORIES over a dependency contract (routes/types.ts) rather than importers
 // of this file's wiring: the routes are the portable half (the HTTP contract the
@@ -66,11 +78,15 @@ const mcpServer = createMcpServer();
 // back those views on core 1.52, so they'd read "not available". Memory + the
 // controller use the same LibSQLStore (getSharedStore) directly, and the composite's
 // `default` IS that instance, so threads/messages stay on one libSQL DB.
+const observabilityStore = createObservabilityStore({
+  path: env.OBSERVABILITY_DB_PATH,
+  retention: env.TRACE_RETENTION,
+});
 const storage = new MastraCompositeStore({
   id: 'composite-storage',
   default: getSharedStore(),
   domains: {
-    observability: await new DuckDBStore().getStore('observability'),
+    observability: await observabilityStore.getStore('observability'),
   },
 });
 
@@ -85,21 +101,6 @@ const storage = new MastraCompositeStore({
 // routes into their own Mastra project supplies their own object of this shape —
 // their controller, their workspace, their vector index — and gets the same
 // endpoints. See routes/types.ts for what each field is for.
-// Models a turn may run on: the composer's pick, or a team's (Settings → Agent in the
-// dashboard, AGENT_MODELS in automation-core). Keep in sync with web `MODELS` in
-// components/chat/composer.tsx. An id not listed here falls back to the agent's own
-// `model: env.CHAT_MODEL` rather than erroring.
-const MODEL_ALLOWLIST: ReadonlySet<string> = new Set([
-  'anthropic/claude-sonnet-5-5',
-  'anthropic/claude-opus-5-5',
-  'anthropic/claude-haiku-5-5',
-  'anthropic/claude-sonnet-4-6',
-  'anthropic/claude-opus-4-8',
-  'anthropic/claude-haiku-4-5',
-  'openai/gpt-4.1-mini',
-  'openai/gpt-4o-mini',
-  'openai/gpt-4.1-nano',
-]);
 
 // Every turn also carries the team's house rules and default platforms.
 turnContextSections.push(teamSection);
@@ -108,9 +109,12 @@ const chatServerDeps: ChatServerDeps = {
   getSession: getChatSession,
   getAgentController: getChatAgentController,
   getThreadSession: getChatThreadSession,
+  // The Agent page's Try It panel (lib/try-it.ts).
+  getTrySession: getChatTrySession,
   agentId: 'chat',
   workspace: {
     root: WORKSPACE_ROOT,
+    rootFor: (resourceId) => workspaceRootFor(resourceId),
     readTree: readWorkspaceTree,
     readFile: readWorkspaceFile,
   },
@@ -134,12 +138,45 @@ const chatServerDeps: ChatServerDeps = {
 
 const auth = createServerAuth(env.MASTRA_JWT_SECRET, CHAT_RESOURCE_ID);
 
+/** The slice of the Hono context the Knowledge principals middleware touches. */
+type KnowledgeRouteContext = {
+  get(key: 'requestContext'): { set(key: string, value: unknown): void } | undefined;
+};
+
+// The server's own routes. Mastra serves them at their own paths, outside /api.
+const apiRoutes = [
+  ...createThreadRoutes(chatServerDeps),
+  ...createControllerRoutes(chatServerDeps),
+  ...createWorkspaceRoutes(chatServerDeps),
+  ...createTakewonRoutes(),
+  // Studio's Knowledge page: a read-only tree, graph and search over the pages, served
+  // under /api/knowledge and gated by the same auth as the rest of /api/*.
+  ...(features.knowledge ? KNOWLEDGE_ROUTES : []),
+];
+
 const serverConfig = {
-  apiRoutes: [
-    ...createThreadRoutes(chatServerDeps),
-    ...createControllerRoutes(chatServerDeps),
-    ...createWorkspaceRoutes(chatServerDeps),
-    ...createNcatRoutes(),
+  apiRoutes,
+  // Studio (built into the image with `mastra build --studio`) lives under /studio, so the
+  // server's own routes keep the root. It only answers with AGENT_STUDIO on (above).
+  studioBase: STUDIO_BASE,
+  // With auth on, the Knowledge routes refuse a caller whose Knowledge principals aren't
+  // set. The only callers holding a token are the web proxy, which forwards none of these
+  // routes, and operators with the shared secret, who can mint a token for any user
+  // anyway, so each one reads the whole instance. Without auth the routes read
+  // everything regardless (local dev only).
+  middleware: [
+    // On a signed-in server nothing outside /api and our own routes is a page, except
+    // Studio at /studio when AGENT_STUDIO is on.
+    ...(auth
+      ? [hideWelcomePage(apiRoutes.map((route) => route.path), { studio: env.AGENT_STUDIO })]
+      : []),
+    {
+      path: '/api/knowledge/*',
+      handler: async (c: KnowledgeRouteContext, next: () => Promise<void>) => {
+        c.get('requestContext')?.set(MASTRA_KNOWLEDGE_PRINCIPALS_KEY, 'all');
+        await next();
+      },
+    },
   ],
   ...(auth ? { auth } : {}),
   // Core 1.83 serves a built-in MCP server at /api/mcp in production whenever
@@ -150,13 +187,16 @@ const serverConfig = {
 
 export const mastra = new Mastra({
   server: serverConfig,
-  agents: { chat: chatAgent },
+  agents: { chat: chatAgent, agentStep: agentStepAgent },
   // Registered so the controller runs on THIS Mastra (and its observability). Left
   // unregistered, its init() moves chatAgent onto an internal Mastra with no
   // tracing, and no run creates spans (mastra-chat-kit-9m3).
   agentControllers: { chat: getChatAgentControllerInstance() },
+  // Registered so Studio's Knowledge explorer (KNOWLEDGE_ROUTES) can browse it. The
+  // instance has its own store (the shared libSQL one), so agents use it either way.
+  ...(features.knowledge ? { knowledge: { main: chatKnowledge } } : {}),
   // Each of the agent's own schedules asks the dashboard before it fires: none once a
-  // team's trial is over or it is blocked (ncat/schedule-gate.ts).
+  // team's trial is over or it is blocked (takewon/schedule-gate.ts).
   schedules: scheduleHooks,
   mcpServers: { baseMcp: mcpServer },
   storage,
@@ -168,10 +208,30 @@ export const mastra = new Mastra({
     configs: {
       default: {
         serviceName: 'mastra',
-        exporters: [new MastraStorageExporter()],
+        exporters: observabilityExporters(env),
         spanOutputProcessors: [new SensitiveDataFilter()],
+        // Server logs stored next to the traces (Studio's Logs), from this level up.
+        logging: { level: env.OBSERVABILITY_LOG_LEVEL },
       },
     },
   }),
   editor: new MastraEditor(),
 });
+
+// Trim traces and logs older than TRACE_RETENTION, now and every hour after. Not under
+// tests, which start and stop the server many times.
+if (env.NODE_ENV !== 'test') {
+  startObservabilityPruning(observabilityStore, mastra.getLogger());
+}
+
+// Mirror KNOWLEDGE_DIR into Knowledge before serving, so the agent answers from the
+// folder as it is now. A failed sync is logged and the pages already stored still serve.
+if (features.knowledge) {
+  await syncChatKnowledge().then(
+    (counts) => {
+      if (counts)
+        mastra.getLogger().info('Knowledge synced', { dir: env.KNOWLEDGE_DIR, ...counts });
+    },
+    (error: unknown) => mastra.getLogger().error('Knowledge sync failed', { error }),
+  );
+}

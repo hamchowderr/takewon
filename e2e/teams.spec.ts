@@ -27,7 +27,7 @@ if (process.env.RECORD_VIDEO === "1") {
 function agentToken() {
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
-  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: "agent-server", iat, exp: iat + 300 })}`;
+  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: "agent-server", aud: "takewon-dashboard", iat, exp: iat + 300 })}`;
   return `${body}.${createHmac("sha256", AGENT_SECRET).update(body).digest("base64url")}`;
 }
 
@@ -44,11 +44,14 @@ test("links the organization; alerts with Approve and review activity go both wa
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill(`Harbour Films ${stamp}`);
   await page.getByRole("button", { name: "Create team" }).click();
-  await page.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
   await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   // Each run signs in as its own account and organization, since one Microsoft
   // organization can be linked to only one team.
@@ -59,11 +62,11 @@ test("links the organization; alerts with Approve and review activity go both wa
     body: JSON.stringify({ id: userId, tid: tenant }),
   });
 
-  await page.goto("/settings/teams");
+  await page.goto("/settings/integrations/teams");
   await expect(page.getByRole("heading", { level: 1, name: "Microsoft Teams" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Microsoft Teams logo" })).toBeVisible();
   await page.getByRole("button", { name: "Link Microsoft organization" }).click();
-  await expect(page).toHaveURL(/\/settings\/teams$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/settings\/integrations\/teams$/, { timeout: 30_000 });
   await expect(page.getByText("Your Microsoft organization is linked")).toBeVisible();
   await expect(page.getByText("Harbour Films Ltd")).toBeVisible();
   await expect(
@@ -109,6 +112,9 @@ test("links the organization; alerts with Approve and review activity go both wa
   await expect(page.getByRole("combobox", { name: "Alerts" })).toHaveText(
     `${TEAMS_TEAM.name} › Edits`,
   );
+  // Your own alerts (mentions, answers) go to your own chat with the app, and it says so.
+  await expect(page.locator("[data-teams-personal-chat]")).toContainText("come to your chat with");
+  await page.screenshot({ path: test.info().outputPath("teams-settings.png"), fullPage: true });
 
   // Settings, Notifications now has a Teams column.
   await page.goto("/settings/notifications");
@@ -166,14 +172,14 @@ test("links the organization; alerts with Approve and review activity go both wa
     .poll(
       async () =>
         (await posts()).some((post) =>
-          cardOf(post)?.actions.some((action) => action.data?.actionId === "ncat_alert_approve"),
+          cardOf(post)?.actions.some((action) => action.data?.actionId === "takewon_alert_approve"),
         ),
       { timeout: 60_000 },
     )
     .toBe(true);
   const all = await posts();
   const index = all.findIndex((post) =>
-    cardOf(post)?.actions.some((action) => action.data?.actionId === "ncat_alert_approve"),
+    cardOf(post)?.actions.some((action) => action.data?.actionId === "takewon_alert_approve"),
   );
   const approval = all[index];
   expect(approval.path).toContain(encodeURIComponent("19:edits@thread.tacv2"));
@@ -213,8 +219,11 @@ test("links the organization; alerts with Approve and review activity go both wa
   );
 
   // A client comments through a share link; the comment starts its own Teams thread.
-  await page.goto("/review");
-  await page.getByRole("link", { name: /Weekly clips/ }).click();
+  // Open it from the link the channel was sent, as someone in Teams would.
+  const reviewPath = (await texts())
+    .join("\n")
+    .match(/\[Weekly clips\]\(http:\/\/localhost:3000(\/review\/[^)]+)\)/)![1];
+  await page.goto(reviewPath);
   await expect(page).toHaveURL(/\/review\/.+/);
   await page.getByRole("button", { name: "Share" }).click();
   const dialog = page.getByRole("dialog", { name: "Share with a client" });
@@ -222,10 +231,15 @@ test("links the organization; alerts with Approve and review activity go both wa
   const link = dialog.getByRole("textbox", { name: "Share link" });
   await expect(link).toHaveValue(/\/share\/[a-f0-9]{64}$/);
   const shareUrl = await link.inputValue();
+  // Approving in Teams approved the review, so its link waits until it is back in review.
+  await expect(dialog.getByText(/The link is paused while the review is approved/)).toBeVisible();
   await page.keyboard.press("Escape");
 
   const client = await (await browser.newContext()).newPage();
   await client.goto(shareUrl);
+  await expect(client.getByRole("heading", { name: "This review is approved" })).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Put back in review" }).click();
   await client.getByLabel("Your name").fill("Riley Client");
   await client.getByRole("button", { name: "Continue" }).click();
   const box = client.getByRole("textbox", { name: /^Comment at this moment/ });

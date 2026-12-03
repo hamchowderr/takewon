@@ -1,4 +1,4 @@
-import { explainFailure } from "@ncat-dash/automation-core";
+import { explainFailure } from "@takewon/automation-core";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { ActionCtx, QueryCtx } from "../../_generated/server";
 import type { ChatApp } from "../notifications";
@@ -106,6 +106,13 @@ export function wordAlert(alert: Doc<"alerts">, link: string): ChatAlert {
         lines: [alert.message],
         linkLabel: "Open the review",
       };
+    case "agent_answer":
+      return {
+        ...base,
+        title: `The agent answered you in ${alert.automationName}`,
+        lines: [alert.message],
+        linkLabel: "Open the review",
+      };
     case "client_feedback":
       return {
         ...base,
@@ -120,12 +127,28 @@ export function wordAlert(alert: Doc<"alerts">, link: string): ChatAlert {
         lines: alert.from ? [`Added by ${alert.from}.`] : [],
         linkLabel: "Open the review",
       };
+    case "footage_problem":
+      return {
+        ...base,
+        title: `${alert.automationName}: footage needs another look`,
+        lines: alert.message.split("\n"),
+        linkLabel: "Open the run",
+      };
     case "clip_finished":
       return {
         ...base,
         title: `${alert.automationName} finished`,
         lines: [alert.message],
         linkLabel: "Open the run",
+      };
+    case "rights_ending":
+      return {
+        ...base,
+        title: alert.stepName
+          ? `${alert.automationName}'s rights for ${alert.stepName} end soon`
+          : `Usage rights for ${alert.automationName} end soon`,
+        lines: [alert.message],
+        linkLabel: "Open the creator",
       };
     default:
       return {

@@ -28,10 +28,17 @@ import {
   renamedKey,
   teamFolder,
   type PartsPlan,
-} from "@ncat-dash/automation-core";
-import { callStep, getStep } from "@ncat-dash/step-catalog";
-import { ConvexError, v } from "convex/values";
+  librarySearchText,
+  titleFromFileName,
+  TEAM_FOLDERS,
+  platformFolder,
+  UPLOADS_FOLDER,
+} from "@takewon/automation-core";
+import { callStep, getStep } from "@takewon/step-catalog";
+import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
+import { kitFiles, teamKitRows } from "./lib/brandKits";
+import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   action,
@@ -39,6 +46,7 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
+  type MutationCtx,
   query,
   type QueryCtx,
 } from "./_generated/server";
@@ -47,7 +55,9 @@ import {
   type Bucket,
   bucketOf as bucketFor,
   copyObject,
+  putText,
   deleteObject,
+  deleteObjects,
   keyExists,
   listFolder,
   listObjects,
@@ -55,10 +65,13 @@ import {
   putFolder,
   storageConnection,
 } from "./lib/bucket";
+import { AD_FILES_NAME, type AdFile, adFilesCsv, adFolder, takeFolder } from "./lib/adFiles";
 import { finishedFiles } from "./lib/exports";
 import { deliveryFolderOf } from "./lib/clients";
 import { followLibraryKey } from "./lib/library";
-import { outputNamesOf } from "./lib/outputs";
+import { followStartRename } from "./lib/followRename";
+import { outputNamesOf, outputPlatformsOf } from "./lib/outputs";
+import { hasTriggerOf } from "./lib/triggers";
 import { fileDetailsValidator } from "./schema";
 import { checkUploadSize, prepareSend, sendPlanValidator } from "./storage";
 
@@ -72,8 +85,11 @@ const CHUNK = 200;
 const fail = (code: string, message: string) => new ConvexError({ code, message });
 
 async function bucketOf(ctx: ActionCtx, organizationId: string): Promise<Bucket> {
-  await ctx.runQuery(internal.storage.authorize, { organizationId, managersOnly: false });
-  const storage = await ctx.runQuery(internal.storage.load, { organizationId });
+  // Side by side: each is a round trip to the backend, and the folder waits on both.
+  const [, storage] = await Promise.all([
+    ctx.runQuery(internal.storage.authorize, { organizationId, managersOnly: false }),
+    ctx.runQuery(internal.storage.load, { organizationId }),
+  ]);
   if (!storage) throw fail("no_storage", "Connect your toolkit first.");
   return await bucketFor(storage);
 }
@@ -130,6 +146,8 @@ const fileValidator = v.object({
   // Set when the file came in through this app, which is when its details were read.
   uploadId: v.union(v.null(), v.id("uploads")),
   details: v.union(v.null(), fileDetailsValidator),
+  // For a clip an automation made for a platform: that platform, such as "TikTok".
+  platform: v.union(v.null(), v.string()),
   // Set when the team's brand uses this file, so it is not deleted by mistake.
   usedAs: v.union(
     v.null(),
@@ -141,16 +159,30 @@ const fileValidator = v.object({
   ),
 });
 
+// A file as kept for the next visit (folderListings): everything but its details.
+const keptFileValidator = v.object({
+  key: v.string(),
+  name: v.string(),
+  size: v.number(),
+  lastModified: v.number(),
+  kind: fileValidator.fields.kind,
+  uploadId: fileValidator.fields.uploadId,
+  platform: fileValidator.fields.platform,
+  usedAs: fileValidator.fields.usedAs,
+});
+
 /** One folder of the bucket: the folders and files straight inside it. */
+const listingValidator = v.object({
+  bucket: v.string(),
+  folders: v.array(v.object({ key: v.string(), name: v.string() })),
+  files: v.array(fileValidator),
+  next: v.union(v.null(), v.string()),
+});
+
 export const list = action({
   args: { organizationId: v.string(), prefix: v.string(), token: v.optional(v.string()) },
-  returns: v.object({
-    bucket: v.string(),
-    folders: v.array(v.object({ key: v.string(), name: v.string() })),
-    files: v.array(fileValidator),
-    next: v.union(v.null(), v.string()),
-  }),
-  handler: async (ctx, args) => {
+  returns: listingValidator,
+  handler: async (ctx, args): Promise<Infer<typeof listingValidator>> => {
     const config = await bucketOf(ctx, args.organizationId);
     let page;
     try {
@@ -163,37 +195,49 @@ export const list = action({
     }
     // The empty object that marks a folder is the folder itself, not a file inside it.
     const objects = page.objects.filter((object) => object.key !== args.prefix);
-    const known: Record<
-      string,
+    const toRead = objects
+      .filter((object) => object.size > 0 && fileFamily(object.key) !== "other")
+      .map(({ key, etag }) => ({ key, etag }));
+    // The three lookups do not depend on each other, so they run side by side. A file that
+    // came through this app is skipped by claimOutside, which checks uploads itself.
+    const [known, outside, platforms]: [
+      Record<
+        string,
+        {
+          uploadId: Id<"uploads">;
+          details: Doc<"uploads">["details"] | null;
+          usedAs: BrandFileKey | null;
+        }
+      >,
       {
-        uploadId: Id<"uploads">;
-        details: Doc<"uploads">["details"] | null;
-        usedAs: BrandFileKey | null;
-      }
-    > = await ctx.runQuery(internal.files.uploadsAt, {
-      organizationId: args.organizationId,
-      keys: objects.map((object) => object.key),
-    });
-    // A file that did not come through this app has not been read yet. Hand back what an
-    // earlier visit read, and have the toolkit read the rest; they show up as they finish.
-    const outside: {
-      details: Record<string, Doc<"uploads">["details"]>;
-      fresh: { key: string; etag: string }[];
-    } = await ctx.runMutation(internal.files.claimOutside, {
-      organizationId: args.organizationId,
-      files: objects
-        .filter(
-          (object) => !known[object.key] && object.size > 0 && fileFamily(object.key) !== "other",
-        )
-        .map(({ key, etag }) => ({ key, etag })),
-    });
-    for (const [index, file] of outside.fresh.entries()) {
-      await ctx.scheduler.runAfter(index * 250, internal.files.readOutside, {
+        details: Record<string, Doc<"uploads">["details"]>;
+        fresh: { key: string; etag: string }[];
+      },
+      Record<string, string>,
+    ] = await Promise.all([
+      ctx.runQuery(internal.files.uploadsAt, {
         organizationId: args.organizationId,
-        ...file,
-      });
+        keys: objects.map((object) => object.key),
+      }),
+      // A file that did not come through this app has not been read yet. Hand back what an
+      // earlier visit read, and have the toolkit read the rest; they show up as they finish.
+      ctx.runMutation(internal.files.claimOutside, {
+        organizationId: args.organizationId,
+        files: toRead,
+      }),
+      ctx.runQuery(internal.files.platformsAt, {
+        organizationId: args.organizationId,
+        keys: objects.filter((object) => fileFamily(object.key) === "video").map((o) => o.key),
+      }),
+    ]);
+    if (outside.fresh.length > 0) {
+      await backgroundPool.enqueueActionBatch(
+        ctx,
+        internal.files.readOutside,
+        outside.fresh.map((file) => ({ organizationId: args.organizationId, ...file })),
+      );
     }
-    return {
+    const listing = {
       bucket: config.bucket,
       folders: page.folders.map((key) => ({ key, name: baseName(key) })),
       files: objects.map((object) => ({
@@ -204,10 +248,71 @@ export const list = action({
         kind: fileFamily(object.key),
         uploadId: known[object.key]?.uploadId ?? null,
         details: known[object.key]?.details ?? outside.details[object.key] ?? null,
+        platform: platforms[object.key] ?? null,
         usedAs: known[object.key]?.usedAs ?? null,
       })),
       next: page.next,
     };
+    // The first page is kept, so the next visit shows it at once (savedListing).
+    if (!args.token) {
+      await ctx.runMutation(internal.files.keepListing, {
+        organizationId: args.organizationId,
+        prefix: args.prefix,
+        folders: listing.folders,
+        files: listing.files.slice(0, KEPT_FILES).map(({ details: _details, ...file }) => file),
+        next: listing.next,
+      });
+    }
+    return listing;
+  },
+});
+
+// The most files of one folder kept for the next visit. Past it, "Load more" reads the rest.
+const KEPT_FILES = 500;
+
+/**
+ * The folder as it was last read, for showing at once while it is read again. Null for a
+ * folder not opened before. Files come without their details; the page adds them from the
+ * team's uploads and detailsIn, which are live anyway.
+ */
+export const savedListing = query({
+  args: { organizationId: v.string(), prefix: v.string() },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId);
+    const row = await ctx.db
+      .query("folderListings")
+      .withIndex("by_organization_and_prefix", (q) =>
+        q.eq("organizationId", args.organizationId).eq("prefix", args.prefix),
+      )
+      .unique();
+    if (!row) return null;
+    return {
+      folders: row.folders,
+      files: row.files.map((file) => ({ ...file, details: null })),
+      next: row.next,
+      readAt: row.readAt,
+    };
+  },
+});
+
+export const keepListing = internalMutation({
+  args: {
+    organizationId: v.string(),
+    prefix: v.string(),
+    folders: v.array(v.object({ key: v.string(), name: v.string() })),
+    files: v.array(keptFileValidator),
+    next: v.union(v.null(), v.string()),
+  },
+  handler: async (ctx, args) => {
+    const row = await ctx.db
+      .query("folderListings")
+      .withIndex("by_organization_and_prefix", (q) =>
+        q.eq("organizationId", args.organizationId).eq("prefix", args.prefix),
+      )
+      .unique();
+    const fields = { ...args, readAt: Date.now() };
+    if (row) await ctx.db.replace(row._id, fields);
+    else await ctx.db.insert("folderListings", fields);
   },
 });
 
@@ -402,6 +507,42 @@ export const rename = action({
   },
 });
 
+/**
+ * Renames the kept copies of files made from an upload after the upload was renamed
+ * (lib/followRename.ts). One at a time, so a name already taken leaves only that file as
+ * it was.
+ */
+export const followRenamedFiles = internalAction({
+  args: {
+    organizationId: v.string(),
+    moves: v.array(v.object({ from: v.string(), to: v.string() })),
+  },
+  returns: v.object({ moved: v.number(), skipped: v.number() }),
+  handler: async (ctx, args): Promise<{ moved: number; skipped: number }> => {
+    const storage = await ctx.runQuery(internal.storage.load, {
+      organizationId: args.organizationId,
+    });
+    if (!storage?.storage?.endpoint) return { moved: 0, skipped: args.moves.length };
+    const config = await bucketFor(storage);
+    let moved = 0;
+    let skipped = 0;
+    for (const pair of args.moves.slice(0, MAX_OBJECTS)) {
+      if (nameProblem(baseName(pair.to))) {
+        skipped++;
+        continue;
+      }
+      try {
+        await relocate(ctx, args.organizationId, config, [pair]);
+        moved++;
+      } catch {
+        // Gone already, or the new name is taken: that copy keeps its name.
+        skipped++;
+      }
+    }
+    return { moved, skipped };
+  },
+});
+
 /** Moves files and folders into another folder ("" is the top of the bucket). */
 export const move = action({
   args: { organizationId: v.string(), keys: v.array(v.string()), toFolder: v.string() },
@@ -501,8 +642,9 @@ const READ_PER_VISIT = 25;
 const READ_AGAIN_AFTER_MS = 60 * 60 * 1000;
 
 /**
- * For files that did not come through this app: returns the details already read, and
- * marks the ones still to read as taken so two visits never read the same file twice.
+ * For files that did not come through this app (uploads are skipped): returns the details
+ * already read, and marks the ones still to read as taken so two visits never read the same
+ * file twice.
  */
 export const claimOutside = internalMutation({
   args: {
@@ -518,6 +660,14 @@ export const claimOutside = internalMutation({
       .first();
     const now = Date.now();
     for (const file of args.files) {
+      // A file that came through this app keeps its details on its upload.
+      const upload = await ctx.db
+        .query("uploads")
+        .withIndex("by_organization_and_key", (q) =>
+          q.eq("organizationId", args.organizationId).eq("key", file.key),
+        )
+        .first();
+      if (upload) continue;
       const row = await ctx.db
         .query("bucketFiles")
         .withIndex("by_organization_and_key", (q) =>
@@ -588,26 +738,20 @@ export const saveOutside = internalMutation({
   },
 });
 
-/** The upload ids the team's brand points at: its logo and its music tracks. */
+/** The upload ids the team's brand kits point at: its own and its clients'. */
 async function brandUploads(
   ctx: QueryCtx,
   organizationId: string,
 ): Promise<Map<string, BrandFileKey>> {
-  const settings = await ctx.db
-    .query("teamSettings")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .first();
   const used = new Map<string, BrandFileKey>();
   const add = (value: string | undefined, as: BrandFileKey) => {
     const id = readUploadRef(value);
-    if (id) used.set(id, as);
+    if (id && !used.has(id)) used.set(id, as);
   };
-  add(settings?.brand?.logo, "logo");
-  add(settings?.brand?.music, "music");
-  add(settings?.brand?.card, "card");
-  add(settings?.brand?.intro, "intro");
-  add(settings?.brand?.outro, "outro");
-  for (const track of settings?.music ?? []) add(track.file, "music");
+  // The team's kit, its clients' and its people's.
+  for (const row of await teamKitRows(ctx, organizationId)) {
+    for (const { value, as } of kitFiles(row.kit)) add(value, as);
+  }
   return used;
 }
 
@@ -642,6 +786,25 @@ export const uploadsAt = internalQuery({
   },
 });
 
+/** The platform each of these files was made for, by key, for the clips that have one. */
+export const platformsAt = internalQuery({
+  args: { organizationId: v.string(), keys: v.array(v.string()) },
+  returns: v.record(v.string(), v.string()),
+  handler: async (ctx, args) => {
+    const found: Record<string, string> = {};
+    for (const key of args.keys) {
+      const item = await ctx.db
+        .query("libraryItems")
+        .withIndex("by_organization_and_key", (q) =>
+          q.eq("organizationId", args.organizationId).eq("key", key),
+        )
+        .first();
+      if (item?.platform) found[key] = item.platform;
+    }
+    return found;
+  },
+});
+
 /** The keys among these that are the team's logo or one of its music tracks. */
 export const brandFilesAmong = internalQuery({
   args: { organizationId: v.string(), keys: v.array(v.string()) },
@@ -667,6 +830,17 @@ export const brandFilesAmong = internalQuery({
  * what each watched folder has already seen (so a renamed file does not start a second
  * run). `to` is null for a deleted file, which drops its records.
  */
+async function followUploadRename(ctx: MutationCtx, upload: Doc<"uploads">, fileName: string) {
+  const item = await ctx.db
+    .query("libraryItems")
+    .withIndex("by_upload", (q) => q.eq("uploadId", upload._id))
+    .first();
+  if (!item || item.title !== titleFromFileName(upload.fileName)) return;
+  const title = titleFromFileName(fileName);
+  await ctx.db.patch(item._id, { title, searchText: librarySearchText({ ...item, title }) });
+  await followStartRename(ctx, item, item.title, title);
+}
+
 export const followRecords = internalMutation({
   args: {
     organizationId: v.string(),
@@ -679,7 +853,7 @@ export const followRecords = internalMutation({
       .query("automations")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .take(500);
-    const watchers = automations.filter((automation) => automation.trigger.kind === "folder");
+    const watchers = automations.filter((automation) => hasTriggerOf(automation, "folder"));
 
     for (const { from, to, etag } of args.moves) {
       const uploads = await ctx.db
@@ -696,6 +870,9 @@ export const followRecords = internalMutation({
             key: to,
             ...(renamed ? { fileName: baseName(to) } : {}),
           });
+          // Its library title follows, unless it was renamed there, and so does what was
+          // made from it.
+          if (renamed) await followUploadRename(ctx, upload, baseName(to));
         }
       }
 
@@ -746,7 +923,7 @@ const RECENT_REVIEWS = 100;
 
 /**
  * Moves the plain links that name a file by its address: the outputs of recent jobs and
- * run steps (what the Outputs page and a run show), the clips in recent review rooms, a
+ * run steps (what Files under Recently Made and a run show), the clips in recent review rooms, a
  * brand file kept as an address, and
  * the folder a watched-folder automation looks in. A link to a deleted file leaves the
  * outputs. Only links to this bucket at its own address are followed; a signed link, or
@@ -834,18 +1011,11 @@ export const followLinks = internalMutation({
       }
     }
 
-    const settings = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .first();
-    if (settings) {
-      // Never a list here, so a deleted file's address is left for Settings to show.
-      const brand = settings.brand && followMoves(storage, { ...settings.brand }, moved);
-      const music = settings.music?.map((track) => followMoves(storage, track, moved));
-      await ctx.db.patch(settings._id, {
-        ...(brand ? { brand } : {}),
-        ...(music ? { music } : {}),
-      });
+    // Brand kits follow too.
+    for (const row of await teamKitRows(ctx, args.organizationId)) {
+      // Never a list here, so a deleted file's address is left for the Brand page to show.
+      const kit = followMoves(storage, row.kit, moved);
+      if (kit !== row.kit) await ctx.db.patch(row._id, { kit });
     }
 
     if (args.folders.length > 0) {
@@ -854,10 +1024,22 @@ export const followLinks = internalMutation({
         .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
         .take(500);
       for (const automation of automations) {
-        if (automation.trigger.kind !== "folder") continue;
-        const prefix = followFolder(automation.trigger.prefix, args.folders);
-        if (prefix !== automation.trigger.prefix) {
-          await ctx.db.patch(automation._id, { trigger: { ...automation.trigger, prefix } });
+        // Every watched folder follows, the first trigger's and any other's.
+        const moved = (trigger: Doc<"automations">["trigger"]) => {
+          if (trigger.kind !== "folder") return trigger;
+          const prefix = followFolder(trigger.prefix, args.folders);
+          return prefix === trigger.prefix ? trigger : { ...trigger, prefix };
+        };
+        const trigger = moved(automation.trigger);
+        const more = automation.moreTriggers?.map((each) => ({
+          ...each,
+          trigger: moved(each.trigger),
+        }));
+        const changed =
+          trigger !== automation.trigger ||
+          more?.some((each, index) => each.trigger !== automation.moreTriggers![index].trigger);
+        if (changed) {
+          await ctx.db.patch(automation._id, { trigger, ...(more ? { moreTriggers: more } : {}) });
         }
       }
     }
@@ -884,6 +1066,17 @@ export const settleTeamFolder = internalAction({
     if (!connection) return { moved: 0, leftBehind: 0 };
     const config = await bucketFor(connection);
     if (!(await keyExists(config, ""))) await putFolder(config, "");
+    // Every team starts with the same folders (TEAM_FOLDERS), made only where missing.
+    const present = new Set(
+      (await listObjects(config, "", 5)).flatMap((object) => {
+        const parts = object.key.split("/").slice(0, -1);
+        return parts.map((_, at) => `${parts.slice(0, at + 1).join("/")}/`);
+      }),
+    );
+    await eachOf(
+      TEAM_FOLDERS.filter((folder) => !present.has(folder)),
+      (folder) => putFolder(config, folder),
+    );
 
     // The whole bucket, for reaching the old places outside the team's folder.
     const whole: Bucket = { ...config, root: "" };
@@ -898,7 +1091,77 @@ export const settleTeamFolder = internalAction({
       await deleteObject(whole, key);
       moved++;
     });
+    // Uploads from before the folders had names (uploads/<random id>/<file>) move into
+    // Uploads under their own names, with everything that points at them.
+    await tidyOldUploads(ctx, args.organizationId, config);
     return { moved, leftBehind: leftBehind.length };
+  },
+});
+
+/** The folder an upload kept under "uploads/" belongs in now. */
+function newUploadsFolder(key: string): string {
+  const service = key.split("/")[1];
+  return ["Dropbox", "Zoom", "Google Meet", "Microsoft Teams"].includes(service)
+    ? `${UPLOADS_FOLDER}${service}/`
+    : UPLOADS_FOLDER;
+}
+
+async function tidyOldUploads(ctx: ActionCtx, organizationId: string, config: Bucket) {
+  const old = (await listObjects(config, OLD_UPLOADS, 5)).map((object) => object.key);
+  const files = old.filter((key) => !isFolderKey(key));
+  if (files.length > 0) {
+    const taken = new Set(
+      (await listObjects(config, UPLOADS_FOLDER, 5)).map((object) => object.key),
+    );
+    const pairs = files.map((from) => {
+      const folder = newUploadsFolder(from);
+      const to = `${folder}${freeName(baseName(from), (name) => taken.has(`${folder}${name}`))}`;
+      taken.add(to);
+      return { from, to };
+    });
+    for (const part of chunks(pairs)) {
+      try {
+        await relocate(ctx, organizationId, config, part);
+      } catch {
+        // Left where it was; the next settle tries again.
+        return;
+      }
+    }
+  }
+  // What is left are the empty folders that held them.
+  await deleteObjects(
+    config,
+    (await listObjects(config, OLD_UPLOADS, 5))
+      .map((object) => object.key)
+      .filter((key) => isFolderKey(key)),
+  );
+}
+
+/** Where uploads went before they kept their own names. */
+const OLD_UPLOADS = "uploads/";
+
+/**
+ * Gives every team with storage the same folders and tidies its old uploads (settleTeamFolder).
+ * Run once after deploying: `npx convex run files:settleEveryTeam`.
+ */
+export const settleEveryTeam = internalAction({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx): Promise<number> => {
+    const teams: string[] = await ctx.runQuery(internal.files.teamsWithStorage, {});
+    for (const organizationId of teams) {
+      await ctx.scheduler.runAfter(0, internal.files.settleTeamFolder, { organizationId });
+    }
+    return teams.length;
+  },
+});
+
+export const teamsWithStorage = internalQuery({
+  args: {},
+  returns: v.array(v.string()),
+  handler: async (ctx) => {
+    const connections = await ctx.db.query("toolkitConnections").take(1000);
+    return [...new Set(connections.filter((one) => one.storage).map((one) => one.organizationId))];
   },
 });
 
@@ -941,12 +1204,17 @@ export const keepFinished = internalAction({
       automationName: string;
       /** The client's folder when the automation was for a client, such as "Clients/Acme/". */
       deliveryFolder: string | null;
-      files: { link: string; name: string }[];
+      /** Who filmed it, when a step of the automation names a creator. */
+      creator: string | null;
+      files: { link: string; name: string; label: string | null; platform: string | null }[];
     } | null = await ctx.runQuery(internal.files.finishedOfRun, { runId: args.runId });
     if (!found || found.files.length === 0) return [];
     // Where each file ended up inside the team's folder, for the content library.
     const placed: { link: string; key: string }[] = [];
     const kept: string[] = [];
+    const adFiles: AdFile[] = [];
+    // Kept files that no run links to, such as the ad files list.
+    const extra: string[] = [];
     const connection = await ctx.runQuery(internal.storage.load, {
       organizationId: found.organizationId,
     });
@@ -960,9 +1228,19 @@ export const keepFinished = internalAction({
       };
       const folderName = (found.automationName.trim() || "Automation").replace(/[/\\]/g, "-");
       const folder = `${found.deliveryFolder ?? FINISHED_FOLDER}${nameProblem(folderName) ? "Automation" : folderName}/`;
-      const taken = new Set(
-        (await listObjects(config, folder, 1)).map((object) => object.key.slice(folder.length)),
-      );
+      // Names already used in each folder files go into, read once per folder.
+      const takenIn = new Map<string, Set<string>>();
+      const takenOf = async (where: string) => {
+        let names = takenIn.get(where);
+        if (!names) {
+          names = new Set(
+            (await listObjects(config, where, 1)).map((object) => object.key.slice(where.length)),
+          );
+          takenIn.set(where, names);
+        }
+        return names;
+      };
+      const taken = await takenOf(folder);
       for (const file of found.files) {
         const from = keyOfUrl(address, file.link);
         if (from === null) continue;
@@ -977,14 +1255,43 @@ export const keepFinished = internalAction({
         const wanted = file.name.toLowerCase().endsWith(ending)
           ? file.name
           : `${file.name}${ending}`;
-        const name = freeName(wanted.replace(/[/\\]/g, "-"), (candidate) => taken.has(candidate));
-        taken.add(name);
+        // A clip made for one platform goes in that platform's folder, such as
+        // Instagram/Reels/, unless the automation delivers to a client's folder.
+        const onPlatform = found.deliveryFolder ? null : platformFolder(file.platform);
+        const into = onPlatform ?? folder;
+        const names = onPlatform ? await takenOf(onPlatform) : taken;
+        // Ad files go in a folder per creator, then per shape, such as Jane/9x16/.
+        const sub = onPlatform ? "" : adFolder(file.label, found.creator);
+        const name = freeName(wanted.replace(/[/\\]/g, "-"), (candidate) =>
+          names.has(`${sub}${candidate}`),
+        );
+        names.add(`${sub}${name}`);
         try {
-          await copyObject(whole, from, `${config.root}${folder}${name}`);
-          kept.push(`${folder}${name}`);
-          placed.push({ link: file.link, key: `${folder}${name}` });
+          await copyObject(whole, from, `${config.root}${into}${sub}${name}`);
+          kept.push(`${into}${sub}${name}`);
+          placed.push({ link: file.link, key: `${into}${sub}${name}` });
+          // Hook and body takes are raw footage for ads, not ads, so they are not listed.
+          if (file.label && !takeFolder(file.label)) {
+            adFiles.push({ name, folder: sub, label: file.label, creator: found.creator });
+          }
         } catch {
           // Left where the toolkit put it; the run still links to it there.
+        }
+      }
+      // A list of the ad files beside them, ready to fill in and take to an ads manager.
+      if (adFiles.length > 0) {
+        const listName = freeName(AD_FILES_NAME, (candidate) => taken.has(candidate));
+        try {
+          await putText(
+            config,
+            `${folder}${listName}`,
+            adFilesCsv(adFiles),
+            "text/csv; charset=utf-8",
+          );
+          kept.push(`${folder}${listName}`);
+          extra.push(`${folder}${listName}`);
+        } catch {
+          // The files are kept all the same; only the list is missing.
         }
       }
     }
@@ -992,37 +1299,61 @@ export const keepFinished = internalAction({
     await ctx.runMutation(internal.alerts.runFinished, {
       runId: args.runId,
       count: placed.length,
+      files: placed.map((one) => one.link),
     });
     // An automation switched to send its files to Dropbox: the kept copies go there too.
     await ctx.runMutation(internal.dropbox.queueSends, {
       runId: args.runId,
-      keys: placed.map((one) => one.key),
+      keys: [...placed.map((one) => one.key), ...extra],
     });
     return kept;
   },
 });
+
+/** The creator a step of the run names, such as on Hook And Ending Variants. */
+function creatorOf(run: Doc<"runs">): string | null {
+  for (const node of run.nodes) {
+    const creator = (node.input as Record<string, unknown> | undefined)?.creator;
+    if (typeof creator === "string" && creator.trim()) return creator.trim();
+  }
+  return null;
+}
 
 /** A finished run's last files with their readable names, for `keepFinished`. */
 export const finishedOfRun = internalQuery({
   args: { runId: v.id("runs") },
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId);
-    if (!run || run.status !== "done") return null;
+    // A failed run keeps the files of the branches that finished (see `partly`).
+    if (!run || (run.status !== "done" && !(run.status === "failed" && run.partly))) return null;
     const steps = await ctx.db
       .query("runSteps")
       .withIndex("by_run", (q) => q.eq("runId", run._id))
       .take(200);
     const names = outputNamesOf(run, steps);
+    const platforms = outputPlatformsOf(run, steps);
+    // The code each ad file carries, such as "h02_c01_15s_9x16"; a later step's code wins.
+    const labels = new Map<string, string>();
+    for (const step of steps) for (const one of step.labels ?? []) labels.set(one.url, one.label);
     const client = run.clientId ? await ctx.db.get(run.clientId) : null;
     return {
       organizationId: run.organizationId,
       automationName: run.automationName,
       deliveryFolder:
         client && client.organizationId === run.organizationId ? deliveryFolderOf(client) : null,
-      files: finishedFiles(run, steps).map((link) => ({
-        link,
-        name: names[link] ?? fileNameOfLink(link),
-      })),
+      creator:
+        creatorOf(run) ??
+        steps.flatMap((step) => step.cleaned ?? []).find((one) => one.creator)?.creator ??
+        null,
+      files: finishedFiles(run, steps)
+        // A run picked up after it was partly done already kept what it finished then.
+        .filter((link) => !(run.pickedUp && run.keptLinks?.includes(link)))
+        .map((link) => ({
+          link,
+          name: names[link] ?? fileNameOfLink(link),
+          label: labels.get(link) ?? null,
+          platform: platforms[link] ?? null,
+        })),
     };
   },
 });

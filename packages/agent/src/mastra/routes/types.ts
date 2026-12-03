@@ -74,8 +74,13 @@ export type ChatServerDeps = {
   workspace: {
     /** Absolute root, echoed to the Files panel. */
     root: string;
-    readTree: () => Promise<WorkspaceNode[]>;
-    readFile: (relPath: string) => Promise<unknown | null>;
+    /**
+     * The folder one resource's workspace lives in, or null when it has none (one
+     * workspace per team on a signed-in server). Left out, every request reads `root`.
+     */
+    rootFor?: (resourceId?: string) => string | null;
+    readTree: (root?: string) => Promise<WorkspaceNode[]>;
+    readFile: (relPath: string, root?: string) => Promise<unknown | null>;
   };
 
   /** Generated-image byte store (`/images/:id`). */
@@ -121,6 +126,14 @@ export type ChatServerDeps = {
    * reports what it waits on. Omit it and every thread runs on the user's Session.
    */
   getThreadSession?: (threadId: string, resourceId?: string) => Promise<Session | undefined>;
+
+  /**
+   * OPTIONAL — the Session a person tries an unpublished version of the agent in (the
+   * host's Try It panel). With it, `/stream`, `/approve`, `/answer` and `/abort` run on it
+   * when the body has a `try` field ("draft" or a version number), and the turn's request
+   * context carries that field (lib/try-it.ts). Omit it and `try` is ignored.
+   */
+  getTrySession?: (resourceId?: string) => Promise<Session>;
 
   /**
    * What an approval card should show beside the tool's arguments: a preview of what the

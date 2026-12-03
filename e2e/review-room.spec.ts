@@ -62,12 +62,15 @@ test.beforeAll(async ({ browser }) => {
   jordan = await signUp(browser, "Jordan Lee", jordanEmail);
   await jordan.getByPlaceholder("Your company or channel").fill("Salt House");
   await jordan.getByRole("button", { name: "Create team" }).click();
-  await jordan.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(jordan.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await jordan.goto("/settings/toolkit");
   await jordan.locator("#baseUrl").fill(TOOLKIT);
   await jordan.locator("#apiKey").fill("stand-in-key-1234");
   await jordan.getByRole("button", { name: "Test and connect" }).click();
   // Files go to the toolkit's storage; the brand can wait. The dashboard opens now.
-  await expect(jordan.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(jordan.getByText("Your own toolkit", { exact: true })).toBeVisible();
   await jordan.goto("/");
   await expect(jordan.getByRole("link", { name: "Review" })).toBeVisible();
 
@@ -269,6 +272,26 @@ test("tagging @Agent gets the agent's answer in the thread, for everyone", async
   // Only Maya, who asked, can delete the answer.
   await expect(seen.getByRole("button", { name: "Delete this answer" })).toHaveCount(0);
   await expect(thread.getByRole("button", { name: "Delete this answer" })).toHaveCount(1);
+
+  // Maya, who asked, hears the answer is in; Jordan does not. Both look in a new tab so
+  // the room stays open for the tests below.
+  const mayaInbox = await maya.context().newPage();
+  await mayaInbox.goto("/inbox");
+  const heard = mayaInbox.locator("[data-alert-kind=agent_answer]");
+  await expect(heard).toContainText(/The agent answered you in/, { timeout: 30_000 });
+  await expect(heard).toContainText(/one continuous shot with no cuts/);
+  await heard.click();
+  await expect(mayaInbox).toHaveURL(/\/review\/.+\?clip=.+&comment=.+/);
+  await expect(comments(mayaInbox).getByRole("listitem").first()).toContainText(
+    /one continuous shot with no cuts/,
+  );
+  await mayaInbox.close();
+
+  const jordanInbox = await jordan.context().newPage();
+  await jordanInbox.goto("/inbox");
+  await expect(jordanInbox.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  await expect(jordanInbox.locator("[data-alert-kind=agent_answer]")).toHaveCount(0);
+  await jordanInbox.close();
 });
 
 test("a drawing on the paused frame goes with the comment and shows for the team", async () => {
@@ -320,6 +343,7 @@ test("a teammate shares the room, and a client opens it with no account", async 
   const link = dialog.getByRole("textbox", { name: "Share link" });
   await expect(link).toHaveValue(/\/share\/[a-f0-9]{64}$/);
   shareUrl = await link.inputValue();
+  await expect(dialog.getByText(/The link works until/)).toBeVisible();
   await jordan.keyboard.press("Escape");
 
   // A fresh browser: nobody is signed in.
@@ -331,7 +355,7 @@ test("a teammate shares the room, and a client opens it with no account", async 
   ).toBeVisible();
   await client.getByLabel("Your name").fill("Riley Client");
   await client.getByRole("button", { name: "Continue" }).click();
-  await expect(client.getByText("From Salt House")).toBeVisible();
+  await expect(client.getByText("Salt House", { exact: true })).toBeVisible();
   await expect(client.getByText("Reviewing as Riley Client")).toBeVisible();
   await expect(
     client.getByRole("navigation", { name: "Clips in this review" }).getByRole("button"),
@@ -410,12 +434,17 @@ test("approving the room lets the automation finish", async () => {
   await jordan.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(jordan.getByText("Approved by Jordan Lee")).toBeVisible();
   await expect(maya.getByText("Approved by Jordan Lee")).toBeVisible();
-  await expect(client.getByText("Approved by the team")).toBeVisible();
+  // An approved review closes the link the team shared by hand.
+  await expect(client.getByRole("heading", { name: "This review is approved" })).toBeVisible();
   await expect(client.getByRole("button", { name: "Approve" })).toHaveCount(0);
   await expect(jordan.getByText(/An automation is paused on this review/)).toBeHidden();
 
-  await jordan.goto("/review");
-  await expect(jordan.getByRole("link", { name: /Weekly clips/ })).toContainText("Approved");
+  // Opened again from its own address, the room stays approved. (How the Review list shows
+  // a decided review is its screen test's job; loading the whole list here timed out on
+  // a busy CI machine.)
+  await jordan.goto(roomUrl);
+  await expect(jordan.getByText("Approved by Jordan Lee")).toBeVisible();
+  await expect(jordan.getByText(/An automation is paused on this review/)).toBeHidden();
   await jordan.goto("/automations");
   await jordan
     .getByRole("link", { name: /Weekly clips/ })
@@ -425,8 +454,14 @@ test("approving the room lets the automation finish", async () => {
   await expect(jordan.getByText("Done").filter({ visible: true }).first()).toBeVisible();
 });
 
-test("Outputs shows the run's files and sends them to review", async () => {
+test("Library shows the run's files and sends them to review", async () => {
+  // The old Outputs address lands on the Recently Made tab of Library.
   await jordan.goto("/outputs");
+  await expect(jordan).toHaveURL(/\/library\?tab=made$/);
+  await expect(jordan.getByRole("tab", { name: "Recently Made" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   const run = jordan.getByRole("region", { name: /^Weekly clips, / });
   await expect(run).toContainText("From station-interview.webm · Webhook");
   await expect(run.getByRole("heading", { name: "Split video · 2 files" })).toBeVisible();
@@ -444,18 +479,28 @@ test("Outputs shows the run's files and sends them to review", async () => {
     jordan.getByRole("navigation", { name: "Clips in this review" }).getByRole("button"),
   ).toHaveCount(2);
   await expect(jordan.getByText(/An automation is paused/)).toBeHidden();
+
+  // The Library says which files are in review, and shows only those when asked.
+  await jordan.goto("/library");
+  const inReview = jordan.getByRole("button", { name: "In review", exact: true });
+  await expect(inReview).toBeVisible();
+  await inReview.click();
+  await expect(jordan.getByTestId("library-tile")).toHaveCount(2);
 });
 
 test("someone on another team cannot open the room", async ({ browser }) => {
   const outsider = await signUp(browser, "Someone Else", `outsider.${stamp}@example.test`);
   await outsider.getByPlaceholder("Your company or channel").fill("Other Team");
   await outsider.getByRole("button", { name: "Create team" }).click();
-  await outsider.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(outsider.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await outsider.goto("/settings/toolkit");
   await outsider.locator("#baseUrl").fill(TOOLKIT);
   await outsider.locator("#apiKey").fill("stand-in-key-1234");
   await outsider.getByRole("button", { name: "Test and connect" }).click();
   // Files go to the toolkit's storage; the brand can wait. The dashboard opens now.
-  await expect(outsider.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(outsider.getByText("Your own toolkit", { exact: true })).toBeVisible();
   await outsider.goto("/");
   await expect(outsider.getByRole("link", { name: "Review" })).toBeVisible();
 

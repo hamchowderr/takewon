@@ -275,7 +275,9 @@ async function connect(setup: SetUp, person: Person = setup.owner, account = JOR
 
 /** Runs what is due now, but not the check, hours later, for jobs that never report. */
 async function runScheduled(t: SetUp["t"]) {
-  await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
+  // A second at a time, up to about three hours: the pools (lib/pools.ts) check on their
+  // work every minute or so, well before the six-hour give-up.
+  await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000), 10_000);
 }
 
 async function notify(t: SetUp["t"], accounts: string[], secret = SECRET) {
@@ -311,7 +313,7 @@ describe("reading Dropbox", () => {
 
   test("settings for Dropbox are sent as plain ASCII, and folders get sensible names", () => {
     expect(apiArg({ path: "/Café/clip.mp4" })).toBe('{"path":"/Caf\\u00e9/clip.mp4"}');
-    expect(sendFolderOf(undefined, "Weekly / shorts")).toBe("/Kontifi/Weekly - shorts");
+    expect(sendFolderOf(undefined, "Weekly / shorts")).toBe("/takewon/Weekly - shorts");
     expect(sendFolderOf("/Clients/Acme/", "Weekly shorts")).toBe("/Clients/Acme");
   });
 });
@@ -486,7 +488,8 @@ describe("watching folders", () => {
     expect(links).toContain(
       `https://dl.dropbox.test/${encodeURIComponent("id:/Raw footage/Day 1/Interview.mov")}`,
     );
-    expect(String(toolkitCalls[0].body.filename)).toMatch(new RegExp(`^teams/.+/uploads/`));
+    expect(String(toolkitCalls[0].body.filename)).toMatch(new RegExp(`^teams/.+/Uploads/Dropbox/`));
+    for (const one of came) expect(one.key).toMatch(/^Uploads\/Dropbox\//);
     // Nothing new: nothing more comes in.
     await notify(setup.t, [JORDAN.account_id]);
     await runScheduled(setup.t);
@@ -763,7 +766,7 @@ describe("sending finished files to Dropbox", () => {
       canSwitch: true,
       account: "Jordan Lee",
       mine: true,
-      folder: "/Kontifi/Weekly shorts",
+      folder: "/takewon/Weekly shorts",
     });
     await expect(
       setup.member.as.mutation(api.dropbox.setSend, { automationId, on: true }),
@@ -788,7 +791,7 @@ describe("sending finished files to Dropbox", () => {
     expect(contentCalls).toHaveLength(1);
     expect(contentCalls[0]).toMatchObject({ path: "files/upload", bytes: 1000, root: null });
     expect(contentCalls[0].arg).toMatchObject({ mode: "add", autorename: true });
-    expect(String(contentCalls[0].arg.path)).toMatch(/^\/Kontifi\/Weekly shorts\/.+\.mp4$/);
+    expect(String(contentCalls[0].arg.path)).toMatch(/^\/takewon\/Weekly shorts\/.+\.mp4$/);
     const sent = await setup.t.run((ctx) => ctx.db.query("dropboxSends").collect());
     expect(sent[0]).toMatchObject({ status: "done", size: 1000 });
     // Keeping the run's files again does not send them twice.

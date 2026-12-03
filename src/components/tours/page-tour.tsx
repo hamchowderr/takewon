@@ -3,13 +3,17 @@
 import { api } from "@convex/_generated/api";
 import type { TourId } from "@convex/lib/tours";
 import { useQuery } from "convex/react";
-import { Compass } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { createContext, use, useEffect, useRef } from "react";
 
-import { Button } from "@/components/ui/button";
 import { useTour } from "@/components/ui/tour";
 
 export type { TourId };
+
+/**
+ * Where a page says which tour it has, so the bar along the top can offer it beside the
+ * page's video: one place to learn a page, never a second button in the page itself.
+ */
+export const PageTourSlot = createContext<((tourId: TourId | null) => void) | null>(null);
 
 /**
  * Starts a page's tour the first time someone opens the page, once what it points at has
@@ -19,6 +23,11 @@ export type { TourId };
  */
 export function StartPageTour({ tourId, ready = true }: { tourId: TourId; ready?: boolean }) {
   const tour = useTour();
+  const offer = use(PageTourSlot);
+  useEffect(() => {
+    offer?.(tourId);
+    return () => offer?.(null);
+  }, [offer, tourId]);
   const ended = useQuery(api.tours.ended, tour ? { tourId } : "skip");
   const handled = useRef(false);
 
@@ -50,17 +59,5 @@ function dialogOpen() {
     document.querySelector(
       "[role='dialog'][data-state='open'], [role='alertdialog'], [role='listbox'], [role='menu']",
     ) !== null
-  );
-}
-
-/** Takes a page's tour again, from the top of the page. */
-export function PageTourButton({ tourId, className }: { tourId: TourId; className?: string }) {
-  const tour = useTour();
-  if (!tour) return null;
-  return (
-    <Button size="sm" variant="ghost" className={className} onClick={() => tour.start(tourId)}>
-      <Compass />
-      Take the Tour
-    </Button>
   );
 }

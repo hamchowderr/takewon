@@ -28,11 +28,14 @@ test("connects Microsoft 365, brings a past meeting in, and a new one arrives by
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill(`Harbour Films ${stamp}`);
   await page.getByRole("button", { name: "Create team" }).click();
-  await page.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   // Settings > Microsoft 365: connect, and Microsoft sends us back here. Each run signs in
   // as its own account, since one account can be connected to only one team.
@@ -40,11 +43,11 @@ test("connects Microsoft 365, brings a past meeting in, and a new one arrives by
     method: "POST",
     body: JSON.stringify({ id: `ms-user-${stamp}` }),
   });
-  await page.goto("/settings/microsoft");
+  await page.goto("/settings/integrations/microsoft");
   await expect(page.getByRole("heading", { level: 1, name: "Microsoft 365" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Microsoft 365 logo" })).toBeVisible();
   await page.getByRole("button", { name: "Connect Microsoft 365" }).click();
-  await expect(page).toHaveURL(/\/settings\/microsoft$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/settings\/integrations\/microsoft$/, { timeout: 30_000 });
   await expect(page.getByText("Your Microsoft account is connected")).toBeVisible();
   await expect(
     page
@@ -53,15 +56,18 @@ test("connects Microsoft 365, brings a past meeting in, and a new one arrives by
   ).toBeVisible();
   await expect(page.getByRole("switch", { name: /Bring in new recordings/ })).toBeChecked();
 
-  // A past recording, brought in by hand.
+  // A past recording, brought in by hand, on the tab beside the connection.
+  await page.getByRole("tab", { name: "Past Recordings" }).click();
   await page.getByRole("button", { name: "Show the last 30 days" }).click();
   const past = page.getByRole("region", { name: "Past recordings" });
   await expect(past.getByText("Client Kickoff")).toBeVisible();
   await expect(past.getByText(/37 min/)).toBeVisible();
   await past.getByRole("button", { name: "Bring in" }).click();
-  await expect(page.getByText("Client Kickoff is on its way to Uploads")).toBeVisible();
+  await expect(page.getByText("Client Kickoff is on its way to the Library")).toBeVisible();
   const brought = page.getByRole("region", { name: "Brought in from Teams" });
-  await expect(brought.getByRole("link", { name: "In Uploads" })).toBeVisible({ timeout: 30_000 });
+  await expect(brought.getByRole("link", { name: "In the Library" })).toBeVisible({
+    timeout: 30_000,
+  });
 
   // Teams saves a new recording, Microsoft tells the watch, and it comes in by itself.
   let told = 0;
@@ -82,21 +88,24 @@ test("connects Microsoft 365, brings a past meeting in, and a new one arrives by
     method: "POST",
     body: JSON.stringify({ id: `shared-${stamp}`, topic: "Board Review", size: 52_000_000 }),
   });
+  await page.getByRole("tab", { name: "Connection" }).click();
   const sharedSwitch = page.getByRole("switch", { name: /Also bring in meetings shared with me/ });
   await expect(sharedSwitch).not.toBeChecked();
   await sharedSwitch.click();
-  await expect(page).toHaveURL(/\/settings\/microsoft$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/settings\/integrations\/microsoft$/, { timeout: 30_000 });
   await expect(page.getByText("Meetings shared with you now come in too")).toBeVisible();
   await expect(sharedSwitch).toBeChecked();
+  await page.getByRole("tab", { name: "Past Recordings" }).click();
   await expect(
     page.getByRole("region", { name: "Brought in from Teams" }).getByText("Board Review"),
   ).toBeVisible({ timeout: 30_000 });
 
   // A meeting held in a Teams channel is saved to the channel's files: the member allows
   // reading their teams once, picks the channel, and its next recording comes in.
+  await page.getByRole("tab", { name: "Connection" }).click();
   const channels = page.getByRole("region", { name: "Channel meetings" });
   await channels.getByRole("button", { name: "Choose channels" }).click();
-  await expect(page).toHaveURL(/\/settings\/microsoft$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/settings\/integrations\/microsoft$/, { timeout: 30_000 });
   await expect(page.getByText("Now pick the channels to bring in")).toBeVisible();
   const add = page.getByRole("combobox", { name: "Add a channel" });
   await expect(add).toBeEnabled();
@@ -104,6 +113,7 @@ test("connects Microsoft 365, brings a past meeting in, and a new one arrives by
   await page.getByRole("option", { name: "Video team › Edits" }).click();
   await expect(page.getByText("Recordings from Edits now come in")).toBeVisible();
   await expect(channels.getByText("Video team › Edits")).toBeVisible();
+  await page.getByRole("tab", { name: "Past Recordings" }).click();
   await fetch(`${MICROSOFT}/stand-in/channel-recording`, {
     method: "POST",
     body: JSON.stringify({ id: `channel-${stamp}`, topic: "Edit Review", size: 61_000_000 }),
@@ -112,19 +122,19 @@ test("connects Microsoft 365, brings a past meeting in, and a new one arrives by
     page.getByRole("region", { name: "Brought in from Teams" }).getByText("Edit Review"),
   ).toBeVisible({ timeout: 30_000 });
 
-  // All of them are uploads now, named after the meeting and its day.
-  await page.goto("/uploads");
-  const uploads = page.getByRole("region", { name: "Your uploads" });
-  await expect(uploads.getByText(/^Client Kickoff \d{4}-\d{2}-\d{2}\.mp4$/)).toBeVisible({
+  // All of them are in the Library now, named after the meeting and its day.
+  await page.goto("/library");
+  const uploads = page.getByRole("region", { name: "Your library" });
+  await expect(uploads.getByText(/^Client Kickoff \d{4}-\d{2}-\d{2}$/)).toBeVisible({
     timeout: 30_000,
   });
-  await expect(uploads.getByText(/^Weekly Sync \d{4}-\d{2}-\d{2}\.mp4$/)).toBeVisible({
+  await expect(uploads.getByText(/^Weekly Sync \d{4}-\d{2}-\d{2}$/)).toBeVisible({
     timeout: 30_000,
   });
-  await expect(uploads.getByText(/^Board Review \d{4}-\d{2}-\d{2}\.mp4$/)).toBeVisible({
+  await expect(uploads.getByText(/^Board Review \d{4}-\d{2}-\d{2}$/)).toBeVisible({
     timeout: 30_000,
   });
-  await expect(uploads.getByText(/^Edit Review \d{4}-\d{2}-\d{2}\.mp4$/)).toBeVisible({
+  await expect(uploads.getByText(/^Edit Review \d{4}-\d{2}-\d{2}$/)).toBeVisible({
     timeout: 30_000,
   });
   await page.waitForTimeout(1500);

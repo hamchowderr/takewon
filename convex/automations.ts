@@ -1,4 +1,5 @@
 import {
+  approvalSettings,
   applyOperations,
   type AutomationDraft,
   automationFileName,
@@ -26,8 +27,8 @@ import {
   missingBrandOf,
   withinLength,
   missingSettings,
-  nextRunAt,
   platformGuideText,
+  motionGuideText,
   nodeTypeIndex,
   nodeTypeOf,
   OperationError,
@@ -36,8 +37,15 @@ import {
   scheduleProblem,
   starterOf,
   STARTERS,
-} from "@ncat-dash/automation-core";
-import { getStep } from "@ncat-dash/step-catalog";
+  chainGroup,
+  FIRST_TRIGGER,
+  tidyTriggers,
+  triggersOf,
+  triggersProblem,
+  triggerWithId,
+} from "@takewon/automation-core";
+import { RUNS_AT_ONCE, startWaitingRuns } from "./lib/runLimit";
+import { getStep } from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { getCaller } from "./lib/caller";
@@ -52,15 +60,31 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { membersOf } from "./lib/approvals";
+import { membersOf } from "./lib/members";
+import { hasFeature } from "./lib/plan";
 import { isMember, requireMember } from "./lib/authz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
-import { startRun } from "./lib/runner";
+import { startRun, startedForUpload } from "./lib/runner";
 import { withTeamSteps } from "./lib/teamSteps";
 import { deleteVersions, recordVersion } from "./lib/versions";
 import { deleteNotes, notesOf } from "./notes";
-import { bucketOf, presign, storageConnection } from "./lib/bucket";
-import { edgeValidator, nodeValidator, operationValidator, triggerValidator } from "./schema";
+import { bucketForFile, presign, storageConnection } from "./lib/bucket";
+import {
+  edgeValidator,
+  moreTriggersValidator,
+  nodeValidator,
+  operationValidator,
+  triggerValidator,
+} from "./schema";
+import { HOOK_KEY_MS, hookTrigger, readHookCall, sameSecret } from "./lib/hooks";
+import {
+  dueSchedules,
+  multiTriggerOf,
+  scheduleTimesOf,
+  teamEnabledWithTrigger,
+  triggersOfKind,
+  watchStartOf,
+} from "./lib/triggers";
 
 const READ_LINK_SECONDS = 7 * 24 * 60 * 60;
 
@@ -82,29 +106,41 @@ async function loadForMember(
   return { automation, ...member };
 }
 
-type Version = Pick<Doc<"automations">, "name" | "trigger" | "nodes" | "edges">;
+type Version = Pick<
+  Doc<"automations">,
+  "name" | "trigger" | "moreTriggers" | "triggerStarts" | "nodes" | "edges"
+>;
 
 function versionOf(source: Version): Version {
-  return { name: source.name, trigger: source.trigger, nodes: source.nodes, edges: source.edges };
+  return {
+    name: source.name,
+    trigger: source.trigger,
+    ...(source.moreTriggers?.length ? { moreTriggers: source.moreTriggers } : {}),
+    ...(source.triggerStarts ? { triggerStarts: source.triggerStarts } : {}),
+    nodes: source.nodes,
+    edges: source.edges,
+  };
+}
+
+/** The fields to write with a new live version; `moreTriggers` and the rest go when unused. */
+function liveFields(
+  automation: Doc<"automations">,
+  version: Version,
+  enabled: boolean,
+): Partial<Doc<"automations">> {
+  return {
+    ...version,
+    moreTriggers: version.moreTriggers,
+    triggerStarts: version.triggerStarts,
+    multiTrigger: multiTriggerOf(version),
+    ...scheduleTimesOf(automation, version, enabled),
+    watchFrom: watchStartOf(automation, version, enabled),
+  };
 }
 
 /** What the editor and the agent work on: the draft when there is one, else the live version. */
 function workingCopy(automation: Doc<"automations">): Version {
   return versionOf(automation.draft ?? automation);
-}
-
-/** A watched folder starts counting from the moment it is switched on. */
-function watchStart(
-  automation: Doc<"automations">,
-  trigger: Doc<"automations">["trigger"],
-  enabled: boolean,
-): number | undefined {
-  if (!enabled || trigger.kind !== "folder") return undefined;
-  const same =
-    automation.enabled &&
-    automation.trigger.kind === "folder" &&
-    automation.trigger.prefix === trigger.prefix;
-  return same ? (automation.watchFrom ?? Date.now()) : Date.now();
 }
 
 export async function storageProblem(
@@ -114,11 +150,20 @@ export async function storageProblem(
 ): Promise<string | null> {
   if (trigger.kind !== "folder" && trigger.kind !== "upload") return null;
   const storage = await storageConnection(ctx, organizationId);
-  return storage ? null : "Connect your toolkit from Home first.";
+  return storage ? null : "Connect a toolkit in Settings, under Toolkit, first.";
 }
 
-function scheduledNext(trigger: Doc<"automations">["trigger"], enabled: boolean): number | null {
-  return enabled && trigger.kind === "schedule" ? nextRunAt(trigger.schedule, Date.now()) : null;
+/** Whether any of the version's triggers needs the team's storage, and it is not there. */
+async function storageProblemOf(
+  ctx: Parameters<typeof requireMember>[0],
+  organizationId: string,
+  version: Pick<Version, "trigger" | "moreTriggers">,
+): Promise<string | null> {
+  for (const { trigger } of triggersOf(version as AutomationDraft)) {
+    const problem = await storageProblem(ctx, organizationId, trigger);
+    if (problem) return problem;
+  }
+  return null;
 }
 
 /** Problems that stop an automation being switched on or run. Null when there are none. */
@@ -127,6 +172,7 @@ export function automationProblem(
   nodes: AutomationNode[],
   edges: AutomationEdge[],
   brand: Brand,
+  more: Pick<Version, "moreTriggers" | "triggerStarts"> = {},
 ): string | null {
   const graph = graphProblem(nodes, edges);
   if (graph) return graph;
@@ -141,19 +187,41 @@ export function automationProblem(
     const title = node.label ?? nodeType?.title ?? "A step";
     const fromBrand = nodeType ? missingBrandOf(nodeType, node.input, brand) : [];
     if (fromBrand.length > 0) {
-      return `${title} needs your team's ${fromBrand.map((key) => BRAND_WORDS[key]).join(" and ")}. Add it in Settings, under Brand.`;
+      return `${title} needs your team's ${fromBrand.map((key) => BRAND_WORDS[key]).join(" and ")}. Add it on the Brand page.`;
     }
     if (missingSettings(node, brand).length > 0) {
       return `${title} still needs its settings. Select it on the canvas.`;
     }
     const logic = logicProblem(node);
     if (logic) return `${title}: ${logic}`;
+    // Anyone can approve their own runs; asking named teammates is the paid Approvals feature.
+    if (
+      node.kind === "approval" &&
+      approvalSettings(node.input).reviewers.length > 0 &&
+      !hasFeature("approvals")
+    ) {
+      return `${title}: asking named reviewers needs a takewon licence key.`;
+    }
   }
+  const all = { trigger, ...more, nodes, edges } as AutomationDraft;
+  for (const each of triggersOf(all)) {
+    const problem = oneTriggerProblem(each.trigger);
+    if (problem) return problem;
+  }
+  return triggersProblem(all);
+}
+
+function oneTriggerProblem(trigger: Doc<"automations">["trigger"]): string | null {
   if (trigger.kind === "schedule") return scheduleProblem(trigger.schedule);
   if (trigger.kind === "finished") return followProblem(trigger);
   if (trigger.kind === "folder" && trigger.prefix.length > 500)
     return "That folder name is too long.";
   return null;
+}
+
+/** `automationProblem` for a whole version. */
+function versionProblem(version: Version, brand: Brand): string | null {
+  return automationProblem(version.trigger, version.nodes, version.edges, brand, version);
 }
 
 /** A team's automations with the state of each one's latest run. */
@@ -180,11 +248,18 @@ export const list = query({
           // True when there are changes that have not been published yet.
           hasDraft: automation.draft !== undefined,
           trigger: automation.trigger,
+          // The other triggers, when it has more than one.
+          moreTriggers: automation.moreTriggers?.map(({ trigger }) => trigger) ?? [],
           stepCount: automation.nodes.length,
           nodes: automation.nodes,
           edges: automation.edges,
           nextRunAt: automation.nextRunAt,
-          updatedAt: automation.updatedAt,
+          // The latest change, published or still a draft.
+          updatedAt: Math.max(automation.updatedAt, automation.draft?.updatedAt ?? 0),
+          createdAt: automation._creationTime,
+          clientId: automation.clientId ?? null,
+          // The folder it sits in on the Automations page.
+          folderId: automation.folderId ?? null,
           lastRun: lastRun
             ? { _id: lastRun._id, status: lastRun.status, startedAt: lastRun._creationTime }
             : null,
@@ -209,6 +284,8 @@ export const get = query({
       enabled: automation.enabled,
       // The client it works for; null when it is for the team itself.
       clientId: automation.clientId ?? null,
+      // "Brand: Me": whose own kit its runs use, when it is not for a client.
+      brandUserId: automation.brandUserId ?? null,
       // The version triggers run, when the canvas is showing a draft of something else.
       // Null when what is above is the live version.
       live: draft ? versionOf(automation) : null,
@@ -218,6 +295,8 @@ export const get = query({
       hookToken: automation.hookToken,
       nextRunAt: automation.nextRunAt,
       updatedAt: automation.updatedAt,
+      // How many of its runs go at once; null for no limit.
+      runsAtOnce: automation.runsAtOnce ?? null,
     };
   },
 });
@@ -322,6 +401,98 @@ export const followOns = query({
   },
 });
 
+const chainViewValidator = v.object({
+  // From the automations nothing starts to the last ones started.
+  columns: v.array(v.array(v.id("automations"))),
+  links: v.array(
+    v.object({
+      from: v.id("automations"),
+      to: v.id("automations"),
+      how: v.union(v.literal("done"), v.literal("failed"), v.literal("either"), v.literal("step")),
+    }),
+  ),
+  automations: v.array(
+    v.object({
+      automationId: v.id("automations"),
+      name: v.string(),
+      enabled: v.boolean(),
+      trigger: triggerValidator,
+      nodes: v.array(nodeValidator),
+      edges: v.array(edgeValidator),
+      lastRun: v.union(
+        v.object({
+          runId: v.id("runs"),
+          status: v.union(
+            v.literal("running"),
+            v.literal("waiting"),
+            v.literal("done"),
+            v.literal("failed"),
+            v.literal("cancelled"),
+          ),
+          at: v.number(),
+        }),
+        v.null(),
+      ),
+      // Ready-made follow-ons that would go well after it and are not set up yet.
+      suggestions: v.array(v.string()),
+    }),
+  ),
+});
+
+/**
+ * Every automation linked to this one, however far along, with how each starts the
+ * next, for showing them together on one page. Shows the saved versions, which are the
+ * ones that run.
+ */
+export const chainView = query({
+  args: { automationId: v.id("automations") },
+  returns: chainViewValidator,
+  handler: async (ctx, args) => {
+    const { automation } = await loadForMember(ctx, args.automationId);
+    const team = await ctx.db
+      .query("automations")
+      .withIndex("by_organization", (q) => q.eq("organizationId", automation.organizationId))
+      .take(500);
+    const members: ChainMember[] = team.map((each) => ({
+      id: each._id,
+      name: each.name,
+      trigger: each.trigger as ChainMember["trigger"],
+      moreTriggers: each.moreTriggers,
+      nodes: each.nodes,
+    }));
+    const { columns, links } = chainGroup(members, automation._id);
+    const byId = new Map(team.map((each) => [each._id as string, each]));
+    const automations = [];
+    for (const id of columns.flat()) {
+      const each = byId.get(id)!;
+      const last = await ctx.db
+        .query("runs")
+        .withIndex("by_automation", (q) => q.eq("automationId", each._id))
+        .order("desc")
+        .first();
+      automations.push({
+        automationId: each._id,
+        name: each.name,
+        enabled: each.enabled,
+        trigger: each.trigger,
+        nodes: each.nodes,
+        edges: each.edges,
+        lastRun: last ? { runId: last._id, status: last.status, at: last._creationTime } : null,
+        suggestions: followOnsAmong(team, each).suggestions,
+      });
+    }
+    return {
+      columns: columns.map((column) => column.map((id) => byId.get(id)!._id)),
+      links: links.map((link) => ({
+        from: byId.get(link.from)!._id,
+        to: byId.get(link.to)!._id,
+        how: link.how,
+      })),
+      automations,
+    };
+  },
+});
+
 async function followOnsOf(ctx: QueryCtx, automation: Doc<"automations">) {
   const team = await ctx.db
     .query("automations")
@@ -333,9 +504,18 @@ async function followOnsOf(ctx: QueryCtx, automation: Doc<"automations">) {
 /** What `followOns` says about `automation`, given all of its team's automations. */
 function followOnsAmong(team: Doc<"automations">[], automation: Doc<"automations">) {
   const following = team.flatMap((other) => {
-    const { trigger } = workingCopy(other);
-    return trigger.kind === "finished" && trigger.automationId === automation._id
-      ? [{ automationId: other._id, name: other.name, enabled: other.enabled, when: trigger.when }]
+    const follows = triggersOfKind(workingCopy(other), "finished").find(
+      ({ trigger }) => trigger.automationId === automation._id,
+    );
+    return follows
+      ? [
+          {
+            automationId: other._id,
+            name: other.name,
+            enabled: other.enabled,
+            when: follows.trigger.when,
+          },
+        ]
       : [];
   });
   const setUp = new Set(
@@ -436,7 +616,7 @@ async function makeFollowOn(
     .withIndex("by_organization", (q) => q.eq("organizationId", automation.organizationId))
     .take(500);
   // Two of the same follow-on, after different automations, are told apart by name.
-  const taken = team.some((other) => other.name === starter.name);
+  const taken = team.some((other) => other.name.toLowerCase() === starter.name.toLowerCase());
   const name = (taken ? `${starter.name} after ${automation.name}` : starter.name).slice(0, 80);
   const content = {
     name,
@@ -444,13 +624,20 @@ async function makeFollowOn(
     nodes: starter.nodes,
     edges: starter.edges,
   };
-  const brand = await brandOf(ctx, automation.organizationId, automation.clientId);
+  const brand = await brandOf(
+    ctx,
+    automation.organizationId,
+    automation.clientId,
+    automation.brandUserId,
+  );
   const problem = automationProblem(content.trigger, content.nodes, content.edges, brand);
   const automationId = await ctx.db.insert("automations", {
     organizationId: automation.organizationId,
     ...content,
-    // Made for the same client, it uses that client's brand like the one it follows.
+    // Made for the same client, or the same person's kit, it uses that brand like the one
+    // it follows.
     ...(automation.clientId ? { clientId: automation.clientId } : {}),
+    ...(automation.brandUserId ? { brandUserId: automation.brandUserId } : {}),
     starterId: starter.id,
     enabled: problem === null,
     hookToken: randomToken(),
@@ -515,11 +702,9 @@ export const importFile = mutation({
     if (!read.ok) fail("invalid_input", read.message);
     const automationId = await ctx.db.insert("automations", {
       organizationId: args.organizationId,
-      name: read.draft.name,
       enabled: false,
-      trigger: read.draft.trigger,
-      nodes: read.draft.nodes,
-      edges: read.draft.edges,
+      ...versionOf(read.draft as Version),
+      multiTrigger: multiTriggerOf(read.draft as Version),
       hookToken: randomToken(),
       nextRunAt: null,
       createdBy: userId,
@@ -554,6 +739,8 @@ export const save = mutation({
     automationId: v.id("automations"),
     name: v.string(),
     trigger: triggerValidator,
+    moreTriggers: v.optional(moreTriggersValidator),
+    triggerStarts: v.optional(v.array(v.string())),
     nodes: v.array(nodeValidator),
     edges: v.array(edgeValidator),
   },
@@ -571,7 +758,7 @@ function checked(version: Version): Version {
   if (JSON.stringify(version.nodes).length > 400_000) {
     fail("invalid_input", "This automation's settings are too large to save.");
   }
-  return { ...versionOf(version), name };
+  return versionOf(tidyTriggers({ ...versionOf(version), name } as AutomationDraft) as Version);
 }
 
 async function problemOf(
@@ -582,13 +769,11 @@ async function problemOf(
   const { organizationId } = automation;
   await withTeamSteps(ctx, organizationId);
   return (
-    automationProblem(
-      version.trigger,
-      version.nodes,
-      version.edges,
-      await brandOf(ctx, organizationId, automation.clientId),
+    versionProblem(
+      version,
+      await brandOf(ctx, organizationId, automation.clientId, automation.brandUserId),
     ) ??
-    (await storageProblem(ctx, organizationId, version.trigger)) ??
+    (await storageProblemOf(ctx, organizationId, version)) ??
     (await linkProblem(ctx, automation, version))
   );
 }
@@ -603,8 +788,10 @@ async function linkProblem(
   version: Version,
 ): Promise<string | null> {
   const targets = version.nodes.flatMap((node) => targetOf(node) ?? []);
-  const followed = version.trigger.kind === "finished" ? version.trigger.automationId : null;
-  if (targets.length === 0 && !followed) return null;
+  const followedIds = triggersOfKind(version, "finished").map(
+    ({ trigger }) => trigger.automationId,
+  );
+  if (targets.length === 0 && followedIds.length === 0) return null;
   const team = await ctx.db
     .query("automations")
     .withIndex("by_organization", (q) => q.eq("organizationId", automation.organizationId))
@@ -613,7 +800,7 @@ async function linkProblem(
   if (targets.some((id) => !ids.has(id))) {
     return "A Run an automation step points at an automation that no longer exists. Pick another.";
   }
-  if (followed && !ids.has(followed)) {
+  if (followedIds.some((followed) => followed && !ids.has(followed))) {
     return "The automation this one waits for no longer exists. Pick another.";
   }
   // Every other automation as it will run (its draft too, which may be published later),
@@ -625,6 +812,7 @@ async function linkProblem(
       id: other._id,
       name: other.name,
       trigger: each.trigger,
+      moreTriggers: each.moreTriggers,
       nodes: each.nodes,
     }));
   });
@@ -632,6 +820,7 @@ async function linkProblem(
     id: automation._id,
     name: version.name,
     trigger: version.trigger,
+    moreTriggers: version.moreTriggers,
     nodes: version.nodes,
   });
   const loop = chainLoop(automation._id, members);
@@ -686,11 +875,9 @@ async function storeLive(
   const problem = await problemOf(ctx, automation, version);
   const enabled = automation.enabled && problem === null;
   await ctx.db.patch(automation._id, {
-    ...version,
+    ...liveFields(automation, version, enabled),
     draft: undefined,
     enabled,
-    nextRunAt: scheduledNext(version.trigger, enabled),
-    watchFrom: watchStart(automation, version.trigger, enabled),
     updatedAt: Date.now(),
   });
   await recordVersion(ctx, automation, version, by);
@@ -706,20 +893,29 @@ export const publish = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { automation, userId } = await loadForMember(ctx, args.automationId);
-    if (!automation.draft) return null;
-    const version = checked(automation.draft);
-    if (automation.enabled) {
-      const problem = await problemOf(ctx, automation, version);
-      if (problem) fail("invalid_input", problem);
-    }
-    await storeLive(ctx, automation, version, {
-      userId,
-      source: "published",
-      restoredFrom: automation.draft.restoredFrom,
-    });
+    await publishDraft(ctx, automation, userId);
     return null;
   },
 });
+
+/** Makes an automation's draft its live version (publish, and MCP's publish_automation). */
+export async function publishDraft(
+  ctx: MutationCtx,
+  automation: Doc<"automations">,
+  userId: string,
+): Promise<void> {
+  if (!automation.draft) return;
+  const version = checked(automation.draft);
+  if (automation.enabled) {
+    const problem = await problemOf(ctx, automation, version);
+    if (problem) fail("invalid_input", problem);
+  }
+  await storeLive(ctx, automation, version, {
+    userId,
+    source: "published",
+    restoredFrom: automation.draft.restoredFrom,
+  });
+}
 
 /** Throws the draft away. The canvas goes back to the live version. */
 export const discardDraft = mutation({
@@ -773,6 +969,7 @@ async function describeAutomation(ctx: QueryCtx, automation: Doc<"automations">)
     ctx,
     automation.organizationId,
     automation.clientId,
+    automation.brandUserId,
   );
   return {
     outline: outline(draft, brand),
@@ -913,7 +1110,12 @@ async function changeAutomation(
     throw caught;
   }
   const { enabled, draft } = await storeChanges(ctx, automation, next, userId, asDraft);
-  const brand = await brandOf(ctx, automation.organizationId, automation.clientId);
+  const brand = await brandOf(
+    ctx,
+    automation.organizationId,
+    automation.clientId,
+    automation.brandUserId,
+  );
   const links = await linkProblem(ctx, automation, next);
   return {
     outline: outline(next, brand),
@@ -927,23 +1129,52 @@ export const setEnabled = mutation({
   args: { automationId: v.id("automations"), enabled: v.boolean() },
   handler: async (ctx, args) => {
     const { automation } = await loadForMember(ctx, args.automationId);
-    if (args.enabled) {
-      const problem =
-        automationProblem(
-          automation.trigger,
-          automation.nodes,
-          automation.edges,
-          await brandOf(ctx, automation.organizationId, automation.clientId),
-        ) ??
-        (await storageProblem(ctx, automation.organizationId, automation.trigger)) ??
-        (await linkProblem(ctx, automation, automation));
-      if (problem) fail("invalid_input", problem);
+    await switchAutomation(ctx, automation, args.enabled);
+  },
+});
+
+/**
+ * Switches an automation on or off. Switching on refuses, in plain words, while something
+ * stops it running. Workflows switch all of theirs this way too.
+ */
+export async function switchAutomation(
+  ctx: MutationCtx,
+  automation: Doc<"automations">,
+  enabled: boolean,
+): Promise<void> {
+  if (enabled) {
+    const problem =
+      versionProblem(
+        automation,
+        await brandOf(ctx, automation.organizationId, automation.clientId, automation.brandUserId),
+      ) ??
+      (await storageProblemOf(ctx, automation.organizationId, automation)) ??
+      (await linkProblem(ctx, automation, automation));
+    if (problem) fail("invalid_input", problem);
+  }
+  await ctx.db.patch(automation._id, {
+    enabled,
+    // Switching on starts every schedule afresh.
+    ...scheduleTimesOf(null, automation, enabled),
+    watchFrom: watchStartOf(automation, automation, enabled),
+  });
+}
+
+/**
+ * How many of its runs go at once. Runs started while that many are under way wait their
+ * turn. Null takes the limit away; waiting runs then start.
+ */
+export const setRunsAtOnce = mutation({
+  args: { automationId: v.id("automations"), runsAtOnce: v.union(v.null(), v.number()) },
+  handler: async (ctx, args) => {
+    const { automation } = await loadForMember(ctx, args.automationId);
+    const limit = args.runsAtOnce;
+    if (limit !== null && !(RUNS_AT_ONCE as readonly number[]).includes(limit)) {
+      fail("invalid_input", `Choose ${RUNS_AT_ONCE.join(", ")} runs at once, or no limit.`);
     }
-    await ctx.db.patch(args.automationId, {
-      enabled: args.enabled,
-      nextRunAt: scheduledNext(automation.trigger, args.enabled),
-      watchFrom: watchStart(automation, automation.trigger, args.enabled),
-    });
+    await ctx.db.patch(automation._id, { runsAtOnce: limit ?? undefined });
+    // A higher limit, or none, lets runs waiting for their turn start.
+    await startWaitingRuns(ctx, automation._id);
   },
 });
 
@@ -967,7 +1198,13 @@ export const runNow = mutation({
   args: {
     automationId: v.id("automations"),
     fileUrl: v.optional(v.string()),
+    // The upload the file is, when one was picked: what the run makes is then named after
+    // it and joins the library as made from it.
+    uploadId: v.optional(v.id("uploads")),
     version: v.optional(v.union(v.literal("draft"), v.literal("live"))),
+    // With several triggers: which one's steps to run, as if it had started it. The first
+    // when left out.
+    triggerId: v.optional(v.string()),
   },
   returns: v.id("runs"),
   handler: async (ctx, args) => {
@@ -976,17 +1213,51 @@ export const runNow = mutation({
     if (fileUrl && !/^https?:\/\//.test(fileUrl)) {
       fail("invalid_input", "The file address must start with http:// or https://.");
     }
+    const version = args.version === "live" ? automation : withWorkingCopy(automation);
+    const triggerId = knownTrigger(version, args.triggerId);
+    const upload = args.uploadId ? await ctx.db.get(args.uploadId) : null;
+    const picked =
+      fileUrl && upload && upload.organizationId === automation.organizationId
+        ? {
+            file_name: upload.fileName,
+            content_type: upload.contentType,
+            size: upload.size,
+            details: upload.details ?? null,
+            upload_id: upload._id,
+          }
+        : {};
     const started = await startRun(
       ctx,
-      args.version === "live" ? automation : { ...automation, ...workingCopy(automation) },
+      version,
       "manual",
-      fileUrl ? { file_url: fileUrl } : {},
+      fileUrl ? { file_url: fileUrl, ...picked } : {},
       userId,
+      { triggerId },
     );
     if (!started.ok) fail("invalid_input", started.message);
     return started.runId;
   },
 });
+
+/** The automation with what the canvas shows in place of the live version. */
+function withWorkingCopy(automation: Doc<"automations">): Doc<"automations"> {
+  const working = workingCopy(automation);
+  return {
+    ...automation,
+    ...working,
+    moreTriggers: working.moreTriggers,
+    triggerStarts: working.triggerStarts,
+  };
+}
+
+/** The trigger id asked for, checked, or the first trigger's. */
+function knownTrigger(version: Version, asked: string | undefined): string {
+  if (!asked || asked === FIRST_TRIGGER) return FIRST_TRIGGER;
+  if (!triggerWithId(version as AutomationDraft, asked)) {
+    fail("invalid_input", "That trigger is no longer on this automation.");
+  }
+  return asked;
+}
 
 /**
  * The file a try run works on: the upload asked for, or else the team's newest upload the
@@ -1017,15 +1288,25 @@ function pickUpload(
 
 /** The upload a try run would use, and the team's storage to make its link. Members only. */
 export const tryTarget = internalQuery({
-  args: { automationId: v.id("automations"), uploadId: v.optional(v.string()) },
+  args: {
+    automationId: v.id("automations"),
+    uploadId: v.optional(v.string()),
+    triggerId: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const { automation } = await loadForMember(ctx, args.automationId);
+    const working = workingCopy(automation);
+    const triggerId = knownTrigger(working, args.triggerId);
     const uploads = await ctx.db
       .query("uploads")
       .withIndex("by_organization", (q) => q.eq("organizationId", automation.organizationId))
       .order("desc")
       .take(100);
-    const upload = pickUpload(uploads, workingCopy(automation).trigger, args.uploadId);
+    const upload = pickUpload(
+      uploads,
+      triggerWithId(working as AutomationDraft, triggerId) ?? working.trigger,
+      args.uploadId,
+    );
     if (typeof upload === "string") fail("invalid_input", upload);
     const storage = await storageConnection(ctx, automation.organizationId);
     if (!storage) fail("no_storage", "Connect your toolkit first.");
@@ -1035,16 +1316,22 @@ export const tryTarget = internalQuery({
 
 /** Starts the try run. Members only, checked again here. */
 export const startTry = internalMutation({
-  args: { automationId: v.id("automations"), trigger: v.any() },
+  args: {
+    automationId: v.id("automations"),
+    trigger: v.any(),
+    triggerId: v.optional(v.string()),
+  },
   returns: v.id("runs"),
   handler: async (ctx, args) => {
     const { automation, userId } = await loadForMember(ctx, args.automationId);
+    const version = withWorkingCopy(automation);
     const started = await startRun(
       ctx,
-      { ...automation, ...workingCopy(automation) },
+      version,
       "manual",
       args.trigger as Record<string, unknown>,
       userId,
+      { triggerId: knownTrigger(version, args.triggerId) },
     );
     if (!started.ok) fail("invalid_input", started.message);
     return started.runId;
@@ -1057,13 +1344,23 @@ export const startTry = internalMutation({
  * takes the newest one the automation's trigger would take.
  */
 export const tryOnUpload = action({
-  args: { automationId: v.id("automations"), uploadId: v.optional(v.string()) },
+  args: {
+    automationId: v.id("automations"),
+    uploadId: v.optional(v.string()),
+    triggerId: v.optional(v.string()),
+  },
   returns: v.object({ runId: v.id("runs"), fileName: v.string() }),
   handler: async (ctx, args): Promise<{ runId: Id<"runs">; fileName: string }> => {
     const { upload, storage } = await ctx.runQuery(internal.automations.tryTarget, args);
-    const fileUrl = await presign(await bucketOf(storage), "GET", upload.key, READ_LINK_SECONDS);
+    const fileUrl = await presign(
+      await bucketForFile(storage, upload),
+      "GET",
+      upload.key,
+      READ_LINK_SECONDS,
+    );
     const runId: Id<"runs"> = await ctx.runMutation(internal.automations.startTry, {
       automationId: args.automationId,
+      ...(args.triggerId ? { triggerId: args.triggerId } : {}),
       trigger: {
         file_url: fileUrl,
         file_name: upload.fileName,
@@ -1099,8 +1396,12 @@ export const testStep = mutation({
       "broll",
       "broll-plan",
       "motion-plan",
+      "carousel",
       "motion",
       "sound-effects",
+      "cleanup",
+      "footage-check",
+      "subtitles",
     ];
     if (!testable.includes(args.node.kind)) {
       fail("invalid_input", "Only steps that do work on a file can be tested on their own.");
@@ -1146,29 +1447,55 @@ export function standAlone(input: Record<string, unknown>): Record<string, unkno
 
 // Internal: the triggers that start runs with nobody logged in.
 
-/** Called from the webhook address. Says why when it cannot start a run. */
+/**
+ * Called from the webhook address. Says why when it cannot start a run. A call that sent
+ * an Idempotency-Key it already sent in the last day answers with the run it started then.
+ */
 export const startFromHook = internalMutation({
-  args: { automationId: v.string(), token: v.string(), body: v.any() },
+  args: {
+    automationId: v.string(),
+    token: v.string(),
+    body: v.any(),
+    key: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const id = ctx.db.normalizeId("automations", args.automationId);
     const automation = id ? await ctx.db.get(id) : null;
     if (!automation) return { outcome: "not_found" as const };
-    if (automation.hookToken !== args.token) return { outcome: "forbidden" as const };
-    if (!automation.enabled || automation.trigger.kind !== "webhook") {
+    if (!sameSecret(args.token, automation.hookToken)) return { outcome: "forbidden" as const };
+    const hook = triggersOfKind(automation, "webhook")[0];
+    if (!automation.enabled || !hook) {
       return { outcome: "off" as const };
     }
-    const body = args.body as Record<string, unknown> | null;
-    const fileUrl = [body?.file_url, body?.url].find(
-      (value): value is string => typeof value === "string" && /^https?:\/\//.test(value),
-    );
-    const started = await startRun(
-      ctx,
-      automation,
-      "webhook",
-      { ...(fileUrl ? { file_url: fileUrl } : {}), body: body ?? {} },
-      null,
-    );
+    const now = Date.now();
+    if (args.key !== undefined) {
+      const earlier = await ctx.db
+        .query("hookCalls")
+        .withIndex("by_automation_and_key", (q) =>
+          q.eq("automationId", automation._id).eq("key", args.key!),
+        )
+        .first();
+      if (earlier && earlier.at > now - HOOK_KEY_MS) {
+        return { outcome: "repeat" as const, runId: earlier.runId };
+      }
+      if (earlier) await ctx.db.delete(earlier._id);
+    }
+    const body = (args.body ?? {}) as Record<string, unknown>;
+    const read = readHookCall(body);
+    if (!read.ok) return { outcome: "invalid" as const, message: read.message };
+    const started = await startRun(ctx, automation, "webhook", hookTrigger(read.call, body), null, {
+      triggerId: hook.id,
+      ...(read.call.callbackUrl ? { callbackUrl: read.call.callbackUrl } : {}),
+    });
     if (!started.ok) return { outcome: "invalid" as const, message: started.message };
+    if (args.key !== undefined) {
+      await ctx.db.insert("hookCalls", {
+        automationId: automation._id,
+        key: args.key,
+        runId: started.runId,
+        at: now,
+      });
+    }
     return { outcome: "started" as const, runId: started.runId };
   },
 });
@@ -1185,13 +1512,19 @@ export const tick = internalMutation({
       )
       .take(50);
     for (const automation of due) {
-      if (automation.trigger.kind !== "schedule") {
-        await ctx.db.patch(automation._id, { nextRunAt: null });
-        continue;
-      }
-      await ctx.db.patch(automation._id, {
-        nextRunAt: nextRunAt(automation.trigger.schedule, now),
-      });
+      const fired = dueSchedules(automation, now);
+      // Each schedule that came due moves on to its next time; the others keep theirs.
+      await ctx.db.patch(
+        automation._id,
+        scheduleTimesOf(
+          automation,
+          automation,
+          true,
+          now,
+          fired.map((each) => each.id),
+        ),
+      );
+      if (fired.length === 0) continue;
       // If the last run is still going, skip this turn so runs never pile up.
       const lastRun = await ctx.db
         .query("runs")
@@ -1199,7 +1532,11 @@ export const tick = internalMutation({
         .order("desc")
         .first();
       if (lastRun && (lastRun.status === "running" || lastRun.status === "waiting")) continue;
-      await startRun(ctx, automation, "schedule", { scheduled_for: automation.nextRunAt }, null);
+      for (const { id, at } of fired) {
+        await startRun(ctx, automation, "schedule", { scheduled_for: at }, null, {
+          triggerId: id,
+        });
+      }
     }
   },
 });
@@ -1209,22 +1546,28 @@ export const loadUploadForTrigger = internalQuery({
   handler: async (ctx, args) => {
     const upload = await ctx.db.get(args.uploadId);
     if (!upload || upload.status !== "ready") return null;
-    const automations = await ctx.db
-      .query("automations")
-      .withIndex("by_organization", (q) => q.eq("organizationId", upload.organizationId))
-      .take(200);
+    const automations = await teamEnabledWithTrigger(ctx, upload.organizationId, "upload");
     const family = upload.contentType.split("/")[0];
-    const matching = automations.filter(
-      (automation) =>
-        automation.enabled &&
-        automation.trigger.kind === "upload" &&
-        (automation.trigger.fileType === "any" || automation.trigger.fileType === family) &&
-        withinLength(automation.trigger, upload.details),
+    const skipped = new Set<string>(upload.skipAutomations ?? []);
+    // One run for each upload trigger that wants the file; an automation with two that
+    // both want it runs both branches. One set to ask first only shows on the file, and
+    // one unticked when the file was sent sits this one out.
+    const matching = automations.flatMap((automation) =>
+      automation.enabled && !skipped.has(automation._id)
+        ? triggersOfKind(automation, "upload")
+            .filter(
+              ({ trigger }) =>
+                !trigger.ask &&
+                (trigger.fileType === "any" || trigger.fileType === family) &&
+                withinLength(trigger, upload.details),
+            )
+            .map(({ id }) => ({ automationId: automation._id, triggerId: id }))
+        : [],
     );
     if (matching.length === 0) return null;
     const storage = await storageConnection(ctx, upload.organizationId);
     if (!storage) return null;
-    return { upload, storage, automationIds: matching.map((automation) => automation._id) };
+    return { upload, storage, starts: matching };
   },
 });
 
@@ -1235,30 +1578,49 @@ export const uploadFinished = internalAction({
     const found = await ctx.runQuery(internal.automations.loadUploadForTrigger, args);
     if (!found) return;
     const { upload, storage } = found;
-    const fileUrl = await presign(await bucketOf(storage), "GET", upload.key, READ_LINK_SECONDS);
-    await ctx.runMutation(internal.automations.startFromUpload, {
-      automationIds: found.automationIds,
-      trigger: {
-        file_url: fileUrl,
-        file_name: upload.fileName,
-        content_type: upload.contentType,
-        size: upload.size,
-        // What the toolkit read from the file: duration, width, height and so on.
-        details: upload.details ?? null,
-        // So what the run makes joins the content library as made from this upload.
-        upload_id: upload._id,
-      },
-    });
+    const fileUrl = await presign(
+      await bucketForFile(storage, upload),
+      "GET",
+      upload.key,
+      READ_LINK_SECONDS,
+    );
+    const trigger = {
+      file_url: fileUrl,
+      file_name: upload.fileName,
+      content_type: upload.contentType,
+      size: upload.size,
+      // What the toolkit read from the file: duration, width, height and so on.
+      details: upload.details ?? null,
+      // So what the run makes joins the content library as made from this upload.
+      upload_id: upload._id,
+    };
+    // Each automation starts in its own small mutation, scheduled rather than called. One
+    // mutation starting them all read so much (the file's known words among it) that the
+    // words of the file, saved by its transcript at the same moment, kept conflicting with it until
+    // Convex gave up, and none of them started. A scheduled mutation runs exactly once.
+    for (const start of found.starts) {
+      await ctx.scheduler.runAfter(0, internal.automations.startFromUpload, {
+        starts: [start],
+        trigger,
+      });
+    }
   },
 });
 
 export const startFromUpload = internalMutation({
-  args: { automationIds: v.array(v.id("automations")), trigger: v.any() },
+  args: {
+    starts: v.array(v.object({ automationId: v.id("automations"), triggerId: v.string() })),
+    trigger: v.any(),
+  },
   handler: async (ctx, args) => {
-    for (const automationId of args.automationIds) {
+    for (const { automationId, triggerId } of args.starts) {
       const automation = await ctx.db.get(automationId);
-      if (!automation || !automation.enabled || automation.trigger.kind !== "upload") continue;
-      await startRun(ctx, automation, "upload", args.trigger, null);
+      if (!automation || !automation.enabled) continue;
+      if (!triggersOfKind(automation, "upload").some((each) => each.id === triggerId)) continue;
+      // Already started for this file by a folder it watches (the file was uploaded there).
+      const uploadId = ctx.db.normalizeId("uploads", String(args.trigger?.upload_id ?? ""));
+      if (uploadId && (await startedForUpload(ctx, automationId, uploadId, "folder"))) continue;
+      await startRun(ctx, automation, "upload", args.trigger, null, { triggerId });
     }
   },
 });
@@ -1309,5 +1671,46 @@ export const platformGuide = query({
     const user = await getCaller(ctx);
     if (!user) fail("unauthenticated", "Sign in first.");
     return platformGuideText(args.platforms?.slice(0, 30));
+  },
+});
+
+/**
+ * What the agent knows about motion graphics (automation-core's motion guide): the preset
+ * styles a Motion Graphics step can pick by id, and the pieces they draw.
+ */
+export const motionGuide = query({
+  args: {},
+  returns: v.object({ text: v.string() }),
+  handler: async (ctx) => {
+    const user = await getCaller(ctx);
+    if (!user) fail("unauthenticated", "Sign in first.");
+    return { text: motionGuideText() };
+  },
+});
+
+/**
+ * The automations that run by themselves on an upload, for "On this upload" where each can
+ * be unticked for one file. Those set to ask first are left out: they never run by
+ * themselves. Members only.
+ */
+export const runOnUpload = query({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId);
+    const automations = await teamEnabledWithTrigger(ctx, args.organizationId, "upload");
+    return automations
+      .flatMap((automation) => {
+        const fits = triggersOfKind(automation, "upload").filter(({ trigger }) => !trigger.ask);
+        if (fits.length === 0) return [];
+        const types = [...new Set(fits.map(({ trigger }) => trigger.fileType))];
+        return [
+          {
+            _id: automation._id,
+            name: automation.name,
+            fileTypes: types.includes("any") ? ["any" as const] : types,
+          },
+        ];
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
   },
 });

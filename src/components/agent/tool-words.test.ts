@@ -23,8 +23,22 @@ const KNOWN_TOOL_IDS = [
   "make_folder",
   "move_files",
   "rename_file",
+  "ask_for_help",
   "switch_automation",
+  "describe_workflow",
+  "set_up_workflow",
+  "switch_workflow",
   "find_in_library",
+  "library_file",
+  "knowledge_search",
+  "knowledge_read",
+  "knowledge_list",
+  "knowledge_page",
+  "knowledge_note",
+  "knowledge_pin",
+  "skill",
+  "skill_search",
+  "skill_read",
   "moments",
   "run_on_library_file",
   "list_schedules",
@@ -42,6 +56,11 @@ const KNOWN_TOOL_IDS = [
   "firecrawl_scrape",
   "getWeather",
   "searchKnowledge",
+  "computer_status",
+  "computer_choose_files",
+  "computer_watch_folder",
+  "computer_save_for_editor",
+  "computer_open_saved",
 ];
 
 describe("what the agent's tools are called", () => {
@@ -117,6 +136,14 @@ describe("what the agent's tools are called", () => {
     }
   });
 
+  test("choosing how files meet says so without the way's name", () => {
+    const words = toolWords("change_automation", {
+      operations: [{ op: "meet", id: "join_1", mode: "source" }],
+    });
+    expect(words?.lines).toEqual(["Choose how files meet at a step"]);
+    expect(JSON.stringify(words)).not.toContain("join_1");
+  });
+
   test("a change that only tidies says so", () => {
     expect(toolWords("change_automation", { operations: [{ op: "tidy" }] })?.lines).toEqual([
       "Tidy the canvas",
@@ -136,16 +163,102 @@ describe("what the agent's tools are called", () => {
   });
 });
 
+describe("the agent on this computer", () => {
+  test("each card says what happens on the computer, in plain words", () => {
+    expect(toolWords("computer_choose_files", { folder: "Interviews" })).toEqual({
+      title: "Choosing files on this computer",
+      question: "Open your file picker?",
+      lines: [
+        "You choose which files to send. Nothing else on this computer is read.",
+        "They go to Uploads/Interviews.",
+      ],
+    });
+    expect(toolWords("computer_watch_folder", { automationId: "a1" }).question).toBe(
+      "Open your folder picker?",
+    );
+    const save = toolWords("computer_save_for_editor", { runId: "r1", open: "resolve" });
+    expect(save.question).toBe("Save this run and open it in DaVinci Resolve?");
+    expect(save.lines).toContain("Then the timeline opens in DaVinci Resolve.");
+    expect(toolWords("computer_save_for_editor", { runId: "r1" }).question).toBe(
+      "Save this run to this computer?",
+    );
+    expect(
+      toolWords("computer_open_saved", { path: "C:\\Videos\\Takewon\\Weekly\\Weekly.xml" }),
+    ).toMatchObject({ question: "Open this file?", lines: ["Weekly.xml"] });
+    expect(
+      toolWords("computer_open_saved", { path: "/Users/sam/Weekly.fcpxml", show: true }),
+    ).toMatchObject({
+      question: "Show this file in its folder?",
+      lines: ["Weekly.fcpxml"],
+    });
+  });
+
+  test("what came back is said plainly", () => {
+    expect(resultWords("computer_status", { connected: false, watchedFolders: [] })).toEqual([
+      "The desktop app is not open.",
+    ]);
+    expect(resultWords("computer_choose_files", { sent: [{}, {}], failed: ["b.mp4"] })).toEqual([
+      "Sent 2 files",
+      "Could not send: b.mp4",
+    ]);
+    expect(resultWords("computer_choose_files", { sent: [], failed: [] })).toEqual([
+      "Nothing was chosen.",
+    ]);
+    expect(
+      resultWords("computer_save_for_editor", {
+        folder: "C:\\Videos\\Takewon\\Weekly",
+        opened: "Weekly.xml",
+      }),
+    ).toEqual(["Saved to C:\\Videos\\Takewon\\Weekly", "Opened Weekly.xml"]);
+  });
+});
+
 describe("what came back", () => {
+  test("a carousel: drawing, failed with why, or its files", () => {
+    expect(resultWords("make_carousel", { status: "drawing", jobId: "j" })).toEqual(["Drawing."]);
+    expect(resultWords("check_carousel", { status: "failed", error: "No hook." })).toEqual([
+      "It failed: No hook.",
+    ]);
+    expect(resultWords("check_carousel", { status: "done", files: ["I1", "I2"] })).toEqual([
+      "Drawn as I1, I2",
+    ]);
+  });
+
+  test("the Style Library: what matched, and a preview drawing, failed or ready", () => {
+    expect(
+      resultWords("search_styles", {
+        total: 2,
+        entries: [{ name: "Lower Third" }, { name: "Stat Card" }],
+      }),
+    ).toEqual(["Found 2 matches: Lower Third, Stat Card"]);
+    expect(resultWords("search_styles", { total: 0, entries: [] })).toEqual(["Nothing matched."]);
+    expect(resultWords("preview_style", { status: "working" })).toEqual([
+      "Drawing it on your video.",
+    ]);
+    expect(resultWords("check_style_preview", { status: "ready", on: "Intro.mp4" })).toEqual([
+      "Ready, on Intro.mp4",
+    ]);
+    expect(resultWords("check_style_preview", { status: "failed", error: "No upload." })).toEqual([
+      "It failed: No upload.",
+    ]);
+    expect(resultWords("check_style_preview", { status: "none" })).toEqual(["Not previewed yet."]);
+    expect(resultWords("draft_style", { id: "saved:d1", name: "Price Tag" })).toEqual([
+      'Saved "Price Tag" as a draft',
+    ]);
+    expect(resultWords("draft_edit_style", { id: "saved:e1", name: "Quiet Morning" })).toEqual([
+      'Saved "Quiet Morning" as a draft',
+    ]);
+  });
+
   test("the automations, one line each", () => {
     expect(
       resultWords("dash_overview", {
         automations: [
-          { name: "Clips for social", on: true, steps: 2 },
+          { name: "Clips For Social", on: true, steps: 2 },
           { name: "Drafts", on: false, steps: 1 },
         ],
       }),
-    ).toEqual(["Clips for social: on, 2 steps", "Drafts: off, 1 step"]);
+    ).toEqual(["Clips For Social: on, 2 steps", "Drafts: off, 1 step"]);
     expect(resultWords("dash_overview", { automations: [] })).toEqual(["No automations yet."]);
   });
 
@@ -187,10 +300,10 @@ describe("what a failed turn says", () => {
 });
 
 describe("trying an automation", () => {
-  test("asks first, and says it uses the toolkit", () => {
+  test("asks first, and says it runs the real steps", () => {
     const words = toolWords("try_automation", {});
     expect(words?.question).toBe("Try this automation on a file?");
-    expect(words?.lines.join(" ")).toMatch(/toolkit/);
+    expect(words?.lines.join(" ")).toMatch(/runs the real steps/);
   });
 
   test("looking at uploads and runs never asks", () => {
@@ -265,6 +378,17 @@ describe("platform guide", () => {
   });
 });
 
+describe("motion guide", () => {
+  test("says it is checking the styles, and never shows the guide itself", () => {
+    expect(toolWords("motion_guide", {})).toEqual({
+      title: "Checking the motion graphics styles",
+      question: "",
+      lines: [],
+    });
+    expect(resultWords("motion_guide", { text: "## Preset styles" })).toEqual([]);
+  });
+});
+
 describe("files and folders", () => {
   test("looking in a folder never asks", () => {
     expect(toolWords("list_folder", { folder: "Podcasts/Raw/" })).toEqual({
@@ -314,10 +438,149 @@ describe("files and folders", () => {
     expect(
       resultWords("list_folder", { folders: ["Raw/"], files: [{ name: "a" }, { name: "b" }] }),
     ).toEqual(["1 folder, 2 files"]);
+    expect(resultWords("ask_for_help", { number: 12, address: "/help?ticket=t" })).toEqual([
+      "Sent as request #12",
+    ]);
+    expect(
+      toolWords("ask_for_help", { subject: "Slack stopped", category: "connections" }),
+    ).toEqual({
+      title: "Asking support",
+      question: "Send this to support?",
+      lines: ["Slack stopped", "About: Connected Apps"],
+    });
     expect(resultWords("make_folder", { made: ["Podcasts/", "Podcasts/Raw/"] })).toEqual([
       "Made Podcasts, Podcasts/Raw",
     ]);
     expect(resultWords("make_folder", { made: [] })).toEqual(["It was already there."]);
     expect(resultWords("move_files", { moved: 1 })).toEqual(["Moved 1 file"]);
+  });
+});
+
+describe("the workflow tools in plain words", () => {
+  test("say what a set-up changes and what switching does", () => {
+    const words = toolWords("set_up_workflow", {
+      name: "Weekly ads",
+      kind: "ugc",
+      review: { on: true, reviewers: ["a", "b"], timeLimit: 2, timeLimitUnit: "days" },
+    });
+    expect(words.question).toBe("Set up this workflow?");
+    expect(words.lines).toEqual([
+      'Called "Weekly ads"',
+      "For UGC and ads",
+      "One review just before the last files go out",
+      "2 people picked to approve",
+      "Decides by itself after 2 days",
+    ]);
+    expect(toolWords("set_up_workflow", { kind: "quick", review: { on: false } }).lines).toEqual([
+      "For a quick personal job",
+      "No review: the files go out as soon as they are made",
+    ]);
+    expect(toolWords("switch_workflow", { on: true }).question).toBe(
+      "Switch this whole workflow on?",
+    );
+    expect(toolWords("describe_workflow", {}).title).toBe("Reading the workflow");
+  });
+});
+
+describe("the storyboard tools", () => {
+  test("reading says so, and writing, matching and making say what will happen", () => {
+    expect(toolWords("read_storyboard", {})).toEqual({
+      title: "Reading the storyboard",
+      question: "",
+      lines: [],
+    });
+    expect(
+      toolWords("write_storyboard", {
+        script: "## Open\n[Full Screen] Hello.\n[Panel · Graphic] Here is the plan.",
+        aspect: "9:16",
+      }),
+    ).toEqual({
+      title: "Writing the storyboard",
+      question: "Write this storyboard?",
+      lines: ["2 takes, in place of what is there", "Shaped 9:16"],
+    });
+    expect(toolWords("storyboard_from_upload", { file: "V12" }).lines).toEqual([
+      "From V12, after the takes already there",
+    ]);
+    expect(toolWords("match_storyboard_takes", { files: ["V3", "V4"] }).lines).toEqual([
+      "Found by what was said in V3 and V4",
+      "Lines that have a take keep it",
+    ]);
+    expect(toolWords("match_storyboard_takes", { files: ["V3"], replace: true }).lines[1]).toBe(
+      "Lines that have a take get picked again",
+    );
+    expect(toolWords("make_storyboard_video", { chapter: "Close" }).lines[0]).toBe(
+      'Just the chapter "Close"',
+    );
+    expect(toolWords("make_storyboard_video", {}).question).toBe("Make the video?");
+    expect(
+      toolWords("make_carousel", {
+        slides: "Hook: Hi\n\nPoint\n\nCTA: Bye",
+        layout: "minimal-dark",
+        size: "1:1",
+        from: "V12",
+      }),
+    ).toEqual({
+      title: "Drawing a carousel",
+      question: "Draw this carousel?",
+      lines: [
+        "3 slides",
+        "Minimal Dark look, square, in your brand",
+        "Kept in your Library with V12, with a PDF and a zip",
+      ],
+    });
+    expect(toolWords("make_carousel", { slides: "Hook: Hi" }).lines.slice(0, 2)).toEqual([
+      "1 slide",
+      "Headline look, 4:5, in your brand",
+    ]);
+    expect(toolWords("check_carousel", {}).title).toBe("Checking the carousel");
+  });
+
+  test("the Style Library: looking needs no question, a preview asks first", () => {
+    expect(toolWords("search_styles", { query: "lower third" })).toEqual({
+      title: 'Looking for "lower third" in your Style Library',
+      question: "",
+      lines: [],
+    });
+    expect(toolWords("get_style", { id: "builtin:piece/lower_third" }).question).toBe("");
+    expect(toolWords("draft_style", { name: "Price Tag" })).toEqual({
+      title: "Drafting a new effect",
+      question: "Save this effect as a draft?",
+      lines: [
+        '"Price Tag", a new motion graphic',
+        "On the Effects page, waiting for a team owner or admin to approve it",
+      ],
+    });
+    expect(toolWords("draft_style", { name: "Price Tag", for: "me" }).lines[1]).toMatch(
+      /Just for you/,
+    );
+    expect(
+      toolWords("draft_edit_style", {
+        name: "Quiet Morning",
+        pace: "gentle",
+        captions: "Karaoke",
+        graphics: "builtin:motion_preset/calm-creator",
+        broll: "light",
+        music: true,
+      }),
+    ).toEqual({
+      title: "Drafting a new edit style",
+      question: "Save this edit style as a draft?",
+      lines: [
+        '"Quiet Morning", a new edit style',
+        "Gentle cuts that keep breaths",
+        "Karaoke captions",
+        "Motion graphics: calm creator",
+        "B-Roll: light",
+        "A music bed",
+        "On the Effects page, waiting for a team owner or admin to approve it",
+      ],
+    });
+    expect(toolWords("draft_edit_style", { name: "Bare", captions: "none" }).lines[1]).toBe(
+      "No captions",
+    );
+    expect(toolWords("preview_style", { id: "builtin:piece/lower_third" })).toMatchObject({
+      question: "Draw this effect on your newest video?",
+    });
   });
 });

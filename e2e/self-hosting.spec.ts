@@ -37,11 +37,14 @@ test("shows the toolkit's load, fixes a share link, and picks a failed run up", 
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill("Harbour Films");
   await page.getByRole("button", { name: "Create team" }).click();
-  await page.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   // The Toolkit page: its build, CPU, memory, space and queue.
   await page.goto("/");
@@ -90,7 +93,7 @@ test("shows the toolkit's load, fixes a share link, and picks a failed run up", 
   await expect(page).toHaveURL(/\/runs$/);
   await page.getByRole("tab", { name: /Failed/ }).click();
   await expect(page).toHaveURL(/show=failed/);
-  const rows = page.locator("tr[data-run]");
+  const rows = page.locator("li[data-run]");
   await expect(rows).toHaveCount(2, { timeout: 30_000 });
   await expect(rows.first()).toContainText("At Video thumbnail.");
   await page.waitForTimeout(2500);
@@ -110,13 +113,17 @@ test("shows the toolkit's load, fixes a share link, and picks a failed run up", 
   await page.waitForTimeout(1500);
 
   // Both finished, each picked up once, and the run page says so.
-  await page.getByRole("tab", { name: "All runs" }).click();
-  await expect(page.locator("tr[data-run]").filter({ hasText: "Picked up once" })).toHaveCount(2);
-  await expect(page.locator("tr[data-run]").filter({ hasText: "Done" })).toHaveCount(2, {
+  await page.getByRole("tab", { name: "All Runs" }).click();
+  await expect(page.locator("li[data-run]").filter({ hasText: "Picked up once" })).toHaveCount(2);
+  await expect(page.locator("li[data-run]").filter({ hasText: "Done" })).toHaveCount(2, {
     timeout: 30_000,
   });
   await page.waitForTimeout(1500);
-  await page.locator("tr[data-run]").first().getByRole("link", { name: /View/ }).click();
+  await page
+    .locator("li[data-run]")
+    .first()
+    .getByRole("link", { name: /run from/ })
+    .click();
   await expect(page).toHaveURL(/\/runs\/[a-z0-9]+$/);
   await page.waitForTimeout(2500);
 });

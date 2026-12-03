@@ -23,19 +23,21 @@ import {
   viewTitle,
   visibleDays,
 } from "./dates";
-import { CalendarTourButton, StartCalendarTour } from "./calendar-tour";
+import { StartCalendarTour } from "./calendar-tour";
 import { type Dragged, type Entry, entriesByDay } from "./entries";
-import { MonthGrid, WeekGrid } from "./grids";
+import { MonthGrid, PhoneMonthGrid, PhoneWeekList, WeekGrid } from "./grids";
+import { usePhone, useTouch } from "@/hooks/use-narrow";
 import { movePostLocally, setDueLocally } from "./optimistic";
 import { type Panel, SidePanel } from "./side-panel";
 import { SegmentedButton, SegmentedGroup } from "@/components/ui/segmented";
 import { PickList } from "@/components/ui/pick-list";
+import { readStored, writeStored } from "@/lib/stored";
 
-const VIEW_KEY = "ncat-dash:calendar-view";
+const VIEW_KEY = "calendar-view";
 
 function savedView(): View {
   try {
-    return window.localStorage.getItem(VIEW_KEY) === "week" ? "week" : "month";
+    return readStored(VIEW_KEY) === "week" ? "week" : "month";
   } catch {
     return "month";
   }
@@ -43,7 +45,7 @@ function savedView(): View {
 
 function keepView(view: View) {
   try {
-    window.localStorage.setItem(VIEW_KEY, view);
+    writeStored(VIEW_KEY, view);
   } catch {
     // Remembering the view is a convenience; the calendar works without it.
   }
@@ -55,6 +57,7 @@ function keepView(view: View) {
  * time yet. Drag posts and slots onto a day, between days, or back to the side list.
  */
 export function CalendarView({ now: givenNow }: { now?: number } = {}) {
+  const touch = useTouch();
   const team = useActiveTeam();
   const router = useRouter();
   const [now] = useState(() => givenNow ?? Date.now());
@@ -63,6 +66,7 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
   const [panel, setPanel] = useState<Panel>({ mode: "waiting" });
   const [clientId, setClientId] = useState("");
   const [dragging, setDragging] = useState(false);
+  const phone = usePhone();
   const dragged = useRef<Dragged | null>(null);
 
   const { days, from, to } = useMemo(() => visibleDays(view, anchor), [view, anchor]);
@@ -171,10 +175,10 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
           <p className="text-muted-foreground max-w-prose text-sm">
-            What goes out when, what is due, and when your automations run. Drag to plan.
+            What goes out when, what is due, and when your automations run.
+            {touch ? "" : " Drag to plan."}
           </p>
         </div>
-        <CalendarTourButton />
       </div>
       <div className="flex flex-col gap-4 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -200,8 +204,9 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
                 <ChevronRight />
               </Button>
             </div>
+            {/* On a phone the month's name takes its own line above the buttons. */}
             <h2
-              className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight"
+              className="order-first min-w-0 flex-1 basis-full truncate text-lg font-semibold tracking-tight sm:order-none sm:basis-0"
               aria-live="polite"
             >
               {viewTitle(view, anchor)}
@@ -238,7 +243,13 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
           </div>
           <div data-tour-step-id="tour-calendar-grid" className="overflow-x-auto pb-1">
             {byDay === null ? (
-              <Skeleton className="h-[36rem] min-w-[44rem] rounded-xl" />
+              <Skeleton className="h-[36rem] rounded-xl sm:min-w-[36rem]" />
+            ) : phone ? (
+              view === "month" ? (
+                <PhoneMonthGrid days={days} month={anchor.getMonth()} {...shared} />
+              ) : (
+                <PhoneWeekList days={days} {...shared} />
+              )
             ) : view === "month" ? (
               <MonthGrid
                 days={days}

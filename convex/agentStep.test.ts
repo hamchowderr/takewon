@@ -1,0 +1,623 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import type { Doc } from "./_generated/dataModel";
+import { api, internal } from "./_generated/api";
+import { fileNames, nowIn } from "./agentStep";
+import { isStuck, STUCK_AFTER_MS } from "./stuck";
+import { addPerson, addTeam, backend } from "./test.setup";
+
+type Node = Doc<"automations">["nodes"][number];
+
+const TOKEN = "a-long-secret-hook-token";
+const AGENT_URL = "https://agent.example";
+const CLIP = "https://files.example/in/interview%20cut.mp4";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  delete process.env.AGENT_URL;
+  delete process.env.MASTRA_JWT_SECRET;
+});
+
+/** A webhook automation: an Agent step, then a step that is off and hands its files on. */
+async function setUp(
+  input: Record<string, unknown>,
+  agentServer = true,
+  next: Record<string, unknown> | null = null,
+) {
+  if (agentServer) {
+    process.env.AGENT_URL = AGENT_URL;
+    process.env.MASTRA_JWT_SECRET = "a-shared-secret-for-the-agent-server";
+  }
+  const t = backend();
+  const team = await addTeam(t, "Salt House");
+  const maya = await addPerson(t, "Maya Ortiz", [team]);
+  await t.run((ctx) =>
+    ctx.db.insert("teamSettings", {
+      organizationId: team,
+      maxParallelJobs: 4,
+      contentGoals: { kinds: ["podcast clips"], apps: ["tiktok"], answeredAt: 1 },
+    } as never),
+  );
+  const agent: Node = {
+    id: "agent",
+    kind: "agent",
+    label: "Pick the teaser",
+    input,
+    position: { x: 0, y: 0 },
+  };
+  const after: Node = next
+    ? { id: "after", kind: "agent", label: "Shorten it", input: next, position: { x: 220, y: 0 } }
+    : {
+        id: "after",
+        kind: "step",
+        stepId: "video-trim",
+        input: {},
+        position: { x: 220, y: 0 },
+        off: true,
+      };
+  const automationId = await t.run((ctx) =>
+    ctx.db.insert("automations", {
+      organizationId: team,
+      name: "Weekly clips",
+      enabled: true,
+      trigger: { kind: "webhook" },
+      nodes: [agent, after],
+      edges: [{ id: "e1", source: "agent", target: "after" }],
+      hookToken: TOKEN,
+      nextRunAt: null,
+      createdBy: maya.id,
+      updatedAt: Date.now(),
+    }),
+  );
+  const start = () =>
+    t.fetch(`/automations/hook?id=${automationId}&token=${TOKEN}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ file_url: CLIP, title: "Episode 4" }),
+    });
+  const state = () =>
+    t.run(async (ctx) => {
+      const run = (await ctx.db.query("runs").first())!;
+      const steps = await ctx.db
+        .query("runSteps")
+        .withIndex("by_run", (q) => q.eq("runId", run._id))
+        .collect();
+      const of = (id: string) => steps.find((step) => step.nodeId === id)!;
+      return { run, agent: of("agent"), after: of("after") };
+    });
+  return { t, start, state, maya, automationId };
+}
+
+/** Answers the agent server's calls with `answer`, and keeps what was asked. */
+function agentAnswers(answer: unknown, status = 200) {
+  const asked: { url: string; body: Record<string, unknown>; auth: string | null }[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    asked.push({
+      url: String(input),
+      body: JSON.parse(String(init?.body)),
+      auth: new Headers(init?.headers).get("authorization"),
+    });
+    return Response.json(
+      status === 200
+        ? {
+            answer,
+            model: "anthropic/claude-haiku-5-5",
+            usage: { inputTokens: 900, outputTokens: 40 },
+          }
+        : { error: "no" },
+      { status },
+    );
+  });
+  return asked;
+}
+
+describe("Agent step", () => {
+  test("asks the agent with the filled prompt and the run's context, then hands on what it picked", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ picked: ["interview cut.mp4"], why: "It opens on the joke." });
+    const { t, start, state } = await setUp({
+      prompt: "Pick the best teaser for {{trigger.body.title}}.",
+      instructions: "Never pick a file over 60 seconds.",
+      answer: "pick-files",
+    });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(asked).toHaveLength(1);
+    expect(asked[0].url).toBe(`${AGENT_URL}/takewon/agent-step`);
+    expect(asked[0].auth).toMatch(/^Bearer /);
+    const body = asked[0].body as {
+      team: string;
+      automation: string;
+      step: string;
+      prompt: string;
+      instructions: string;
+      answer: string;
+      maxRounds: number;
+      organizationId: string;
+      context: {
+        forWhom: string;
+        platforms: string[];
+        goals: string;
+        now: string;
+        timeZone: string;
+        files: { name: string; url: string; kind: string }[];
+      };
+    };
+    expect(body.team).toBe("Salt House");
+    expect(body.automation).toBe("Weekly clips");
+    expect(body.step).toBe("Pick the teaser");
+    expect(body.prompt).toBe("Pick the best teaser for Episode 4.");
+    expect(body.instructions).toBe("Never pick a file over 60 seconds.");
+    expect(body.answer).toBe("pick-files");
+    expect(body.maxRounds).toBe(10);
+    expect(body.organizationId).toBeTruthy();
+    expect(body.context.forWhom).toBe("Salt House's own brand");
+    expect(body.context.platforms).toEqual(["tiktok"]);
+    expect(body.context.goals).toBe("Makes podcast clips.");
+    expect(body.context.timeZone).toBe("UTC");
+    expect(body.context.now).toMatch(/\d{4}/);
+    expect(body.context.files.map(({ name, url, kind }) => ({ name, url, kind }))).toEqual([
+      { name: "interview cut.mp4", url: CLIP, kind: "video" },
+    ]);
+
+    const { run, agent, after } = await state();
+    expect(agent.status).toBe("done");
+    expect(agent.answer).toEqual({ picked: ["interview cut.mp4"], why: "It opens on the joke." });
+    expect(agent.outputs).toEqual([CLIP]);
+    expect(after.outputs).toEqual([CLIP]);
+    expect(run.status).toBe("done");
+  });
+
+  test("hands on every file it was given when it answers in text", async () => {
+    vi.useFakeTimers();
+    agentAnswers({ text: "A short post." });
+    const { t, start, state } = await setUp({ prompt: "Write a post." });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent } = await state();
+    expect(agent.answer).toEqual({ text: "A short post." });
+    expect(agent.outputs).toEqual([CLIP]);
+  });
+
+  test("a later step reads the answer, and is told what earlier steps made", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "A long post about pricing." });
+    const { t, start, state } = await setUp({ prompt: "Write a post." }, true, {
+      prompt: "Shorten this: {{steps.agent.result.text}}",
+    });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(2);
+    expect(asked[1].body.prompt).toBe("Shorten this: A long post about pricing.");
+    expect((asked[1].body.context as { earlier: unknown }).earlier).toEqual([
+      { step: "Pick the teaser", result: JSON.stringify({ text: "A long post about pricing." }) },
+    ]);
+    expect((await state()).run.status).toBe("done");
+  });
+
+  test("fills in the run, who it is for and what the starting file says", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "x" });
+    const { t, start } = await setUp({
+      prompt: "For {{client.name}} in {{run.automation}}: {{trigger.transcript}}",
+    });
+    await t.run(async (ctx) => {
+      const team = (await ctx.db.query("teamSettings").first())!.organizationId;
+      await ctx.db.insert("spokenWords", {
+        organizationId: team,
+        source: CLIP,
+        words: [
+          { t: "Pricing", s: 0, e: 0.4 },
+          { t: "matters.", s: 0.4, e: 0.9 },
+        ],
+        duration: 1,
+      });
+    });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked[0].body.prompt).toBe(
+      "For Salt House's own brand in Weekly clips: [0:00] Pricing matters.",
+    );
+  });
+
+  test("a run with no project can't fill in the project", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "x" });
+    const { t, start, state } = await setUp({ prompt: "Write for {{project.name}}." });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(0);
+    expect((await state()).agent.error).toBe("Nothing to fill in for {{project.name}}.");
+  });
+
+  test("Insert data shows the last run's values, to members only", async () => {
+    vi.useFakeTimers();
+    agentAnswers({ picked: ["interview cut.mp4"], why: "It opens on the joke." });
+    const { t, start, maya, automationId } = await setUp({ prompt: "Pick.", answer: "pick-files" });
+    const outsider = await addPerson(t, "Outsider");
+    expect(await maya.as.query(api.insertData.lastRun, { automationId })).toBeNull();
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const last = await maya.as.query(api.insertData.lastRun, { automationId });
+    expect(last?.trigger).toMatchObject({ file_url: CLIP, "body.title": "Episode 4" });
+    expect(last?.run).toMatchObject({
+      "run.automation": "Weekly clips",
+      "client.name": "Salt House's own brand",
+    });
+    expect(last?.steps.agent).toEqual({
+      urls: "1 file",
+      "result.picked": "1 item",
+      "result.why": "It opens on the joke.",
+    });
+    expect(await outsider.as.query(api.insertData.lastRun, { automationId })).toBeNull();
+  });
+
+  test("a picked name that matches no file hands nothing on", async () => {
+    vi.useFakeTimers();
+    agentAnswers({ picked: ["made-up.mp4"], why: "Guess." });
+    const { t, start, state } = await setUp({ prompt: "Pick one.", answer: "pick-files" });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent } = await state();
+    expect(agent.status).toBe("done");
+    expect(agent.outputs).toEqual([]);
+  });
+
+  test("a step without a prompt fails in plain words, without asking", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "x" });
+    const { t, start, state } = await setUp({ prompt: "  " });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(0);
+    const { agent } = await state();
+    expect(agent.status).toBe("failed");
+    expect(agent.error).toBe("Write the job for the agent in Prompt.");
+  });
+
+  test("a placeholder with nothing to fill fails the step", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "x" });
+    const { t, start, state } = await setUp({ prompt: "Use {{trigger.missing}}." });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(0);
+    expect((await state()).agent.error).toBe("Nothing to fill in for {{trigger.missing}}.");
+  });
+
+  test("an agent server that refuses the request fails the step", async () => {
+    vi.useFakeTimers();
+    agentAnswers(null, 400);
+    const { t, start, state } = await setUp({ prompt: "Write a post." });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent, run } = await state();
+    expect(agent.status).toBe("failed");
+    expect(agent.error).toBe("The agent did not answer.");
+    expect(run.status).toBe("failed");
+  });
+
+  test("without an agent server the step says who sets it up", async () => {
+    vi.useFakeTimers();
+    const { t, start, state } = await setUp({ prompt: "Write a post." }, false);
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect((await state()).agent.error).toContain("AGENT_URL and MASTRA_JWT_SECRET");
+  });
+});
+
+describe("what the agent is told", () => {
+  test("files are named by the end of their address, numbered when two match", () => {
+    expect(
+      fileNames(["https://a.example/x/clip%201.mp4", "https://b.example/clip%201.mp4", "nope"]),
+    ).toEqual([
+      { name: "clip 1.mp4", url: "https://a.example/x/clip%201.mp4" },
+      { name: "clip 1.mp4 (2)", url: "https://b.example/clip%201.mp4" },
+      { name: "file", url: "nope" },
+    ]);
+  });
+
+  test("the date is written in the person's time zone, or UTC when it is unknown", () => {
+    const at = Date.UTC(2026, 11, 2, 21, 20);
+    expect(nowIn("America/Los_Angeles", at)).toBe("Wednesday, December 2, 2026 at 1:20 PM");
+    expect(nowIn("Not/AZone", at)).toBe("Wednesday, December 2, 2026 at 9:20 PM");
+  });
+});
+
+/** Answers the agent server's calls in turn with `replies`, and keeps what was asked. */
+function agentReplies(replies: { status?: number; body: Record<string, unknown> }[]) {
+  const asked: { url: string; body: Record<string, unknown> }[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    // The toolkit takes each job and answers later, when the test finishes it.
+    if (!String(input).startsWith(AGENT_URL)) return Response.json({}, { status: 202 });
+    asked.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+    const reply = replies[Math.min(asked.length, replies.length) - 1];
+    return Response.json(
+      {
+        model: "anthropic/claude-haiku-5-5",
+        usage: { inputTokens: 900, outputTokens: 40 },
+        ...reply.body,
+      },
+      { status: reply.status ?? 200 },
+    );
+  });
+  return asked;
+}
+
+const PAUSED = {
+  runId: "run_1",
+  toolCallId: "toolu_1",
+  tool: "trim_video",
+  input: { file: "interview cut.mp4", seconds: 30 },
+};
+
+describe("an Agent step that pauses for the dashboard", () => {
+  /** A run whose Agent step is paused on a tool, as if the tool were still working. */
+  async function pausedRun() {
+    const setup = await setUp({ prompt: "Trim the best part." });
+    agentReplies([{ body: { answer: { text: "unused" } } }]);
+    await setup.start();
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent, run } = await setup.state();
+    await setup.t.run(async (ctx) => {
+      await ctx.db.patch(run._id, { status: "running" });
+      await ctx.db.patch(agent._id, {
+        status: "running",
+        stage: "paused",
+        answer: undefined,
+        finishedAt: null,
+        startedAt: Date.now(),
+        agentPause: { ...PAUSED, since: Date.now() },
+      });
+    });
+    return { ...setup, stepId: agent._id };
+  }
+
+  test("is told which tools it has, and a tool the step does not offer fails it plainly", async () => {
+    vi.useFakeTimers();
+    const asked = agentReplies([{ body: { paused: PAUSED } }]);
+    const { t, start, state } = await setUp({ prompt: "Trim the best part." });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].body.tools).toEqual([]);
+    const { agent, run } = await state();
+    expect(agent.status).toBe("failed");
+    expect(agent.error).toBe("The agent asked to use trim_video, which this step does not offer.");
+    expect(run.status).toBe("failed");
+  });
+
+  test("picks up where it stopped with the tool's result, and answers", async () => {
+    vi.useFakeTimers();
+    const { t, state, stepId } = await pausedRun();
+    const asked = agentReplies([{ body: { answer: { text: "Trimmed to 30 seconds." } } }]);
+    await t.mutation(internal.agentStep.pickUp, {
+      runStepId: stepId,
+      result: { urls: ["https://files.example/out/trim.mp4"] },
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(asked).toHaveLength(1);
+    expect(asked[0].url).toBe(`${AGENT_URL}/takewon/agent-step/resume`);
+    expect(asked[0].body.resume).toEqual({
+      runId: "run_1",
+      toolCallId: "toolu_1",
+      result: { urls: ["https://files.example/out/trim.mp4"] },
+    });
+    // The same job goes with it, so the agent carries on with the same settings.
+    expect(asked[0].body.prompt).toBe("Trim the best part.");
+    const { agent, run } = await state();
+    expect(agent.status).toBe("done");
+    expect(agent.answer).toEqual({ text: "Trimmed to 30 seconds." });
+    expect(agent.agentPause).toBeUndefined();
+    expect(run.status).toBe("done");
+  });
+
+  test("can pause again after it is picked up", async () => {
+    vi.useFakeTimers();
+    const { t, state, stepId } = await pausedRun();
+    const again = { ...PAUSED, toolCallId: "toolu_2", input: { file: "trim.mp4", seconds: 15 } };
+    agentReplies([{ body: { paused: again } }]);
+    await t.mutation(internal.agentStep.pickUp, { runStepId: stepId, result: { urls: [] } });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    // Not offered by this step yet, so it fails; the reply was read as a pause, not an answer.
+    expect((await state()).agent.error).toContain("trim_video");
+  });
+
+  test("waits as long as its tool takes: the stuck check leaves it alone", async () => {
+    vi.useFakeTimers();
+    const { t, stepId } = await pausedRun();
+    const later = Date.now() + 3 * STUCK_AFTER_MS;
+    const stuck = await t.run(async (ctx) => isStuck(ctx, (await ctx.db.get(stepId))!, later));
+    expect(stuck).toBe(false);
+  });
+
+  test("fails plainly when the agent server no longer has the run", async () => {
+    vi.useFakeTimers();
+    const { t, state, stepId } = await pausedRun();
+    await t.run(async (ctx) => {
+      const team = (await ctx.db.get(stepId))!.organizationId;
+      const settings = await ctx.db
+        .query("teamSettings")
+        .withIndex("by_organization", (q) => q.eq("organizationId", team))
+        .first();
+      await ctx.db.patch(settings!._id, { stepRetries: 0 } as never);
+    });
+    agentReplies([{ status: 502, body: { error: "The model did not answer." } }]);
+    await t.mutation(internal.agentStep.pickUp, { runStepId: stepId, result: {} });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent } = await state();
+    expect(agent.status).toBe("failed");
+    expect(agent.error).toBe("The agent did not answer.");
+  });
+
+  test("a stopped run is not picked up", async () => {
+    vi.useFakeTimers();
+    const { t, state, stepId } = await pausedRun();
+    const asked = agentReplies([{ body: { answer: { text: "x" } } }]);
+    await t.run(async (ctx) => {
+      await ctx.db.patch((await ctx.db.get(stepId))!.runId, { status: "cancelled" });
+    });
+    await t.mutation(internal.agentStep.pickUp, { runStepId: stepId, result: {} });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(0);
+    expect((await state()).agent.stage).toBe("paused");
+  });
+});
+
+/** The team's toolkit, so tool calls can queue jobs. */
+async function connectToolkit(t: ReturnType<typeof backend>) {
+  await t.run(async (ctx) => {
+    const team = (await ctx.db.query("teamSettings").first())!.organizationId;
+    await ctx.db.insert("toolkitConnections", {
+      organizationId: team,
+      baseUrl: "https://toolkit.example",
+      apiKeyCipher: "x",
+      apiKeyHint: "abcd",
+      status: "ok",
+      buildNumber: null,
+      lastCheckedAt: 0,
+      lastError: null,
+      createdBy: "maya",
+    });
+  });
+}
+
+describe("Agent step tools", () => {
+  const TRIM = {
+    type: "step:video-trim",
+    name: "trim_video",
+    whenToUse: "When the clip is too long.",
+    fixed: { start: "00:00:00" },
+    decides: ["end"],
+    maxUses: 1,
+  };
+
+  test("the agent is told its tools, and a tool call runs as a job and picks the agent up", async () => {
+    vi.useFakeTimers();
+    const asked = agentReplies([
+      {
+        body: {
+          paused: {
+            ...PAUSED,
+            input: { file: "interview cut.mp4", end: "00:00:30", start: "00:09:00" },
+          },
+        },
+      },
+      { body: { answer: { picked: ["trimmed.mp4"], why: "Short enough." } } },
+    ]);
+    const { t, start, state } = await setUp({
+      prompt: "Trim it if it runs long.",
+      answer: "pick-files",
+      tools: [TRIM],
+    });
+    await connectToolkit(t);
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const tools = asked[0].body.tools as { name: string; inputs: { name: string }[] }[];
+    expect(tools.map((tool) => tool.name)).toEqual(["trim_video"]);
+    expect(tools[0].inputs.map((input) => input.name)).toEqual(["file", "end"]);
+
+    const paused = await state();
+    expect(paused.agent.stage).toBe("paused");
+    expect(paused.agent.toolUses).toEqual({ trim_video: 1 });
+    const job = await t.run(async (ctx) => (await ctx.db.get(paused.agent.jobIds.at(-1)!))!);
+    expect(job.stepId).toBe("video-trim");
+    // The person's fixed start wins over the one the agent sent.
+    expect(job.input).toMatchObject({ start: "00:00:00", end: "00:00:30", video_url: CLIP });
+
+    await t.mutation(internal.jobs.finish, {
+      jobId: job._id,
+      ok: true,
+      result: "https://files.example/out/trimmed.mp4",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(asked.at(-1)!.url).toBe(`${AGENT_URL}/takewon/agent-step/resume`);
+    expect(asked.at(-1)!.body.resume).toMatchObject({
+      result: { files: ["trimmed.mp4"], result: "https://files.example/out/trimmed.mp4" },
+    });
+    const { agent, after, run } = await state();
+    expect(agent.status).toBe("done");
+    // It hands on the file the tool made, which it picked.
+    expect(agent.outputs).toEqual(["https://files.example/out/trimmed.mp4"]);
+    expect(after.outputs).toEqual(["https://files.example/out/trimmed.mp4"]);
+    expect(run.status).toBe("done");
+  });
+
+  test("a failed tool job is told to the agent, which carries on", async () => {
+    vi.useFakeTimers();
+    const asked = agentReplies([
+      { body: { paused: { ...PAUSED, input: { file: "interview cut.mp4", end: "1" } } } },
+      { body: { answer: { text: "Could not trim it." } } },
+    ]);
+    const { t, start, state } = await setUp({ prompt: "Trim it.", tools: [TRIM] });
+    await connectToolkit(t);
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const jobId = (await state()).agent.jobIds.at(-1)!;
+    await t.mutation(internal.jobs.finish, {
+      jobId,
+      ok: false,
+      error: "FFmpeg gave up.",
+      permanent: true,
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked.at(-1)!.body.resume).toMatchObject({
+      result: { error: expect.stringContaining("trim_video failed") },
+    });
+    expect((await state()).agent.answer).toEqual({ text: "Could not trim it." });
+  });
+
+  test("a wrong file name or a tool used up is told back to the agent without a job", async () => {
+    vi.useFakeTimers();
+    const asked = agentReplies([
+      { body: { paused: { ...PAUSED, input: { file: "other.mp4" } } } },
+      { body: { answer: { text: "Done." } } },
+    ]);
+    const { t, start, state } = await setUp({ prompt: "Trim it.", tools: [TRIM] });
+    await connectToolkit(t);
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked[1].body.resume).toMatchObject({
+      result: { error: "Name one file by its exact name. The files are: interview cut.mp4." },
+    });
+    const { agent } = await state();
+    expect(agent.jobIds).toEqual([]);
+    expect(agent.status).toBe("done");
+
+    // Used once already, with one use allowed: told no, at once.
+    const used = await setUp({ prompt: "Trim it.", tools: [TRIM] });
+    const again = agentReplies([
+      { body: { paused: { ...PAUSED, input: { file: "interview cut.mp4" } } } },
+      { body: { answer: { text: "Done." } } },
+    ]);
+    await connectToolkit(used.t);
+    await used.start();
+    await used.t.run(async (ctx) => {
+      const step = (await ctx.db.query("runSteps").collect()).find(
+        (one) => one.nodeId === "agent",
+      )!;
+      await ctx.db.patch(step._id, { toolUses: { trim_video: 1 } });
+    });
+    await used.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(again[1].body.resume).toMatchObject({
+      result: { error: expect.stringContaining("the most this step allows") },
+    });
+  });
+
+  test("a step whose tools are set up wrong does not start", async () => {
+    vi.useFakeTimers();
+    const asked = agentReplies([{ body: { answer: { text: "x" } } }]);
+    const { t, start, state } = await setUp({
+      prompt: "Trim it.",
+      tools: [{ ...TRIM, whenToUse: "" }],
+    });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(0);
+    expect((await state()).agent.error).toBe('Say when the agent should use "trim_video".');
+  });
+});

@@ -4,7 +4,7 @@ import {
   downstreamOf,
   failsOver,
   nodeTypeOf,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { advance } from "./runner";
@@ -126,6 +126,8 @@ export async function pickUp(
     error: null,
     finishedAt: null,
     pickedUp: (run.pickedUp ?? 0) + 1,
+    // Decided again when it ends. What it kept stays kept (keptLinks).
+    partly: undefined,
     ...(withCurrentSettings && automation
       ? { nodes: automation.nodes, automationName: automation.name }
       : {}),

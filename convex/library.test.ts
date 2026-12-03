@@ -128,6 +128,27 @@ describe("files join the library", () => {
     expect((await items()).map((item) => item.shortId)).toEqual(["V2"]);
   });
 
+  test("a file's page knows the upload it came in as, and who shared it", async () => {
+    const { t, maya, upload, itemOf, finishedRun, toolkit } = await studio();
+    const episode = await upload("episode.mp4");
+    await t.run((ctx) => ctx.db.patch(episode, { sharedBy: "Pat Rivera" }));
+    const view = await maya.as.query(api.library.get, { itemId: (await itemOf(episode))._id });
+    expect(view?.upload).toEqual({
+      _id: episode,
+      fileName: "episode.mp4",
+      size: 5000,
+      sharedBy: "Pat Rivera",
+    });
+
+    // What an automation made was never uploaded.
+    const { runId } = await finishedRun(episode, [`${LINK}/${JOB}_output_0.mp4`]);
+    toolkit.put(`${JOB}_output_0.mp4`);
+    await t.action(internal.files.keepFinished, { runId });
+    const after = await maya.as.query(api.library.get, { itemId: (await itemOf(episode))._id });
+    const clip = after!.children[0];
+    expect((await maya.as.query(api.library.get, { itemId: clip._id }))?.upload).toBeNull();
+  });
+
   test("a run's finished files join as made from the file it started with", async () => {
     const { t, team, maya, upload, itemOf, finishedRun, toolkit } = await studio();
     const episode = await upload("episode.mp4");
@@ -159,6 +180,105 @@ describe("files join the library", () => {
     expect((await maya.as.query(api.library.list, { organizationId: team })).items.length).toBe(2);
   });
 
+  test("a run that failed on one branch keeps what its other branch finished", async () => {
+    const { t, team, maya, upload, finishedRun, toolkit } = await studio();
+    const episode = await upload("episode.mp4");
+    const { runId } = await finishedRun(episode, [`${LINK}/${JOB}_output_0.mp4`]);
+    // A second branch that failed, so the run failed with one branch finished.
+    await t.run(async (ctx) => {
+      const run = (await ctx.db.get(runId))!;
+      await ctx.db.patch(runId, {
+        status: "failed",
+        partly: true,
+        nodes: [
+          ...run.nodes,
+          {
+            id: "tiktok",
+            kind: "step",
+            stepId: "video-split",
+            input: {},
+            position: { x: 0, y: 0 },
+          },
+        ],
+      });
+      await ctx.db.insert("runSteps", {
+        runId,
+        organizationId: team,
+        nodeId: "tiktok",
+        status: "failed",
+        jobIds: [],
+        outputs: [],
+        error: "No moment could be used.",
+        startedAt: 0,
+        finishedAt: 0,
+      });
+    });
+    toolkit.put(`${JOB}_output_0.mp4`);
+    await t.action(internal.files.keepFinished, { runId });
+    const list = async () =>
+      (await maya.as.query(api.library.list, { organizationId: team })).items;
+    expect((await list()).map((item) => item.source)).toEqual(["automation", "upload"]);
+
+    // Picked up and finished: the file kept before is not copied or added again.
+    await t.run((ctx) => ctx.db.patch(runId, { status: "done", partly: undefined, pickedUp: 1 }));
+    expect(await t.action(internal.files.keepFinished, { runId })).toEqual([]);
+    expect(await list()).toHaveLength(2);
+  });
+
+  test("thumbnails are marked with their platform and version, apart from other files", async () => {
+    const { t, maya, upload, itemOf, finishedRun, toolkit } = await studio();
+    const episode = await upload("episode.mp4");
+    const files = [
+      `${JOB}_v1_thumbnail_youtube.jpg`,
+      `${JOB}_v1_thumbnail_tiktok.jpg`,
+      `${JOB}_v2_thumbnail_youtube.jpg`,
+    ];
+    const links = files.map((file) => `${LINK}/${file}`);
+    const { runId } = await finishedRun(episode, links);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(runId, {
+        nodes: [
+          {
+            id: "cut",
+            kind: "step",
+            stepId: "image-thumbnail",
+            input: { made_for: "youtube" },
+            position: { x: 0, y: 0 },
+          },
+        ],
+      });
+      const step = (await ctx.db
+        .query("runSteps")
+        .withIndex("by_run", (q) => q.eq("runId", runId))
+        .first())!;
+      await ctx.db.patch(step._id, {
+        labels: [
+          { url: links[0]!, label: "yt_v1" },
+          { url: links[1]!, label: "tiktok_v1" },
+          { url: links[2]!, label: "yt_v2" },
+        ],
+      });
+    });
+    for (const file of files) toolkit.put(file);
+    await t.action(internal.files.keepFinished, { runId });
+    const view = await maya.as.query(api.library.get, { itemId: (await itemOf(episode))._id });
+    expect(view?.children.map((child) => [child.kind, child.thumbnail])).toEqual([
+      ["image", { platform: "YouTube", version: 1 }],
+      ["image", { platform: "TikTok", version: 1 }],
+      ["image", { platform: "YouTube", version: 2 }],
+    ]);
+  });
+
+  test("a failed run with nothing finished keeps nothing", async () => {
+    const { t, team, maya, upload, finishedRun, toolkit } = await studio();
+    const episode = await upload("episode.mp4");
+    const { runId } = await finishedRun(episode, [`${LINK}/${JOB}_output_0.mp4`]);
+    await t.run((ctx) => ctx.db.patch(runId, { status: "failed" }));
+    toolkit.put(`${JOB}_output_0.mp4`);
+    expect(await t.action(internal.files.keepFinished, { runId })).toEqual([]);
+    expect((await maya.as.query(api.library.list, { organizationId: team })).items).toHaveLength(1);
+  });
+
   test("a run that hands back the file it started with adds nothing new", async () => {
     const { t, maya, team, upload, finishedRun } = await studio();
     const episode = await upload("episode.mp4");
@@ -188,6 +308,108 @@ describe("files join the library", () => {
     const list = await maya.as.query(api.library.list, { organizationId: team });
     expect(list.filled).toBe(true);
     expect(list.items.map((item) => item.shortId)).toEqual(["C1", "V1"]);
+  });
+});
+
+describe("where files came from, and what is in review", () => {
+  test("says which service an upload came from, by its record or its folder", async () => {
+    const { t, team, maya, upload, items, itemOf } = await studio();
+    const mine = await upload("episode.mp4");
+    // A recording a meeting app brought in, recorded as such.
+    const call = await t.run(async (ctx) => {
+      const uploadId = await ctx.db.insert("uploads", {
+        organizationId: team,
+        fileName: "Coaching call.mp4",
+        contentType: "video/mp4",
+        size: 9000,
+        key: "uploads/Zoom/abc/Coaching call.mp4",
+        status: "ready",
+        source: "zoom",
+        createdBy: maya.id,
+      } as never);
+      const { addUploadToLibrary } = await import("./lib/library");
+      await addUploadToLibrary(ctx, (await ctx.db.get(uploadId))!);
+      return uploadId;
+    });
+    // One added before the source was kept: its folder says where it came from.
+    await t.run((ctx) =>
+      ctx.db.insert("libraryItems", {
+        organizationId: team,
+        shortId: "V9",
+        kind: "video",
+        source: "upload",
+        title: "Old Teams call",
+        key: "uploads/Microsoft/x/Old Teams call.mp4",
+        tags: [],
+        searchText: "",
+        createdBy: maya.id,
+      }),
+    );
+    const listed = await items();
+    const fromOf = (title: string) => listed.find((item) => item.title === title)?.from;
+    expect(fromOf("episode")).toBe("computer");
+    expect(fromOf("Coaching call")).toBe("zoom");
+    expect(fromOf("Old Teams call")).toBe("microsoft");
+    expect((await itemOf(call)).importedFrom).toBe("zoom");
+    expect((await itemOf(mine)).importedFrom).toBeUndefined();
+  });
+
+  test("names the site a video from a link came from, also for files added before it was kept", async () => {
+    const { t, team, maya, items, itemOf } = await studio();
+    const linked = async (fileName: string, sourceUrl: string) =>
+      await t.run(async (ctx) => {
+        const uploadId = await ctx.db.insert("uploads", {
+          organizationId: team,
+          fileName,
+          contentType: "video/mp4",
+          size: 9000,
+          key: `Uploads/Links/${fileName}`,
+          status: "ready",
+          source: "link",
+          sourceUrl,
+          createdBy: maya.id,
+        } as never);
+        const { addUploadToLibrary } = await import("./lib/library");
+        await addUploadToLibrary(ctx, (await ctx.db.get(uploadId))!);
+        return uploadId;
+      });
+    const short = await linked("short.mp4", "https://youtu.be/jNQXAC9IVRw");
+    const old = await linked("old.mp4", "https://www.tiktok.com/@salthouse/video/123");
+    // One added before the library kept the page: only its upload has it.
+    await t.run(async (ctx) => {
+      const item = await ctx.db
+        .query("libraryItems")
+        .withIndex("by_upload", (q) => q.eq("uploadId", old))
+        .first();
+      await ctx.db.patch(item!._id, { sourceUrl: undefined, importedFrom: undefined });
+    });
+    const siteOf = async (title: string) => (await items()).find((one) => one.title === title);
+    expect(await siteOf("short")).toMatchObject({ from: "link", fromSite: "youtube.com" });
+    expect((await siteOf("old"))?.fromSite).toBeNull();
+    // The file's own page finds the site on its upload.
+    const page = await maya.as.query(api.library.get, { itemId: (await itemOf(old))._id });
+    expect(page).toMatchObject({
+      fromSite: "tiktok.com",
+      sourceUrl: "https://www.tiktok.com/@salthouse/video/123",
+    });
+  });
+
+  test("marks the files of an open review, and not once it is decided", async () => {
+    const { team, maya, upload, items, itemOf } = await studio();
+    const episode = await upload("episode.mp4");
+    await upload("other.mp4");
+    const key = (await itemOf(episode)).key!;
+    const reviewId = await maya.as.mutation(api.reviews.create, {
+      organizationId: team,
+      urls: [`https://files.example/teams/${team}/${encodeURI(key)}?X-Amz-Signature=1`],
+    });
+    const inReview = async () =>
+      (await items()).filter((item) => item.inReview).map((item) => item.title);
+    expect(await inReview()).toEqual(["episode"]);
+    const item = await itemOf(episode);
+    expect((await maya.as.query(api.library.get, { itemId: item._id }))?.inReview).toBe(true);
+    await maya.as.mutation(api.reviews.decide, { reviewId: reviewId!, approved: true });
+    expect(await inReview()).toEqual([]);
   });
 });
 
@@ -298,6 +520,55 @@ describe("names, tags and stars", () => {
     ).toBeNull();
   });
 
+  test("a video's brief is kept, shown on its page, and followed by files made from it", async () => {
+    const { t, team, sam, olu, upload, itemOf } = await studio();
+    const episode = await itemOf(await upload("episode.mp4"));
+    await sam.as.mutation(api.library.setBrief, {
+      itemId: episode._id,
+      brief: "  Fast cuts. Keep the pricing story whole.  ",
+    });
+    expect((await sam.as.query(api.library.get, { itemId: episode._id }))?.brief).toBe(
+      "Fast cuts. Keep the pricing story whole.",
+    );
+    const clipId = await t.run((ctx) =>
+      ctx.db.insert("libraryItems", {
+        organizationId: team,
+        shortId: "C1",
+        kind: "video",
+        source: "automation",
+        title: "Episode clip",
+        tags: [],
+        searchText: "C1 Episode clip",
+        parentId: episode._id,
+        createdBy: null,
+      }),
+    );
+    const clip = await sam.as.query(api.library.get, { itemId: clipId });
+    expect(clip?.brief).toBe("");
+    expect(clip?.briefFrom).toMatchObject({ _id: episode._id, title: episode.title });
+    // A clip with its own brief follows that instead.
+    await sam.as.mutation(api.library.setBrief, { itemId: clipId, brief: "Slower." });
+    expect((await sam.as.query(api.library.get, { itemId: clipId }))?.briefFrom).toBeNull();
+    // Emptied, it is gone.
+    await sam.as.mutation(api.library.setBrief, { itemId: episode._id, brief: "   " });
+    expect((await t.run((ctx) => ctx.db.get(episode._id)))?.brief).toBeUndefined();
+    // Too long, or someone from another team, is refused.
+    await expect(
+      sam.as.mutation(api.library.setBrief, { itemId: episode._id, brief: "x".repeat(2001) }),
+    ).rejects.toThrow(/at most 2000/);
+    await expect(
+      olu.as.mutation(api.library.setBrief, { itemId: episode._id, brief: "Mine" }),
+    ).rejects.toThrow();
+  });
+
+  test("only a video or a recording has a brief", async () => {
+    const { maya, upload, itemOf } = await studio();
+    const picture = await itemOf(await upload("cover.png", "image/png"));
+    await expect(
+      maya.as.mutation(api.library.setBrief, { itemId: picture._id, brief: "Bold." }),
+    ).rejects.toThrow(/video or a recording/);
+  });
+
   test("a rating is a whole number of stars from one to five", async () => {
     const { maya, upload, itemOf } = await studio();
     const item = await itemOf(await upload("episode.mp4"));
@@ -325,25 +596,32 @@ describe("names, tags and stars", () => {
 
 describe("searching", () => {
   async function searchable() {
+    vi.useFakeTimers();
     const setup = await studio();
-    const { t, maya, team, upload, itemOf } = setup;
+    const { t, upload, itemOf } = setup;
     const episode = await itemOf(await upload("episode.mp4"));
-    const sent = await maya.as.action(api.library.makeSearchable, {
-      organizationId: team,
-      itemIds: [episode._id],
-    });
-    const job = (await t.run((ctx) =>
-      ctx.db
-        .query("jobs")
-        .filter((q) => q.eq(q.field("libraryItemId"), episode._id))
-        .first(),
-    ))!;
-    return { ...setup, episode, sent, job };
+    // Brought in, so it is sent to be transcribed straight away. The toolkit queues it.
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === "https://toolkit.example/v1/media/transcribe"
+        ? new Response(JSON.stringify({ code: 202, job_id: "tk-transcribe" }), { status: 202 })
+        : realFetch(input, init),
+    );
+    // A second at a time: the pools (lib/pools.ts) take a few to hand work on.
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
+    vi.stubGlobal("fetch", realFetch);
+    vi.useRealTimers();
+    // The file's transcription job. A B-Roll look at the same file is a job of its own on
+    // the same file, and which of the two is added first depends on the pools.
+    const job = (await t.run(async (ctx) => {
+      const item = await ctx.db.get(episode._id);
+      return item?.transcript?.jobId ? await ctx.db.get(item.transcript.jobId) : null;
+    }))!;
+    return { ...setup, episode: (await itemOf(episode.uploadId!))!, job };
   }
 
-  test("making a file searchable transcribes it on the team's own toolkit", async () => {
-    const { maya, team, sent, job, episode } = await searchable();
-    expect(sent).toBe(1);
+  test("a file brought in is transcribed on the team's own toolkit", async () => {
+    const { maya, team, job, episode } = await searchable();
     expect(job.stepId).toBe("media-transcribe");
     expect(job.input).toMatchObject({ include_segments: true, response_type: "cloud" });
     expect(String(job.input.media_url)).toContain(`teams/${team}/${episode.key}`);
@@ -399,6 +677,12 @@ describe("searching", () => {
     ).toMatchObject({ shortId: "V1", title: "episode" });
   });
 
+  test("Uploads knows where each file's transcript is", async () => {
+    const { maya, team, episode } = await searchable();
+    const uploads = await maya.as.query(api.storage.listUploads, { organizationId: team });
+    expect(uploads[0]).toMatchObject({ libraryItemId: episode._id, transcript: "working" });
+  });
+
   test("a failed transcription says so, and can be tried again", async () => {
     const { t, maya, team, job, episode } = await searchable();
     await t.mutation(internal.jobs.finish, { jobId: job._id, ok: false, error: "No sound." });
@@ -425,7 +709,96 @@ describe("searching", () => {
     ).toBe(0);
   });
 
-  test("with the setting on, each new video is transcribed as it arrives", async () => {
+  test("every video or sound brought in is transcribed as it arrives, with word timings", async () => {
+    vi.useFakeTimers();
+    const { t, upload } = await studio();
+    // The team never turned the setting on: what comes in is transcribed anyway.
+    await upload("episode.mp4");
+    await upload("intro.mp3", "audio/mpeg");
+    await upload("still.png", "image/png");
+    await upload("logo.png", "image/png", "brand");
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const jobs = (await t.run((ctx) => ctx.db.query("jobs").collect())).filter(
+      (job) => job.stepId === "media-transcribe",
+    );
+    expect(jobs).toHaveLength(2);
+    for (const job of jobs) {
+      expect(job.input).toMatchObject({ word_timestamps: true, include_segments: true });
+    }
+  });
+
+  test("a file an automation made is transcribed by itself, like an upload", async () => {
+    vi.useFakeTimers();
+    const { t, upload, finishedRun, toolkit } = await studio();
+    const episode = await upload("episode.mp4");
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const transcribed = async () =>
+      (await t.run((ctx) => ctx.db.query("jobs").collect())).filter(
+        (job) => job.stepId === "media-transcribe",
+      ).length;
+    expect(await transcribed()).toBe(1);
+    const { runId } = await finishedRun(episode, [`${LINK}/${JOB}_output_0.mp4`]);
+    toolkit.put(`${JOB}_output_0.mp4`);
+    await t.action(internal.files.keepFinished, { runId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await transcribed()).toBe(2);
+  });
+
+  test("the words are kept with their timing, for subtitles and for the steps", async () => {
+    const { t, maya, team, job, episode } = await searchable();
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "https://toolkit.example/segments.json") {
+        return new Response(
+          JSON.stringify([
+            {
+              start: 0,
+              end: 1.6,
+              text: " Welcome back everyone.",
+              words: [
+                { word: " Welcome", start: 0, end: 0.5 },
+                { word: " back", start: 0.6, end: 0.9 },
+                { word: " everyone.", start: 1, end: 1.6 },
+              ],
+            },
+          ]),
+        );
+      }
+      return realFetch(input, init);
+    });
+    await t.mutation(internal.jobs.finish, {
+      jobId: job._id,
+      ok: true,
+      result: { segments_url: "https://toolkit.example/segments.json" },
+    });
+    await t.action(internal.library.readTranscript, { jobId: job._id });
+
+    const view = await maya.as.query(api.library.get, { itemId: episode._id });
+    expect(view?.pieces).toEqual([
+      {
+        start: 0,
+        end: 1.6,
+        text: "Welcome back everyone.",
+        words: [
+          { t: "Welcome", s: 0, e: 0.5 },
+          { t: "back", s: 0.6, e: 0.9 },
+          { t: "everyone.", s: 1, e: 1.6 },
+        ],
+      },
+    ]);
+    // Kept under the file's address too, where Best Moments, Chapters and Clean Up Pauses
+    // And Retakes look before transcribing it again.
+    const source = String(job.input.media_url).split("?")[0];
+    const kept = await t.run((ctx) =>
+      ctx.db
+        .query("spokenWords")
+        .withIndex("by_source", (q) => q.eq("organizationId", team).eq("source", source))
+        .first(),
+    );
+    expect(kept?.words.map((word) => word.t)).toEqual(["Welcome", "back", "everyone."]);
+  });
+
+  test("only owners and admins change the setting", async () => {
     vi.useFakeTimers();
     const { t, maya, sam, team, upload } = await studio();
     await expect(
@@ -436,6 +809,67 @@ describe("searching", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const jobs = await t.run((ctx) => ctx.db.query("jobs").collect());
     expect(jobs.filter((job) => job.stepId === "media-transcribe")).toHaveLength(1);
+  });
+});
+
+describe("catching up files brought in before every upload was transcribed", () => {
+  test("each older video and sound, brought in or made, is transcribed once, by itself", async () => {
+    vi.useFakeTimers();
+    const { t, team, maya, sam } = await studio();
+    const old = (title: string, kind: "video" | "audio" | "image", extra = {}) =>
+      t.run((ctx) =>
+        ctx.db.insert("libraryItems", {
+          organizationId: team,
+          kind,
+          source: "upload",
+          title,
+          key: `uploads/old/${title}`,
+          shortId: title,
+          tags: [],
+          searchText: title,
+          createdBy: maya.id,
+          ...extra,
+        }),
+      );
+    const episode = await old("episode.mp4", "video");
+    const theme = await old("theme.mp3", "audio");
+    await old("still.png", "image");
+    const clip = await old("clip.mp4", "video", { source: "automation" });
+    await old("done.mp4", "video", { transcript: { status: "ready", at: 1 } });
+    await old("failed.mp4", "video", {
+      transcript: { status: "failed", error: "No sound.", at: 1 },
+    });
+
+    // Anyone on the team may set it off; it is what opening the dashboard does.
+    expect(await sam.as.mutation(api.library.catchUpTranscripts, { organizationId: team })).toBe(3);
+    // Already on their way: a second visit sends nothing more.
+    expect(await maya.as.mutation(api.library.catchUpTranscripts, { organizationId: team })).toBe(
+      0,
+    );
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === "https://toolkit.example/v1/media/transcribe"
+        ? new Response(JSON.stringify({ code: 202, job_id: "tk-transcribe" }), { status: 202 })
+        : realFetch(input, init),
+    );
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(5_000));
+
+    const jobs = (await t.run((ctx) => ctx.db.query("jobs").collect())).filter(
+      (job) => job.stepId === "media-transcribe",
+    );
+    expect(jobs.map((job) => job.libraryItemId).sort()).toEqual([episode, theme, clip].sort());
+    for (const itemId of [episode, theme, clip]) {
+      const item = await t.run((ctx) => ctx.db.get(itemId));
+      expect(item?.transcript).toMatchObject({ status: "working" });
+      expect(item?.transcript?.jobId).toBeTruthy();
+    }
+  });
+
+  test("another team cannot set it off", async () => {
+    const { team, olu } = await studio();
+    await expect(
+      olu.as.mutation(api.library.catchUpTranscripts, { organizationId: team }),
+    ).rejects.toThrow();
   });
 });
 
@@ -591,5 +1025,144 @@ describe("caption files", () => {
     // No transcription job: the lines were already in the file.
     const jobs = await t.run((ctx) => ctx.db.query("jobs").collect());
     expect(jobs.filter((job) => job.stepId === "media-transcribe")).toEqual([]);
+  });
+});
+
+describe("renaming an upload renames what was made from it", () => {
+  async function madeFromUpload(fileName = "IMG_4521.mp4") {
+    vi.useFakeTimers();
+    const s = await studio();
+    const shot = await s.upload(fileName);
+    await s.t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
+    const parts = [0, 1].map((n) => `${LINK}/${JOB}_output_${n}.mp4`);
+    const { runId } = await s.finishedRun(shot, parts);
+    // The run started from the upload under the name it had then.
+    await s.t.run(async (ctx) => {
+      const run = (await ctx.db.get(runId))!;
+      await ctx.db.patch(runId, {
+        trigger: { ...(run.trigger as object), file_name: fileName },
+      });
+    });
+    for (const n of [0, 1]) s.toolkit.put(`${JOB}_output_${n}.mp4`);
+    await s.t.action(internal.files.keepFinished, { runId });
+    await s.t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
+    const parent = await s.itemOf(shot);
+    const made = async () =>
+      (
+        await s.t.run((ctx) =>
+          ctx.db
+            .query("libraryItems")
+            .withIndex("by_parent", (q) => q.eq("parentId", parent._id))
+            .collect(),
+        )
+      ).sort((a, b) => a.title.localeCompare(b.title));
+    return { ...s, shot, runId, parent, made };
+  }
+
+  test("each made file is named after the upload and what the step did", async () => {
+    const { made } = await madeFromUpload();
+    const files = await made();
+    expect(files.map((one) => one.title)).toEqual(["IMG 4521 part 1", "IMG 4521 part 2"]);
+    expect(files.map((one) => one.key)).toEqual([
+      "Finished/Podcast clips/IMG 4521 part 1.mp4",
+      "Finished/Podcast clips/IMG 4521 part 2.mp4",
+    ]);
+  });
+
+  test("renaming it in the library renames the made files, their copies and the run", async () => {
+    const { t, maya, team, runId, parent, made, toolkit } = await madeFromUpload();
+    const result = await maya.as.mutation(api.library.rename, {
+      itemId: parent._id,
+      title: "Moon interview",
+    });
+    expect(result).toEqual({ followed: 2 });
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
+    const files = await made();
+    expect(files.map((one) => one.title)).toEqual([
+      "Moon interview part 1",
+      "Moon interview part 2",
+    ]);
+    expect(files.map((one) => one.key)).toEqual([
+      "Finished/Podcast clips/Moon interview part 1.mp4",
+      "Finished/Podcast clips/Moon interview part 2.mp4",
+    ]);
+    const root = `teams/${team}/`;
+    expect(toolkit.files.has(`${root}Finished/Podcast clips/Moon interview part 1.mp4`)).toBe(true);
+    expect(toolkit.files.has(`${root}Finished/Podcast clips/IMG 4521 part 1.mp4`)).toBe(false);
+    // The run's pages name its files after the new name too.
+    const run = await t.run((ctx) => ctx.db.get(runId));
+    expect((run!.trigger as { file_name: string }).file_name).toBe("Moon interview.mp4");
+    const view = await maya.as.query(api.library.get, { itemId: files[0]._id });
+    expect(view?.parent).toMatchObject({ title: "Moon interview" });
+  });
+
+  test("a made file someone renamed keeps their name", async () => {
+    const { maya, parent, made } = await madeFromUpload();
+    const [first] = await made();
+    await maya.as.mutation(api.library.rename, { itemId: first._id, title: "Best bit" });
+    await maya.as.mutation(api.library.rename, { itemId: parent._id, title: "Moon interview" });
+    expect((await made()).map((one) => one.title)).toEqual(["Best bit", "Moon interview part 2"]);
+  });
+
+  test("renaming the upload on the Files page carries over the same way", async () => {
+    const { t, team, parent, made } = await madeFromUpload();
+    await t.mutation(internal.files.followRecords, {
+      organizationId: team,
+      moves: [{ from: parent.key!, to: "uploads/x/moon-interview.mp4", etag: "e" }],
+    });
+    expect((await t.run((ctx) => ctx.db.get(parent._id)))?.title).toBe("moon-interview");
+    expect((await made()).map((one) => one.title)).toEqual([
+      "Moon interview part 1",
+      "Moon interview part 2",
+    ]);
+  });
+});
+
+describe("a run started by hand from an upload", () => {
+  test("carries the upload, so what it makes is named after it and made from it", async () => {
+    const { t, maya, olu, upload, finishedRun } = await studio();
+    const shot = await upload("IMG_4521.mp4");
+    const { automationId } = await finishedRun(null, []);
+    await t.run((ctx) =>
+      ctx.db.patch(automationId, {
+        nodes: [
+          {
+            id: "caps",
+            kind: "step",
+            stepId: "video-caption",
+            input: {},
+            position: { x: 0, y: 0 },
+          },
+        ],
+        edges: [],
+      }),
+    );
+    const runId = await maya.as.mutation(api.automations.runNow, {
+      automationId,
+      fileUrl: `${LINK}/uploads/x/IMG_4521.mp4?sig=1`,
+      uploadId: shot,
+    });
+    const run = await t.run((ctx) => ctx.db.get(runId));
+    expect(run?.trigger).toMatchObject({ file_name: "IMG_4521.mp4", upload_id: shot });
+
+    // Another team's upload is not carried.
+    const theirs = await t.run((ctx) =>
+      ctx.db.insert("uploads", {
+        organizationId: "someone-else",
+        key: "uploads/y/theirs.mp4",
+        fileName: "theirs.mp4",
+        contentType: "video/mp4",
+        size: 10,
+        status: "ready",
+        createdBy: olu.id,
+      }),
+    );
+    const other = await maya.as.mutation(api.automations.runNow, {
+      automationId,
+      fileUrl: `${LINK}/uploads/y/theirs.mp4?sig=1`,
+      uploadId: theirs,
+    });
+    const otherRun = await t.run((ctx) => ctx.db.get(other));
+    expect(otherRun?.trigger).toEqual({ file_url: `${LINK}/uploads/y/theirs.mp4?sig=1` });
   });
 });

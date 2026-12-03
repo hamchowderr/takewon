@@ -85,6 +85,32 @@ describe("alert titles", () => {
     expect(
       alertTitle({ kind: "mention", automationName: "Cut review", retries: 0, from: "Maya" }),
     ).toBe("Maya mentioned you in Cut review");
+    expect(
+      alertTitle({ kind: "agent_answer", automationName: "Cut review", retries: 0, from: "Agent" }),
+    ).toBe("The agent answered you in Cut review");
+  });
+
+  test("an agent's answer sits with mentions and opens the thread", () => {
+    answerQuery(api.alerts.list, {
+      unseen: 1,
+      alerts: [
+        alert({
+          _id: "b1",
+          kind: "agent_answer",
+          automationName: "Cut review",
+          from: "Agent",
+          stepName: null,
+          message: "Trim a second at 0:02.",
+          href: "/review/r1?clip=c1&comment=m1",
+        }),
+      ],
+    });
+    renderInApp(<InboxView />);
+    fireEvent.click(screen.getByRole("tab", { name: /^Mentions And Feedback\W+1 new$/ }));
+    const link = screen.getByRole("link", { name: /The agent answered you in Cut review/ });
+    expect(link).toHaveAttribute("href", "/review/r1?clip=c1&comment=m1");
+    expect(link).toHaveTextContent("Trim a second at 0:02.");
+    expect(link).toHaveTextContent("Open review");
   });
 });
 
@@ -177,14 +203,14 @@ describe("the Inbox page", () => {
       "aria-selected",
       "true",
     );
-    fireEvent.click(screen.getByRole("tab", { name: /^Needs you\W+1 new$/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Needs You\W+1 new$/ }));
     expect(
       screen.getAllByRole("link").filter((link) => link.hasAttribute("data-alert-kind")),
     ).toHaveLength(1);
-    fireEvent.click(screen.getByRole("tab", { name: /^Failed runs\W+1 new$/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Failed Runs\W+1 new$/ }));
     expect(screen.getByRole("link", { name: /Old clips failed/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /waiting/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: /^Mentions and feedback\W+1 new$/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Mentions And Feedback\W+1 new$/ }));
     expect(screen.getByRole("link", { name: /Maya Ortiz mentioned you/ })).toBeInTheDocument();
   });
 
@@ -197,7 +223,7 @@ describe("the Inbox page", () => {
       "href",
       "/settings/notifications",
     );
-    fireEvent.click(screen.getByRole("tab", { name: "Needs you" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Needs You" }));
     expect(screen.getByText(/Nothing is waiting for you/)).toBeVisible();
   });
 });
@@ -292,6 +318,44 @@ describe("the pop-up notice", () => {
     const { rerender } = renderInApp(<AlertNotices />);
     answerQuery(api.alerts.list, { unseen: 1, alerts: [alert({})] });
     rerender(<AlertNotices />);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+});
+
+describe("alerts in the desktop app", () => {
+  const invoke = vi.fn<(command: string, args?: unknown) => Promise<boolean>>(async () => true);
+  beforeEach(() => {
+    invoke.mockClear();
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
+  });
+  afterEach(() => {
+    delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+  });
+
+  test("each new alert is a system notification, and the unseen count goes to the app", async () => {
+    answerQuery(api.alerts.list, MIXED);
+    const { rerender } = renderInApp(<AlertNotices />);
+    // Alerts already there are not notified again, but the count is shown.
+    expect(invoke.mock.calls.filter(([command]) => command === "notify")).toHaveLength(0);
+    expect(invoke).toHaveBeenCalledWith("set_unseen", { count: MIXED.unseen });
+
+    const news = alert({ _id: "new1", message: "Error: connect ECONNREFUSED 127.0.0.1:8080" });
+    answerQuery(api.alerts.list, { unseen: MIXED.unseen + 1, alerts: [news, ...MIXED.alerts] });
+    rerender(<AlertNotices />);
+    expect(invoke).toHaveBeenCalledWith("notify", {
+      title: alertTitle(news as Parameters<typeof alertTitle>[0]),
+      body: alertDetail(news as Parameters<typeof alertDetail>[0]),
+    });
+    expect(invoke).toHaveBeenCalledWith("set_unseen", { count: MIXED.unseen + 1 });
+  });
+
+  test("still notifies while the Inbox page is open, since the window may be hidden", () => {
+    place.pathname = "/inbox";
+    answerQuery(api.alerts.list, { unseen: 0, alerts: [] });
+    const { rerender } = renderInApp(<AlertNotices />);
+    answerQuery(api.alerts.list, { unseen: 1, alerts: [alert({})] });
+    rerender(<AlertNotices />);
+    expect(invoke.mock.calls.filter(([command]) => command === "notify")).toHaveLength(1);
     expect(toastError).not.toHaveBeenCalled();
   });
 });

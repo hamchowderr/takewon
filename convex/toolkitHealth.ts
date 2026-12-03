@@ -1,13 +1,23 @@
-import { type AutomationNode, nodeTypeOf } from "@ncat-dash/automation-core";
-import { getStep, toolkitHealth } from "@ncat-dash/step-catalog";
+import { type AutomationNode, nodeTypeOf } from "@takewon/automation-core";
+import { getStep, toolkitHealth } from "@takewon/step-catalog";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { action, internalQuery, query } from "./_generated/server";
+import {
+  action,
+  internalAction,
+  internalMutation,
+  internalQuery,
+  query,
+} from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { decryptSecret } from "./lib/crypto";
-import { onOperatorToolkit } from "./lib/edition";
-import { parallelLimit } from "./lib/queue";
+import {
+  parallelLimit,
+  recordSharedWorkers,
+  sharedToolkitTrouble,
+  sharedToolkitWentFine,
+} from "./lib/queue";
 
 const DAY = 24 * 60 * 60 * 1000;
 // More than this many jobs in flight at once is shown as "and N more".
@@ -38,7 +48,6 @@ const healthResult = v.union(
     checkedAt: v.number(),
     reason: v.union(
       v.literal("no_toolkit"),
-      v.literal("hosted"),
       v.literal("unreachable"),
       v.literal("unauthorized"),
       v.literal("no_health"),
@@ -63,10 +72,8 @@ export const read = action({
     if (!connection) {
       return { ok: false as const, checkedAt, reason: "no_toolkit" as const, detail: "" };
     }
-    // A toolkit run for many teams: its load is everyone's, and not this team's to manage.
-    if (onOperatorToolkit(connection.baseUrl)) {
-      return { ok: false as const, checkedAt, reason: "hosted" as const, detail: "" };
-    }
+    // Every team sees how busy its toolkit is, ours included: the numbers say how busy the
+    // server is, never what any other team has on it.
     const result = await toolkitHealth(
       { baseUrl: connection.baseUrl, apiKey: await decryptSecret(connection.apiKeyCipher) },
       { signal: AbortSignal.timeout(15_000) },
@@ -76,21 +83,67 @@ export const read = action({
 });
 
 /**
- * Whether the team looks after its own toolkit, so the Toolkit page is for it. False for a
- * team on a toolkit the operator runs for customers.
+ * Reads how many workers the operator's toolkit (HOSTED_TOOLKIT_URL and
+ * HOSTED_TOOLKIT_API_KEY) has, so every team on it shares that many jobs at once.
+ * Runs every few minutes. Does nothing when no such toolkit is set.
+ */
+export const checkShared = internalAction({
+  args: {},
+  handler: async (ctx) => {
+    const baseUrl = process.env.HOSTED_TOOLKIT_URL?.trim();
+    const apiKey = process.env.HOSTED_TOOLKIT_API_KEY?.trim();
+    if (!baseUrl || !apiKey) return;
+    const result = await toolkitHealth(
+      { baseUrl, apiKey },
+      { signal: AbortSignal.timeout(15_000) },
+    );
+    // An unreachable toolkit keeps the last count it gave (it stops counting once stale),
+    // and the total is cut for now.
+    if (!result.ok) {
+      await ctx.runMutation(internal.toolkitHealth.sharedTrouble, {});
+      return;
+    }
+    await ctx.runMutation(internal.toolkitHealth.recordShared, {
+      workers: result.health.queue.workers,
+    });
+  },
+});
+
+/** The shared toolkit was busy or out of reach: back off. */
+export const sharedTrouble = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    await sharedToolkitTrouble(ctx);
+  },
+});
+
+/** The shared toolkit took a job: let the total grow back. */
+export const sharedWentFine = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    await sharedToolkitWentFine(ctx);
+  },
+});
+
+export const recordShared = internalMutation({
+  args: { workers: v.union(v.null(), v.number()) },
+  handler: async (ctx, args) => {
+    await recordSharedWorkers(ctx, args.workers);
+  },
+});
+
+/**
+ * Whether the Toolkit page shows: for every team (Chowderr, 2026-11-28: customers start on
+ * ours, but the toolkit is theirs to see and to swap for their own). A team on the toolkit
+ * the operator runs sees its own jobs there; only the operator sees that server's load
+ * (see read).
  */
 export const shown = query({
   args: { organizationId: v.string() },
   returns: v.boolean(),
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("toolkitConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const connection =
-      connections.find((candidate) => candidate.status === "ok") ?? connections[0] ?? null;
-    return !onOperatorToolkit(connection?.baseUrl);
+    return true;
   },
 });
 

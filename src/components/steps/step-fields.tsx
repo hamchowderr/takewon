@@ -1,8 +1,8 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { KIND_WORDS, readUploadRef, uploadRef, wantedKind } from "@ncat-dash/automation-core";
-import { getStep, userInputJsonSchema } from "@ncat-dash/step-catalog";
+import { KIND_WORDS, readUploadRef, uploadRef, wantedKind } from "@takewon/automation-core";
+import { getStep, userInputJsonSchema } from "@takewon/step-catalog";
 import { useAction, useQuery } from "convex/react";
 import { FileCheck, FileX, Upload, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -66,9 +66,12 @@ export function UploadPicker({
   onPick,
   lasting = false,
   label = "Use an upload",
+  ariaLabel,
 }: {
   onPick: (url: string) => void;
   label?: string;
+  /** What the button fills, for screen readers, when the label alone does not say. */
+  ariaLabel?: string;
   /**
    * Hand back a lasting pointer to the upload instead of a link. A link stops working
    * after a week, so anything that is saved and used again later needs the pointer.
@@ -84,7 +87,7 @@ export function UploadPicker({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
+        <Button type="button" variant="outline" size="sm" aria-label={ariaLabel}>
           <Upload />
           {label}
         </Button>
@@ -193,6 +196,9 @@ export function FileChoice({
         type="url"
         inputMode="url"
         placeholder="https://"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         autoComplete="off"
@@ -434,12 +440,12 @@ export function StepFields({
                   ? `Uses the nearest ${what} before this step.`
                   : mode === BRAND
                     ? brand?.set
-                      ? `Set once in Settings, under Brand.`
-                      : `Not set yet. Add your ${brand?.word} in Settings, under Brand.`
+                      ? `Set once on the Brand page.`
+                      : `Not set yet. Add your ${brand?.word} on the Brand page.`
                     : mode === FIXED
                       ? "The same file on every run."
                       : brand?.choices?.some((choice) => choice.value === mode)
-                        ? "From your library in Settings, under Brand."
+                        ? "From your music library on the Brand page."
                         : pointed
                           ? `Takes ${pointed.label.charAt(0).toLowerCase()}${pointed.label.slice(1)}.`
                           : field.description}
@@ -489,6 +495,13 @@ export function StepFields({
                 value={values[name] ?? ""}
                 onChange={(next) => onChange(name, next)}
                 id={id}
+                pickFile={
+                  automatic
+                    ? undefined
+                    : ({ onPick, label, text }) => (
+                        <UploadPicker onPick={onPick} ariaLabel={label} label={text} />
+                      )
+                }
               />
             ) : (
               <Input

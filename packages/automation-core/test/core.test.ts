@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getStep } from "@ncat-dash/step-catalog";
+import { getStep } from "@takewon/step-catalog";
 import {
   fileFamily,
   STARTER_CATEGORIES,
@@ -11,6 +11,7 @@ import {
   graphProblem,
   nextRunAt,
   planJobs,
+  readsPlaceholder,
   readyNodes,
   scheduleProblem,
   TemplateError,
@@ -112,6 +113,26 @@ describe("templates", () => {
       { video_urls: [{ video_url: "https://x/clip1.mp4" }, { video_url: "https://x/clip2.mp4" }] },
     ]);
   });
+  it("reads the run, who it is for and the project", () => {
+    const withRun = {
+      ...context,
+      run: { automation: "Weekly clips" },
+      client: { name: "Salt House's own brand" },
+    };
+    expect(fillTemplates("{{run.automation}} for {{client.name}}", withRun)).toBe(
+      "Weekly clips for Salt House's own brand",
+    );
+    expect(() => fillTemplates("{{project.name}}", withRun)).toThrow(
+      "Nothing to fill in for {{project.name}}.",
+    );
+  });
+  it("tells which placeholders a step's settings read", () => {
+    const settings = { prompt: "Post for {{ client.name }} about {{trigger.transcript}}" };
+    expect(readsPlaceholder(settings, "client")).toBe(true);
+    expect(readsPlaceholder(settings, "trigger.transcript")).toBe(true);
+    expect(readsPlaceholder(settings, "project")).toBe(false);
+    expect(readsPlaceholder("{{clients}}", "client")).toBe(false);
+  });
   it("fails clearly when no file arrives", () => {
     expect(() => planJobs({ primaryInput: "video_url" }, {}, { ...context, inputs: [] })).toThrow(
       /No file reached/,
@@ -183,8 +204,8 @@ describe("the ready-made list", () => {
   });
 
   it("has every ready-made step and the researched workflows", () => {
-    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(33);
-    expect(STARTERS.filter((starter) => starter.group === "recipe")).toHaveLength(40);
+    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(45);
+    expect(STARTERS.filter((starter) => starter.group === "recipe")).toHaveLength(48);
   });
 
   it("starts audio-only automations from audio uploads", () => {

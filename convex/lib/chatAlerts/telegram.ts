@@ -7,9 +7,9 @@ import type { ChatAlert, ChatSender, ChatTarget, SentMessage } from "./index";
  * to decide (`telegram.decide`). Once decided, the message is changed to say so.
  */
 
-/** What a press of Approve or Send back sends back, as "ncat_approve:<runStepId>". */
-export const APPROVE_PREFIX = "ncat_approve:";
-export const SEND_BACK_PREFIX = "ncat_send_back:";
+/** What a press of Approve or Send back sends back, as "takewon_approve:<runStepId>". */
+export const APPROVE_PREFIX = "takewon_approve:";
+export const SEND_BACK_PREFIX = "takewon_send_back:";
 
 /** Whether this dashboard has a Telegram bot set up. */
 export function telegramReady(): boolean {
@@ -83,6 +83,30 @@ export async function call(method: string, body: Record<string, unknown>): Promi
     throw new Error(`Telegram ${method}: ${answer?.description ?? response.status}`);
   }
   return answer.result;
+}
+
+/**
+ * Whether the bot can see a message that tags it in this group. Telegram starts every bot
+ * in privacy mode, which in groups only passes on commands and replies to the bot, so a
+ * plain "@bot do this" never reaches it. The bot hears everything once privacy mode is
+ * off in BotFather (tried on a real group: it counts at once, without adding the bot
+ * again), or when it is an admin of the group. Null when Telegram can't be asked.
+ */
+export async function botHearsGroup(
+  chatId: string,
+): Promise<{ hears: boolean; privacyOff: boolean } | null> {
+  try {
+    const me = (await call("getMe", {})) as { id: number; can_read_all_group_messages?: boolean };
+    const privacyOff = me.can_read_all_group_messages === true;
+    if (privacyOff) return { hears: true, privacyOff };
+    const member = (await call("getChatMember", { chat_id: chatId, user_id: me.id }).catch(
+      () => null,
+    )) as { status?: string } | null;
+    const admin = member?.status === "administrator" || member?.status === "creator";
+    return { hears: admin, privacyOff };
+  } catch {
+    return null;
+  }
 }
 
 /** "chat id:message id" */

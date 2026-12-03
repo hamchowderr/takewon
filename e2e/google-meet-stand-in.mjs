@@ -97,9 +97,19 @@ const server = createServer(async (request, response) => {
     codeNamedRecording(),
   ];
   if (url.pathname === "/drive/v3/files") {
-    // One page, newest first, is all the browser tests need.
+    // One page, newest first, is all the browser tests need. The two narrowings the
+    // watcher adds for shared recordings are honoured as Drive would: without them a check
+    // with shared recordings on took every file in Drive as newly shared.
+    const q = url.searchParams.get("q") ?? "";
+    const notMine = q.includes("not 'me' in owners");
+    const after = Date.parse(/createdTime > '([^']+)'/.exec(q)?.[1] ?? "");
     return send(response, 200, {
-      files: files().sort((a, b) => b.createdTime.localeCompare(a.createdTime)),
+      files: files()
+        .filter(
+          (one) => !notMine || (one.owners ?? [{ me: true }]).every((owner) => owner.me === false),
+        )
+        .filter((one) => !Number.isFinite(after) || Date.parse(one.createdTime) > after)
+        .sort((a, b) => b.createdTime.localeCompare(a.createdTime)),
     });
   }
   const file = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);

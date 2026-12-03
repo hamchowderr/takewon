@@ -4,14 +4,14 @@ import { getFunctionName } from 'convex/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createChatAgentController } from '../../src/mastra/lib/agent-controller';
 import { TURN_USER_KEY, turnContextSections } from '../../src/mastra/lib/turn-context';
-import { type DashClient, useDashClientForTests } from '../../src/mastra/ncat/convex';
-import { forgetSessions, rememberSession } from '../../src/mastra/ncat/session-store';
+import { type DashClient, useDashClientForTests } from '../../src/mastra/takewon/convex';
+import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
 import {
   forgetTeamBriefs,
   teamBriefFor,
   teamModelFor,
   teamSection,
-} from '../../src/mastra/ncat/team-brief';
+} from '../../src/mastra/takewon/team-brief';
 import { createControllerRoutes } from '../../src/mastra/routes/controller';
 import type { ChatServerDeps } from '../../src/mastra/routes/types';
 import { ctx, deps, find } from '../helpers/route-harness';

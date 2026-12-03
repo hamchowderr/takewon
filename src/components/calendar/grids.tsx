@@ -117,7 +117,7 @@ export function MonthGrid({
   ...shared
 }: Shared & { days: Date[]; month: number; onMore: (day: Date) => void }) {
   return (
-    <div className="flex min-w-[44rem] flex-col gap-1">
+    <div className="flex min-w-[36rem] flex-col gap-1">
       <div className="grid grid-cols-7 gap-1" aria-hidden="true">
         {days.slice(0, 7).map((day) => (
           <span key={dayKey(day)} className="text-muted-foreground px-1.5 text-xs font-medium">
@@ -209,7 +209,7 @@ export function WeekGrid({ days, ...shared }: Shared & { days: Date[] }) {
     );
   const columns = "grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] gap-1";
   return (
-    <div className="flex min-w-[44rem] flex-col gap-1">
+    <div className="flex min-w-[36rem] flex-col gap-1">
       <div className={columns}>
         <span />
         {days.map((day) => {
@@ -257,6 +257,123 @@ export function WeekGrid({ days, ...shared }: Shared & { days: Date[] }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+const FULL_DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
+
+/** One day's entries as spaced rows, or a quiet line when the day is empty. */
+function DayList({ day, shared }: { day: Date; shared: Shared }) {
+  const entries = shared.byDay.get(dayKey(day)) ?? [];
+  const { over, handlers } = useDropTarget(() => shared.onDrop(day, null));
+  return (
+    <div
+      data-day={dayKey(day)}
+      {...handlers}
+      className={cn("rounded-lg transition-colors", over && "bg-muted")}
+    >
+      {entries.length > 0 ? (
+        <ul className="flex min-w-0 flex-col gap-1">
+          <Chips entries={entries} shared={shared} />
+        </ul>
+      ) : (
+        <p className="text-muted-foreground px-1.5 py-2 text-sm">Nothing on this day.</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A month on a phone, the way the phone's own calendar shows it: seven narrow columns of
+ * day numbers with a dot for each thing on the day, and the picked day's things listed
+ * underneath. Seven columns of names do not fit across a phone.
+ */
+export function PhoneMonthGrid({
+  days,
+  month,
+  ...shared
+}: Shared & { days: Date[]; month: number }) {
+  const first = days.find((day) => day.getMonth() === month) ?? days[0];
+  const inView = (key: string) =>
+    days.some((day) => dayKey(day) === key && day.getMonth() === month);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const pickedKey =
+    chosen && inView(chosen) ? chosen : inView(shared.today) ? shared.today : dayKey(first);
+  const picked = days.find((day) => dayKey(day) === pickedKey) ?? first;
+  return (
+    <div data-phone-month className="flex flex-col gap-4">
+      <div className="grid grid-cols-7 gap-y-1" aria-hidden="true">
+        {days.slice(0, 7).map((day) => (
+          <span key={dayKey(day)} className="text-muted-foreground text-center text-xs font-medium">
+            {WEEKDAY_FORMAT.format(day).slice(0, 1)}
+          </span>
+        ))}
+      </div>
+      <div className="-mt-3 grid grid-cols-7 gap-y-1">
+        {days.map((day) => {
+          const key = dayKey(day);
+          const count = (shared.byDay.get(key) ?? []).length;
+          const isToday = key === shared.today;
+          const isPicked = key === pickedKey;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={isPicked}
+              aria-label={`${FULL_DAY.format(day)}${count ? `, ${count} planned` : ""}`}
+              onClick={() => setChosen(key)}
+              className="focus-visible:ring-ring/50 flex h-12 flex-col items-center justify-start gap-1 rounded-lg pt-1 outline-none focus-visible:ring-3"
+            >
+              <span
+                className={cn(
+                  "flex size-7 items-center justify-center rounded-full text-sm tabular-nums",
+                  isPicked && !isToday && "bg-selected font-semibold",
+                  isToday && "bg-foreground text-background font-semibold",
+                  !isToday && day.getMonth() !== month && "text-muted-foreground/60",
+                )}
+              >
+                {day.getDate()}
+              </span>
+              <span className="flex h-1.5 items-center gap-0.5">
+                {Array.from({ length: Math.min(count, 3) }, (_, index) => (
+                  <span key={index} className="bg-foreground/60 size-1 rounded-full" />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <section aria-label={FULL_DAY.format(picked)} className="flex flex-col gap-2">
+        <h3 className="text-sm font-medium">{FULL_DAY.format(picked)}</h3>
+        <DayList day={picked} shared={shared} />
+      </section>
+    </div>
+  );
+}
+
+/** A week on a phone: the seven days one under another, each with its things listed. */
+export function PhoneWeekList({ days, ...shared }: Shared & { days: Date[] }) {
+  return (
+    <div data-phone-week className="flex flex-col gap-5">
+      {days.map((day) => (
+        <section
+          key={dayKey(day)}
+          aria-label={FULL_DAY.format(day)}
+          className="flex flex-col gap-2"
+        >
+          <h3
+            className={cn(
+              "text-sm font-medium",
+              dayKey(day) === shared.today ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {FULL_DAY.format(day)}
+            {dayKey(day) === shared.today && " · Today"}
+          </h3>
+          <DayList day={day} shared={shared} />
+        </section>
+      ))}
     </div>
   );
 }

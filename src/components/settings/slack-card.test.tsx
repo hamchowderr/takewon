@@ -1,7 +1,7 @@
 import { api } from "@convex/_generated/api";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { actionOf, answerQuery, mutationOf, toastSuccess } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
@@ -15,6 +15,7 @@ const connected = {
   connectedAt: Date.UTC(2026, 10, 17, 18),
   connectedBy: "Jordan Lee",
   alertChannel: null,
+  myLink: null,
 };
 
 const channels = [
@@ -30,7 +31,7 @@ describe("the Slack card", () => {
     const manifest = JSON.parse(
       new URL(create.getAttribute("href") ?? "").searchParams.get("manifest_json") ?? "",
     );
-    expect(manifest.display_information.name).toBe(`${TEAM.name} Agent`);
+    expect(manifest.display_information.name).toBe("takewon");
     expect(manifest.settings.event_subscriptions.request_url).toMatch(/\/api\/slack\/events$/);
     expect(screen.getByLabelText("Bot User OAuth Token")).toHaveAttribute("type", "password");
     expect(screen.getByLabelText("Signing Secret")).toHaveAttribute("type", "password");
@@ -110,6 +111,28 @@ describe("the Slack card", () => {
     expect(disconnect).toHaveBeenCalledWith({ organizationId: TEAM.id });
   });
 
+  test("someone under another Slack email gets a code to send the app, and can unlink later", async () => {
+    answerQuery(api.slack.forTeam, { ...connected, canEdit: false });
+    actionOf(api.slackReview.channels).mockResolvedValue(channels);
+    const start = mutationOf(api.slack.startLink);
+    start.mockResolvedValue({ code: "A1B2C3D4E5", expiresAt: Date.now() + 900_000 });
+    const { unmount } = renderInApp(<SlackCard />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Link my Slack" }));
+    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    expect(await screen.findByText("link A1B2C3D4E5")).toBeInTheDocument();
+    unmount();
+
+    answerQuery(api.slack.forTeam, { ...connected, myLink: { linkedAt: Date.UTC(2026, 10, 28) } });
+    const unlink = mutationOf(api.slack.unlinkMe);
+    renderInApp(<SlackCard />);
+    expect(screen.getByText(/Linked by hand/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Unlink" }));
+    expect(unlink).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Your Slack account is unlinked"),
+    );
+  });
+
   test("a member sees whether it is connected, and nothing to change", () => {
     answerQuery(api.slack.forTeam, { connected: false, canEdit: false });
     const { unmount } = renderInApp(<SlackCard />);
@@ -128,5 +151,42 @@ describe("the Slack card", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change" })).not.toBeInTheDocument();
+  });
+
+  test("with the dashboard's own Slack app, an owner adds it in one click and pastes nothing", async () => {
+    answerQuery(api.slack.forTeam, { connected: false, canEdit: true, oneClick: true });
+    const start = mutationOf(api.slackOAuth.start);
+    start.mockResolvedValue("https://slack.com/oauth/v2/authorize?client_id=1");
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign, href: window.location.href });
+    renderInApp(<SlackCard />);
+    expect(screen.queryByLabelText("Bot User OAuth Token")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Signing Secret")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Create the Slack app" })).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Add to Slack" }));
+    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "install" });
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith("https://slack.com/oauth/v2/authorize?client_id=1"),
+    );
+    vi.unstubAllGlobals();
+  });
+
+  test("with the dashboard's own Slack app, a teammate connects their Slack with Slack's sign-in", async () => {
+    answerQuery(api.slack.forTeam, { ...connected, oneClick: true });
+    actionOf(api.slackReview.channels).mockResolvedValue(channels);
+    const start = mutationOf(api.slackOAuth.start);
+    start.mockResolvedValue("https://slack.com/openid/connect/authorize?team=T0SALT");
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign, href: window.location.href });
+    renderInApp(<SlackCard />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Connect my Slack" }));
+    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "person" });
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith(
+        "https://slack.com/openid/connect/authorize?team=T0SALT",
+      ),
+    );
+    expect(mutationOf(api.slack.startLink)).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AcceptInvitation } from "@/components/auth/accept-invitation";
+import { AcceptInvitation } from "@/components/auth/accept-invitation.paid";
 import { FullPageLoader } from "@/components/full-page-loader";
 
 export const metadata: Metadata = { title: "Join a team" };

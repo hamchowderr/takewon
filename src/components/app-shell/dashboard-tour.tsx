@@ -1,10 +1,11 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { PRODUCT_NAME } from "@ncat-dash/automation-core";
+import { PRODUCT_NAME } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
 
 import { EDITOR_TOUR } from "@/components/automations/editor-tour";
 import { NEW_AUTOMATION_TOUR } from "@/components/automations/new-automation-tour";
@@ -12,7 +13,7 @@ import { CALENDAR_TOUR } from "@/components/calendar/calendar-tour";
 import { LIBRARY_TOUR } from "@/components/library/library-tour";
 import { PROJECT_TOUR } from "@/components/projects/project-tour";
 import { REVIEW_TOUR } from "@/components/review/review-tour";
-import { BRAND_TOUR } from "@/components/settings/brand-tour";
+import { BRAND_TOUR } from "@/components/brand/brand-tour";
 import type { TourId } from "@/components/tours/page-tour";
 import { useSidebar } from "@/components/ui/sidebar";
 import { type Tour, type TourEnd, TourProvider, useTour } from "@/components/ui/tour";
@@ -52,12 +53,6 @@ export const DASHBOARD_TOUR: Tour = {
       side: "right",
     },
     {
-      id: "tour-uploads",
-      title: "Uploads",
-      content: "Drop a recording here and every automation that watches your uploads starts on it.",
-      side: "right",
-    },
-    {
       id: "tour-runs",
       title: "Runs",
       content:
@@ -75,7 +70,7 @@ export const DASHBOARD_TOUR: Tour = {
       id: "tour-library",
       title: "Library",
       content:
-        "Every video, transcript and caption file you have made, searchable and tagged with the client it is for.",
+        "Upload or drop a recording here and every automation that watches your uploads starts on it. Everything you have made lands here too, searchable and tagged with the client it is for.",
       side: "right",
     },
     {
@@ -88,7 +83,7 @@ export const DASHBOARD_TOUR: Tour = {
       id: "tour-builder",
       title: "Builder",
       content:
-        "For building and testing: try one step on a file by hand, and see every job sent to your toolkit.",
+        "For building and testing: try one step on a file by hand, and see every job as it runs.",
       side: "right",
     },
     {
@@ -101,9 +96,9 @@ export const DASHBOARD_TOUR: Tour = {
     },
     {
       id: "tour-team",
-      title: "Your Team Menu",
+      title: "Your Teams",
       content:
-        "Settings live here: your brand, set once for every automation, plus your team, notifications, Slack, Discord and Telegram. You can take this tour again from your own menu at the bottom.",
+        "Switch between the teams you are on here. Settings, with your brand set once for every automation, open from your own menu at the bottom, where you can also take this tour again.",
       side: "right",
       align: "start",
     },
@@ -154,7 +149,9 @@ export function DashboardTour({ children }: { children: ReactNode }) {
     (tourId: string, how: TourEnd) => {
       if (!TOUR_IDS.has(tourId)) return;
       void end({ tourId: tourId as TourId, how }).then(() => {
-        if (how === "finished") toast.success(again(tourId));
+        // One note at a time: finishing a second tour while the first one's note is still up
+        // replaces it rather than stacking the same words twice.
+        if (how === "finished") toast.success(again(tourId), { id: "tour-again" });
       });
     },
     [end],
@@ -170,17 +167,19 @@ export function DashboardTour({ children }: { children: ReactNode }) {
 
 function StartWhenAsked() {
   const tour = useTour();
-  // Read once, on arrival: the address is tidied straight after.
-  const [asked] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("tour") === "start",
-  );
+  // Read from the router, not once on arrival: Home can be drawn ahead of time while
+  // setting up is still on screen, and is then shown when setting up sends someone there.
+  // The address is tidied straight after.
+  const asked = useSearchParams().get("tour") === "start";
   const ended = useQuery(api.tours.ended, asked ? { tourId: DASHBOARD_TOUR_ID } : "skip");
   const handled = useRef(false);
 
   useEffect(() => {
-    if (!asked || handled.current || ended === undefined) return;
+    if (!asked) {
+      handled.current = false;
+      return;
+    }
+    if (handled.current || ended === undefined) return;
     handled.current = true;
     const url = new URL(window.location.href);
     url.searchParams.delete("tour");

@@ -110,11 +110,14 @@ test.beforeAll(async ({ browser }) => {
   jordan = await signUp(browser, "Jordan Lee", jordanEmail);
   await jordan.getByPlaceholder("Your company or channel").fill("Salt House");
   await jordan.getByRole("button", { name: "Create team" }).click();
-  await jordan.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(jordan.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await jordan.goto("/settings/toolkit");
   await jordan.locator("#baseUrl").fill(TOOLKIT);
   await jordan.locator("#apiKey").fill("stand-in-key-1234");
   await jordan.getByRole("button", { name: "Test and connect" }).click();
-  await expect(jordan.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(jordan.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   // One automation, which only someone on the team can see.
   await jordan.goto("/automations");
@@ -124,7 +127,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test("an owner makes the team's Slack app from a filled-in manifest and connects it", async () => {
-  await jordan.goto("/settings/slack");
+  await jordan.goto("/settings/integrations/slack");
   await expect(jordan.getByRole("heading", { level: 1, name: "Slack" })).toBeVisible();
 
   // The manifest carries the dashboard's own address for events and button presses.
@@ -135,7 +138,7 @@ test("an owner makes the team's Slack app from a filled-in manifest and connects
   expect(manifest.settings.event_subscriptions.request_url).toBe(`${APP}/api/slack/events`);
   expect(manifest.settings.interactivity.request_url).toBe(`${APP}/api/slack/events`);
   expect(manifest.oauth_config.scopes.bot).toContain("users:read.email");
-  expect(manifest.display_information.name).toBe("Salt House Agent");
+  expect(manifest.display_information.name).toBe("takewon");
 
   // A user token is not a bot token.
   await card(jordan).getByLabel("Bot User OAuth Token").fill("xoxp-a-user-token");
@@ -194,7 +197,7 @@ test("someone in Slack who is not on the team is told so, and nothing else happe
 });
 
 test("an owner picks the channel review activity goes to, and the app joins it", async () => {
-  await jordan.goto("/settings/slack");
+  await jordan.goto("/settings/integrations/slack");
   const select = card(jordan).getByRole("combobox", { name: "Review activity" });
   await expect(select).toBeEnabled({ timeout: 30_000 });
   await expect(select).toHaveText(/Not posted/);
@@ -318,8 +321,8 @@ test("the approval waiting comes to Jordan as a Slack message, and Approve there
     value: string;
   }[];
   expect(buttons.map((button) => button.action_id)).toEqual([
-    "ncat_alert_approve",
-    "ncat_alert_send_back",
+    "takewon_alert_approve",
+    "takewon_alert_send_back",
   ]);
 
   // Jordan presses Approve in Slack: Slack posts the press, signed, to the dashboard.
@@ -329,7 +332,7 @@ test("the approval waiting comes to Jordan as a Slack message, and Approve there
       team: { id: slackTeam },
       user: { id: "U0JORDAN" },
       container: { channel_id: message.channel, message_ts: message.ts },
-      actions: [{ action_id: "ncat_alert_approve", value: buttons[0].value }],
+      actions: [{ action_id: "takewon_alert_approve", value: buttons[0].value }],
     }),
   }).toString();
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -351,8 +354,58 @@ test("the approval waiting comes to Jordan as a Slack message, and Approve there
   await expect
     .poll(async () => (await same()).blocks ?? "", { timeout: 30_000 })
     .toContain("Approved by Jordan Lee.");
-  expect((await same()).blocks).not.toContain("ncat_alert_");
+  expect((await same()).blocks).not.toContain("takewon_alert_");
   expect((await same()).text).toBe("Approved by Jordan Lee.");
+});
+
+test("someone whose Slack email differs links their Slack account by hand with a code", async () => {
+  // Jordan's Slack account uses another email, so Slack alone can't tell it is Jordan.
+  await slackUser("U0JORDANWORK", `jordan.work.${stamp}@example.test`, "Jordan Lee");
+
+  await jordan.goto("/settings/integrations/slack");
+  const mine = card(jordan).getByRole("region", { name: "Your Slack account" });
+  await mine.getByRole("button", { name: "Link my Slack" }).click();
+  const shown = mine.locator("[data-slack-link-code]");
+  await expect(shown).toContainText(/link [A-F0-9]{10}/);
+  const code = /link ([A-F0-9]{10})/.exec((await shown.textContent()) ?? "")![1];
+  await jordan.screenshot({ path: test.info().outputPath("slack-link-code.png") });
+
+  // A wrong code links nobody.
+  const wrongTs = `${Math.floor(Date.now() / 1000)}.000610`;
+  await sendEvent({
+    type: "app_mention",
+    user: "U0JORDANWORK",
+    text: `<@${BOT_USER}> link 0000000000`,
+    ts: wrongTs,
+    event_ts: wrongTs,
+    channel: "C0VIDEOTEAM",
+    channel_type: "channel",
+  });
+  await expect
+    .poll(async () => (await repliesIn(wrongTs)).join("\n"), { timeout: 30_000 })
+    .not.toBe("");
+  expect((await repliesIn(wrongTs)).join("\n")).not.toContain("Linked.");
+
+  const ts = `${Math.floor(Date.now() / 1000)}.000600`;
+  const response = await sendEvent({
+    type: "app_mention",
+    user: "U0JORDANWORK",
+    text: `<@${BOT_USER}> link ${code}`,
+    ts,
+    event_ts: ts,
+    channel: "C0VIDEOTEAM",
+    channel_type: "channel",
+  });
+  expect(response.status).toBe(200);
+  await expect
+    .poll(async () => (await repliesIn(ts)).join("\n"), { timeout: 30_000 })
+    .toContain("Linked. I know you as Jordan Lee on the team now");
+
+  // Settings shows the link, and it can be undone.
+  await expect(mine.getByText("Linked by hand")).toBeVisible({ timeout: 30_000 });
+  await jordan.screenshot({ path: test.info().outputPath("slack-linked.png") });
+  await mine.getByRole("button", { name: "Unlink" }).click();
+  await expect(mine.getByRole("button", { name: "Link my Slack" })).toBeVisible();
 });
 
 test("a request not signed with the team's secret is refused", async () => {
@@ -375,7 +428,7 @@ test("a request not signed with the team's secret is refused", async () => {
 });
 
 test("disconnecting stops the agent answering in that workspace", async () => {
-  await jordan.goto("/settings/slack");
+  await jordan.goto("/settings/integrations/slack");
   await card(jordan).getByRole("button", { name: "Disconnect" }).click();
   await expect(card(jordan).getByRole("link", { name: "Create the Slack app" })).toBeVisible();
 });

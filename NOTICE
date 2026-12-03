@@ -1,0 +1,38 @@
+Takewon
+Copyright (c) 2026 Otaku Solutions
+Licensed under the Sustainable Use License, version 1.0. Source files with ".paid." in
+their file name, ".paid" in a folder name, or in a folder named "paid" are under the
+Takewon License instead
+(LICENSE_PAID.md). See LICENSE. Third-party material listed below keeps its own licence.
+Releases published before this change were licensed under the AGPL-3.0-or-later and
+stay available under it.
+
+Takewon is a separate program that talks to the No-Code Architects Toolkit
+(https://github.com/stephengpope/no-code-architects-toolkit, Copyright (c) 2025
+Stephen G. Pope, GPL-2.0) over its web API. It does not include or link the
+toolkit's code. Two pieces of this repository are taken from toolkit material, and are
+reviewed in docs/licensing.md:
+
+- packages/step-catalog/test/toolkit-schemas.json: the request schemas read out
+  of the toolkit's routes, used to check that each step sends what the toolkit
+  accepts. A test fixture only: no shipped code reads it. It keeps the toolkit's
+  licence (GPL-2.0).
+- packages/step-catalog/src/recipes.ts: the FFmpeg compose examples from the
+  toolkit's Postman collection, with the sample values turned into blanks.
+
+packages/agent/LICENSE-mastra-chat-kit covers code from mastra-chat-kit (MIT).
+
+packages/style-library/LICENSE-subtle covers the caption styles in
+packages/style-library/src/builtin/caption-styles-more.ts, which started from the caption
+style files of subtle (https://github.com/0xpratzyy/subtle, MIT). They were rewritten as
+Takewon caption settings under new names; no subtle code is used.
+
+src/components/auth/LICENSE-better-auth-ui covers the sign-in screens and account cards
+from Better Auth UI (https://better-auth-ui.com, MIT), in src/components/auth and
+src/lib/auth.
+
+public/examples holds short example clips for the Motion and Captions settings, cut
+from a NASA interview recorded on the International Space Station. NASA footage is not
+copyrighted (https://www.nasa.gov/nasa-brand-center/images-and-media/); using it does
+not mean NASA endorses Takewon. The clips were drawn with the toolkit as described in
+scripts/settings-examples/README.md.

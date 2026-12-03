@@ -27,7 +27,7 @@ function Segmented<T extends string>({
       value={value}
       onValueChange={(next) => onValueChange(next as T)}
       className={cn(
-        "flex h-9 bg-foreground/[0.055] w-full items-stretch gap-0.5 rounded-[11px] p-[3px]",
+        "flex h-9 pointer-coarse:h-12 bg-foreground/[0.055] w-full items-stretch gap-0.5 rounded-[11px] p-[3px]",
         className,
       )}
       {...props}
@@ -49,7 +49,8 @@ function Segmented<T extends string>({
   );
 }
 
-const track = "flex h-9 items-stretch gap-0.5 rounded-[11px] bg-foreground/[0.055] p-[3px]";
+const track =
+  "flex h-9 pointer-coarse:h-12 items-stretch gap-0.5 rounded-[11px] bg-foreground/[0.055] p-[3px]";
 const piece =
   "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-w-0 items-center justify-center gap-1.5 truncate rounded-lg px-3 text-sm font-medium transition-[color,background-color,box-shadow] outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 const raised =

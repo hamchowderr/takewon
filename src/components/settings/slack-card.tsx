@@ -57,6 +57,36 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 const NONE = "none";
 
+const RESULTS: Record<string, { ok: boolean; text: string }> = {
+  added: { ok: true, text: "Slack is connected" },
+  linked: { ok: true, text: "Your Slack account is connected" },
+  cancelled: { ok: false, text: "Slack was not connected" },
+  taken: { ok: false, text: "That Slack workspace is already connected to another team" },
+  wrong_workspace: {
+    ok: false,
+    text: "That Slack account is in a different workspace from your team's",
+  },
+  not_member: { ok: false, text: "You're not on this team" },
+  expired: { ok: false, text: "That took too long. Try again." },
+  not_ready: { ok: false, text: "Slack is not set up on this dashboard yet" },
+  refused: { ok: false, text: "Slack did not allow it. Try again." },
+  unreachable: { ok: false, text: "Slack could not be reached. Try again in a minute." },
+};
+
+/** Says how adding the app or connecting an account went, once, when Slack sends them back. */
+function useSlackResult() {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("slack");
+    if (!result) return;
+    const found = RESULTS[result] ?? RESULTS.refused;
+    if (found.ok) toast.success(found.text);
+    else toast.error(found.text);
+    url.searchParams.delete("slack");
+    window.history.replaceState(null, "", url.toString());
+  }, []);
+}
+
 type Channel = { id: string; name: string; private: boolean };
 
 /**
@@ -175,11 +205,99 @@ function ReviewAlerts({
  * the team owns, made in one click from a filled-in manifest: no outside service, and
  * nothing to pay for.
  */
+/**
+ * For someone whose Slack profile email is not the one they use here: a one-time code to
+ * send to the team's Slack app, which then knows that Slack account is them.
+ */
+function MySlackLink({ linkedAt, oneClick }: { linkedAt: number | null; oneClick: boolean }) {
+  const team = useActiveTeam();
+  const startLink = useMutation(api.slack.startLink);
+  const signInWithSlack = useMutation(api.slackOAuth.start);
+  const unlinkMe = useMutation(api.slack.unlinkMe);
+  const [code, setCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onStart() {
+    setBusy(true);
+    try {
+      if (oneClick) {
+        // Sign in with Slack proves which Slack account is theirs. Nothing to copy.
+        window.location.assign(await signInWithSlack({ organizationId: team.id, kind: "person" }));
+        return;
+      }
+      const made = await startLink({ organizationId: team.id });
+      setCode(made.code);
+    } catch (err) {
+      toast.error(errorMessage(err, "No code could be made. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onUnlink() {
+    setBusy(true);
+    try {
+      await unlinkMe({ organizationId: team.id });
+      setCode(null);
+      toast.success("Your Slack account is unlinked");
+    } catch (err) {
+      toast.error(errorMessage(err, "That could not be unlinked. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-2" aria-label="Your Slack account">
+      <p className="text-sm font-medium">Your Slack account</p>
+      {linkedAt ? (
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span>
+            {oneClick ? "Connected" : "Linked by hand"}
+            <span className="text-muted-foreground">
+              {" "}
+              ·{" "}
+              {new Date(linkedAt).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </span>
+          </span>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onUnlink}>
+            Unlink
+          </Button>
+        </div>
+      ) : code ? (
+        <p className="text-sm" data-slack-link-code>
+          Send <code className="bg-muted rounded px-1.5 py-0.5 font-mono">link {code}</code> to the
+          app in Slack within 15 minutes, in a direct message or by tagging it.
+        </p>
+      ) : (
+        <>
+          <p className="text-muted-foreground text-sm">
+            {oneClick
+              ? "Is your Slack email different from the one you use here? Connect your Slack account so the agent knows it's you."
+              : "Is your Slack email different from the one you use here? Link your Slack account by hand instead."}
+          </p>
+          <div>
+            <Button size="sm" variant="outline" disabled={busy} onClick={onStart}>
+              {oneClick ? "Connect my Slack" : "Link my Slack"}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function SlackCard() {
   const team = useActiveTeam();
   const slack = useQuery(api.slack.forTeam, { organizationId: team.id });
   const connect = useAction(api.slack.connect);
   const disconnect = useMutation(api.slack.disconnect);
+  const startSlack = useMutation(api.slackOAuth.start);
+  useSlackResult();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<"save" | "remove" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -189,7 +307,19 @@ export function SlackCard() {
   if (slack === null) return null;
 
   const here = origin();
-  const showForm = slack.canEdit && (editing || !slack.connected);
+  // With this dashboard's own Slack app there is nothing to paste: "Add to Slack" only.
+  const showForm = !slack.oneClick && slack.canEdit && (editing || !slack.connected);
+  const showAdd = slack.oneClick && slack.canEdit && !slack.connected;
+
+  async function onAdd() {
+    setBusy("save");
+    try {
+      window.location.assign(await startSlack({ organizationId: team.id, kind: "install" }));
+    } catch (caught) {
+      toast.error(errorMessage(caught, "Slack could not be opened. Try again."));
+      setBusy(null);
+    }
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -228,7 +358,7 @@ export function SlackCard() {
 
   async function copyManifest() {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(slackManifest(here, team.name), null, 2));
+      await navigator.clipboard.writeText(JSON.stringify(slackManifest(here), null, 2));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -254,14 +384,20 @@ export function SlackCard() {
             </dd>
           </dl>
           <p className="text-muted-foreground text-sm">
-            The agent knows people by the email address on their Slack profile, and does only what
-            they could do here. Someone not on the team gets a note saying so.
+            The agent knows people by the email address on their Slack profile, or by the Slack
+            account they linked below, and does only what they could do here. Someone not on the
+            team gets a note saying so.
           </p>
           <ReviewAlerts channel={slack.alertChannel} canEdit={slack.canEdit} />
+          <MySlackLink linkedAt={slack.myLink?.linkedAt ?? null} oneClick={slack.oneClick} />
           {slack.canEdit && (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setEditing(true)} disabled={busy !== null}>
-                Change
+              <Button
+                variant="outline"
+                onClick={() => (slack.oneClick ? void onAdd() : setEditing(true))}
+                disabled={busy !== null}
+              >
+                {slack.oneClick ? "Add to another workspace" : "Change"}
               </Button>
               <Button variant="ghost" onClick={onRemove} disabled={busy !== null}>
                 {busy === "remove" ? "Disconnecting" : "Disconnect"}
@@ -275,6 +411,18 @@ export function SlackCard() {
         <p className="text-muted-foreground text-sm">
           Slack is not connected yet. A team owner or admin can connect it here.
         </p>
+      )}
+
+      {showAdd && (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-muted-foreground text-sm">
+            Add the agent to your Slack workspace. Slack asks you to allow it, then brings you back
+            here. People on the team can then tag it or message it in Slack.
+          </p>
+          <Button onClick={() => void onAdd()} disabled={busy !== null}>
+            {busy === "save" ? "Opening Slack" : "Add to Slack"}
+          </Button>
+        </div>
       )}
 
       {showForm && (
@@ -295,7 +443,7 @@ export function SlackCard() {
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm">
-                  <a href={createSlackAppUrl(here, team.name)} target="_blank" rel="noreferrer">
+                  <a href={createSlackAppUrl(here)} target="_blank" rel="noreferrer">
                     <ExternalLink />
                     Create the Slack app
                   </a>

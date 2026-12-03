@@ -38,3 +38,20 @@ and said the team has one automation, called "New automation", switched off with
 yet. There are three files: the answer itself and the thread title, which a smaller model
 writes. Each match was cut down to the question, because Slack shows the bot's tag as
 "@Agent" and each run gets its own message id.
+
+One look study, recorded 2026-11-21 by the browser tests (`RECORD_AGENT=1 pnpm test:e2e
+e2e/looks.spec.ts`): The dashboard sends the sheet of six frames FFmpeg took from the
+stand-in clip, uploaded as "Crew interview reel.webm". The model saw a colour-bar test
+pattern filling the frame, no grade and no captions, and said so. Its match was cut down to
+the sample's name line.
+
+One translation, recorded 2026-11-22 by the browser tests (`RECORD_AGENT=1 pnpm test:e2e
+e2e/translation.spec.ts`): the two subtitle lines of the stand-in clip ("Welcome back to the
+station.", "Today we talk about pricing your edits.") translated into Spanish by
+`anthropic/claude-haiku-5-5` (SIMPLE_CHAT_MODEL), one string per line as asked.
+
+One Best Moments answer, recorded 2026-11-29 by the browser tests (`RECORD_AGENT=1 pnpm
+test:e2e e2e/virality-score.spec.ts`): the 40-second stand-in pricing talk
+(`TALK_SEGMENTS` in `e2e/stand-ins.mjs`), three TikTok clips of 3 to 15 seconds. The model
+rated each pick on hook, flow, value and fit; the browser test checks each clip shows its
+virality score, highest first, and sorts into the order the words are said.

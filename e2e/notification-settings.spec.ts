@@ -52,11 +52,14 @@ test.beforeAll(async ({ browser }) => {
   jordan = await signUp(browser, "Jordan Lee", emailOf("jordan"));
   await jordan.getByPlaceholder("Your company or channel").fill("Salt House");
   await jordan.getByRole("button", { name: "Create team" }).click();
-  await jordan.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(jordan.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await jordan.goto("/settings/toolkit");
   await jordan.locator("#baseUrl").fill(TOOLKIT);
   await jordan.locator("#apiKey").fill("stand-in-key-1234");
   await jordan.getByRole("button", { name: "Test and connect" }).click();
-  await expect(jordan.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(jordan.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   const [team] = await auth<{ id: string }[]>(jordan, "organization/list");
   maya = await signUp(browser, "Maya Ortiz", emailOf("maya"));
@@ -77,9 +80,9 @@ test("each member sees every kind of news with a bell and an email switch", asyn
   await maya.goto("/settings/notifications");
   await expect(maya.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
   const rows = card(maya).locator("[data-notification]");
-  await expect(rows).toHaveCount(7);
-  await expect(card(maya).getByRole("switch", { name: /in the Inbox/ })).toHaveCount(7);
-  await expect(card(maya).getByRole("switch", { name: /by email/ })).toHaveCount(7);
+  await expect(rows).toHaveCount(10);
+  await expect(card(maya).getByRole("switch", { name: /in the Inbox/ })).toHaveCount(10);
+  await expect(card(maya).getByRole("switch", { name: /by email/ })).toHaveCount(10);
   // Every kind starts on, except finished runs, which start off for the bell and email.
   for (const name of [/: in the Inbox$/, /: by email$/]) {
     for (const toggle of await card(maya).getByRole("switch", { name }).all()) {

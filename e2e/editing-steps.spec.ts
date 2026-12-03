@@ -10,7 +10,7 @@ const FILES = "http://127.0.0.1:8766";
 const slow = (ms: number) =>
   process.env.SLOW ? new Promise((done) => setTimeout(done, ms)) : null;
 
-test("brand files are set once, and the editing ready-mades take them from Settings", async ({
+test("brand files are set once, and the editing ready-mades take them from the brand kit", async ({
   page,
 }) => {
   await page.goto("/sign-up");
@@ -21,24 +21,27 @@ test("brand files are set once, and the editing ready-mades take them from Setti
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill("Moreno Studio");
   await page.getByRole("button", { name: "Create team" }).click();
-  await page.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   // Brand: a card template, an intro and an outro, once.
-  await page.goto("/settings/brand");
+  await page.goto("/brand/team");
   await expect(page.getByText("Card template", { exact: true })).toBeVisible();
   await slow(1200);
-  await page.locator("#brand-color").fill("#E4572E");
+  await page.getByLabel("Main colour", { exact: true }).fill("#E4572E");
   await page.getByLabel("Card template: address of the file").fill(`${FILES}/brand/card.jpg`);
   await slow(600);
   await page.getByLabel("Intro: address of the file").fill(`${FILES}/brand/intro.mp4`);
   await slow(600);
   await page.getByLabel("Outro: address of the file").fill(`${FILES}/brand/outro.mp4`);
   await slow(800);
-  await page.getByRole("button", { name: "Save brand" }).click();
+  await page.getByRole("button", { name: "Save brand kit" }).click();
   await expect(page.getByText("Saved")).toBeVisible();
   await slow(1500);
 
@@ -50,9 +53,9 @@ test("brand files are set once, and the editing ready-mades take them from Setti
   await page.getByLabel("Find a ready-made automation").fill("green screen");
   await slow(1500);
   await page.getByLabel("Find a ready-made automation").fill("podcast");
-  await expect(page.getByText("Podcast package", { exact: true })).toBeVisible();
+  await expect(page.getByText("Podcast Package", { exact: true })).toBeVisible();
   await slow(1500);
-  await page.getByText("Podcast package", { exact: true }).click();
+  await page.getByText("Podcast Package", { exact: true }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const steps = page.locator(".react-flow__node-step");
   await expect(steps).toHaveCount(4);
@@ -69,7 +72,7 @@ test("brand files are set once, and the editing ready-mades take them from Setti
   await page.goto("/automations/new");
   await page.getByLabel("Find a ready-made automation").fill("thumbnail choices");
   await slow(1200);
-  await page.getByText("Thumbnail choices with your title", { exact: true }).click();
+  await page.getByText("Thumbnail Choices With Your Title", { exact: true }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   await expect(steps).toHaveCount(2);
   await slow(1200);

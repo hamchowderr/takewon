@@ -16,7 +16,7 @@ const followOns = STARTERS.filter(isFollowOn);
 const byId = (id: string) => STARTERS.find((starter) => starter.id === id)!;
 
 describe("ready-made follow-ons", () => {
-  it("are the nine that carry on from another automation, in their own category", () => {
+  it("are the eleven that carry on from another automation, in their own category", () => {
     expect(followOns.map((starter) => starter.id)).toEqual([
       "brand-every-clip",
       "ready-to-post",
@@ -24,9 +24,11 @@ describe("ready-made follow-ons", () => {
       "backup-follow-speaker",
       "backup-clips-follow-speaker",
       "clips-from-episode",
+      "caption-cleaned-recording",
       "episode-video-youtube",
       "lyric-video-vertical",
       "thumbnail-choices-after",
+      "branded-thumbnails-after",
     ]);
     for (const starter of followOns) {
       expect(starter.category, starter.id).toBe("after");
@@ -104,16 +106,16 @@ describe("ready-made follow-ons", () => {
 
   it("say on their card what they run after", () => {
     expect(followedNames(byId("lyric-video-vertical"))).toEqual([
-      "Lyric video with highlighted words",
+      "Lyric Video With Highlighted Words",
     ]);
     expect(followsLine(byId("lyric-video-vertical"))).toBe(
-      "Runs after Lyric video with highlighted words",
+      "Runs after Lyric Video With Highlighted Words",
     );
     expect(followsLine(byId("thumbnail-choices-after"))).toBe(
-      "Runs after Talking head with B-Roll or Captioned video with your end card",
+      "Runs after Talking Head With B-Roll or Captioned Video With Your End Card",
     );
     expect(followsLine(byId("backup-follow-speaker"))).toBe(
-      "Runs if Vertical that follows the speaker fails",
+      "Runs if Vertical That Follows The Speaker fails",
     );
     expect(followsLine(byId("caption-uploads"))).toBeNull();
   });

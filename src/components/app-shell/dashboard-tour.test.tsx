@@ -6,7 +6,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTour } from "@/components/ui/tour";
 import { TeamContext } from "@/lib/team-context";
-import { answerQuery, mutationOf, toastSuccess } from "@/test/convex";
+import { answerQuery, mutationOf, place, toastSuccess } from "@/test/convex";
 import { TEAM } from "@/test/render";
 
 import { AppSidebar } from "./app-sidebar";
@@ -18,7 +18,7 @@ function StartButton() {
 }
 
 function renderTour({ withMenu = false } = {}) {
-  render(
+  const ui = (
     <TeamContext.Provider value={TEAM}>
       <TooltipProvider>
         <SidebarProvider>
@@ -38,8 +38,9 @@ function renderTour({ withMenu = false } = {}) {
           </DashboardTour>
         </SidebarProvider>
       </TooltipProvider>
-    </TeamContext.Provider>,
+    </TeamContext.Provider>
   );
+  return { ...render(ui), ui };
 }
 
 const card = () => screen.queryByRole("dialog");
@@ -60,7 +61,7 @@ describe("the tour of the dashboard", () => {
   test("walks through every part, one card at a time, and notes when it is finished", async () => {
     renderTour();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    expect(card()).toHaveTextContent("Welcome to Kontifi");
+    expect(card()).toHaveTextContent("Welcome to takewon");
     expect(card()).toHaveTextContent(`Step 1 of ${DASHBOARD_TOUR.steps.length}`);
     // The first card has nothing to go back to.
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
@@ -69,13 +70,13 @@ describe("the tour of the dashboard", () => {
     expect(card()).toHaveTextContent("Home");
     expect(card()).toHaveTextContent("Step 2 of");
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(card()).toHaveTextContent("Welcome to Kontifi");
+    expect(card()).toHaveTextContent("Welcome to takewon");
 
     fireEvent.click(screen.getByRole("button", { name: "Show me" }));
     for (let step = 2; step < DASHBOARD_TOUR.steps.length; step++) {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     }
-    expect(card()).toHaveTextContent("Your Team Menu");
+    expect(card()).toHaveTextContent("Your Teams");
     expect(mutationOf(api.tours.end)).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
     expect(card()).toBeNull();
@@ -84,7 +85,9 @@ describe("the tour of the dashboard", () => {
       how: "finished",
     });
     await act(async () => {});
-    expect(toastSuccess).toHaveBeenCalledWith("You can take the tour again from your menu.");
+    expect(toastSuccess).toHaveBeenCalledWith("You can take the tour again from your menu.", {
+      id: "tour-again",
+    });
   });
 
   test("closes part way with the cross or Escape, and notes that it was closed", async () => {
@@ -106,14 +109,16 @@ describe("the tour of the dashboard", () => {
 
   test("starts by itself when setting up sends someone new to Home, and tidies the address", async () => {
     window.history.replaceState(null, "", "/?tour=start");
+    place.search = "?tour=start";
     renderTour();
     await act(async () => {});
-    expect(card()).toHaveTextContent("Welcome to Kontifi");
+    expect(card()).toHaveTextContent("Welcome to takewon");
     expect(window.location.search).toBe("");
   });
 
   test("does not start by itself for someone who has had it already", async () => {
     window.history.replaceState(null, "", "/?tour=start");
+    place.search = "?tour=start";
     answerQuery(api.tours.ended, true);
     renderTour();
     await act(async () => {});
@@ -147,6 +152,8 @@ describe("the tour of the dashboard", () => {
       const words = String(step.title).split(" ");
       words.forEach((word, i) => {
         if (i > 0 && small.has(word)) return;
+        // The product name is always lowercase.
+        if (word === "takewon") return;
         expect(word[0], `"${step.title}"`).toBe(word[0]!.toUpperCase());
       });
     }

@@ -33,17 +33,24 @@ import { dataSubagent } from '../agents/data';
 import { researchSubagentFor } from '../agents/research';
 import { reviewerSubagent } from '../agents/reviewer';
 import { writerSubagent } from '../agents/writer';
-import { chatChannels } from '../ncat/channels';
+import { chatChannels } from '../takewon/channels';
 import type { ScreencastBrowser } from '../routes/types';
 import { type ChatFeatures, features as defaultFeatures } from './features';
 import { DISCOVERY_BACKOFF_MS, disconnectFirecrawl, getFirecrawlTools } from './firecrawl';
 import { createDefaultMemory, getSharedStore } from './memory';
-import { AUTO_ALLOWED_TOOLS, PLAN_MODE_TOOLS, resolveToolCategory } from './tool-categories';
+import {
+  AUTO_ALLOWED_TOOLS,
+  PLAN_MODE_TOOLS,
+  resolveToolCategory,
+  TRY_MODE_TOOLS,
+} from './tool-categories';
+import { TRY_MODE_INSTRUCTIONS, tryResourceOf } from './try-it';
 import { withTurnContext } from './turn-context';
 import { createWorkThreads, openWorkSession, type WorkThreads } from './work-threads';
 import {
   createBrowser,
   createChatWorkspace,
+  chatWorkspaceFor,
   getChatBrowserInstance,
   getChatWorkspace,
   WORKSPACE_ROOT,
@@ -74,8 +81,8 @@ export const CHAT_RESOURCE_ID = 'chat-kit-user';
 /**
  * The specialist roster for a set of RESOLVED features (lib/features.ts — `data` is
  * already off without Dolt, `code` without a sandbox, `research` without Firecrawl or
- * a browser). Research reads the web through whichever of those is on, and keeps
- * `searchKnowledge` only while the demo tools are on.
+ * a browser). Research reads the web through whichever of those is on, and gets
+ * Knowledge's read tools while Knowledge is on.
  */
 export function chatSubagents(f: ChatFeatures): AgentControllerSubagent[] {
   // Each gets today's date after its own instructions, and the same cache breakpoints, as
@@ -129,7 +136,7 @@ export function createChatAgentController(opts?: {
    * nothing is double-provisioned. Omit it (tests) to build a throwaway workspace from
    * the `browser` option instead, keeping AIMock runs hermetic.
    */
-  workspace?: Workspace;
+  workspace?: Workspace | ((ctx: { requestContext: { get(key: string): unknown } }) => Workspace | undefined);
   /** Chat apps (Slack, Discord) the controller also answers in. The live singleton passes the team apps. */
   channels?: AgentControllerChannelsConfig;
 }): AgentController {
@@ -339,7 +346,8 @@ export function getChatAgentControllerInstance(): AgentController {
   // the chat agent carries (getChatWorkspace), so Studio + the controller + the
   // screencast route all point at one workspace/browser. No double-provision.
   instance ??= createChatAgentController({
-    workspace: getChatWorkspace(),
+    // Each session gets its team's own workspace (lib/workspace.ts, chatWorkspaceFor).
+    workspace: ({ requestContext }) => chatWorkspaceFor(requestContext),
     storage: createAgentControllerStore(),
     channels: chatChannels(),
   });
@@ -412,5 +420,15 @@ export async function getChatSession(resourceId: string = CHAT_RESOURCE_ID): Pro
   for (const tool of AUTO_ALLOWED_TOOLS) {
     session.grantTool(tool);
   }
+  return session;
+}
+
+/**
+ * The Session a person tries the team's agent in (lib/try-it.ts): its own resource id, so
+ * its threads and memory stay apart from their real chats, always in the `try` mode.
+ */
+export async function getChatTrySession(resourceId: string = CHAT_RESOURCE_ID): Promise<Session> {
+  const session = await getChatSession(tryResourceOf(resourceId));
+  if (session.mode.get() !== 'try') await session.mode.switch({ modeId: 'try' });
   return session;
 }

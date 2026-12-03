@@ -8,6 +8,8 @@
  * graphics" to an automation, the AI's plan is used instead of these rules (aiPlan on the
  * plan step's run step).
  */
+import { TOOLKIT_SOUNDS, type ToolkitSound } from "@takewon/step-catalog";
+
 import { type Chapter, findQuote, quoteKeys, type Word } from "./moments";
 
 // ---------------------------------------------------------------------------------------
@@ -23,6 +25,16 @@ export const MOTION_PIECE_TYPES = [
   "quote",
   "transition",
   "logo",
+  "big_text",
+  "graph",
+  "doodle",
+  "checklist",
+  "cards",
+  "wall",
+  "phone",
+  "orbit",
+  "ransom",
+  "waveform",
 ] as const;
 export type MotionPieceType = (typeof MOTION_PIECE_TYPES)[number];
 
@@ -48,9 +60,10 @@ export interface MotionPieceInfo {
   description: string;
   /** Seconds it shows for when nothing else is said. */
   seconds: number;
-  sound: MotionSound;
+  /** Its own sound; null for a piece that stays quiet (a sound wave sits under speech). */
+  sound: MotionSound | null;
   /** Where it sits, so two pieces in one place never show at once. */
-  place: "middle" | "bottom" | "side" | "corner";
+  place: "middle" | "bottom" | "side" | "corner" | "top";
 }
 
 /** Matches the toolkit's pieces (services/v1/video/motion/pieces.py). */
@@ -129,8 +142,99 @@ export const MOTION_PIECES: MotionPieceInfo[] = [
   },
 ];
 
+/**
+ * Pieces the toolkit can draw that a style does not switch on in Settings > Motion: the
+ * Add Motion Graphics step's own switches use them (big words behind the speaker), and the
+ * agent can place them when asked.
+ */
+export const MOTION_EXTRA_PIECES: MotionPieceInfo[] = [
+  {
+    type: "big_text",
+    title: "Big words",
+    description: "Huge words across the top of the frame, best behind the speaker's head.",
+    seconds: 3,
+    sound: "impact",
+    place: "top",
+  },
+  {
+    type: "graph",
+    title: "Rising graph",
+    description: "A line that shoots up, with a tag such as 10X and labels such as months.",
+    seconds: 3.5,
+    sound: "riser",
+    place: "top",
+  },
+  {
+    type: "doodle",
+    title: "Doodle",
+    description: "A hand-drawn crown, star, heart, arrow, burst or circle, just above the head.",
+    seconds: 2.5,
+    sound: "pop",
+    place: "top",
+  },
+  {
+    type: "checklist",
+    title: "Tick list",
+    description: "Up to six lines ticked off one after another at the bottom.",
+    seconds: 4,
+    sound: "tick",
+    place: "bottom",
+  },
+  {
+    type: "cards",
+    title: "Comment cards",
+    description:
+      "Up to six short lines, such as comments, popping in as white cards down the sides.",
+    seconds: 3,
+    sound: "pop",
+    place: "side",
+  },
+  {
+    type: "wall",
+    title: "Photo wall",
+    description:
+      "Up to nine pictures landing one by one as a wall of tiles, best behind the speaker.",
+    seconds: 3,
+    sound: "pop",
+    place: "middle",
+  },
+  {
+    type: "phone",
+    title: "Phone",
+    description: "One picture, such as a screenshot, on a phone that slides up.",
+    seconds: 3,
+    sound: "slide",
+    place: "side",
+  },
+  {
+    type: "orbit",
+    title: "Orbiting pictures",
+    description: "Up to six pictures circling the speaker, passing behind and in front of them.",
+    seconds: 3.5,
+    sound: "whoosh",
+    place: "middle",
+  },
+  {
+    type: "ransom",
+    title: "Cut-out letters",
+    description: "A few words, such as 100%, in letters cut from paper scraps.",
+    seconds: 2.5,
+    sound: "click",
+    place: "middle",
+  },
+  {
+    type: "waveform",
+    title: "Sound wave",
+    description: "A sound wave in the brand colour across the frame, with no sound of its own.",
+    seconds: 3,
+    sound: null,
+    place: "middle",
+  },
+];
+
 export const pieceInfo = (type: MotionPieceType): MotionPieceInfo =>
-  MOTION_PIECES.find((piece) => piece.type === type)!;
+  (MOTION_PIECES.find((piece) => piece.type === type) ??
+    MOTION_EXTRA_PIECES.find((piece) => piece.type === type))!;
 
 export const SOUND_LABELS: Record<MotionSound, string> = {
   whoosh: "Whoosh",
@@ -199,6 +303,63 @@ export const PRESET_GROUPS = [
 export type PresetGroup = (typeof PRESET_GROUPS)[number];
 
 /** A look a team can change after picking it. */
+/**
+ * Designs the toolkit draws a lower third, title, chapter, follow card, quote or logo in (its
+ * motion `design`); the first of each is the toolkit's own when none is set. Layout only:
+ * colour and font still come from the brand.
+ */
+export const TITLE_DESIGNS = {
+  lower_third: ["bar", "box", "line", "pill", "news"],
+  title: ["stack", "box", "outline", "underline", "frame"],
+  chapter: ["band", "corner", "line"],
+  follow: ["card", "dark", "pill", "full"],
+  quote: ["card", "big", "accent", "line"],
+  logo: ["corner", "sting", "center"],
+} as const;
+/** Every piece type that has designs. */
+export type DesignedPieceType = keyof typeof TITLE_DESIGNS;
+export type TitleDesigns = { [K in DesignedPieceType]?: (typeof TITLE_DESIGNS)[K][number] };
+export const DESIGNED_PIECE_TYPES = Object.keys(TITLE_DESIGNS) as DesignedPieceType[];
+/** The pieces a titles kit lays out (follow cards and quotes have kits of their own). */
+export const TITLE_PIECE_TYPES = [
+  "lower_third",
+  "title",
+  "chapter",
+] as const satisfies readonly DesignedPieceType[];
+export type TitlePieceType = (typeof TITLE_PIECE_TYPES)[number];
+
+/** Only the designs each piece really has. */
+export function tidyTitleDesigns(value: unknown): TitleDesigns | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const out: Record<string, string> = {};
+  for (const type of DESIGNED_PIECE_TYPES) {
+    const design = (value as Record<string, unknown>)[type];
+    if ((TITLE_DESIGNS[type] as readonly string[]).includes(design as string)) {
+      out[type] = design as string;
+    }
+  }
+  return Object.keys(out).length ? (out as TitleDesigns) : undefined;
+}
+
+/**
+ * A sound kit's swaps: for each of the nine sounds styles use, the toolkit sound played
+ * instead. Left out, a sound plays as it is.
+ */
+export type SoundSet = Partial<Record<MotionSound, ToolkitSound>>;
+
+/** Only swaps from one of the nine to a sound the toolkit has. */
+export function tidySoundSet(value: unknown): SoundSet | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const out: SoundSet = {};
+  for (const sound of MOTION_SOUNDS) {
+    const swap = (value as Record<string, unknown>)[sound];
+    if (TOOLKIT_SOUNDS.includes(swap as ToolkitSound) && swap !== sound) {
+      out[sound] = swap as ToolkitSound;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export interface MotionStyle {
   look: MotionLook;
   busy: MotionBusy;
@@ -209,6 +370,10 @@ export interface MotionStyle {
   sound: SoundLevel;
   /** Whether the AI plan may show things that are typical but not said (a helmet for "gear"). */
   showsUnsaid: boolean;
+  /** How lower thirds, titles and chapters are laid out (from a titles kit). Left out: the toolkit's own. */
+  designs?: TitleDesigns;
+  /** The sounds played in place of the usual ones (from a sound kit). Left out: the usual. */
+  soundSet?: SoundSet;
 }
 
 export interface MotionPreset {
@@ -598,6 +763,8 @@ export function tidyMotionSetup(
           sound: oneOf(SOUND_LEVELS, style.sound, base.style.sound),
           showsUnsaid:
             typeof style.showsUnsaid === "boolean" ? style.showsUnsaid : base.style.showsUnsaid,
+          ...(tidyTitleDesigns(style.designs) ? { designs: tidyTitleDesigns(style.designs) } : {}),
+          ...(tidySoundSet(style.soundSet) ? { soundSet: tidySoundSet(style.soundSet) } : {}),
         },
         hostName: text(input.hostName, 60, "name"),
         hostRole: text(input.hostRole, 60, "role"),
@@ -618,7 +785,13 @@ export function tidyMotionSetup(
 export function motionSetupFor(team: MotionSetup, presetId: unknown): MotionSetup {
   const picked = getPreset(presetId);
   if (!picked || picked.id === team.preset) return team;
-  return { ...team, preset: picked.id, style: picked.style };
+  // Another preset's style, still in the team's title designs and sounds (they come from its kits).
+  const { designs, soundSet } = team.style;
+  return {
+    ...team,
+    preset: picked.id,
+    style: { ...picked.style, ...(designs ? { designs } : {}), ...(soundSet ? { soundSet } : {}) },
+  };
 }
 
 /** The setup as a short text for a model or the agent. */
@@ -648,6 +821,162 @@ export interface PlacedPiece {
   image?: string;
   /** A sound other than the piece's own, or null for none. Left out: the piece's own. */
   sound?: MotionSound | null;
+  /** "behind" draws it between the background and the speaker. Left out: in front. */
+  layer?: "front" | "behind";
+  /** The lines of a tick list, or the labels along a graph. */
+  items?: string[];
+  /** The doodle's shape. */
+  shape?: DoodleShape;
+  /** Pictures for a photo wall, a phone or orbiting pictures (links). */
+  images?: string[];
+  /** Big words: a tall serif masthead (left out) or chrome letters. */
+  look?: "masthead" | "glass";
+}
+
+export const DOODLE_SHAPES = ["crown", "star", "heart", "arrow", "burst", "circle"] as const;
+export type DoodleShape = (typeof DOODLE_SHAPES)[number];
+
+export const OUTLINE_STYLES = ["sketch", "sticker"] as const;
+export type OutlineStyle = (typeof OUTLINE_STYLES)[number];
+export const OUTLINE_STYLE_LABELS: Record<OutlineStyle, string> = {
+  sketch: "Hand-drawn line",
+  sticker: "Sticker",
+};
+
+/** An outline around the speaker, from and to, in seconds. */
+export interface PlacedOutline {
+  start: number;
+  duration: number;
+  /** A hand-drawn line (the toolkit's default) or a thick sticker ring. */
+  style?: OutlineStyle;
+  color?: string;
+}
+
+/** The camera moves the toolkit makes (its zooms). */
+export const ZOOM_STYLES = [
+  "punch",
+  "through",
+  "dolly",
+  "pop",
+  "inset",
+  "paper",
+  "pullout",
+] as const;
+export type ZoomStyle = (typeof ZOOM_STYLES)[number];
+/** The moves the step's punch-ins can use; the rest need a picture or change the whole frame. */
+export const PUNCH_STYLES = ["punch", "through", "dolly"] as const;
+export type PunchStyle = (typeof PUNCH_STYLES)[number];
+export const PUNCH_STYLE_LABELS: Record<PunchStyle, string> = {
+  punch: "Punch in",
+  through: "Push through with a blur",
+  dolly: "Room pushes in behind you",
+};
+
+/** A camera move on the picture. */
+export interface PlacedZoom {
+  start: number;
+  duration: number;
+  scale: number;
+  /** Left out: a punch-in. */
+  style?: ZoomStyle;
+  /** The picture an inset or pull-out sits on. */
+  image?: string;
+}
+
+/**
+ * Speaker effects: short moments the toolkit draws with FFmpeg from the speaker's cut-out
+ * (its "speaker" list, services/v1/video/motion/speaker_fx.py). They are drawn first, so
+ * pieces, outlines and camera moves go on top.
+ */
+export const SPEAKER_EFFECT_STYLES = ["echo", "focus", "lineup", "layers", "double"] as const;
+export type SpeakerEffectStyle = (typeof SPEAKER_EFFECT_STYLES)[number];
+
+export interface SpeakerEffectInfo {
+  style: SpeakerEffectStyle;
+  title: string;
+  description: string;
+  /** Seconds it shows for when nothing else is said. */
+  seconds: number;
+  /** What it takes besides its time: a colour, how many copies, a picture. */
+  inputs: ("color" | "count" | "image" | "mask")[];
+  /** Always true: every speaker effect needs the speaker cut out. */
+  needsCutout: true;
+  tags: string[];
+  /** What a preview draws. */
+  sample: Record<string, unknown>;
+}
+
+/** Matches the toolkit's speaker effects. */
+export const SPEAKER_EFFECTS: SpeakerEffectInfo[] = [
+  {
+    style: "echo",
+    title: "Echo Heads",
+    description:
+      "Tinted copies of your head and shoulders fan out to both sides, one after another, while the room dims.",
+    seconds: 2.5,
+    inputs: ["mask", "color", "count"],
+    needsCutout: true,
+    tags: ["cut-out", "copies", "emphasis", "hook"],
+    sample: { style: "echo", start: 0.5, duration: 2.5, count: 4 },
+  },
+  {
+    style: "focus",
+    title: "Focus Pull",
+    description:
+      "The room goes soft while you stay sharp, like a camera pulling focus onto you. Can also run the other way.",
+    seconds: 2.5,
+    inputs: ["mask"],
+    needsCutout: true,
+    tags: ["cut-out", "camera", "focus", "subtle"],
+    sample: { style: "focus", start: 0.5, duration: 2.5 },
+  },
+  {
+    style: "lineup",
+    title: "Lineup",
+    description:
+      "Smaller copies of you slide out to both sides, each a beat behind the last, like a row of clones.",
+    seconds: 2.5,
+    inputs: ["mask", "count"],
+    needsCutout: true,
+    tags: ["cut-out", "copies", "playful"],
+    sample: { style: "lineup", start: 0.5, duration: 2.5, count: 4 },
+  },
+  {
+    style: "layers",
+    title: "Pane Split",
+    description:
+      "The shot comes apart into layers: the room drops back as a card, glass panes with pale copies of you hang between, and you stay in front.",
+    seconds: 3,
+    inputs: ["mask", "color"],
+    needsCutout: true,
+    tags: ["cut-out", "depth", "reveal"],
+    sample: { style: "layers", start: 0.5, duration: 3 },
+  },
+  {
+    style: "double",
+    title: "Overlay Silhouette",
+    description:
+      "A double exposure: you on a plain colour, your face your own, with a picture showing through you from the chin down.",
+    seconds: 3,
+    inputs: ["mask", "color", "image"],
+    needsCutout: true,
+    tags: ["cut-out", "picture", "cinematic", "story"],
+    sample: { style: "double", start: 0.5, duration: 3 },
+  },
+];
+
+export const speakerEffectInfo = (style: SpeakerEffectStyle): SpeakerEffectInfo =>
+  SPEAKER_EFFECTS.find((effect) => effect.style === style)!;
+
+/** A speaker effect on the video. */
+export interface PlacedSpeakerEffect {
+  style: SpeakerEffectStyle;
+  start: number;
+  duration: number;
+  color?: string;
+  count?: number;
+  /** A picture a double exposure shows through the speaker. */
+  image?: string;
 }
 
 export interface PlacedSound {
@@ -659,6 +988,9 @@ export interface PlacedSound {
 export interface MotionPlan {
   pieces: PlacedPiece[];
   sounds: PlacedSound[];
+  outlines?: PlacedOutline[];
+  zooms?: PlacedZoom[];
+  speaker?: PlacedSpeakerEffect[];
 }
 
 /** Seconds kept between two pieces of the same kind, by how busy the style is. */
@@ -805,7 +1137,14 @@ export function planMotionByRules(input: RulesInput): MotionPlan {
   if (style.opening === "title" && title && on.has("title") && duration >= 4) {
     add({ type: "title", start: 0.2, duration: length("title"), title });
   } else if (style.opening === "logo" && input.logo && duration >= 3) {
-    add({ type: "logo", start: 0.2, duration: length("logo"), image: input.logo });
+    // A sting opens the video on the logo alone, so it starts at once and stays short.
+    const sting = style.designs?.logo === "sting";
+    add({
+      type: "logo",
+      start: sting ? 0 : 0.2,
+      duration: sting ? Math.min(2.2, duration) : length("logo"),
+      image: input.logo,
+    });
   }
 
   // The speaker's name, a moment after they first talk.
@@ -922,6 +1261,17 @@ export function planSoundsByRules(input: SoundRulesInput): PlacedSound[] {
     .map((one) => ({ ...one, at: round2(one.at) }));
 }
 
+/** The design a team's style gives a piece of this type, if any. */
+const designOf = (
+  designs: TitleDesigns | undefined,
+  piece: Pick<PlacedPiece, "type" | "start">,
+) => {
+  if (!designs || !(DESIGNED_PIECE_TYPES as string[]).includes(piece.type)) return undefined;
+  const design = designs[piece.type as DesignedPieceType];
+  // A sting is only for the opening logo; a logo later on keeps the toolkit's own design.
+  return design === "sting" && piece.start > 0.5 ? undefined : design;
+};
+
 /** The toolkit request (/v1/video/motion) that lays a plan over one video. */
 export function motionRequest(
   url: string,
@@ -934,6 +1284,16 @@ export function motionRequest(
   const style: Record<string, string> = { look: setup.style.look };
   if (brand.color && /^#[0-9a-f]{6}$/i.test(brand.color)) style.accent = brand.color;
   if (brand.font && /^[A-Za-z0-9 ._-]{1,60}$/.test(brand.font)) style.font = brand.font;
+  // A sound kit swaps each sound, including the one a piece brings when it names none.
+  const swaps = setup.style.soundSet ?? {};
+  const swap = (sound: MotionSound): MotionSound | ToolkitSound => swaps[sound] ?? sound;
+  const pieceSounds = options.pieceSounds ?? true;
+  const pieceSound = (piece: PlacedPiece) => {
+    if (piece.sound === null) return { sound: null };
+    if (piece.sound !== undefined) return { sound: swap(piece.sound) };
+    const usual = pieceSounds ? pieceInfo(piece.type)?.sound : null;
+    return usual && swaps[usual] ? { sound: swaps[usual] } : {};
+  };
   return {
     video_url: url,
     pieces: plan.pieces.map((piece) => ({
@@ -943,12 +1303,23 @@ export function motionRequest(
       ...(piece.title ? { title: piece.title.slice(0, 200) } : {}),
       ...(piece.subtitle ? { subtitle: piece.subtitle.slice(0, 200) } : {}),
       ...(piece.image ? { image: piece.image } : {}),
-      ...(piece.sound !== undefined ? { sound: piece.sound } : {}),
+      ...pieceSound(piece),
+      ...(piece.layer === "behind" ? { layer: "behind" } : {}),
+      ...(piece.items?.length
+        ? { items: piece.items.slice(0, 6).map((item) => item.slice(0, 60)) }
+        : {}),
+      ...(piece.shape ? { shape: piece.shape } : {}),
+      ...(designOf(setup.style.designs, piece)
+        ? { design: designOf(setup.style.designs, piece) }
+        : {}),
     })),
-    sounds: plan.sounds,
+    sounds: plan.sounds.map((one) => (swaps[one.sound] ? { ...one, sound: swap(one.sound) } : one)),
+    ...(plan.outlines?.length ? { outlines: plan.outlines } : {}),
+    ...(plan.zooms?.length ? { zooms: plan.zooms } : {}),
+    ...(plan.speaker?.length ? { speaker: plan.speaker } : {}),
     style,
     sound_volume: SOUND_VOLUME[level],
-    piece_sounds: options.pieceSounds ?? true,
+    piece_sounds: pieceSounds,
   };
 }
 
@@ -976,19 +1347,163 @@ export function placedFrom(source: string, plan: MotionPlan): PlacedOnSource {
 export const TEAM_STYLE = "team";
 /** "style" plays the sounds the style has; the others set the level for this step. */
 export const STYLE_SOUNDS = "style";
+/** "style" keeps how busy the style is; light, medium or busy set it for this step. */
+export const STYLE_BUSY = "style";
 
 export interface MotionStepSettings {
   style: string;
   /** The opening title. Empty uses the name of the file that started the run. */
   title: string;
   sounds: typeof STYLE_SOUNDS | SoundLevel;
+  /** How busy the graphics are; "style" keeps the style's own. An edit style sets this. */
+  busy: typeof STYLE_BUSY | MotionBusy;
+  /** The opening title as big words behind the speaker's head, and keywords behind them too. */
+  behind: boolean;
+  /** An outline around the speaker while pieces sit behind them, or as it opens. */
+  outline: boolean;
+  outlineStyle: OutlineStyle;
+  /** A camera move as each keyword or number lands. */
+  punchIns: boolean;
+  punchStyle: PunchStyle;
+  /** Speaker effects on the bigger moments (numbers and quotes, else keywords). */
+  speakerEffects: boolean;
+  /** Which speaker effects it takes turns with. */
+  speakerStyles: SpeakerEffectStyle[];
 }
 
 export function motionStepSettings(input: Record<string, unknown>): MotionStepSettings {
   const style = getPreset(input.style) ? (input.style as string) : TEAM_STYLE;
   const title = typeof input.title === "string" ? input.title.trim().slice(0, 120) : "";
   const sounds = oneOf([STYLE_SOUNDS, ...SOUND_LEVELS] as const, input.sounds, STYLE_SOUNDS);
-  return { style, title, sounds };
+  return {
+    style,
+    title,
+    sounds,
+    busy: oneOf([STYLE_BUSY, ...MOTION_BUSY] as const, input.busy, STYLE_BUSY),
+    behind: input.behind === true,
+    outline: input.outline === true,
+    outlineStyle: oneOf(OUTLINE_STYLES, input.outlineStyle, "sketch"),
+    punchIns: input.punchIns === true,
+    punchStyle: oneOf(PUNCH_STYLES, input.punchStyle, "punch"),
+    speakerEffects: input.speakerEffects === true,
+    speakerStyles: speakerStylesOf(input.speakerStyles),
+  };
+}
+
+/** The setup with the step's own busy level, when it sets one. */
+export function withStepBusy(
+  setup: MotionSetup,
+  settings: Pick<MotionStepSettings, "busy">,
+): MotionSetup {
+  if (settings.busy === STYLE_BUSY || settings.busy === setup.style.busy) return setup;
+  return { ...setup, style: { ...setup.style, busy: settings.busy } };
+}
+
+/** The speaker effects a step picked, in the toolkit's order; none picked means all of them. */
+export function speakerStylesOf(value: unknown): SpeakerEffectStyle[] {
+  const picked = Array.isArray(value)
+    ? SPEAKER_EFFECT_STYLES.filter((style) => value.includes(style))
+    : [];
+  return picked.length ? picked : [...SPEAKER_EFFECT_STYLES];
+}
+
+/** Seconds kept between two speaker effects, so they stay special. */
+export const SPEAKER_EFFECT_GAP = 8;
+
+/** How long a punch-in holds, and how far in it goes. */
+export const PUNCH_IN = { seconds: 1.2, scale: 1.2 };
+/** How far each step move goes in: a push-through goes into the face, the room pushes in a little. */
+const PUNCH_SCALE: Record<PunchStyle, number> = { punch: PUNCH_IN.scale, through: 2.4, dolly: 1.3 };
+/** How long the outline shows as the video opens when nothing sits behind the speaker. */
+const OUTLINE_OPENING = 3;
+
+/**
+ * The Add Motion Graphics step's own switches laid onto a plan: the opening title becomes big
+ * words behind the speaker and keywords move behind them, a sticker outline rings the speaker
+ * while anything sits behind them, and the picture punches in on keywords and numbers.
+ */
+export function withStepEffects(
+  plan: MotionPlan,
+  settings: Pick<MotionStepSettings, "behind" | "outline" | "punchIns"> &
+    Partial<
+      Pick<MotionStepSettings, "outlineStyle" | "punchStyle" | "speakerEffects" | "speakerStyles">
+    >,
+  duration: number,
+): MotionPlan {
+  const pieces = plan.pieces.map((piece): PlacedPiece => {
+    if (!settings.behind) return piece;
+    if (piece.type === "title") return { ...piece, type: "big_text", layer: "behind" };
+    if (piece.type === "keyword") return { ...piece, layer: "behind" };
+    return piece;
+  });
+  const outlines: PlacedOutline[] = [];
+  if (settings.outline) {
+    const style = settings.outlineStyle ?? "sketch";
+    const behind = pieces.filter((piece) => piece.layer === "behind");
+    if (behind.length > 0) {
+      for (const piece of behind) {
+        outlines.push({ start: piece.start, duration: piece.duration, style });
+      }
+    } else if (duration > 1) {
+      outlines.push({ start: 0, duration: round2(Math.min(OUTLINE_OPENING, duration)), style });
+    }
+  }
+  const move = settings.punchStyle ?? "punch";
+  const zooms: PlacedZoom[] = [];
+  if (settings.punchIns) {
+    let free = 0;
+    for (const piece of pieces) {
+      if (piece.type !== "keyword" && piece.type !== "stat") continue;
+      if (piece.start < free) continue;
+      const length = Math.min(PUNCH_IN.seconds, duration - piece.start);
+      if (length < 0.3) continue;
+      zooms.push({
+        start: piece.start,
+        duration: round2(length),
+        scale: PUNCH_SCALE[move],
+        ...(move === "punch" ? {} : { style: move }),
+      });
+      free = piece.start + length + 0.3;
+    }
+  }
+  const speaker = settings.speakerEffects
+    ? placeSpeakerEffects(pieces, settings.speakerStyles ?? [...SPEAKER_EFFECT_STYLES], duration)
+    : [];
+  return {
+    ...plan,
+    pieces,
+    ...(outlines.length ? { outlines } : {}),
+    ...(zooms.length ? { zooms } : {}),
+    ...(speaker.length ? { speaker } : {}),
+  };
+}
+
+/**
+ * Speaker effects on the bigger moments, by plain rules: numbers and quotes first, keywords
+ * when there are none, at least SPEAKER_EFFECT_GAP seconds apart, taking turns through the
+ * picked effects so the same one never shows twice in a row.
+ */
+export function placeSpeakerEffects(
+  pieces: PlacedPiece[],
+  styles: SpeakerEffectStyle[],
+  duration: number,
+): PlacedSpeakerEffect[] {
+  if (styles.length === 0) return [];
+  const big = pieces.filter((piece) => piece.type === "stat" || piece.type === "quote");
+  const moments = [...(big.length ? big : pieces.filter((piece) => piece.type === "keyword"))].sort(
+    (a, b) => a.start - b.start,
+  );
+  const placed: PlacedSpeakerEffect[] = [];
+  let free = 0;
+  for (const piece of moments) {
+    if (piece.start < free) continue;
+    const style = styles[placed.length % styles.length];
+    const length = Math.min(speakerEffectInfo(style).seconds, duration - piece.start);
+    if (length < 0.8) continue;
+    placed.push({ style, start: round2(piece.start), duration: round2(length) });
+    free = piece.start + Math.max(length, SPEAKER_EFFECT_GAP);
+  }
+  return placed;
 }
 
 export interface SoundStepSettings {
@@ -1161,4 +1676,30 @@ export function motionBeatsFromPicks(
   }
   beats.sort((a, b) => a.start - b.start);
   return { beats, dropped };
+}
+
+/**
+ * What an Add Motion Graphics or Add Sound Effects step says when it found nothing to put on
+ * a video, so the video went on as it was. Names what is missing when the style's pieces
+ * wait on a name or handle no one has set.
+ */
+export function nothingToDrawNote(
+  kind: "motion" | "sound-effects",
+  setup: MotionSetup,
+  videos = 1,
+): string {
+  const which = videos === 1 ? "the video" : "the videos";
+  if (kind === "sound-effects") {
+    return `No sound effect fit ${which}, so ${videos === 1 ? "it" : "they"} went on unchanged.`;
+  }
+  const lead = `Nothing to draw on ${which}, so ${videos === 1 ? "it" : "they"} went on unchanged.`;
+  const wanted = [
+    setup.style.pieces.includes("lower_third") && !setup.hostName.trim() ? "a speaker name" : null,
+    (setup.style.pieces.includes("follow") || setup.style.ending === "follow") &&
+    !setup.handle.trim()
+      ? "a handle"
+      : null,
+  ].filter((one): one is string => one !== null);
+  if (wanted.length === 0) return lead;
+  return `${lead} Add ${wanted.join(" and ")} in Settings, under Motion, for the name and follow cards to show.`;
 }

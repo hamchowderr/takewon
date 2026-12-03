@@ -28,11 +28,14 @@ test("a client's project is laid out from a package and worked through", async (
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill("Fischer Studio");
   await page.getByRole("button", { name: "Create team" }).click();
-  await page.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   // A client, with its own font and delivery folder.
   await page.goto("/clients");
@@ -42,9 +45,13 @@ test("a client's project is laid out from a package and worked through", async (
   await expect(page).toHaveURL(/\/clients\/[a-z0-9]+$/);
   await expect(page.getByLabel("Client name", { exact: true })).toHaveValue("Acme Studio");
   await expect(page.getByText("Clients/Acme Studio/")).toBeVisible();
-  await page.getByLabel("Font", { exact: true }).fill("Acme Sans");
-  await page.getByRole("button", { name: "Save client brand" }).click();
+  await page.getByRole("link", { name: "Open brand kit" }).click();
+  await expect(page.getByRole("heading", { name: "Acme Studio Brand Kit" })).toBeVisible();
+  await page.getByLabel("Heading font", { exact: true }).fill("Acme Sans");
+  await page.getByRole("button", { name: "Save brand kit" }).click();
   await expect(page.getByText("Saved").first()).toBeVisible();
+  await page.getByRole("link", { name: "Open client" }).click();
+  await expect(page.getByText(/Its own font Acme Sans/)).toBeVisible();
   await page.getByLabel("Folder", { exact: true }).fill("Deliveries/Acme");
   await page
     .getByRole("region", { name: "Delivery folder" })
@@ -104,10 +111,15 @@ test("a client's project is laid out from a package and worked through", async (
   await expect(row).toContainText("Acme Studio");
   await expect(row).toContainText("1 of 7");
 
-  // The client's portal: one link, only their projects, in the team's name.
-  await page.getByRole("link", { name: "Clients", exact: true }).click();
-  // The project's row names the client too, so wait for the Clients page itself.
-  await expect(page).toHaveURL(/\/clients$/);
+  // The team's logo, uploaded, so the portal can wear it.
+  await page.goto("/brand/team");
+  await page.getByLabel("Upload logo", { exact: true }).setInputFiles("e2e/fixtures/still.jpg");
+  await expect(page.getByLabel("Logo: address of the file", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save brand kit" }).click();
+  await expect(page.getByText("Saved").first()).toBeVisible();
+
+  // The client's portal: one link, only their projects, in the team's name and logo.
+  await page.goto("/clients");
   await page.getByRole("link", { name: /Acme Studio/ }).click();
   await page.getByRole("button", { name: "Make the portal link" }).click();
   const link = await page.getByLabel("Portal link", { exact: true }).inputValue();
@@ -117,14 +129,59 @@ test("a client's project is laid out from a package and worked through", async (
   const portal = await client.newPage();
   await portal.goto(link);
   await expect(portal.getByRole("heading", { name: "Projects for Acme Studio" })).toBeVisible();
-  await expect(portal.getByText("Fischer Studio").first()).toBeVisible();
+  // The uploaded logo shows to someone who is not signed in, not the letter mark.
+  const logo = portal.getByRole("img", { name: "Fischer Studio" });
+  await expect(logo).toBeVisible();
+  await expect
+    .poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
   await portal.getByRole("link", { name: /Episode 12/ }).click();
   const piece = portal.getByRole("listitem").filter({ hasText: "Full episode" });
   await expect(piece.getByText("Approved")).toBeVisible();
   await expect(piece.locator("video")).toBeVisible();
+  // An approved piece downloads; one still waiting for review has no button.
+  const fileSrc = await piece.locator("video").getAttribute("src");
+  const fetched = client.waitForEvent("page");
+  await piece.getByRole("button", { name: "Download Full episode" }).click();
+  const opened = await fetched;
+  await expect.poll(() => opened.url()).toContain(new URL(fileSrc!).pathname);
+  await opened.close();
+  const waiting = portal.getByRole("listitem").filter({ hasText: "Episode thumbnail" });
+  await expect(waiting).toBeVisible();
+  await expect(waiting.getByRole("button", { name: /Download/ })).toHaveCount(0);
+
+  // The review room keeps the team's logo.
   await portal.getByRole("button", { name: "Review and comment" }).click();
   await expect(portal).toHaveURL(/\/share\/[a-f0-9]{64}\?back=/);
   await expect(portal.getByText(/will see this name/)).toBeVisible();
+  const roomLogo = portal.getByRole("img", { name: "Fischer Studio" });
+  await expect(roomLogo).toBeVisible();
+  await expect
+    .poll(() => roomLogo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  const room = portal.url();
+
+  // A new portal link turns the old one off straight away, with the room it opened.
+  const portalLink = page.getByLabel("Portal link", { exact: true });
+  await page.getByRole("button", { name: "Make a new link" }).click();
+  await expect(portalLink).not.toHaveValue(link);
+  expect(await portalLink.inputValue()).toMatch(/\/portal\/[a-f0-9]{64}$/);
+  await portal.goto(link);
+  await expect(portal.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+  await portal.goto(room);
+  await expect(portal.getByText("This review is no longer shared")).toBeVisible();
+  await portal.goto(await portalLink.inputValue());
+  await portal.getByRole("link", { name: /Episode 12/ }).click();
+  await portal.getByRole("button", { name: "Review and comment" }).click();
+  await expect(portal).toHaveURL(/\/share\/[a-f0-9]{64}\?back=/);
+  const newRoom = portal.url();
+  expect(newRoom).not.toBe(room);
+
+  // Switching the portal off closes the review room it opened too.
+  await page.getByRole("button", { name: "Switch off the portal" }).click();
+  await expect(page.getByRole("button", { name: "Make the portal link" })).toBeVisible();
+  await portal.goto(newRoom);
+  await expect(portal.getByText("This review is no longer shared")).toBeVisible();
   await client.close();
 
   for (const width of [1280, 390]) {

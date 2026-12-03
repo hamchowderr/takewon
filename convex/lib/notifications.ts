@@ -43,6 +43,14 @@ export const NOTIFICATION_KINDS = [
     chat: true,
   },
   {
+    kind: "agent_answer",
+    title: "The agent answers my question in a review",
+    description: "You tagged @Agent in a review comment and its answer is now in the thread.",
+    bell: true,
+    email: true,
+    chat: true,
+  },
+  {
     kind: "client_feedback",
     title: "A client comments or approves",
     description:
@@ -69,7 +77,41 @@ export const NOTIFICATION_KINDS = [
     email: false,
     chat: true,
   },
+  {
+    kind: "footage_problem",
+    title: "Footage needs another look",
+    description:
+      "A Check Footage step found a video that is the wrong shape, too small, too quiet or clipped, black, frozen or too short, before editing. Goes to everyone on the team.",
+    bell: true,
+    email: true,
+    chat: true,
+  },
+  {
+    kind: "rights_ending",
+    title: "A creator's usage rights are about to end",
+    description:
+      "A week before the last day of a creator's deal, as kept on their page under Creators. Goes to everyone on the team.",
+    bell: true,
+    email: true,
+    chat: true,
+  },
+  {
+    kind: "trial_tips",
+    title: "Tips during my free trial",
+    description:
+      "A few emails with the next step toward your first clips, sent only while it would help. Only while the team is on a free trial.",
+    bell: false,
+    email: true,
+    chat: false,
+    emailOnly: true,
+  },
 ] as const;
+
+/** Kinds that only ever come by email, so they have no Inbox or chat switch. */
+export function emailOnly(kind: NotificationKind): boolean {
+  const entry = NOTIFICATION_KINDS.find((one) => one.kind === kind);
+  return Boolean(entry && "emailOnly" in entry && entry.emailOnly);
+}
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]["kind"];
 /** The chat apps an alert can go to, each on its own switch. */
@@ -158,11 +200,12 @@ export async function preferenceOf(
 export function alertHref(
   alert: Pick<
     Doc<"alerts">,
-    "kind" | "runId" | "automationId" | "reviewId" | "clipId" | "commentId"
+    "kind" | "runId" | "automationId" | "reviewId" | "clipId" | "commentId" | "creatorId"
   >,
 ): string {
   if (
     (alert.kind === "mention" ||
+      alert.kind === "agent_answer" ||
       alert.kind === "client_feedback" ||
       alert.kind === "ready_for_review") &&
     alert.reviewId
@@ -173,6 +216,8 @@ export function alertHref(
     const tail = query.toString();
     return `/review/${alert.reviewId}${tail ? `?${tail}` : ""}`;
   }
+  if (alert.kind === "rights_ending")
+    return alert.creatorId ? `/creators/${alert.creatorId}` : "/creators";
   if (alert.automationId && alert.runId)
     return `/automations/${alert.automationId}/runs/${alert.runId}`;
   return "/";

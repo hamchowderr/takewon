@@ -1,4 +1,5 @@
-import { teamFolder } from "@ncat-dash/automation-core";
+import { teamFolder } from "@takewon/automation-core";
+import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -14,7 +15,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { bucketOf, presign, safeName, storageConnection } from "./lib/bucket";
+import { bucketOf, presign, storageConnection } from "./lib/bucket";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import {
   apiArg,
@@ -88,7 +89,7 @@ function ready(): boolean {
 /** Back to Settings, saying how the Dropbox sign-in went. */
 export function settingsUrl(result: string): string {
   const siteUrl = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${siteUrl}/settings/dropbox?dropbox=${encodeURIComponent(result)}`;
+  return `${siteUrl}/settings/integrations/dropbox?dropbox=${encodeURIComponent(result)}`;
 }
 
 function randomText(): string {
@@ -1123,7 +1124,7 @@ export const startImport = internalMutation({
       }
     }
 
-    const key = `uploads/${crypto.randomUUID()}/${safeName(file.name)}`;
+    const key = await freeUploadKey(ctx, organizationId, "Uploads/Dropbox/", file.name);
     const importId =
       before?._id ??
       (await ctx.db.insert("dropboxImports", {
@@ -1400,7 +1401,7 @@ export const forAutomation = query({
 
 /**
  * Switches an automation's finished files going to Dropbox on or off. On, they go to the
- * caller's own Dropbox, into the folder they picked or "/Kontifi/<automation>".
+ * caller's own Dropbox, into the folder they picked or "/Takewon/<automation>".
  */
 export const setSend = mutation({
   args: {

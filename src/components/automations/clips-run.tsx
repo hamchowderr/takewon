@@ -2,21 +2,17 @@
 
 import type { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import {
-  type ClipsSetup,
-  explainFailure,
-  type Frame,
-  getPlatform,
-} from "@ncat-dash/automation-core";
+import { type ClipsSetup, explainFailure, type Frame, getPlatform } from "@takewon/automation-core";
 import type { FunctionReturnType } from "convex/server";
-import { Check, CircleAlert, Copy, Download, LoaderCircle, X } from "lucide-react";
+import { Check, CircleAlert, Copy, LoaderCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { fileNameOf } from "@/components/jobs/media-preview";
 import { Button } from "@/components/ui/button";
+import { SaveMediaButton } from "@/components/ui/save-media-button";
 import { cn } from "@/lib/utils";
 
-import { ApprovalWaitingNote } from "./approval-status";
+import { ApprovalWaitingNote } from "./approval-status.paid";
 
 type Run = NonNullable<FunctionReturnType<typeof api.runs.get>>;
 type Step = Run["steps"][number];
@@ -228,18 +224,14 @@ export function ClipsRun({
             {clip.state === "ready" ? (
               <>
                 <video
+                  playsInline
                   src={clip.url}
                   controls
                   preload="metadata"
                   className={cn("w-full rounded-lg bg-black", shape)}
                 />
                 <div className="flex flex-wrap gap-2">
-                  <Button asChild size="sm">
-                    <a href={clip.url} download target="_blank" rel="noreferrer">
-                      <Download />
-                      Download
-                    </a>
-                  </Button>
+                  <SaveMediaButton url={clip.url} name={fileNameOf(clip.url)} />
                   <CopyLink url={clip.url} />
                 </div>
               </>

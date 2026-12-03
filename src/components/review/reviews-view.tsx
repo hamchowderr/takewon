@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { statusLabel } from "@ncat-dash/review-core";
+import { statusLabel } from "@takewon/review-core";
 import { useQuery } from "convex/react";
 import { Check, ChevronRight, Workflow } from "lucide-react";
 import Link from "next/link";
@@ -196,11 +196,11 @@ export function ReviewsView() {
         <div className="flex flex-col items-start gap-3 rounded-xl bg-surface p-6">
           <p className="text-muted-foreground max-w-prose text-sm">
             Nothing to review yet. A review opens by itself when an automation reaches an approval
-            step, and you can send any finished files here from Outputs.
+            step, and you can send any finished files here from Files.
           </p>
           <div className="flex gap-2">
             <Button asChild size="sm">
-              <Link href="/outputs">Go to Outputs</Link>
+              <Link href="/library?tab=made">Go to Library</Link>
             </Button>
             <Button asChild size="sm" variant="outline">
               <Link href="/automations">Automations</Link>

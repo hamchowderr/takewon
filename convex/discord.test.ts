@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { settingsUrl } from "./discord";
+import { turnTrialsOn } from "./trial.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 // The dashboard's one Discord bot: an owner adds it to the team's Discord server from
@@ -89,7 +90,7 @@ function base64url(value: string | Uint8Array) {
 async function agentToken(secret = SECRET) {
   const iat = Math.floor(Date.now() / 1000);
   const body = `${base64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${base64url(
-    JSON.stringify({ sub: "agent-server", iat, exp: iat + 300 }),
+    JSON.stringify({ sub: "agent-server", aud: "takewon-dashboard", iat, exp: iat + 300 }),
   )}`;
   const { createHmac } = await import("node:crypto");
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
@@ -259,7 +260,12 @@ describe("who the agent server is told wrote", () => {
     await comeBack(t, url, "c10", { user: JORDAN, guild: SERVER });
     expect(
       await (await askPerson(t, { guildId: SERVER.id, discordUserId: MAYA.id })).json(),
-    ).toEqual({ ok: false, reason: "not_linked" });
+    ).toEqual({
+      ok: false,
+      reason: "not_linked",
+      // The answer links to connecting their Discord in one go.
+      connectUrl: `http://localhost:3000/link/discord?team=${encodeURIComponent(team)}`,
+    });
     expect(
       await (
         await askPerson(t, { guildId: "300000000000000099", discordUserId: JORDAN.id })
@@ -276,15 +282,21 @@ describe("the agent in Discord once nothing new can start", () => {
       kind: "server",
     });
     await comeBack(t, url, "c11", { user: JORDAN, guild: SERVER });
+    turnTrialsOn();
     await t.run((ctx) =>
       ctx.db.insert("teamTrials", { organizationId: team, startedAt: 0, endsAt: 1 }),
     );
     expect(
       await (await askPerson(t, { guildId: SERVER.id, discordUserId: JORDAN.id })).json(),
-    ).toMatchObject({ ok: false, reason: "refused", message: expect.stringMatching(/trial has ended/) });
+    ).toMatchObject({
+      ok: false,
+      reason: "refused",
+      message: expect.stringMatching(/trial has ended/),
+    });
 
     await t.run(async (ctx) => {
-      for (const trial of await ctx.db.query("teamTrials").collect()) await ctx.db.delete(trial._id);
+      for (const trial of await ctx.db.query("teamTrials").collect())
+        await ctx.db.delete(trial._id);
     });
     await t.mutation(internal.blocks.blockTeam, { organizationId: team });
     expect(
@@ -296,9 +308,11 @@ describe("the agent in Discord once nothing new can start", () => {
 describe("after the Discord sign-in", () => {
   test("it returns to the Discord settings page, saying how it went", () => {
     vi.stubEnv("SITE_URL", "https://dash.example.test/");
-    expect(settingsUrl("linked")).toBe("https://dash.example.test/settings/discord?discord=linked");
+    expect(settingsUrl("linked")).toBe(
+      "https://dash.example.test/settings/integrations/discord?discord=linked",
+    );
     expect(settingsUrl("not yours")).toBe(
-      "https://dash.example.test/settings/discord?discord=not%20yours",
+      "https://dash.example.test/settings/integrations/discord?discord=not%20yours",
     );
     vi.unstubAllEnvs();
   });

@@ -1,8 +1,8 @@
 {
-  "name": "@ncat-dash/automation-core",
+  "name": "@takewon/automation-core",
   "version": "0.1.0",
   "private": true,
-  "license": "GPL-2.0-or-later",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -14,8 +14,8 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@ncat-dash/step-catalog": "workspace:*",
+    "@takewon/step-catalog": "workspace:*",
     "typescript": "^5",
-    "vitest": "^3.2.0"
+    "vitest": "^4.1.12"
   }
 }

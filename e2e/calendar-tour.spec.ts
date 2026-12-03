@@ -24,17 +24,22 @@ async function setUpTeam(page: Page) {
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill("Diaz Studio");
   await page.getByRole("button", { name: "Create team" }).click();
-  await page.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 }
 
 /** Whether the card keeps clear of the thing it points at, so that stays in sight. */
 async function clearOf(page: Page, id: string) {
-  const card = (await page.locator("[data-tour-card]").boundingBox())!;
-  const target = (await page.locator(`[data-tour-step-id~='${id}']`).boundingBox())!;
+  const card = await page.locator("[data-tour-card]").boundingBox();
+  const target = await page.locator(`[data-tour-step-id~='${id}']`).boundingBox();
+  // Not laid out yet (the card moving to the next step, or the page still drawing): ask again.
+  if (!card || !target) return false;
   return (
     card.x >= target.x + target.width - 1 ||
     card.x + card.width <= target.x + 1 ||
@@ -80,11 +85,13 @@ test("the calendar tour shows someone around on their first visit, and again whe
   // Finished, so coming back does not start it.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Take the Tour" })).toBeVisible();
+  // The Calendar has a video too, so its tour sits under the one Watch How button.
+  await expect(page.getByRole("button", { name: "Watch How" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Take The Tour" })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // It can be taken again from the top of the page, and Escape closes it.
-  await page.getByRole("button", { name: "Take the Tour" }).click();
+  await takeTheTour(page);
   await expect(card).toContainText("Your Content Calendar");
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
@@ -92,7 +99,7 @@ test("the calendar tour shows someone around on their first visit, and again whe
   // On a phone the side list sits below the calendar: the tour scrolls down to it, and
   // nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Take the Tour" }).click();
+  await takeTheTour(page);
   await card.getByRole("button", { name: "Show me" }).click();
   for (let step = 2; step < 6; step++) await card.getByRole("button", { name: "Next" }).click();
   await expect(card.getByText("Not Scheduled", { exact: true })).toBeVisible();
@@ -108,3 +115,9 @@ test("the calendar tour shows someone around on their first visit, and again whe
   await card.getByRole("button", { name: "Close the tour" }).click();
   await expect(card).toHaveCount(0);
 });
+
+/** Opens Watch How in the bar along the top and picks Take The Tour. */
+async function takeTheTour(page: Page) {
+  await page.getByRole("button", { name: "Watch How" }).click();
+  await page.getByRole("menuitem", { name: "Take The Tour" }).click();
+}

@@ -2,12 +2,91 @@
   "fixtures": [
     {
       "match": {
+        "userMessage": "AGENT STEP TEST: trim the best clip",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "toolu_agent_step_trim",
+            "name": "trim_video",
+            "arguments": { "file": "Keynote Q&A.mp4", "seconds": 30 }
+          }
+        ]
+      },
+      "_comment": "TAKEWON AGENT STEP (src/mastra/takewon/agent-step.ts). The agent calls a tool the dashboard carries out, so the run pauses."
+    },
+    {
+      "match": {
+        "toolCallId": "toolu_agent_step_trim"
+      },
+      "response": {
+        "content": "{\"text\": \"Trimmed the keynote to its best 30 seconds.\"}"
+      },
+      "_comment": "TAKEWON AGENT STEP. The run picked up with the tool's result, then answers."
+    },
+    {
+      "match": {
+        "userMessage": "AGENT STEP TEST: write a post for the clip"
+      },
+      "response": {
+        "content": "{\"post\": \"The one rule I keep for every client call.\", \"score\": 8}"
+      },
+      "_comment": "TAKEWON AGENT STEP (src/mastra/takewon/agent-step.ts). An automation's Agent step answering in named fields."
+    },
+    {
+      "match": {
+        "userMessage": "AGENT STEP TEST: is this clip about pricing"
+      },
+      "response": {
+        "content": "{\"yes\": true, \"why\": \"It talks about how client calls are priced.\"}"
+      },
+      "_comment": "TAKEWON AGENT STEP (src/mastra/takewon/agent-step.ts). An Agent step answering yes or no."
+    },
+    {
+      "match": {
+        "userMessage": "Translate these spoken caption lines into Spanish"
+      },
+      "response": {
+        "content": "[[[\"Abrimos\", [1]], [\"la\", []], [\"cafetería\", [3]], [\"en\", []], [\"primavera.\", [4, 5]]], [[\"Nadie\", [0]], [\"vino.\", [1]]]]"
+      },
+      "_comment": "TAKEWON TRANSLATE CAPTIONS WORD BY WORD (src/mastra/takewon/translate.ts). Caption video with a caption language: each translated word names the spoken words it stands for."
+    },
+    {
+      "match": {
+        "userMessage": "Translate these subtitle lines into Spanish."
+      },
+      "response": {
+        "content": "[\"Abrimos la cafetería la primavera pasada.\", \"Nadie vino la primera semana.\"]"
+      },
+      "_comment": "TAKEWON TRANSLATE SUBTITLES (src/mastra/takewon/translate.ts). The dashboard sends a video's subtitle lines, once per language."
+    },
+    {
+      "match": {
+        "userMessage": "Storyboard: Drafted from scenes-lesson.mp4"
+      },
+      "response": {
+        "content": "{\"chapters\": [{\"title\": \"Why this course\"}, {\"title\": \"Uploading your video\"}], \"scenes\": [{\"n\": 2, \"scene\": \"panel\"}, {\"n\": 3, \"scene\": \"circle\"}]}"
+      },
+      "_comment": "TAKEWON SUGGEST SCENES (src/mastra/takewon/scenes.ts). The dashboard asks for scenes and chapter names for a storyboard."
+    },
+    {
+      "match": {
+        "userMessage": "Sample: Cafe sample reel"
+      },
+      "response": {
+        "content": "{\"fill\": \"blur\", \"brightness\": 0, \"contrast\": 1.15, \"saturation\": 1.2, \"warmth\": 0.3, \"captions\": {\"effect\": \"highlight\", \"position\": \"middle\", \"size\": \"large\", \"bold\": true, \"all_caps\": true, \"words_per_line\": 3, \"text_color\": \"#FFFFFF\", \"word_color\": \"#22DD88\", \"outline_color\": \"#000000\", \"outline\": true}, \"notes\": \"A warm, punchy talking head over a blurred copy of itself, with big centred captions.\"}"
+      },
+      "_comment": "TAKEWON COPY A LOOK (src/mastra/takewon/look.ts). The dashboard sends a sheet of frames from a sample video, once, for Settings -> Looks."
+    },
+    {
+      "match": {
         "userMessage": "@Agent is the logo too small here?"
       },
       "response": {
         "content": "At 0:02 the logo sits in the bottom right at about a tenth of the frame width, and against the bright sky it is hard to read. I would make it larger and give it a dark backing. That lives in the automation: in the Add logo step, raise the size and turn on the shadow, or ask me in the agent chat on that automation to make the change."
       },
-      "_comment": "NCAT REVIEW ROOM (src/mastra/ncat/review.ts). Someone tagged @Agent in a comment on a clip."
+      "_comment": "TAKEWON REVIEW ROOM (src/mastra/takewon/review.ts). Someone tagged @Agent in a comment on a clip."
     },
     {
       "match": {
@@ -22,9 +101,9 @@
         "userMessage": "[0:04] The one rule I keep for every client call."
       },
       "response": {
-        "content": "{\"moments\": [{\"quote\": \"The one rule I keep for every client call.\", \"title\": \"My one client-call rule\", \"why\": \"Opens on a promise and pays it off.\"}]}"
+        "content": "{\"moments\": [{\"quote\": \"The one rule I keep for every client call.\", \"title\": \"My one client-call rule\", \"why\": \"Opens on a promise and pays it off.\", \"score\": {\"hook\": 9, \"flow\": 8, \"value\": 8, \"fit\": 7}}]}"
       },
-      "_comment": "NCAT BEST MOMENTS (src/mastra/ncat/moments.ts). The dashboard asks for moments from a transcript."
+      "_comment": "TAKEWON BEST MOMENTS (src/mastra/takewon/moments.ts). The dashboard asks for moments from a transcript."
     },
     {
       "match": {
@@ -42,17 +121,17 @@
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_overview",
+            "id": "toolu_takewon_overview",
             "name": "dash_overview",
             "arguments": {}
           }
         ]
       },
-      "_comment": "NCAT DASHBOARD (src/mastra/ncat). The agent's own tools: look, read, change, make. Everything below this block is the kit's own demo and test script."
+      "_comment": "TAKEWON (src/mastra/takewon). The agent's own tools: look, read, change, make. Everything below this block is the kit's own demo and test script."
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_overview"
+        "toolCallId": "toolu_takewon_overview"
       },
       "response": {
         "content": "Those are the automations your team has. The ones marked on start by themselves; the rest wait until you switch them on."
@@ -66,7 +145,7 @@
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_describe",
+            "id": "toolu_takewon_describe",
             "name": "describe_automation",
             "arguments": {}
           }
@@ -75,7 +154,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_describe"
+        "toolCallId": "toolu_takewon_describe"
       },
       "response": {
         "content": "That is how it reads today: what starts it comes first, then each step in the order it runs. Tell me what you want changed and I will make the change for you to approve."
@@ -89,7 +168,7 @@
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_check",
+            "id": "toolu_takewon_check",
             "name": "describe_automation",
             "arguments": {}
           }
@@ -98,7 +177,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_check"
+        "toolCallId": "toolu_takewon_check"
       },
       "response": {
         "content": "I read it through. Anything that would stop it running is listed in the result above; if nothing is listed, it is ready to switch on."
@@ -112,7 +191,7 @@
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_add_captions",
+            "id": "toolu_takewon_add_captions",
             "name": "change_automation",
             "arguments": {
               "operations": [
@@ -134,7 +213,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_add_captions",
+        "toolCallId": "toolu_takewon_add_captions",
         "toolResultContains": "not approved"
       },
       "response": {
@@ -143,7 +222,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_add_captions"
+        "toolCallId": "toolu_takewon_add_captions"
       },
       "response": {
         "content": "Done. Each clip now gets captions burned in before it waits for approval."
@@ -151,13 +230,13 @@
     },
     {
       "match": {
-        "userMessage": "Build an automation that makes short clips with captions from each new recording I upload.",
+        "userMessage": "Build an automation that makes short Instagram Reels clips with captions from each new recording I upload.",
         "hasToolResult": false
       },
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_create",
+            "id": "toolu_takewon_create",
             "name": "create_automation",
             "arguments": {
               "name": "Clips from new recordings"
@@ -168,7 +247,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_create",
+        "toolCallId": "toolu_takewon_create",
         "toolResultContains": "not approved"
       },
       "response": {
@@ -177,12 +256,12 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_create"
+        "toolCallId": "toolu_takewon_create"
       },
       "response": {
         "toolCalls": [
           {
-            "id": "toolu_ncat_build",
+            "id": "toolu_takewon_build",
             "name": "change_automation",
             "arguments": {
               "operations": [
@@ -218,7 +297,7 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_build",
+        "toolCallId": "toolu_takewon_build",
         "toolResultContains": "not approved"
       },
       "response": {
@@ -227,10 +306,46 @@
     },
     {
       "match": {
-        "toolCallId": "toolu_ncat_build"
+        "toolCallId": "toolu_takewon_build"
       },
       "response": {
         "content": "It is built and switched off for now. Each new video your team uploads starts it, it cuts the video into clips sized for Instagram Reels, then it waits for someone to approve them. Find it in [Automations](/automations), and tell me when you want it switched on."
+      }
+    },
+    {
+      "match": {
+        "userMessage": "Thanks, that is all for now.",
+        "hasToolResult": false
+      },
+      "response": {
+        "content": "Glad to help. Ask me any time you want something built or changed."
+      },
+      "_comment": "TAKEWON EVALS (evals/takewon-jobs.ts): the job that needs no tool."
+    },
+    {
+      "match": {
+        "userMessage": "Team agent test: write hooks for my latest clip.",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "toolu_takewon_team_skill",
+            "name": "skill",
+            "arguments": {
+              "name": "hook-ideas"
+            }
+          }
+        ]
+      },
+      "_comment": "A TEAM'S OWN AGENT (tests/integration/team-agent.test.ts): the team published instructions and a hook-ideas skill in Settings -> Agent -> Instructions And Skills; the agent loads the skill."
+    },
+    {
+      "match": {
+        "toolCallId": "toolu_takewon_team_skill"
+      },
+      "response": {
+        "content": "Here are three hooks, each a question under eight words."
       }
     },
     {
@@ -858,7 +973,7 @@
       }
     },
     {
-      "_comment": "DEMO 6 \u2014 research with sources. Two sequential searchKnowledge calls (a local, deterministic tool: no network, no browser) and a cited answer. Clicking \"Always allow read tools\" on the first search lets the second one run without a card.",
+      "_comment": "DEMO 6 \u2014 research with sources. Two sequential knowledge_search calls (real Mastra Knowledge over the kit sample pages the tests sync from tests/fixtures/knowledge: no network, no browser) and a cited answer. Clicking \"Always allow read tools\" on the first search lets the second one run without a card.",
       "match": {
         "userMessage": "Research what the AgentController does and cite your sources.",
         "hasToolResult": false
@@ -868,7 +983,7 @@
         "toolCalls": [
           {
             "id": "toolu_demo_research_1",
-            "name": "searchKnowledge",
+            "name": "knowledge_search",
             "arguments": {
               "query": "Mastra AgentController"
             }
@@ -885,7 +1000,7 @@
         "toolCalls": [
           {
             "id": "toolu_demo_research_2",
-            "name": "searchKnowledge",
+            "name": "knowledge_search",
             "arguments": {
               "query": "AgentController tool approvals"
             }
@@ -898,7 +1013,7 @@
         "toolCallId": "toolu_demo_research_2"
       },
       "response": {
-        "content": "The **AgentController** wraps one agent with the orchestration a plain model stream can't carry: threads, modes, subagents, task tracking and tool approvals, all streamed to the UI as typed events (\"Overview: Mastra AgentController\"). Tool calls with side effects park at an approval gate until you approve, decline, or always-allow that category for the session (\"Overview: AgentController tool approvals\")."
+        "content": "The **AgentController** wraps one agent with the orchestration a plain model stream can't carry: threads, modes, subagents, task tracking and tool approvals, all streamed to the UI as typed events (\"Mastra AgentController\"). Tool calls with side effects park at an approval gate until you approve, decline, or always-allow that category for the session (\"Tool approvals\")."
       }
     },
     {
@@ -955,7 +1070,7 @@
         "reasoning": "This is a how-to question, so I'll search the knowledge base first.",
         "toolCalls": [
           {
-            "name": "searchKnowledge",
+            "name": "knowledge_search",
             "arguments": {
               "query": "Mastra memory"
             }
@@ -969,7 +1084,7 @@
         "hasToolResult": true
       },
       "response": {
-        "content": "Based on the docs (\"Overview: Mastra memory\"), Mastra memory supports threads, working memory, and semantic recall."
+        "content": "Based on the \"Mastra memory\" page, Mastra memory supports threads, working memory, and semantic recall."
       }
     },
     {
@@ -989,6 +1104,49 @@
           }
         ]
       }
+    },
+    {
+      "_comment": "Research subagent searches Knowledge (tests/integration/research-knowledge.test.ts). The parent delegates to research; the subagent, a fresh agent with no memory, calls knowledge_search, which must act with the org scope Core hands nested runs on the request context. Later hops match toolCallId, the id given to the previous hop's call.",
+      "match": {
+        "userMessage": "Have the research subagent look up tool approvals in the knowledge base",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "toolu_research_kb_subagent",
+            "name": "subagent",
+            "arguments": {
+              "agentType": "research",
+              "task": "Look up how tool approvals work in the internal knowledge base."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "systemMessage": "research specialist",
+        "userMessage": "Look up how tool approvals work in the internal knowledge base.",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "toolu_research_kb_search",
+            "name": "knowledge_search",
+            "arguments": { "query": "tool approvals" }
+          }
+        ]
+      }
+    },
+    {
+      "match": { "toolCallId": "toolu_research_kb_search" },
+      "response": { "content": "Approvals are described on the \"Tool approvals\" page." }
+    },
+    {
+      "match": { "toolCallId": "toolu_research_kb_subagent" },
+      "response": { "content": "The research subagent found the Tool approvals page." }
     },
     {
       "_comment": "698.32 guard, TWO-step subagent (tests/integration/subagent-multistep.test.ts). The hello.txt subagent below answers in one text step, which never reaches the per-step state signal, so it cannot catch the browser-context throw that killed a memoryless subagent on its SECOND step (a kit patch until core 1.72.0 fixed it upstream, mastra-ai/mastra#25291). Here the subagent lists the workspace (step 1), then reports (step 2). Later hops match toolCallId, the id given to the previous hop's call. MUST precede the generic 'coding subagent' fixture (first match wins).",
@@ -1089,7 +1247,7 @@
       }
     },
     {
-      "_comment": "Multi-tool turn: searchKnowledge AND getWeather in one assistant message (parallel tool calls), then a grounded answer. Same proven 2-call sequenceIndex shape as the weather/memory fixtures above \u2014 seq 0 issues both tools, seq 1 (after both results return) gives the final text. (A 3-deep sequence or hasToolResult gating both proved unreliable through Mastra's loop here.) (beads chg)",
+      "_comment": "Multi-tool turn: knowledge_search AND getWeather in one assistant message (parallel tool calls), then a grounded answer. Same proven 2-call sequenceIndex shape as the weather/memory fixtures above \u2014 seq 0 issues both tools, seq 1 (after both results return) gives the final text. (A 3-deep sequence or hasToolResult gating both proved unreliable through Mastra's loop here.) (beads chg)",
       "match": {
         "userMessage": "Research Tokyo and tell me the weather there",
         "sequenceIndex": 0
@@ -1098,7 +1256,7 @@
         "reasoning": "I'll look up Tokyo in the knowledge base and check its current weather.",
         "toolCalls": [
           {
-            "name": "searchKnowledge",
+            "name": "knowledge_search",
             "arguments": {
               "query": "Tokyo"
             }
@@ -1118,7 +1276,7 @@
         "sequenceIndex": 1
       },
       "response": {
-        "content": "From the docs (\"Overview: Tokyo\"), Tokyo is a top travel destination \u2014 and the weather there looks clear right now."
+        "content": "The knowledge base covers this chat kit rather than Tokyo, so there's nothing to cite there \u2014 and the weather in Tokyo looks clear right now."
       }
     },
     {
@@ -1491,7 +1649,7 @@
     {
       "match": {
         "toolCallId": "toolu_br2_snap",
-        "toolResultContains": "@e2"
+        "toolResultContains": "@e6"
       },
       "response": {
         "toolCalls": [
@@ -1499,7 +1657,7 @@
             "id": "toolu_br2_click",
             "name": "browser_click",
             "arguments": {
-              "ref": "@e2"
+              "ref": "@e6"
             }
           }
         ]
@@ -1579,7 +1737,7 @@
             "id": "toolu_fork_click",
             "name": "browser_click",
             "arguments": {
-              "ref": "@e2"
+              "ref": "@e6"
             }
           }
         ]
@@ -1748,6 +1906,15 @@
       },
       "response": {
         "content": "The writer answered."
+      }
+    },
+    {
+      "_comment": "WHAT IS ON SCREEN (takewon/screen.ts): tests/integration/screen-state.test.ts checks that the screen state signal reaches the model with the person's question.",
+      "match": {
+        "userMessage": "Screen test: what do I have open?"
+      },
+      "response": {
+        "content": "You have the automation Clips for Northwind open."
       }
     },
     {

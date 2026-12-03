@@ -8,9 +8,15 @@ import {
   snippetAround,
   titleFromFileName,
   transcriptPieces,
-} from "@ncat-dash/automation-core";
+  withinLength,
+  wordsFromSegments,
+} from "@takewon/automation-core";
+import { thumbnailOfLabel } from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
+import { siteForLink } from "./lib/cookiesTxt";
+import { followStartRename } from "./lib/followRename";
+import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   action,
@@ -23,22 +29,30 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
-import { bucketOf, presign, storageConnection } from "./lib/bucket";
+import { bucketForFile, bucketOf, presign, storageConnection, type StoredOn } from "./lib/bucket";
+import { carouselPartsOf } from "./lib/carousel";
 import { finishedFiles } from "./lib/exports";
 import {
   addLibraryItem,
   addUploadToLibrary,
+  briefOf,
   deleteLibraryItem,
   deletePieces,
+  fromOf,
+  inReviewOf,
   kindOfMadeFile,
   librarySettingsOf,
+  type LibraryFrom,
+  MAX_BRIEF,
   startingItemOf,
 } from "./lib/library";
 import { startingFiles } from "./lib/chain";
-import { outputNamesOf } from "./lib/outputs";
-import { enqueueJob, pump } from "./lib/queue";
+import { libraryKindValidator } from "./schema";
+import { outputNamesOf, outputPlatformsOf } from "./lib/outputs";
+import { enqueueJob } from "./lib/queue";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
 import { startRun } from "./lib/runner";
+import { teamEnabledWithTrigger, triggersOfKind } from "./lib/triggers";
 
 // Links the library plays and shows files from: long enough for a working session.
 const PREVIEW_LINK_SECONDS = 6 * 60 * 60;
@@ -49,10 +63,15 @@ const LIST_LIMIT = 500;
 const FILL_UPLOADS = 500;
 const FILL_RUNS = 200;
 const MOMENTS_PER_FILE = 3;
+// The most words kept in one row for the steps (a Convex list holds 8,192): about an hour
+// of talk. A longer file still gets its transcript; a step on it transcribes it itself.
+const MAX_KEPT_WORDS = 8000;
 
 function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
 }
+
+const THUMBNAIL_STEP = "image-thumbnail";
 
 type Summary = {
   _id: Id<"libraryItems">;
@@ -65,11 +84,37 @@ type Summary = {
   rating: number | null;
   duration: number | null;
   automationName: string | null;
+  // The platform a clip was made for, such as "TikTok".
+  platform: string | null;
+  // For a thumbnail: the platform it is sized for and which version it is.
+  thumbnail: { platform: string; version: number } | null;
   parent: { _id: Id<"libraryItems">; shortId: string; title: string } | null;
   client: { _id: Id<"clients">; name: string } | null;
   made: number;
   searchable: "no" | "working" | "ready" | "failed";
+  /** Why its transcript did not work, when it did not. */
+  transcriptError: string | null;
+  /** When its transcript was started, while it is being made. */
+  transcriptSince: number | null;
+  /**
+   * Set when the file is still on the storage the team used before it switched servers:
+   * "hosted" (Takewon's, still read from there) or "earlier" (out of reach).
+   */
+  storedElsewhere: "hosted" | "earlier" | null;
+  /** Where an uploaded file came from; null for one an automation made. */
+  from: LibraryFrom | null;
+  /** The site a video brought in from a link came from ("youtube.com"), when known. */
+  fromSite: string | null;
+  inReview: boolean;
 };
+
+/** The page a file was brought in from and its site, for a file that came from a link. */
+function linkSourceOf(sourceUrl: string | undefined) {
+  return {
+    sourceUrl: sourceUrl ?? null,
+    fromSite: sourceUrl ? siteForLink(sourceUrl) : null,
+  };
+}
 
 /** A library file as the page lists it. `byId` resolves its parent without another read. */
 function summaryOf(
@@ -77,6 +122,7 @@ function summaryOf(
   byId: Map<string, Doc<"libraryItems">>,
   made: Map<string, number>,
   clients: Map<string, Doc<"clients">>,
+  inReview: (item: Doc<"libraryItems">) => boolean = () => false,
 ): Summary {
   const client = item.clientId ? clients.get(item.clientId) : undefined;
   const parent = item.parentId ? byId.get(item.parentId) : undefined;
@@ -91,10 +137,18 @@ function summaryOf(
     rating: item.rating ?? null,
     duration: item.details?.duration ?? null,
     automationName: item.automationName ?? null,
+    platform: item.platform ?? null,
+    thumbnail: item.thumbnail ?? null,
     parent: parent ? { _id: parent._id, shortId: parent.shortId, title: parent.title } : null,
     client: client ? { _id: client._id, name: client.name } : null,
     made: made.get(item._id) ?? 0,
     searchable: item.transcript?.status ?? "no",
+    transcriptError: item.transcript?.status === "failed" ? (item.transcript.error ?? null) : null,
+    transcriptSince: item.transcript?.status === "working" ? item.transcript.at : null,
+    storedElsewhere: item.storedOn ? (item.storedOn.hosted ? "hosted" : "earlier") : null,
+    from: fromOf(item),
+    fromSite: item.sourceUrl ? siteForLink(item.sourceUrl) : null,
+    inReview: inReview(item),
   };
 }
 
@@ -138,8 +192,9 @@ export const list = query({
     }
     const settings = await librarySettingsOf(ctx, args.organizationId);
     const clients = await clientsOf(ctx, args.organizationId);
+    const inReview = await inReviewOf(ctx, args.organizationId);
     return {
-      items: items.map((item) => summaryOf(item, byId, made, clients)),
+      items: items.map((item) => summaryOf(item, byId, made, clients, inReview)),
       searchNewFiles: settings.searchNewFiles,
       filled: settings.filledAt !== null,
       canChangeSettings: MANAGER_ROLES.includes(role),
@@ -152,6 +207,92 @@ export const list = query({
 });
 
 /** One library file: where it came from, what was made from it, and what was said in it. */
+/**
+ * The automations that ran on a file's upload, newest first: each run's automation, how it
+ * ended or that it is still going, how it started, and how many files it made. Test runs
+ * of one step are left out. Members only.
+ */
+export const runsOnFile = query({
+  args: { itemId: v.id("libraryItems") },
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get(args.itemId);
+    if (!item) return null;
+    await requireMember(ctx, item.organizationId);
+    return await fileRunsOf(ctx, item);
+  },
+});
+
+/** The same as runsOnFile, found by the upload, for the first upload while setting up. */
+export const runsOnUpload = query({
+  args: { uploadId: v.id("uploads") },
+  handler: async (ctx, args) => {
+    const upload = await ctx.db.get(args.uploadId);
+    if (!upload) return null;
+    await requireMember(ctx, upload.organizationId);
+    const item = await ctx.db
+      .query("libraryItems")
+      .withIndex("by_upload", (q) => q.eq("uploadId", args.uploadId))
+      .first();
+    return item ? await fileRunsOf(ctx, item) : null;
+  },
+});
+
+async function fileRunsOf(ctx: QueryCtx, item: Doc<"libraryItems">) {
+  // Only a file brought in has runs on it; a file an automation made shows what made it.
+  const uploadId = item.uploadId;
+  if (!uploadId || item.runId) return null;
+  const runs = await ctx.db
+    .query("runs")
+    .withIndex("by_upload", (q) => q.eq("uploadId", uploadId))
+    .order("desc")
+    .take(50);
+  const shown = runs.filter((run) => !run.test && run.organizationId === item.organizationId);
+  const upload = await ctx.db.get(uploadId);
+  // Automations set to ask first that fit this file and have not run on it yet: each is
+  // one press away. One that already ran shows in the list instead.
+  const ran = new Set<string>(shown.map((run) => run.automationId));
+  const family = (upload?.contentType ?? "").split("/")[0];
+  const asking = upload
+    ? (await teamEnabledWithTrigger(ctx, item.organizationId, "upload")).filter(
+        (automation) =>
+          !ran.has(automation._id) &&
+          triggersOfKind(automation, "upload").some(
+            ({ trigger }) =>
+              trigger.ask === true &&
+              (trigger.fileType === "any" || trigger.fileType === family) &&
+              withinLength(trigger, upload.details),
+          ),
+      )
+    : [];
+  const done = await Promise.all(
+    shown.map(async (run) => {
+      const made = await ctx.db
+        .query("libraryItems")
+        .withIndex("by_run", (q) => q.eq("runId", run._id))
+        .take(100);
+      return {
+        _id: run._id,
+        automationId: run.automationId,
+        automationName: run.automationName,
+        status: run.status,
+        // By itself (the upload, a follow-on, another automation) or by someone's press.
+        byHand: run.startedBy !== null && run.triggerKind === "manual",
+        followed: run.parentRunId !== undefined,
+        startedAt: run._creationTime,
+        finishedAt: run.finishedAt,
+        made: made.length,
+      };
+    }),
+  );
+  return {
+    itemId: item._id,
+    runs: done,
+    suggested: asking
+      .map((automation) => ({ _id: automation._id, name: automation.name }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
 export const get = query({
   args: { itemId: v.id("libraryItems") },
   handler: async (ctx, args) => {
@@ -172,10 +313,46 @@ export const get = query({
     const captionFormat = captionFileFormat(item.key ?? item.url ?? "");
     const captionsFor = captionFormat ? await videoCaptioned(ctx, item, parent) : null;
     const clients = await clientsOf(ctx, item.organizationId);
+    // An upload's storyboard is drafted once its transcript is in; this says whether it is.
+    const drafted =
+      item.source === "upload" &&
+      (await ctx.db
+        .query("storyboards")
+        .withIndex("by_library_item", (q) => q.eq("libraryItemId", item._id))
+        .first()) !== null;
+    const upload = item.uploadId ? await ctx.db.get(item.uploadId) : null;
     return {
-      ...summaryOf(item, byId, new Map([[item._id as string, children.length]]), clients),
+      ...summaryOf(
+        item,
+        byId,
+        new Map([[item._id as string, children.length]]),
+        clients,
+        await inReviewOf(ctx, item.organizationId),
+      ),
       details: item.details ?? null,
+      // Its own brief, and, when it has none, the one it follows from the file it was made from.
+      brief: item.brief ?? "",
+      briefFrom:
+        !item.brief?.trim() && parent && (await briefOf(ctx, parent._id))
+          ? { _id: parent._id, shortId: parent.shortId, title: parent.title }
+          : null,
+      storyboardDrafted: drafted,
+      // Where it is in the team's storage, for deleting it from there; null for a link.
+      key: item.key ?? null,
+      // The page a video brought in from a link came from (older files keep it on the upload).
+      ...linkSourceOf(item.sourceUrl ?? upload?.sourceUrl),
+      // The upload it came in as: its link, its look, and who shared it.
+      upload: upload
+        ? {
+            _id: upload._id,
+            fileName: upload.fileName,
+            size: upload.size,
+            sharedBy: upload.sharedBy ?? null,
+          }
+        : null,
       runId: item.runId ?? null,
+      // Part of a carousel: its slides, PDF and zip are shown together (carousels.forItem).
+      inCarousel: item.carousel !== undefined,
       automationId: item.runId ? ((await ctx.db.get(item.runId))?.automationId ?? null) : null,
       transcriptError:
         item.transcript?.status === "failed" ? (item.transcript.error ?? null) : null,
@@ -192,7 +369,12 @@ export const get = query({
       children: children
         .sort((a, b) => a._creationTime - b._creationTime)
         .map((child) => summaryOf(child, byId, new Map(), clients)),
-      pieces: pieces.map((piece) => ({ start: piece.start, end: piece.end, text: piece.text })),
+      pieces: pieces.map((piece) => ({
+        start: piece.start,
+        end: piece.end,
+        text: piece.text,
+        ...(piece.words ? { words: piece.words } : {}),
+      })),
       captionFormat,
       captionsFor: captionsFor
         ? { _id: captionsFor._id, shortId: captionsFor.shortId, title: captionsFor.title }
@@ -327,6 +509,9 @@ export const rename = mutation({
       title,
       searchText: librarySearchText({ ...item, title }),
     });
+    // What was made from it follows, unless someone renamed those by hand.
+    const followed = await followStartRename(ctx, item, item.title, title);
+    return { followed };
   },
 });
 
@@ -337,6 +522,25 @@ export const setTags = mutation({
     const { item } = await loadItem(ctx, args.itemId);
     const tags = cleanTags(args.tags);
     await ctx.db.patch(item._id, { tags, searchText: librarySearchText({ ...item, tags }) });
+  },
+});
+
+/**
+ * Sets a video's brief: how it should be paced and cut, which Best Moments, Chapters, Plan
+ * B-Roll, Plan Motion Graphics and Suggest Scenes follow. Empty takes it away.
+ */
+export const setBrief = mutation({
+  args: { itemId: v.id("libraryItems"), brief: v.string() },
+  handler: async (ctx, args) => {
+    const { item } = await loadItem(ctx, args.itemId);
+    if (item.kind !== "video" && item.kind !== "audio") {
+      fail("invalid_input", "Only a video or a recording has a brief.");
+    }
+    const brief = args.brief.trim();
+    if (brief.length > MAX_BRIEF) {
+      fail("invalid_input", `A brief is at most ${MAX_BRIEF} letters.`);
+    }
+    await ctx.db.patch(item._id, { brief: brief || undefined });
   },
 });
 
@@ -399,7 +603,10 @@ export const remove = mutation({
   },
 });
 
-/** Whether each new video and sound is transcribed so it can be searched. Owners and admins. */
+/**
+ * Kept for screens on an older version: every new video and sound is now transcribed, so
+ * the setting no longer changes anything.
+ */
 export const setSearchNewFiles = mutation({
   args: { organizationId: v.string(), on: v.boolean() },
   handler: async (ctx, args) => {
@@ -470,25 +677,32 @@ async function addRunFiles(
   run: Doc<"runs">,
   kept: Map<string, string>,
 ) {
-  if (run.status !== "done" || run.test) return;
+  const partly = run.status === "failed" && run.partly === true;
+  if ((run.status !== "done" && !partly) || run.test) return;
+  // What this run already put in the library: a partly done run that was picked up and
+  // finished adds only the files it made since.
   const already = await ctx.db
     .query("libraryItems")
     .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .first();
-  if (already) return;
+    .take(200);
+  const added = new Set(already.flatMap((item) => [item.key, item.url]).filter(Boolean));
   const steps = await ctx.db
     .query("runSteps")
     .withIndex("by_run", (q) => q.eq("runId", run._id))
     .take(200);
   const names = outputNamesOf(run, steps);
+  const platforms = outputPlatformsOf(run, steps);
+  const thumbnails = thumbnailsOf(run, steps);
   const parentId = await startingItemOf(ctx, run);
   const parent = parentId ? await ctx.db.get(parentId) : null;
   // A file the run handed straight back (an approval of the upload) is not a new file.
   const started = new Set(startingFiles(run.trigger));
   const clientId = run.clientId ?? parent?.clientId;
+  const carousels = await carouselPartsOf(ctx, steps);
   for (const link of finishedFiles(run, steps)) {
     if (started.has(link)) continue;
     const key = kept.get(link);
+    if (run.keptLinks?.includes(link) || added.has(key ?? link)) continue;
     if (key && (key === parent?.key || (await itemAtKey(ctx, run.organizationId, key)))) continue;
     const name = names[link] ?? fileNameOf(link);
     await addLibraryItem(ctx, {
@@ -499,11 +713,38 @@ async function addRunFiles(
       ...(key ? { key } : { url: link }),
       runId: run._id,
       automationName: run.automationName,
+      ...(platforms[link] ? { platform: platforms[link] } : {}),
+      ...(thumbnails.has(link) ? { thumbnail: thumbnails.get(link) } : {}),
       ...(parentId ? { parentId } : {}),
       ...(clientId ? { clientId } : {}),
+      ...(carousels.has(link) ? { carousel: carousels.get(link)! } : {}),
       createdBy: null,
     });
   }
+}
+
+/**
+ * The thumbnails among a run's files, by link: the platform each is sized for and its
+ * version, read from the codes the Make Thumbnails step gave its files.
+ */
+export function thumbnailsOf(
+  run: { nodes: unknown[] },
+  steps: { nodeId: string; labels?: { url: string; label: string }[] }[],
+): Map<string, { platform: string; version: number }> {
+  const thumbnailNodes = new Set(
+    (run.nodes as { id: string; stepId?: string }[])
+      .filter((node) => node.stepId === THUMBNAIL_STEP)
+      .map((node) => node.id),
+  );
+  const found = new Map<string, { platform: string; version: number }>();
+  for (const step of steps) {
+    if (!thumbnailNodes.has(step.nodeId)) continue;
+    for (const { url, label } of step.labels ?? []) {
+      const thumbnail = thumbnailOfLabel(label);
+      if (thumbnail && !found.has(url)) found.set(url, thumbnail);
+    }
+  }
+  return found;
 }
 
 async function itemAtKey(ctx: QueryCtx, organizationId: string, key: string) {
@@ -533,6 +774,11 @@ export const addFinished = internalMutation({
     const run = await ctx.db.get(args.runId);
     if (!run) return;
     await addRunFiles(ctx, run, new Map(args.kept.map(({ link, key }) => [link, key])));
+    // Remembered so a later keep of the same run (after it is picked up) skips them.
+    const keptLinks = [
+      ...new Set([...(run.keptLinks ?? []), ...args.kept.map(({ link }) => link)]),
+    ];
+    await ctx.db.patch(run._id, { keptLinks });
   },
 });
 
@@ -541,11 +787,21 @@ export const locate = internalQuery({
   args: { organizationId: v.string(), itemIds: v.array(v.id("libraryItems")) },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId);
-    const found: { itemId: Id<"libraryItems">; key: string | null; url: string | null }[] = [];
+    const found: {
+      itemId: Id<"libraryItems">;
+      key: string | null;
+      url: string | null;
+      storedOn?: StoredOn;
+    }[] = [];
     for (const itemId of new Set(args.itemIds)) {
       const item = await ctx.db.get(itemId);
       if (!item || item.organizationId !== args.organizationId) continue;
-      found.push({ itemId, key: item.key ?? null, url: item.url ?? null });
+      found.push({
+        itemId,
+        key: item.key ?? null,
+        url: item.url ?? null,
+        ...(item.storedOn ? { storedOn: item.storedOn } : {}),
+      });
     }
     return found;
   },
@@ -557,19 +813,23 @@ async function linksFor(
   itemIds: Id<"libraryItems">[],
   seconds: number,
 ): Promise<{ itemId: Id<"libraryItems">; url: string }[]> {
-  const targets: { itemId: Id<"libraryItems">; key: string | null; url: string | null }[] =
-    await ctx.runQuery(internal.library.locate, { organizationId, itemIds });
+  const targets: {
+    itemId: Id<"libraryItems">;
+    key: string | null;
+    url: string | null;
+    storedOn?: StoredOn;
+  }[] = await ctx.runQuery(internal.library.locate, { organizationId, itemIds });
   const needsSigning = targets.some((target) => target.key !== null);
   const connection = needsSigning
     ? await ctx.runQuery(internal.storage.load, { organizationId })
     : null;
-  const bucket = connection ? await bucketOf(connection) : null;
   const links = await Promise.all(
     targets.map(async (target) => {
       if (target.key === null)
         return target.url ? { itemId: target.itemId, url: target.url } : null;
-      if (!bucket) return null;
+      if (!connection) return null;
       try {
+        const bucket = await bucketForFile(connection, target);
         return { itemId: target.itemId, url: await presign(bucket, "GET", target.key, seconds) };
       } catch {
         return null;
@@ -588,6 +848,80 @@ export const previewLinks = action({
       fail("too_many", `Ask for up to ${MAX_AT_ONCE} files at a time.`);
     }
     return await linksFor(ctx, args.organizationId, args.itemIds, PREVIEW_LINK_SECONDS);
+  },
+});
+
+/** Library files by short ID, for sharing in a chat app. Members of the team only. */
+export const sharedByShortIds = internalQuery({
+  args: { organizationId: v.string(), shortIds: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId);
+    const found: {
+      itemId: Id<"libraryItems">;
+      shortId: string;
+      title: string;
+      kind: "video" | "audio" | "image" | "other";
+      size: number | null;
+    }[] = [];
+    for (const raw of new Set(args.shortIds)) {
+      const shortId = readShortId(raw);
+      if (!shortId) continue;
+      const item = await ctx.db
+        .query("libraryItems")
+        .withIndex("by_organization_and_shortId", (q) =>
+          q.eq("organizationId", args.organizationId).eq("shortId", shortId),
+        )
+        .first();
+      if (!item) continue;
+      found.push({
+        itemId: item._id,
+        shortId: item.shortId,
+        title: item.title,
+        kind: item.kind,
+        size: item.details?.filesize ?? null,
+      });
+    }
+    return found;
+  },
+});
+
+/**
+ * Library files to share in a chat app, by short ID ("C99"): what each is, and a link to
+ * the file itself in the team's storage, signed for a week, that plays in any browser
+ * with no sign-in. The agent attaches the file in the chat when it fits the app's limit.
+ */
+export const shareLinks = action({
+  args: { organizationId: v.string(), shortIds: v.array(v.string()) },
+  returns: v.array(
+    v.object({
+      shortId: v.string(),
+      title: v.string(),
+      kind: libraryKindValidator,
+      size: v.union(v.number(), v.null()),
+      url: v.string(),
+      expiresAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    if (args.shortIds.length > 10) fail("too_many", "Share up to 10 files at a time.");
+    const items: {
+      itemId: Id<"libraryItems">;
+      shortId: string;
+      title: string;
+      kind: "video" | "audio" | "image" | "other";
+      size: number | null;
+    }[] = await ctx.runQuery(internal.library.sharedByShortIds, args);
+    const links = await linksFor(
+      ctx,
+      args.organizationId,
+      items.map((item) => item.itemId),
+      READ_LINK_SECONDS,
+    );
+    const expiresAt = Date.now() + READ_LINK_SECONDS * 1000;
+    return items.flatMap(({ itemId, ...item }) => {
+      const link = links.find((one) => one.itemId === itemId);
+      return link ? [{ ...item, url: link.url, expiresAt }] : [];
+    });
   },
 });
 
@@ -677,7 +1011,7 @@ export const makeSearchable = action({
   },
 });
 
-/** Transcribes a new library file, when the team has asked for every new file to be. */
+/** Transcribes a new library file: every video and sound is, brought in or made. */
 export const transcribe = internalAction({
   args: { itemId: v.id("libraryItems") },
   handler: async (ctx, args) => {
@@ -689,17 +1023,78 @@ export const transcribe = internalAction({
     let url = item.url ?? null;
     if (item.key && connection) {
       try {
-        url = await presign(await bucketOf(connection), "GET", item.key, READ_LINK_SECONDS);
+        url = await presign(
+          await bucketForFile(connection, item),
+          "GET",
+          item.key,
+          READ_LINK_SECONDS,
+        );
       } catch {
         url = null;
       }
     }
-    if (!url) return;
+    if (!url) {
+      await ctx.runMutation(internal.library.transcriptNotStarted, {
+        itemId: item._id,
+        error: "The file could not be reached in your storage.",
+      });
+      return;
+    }
     await ctx.runMutation(internal.library.startTranscript, {
       itemId: item._id,
       mediaUrl: url,
       asMember: false,
     });
+  },
+});
+
+/** A transcript that could not be started says why, so the file can be tried again. */
+export const transcriptNotStarted = internalMutation({
+  args: { itemId: v.id("libraryItems"), error: v.string() },
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get(args.itemId);
+    if (!item || item.transcript?.jobId) return;
+    await ctx.db.patch(item._id, {
+      transcript: { status: "failed", error: args.error, at: Date.now() },
+    });
+  },
+});
+
+// Files brought in before every upload was transcribed (2026-11-21), and files automations
+// made before they were too (2026-11-24), have no transcript.
+// The first time anyone on the team opens the dashboard they are sent, a few at a time
+// (the background pool, lib/pools.ts).
+const CATCH_UP_AT_ONCE = 100;
+
+/**
+ * Sends each video and sound the team brought in that has no transcript yet to be
+ * transcribed, once. Safe to call on every visit: files already on their way, done or
+ * failed are left alone. Returns how many were sent.
+ */
+export const catchUpTranscripts = mutation({
+  args: { organizationId: v.string() },
+  returns: v.number(),
+  handler: async (ctx, args): Promise<number> => {
+    await requireMember(ctx, args.organizationId);
+    const items = await ctx.db
+      .query("libraryItems")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .order("desc")
+      .take(LIST_LIMIT);
+    const missing = items.filter(
+      (item) =>
+        (item.kind === "video" || item.kind === "audio") &&
+        !item.transcript &&
+        !captionFileFormat(item.key ?? item.url ?? ""),
+    );
+    const sent = missing.slice(0, CATCH_UP_AT_ONCE);
+    for (const item of sent) {
+      await ctx.db.patch(item._id, { transcript: { status: "working", at: Date.now() } });
+      await backgroundPool.enqueueAction(ctx, internal.library.transcribe, {
+        itemId: item._id,
+      });
+    }
+    return sent.length;
   },
 });
 
@@ -718,7 +1113,8 @@ export const startTranscript = internalMutation({
     const createdBy = args.asMember
       ? (await requireMember(ctx, item.organizationId)).userId
       : (item.createdBy ?? "library");
-    if (item.transcript?.status === "working") return false;
+    // A job already on its way; a catch-up marks files "working" before their job exists.
+    if (item.transcript?.status === "working" && item.transcript.jobId) return false;
     if (captionFileFormat(item.key ?? item.url ?? "")) {
       await ctx.db.patch(item._id, { transcript: { status: "working", at: Date.now() } });
       await ctx.scheduler.runAfter(0, internal.library.readCaptions, { itemId: item._id });
@@ -732,6 +1128,8 @@ export const startTranscript = internalMutation({
         media_url: args.mediaUrl,
         include_text: false,
         include_segments: true,
+        // Each word's timing, for subtitles and for the steps that cut by words.
+        word_timestamps: true,
         // Kept as a file at the toolkit: a long video's segments would not fit in a result.
         response_type: "cloud",
       },
@@ -747,7 +1145,10 @@ export const startTranscript = internalMutation({
     await ctx.db.patch(item._id, {
       transcript: { status: "working", jobId: queued.jobId, at: Date.now() },
     });
-    await pump(ctx, item.organizationId);
+    // Sent on separately, so starting a transcript never clashes with a job finishing.
+    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, {
+      organizationId: item.organizationId,
+    });
     return true;
   },
 });
@@ -759,7 +1160,8 @@ export const transcriptJob = internalQuery({
     const job = await ctx.db.get(args.jobId);
     if (!job?.libraryItemId) return null;
     const connection = await storageConnection(ctx, job.organizationId);
-    return { job, connection };
+    const item = await ctx.db.get(job.libraryItemId);
+    return { job, connection, duration: item?.details?.duration ?? null };
   },
 });
 
@@ -812,6 +1214,18 @@ export const readTranscript = internalAction({
       ok: true,
       pieces: transcriptPieces(segments),
     });
+    // The words are kept for the steps too (Best Moments, Chapters, Clean Up Pauses And
+    // Retakes), so a run on this file does not transcribe it again.
+    const words = wordsFromSegments(segments);
+    const mediaUrl = (job.input as { media_url?: unknown } | null)?.media_url;
+    if (words.length > 0 && words.length <= MAX_KEPT_WORDS && typeof mediaUrl === "string") {
+      await ctx.runMutation(internal.moments.saveWords, {
+        organizationId: job.organizationId,
+        source: mediaUrl,
+        duration: Math.max(found.duration ?? 0, words[words.length - 1]!.end),
+        words: words.map((word) => ({ t: word.text, s: word.start, e: word.end })),
+      });
+    }
   },
 });
 
@@ -846,7 +1260,16 @@ export const saveTranscript = internalMutation({
     jobId: v.id("jobs"),
     ok: v.boolean(),
     error: v.optional(v.string()),
-    pieces: v.optional(v.array(v.object({ start: v.number(), end: v.number(), text: v.string() }))),
+    pieces: v.optional(
+      v.array(
+        v.object({
+          start: v.number(),
+          end: v.number(),
+          text: v.string(),
+          words: v.optional(v.array(v.object({ t: v.string(), s: v.number(), e: v.number() }))),
+        }),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.itemId);
@@ -871,6 +1294,10 @@ export const saveTranscript = internalMutation({
     });
     // How much is said in it helps tell B-Roll from a talking head.
     await refreshBrollLike(ctx, item._id);
+    // Every upload gets a storyboard drafted from what was said in it.
+    if (item.source === "upload" && (item.kind === "video" || item.kind === "audio")) {
+      await ctx.scheduler.runAfter(0, internal.storyboards.draftForUpload, { itemId: item._id });
+    }
   },
 });
 
@@ -893,7 +1320,7 @@ export const readCaptions = internalAction({
       });
       const url =
         item.key && connection
-          ? await presign(await bucketOf(connection), "GET", item.key, 600)
+          ? await presign(await bucketForFile(connection, item), "GET", item.key, 600)
           : (item.url ?? null);
       if (url) {
         const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });

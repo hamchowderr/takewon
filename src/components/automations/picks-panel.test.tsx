@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/test/render";
@@ -59,7 +59,19 @@ const MOMENTS: Partial<Step> = {
   ] as unknown as Step["jobs"],
 };
 
-describe("what Best moments picked", () => {
+const SCORED: Partial<Step> = {
+  ...MOMENTS,
+  moments: [
+    {
+      ...MOMENTS.moments![0],
+      score: 85,
+      scoreParts: { hook: 9, flow: 8, value: 9, fit: 8 },
+    },
+    { ...MOMENTS.moments![1], score: 53, scoreParts: { hook: 5, flow: 6, value: 5, fit: 6 } },
+  ],
+};
+
+describe("what Best Moments picked", () => {
   test("shows each moment with its clip, its times and why it was picked", () => {
     renderInApp(<PicksPanel run={runWith(MOMENTS)} busy={false} onFindMore={vi.fn()} />);
     expect(screen.getByText("Never quote on the first call")).toBeTruthy();
@@ -70,6 +82,50 @@ describe("what Best moments picked", () => {
       "https://files.example/out/moment-1.mp4",
     );
     expect(screen.getByText("This clip could not be cut")).toBeTruthy();
+  });
+
+  test("shows each clip's virality score and what it is made of", () => {
+    renderInApp(<PicksPanel run={runWith(SCORED)} busy={false} onFindMore={vi.fn()} />);
+    expect(screen.getByRole("img", { name: "Virality score 85 out of 99" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Virality score 53 out of 99" })).toBeTruthy();
+    const parts = screen.getAllByRole("list", { name: "What the score is made of" })[0];
+    for (const name of ["Hook 9", "Flow 8", "Value 9", "Fit 8"]) {
+      const part = within(parts).getByRole("listitem", { name: `${name} out of 10` });
+      // Each has its own icon, tinted by how strong it is.
+      expect(part.querySelector("svg")).toBeTruthy();
+      expect(part.className).toContain("emerald");
+    }
+    const weak = screen.getAllByRole("list", { name: "What the score is made of" })[1];
+    expect(within(weak).getByRole("listitem", { name: "Hook 5 out of 10" }).className).toContain(
+      "bg-muted",
+    );
+    expect(within(weak).getByRole("listitem", { name: "Flow 6 out of 10" }).className).toContain(
+      "amber",
+    );
+    expect(screen.getByText(/highest virality score first/)).toBeTruthy();
+  });
+
+  test("sorts clips by score, or in the order they are said, keeping each clip", () => {
+    renderInApp(<PicksPanel run={runWith(SCORED)} busy={false} onFindMore={vi.fn()} />);
+    const titles = () =>
+      [...document.querySelectorAll("li p.font-medium")].map((p) => p.textContent);
+    expect(titles()).toEqual(["1. Never quote on the first call", "2. Creators charge too little"]);
+    fireEvent.click(screen.getByRole("button", { name: "Video order" }));
+    expect(titles()).toEqual(["1. Creators charge too little", "2. Never quote on the first call"]);
+    expect(screen.getByText(/in the order they are said/)).toBeTruthy();
+    // The clip stays with its moment when the order changes.
+    const first = document.querySelector("li")!;
+    expect(first.textContent).toContain("This clip could not be cut");
+    expect(first.querySelector("video")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Highest score" }));
+    expect(titles()[0]).toBe("1. Never quote on the first call");
+  });
+
+  test("shows no score or sort for moments picked before scores", () => {
+    renderInApp(<PicksPanel run={runWith(MOMENTS)} busy={false} onFindMore={vi.fn()} />);
+    expect(screen.queryByRole("img", { name: /Virality score/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Video order" })).toBeNull();
+    expect(screen.getByText(/best first/)).toBeTruthy();
   });
 
   test("shows TikTok clips tall, in the shape they were cut", () => {
@@ -188,5 +244,60 @@ describe("what Add B-Roll laid over the video", () => {
       "https://pixabay.com/videos/id-1234/",
     );
     expect(section.textContent).toContain("Brewer on Pixabay");
+  });
+});
+
+describe("the paid-ad disclosure kept by Length Cuts", () => {
+  const cutsRun = (disclosures: { source: string; text: string | null }[]) =>
+    runWith(
+      { nodeId: "lengths", disclosures } as Partial<Step>,
+      {
+        nodes: [
+          {
+            id: "lengths",
+            kind: "step",
+            stepId: "recipe-length-cuts",
+            input: {},
+            position: { x: 0, y: 0 },
+          },
+        ],
+      } as Partial<RunDetails>,
+    );
+
+  test("quotes the line kept in every cut of each video", () => {
+    renderInApp(
+      <PicksPanel
+        run={cutsRun([
+          {
+            source: "https://files.example/uploads/Boots%20ad.mp4",
+            text: "This is a paid partnership with Boots.",
+          },
+        ])}
+        busy={false}
+        onFindMore={vi.fn()}
+      />,
+    );
+    const section = screen.getByRole("region", { name: /paid-ad disclosure/ });
+    expect(section.textContent).toContain("Boots ad.mp4");
+    expect(section.textContent).toContain("Kept in every cut:");
+    expect(section.textContent).toContain("This is a paid partnership with Boots.");
+  });
+
+  test("says when none was heard, so the creator can add one", () => {
+    renderInApp(
+      <PicksPanel
+        run={cutsRun([{ source: "https://files.example/uploads/take.mp4", text: null }])}
+        busy={false}
+        onFindMore={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/No disclosure was heard, so the cuts have none/)).toBeTruthy();
+  });
+
+  test("shows nothing for a step that was not keeping it", () => {
+    const { container } = renderInApp(
+      <PicksPanel run={cutsRun([])} busy={false} onFindMore={vi.fn()} />,
+    );
+    expect(container.textContent).toBe("");
   });
 });

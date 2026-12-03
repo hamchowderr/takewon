@@ -1,18 +1,50 @@
+import { beatRecipes } from "./beats";
+import { makeCarousel } from "./carousel";
+import { micRecipes } from "./mic";
 import type { StepDefinition } from "./define";
 import { editingRecipes } from "./editing";
+import { progressRecipes } from "./progress";
+import { imageThumbnailKit } from "./thumbnails";
 import { moreRecipes, recipes } from "./recipes";
 import { hiddenSteps, steps } from "./steps";
+import { colourGradeStep, savedLookStep } from "./looks";
+import { variantRecipes } from "./variants";
 import { type SavedTeamStep, teamStepDefinition } from "./team-steps";
 
 export * from "./define";
 export * from "./client";
+export * from "./compose-guard";
 export * from "./editing";
 export * from "./recipes";
 export * from "./steps";
 export * from "./team-steps";
+export * from "./variants";
+export * from "./disclosure";
+export * from "./codes";
+export * from "./looks";
+export * from "./transitions";
+export * from "./beats";
+export * from "./ducking";
+export * from "./mic";
+export * from "./progress";
+export * from "./thumbnails";
+export * from "./carousel";
 
 /** Every step a person can run: the toolkit's endpoints, then the ready-made recipes. */
-export const allSteps: StepDefinition[] = [...steps, ...recipes, ...moreRecipes, ...editingRecipes];
+export const allSteps: StepDefinition[] = [
+  ...steps,
+  ...recipes,
+  ...moreRecipes,
+  ...editingRecipes,
+  ...variantRecipes,
+  savedLookStep,
+  colourGradeStep,
+  ...beatRecipes,
+  ...micRecipes,
+  ...progressRecipes,
+  imageThumbnailKit,
+  makeCarousel,
+];
 
 // Steps only other steps send, such as the motion graphics render: known by id, not listed.
 const byId = new Map<string, StepDefinition>(

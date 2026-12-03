@@ -47,7 +47,7 @@ const color = z
 const font = z
   .string()
   .regex(/^[A-Za-z0-9 ._-]{1,80}$/)
-  .describe("A font installed on your toolkit");
+  .describe("A font name");
 
 /** Rounds down to an even number, which H.264 needs for a width or height. */
 const evenDown = (value: number) => Math.max(2, Math.floor(value / 2) * 2);
@@ -73,6 +73,15 @@ function editStep<Shape extends z.ZodRawShape>(args: {
   brandInputs?: StepDefinition["brandInputs"];
   startInputs?: StepDefinition["startInputs"];
   readsFirst?: (keyof Shape & string)[];
+  readsPauses?: (keyof Shape & string)[];
+  readsBeats?: (keyof Shape & string)[];
+  readsCuts?: (keyof Shape & string)[];
+  readsSync?: { field: keyof Shape & string; against: keyof Shape & string };
+  readsWords?: (blanks: z.output<z.ZodObject<Shape>>) => string[];
+  askFirst?: (keyof Shape & string)[];
+  outputLabels?: (blanks: z.output<z.ZodObject<Shape>>, count: number) => string[];
+  labelsFollow?: boolean;
+  skipsWithout?: keyof Shape & string;
   blanks: Shape;
   toRequest: (blanks: z.output<z.ZodObject<Shape>>, facts: FileFacts) => Record<string, unknown>;
 }): StepDefinition {
@@ -89,6 +98,15 @@ function editStep<Shape extends z.ZodRawShape>(args: {
     brandInputs: args.brandInputs,
     startInputs: args.startInputs,
     readsFirst: args.readsFirst,
+    readsPauses: args.readsPauses,
+    ...(args.readsBeats ? { readsBeats: args.readsBeats } : {}),
+    ...(args.readsCuts ? { readsCuts: args.readsCuts } : {}),
+    ...(args.readsSync ? { readsSync: args.readsSync } : {}),
+    readsWords: args.readsWords as StepDefinition["readsWords"],
+    askFirst: args.askFirst,
+    outputLabels: args.outputLabels as StepDefinition["outputLabels"],
+    ...(args.labelsFollow ? { labelsFollow: true } : {}),
+    ...(args.skipsWithout ? { skipsWithout: args.skipsWithout } : {}),
     input: z.object(args.blanks),
     toRequest: args.toRequest,
   }) as unknown as StepDefinition;
@@ -284,6 +302,27 @@ const FORMATS = {
   MP3: { format: "mp3", video: false },
   WAV: { format: "wav", video: false },
 } as const;
+
+/** The pieces other compose steps build with (variants.ts). Not part of the package's API. */
+export const composeParts = {
+  opt,
+  VIDEO_OUT,
+  url,
+  text,
+  number,
+  whole,
+  choice,
+  color,
+  font,
+  evenDown,
+  rateOf,
+  seconds,
+  silent,
+  editStep,
+  textBlock,
+  SHAPES,
+  SHAPE_NAMES,
+};
 
 export const editingRecipes: StepDefinition[] = [
   editStep({
@@ -717,7 +756,7 @@ export const editingRecipes: StepDefinition[] = [
     readsFirst: ["audio_url"],
     blanks: {
       image_urls: z
-        .array(z.object({ image_url: z.string().url() }))
+        .array(z.object({ image_url: z.string().url().describe("URL of one picture") }))
         .min(1)
         .max(30)
         .describe("The pictures, in the order they show"),
@@ -779,7 +818,7 @@ export const editingRecipes: StepDefinition[] = [
         ...(b.outro_url ? [{ url: b.outro_url, facts: facts.outro_url }] : []),
       ];
       if (parts.length === 1) {
-        throw new StepSetupError("Add an intro or an outro in Settings, under Brand.");
+        throw new StepSetupError("Add an intro or an outro on the Brand page.");
       }
       const main = facts.video_url;
       if (!main?.width || !main.height) {

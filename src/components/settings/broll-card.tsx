@@ -159,8 +159,8 @@ export function BrollCard() {
             <Link href="/library" className="underline underline-offset-2">
               Content Library
             </Link>{" "}
-            first. Each video is looked at once on your own toolkit, with no AI tokens spent, and
-            ones without a talking face count as B-Roll. Mark any video yourself from its page.
+            first. Each video is checked once, and ones without a talking face count as B-Roll. Mark
+            any video yourself from its page.
           </>
         }
       >
@@ -171,7 +171,7 @@ export function BrollCard() {
               ? "No videos in the library yet."
               : `${status.looked} of ${plural(status.videos, "video")} looked at${
                   status.looking ? `, ${status.looking} being looked at now` : ""
-                }. New videos are looked at when Make new files searchable is on.`
+                }. New videos are looked at by themselves.`
           }
         >
           {status.manager && waiting > 0 && (

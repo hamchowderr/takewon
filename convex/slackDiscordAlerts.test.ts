@@ -168,7 +168,7 @@ function agentToken() {
   const b = (value: string) => Buffer.from(value).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
   const body = `${b(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b(
-    JSON.stringify({ sub: "agent-server", iat, exp: iat + 300 }),
+    JSON.stringify({ sub: "agent-server", aud: "takewon-dashboard", iat, exp: iat + 300 }),
   )}`;
   return `${body}.${createHmac("sha256", SECRET).update(body).digest("base64url")}`;
 }
@@ -187,8 +187,8 @@ describe("alerts in Slack and Discord", () => {
     expect(
       blocks[1].elements.map((e: { action_id: string; value: string }) => [e.action_id, e.value]),
     ).toEqual([
-      ["ncat_alert_approve", _id],
-      ["ncat_alert_send_back", _id],
+      ["takewon_alert_approve", _id],
+      ["takewon_alert_send_back", _id],
     ]);
 
     const discordPosts = calls.filter((c) => c.app === "discord" && c.method.includes("/messages"));
@@ -199,8 +199,8 @@ describe("alerts in Slack and Discord", () => {
       discordPosts[0].body.components as { components: { custom_id?: string; url?: string }[] }[]
     )[0];
     expect(row.components.map((b) => b.custom_id ?? b.url)).toEqual([
-      `ncat_alert_approve\n${_id}`,
-      `ncat_alert_send_back\n${_id}`,
+      `takewon_alert_approve\n${_id}`,
+      `takewon_alert_send_back\n${_id}`,
       expect.stringMatching(/\/automations\/.+\/runs\//),
     ]);
   });
@@ -210,14 +210,14 @@ describe("alerts in Slack and Discord", () => {
     await settleDown(t);
     const { _id } = await step();
     calls = [];
-    const answer = await slackPress(t, "U0ANA", "ncat_alert_approve", _id);
+    const answer = await slackPress(t, "U0ANA", "takewon_alert_approve", _id);
     expect(answer.status).toBe(200);
     await settleDown(t);
     expect(await step()).toMatchObject({ status: "done", decidedBy: ana.id });
     const updates = calls.filter((c) => c.method === "chat.update");
     expect(updates).toHaveLength(2);
     expect(String(updates[0].body.blocks)).toContain("Approved by Ana Reyes.");
-    expect(String(updates[0].body.blocks)).not.toContain("ncat_alert_");
+    expect(String(updates[0].body.blocks)).not.toContain("takewon_alert_");
     const edits = calls.filter((c) => c.app === "discord" && c.method.startsWith("PATCH"));
     expect(edits).toHaveLength(1);
     expect(String(edits[0].body.content)).toContain("Approved by Ana Reyes.");
@@ -238,14 +238,14 @@ describe("alerts in Slack and Discord", () => {
           type: "block_actions",
           team: { id: "T0SALT" },
           user: { id: "U0ANA" },
-          actions: [{ action_id: "ncat_alert_approve", value: _id }],
+          actions: [{ action_id: "takewon_alert_approve", value: _id }],
         }),
       }).toString(),
     });
     expect(forged.status).toBe(401);
     slackUsers.U0SAM = "sam@elsewhere.test";
     calls = [];
-    await slackPress(t, "U0SAM", "ncat_alert_approve", _id);
+    await slackPress(t, "U0SAM", "takewon_alert_approve", _id);
     await settleDown(t);
     expect((await step()).status).toBe("waiting_approval");
     const told = calls.find((c) => c.method === "chat.postEphemeral");

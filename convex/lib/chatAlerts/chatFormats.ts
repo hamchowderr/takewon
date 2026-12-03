@@ -3,7 +3,7 @@
 import type { ChatAlert } from "./index";
 
 /** The action ids on our buttons. Anything else is the agent's own (tool approvals). */
-export const ALERT_ACTION_PREFIX = "ncat_alert_";
+export const ALERT_ACTION_PREFIX = "takewon_alert_";
 
 export function actionIdFor(id: "approve" | "send_back"): string {
   return `${ALERT_ACTION_PREFIX}${id}`;
@@ -45,7 +45,7 @@ export function slackAlert(alert: Worded): { text: string; blocks: unknown[] } {
   if (alert.actions?.length && alert.runStepId) {
     blocks.push({
       type: "actions",
-      block_id: "ncat_alert",
+      block_id: "takewon_alert",
       elements: alert.actions.map((action) => ({
         type: "button",
         action_id: actionIdFor(action.id),

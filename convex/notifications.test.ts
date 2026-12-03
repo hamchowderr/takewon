@@ -81,9 +81,12 @@ describe("notification settings", () => {
       "approval_waiting",
       "approval_timed_out",
       "mention",
+      "agent_answer",
       "client_feedback",
       "ready_for_review",
       "clip_finished",
+      "footage_problem",
+      "rights_ending",
     ]);
     // Finished runs start off for the bell and email; every other kind starts on.
     expect(

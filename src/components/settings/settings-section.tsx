@@ -1,11 +1,13 @@
 "use client";
 
+import { AccountCard } from "./account-card";
 import { BrollCard } from "./broll-card";
 import { McpSettings } from "./mcp-settings";
-import type { SettingsSlug } from "./settings-pages";
+import { ToolkitCard } from "./toolkit-card";
+import { IntegrationsList } from "./integrations-list";
+import type { IntegrationSlug, SettingsSlug } from "./settings-pages";
 import {
   AgentSettings,
-  BrandSettings,
   CaptionsSettings,
   DiscordSettings,
   EditorsSettings,
@@ -24,14 +26,20 @@ import { TeamsCard } from "./teams-card";
 import { ZoomCard } from "./zoom-card";
 
 const SECTIONS: Record<SettingsSlug, () => React.ReactNode> = {
-  brand: BrandSettings,
+  account: AccountCard,
   captions: CaptionsSettings,
   broll: BrollCard,
   motion: MotionSettings,
   editors: EditorsSettings,
   agent: AgentSettings,
   runs: RunsSettings,
+  toolkit: ToolkitCard,
   notifications: NotificationsSettings,
+  team: TeamSettings,
+  integrations: IntegrationsList,
+};
+
+const APPS: Record<IntegrationSlug, () => React.ReactNode> = {
   email: EmailSettings,
   slack: SlackSettings,
   discord: DiscordSettings,
@@ -42,11 +50,16 @@ const SECTIONS: Record<SettingsSlug, () => React.ReactNode> = {
   teams: TeamsCard,
   dropbox: DropboxCard,
   mcp: McpSettings,
-  team: TeamSettings,
 };
 
 /** One page of settings. */
 export function SettingsSection({ slug }: { slug: SettingsSlug }) {
   const Section = SECTIONS[slug];
   return <Section />;
+}
+
+/** One app's page under Integrations. */
+export function IntegrationSection({ slug }: { slug: IntegrationSlug }) {
+  const App = APPS[slug];
+  return <App />;
 }

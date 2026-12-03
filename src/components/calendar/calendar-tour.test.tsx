@@ -74,6 +74,7 @@ describe("the tour of the calendar", () => {
     await act(async () => {});
     expect(toastSuccess).toHaveBeenCalledWith(
       "You can take this tour again from the top of the page.",
+      { id: "tour-again" },
     );
   });
 
@@ -87,15 +88,12 @@ describe("the tour of the calendar", () => {
     expect(card()).toHaveTextContent("One Client at a Time");
   });
 
-  test("does not start by itself once it has been had, and can be taken again from the page", async () => {
+  test("does not start by itself once it has been had, and the page has no tour button of its own", async () => {
     answer({ ended: true });
     await renderCalendar();
     expect(card()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Take the Tour" }));
-    expect(card()).toHaveTextContent("Your Content Calendar");
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(card()).toBeNull();
-    expect(mutationOf(api.tours.end)).toHaveBeenCalledWith({ tourId: "calendar", how: "closed" });
+    // Taking it again is in the bar along the top, beside Watch How, never in the page.
+    expect(screen.queryByRole("button", { name: /Take The Tour/i })).toBeNull();
   });
 
   test("has a place on the page for every part it points at", async () => {

@@ -153,7 +153,7 @@ export function LibraryPicker({
           ) : postable.length === 0 ? (
             <div className="text-muted-foreground flex flex-col items-center gap-2 py-12 text-center text-sm">
               <p>There are no videos or pictures in your library yet.</p>
-              <Link href="/uploads" className="text-foreground underline underline-offset-4">
+              <Link href="/library" className="text-foreground underline underline-offset-4">
                 Upload One
               </Link>
             </div>
@@ -202,7 +202,7 @@ export function LibraryPicker({
                             "absolute top-2 right-2 flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums shadow-sm transition-[opacity,transform,background-color] duration-150",
                             number !== undefined
                               ? "bg-foreground text-background scale-100 opacity-100"
-                              : "bg-background/85 text-foreground scale-90 opacity-0 group-hover:opacity-100",
+                              : "bg-background/85 text-foreground scale-90 opacity-0 group-hover:opacity-100 pointer-coarse:scale-100 pointer-coarse:opacity-100",
                           )}
                         >
                           {number ?? <Check className="size-3.5" />}

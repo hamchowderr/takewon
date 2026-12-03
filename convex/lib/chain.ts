@@ -1,6 +1,7 @@
 // Runs that start other runs: the "Run an automation" step, and automations whose trigger
 // follows another one. The rules for what may start what are in automation-core's
 // chain.ts; this is where runs are started, waited on and finished.
+import { startWaitingRuns } from "./runLimit";
 import {
   type AutomationEdge,
   type AutomationNode,
@@ -9,10 +10,12 @@ import {
   stepsBefore,
   targetOf,
   waitsForRun,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { reportRunEnd } from "./hooks";
 import { advance, failStep, startRun } from "./runner";
+import { teamEnabledWithTrigger, triggersOfKind } from "./triggers";
 
 /** The automations that led to a run, itself last. Older runs only know themselves. */
 export function chainOf(run: Doc<"runs">): Id<"automations">[] {
@@ -180,39 +183,36 @@ export async function runEnded(
   const files = finishedFilesOf(run, steps);
 
   if (run.parentRunStepId) await finishWaitingStep(ctx, run, status, error, files);
+  // A run of the same automation waiting for its turn can start now.
+  await startWaitingRuns(ctx, run.automationId);
+  // A webhook that asked to hear how the run went is told.
+  await reportRunEnd(ctx, run);
 
   if (status === "cancelled" || run.test) return;
-  const followers = await ctx.db
-    .query("automations")
-    .withIndex("by_enabled_and_trigger_kind", (q) =>
-      q.eq("enabled", true).eq("trigger.kind", "finished"),
-    )
-    .take(500);
+  const followers = await teamEnabledWithTrigger(ctx, run.organizationId, "finished");
   const chain = chainOf(run);
   for (const follower of followers) {
-    const { trigger } = follower;
-    if (
-      trigger.kind !== "finished" ||
-      follower.organizationId !== run.organizationId ||
-      trigger.automationId !== run.automationId ||
-      !followsEnd(trigger, status)
-    ) {
-      continue;
-    }
-    // Saving refuses links that loop, so this only stops a chain changed while it ran.
-    if (chainProblem(chain, follower._id, follower.name)) continue;
-    await startRun(
-      ctx,
-      follower,
-      "finished",
-      // After a failure there are no finished files, so the follower gets the ones the
-      // run started with and can try something else with them.
-      status === "done"
-        ? { ...runFiles(files, run.trigger), earlier: earlierFilesOf(run, steps, files) }
-        : runFiles(startingFiles(run.trigger), run.trigger),
-      null,
-      { parent: { runId: run._id, chain } },
+    if (follower.organizationId !== run.organizationId) continue;
+    // The follower's triggers that wait for this automation to end this way. Two of them
+    // (one for done, one for failed, say) can only both match on "either".
+    const matching = triggersOfKind(follower, "finished").filter(
+      ({ trigger }) => trigger.automationId === run.automationId && followsEnd(trigger, status),
     );
+    // Saving refuses links that loop, so this only stops a chain changed while it ran.
+    if (matching.length === 0 || chainProblem(chain, follower._id, follower.name)) continue;
+    for (const { id: triggerId } of matching)
+      await startRun(
+        ctx,
+        follower,
+        "finished",
+        // After a failure there are no finished files, so the follower gets the ones the
+        // run started with and can try something else with them.
+        status === "done"
+          ? { ...runFiles(files, run.trigger), earlier: earlierFilesOf(run, steps, files) }
+          : runFiles(startingFiles(run.trigger), run.trigger),
+        null,
+        { parent: { runId: run._id, chain }, triggerId },
+      );
   }
 }
 

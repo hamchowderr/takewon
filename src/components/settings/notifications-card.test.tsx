@@ -32,6 +32,7 @@ function settings(over: Record<string, unknown> = {}) {
     digestHour: 8,
     timeZone: null,
     emailReady: true,
+    emailProblem: null,
     chatApps: [],
     ...over,
   };
@@ -47,6 +48,36 @@ describe("notification settings", () => {
     expect(
       screen.getByRole("switch", { name: "Someone mentions me in a review: by email" }),
     ).toBeChecked();
+  });
+
+  test("trial tips only come by email, so they have just an email switch", () => {
+    const base = settings({ chatApps: ["telegram"] });
+    answerQuery(api.notifications.get, {
+      ...base,
+      kinds: [
+        ...base.kinds,
+        {
+          kind: "trial_tips",
+          title: "Tips during my free trial",
+          description: "A few emails.",
+          bell: false,
+          email: true,
+          telegram: false,
+          slack: false,
+          discord: false,
+          teams: false,
+          alwaysRightAway: false,
+          emailOnly: true,
+        },
+      ],
+    });
+    renderInApp(<NotificationsCard />);
+    const row = screen.getAllByRole("row").at(-1)!;
+    expect(
+      within(row)
+        .getAllByRole("switch")
+        .map((one) => one.getAttribute("aria-label")),
+    ).toEqual(["Tips during my free trial: by email"]);
   });
 
   test("a chat app the person linked gets its own column of switches", () => {
@@ -136,6 +167,22 @@ describe("notification settings", () => {
     answerQuery(api.notifications.get, settings({ emailReady: false }));
     renderInApp(<NotificationsCard />);
     expect(screen.getByText(/Email is not set up for this dashboard yet/)).toBeInTheDocument();
+  });
+
+  test("says when emails to the person bounce or were marked as spam", () => {
+    answerQuery(
+      api.notifications.get,
+      settings({ emailProblem: { email: "maya@old.test", kind: "bounced", at: 1 } }),
+    );
+    const { unmount } = renderInApp(<NotificationsCard />);
+    expect(screen.getByText(/Emails to maya@old.test bounce/)).toBeInTheDocument();
+    unmount();
+    answerQuery(
+      api.notifications.get,
+      settings({ emailProblem: { email: "maya@old.test", kind: "complaint", at: 1 } }),
+    );
+    renderInApp(<NotificationsCard />);
+    expect(screen.getByText(/was marked as spam/)).toBeInTheDocument();
   });
 
   test("with every email off, the summary choice is greyed out", () => {

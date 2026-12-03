@@ -55,11 +55,14 @@ test.beforeAll(async ({ browser }) => {
   jordan = await signUp(browser, "Jordan Lee", emailOf("jordan"));
   await jordan.getByPlaceholder("Your company or channel").fill("Salt House");
   await jordan.getByRole("button", { name: "Create team" }).click();
-  await jordan.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(jordan.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await jordan.goto("/settings/toolkit");
   await jordan.locator("#baseUrl").fill(TOOLKIT);
   await jordan.locator("#apiKey").fill("stand-in-key-1234");
   await jordan.getByRole("button", { name: "Test and connect" }).click();
-  await expect(jordan.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(jordan.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   const [team] = await auth<{ id: string }[]>(jordan, "organization/list");
   maya = await signUp(browser, "Maya Ortiz", emailOf("maya"));
@@ -134,11 +137,11 @@ test("the Inbox lists it by day, with a view for each kind", async () => {
   await expect(maya.getByRole("tab", { name: /^All\W+2 new$/ })).toBeVisible();
   await pause(maya);
 
-  await maya.getByRole("tab", { name: /^Needs you/ }).click();
+  await maya.getByRole("tab", { name: /^Needs You/ }).click();
   await expect(maya.locator("[data-alert-kind]")).toHaveCount(1);
   await expect(maya.locator("[data-alert-kind=approval_waiting]")).toBeVisible();
   await pause(maya);
-  await maya.getByRole("tab", { name: /^Mentions and feedback/ }).click();
+  await maya.getByRole("tab", { name: /^Mentions And Feedback/ }).click();
   await expect(maya.locator("[data-alert-kind]")).toHaveCount(1);
   await pause(maya);
   await maya.getByRole("tab", { name: /^All/ }).click();

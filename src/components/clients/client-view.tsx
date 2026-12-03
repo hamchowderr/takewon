@@ -10,14 +10,13 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { ProjectsList } from "@/components/projects/projects-view";
-import { BrandForm } from "@/components/settings/brand-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 
 import { ClientMark } from "./clients-view";
-import { PortalSettings } from "./portal-settings";
+import { PortalSettings } from "./portal-settings.paid";
 
 type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.clients.get>>>;
 
@@ -140,7 +139,7 @@ function Header({ client }: { client: Loaded }) {
           if (event.key === "Enter") event.currentTarget.blur();
           if (event.key === "Escape") setName(client.name);
         }}
-        className="h-9 max-w-sm flex-1 border-transparent px-1.5 text-xl font-semibold tracking-tight shadow-none md:text-xl hover:border-input"
+        className="h-9 max-w-sm min-w-40 flex-1 border-transparent px-1.5 text-xl font-semibold tracking-tight shadow-none md:text-xl hover:border-input"
       />
       {client.canDelete && (
         <div className="ml-auto">
@@ -166,15 +165,25 @@ function Header({ client }: { client: Loaded }) {
   );
 }
 
-function Client({ client }: { client: Loaded }) {
-  const setBrand = useMutation(api.clients.setBrand);
-  const team = client.teamBrand;
-  const fallback = [
-    team.color && `colour ${team.color}`,
-    team.font && `font ${team.font}`,
-    team.logo && "logo",
+/** What the client's kit sets itself, in one line. */
+function ClientKitLine({ client }: { client: Loaded }) {
+  const own = [
+    client.brand.logo && "logo",
+    client.brand.color && `colour ${client.brand.color}`,
+    client.brand.font && `font ${client.brand.font}`,
+    (client.brand.intro || client.brand.outro) && "intro or outro",
+    client.music.length > 0 && "music",
   ].filter(Boolean);
+  return (
+    <p className="text-muted-foreground rounded-xl bg-surface px-4 py-3 text-sm">
+      {own.length > 0
+        ? `Its own ${own.join(", ")}. Everything else comes from your team's kit.`
+        : "Nothing of its own yet, so its videos use your team's kit."}
+    </p>
+  );
+}
 
+function Client({ client }: { client: Loaded }) {
   return (
     <>
       <Header key={client.name} client={client} />
@@ -203,12 +212,12 @@ function Client({ client }: { client: Loaded }) {
               No automations for this client yet.
             </p>
           ) : (
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-2">
               {client.automations.map((automation) => (
                 <li key={automation._id}>
                   <Link
                     href={`/automations/${automation._id}`}
-                    className="group hover:bg-muted flex items-center gap-3 rounded-lg bg-surface px-3 py-2 text-sm transition-colors"
+                    className="group hover:bg-muted flex items-center gap-3 rounded-xl bg-surface px-4 py-3 text-sm transition-colors"
                   >
                     <span className="min-w-0 flex-1 truncate">{automation.name}</span>
                     <span className="text-muted-foreground text-xs">
@@ -223,22 +232,17 @@ function Client({ client }: { client: Loaded }) {
         </Section>
 
         <Section
-          title="Brand"
-          line={
-            fallback.length > 0
-              ? `Anything left empty uses your team's: ${fallback.join(", ")}. Music set here replaces your team's library for this client.`
-              : "Anything left empty uses your team's brand. Music set here replaces your team's library for this client."
+          title="Brand kit"
+          line="Only what's different for this client. Anything it leaves empty comes from your team's kit."
+          action={
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/brand/clients/${client._id}`} transitionTypes={["nav-forward"]}>
+                Open brand kit
+              </Link>
+            </Button>
           }
         >
-          <div className="max-w-2xl">
-            <BrandForm
-              brand={client.brand}
-              music={client.music}
-              canEdit
-              submitLabel="Save client brand"
-              save={(typed) => setBrand({ clientId: client._id, ...typed })}
-            />
-          </div>
+          <ClientKitLine client={client} />
         </Section>
 
         <Section

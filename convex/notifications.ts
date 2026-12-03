@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { internal } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { linkedChatApps } from "./lib/chatAlerts";
@@ -8,9 +8,11 @@ import {
   DEFAULT_DIGEST_HOUR,
   digestDue,
   NOTIFICATION_KINDS,
+  emailOnly,
   preferenceOf,
   wants,
 } from "./lib/notifications";
+import { trialsOn } from "./lib/trial";
 
 // Each member's own notification settings, per team: for every kind of news, whether it
 // shows under the bell and whether it is emailed, and whether emails come as they happen
@@ -21,9 +23,13 @@ const kind = v.union(
   v.literal("approval_waiting"),
   v.literal("approval_timed_out"),
   v.literal("mention"),
+  v.literal("agent_answer"),
   v.literal("client_feedback"),
   v.literal("ready_for_review"),
   v.literal("clip_finished"),
+  v.literal("footage_problem"),
+  v.literal("rights_ending"),
+  v.literal("trial_tips"),
 );
 
 /** The person asking's notification settings on a team, with every kind spelled out. */
@@ -35,19 +41,41 @@ export const get = query({
     const emailReady =
       Boolean(process.env.TOSEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()) ||
       (await ctx.db.query("emailConnections").first()) !== null;
+    // Whether emails to this person's address bounce or were marked as spam, as toSend
+    // reported (email.recordProblem), so they know why nothing arrives.
+    const me = await ctx.runQuery(components.betterAuth.members.contact, { userId });
+    const problem = me
+      ? await ctx.db
+          .query("emailProblems")
+          .withIndex("by_email", (q) => q.eq("email", me.email.trim().toLowerCase()))
+          .first()
+      : null;
+    // Trial tips only mean something while the team is on a free trial it has not bought.
+    const trial = await ctx.db
+      .query("teamTrials")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .unique();
+    const onTrial = trialsOn() && trial !== null && trial.paidAt === undefined;
     return {
-      kinds: NOTIFICATION_KINDS.map((entry) => ({
-        kind: entry.kind,
-        title: entry.title,
-        description: entry.description,
-        bell: wants(preference, entry.kind, "bell"),
-        email: wants(preference, entry.kind, "email"),
-        telegram: wants(preference, entry.kind, "telegram"),
-        slack: wants(preference, entry.kind, "slack"),
-        discord: wants(preference, entry.kind, "discord"),
-        teams: wants(preference, entry.kind, "teams"),
-        alwaysRightAway: ALWAYS_RIGHT_AWAY.includes(entry.kind),
-      })),
+      emailProblem:
+        problem && (problem.kind === "complaint" || problem.permanent)
+          ? { email: problem.email, kind: problem.kind, at: problem.at }
+          : null,
+      kinds: NOTIFICATION_KINDS.filter((entry) => entry.kind !== "trial_tips" || onTrial).map(
+        (entry) => ({
+          kind: entry.kind,
+          title: entry.title,
+          description: entry.description,
+          bell: wants(preference, entry.kind, "bell"),
+          email: wants(preference, entry.kind, "email"),
+          telegram: wants(preference, entry.kind, "telegram"),
+          slack: wants(preference, entry.kind, "slack"),
+          discord: wants(preference, entry.kind, "discord"),
+          teams: wants(preference, entry.kind, "teams"),
+          alwaysRightAway: ALWAYS_RIGHT_AWAY.includes(entry.kind),
+          emailOnly: emailOnly(entry.kind),
+        }),
+      ),
       emailTiming: preference?.emailTiming ?? ("now" as const),
       digestHour: preference?.digestHour ?? DEFAULT_DIGEST_HOUR,
       timeZone: preference?.timeZone ?? null,

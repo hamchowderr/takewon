@@ -4,17 +4,26 @@ import { TaskSignalProvider } from '@mastra/core/signals';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { env } from '../../lib/env';
+import { chatSkillPaths } from '../lib/agent-skills';
+import { publishedInstructions } from '../lib/edited-instructions';
+import { chatKnowledge, chatKnowledgeScopes } from '../lib/chat-knowledge';
 import { type ChatFeatures, features as defaultFeatures } from '../lib/features';
 import { putImage } from '../lib/image-store';
 import { liveScorers } from '../lib/live-scorers';
 import { CostRouteProcessor } from '../lib/cost';
-import { onTeamKey, teamKeyForTurn } from '../ncat/team-key';
+import { isPlanModel, planModel, planTokenForTurn } from '../takewon/chatgpt-plan';
+import { onTeamKey, teamKeyForTurn } from '../takewon/team-key';
+import { chatSkillsFor } from '../takewon/team-skills';
 import { createDefaultMemory } from '../lib/memory';
 import { defaultInputProcessors, defaultOutputProcessors } from '../lib/processors';
 import { toolScopeProcessor } from '../lib/tool-scope';
 import { CACHE_BREAKPOINT, TurnContextProcessor } from '../lib/turn-context';
-import { getChatWorkspace } from '../lib/workspace';
-import { NCAT_INSTRUCTIONS, ncatTools } from '../ncat/tools';
+import { turnRequestContextSchema } from '../lib/turn-keys';
+import { chatWorkspaceFor } from '../lib/workspace';
+import { screenStateProcessor } from '../takewon/screen';
+import { TEAM_AGENT_INSTRUCTIONS, teamAgentTools } from '../takewon/team-agent-tools';
+import { COMPUTER_INSTRUCTIONS, computerTools } from '../takewon/computer-link';
+import { TAKEWON_INSTRUCTIONS, takewonTools } from '../takewon/tools';
 import { listSchedules, startSchedule, stopSchedule } from '../tools/schedule';
 
 /**
@@ -27,7 +36,9 @@ import { listSchedules, startSchedule, stopSchedule } from '../tools/schedule';
  * Endpoint: POST /agent-controller/stream (SSE), registered in index.ts. Mastra
  * Studio also drives it directly at /api/agents/chat.
  *
- * Demo tools are deterministic so AIMock fixtures can drive them with zero spend.
+ * The demo tool (getWeather) is deterministic so AIMock fixtures can drive it with zero
+ * spend. Knowledge (lib/chat-knowledge.ts) is real: its knowledge_* tools search and
+ * read the pages synced from KNOWLEDGE_DIR, and the UI renders their results as sources.
  */
 
 /** Instant tool → exercises <Tool>/<ToolInput>/<ToolOutput> rendering. */
@@ -54,39 +65,6 @@ export const getWeather = createTool({
       condition: conditions[seed % conditions.length],
     };
   },
-});
-
-/** Returns documents → exercises sources/citation rendering in the UI. */
-export const searchKnowledge = createTool({
-  id: 'searchKnowledge',
-  description:
-    'Search the knowledge base for documents relevant to a query. Use when the user asks a factual or how-to question.',
-  inputSchema: z.object({
-    query: z.string().describe('The search query'),
-  }),
-  outputSchema: z.object({
-    results: z.array(
-      z.object({
-        title: z.string(),
-        url: z.string(),
-        snippet: z.string(),
-      }),
-    ),
-  }),
-  execute: async ({ query }) => ({
-    results: [
-      {
-        title: `Overview: ${query}`,
-        url: `https://docs.example.com/${encodeURIComponent(query)}`,
-        snippet: `A concise overview covering ${query} and how it works.`,
-      },
-      {
-        title: `Guide: getting started with ${query}`,
-        url: `https://docs.example.com/${encodeURIComponent(query)}/guide`,
-        snippet: `Step-by-step guide for ${query}, with examples.`,
-      },
-    ],
-  }),
 });
 
 /**
@@ -228,10 +206,10 @@ export function chatInstructions(f: ChatFeatures): string {
     (k) => f.subagents[k],
   );
   const lines = [
-    ...(f.demoTools
+    ...(f.demoTools ? ['- When the user asks about weather, call getWeather.'] : []),
+    ...(f.knowledge
       ? [
-          '- When the user asks about weather, call getWeather.',
-          '- When the user asks a factual or how-to question, call searchKnowledge and ground your answer in the results, citing the document titles.',
+          '- When the user asks a factual or how-to question, search Knowledge with knowledge_search first and ground your answer in the pages you found, citing their names. When Knowledge has nothing on it, say so.',
         ]
       : []),
     ...(f.generateImage
@@ -250,10 +228,11 @@ export function chatInstructions(f: ChatFeatures): string {
     "- When you need something from the user that you don't have and can't sensibly assume — a genuinely ambiguous request (which of several things they mean) OR a required detail that's missing (a name, value, or choice you can't default) — ALWAYS ask through the ask_user tool, NEVER in plain prose. (A plain-text question just stalls the turn; ask_user gives the user a real prompt that resumes the run with their answer.) Call ask_user with ONE clear, specific question, and pass `options` (2–4 concise labels) when the likely answers are known so the user can pick instead of typing. Ask once, then continue with the answer. Don't use it for things you can reasonably infer or default — for trivial gaps, act on a sensible assumption and say what you assumed.",
     "- For a task with several distinct steps, track it with the task tools: call task_write once to lay out the steps up front, then task_update / task_complete as you finish each one, so the user can watch progress. Skip this for single-step or trivial requests — don't narrate a one-liner as a task list.",
     `- When the user wants something to happen repeatedly on a timer — "every morning…", "remind me every hour…", "run X daily…" — call start_schedule with a cron expression and the prompt to run; it returns a schedule id and fires into this conversation. To stop or cancel one, call stop_schedule with its id (use list_schedules first if you don't have it). Use these only for genuinely recurring requests, not one-off "do this now" tasks.`,
+    TEAM_AGENT_INSTRUCTIONS,
     '- Keep responses tight and skimmable. Use markdown (lists, code blocks) where it helps.',
     '- Never fabricate tool results; only state what the tools return.',
   ];
-  return `${NCAT_INSTRUCTIONS}\n\nGeneral:\n${lines.join('\n')}`;
+  return `${TAKEWON_INSTRUCTIONS}\n\n${COMPUTER_INSTRUCTIONS}\n\nGeneral:\n${lines.join('\n')}`;
 }
 
 /**
@@ -267,9 +246,12 @@ const FIRECRAWL_BROWSER_INSTRUCTIONS =
 /** The chat agent's own tools for a set of features (the workspace adds its own). */
 export function chatTools(f: ChatFeatures) {
   return {
-    ...(f.demoTools ? { getWeather, searchKnowledge } : {}),
+    ...(f.demoTools ? { getWeather } : {}),
     ...(f.generateImage ? { generateImage } : {}),
-    ...ncatTools,
+    ...takewonTools,
+    ...teamAgentTools,
+    // The person's own computer, through the desktop app (takewon/computer-link.ts).
+    ...computerTools,
     setGoal,
     // Keyed by their ids: the key is the name the model is offered and that approvals,
     // categories and the instructions use, so it must match `start_schedule` etc.
@@ -324,27 +306,39 @@ export function webSearchInstructions(f: ChatFeatures): string {
  * the env switches); tests build others to exercise a given combination.
  */
 export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
+  const builtInSkills = chatSkillPaths();
   const baseInstructions = chatInstructions(f);
   const searchInstructions = webSearchInstructions(f);
   return new Agent({
     id: 'chat',
-    name: 'Automation builder',
+    name: 'takewon',
     description:
       'Builds, changes and switches on automations in the dashboard, using the same pieces the canvas uses.',
+    // What a turn carries on its request context, all of it set by this server
+    // (lib/turn-keys.ts). A value of the wrong type stops the turn before the model is called.
+    requestContextSchema: turnRequestContextSchema,
     // Dynamic so the AgentController "Search" toggle (request context `webSearch`) can switch
-    // the agent into search-the-web mode. Static string otherwise.
-    instructions: ({ requestContext }) =>
-      requestContext.get('webSearch') === true
-        ? baseInstructions + searchInstructions
-        : baseInstructions,
+    // the agent into search-the-web mode, and so instructions published in Studio's Editor
+    // replace the code's own on the next turn (lib/edited-instructions.ts).
+    instructions: async ({ requestContext, mastra }) => {
+      const base =
+        (await publishedInstructions(mastra, 'chat', requestContext)) ?? baseInstructions;
+      return requestContext.get('webSearch') === true ? base + searchInstructions : base;
+    },
     // The model the session has chosen (the composer's pick, or the team's own from
     // Settings → Agent, switched in routes/controller.ts), else the server's.
-    // On the team's own Anthropic key when it has one (ncat/team-key.ts).
+    // On the team's own Anthropic key when it has one (takewon/team-key.ts).
     model: async ({ requestContext }) => {
       const controller = requestContext.get('controller') as
-        | { session?: { modelId?: string } }
-        | undefined;
+        { session?: { modelId?: string } } | undefined;
       const modelId = controller?.session?.modelId || env.CHAT_MODEL;
+      // A model on the team's ChatGPT plan (takewon/chatgpt-plan.ts), while it still has a
+      // sign-in; without one the turn runs on the server's own model.
+      if (isPlanModel(modelId)) {
+        const token = await planTokenForTurn(requestContext);
+        if (token) return planModel(modelId, token);
+        return onTeamKey(env.CHAT_MODEL, await teamKeyForTurn(requestContext));
+      }
       return onTeamKey(modelId, await teamKeyForTurn(requestContext));
     },
     // Native goal mechanism (flagship controller demo). Configuring `goal` auto-registers
@@ -374,9 +368,17 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
     // is HITL-gated there.
     workspace: ({ requestContext }) =>
       env.NODE_ENV !== 'test' && requestContext?.get('noWorkspace') !== true
-        ? getChatWorkspace()
+        ? chatWorkspaceFor(requestContext)
         : undefined,
     tools: chatTools(f),
+    // Mastra Knowledge: the knowledge_* tools (search, read, list, page, note, pin), their
+    // usage instructions, and pinned pages in context every turn. `scopes` decides, from the
+    // dashboard session, which pages a run may see: the Takewon guide, the person's team,
+    // and the client whose item is on screen (lib/chat-knowledge.ts).
+    ...(f.knowledge ? { knowledge: chatKnowledge, scopes: chatKnowledgeScopes } : {}),
+    // The FFmpeg skills (lib/agent-skills.ts) and the team's own (takewon/team-skills.ts):
+    // the skill, skill_search and skill_read tools load one only when a turn needs it.
+    skills: ({ requestContext }) => chatSkillsFor(builtInSkills, requestContext),
     // Default execution options applied to EVERY run. Adaptive thinking, so the model
     // emits real `reasoning` parts (→ the <Reasoning> element): Claude Sonnet 5.5 and the
     // other current models refuse a fixed thinking budget, and `effort` (CHAT_EFFORT, set
@@ -406,6 +408,8 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
       toolScopeProcessor,
       new TurnContextProcessor({ promptCache: f.promptCache }),
       new CostRouteProcessor({ promptCache: f.promptCache }),
+      // What the person has open in the dashboard, as a state signal (takewon/screen.ts).
+      screenStateProcessor,
     ],
     outputProcessors: defaultOutputProcessors,
   });

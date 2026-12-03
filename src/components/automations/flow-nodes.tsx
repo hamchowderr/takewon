@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  agentStepSettings,
   type AutomationEdge,
+  carouselNodeSettings,
   type AutomationNode,
   type Brand,
   BRANCH_LABELS,
@@ -10,17 +12,24 @@ import {
   canFailOver,
   FAILURE_WAY,
   conditionSentence,
+  footageCheckSentence,
   getPreset,
   missingBrandOf,
   missingSettings,
   NODE_GAP,
   type NodeGroup,
   nodeTypeOf,
+  passedOverWithout,
+  sendSentence,
+  subtitleLanguagesSentence,
   waitSentence,
   approvalShort,
   waitsForRun,
-} from "@ncat-dash/automation-core";
-import { getStep, type StepCategory } from "@ncat-dash/step-catalog";
+  editStyleSettings,
+  STRENGTH_LABELS,
+} from "@takewon/automation-core";
+import { CAROUSEL_LAYOUTS, getStep, type StepCategory } from "@takewon/step-catalog";
+import { builtinEntry } from "@takewon/style-library";
 import {
   BaseEdge,
   type Edge,
@@ -35,6 +44,7 @@ import {
 } from "@xyflow/react";
 import {
   CalendarClock,
+  Languages,
   Clapperboard,
   Clock,
   Code,
@@ -47,9 +57,13 @@ import {
   Image as ImageIcon,
   type LucideIcon,
   Music,
+  Palette,
   PictureInPicture2,
   Plus,
   Scissors,
+  ScissorsLineDashed,
+  ScanSearch,
+  Send,
   Shapes,
   Signpost,
   Bot,
@@ -57,6 +71,7 @@ import {
   ListOrdered,
   AudioLines,
   ClipboardList,
+  GalleryHorizontal,
   PanelsTopLeft,
   Terminal,
   TriangleAlert,
@@ -140,6 +155,27 @@ const CATEGORY_TINTS: Record<StepCategory, string> = {
 export const TRIGGER_TINT = "text-rose-600 dark:text-rose-400";
 const LOGIC_TINT = "text-indigo-600 dark:text-indigo-400";
 
+/** "Boardroom, Normal": the style an Edit In A Style step uses, and how strongly. */
+export function editStyleLine(input: Record<string, unknown> | undefined): string {
+  const { style, strength } = editStyleSettings(input ?? {});
+  if (!style) return "The upload's or team's style";
+  const name = style.startsWith("builtin:") ? builtinEntry(style)?.name : "Saved style";
+  return `${name ?? "Style no longer there"}, ${STRENGTH_LABELS[strength]}`;
+}
+
+/** The Agent step's line under its name: what it answers with, or what it still needs. */
+export function agentLine(input: Record<string, unknown>): string {
+  const settings = agentStepSettings(input);
+  if (!settings.prompt.trim()) return "Needs a prompt";
+  if (settings.answer === "yes-no") return "Answers yes or no";
+  if (settings.answer === "pick-files") return "Picks files";
+  if (settings.answer === "fields") {
+    const count = settings.fields.length;
+    return `Answers in ${count} field${count === 1 ? "" : "s"}`;
+  }
+  return "Answers in text";
+}
+
 /** The icon, colour and second line for a step, shared by the canvas and the small previews. */
 export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">): {
   icon: LucideIcon;
@@ -191,6 +227,16 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
       kind: "AI picks the moments",
     };
   }
+  if (node.kind === "carousel") {
+    const layout = CAROUSEL_LAYOUTS.find(
+      (one) => one.id === carouselNodeSettings(node.input).layout,
+    );
+    return {
+      icon: GalleryHorizontal,
+      tint: "text-orange-600 dark:text-orange-400",
+      kind: `AI writes it, ${layout?.title ?? "Headline"}`,
+    };
+  }
   if (node.kind === "chapters") {
     return {
       icon: ListOrdered,
@@ -213,6 +259,33 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
       kind: preset ? preset.name : "Your team's style",
     };
   }
+  if (node.kind === "cleanup") {
+    const hooks = node.input.hooks;
+    return {
+      icon: ScissorsLineDashed,
+      tint: CATEGORY_TINTS.video,
+      kind:
+        hooks === "none"
+          ? "One cleaned video"
+          : hooks === "count"
+            ? "First takes are hooks"
+            : "Splits hook takes you name",
+    };
+  }
+  if (node.kind === "footage-check") {
+    return {
+      icon: ScanSearch,
+      tint: CATEGORY_TINTS.video,
+      kind: footageCheckSentence(node.input),
+    };
+  }
+  if (node.kind === "subtitles") {
+    return {
+      icon: Languages,
+      tint: CATEGORY_TINTS.media,
+      kind: subtitleLanguagesSentence(node.input),
+    };
+  }
   if (node.kind === "sound-effects") {
     const level = node.input.level;
     return {
@@ -228,11 +301,24 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
   if (node.kind === "wait") {
     return { icon: Clock, tint: LOGIC_TINT, kind: waitSentence(node.input) };
   }
+  if (node.kind === "send") {
+    return { icon: Send, tint: LOGIC_TINT, kind: sendSentence(node.input) };
+  }
+  if (node.kind === "agent") {
+    return { icon: Bot, tint: "text-teal-700 dark:text-teal-400", kind: agentLine(node.input) };
+  }
   if (node.kind === "automation") {
     return {
       icon: Workflow,
       tint: LOGIC_TINT,
       kind: waitsForRun(node) ? "Waits for it to finish" : "Starts it and carries on",
+    };
+  }
+  if (node.kind === "edit-style") {
+    return {
+      icon: Palette,
+      tint: "text-amber-600 dark:text-amber-400",
+      kind: editStyleLine(node.input),
     };
   }
   if (node.kind === "export") {
@@ -270,7 +356,13 @@ export type StepNodeData = {
   failWay?: "used" | "offered";
 };
 /** On a run's canvas, `runKind` is what started the run, which can be another run. */
-export type TriggerNodeData = { trigger: Trigger; summary?: string; runKind?: RunTriggerKind };
+export type TriggerNodeData = {
+  trigger: Trigger;
+  summary?: string;
+  runKind?: RunTriggerKind;
+  /** With several triggers, one that starts no step yet offers a "+" to start one. */
+  idle?: boolean;
+};
 export type StepFlowNode = Node<StepNodeData, "step">;
 export type TriggerFlowNode = Node<TriggerNodeData, "trigger">;
 export type FlowNode = StepFlowNode | TriggerFlowNode;
@@ -287,7 +379,7 @@ const caption =
   "pointer-events-none absolute top-full left-1/2 mt-2 grid w-44 -translate-x-1/2 text-center leading-tight";
 const handle = "!size-2.5 !border-2 !border-background !bg-muted-foreground";
 const plus =
-  "nodrag bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute left-full ml-10 flex -translate-y-1/2 items-center justify-center rounded-md shadow-xs outline-none before:absolute before:right-full before:h-px before:w-10 before:bg-[var(--xy-edge-stroke-default,#b1b1b7)] focus-visible:ring-3";
+  "nodrag bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute left-full ml-10 flex -translate-y-1/2 items-center justify-center rounded-md shadow-xs outline-none before:absolute before:right-full before:h-px before:w-10 before:bg-[var(--xy-edge-stroke-default,#b1b1b7)] focus-visible:ring-3 pointer-coarse:after:absolute pointer-coarse:after:-inset-3";
 /** How far down the tile each way out of an If sits, in percent: Yes above, No below. */
 const WAY_TOP = [28, 72];
 /** How far down the tile the way out for when a step fails sits, in percent. */
@@ -303,6 +395,8 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
   const nodeType = nodeTypeOf(node);
   const missing = status ? [] : missingSettings({ ...node, position: { x: 0, y: 0 } }, brand);
   const missingBrand = status || !nodeType ? [] : missingBrandOf(nodeType, node.input, brand);
+  // A step such as Music Under Each Variant runs only once the team has set its music.
+  const waitsFor = status || !nodeType ? null : passedOverWithout(nodeType, node.input, brand);
   const second = node.off
     ? "Turned off"
     : note
@@ -313,7 +407,9 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
           ? `Needs your ${BRAND_WORDS[missingBrand[0]]}`
           : missing.length > 0
             ? "Needs settings"
-            : look.kind;
+            : waitsFor
+              ? `Passed over until you add ${BRAND_WORDS[waitsFor]}`
+              : look.kind;
   return (
     <div className="relative" data-node={id}>
       <div
@@ -446,20 +542,28 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
   );
 }
 
-function TriggerNode({ data, selected }: NodeProps<TriggerFlowNode>) {
+function TriggerNode({ id, data, selected }: NodeProps<TriggerFlowNode>) {
   const Icon = data.runKind ? RUN_TRIGGER_ICONS[data.runKind] : TRIGGER_ICONS[data.trigger.kind];
+  const addAfter = useContext(AddAfterContext);
   return (
-    <div className="relative" data-node={TRIGGER_ID}>
-      <div
-        className={cn(
-          tile,
-          "rounded-l-[2.5rem] rounded-r-2xl",
-          selected && "picked-ring",
-        )}
-      >
+    <div className="relative" data-node={id} data-trigger>
+      <div className={cn(tile, "rounded-l-[2.5rem] rounded-r-2xl", selected && "picked-ring")}>
         <Icon className={cn("size-8", TRIGGER_TINT)} strokeWidth={1.6} aria-hidden="true" />
         <Handle type="source" position={Position.Right} className={handle} />
       </div>
+      {data.idle && addAfter && (
+        <button
+          type="button"
+          aria-label={`Add a step after ${TRIGGER_LABELS[data.trigger.kind]}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            addAfter(id);
+          }}
+          className={cn(plus, "top-1/2 size-7")}
+        >
+          <Plus className="size-4" aria-hidden="true" />
+        </button>
+      )}
       <div className={caption}>
         <span className="truncate text-sm font-medium">
           {data.runKind ? RUN_TRIGGER_LABELS[data.runKind] : TRIGGER_LABELS[data.trigger.kind]}
@@ -521,7 +625,7 @@ function FlowEdge({
             aria-label="Add a step here"
             onClick={() => insert(source, target)}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
-            className="nodrag nopan bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 pointer-events-auto absolute flex size-5 items-center justify-center rounded-md shadow-xs opacity-70 outline-none transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-3"
+            className="nodrag nopan bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 pointer-events-auto absolute flex size-5 items-center justify-center rounded-md shadow-xs opacity-70 outline-none pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-4 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-3"
           >
             <Plus className="size-3" aria-hidden="true" />
           </button>
@@ -600,8 +704,24 @@ export function triggerPosition(nodes: { position: { x: number; y: number } }[])
   return { x: left - NODE_GAP, y };
 }
 
-/** Lines from the trigger to every step that nothing else feeds. */
-export function triggerEdges(nodeIds: string[], edges: { target: string }[]): Edge[] {
+/**
+ * Lines from the trigger to every step that nothing else feeds. With several triggers,
+ * `starts` says which steps each one starts, and those lines can be chosen and deleted
+ * like any other.
+ */
+export function triggerEdges(
+  nodeIds: string[],
+  edges: { target: string }[],
+  starts?: Map<string, string[]>,
+): Edge[] {
+  if (starts && starts.size > 1) {
+    const known = new Set(nodeIds);
+    return [...starts].flatMap(([triggerId, ids]) =>
+      ids
+        .filter((id) => known.has(id))
+        .map((id) => flowEdge({ id: `${triggerId}>${id}`, source: triggerId, target: id })),
+    );
+  }
   const fed = new Set(edges.map((edge) => edge.target));
   return nodeIds
     .filter((id) => !fed.has(id))
@@ -615,6 +735,48 @@ export function triggerEdges(nodeIds: string[], edges: { target: string }[]): Ed
         focusable: false,
       }),
     );
+}
+
+/**
+ * Where each trigger sits: one place left of the steps it starts, level with their
+ * middle, and a trigger that starts nothing below the others. Triggers that would land
+ * on the same spot are stacked.
+ */
+export function triggerPositions(
+  triggerIds: string[],
+  nodes: { id: string; position: { x: number; y: number } }[],
+  starts: Map<string, string[]>,
+): Map<string, { x: number; y: number }> {
+  const places = new Map<string, { x: number; y: number }>();
+  if (triggerIds.length <= 1) {
+    for (const id of triggerIds) places.set(id, triggerPosition(nodes));
+    return places;
+  }
+  const left = nodes.length ? Math.min(...nodes.map((node) => node.position.x)) : 0;
+  const taken: { x: number; y: number }[] = [];
+  const free = (place: { x: number; y: number }) => {
+    let y = place.y;
+    while (taken.some((other) => other.x === place.x && Math.abs(other.y - y) < 120)) y += 150;
+    const spot = { x: place.x, y };
+    taken.push(spot);
+    return spot;
+  };
+  const idle: string[] = [];
+  for (const id of triggerIds) {
+    const started = nodes.filter((node) => (starts.get(id) ?? []).includes(node.id));
+    if (started.length === 0) {
+      idle.push(id);
+      continue;
+    }
+    const x = Math.min(...started.map((node) => node.position.x)) - NODE_GAP;
+    const y = started.reduce((sum, node) => sum + node.position.y, 0) / started.length;
+    places.set(id, free({ x: Math.min(x, left - NODE_GAP), y }));
+  }
+  for (const id of idle) {
+    const lowest = Math.max(0, ...nodes.map((node) => node.position.y), ...taken.map((p) => p.y));
+    places.set(id, free({ x: left - NODE_GAP, y: lowest + 150 }));
+  }
+  return places;
 }
 
 /** Ids of the steps nothing follows. */

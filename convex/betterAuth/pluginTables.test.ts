@@ -10,11 +10,17 @@ const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 test("the adapter's copy of the plugin tables matches the real auth options", () => {
   const options = createAuthOptions({} as never);
-  const real = (options.plugins ?? []).map((plugin) => ({ id: plugin.id, schema: plugin.schema }));
+  const real = (options.plugins ?? []).map((plugin) => ({
+    id: plugin.id,
+    schema: "schema" in plugin ? plugin.schema : undefined,
+  }));
   if (process.env.UPDATE_PLUGIN_TABLES) {
     const path = join(__dirname, "pluginTables.ts");
     const header = readFileSync(path, "utf8").split("export const")[0];
-    writeFileSync(path, `${header}export const pluginTables = ${JSON.stringify(plain(real), null, 2)};\n`);
+    writeFileSync(
+      path,
+      `${header}export const pluginTables = ${JSON.stringify(plain(real), null, 2)};\n`,
+    );
   }
   expect(plain(pluginTables)).toEqual(plain(real));
   expect(plain(getAuthTables({ plugins: pluginTables } as never))).toEqual(

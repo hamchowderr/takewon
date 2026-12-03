@@ -135,8 +135,8 @@ describe("turning on the ready-made automations that fit", () => {
       starterIds: ["coaching-session-pack", "recording-pack"],
     });
     expect(made.map((each) => [each.name, each.on, each.problem])).toEqual([
-      ["Coaching session pack", true, null],
-      ["Sermon, webinar or lecture pack", true, null],
+      ["Coaching Session Pack", true, null],
+      ["Sermon, Webinar Or Lecture Pack", true, null],
     ]);
     const pack = await t.run((ctx) => ctx.db.get(made[0].automationId!));
     // Instagram is listed before TikTok, so Instagram's placement comes first.
@@ -217,7 +217,7 @@ describe("turning on the ready-made automations that fit", () => {
       starterIds: ["podcast-master"],
     });
     expect(made.on).toBe(false);
-    expect(made.problem).toBe("Connect your toolkit from Home first.");
+    expect(made.problem).toBe("Connect a toolkit in Settings, under Toolkit, first.");
   });
 
   test("does not make one the team already has", async () => {

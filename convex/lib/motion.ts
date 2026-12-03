@@ -6,10 +6,13 @@ import {
   type MotionSetup,
   motionRequest,
   motionSetupFor,
+  withStepBusy,
   motionStepLevel,
   motionStepSettings,
+  withStepEffects,
   NO_MOTION_SETUP,
   nearestUpstreamOfKind,
+  nothingToDrawNote,
   type PlacedPiece,
   placedFrom,
   planMotionByRules,
@@ -19,15 +22,18 @@ import {
   soundStepSettings,
   TEAM_STYLE,
   tidyMotionSetup,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
 // The editing steps' reading of a file name: dashes and underscores become spaces.
-import { titleFromFileName } from "@ncat-dash/step-catalog";
+import { titleFromFileName } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { personOnCamera } from "./brandKits";
+import { finishCleanup } from "./cleanup";
+import { type Work, withKitTitles } from "./kitPicks";
 import { heardFrom, wordsFor } from "./moments";
 import { startingFileName } from "./outputs";
-import { brandOf } from "./queue";
+import { brandOfRun } from "./queue";
 import { advance, enqueueAll, failStep } from "./runner";
 
 /**
@@ -38,6 +44,9 @@ import { advance, enqueueAll, failStep } from "./runner";
  */
 
 export const isMotionKind = (kind: string) => kind === "motion" || kind === "sound-effects";
+
+/** Steps that transcribe, read the words into the dashboard ("place"), then render. */
+export const isPlaceKind = (kind: string) => isMotionKind(kind) || kind === "cleanup";
 
 /** The team's Motion settings, or the default style when it has not set any. */
 export async function motionSetupOf(ctx: QueryCtx, organizationId: string): Promise<MotionSetup> {
@@ -52,13 +61,26 @@ export async function motionSetupOf(ctx: QueryCtx, organizationId: string): Prom
 }
 
 /**
+ * The team's Motion settings for one piece of work, with the finished kit's titles kit laid
+ * on (the client's, the person's for "Brand: Me", or the team's). For "Brand: Me" work the
+ * name lower third shows that person, from their own kit or their account and profile, not
+ * the team's usual speaker.
+ */
+export async function motionSetupForWork(ctx: QueryCtx, work: Work): Promise<MotionSetup> {
+  const team = await withKitTitles(ctx, work, await motionSetupOf(ctx, work.organizationId));
+  if (!work.brandUserId || work.clientId) return team;
+  const person = await personOnCamera(ctx, work.organizationId, work.brandUserId);
+  return person.name ? { ...team, hostName: person.name, hostRole: person.title } : team;
+}
+
+/**
  * For a Plan Motion Graphics step: the style of the Add Motion Graphics step after it that
  * will draw the plan, and the sound level that step plays at. With no motion step after it,
  * the team's own style.
  */
 export async function motionPlanOf(
   ctx: QueryCtx,
-  organizationId: string,
+  work: Work,
   planNodeId: string,
   nodes: AutomationNode[],
   edges: AutomationEdge[],
@@ -69,8 +91,11 @@ export async function motionPlanOf(
       nearestUpstreamOfKind(node.id, "motion-plan", nodes, edges)?.id === planNodeId,
   );
   const settings = motionStepSettings(carried?.input ?? {});
-  const team = await motionSetupOf(ctx, organizationId);
-  const setup = motionSetupFor(team, settings.style === TEAM_STYLE ? undefined : settings.style);
+  const team = await motionSetupForWork(ctx, work);
+  const setup = withStepBusy(
+    motionSetupFor(team, settings.style === TEAM_STYLE ? undefined : settings.style),
+    settings,
+  );
   return { setup, level: motionStepLevel(setup, settings) };
 }
 
@@ -104,7 +129,10 @@ export async function finishMotionListening(
   byNode: Map<string, Doc<"runSteps">>,
   jobs: Doc<"jobs">[],
 ) {
-  const failed = jobs.find((job) => job.status === "failed");
+  // Without its pauses a cleanup still works, from the gaps between the words.
+  const failed = jobs.find(
+    (job) => job.status === "failed" && job.stepId !== "media-silence-detect",
+  );
   if (failed) {
     const what = failed.stepId === "media-transcribe" ? "transcribe" : "read";
     await failStep(
@@ -145,13 +173,20 @@ export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Do
   const jobs = (await Promise.all(step.jobIds.map((id) => ctx.db.get(id)))).filter(
     (job): job is Doc<"jobs"> => job !== null,
   );
-  const team = await motionSetupOf(ctx, run.organizationId);
-  const brand = await brandOf(ctx, run.organizationId, run.clientId);
+  if (node.kind === "cleanup") {
+    await finishCleanup(ctx, run, node, step, byNode, jobs);
+    return;
+  }
+  const team = await motionSetupForWork(ctx, run);
+  const brand = await brandOfRun(ctx, run);
   // As uploaded, or from its address when the run was started with a link or Run now.
   const fileName = startingFileName(run.trigger) ?? "";
 
   const planned = node.kind === "motion" ? plannedBeats(run, node.id, byNode) : null;
   const renders: { stepId: string; input: unknown }[] = [];
+  // Videos with nothing to put on them go on as they are, with no render.
+  const unchanged: string[] = [];
+  let noteSetup = team;
   const placed: NonNullable<Doc<"runSteps">["placed"]> = [];
   for (const heard of heardFrom(jobs)) {
     const spoken = await wordsFor(ctx, run.organizationId, heard.url);
@@ -167,7 +202,11 @@ export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Do
     let request: Record<string, unknown>;
     if (node.kind === "motion") {
       const settings = motionStepSettings(node.input);
-      const setup = motionSetupFor(team, settings.style === "team" ? undefined : settings.style);
+      const setup = withStepBusy(
+        motionSetupFor(team, settings.style === "team" ? undefined : settings.style),
+        settings,
+      );
+      noteSetup = setup;
       const title = settings.title || titleFromFileName(fileName);
       plan = planMotionByRules({
         words,
@@ -179,6 +218,7 @@ export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Do
         // A Plan Motion Graphics step before this one chose the beats; the rules add the rest.
         ...(planned ? { beats: planned.get(heard.url) ?? [] } : {}),
       });
+      plan = withStepEffects(plan, settings, duration);
       const level = motionStepLevel(setup, settings);
       request = motionRequest(heard.url, plan, setup, brand, {
         level,
@@ -189,8 +229,29 @@ export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Do
       plan = { pieces: [], sounds: planSoundsByRules({ words, duration, level, chapters }) };
       request = motionRequest(heard.url, plan, team, {}, { level: "heavy", pieceSounds: false });
     }
-    renders.push({ stepId: "video-motion", input: request });
     placed.push(placedFrom(heard.url, plan));
+    if (plan.pieces.length === 0 && plan.sounds.length === 0) unchanged.push(heard.url);
+    else renders.push({ stepId: "video-motion", input: request });
+  }
+  const note =
+    unchanged.length > 0
+      ? nothingToDrawNote(
+          node.kind === "motion" ? "motion" : "sound-effects",
+          noteSetup,
+          unchanged.length,
+        )
+      : undefined;
+  if (renders.length === 0 && unchanged.length > 0) {
+    await ctx.db.patch(step._id, {
+      status: "done",
+      stage: undefined,
+      outputs: unchanged,
+      placed,
+      pickNote: note,
+      finishedAt: Date.now(),
+    });
+    await advance(ctx, run._id);
+    return;
   }
   if (renders.length === 0) {
     await failStep(ctx, run, step, byNode, "No video reached this step.");
@@ -203,6 +264,13 @@ export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Do
     await advance(ctx, run._id);
     return;
   }
-  await ctx.db.patch(step._id, { stage: "render", jobIds: queued.jobIds, placed });
+  // The unchanged videos wait in `outputs` and go on with the drawn ones (lib/runner.ts).
+  await ctx.db.patch(step._id, {
+    stage: "render",
+    jobIds: queued.jobIds,
+    placed,
+    outputs: unchanged,
+    ...(note ? { pickNote: note } : {}),
+  });
   await advance(ctx, run._id);
 }

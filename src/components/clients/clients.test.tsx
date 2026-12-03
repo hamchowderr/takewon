@@ -73,27 +73,23 @@ describe("a client's page", () => {
       "/automations/a1",
     );
     expect(
-      screen.getByText(/uses your team's: colour #112233, font Team Font/),
+      screen.getByText("Its own colour #FF0000. Everything else comes from your team's kit."),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open brand kit" })).toHaveAttribute(
+      "href",
+      "/brand/clients/k1",
+    );
     expect(screen.getByText("Clients/Acme/")).toBeInTheDocument();
   });
 
-  test("its brand saves to the client, not the team", async () => {
-    const user = userEvent.setup();
-    answerQuery(api.clients.get, client());
+  test("a client with nothing of its own says it uses the team's kit", () => {
+    answerQuery(api.clients.get, client({ brand: {} }));
     answerQuery(api.projects.list, []);
     answerQuery(api.storage.listUploads, []);
-    const setBrand = mutationOf(api.clients.setBrand);
-    const teamBrand = mutationOf(api.teamSettings.setBrand);
     renderInApp(<ClientView clientId={"k1" as never} />);
-    await user.type(screen.getByLabelText("Font"), "Inter");
-    await user.click(screen.getByRole("button", { name: "Save client brand" }));
-    expect(setBrand).toHaveBeenCalledWith({
-      clientId: "k1",
-      brand: { color: "#FF0000", font: "Inter" },
-      music: [],
-    });
-    expect(teamBrand).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Nothing of its own yet, so its videos use your team's kit."),
+    ).toBeInTheDocument();
   });
 
   test("sets a delivery folder, renames, and deletes", async () => {
@@ -136,20 +132,52 @@ describe("a client's page", () => {
   });
 });
 
-describe("picking a client for an automation", () => {
-  test("is hidden until the team has a client", () => {
-    answerQuery(api.clients.list, []);
-    renderInApp(<ClientPicker automationId={"a1" as never} clientId={null} />);
-    expect(screen.queryByLabelText("Client")).not.toBeInTheDocument();
+const picker = (over: Record<string, unknown> = {}) =>
+  answerQuery(api.brandKits.picker, {
+    canUseMine: true,
+    you: "u-dev",
+    people: [
+      { userId: "u-dev", name: "Dev Patel" },
+      { userId: "u-maya", name: "Maya Ortiz" },
+    ],
+    ...over,
   });
 
-  test("saves the client, or the team itself", async () => {
+describe("picking who an automation is for", () => {
+  test("is hidden on a team of one with no clients, where there is only the team's kit", () => {
+    answerQuery(api.clients.list, []);
+    picker({ canUseMine: false });
+    renderInApp(<ClientPicker automationId={"a1" as never} clientId={null} brandUserId={null} />);
+    expect(screen.queryByLabelText("Who it's for")).not.toBeInTheDocument();
+  });
+
+  test("saves a client, or the team itself", async () => {
     const user = userEvent.setup();
     answerQuery(api.clients.list, [{ _id: "k1", name: "Acme" }]);
+    picker();
     const setFor = mutationOf(api.clients.setForAutomation);
-    renderInApp(<ClientPicker automationId={"a1" as never} clientId={"k1" as never} />);
-    expect(screen.getByLabelText("Client")).toHaveTextContent("Acme");
-    await pick(user, screen.getByLabelText("Client"), "Your team");
+    renderInApp(
+      <ClientPicker automationId={"a1" as never} clientId={"k1" as never} brandUserId={null} />,
+    );
+    expect(screen.getByLabelText("Who it's for")).toHaveTextContent("Acme");
+    await pick(user, screen.getByLabelText("Who it's for"), "Your team");
     expect(setFor).toHaveBeenCalledWith({ automationId: "a1", clientId: null });
+  });
+
+  test("Brand: Me saves your own kit, even before the team has a client", async () => {
+    const user = userEvent.setup();
+    answerQuery(api.clients.list, []);
+    picker();
+    const setFor = mutationOf(api.clients.setForAutomation);
+    renderInApp(<ClientPicker automationId={"a1" as never} clientId={null} brandUserId={null} />);
+    await pick(user, screen.getByLabelText("Who it's for"), "Me, in my brand kit");
+    expect(setFor).toHaveBeenCalledWith({ automationId: "a1", clientId: null, me: true });
+  });
+
+  test("says whose kit it is when someone else picked theirs", () => {
+    answerQuery(api.clients.list, []);
+    picker();
+    renderInApp(<ClientPicker automationId={"a1" as never} clientId={null} brandUserId="u-maya" />);
+    expect(screen.getByLabelText("Who it's for")).toHaveTextContent("Maya Ortiz, in their kit");
   });
 });

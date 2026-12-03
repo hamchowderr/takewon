@@ -7,10 +7,11 @@ import {
   uploadKind,
   type LibraryKind,
   type LibrarySource,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { removeUploadDraft } from "./storyboards";
 
 /** The team's library settings, or the defaults. */
 export async function librarySettingsOf(ctx: QueryCtx, organizationId: string) {
@@ -19,6 +20,67 @@ export async function librarySettingsOf(ctx: QueryCtx, organizationId: string) {
     .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
     .first();
   return { row, searchNewFiles: row?.searchNewFiles ?? false, filledAt: row?.filledAt ?? null };
+}
+
+export type LibraryFrom = "computer" | NonNullable<Doc<"libraryItems">["importedFrom"]>;
+
+// Where each service's recordings land, for files added before importedFrom was kept.
+const FOLDER_SOURCES: [string, LibraryFrom][] = [
+  ["uploads/Zoom/", "zoom"],
+  ["uploads/Google Meet/", "google_meet"],
+  ["uploads/Microsoft Teams/", "microsoft"],
+  ["uploads/Microsoft/", "microsoft"],
+  ["uploads/Dropbox/", "dropbox"],
+  ["Uploads/Zoom/", "zoom"],
+  ["Uploads/Google Meet/", "google_meet"],
+  ["Uploads/Microsoft Teams/", "microsoft"],
+  ["Uploads/Dropbox/", "dropbox"],
+];
+
+/** Where an uploaded file came from; null for a file an automation made. */
+export function fromOf(item: Doc<"libraryItems">): LibraryFrom | null {
+  if (item.source !== "upload") return null;
+  if (item.importedFrom) return item.importedFrom;
+  const key = item.key ?? "";
+  return FOLDER_SOURCES.find(([folder]) => key.includes(folder))?.[1] ?? "computer";
+}
+
+/**
+ * The files of the team's open reviews, by link, so the Library can say which files are
+ * in review. A review clip holds a link to the file, so a file counts when a clip's latest
+ * version is its link or a link to its place in storage.
+ */
+export async function inReviewOf(ctx: QueryCtx, organizationId: string) {
+  const reviews = await ctx.db
+    .query("reviews")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .order("desc")
+    .take(200);
+  const links: string[] = [];
+  for (const review of reviews.filter((one) => one.status === "open")) {
+    const clips = await ctx.db
+      .query("reviewClips")
+      .withIndex("by_review", (q) => q.eq("reviewId", review._id))
+      .take(50);
+    for (const clip of clips) {
+      const latest = clip.versions.at(-1)?.url;
+      if (latest) links.push(safeDecode(latest.split("?")[0]));
+    }
+  }
+  return (item: Doc<"libraryItems">) =>
+    links.some(
+      (link) =>
+        (item.url !== undefined && link === safeDecode(item.url.split("?")[0])) ||
+        (item.key !== undefined && link.endsWith(`/${item.key}`)),
+    );
+}
+
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
 }
 
 /** Hands out the team's next short ID for a letter: "V1", then "V2", and so on. */
@@ -47,16 +109,22 @@ type NewItem = {
   key?: string;
   url?: string;
   uploadId?: Id<"uploads">;
+  sourceUrl?: string;
   runId?: Id<"runs">;
   automationName?: string;
+  platform?: string;
+  thumbnail?: Doc<"libraryItems">["thumbnail"];
   parentId?: Id<"libraryItems">;
+  clientId?: Id<"clients">;
+  carousel?: Doc<"libraryItems">["carousel"];
   details?: Doc<"libraryItems">["details"];
   createdBy: string | null;
 };
 
 /**
- * Adds a file to the library with its short ID. When the team has asked for every new file
- * to be searchable, a video or sound is sent to be transcribed straight away.
+ * Adds a file to the library with its short ID. Every video or sound someone brings in is
+ * sent to be transcribed straight away, once, so its words are there for search, subtitles
+ * and every step after. A file an automation made is too when the team has asked for it.
  */
 export async function addLibraryItem(ctx: MutationCtx, item: NewItem): Promise<Id<"libraryItems">> {
   const shortId = await nextShortId(
@@ -77,12 +145,13 @@ export async function addLibraryItem(ctx: MutationCtx, item: NewItem): Promise<I
       automationName: item.automationName,
     }),
   });
-  const { searchNewFiles } = await librarySettingsOf(ctx, item.organizationId);
-  if (searchNewFiles && (item.kind === "video" || item.kind === "audio")) {
+  // Every video and sound, brought in or made by an automation, is transcribed once, so it
+  // can be searched by what was said and has its SRT and VTT.
+  if (item.kind === "video" || item.kind === "audio") {
     await ctx.scheduler.runAfter(0, internal.library.transcribe, { itemId });
   }
   // A new video is also looked at by the picture model, so it can be found as B-Roll.
-  if (searchNewFiles && item.kind === "video") {
+  if (item.kind === "video") {
     await ctx.scheduler.runAfter(0, internal.broll.lookAt, { itemId });
   }
   // A caption file is read straight away: its lines are already timed, nothing to transcribe.
@@ -111,6 +180,8 @@ export async function addUploadToLibrary(
     title: titleFromFileName(upload.fileName),
     key: upload.key,
     uploadId: upload._id,
+    ...(upload.source ? { importedFrom: upload.source } : {}),
+    ...(upload.sourceUrl ? { sourceUrl: upload.sourceUrl } : {}),
     ...(upload.details ? { details: upload.details } : {}),
     createdBy: upload.createdBy,
   });
@@ -172,6 +243,7 @@ export async function deleteLibraryItem(ctx: MutationCtx, itemId: Id<"libraryIte
     .withIndex("by_libraryItem", (q) => q.eq("libraryItemId", itemId))
     .take(500);
   for (const post of posts) await ctx.db.patch(post._id, { libraryItemId: undefined });
+  await removeUploadDraft(ctx, itemId);
   await ctx.db.delete(itemId);
 }
 
@@ -181,6 +253,12 @@ export async function deletePieces(ctx: MutationCtx, itemId: Id<"libraryItems">)
     .withIndex("by_item_and_start", (q) => q.eq("itemId", itemId))
     .take(4000);
   for (const piece of pieces) await ctx.db.delete(piece._id);
+  // Translations are made from what was said, so they go with it.
+  const translations = await ctx.db
+    .query("translations")
+    .withIndex("by_item_and_language", (q) => q.eq("itemId", itemId))
+    .take(100);
+  for (const translation of translations) await ctx.db.delete(translation._id);
 }
 
 /** Follows a file renamed or moved on the Files page; a deleted file leaves the library. */
@@ -200,4 +278,24 @@ export async function followLibraryKey(
     if (to === null) await deleteLibraryItem(ctx, item._id);
     else await ctx.db.patch(item._id, { key: to });
   }
+}
+
+/** The longest brief kept for one video, in letters. */
+export const MAX_BRIEF = 2000;
+
+/**
+ * The brief for a library file: its own, else the nearest one of the files it was made
+ * from (a clip follows the episode's brief). Empty when none has one.
+ */
+export async function briefOf(
+  ctx: QueryCtx,
+  itemId: Id<"libraryItems"> | null | undefined,
+): Promise<string> {
+  let current = itemId ? await ctx.db.get(itemId) : null;
+  for (let depth = 0; current && depth < 10; depth++) {
+    const brief = current.brief?.trim();
+    if (brief) return brief.slice(0, MAX_BRIEF);
+    current = current.parentId ? await ctx.db.get(current.parentId) : null;
+  }
+  return "";
 }

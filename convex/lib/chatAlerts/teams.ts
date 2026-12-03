@@ -1,12 +1,18 @@
-// Alerts in Microsoft Teams: posted by the dashboard's one bot to the channel the team
-// picked in Settings, as an Adaptive Card. An approval names who it waits for (tagged, so
-// Teams tells them) and carries Approve and Send back. Teams hands a press to the agent
-// server, which passes it to Convex POST /teams/alert-action; that finds who pressed by
-// their Microsoft account and decides through `chatAlerts.decideFromChat`.
+// Alerts in Microsoft Teams, posted by the dashboard's one bot as Adaptive Cards: in the
+// channel the team picked in Settings, and in each member's own 1:1 chat with the bot.
+// The channel takes the team's alerts (failed runs, approvals and the rest); the 1:1 chat
+// takes what is for that one person (a mention of them, the agent's answer to them) and,
+// when the team has no channel, everything else the member asked for, like Slack, Discord
+// and Telegram. An approval names who it waits for (tagged in a channel, so Teams tells
+// them) and carries Approve and Send back. Teams hands a press to the agent server, which
+// passes it to Convex POST /teams/alert-action; that finds who pressed by their Microsoft
+// account and decides through `chatAlerts.decideFromChat`.
 import { internal } from "../../_generated/api";
+import type { Id } from "../../_generated/dataModel";
+import type { ActionCtx } from "../../_generated/server";
 import { botToken } from "../../microsoftTeams";
 import { actionIdFor } from "./chatFormats";
-import type { ChatAlert, ChatSender } from "./index";
+import type { ChatAlert, ChatSender, ChatTarget } from "./index";
 
 /** Someone an approval waits for: tagged when their Microsoft account is known. */
 export type Tagged = { name: string; aadObjectId: string | null };
@@ -85,11 +91,83 @@ function activitiesUrl(address: Address): string {
   )}/activities`;
 }
 
+/** Where one Teams alert goes: the team's channel, or one member's own chat with the bot. */
+type Target =
+  | ({ to: "channel" } & Address)
+  | {
+      to: "person";
+      linkId: Id<"teamsPeople">;
+      aadObjectId: string;
+      tenantId: string;
+      conversationId: string | null;
+      serviceUrl: string;
+      /** The team has a channel too, which takes the team's alerts. */
+      channelToo: boolean;
+    };
+
+/** Alerts that are for one person, so never posted to the whole channel. */
+const PERSONAL_KINDS: ChatAlert["kind"][] = ["mention", "agent_answer"];
+
+/**
+ * Whether an alert is sent to this target. Mentions and client feedback are also review
+ * activity, posted in the channel as the comment's own thread (convex/lib/teamsPosts.ts),
+ * where replies go back to the review; the agent's answer is for the one who asked.
+ */
+export function goesTo(
+  kind: ChatAlert["kind"],
+  target: Pick<Target, "to"> & { channelToo?: boolean },
+) {
+  if (target.to === "channel") {
+    return !PERSONAL_KINDS.includes(kind) && kind !== "client_feedback";
+  }
+  return PERSONAL_KINDS.includes(kind) || !target.channelToo;
+}
+
+/**
+ * A member's 1:1 chat with the bot: the one they wrote in, or a new one. Teams makes it
+ * from their Microsoft account and organization, as long as the app is installed for them
+ * (it is once anyone in their organization uploaded it for everyone, or they opened it);
+ * otherwise Teams answers 403 and the alert is left for the dashboard's own list.
+ */
+async function personalChat(
+  ctx: ActionCtx,
+  token: string,
+  target: Extract<Target, { to: "person" }>,
+): Promise<Address | null> {
+  if (target.conversationId) {
+    return { serviceUrl: target.serviceUrl, conversationId: target.conversationId };
+  }
+  const appId = process.env.TEAMS_APP_ID;
+  if (!appId) return null;
+  const response = await fetch(`${target.serviceUrl.replace(/\/+$/, "")}/v3/conversations`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      bot: { id: `28:${appId}` },
+      members: [{ id: target.aadObjectId }],
+      channelData: { tenant: { id: target.tenantId } },
+      tenantId: target.tenantId,
+    }),
+  }).catch(() => null);
+  if (!response?.ok) {
+    console.warn(`Teams did not open a chat for an alert: ${response?.status ?? "no answer"}`);
+    return null;
+  }
+  const made = (await response.json().catch(() => ({}))) as { id?: string };
+  if (!made.id) return null;
+  await ctx.runMutation(internal.microsoftTeams.rememberPersonalChat, {
+    id: target.linkId,
+    conversationId: made.id,
+    serviceUrl: target.serviceUrl,
+  });
+  return { serviceUrl: target.serviceUrl, conversationId: made.id };
+}
+
 export const teamsSender: ChatSender = {
   app: "teams",
 
-  // Teams alerts go to the team's channel, so the column shows once there is one, or once
-  // the member linked their Microsoft account to talk to the agent.
+  // The column shows once the team has an alerts channel, or once the member linked their
+  // Microsoft account (their own chat with the bot then takes their alerts).
   async isLinked(ctx, organizationId, userId) {
     const tenant = await ctx.db
       .query("teamsTenants")
@@ -103,29 +181,55 @@ export const teamsSender: ChatSender = {
     return link !== null;
   },
 
-  // One post in the channel, however many members want it there.
-  async targets(ctx, organizationId) {
+  // One post in the channel, however many members want it there, and one in each linked
+  // member's own chat for what is theirs alone.
+  async targets(ctx, organizationId, userIds) {
     const tenant = await ctx.db
       .query("teamsTenants")
       .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
       .unique();
-    if (!tenant?.alertConversationId || !tenant.alertServiceUrl) return [];
-    const address: Address = {
-      serviceUrl: tenant.alertServiceUrl,
-      conversationId: tenant.alertConversationId,
-    };
-    return [{ address: JSON.stringify(address) }];
+    if (!tenant) return [];
+    const targets: ChatTarget[] = [];
+    const channelToo = Boolean(tenant.alertConversationId && tenant.alertServiceUrl);
+    if (tenant.alertConversationId && tenant.alertServiceUrl) {
+      const channel: Target = {
+        to: "channel",
+        serviceUrl: tenant.alertServiceUrl,
+        conversationId: tenant.alertConversationId,
+      };
+      targets.push({ address: JSON.stringify(channel) });
+    }
+    const people = await ctx.runQuery(internal.microsoftTeams.personalTargets, {
+      organizationId,
+      userIds,
+    });
+    for (const person of people) {
+      const target: Target = {
+        to: "person",
+        linkId: person.linkId,
+        aadObjectId: person.aadObjectId,
+        tenantId: person.tenantId,
+        conversationId: person.conversationId,
+        serviceUrl: person.serviceUrl,
+        channelToo,
+      };
+      targets.push({ userId: person.userId, address: JSON.stringify(target) });
+    }
+    return targets;
   },
 
   async send(ctx, alert, target) {
-    // Mentions and client feedback are review activity: they are posted to the channel as
-    // the comment's own thread (convex/lib/teamsPosts.ts), where replies go back to the review.
-    if (alert.kind === "mention" || alert.kind === "client_feedback") return null;
+    const parsed = JSON.parse(target.address) as Target | Address;
+    // Kept before personal chats were added: a bare address is the team's channel.
+    const where: Target = "to" in parsed ? parsed : { to: "channel", ...parsed };
+    if (!goesTo(alert.kind, where)) return null;
     const token = await botToken();
     if (!token) return null;
-    const address = JSON.parse(target.address) as Address;
+    const address = where.to === "channel" ? where : await personalChat(ctx, token, where);
+    if (!address) return null;
+    // In a channel an approval tags who it waits for; in a 1:1 chat it is already theirs.
     const who: Tagged[] =
-      alert.kind === "approval_waiting"
+      alert.kind === "approval_waiting" && where.to === "channel"
         ? await ctx.runQuery(internal.microsoftTeams.alertTags, { alertId: alert.alertId })
         : [];
     const kept: Kept = {
@@ -150,7 +254,11 @@ export const teamsSender: ChatSender = {
     }
     const sent = (await response.json().catch(() => ({}))) as { id?: string };
     if (!sent.id) return null;
-    const ref: Ref = { ...address, activityId: sent.id };
+    const ref: Ref = {
+      serviceUrl: address.serviceUrl,
+      conversationId: address.conversationId,
+      activityId: sent.id,
+    };
     return { ref: JSON.stringify(ref), text: JSON.stringify(kept) };
   },
 

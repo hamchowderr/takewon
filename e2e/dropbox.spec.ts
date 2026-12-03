@@ -25,11 +25,14 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill(`Harbour Films ${stamp}`);
   await page.getByRole("button", { name: "Create team" }).click();
-  await page.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
   // Settings > Dropbox: connect, and Dropbox sends us back here. Each run signs in as its
   // own account, since one Dropbox can be connected to only one team.
@@ -37,11 +40,11 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
     method: "POST",
     body: JSON.stringify({ account_id: `dbid:${stamp}` }),
   });
-  await page.goto("/settings/dropbox");
+  await page.goto("/settings/integrations/dropbox");
   await expect(page.getByRole("heading", { level: 1, name: "Dropbox" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Dropbox logo" })).toBeVisible();
   await page.getByRole("button", { name: "Connect Dropbox" }).click();
-  await expect(page).toHaveURL(/\/settings\/dropbox$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/settings\/integrations\/dropbox$/, { timeout: 30_000 });
   await expect(page.getByText(/Your Dropbox is connected/)).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Your Dropbox" }).getByText(DROPBOX_ACCOUNT.name.display_name),
@@ -49,6 +52,9 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
 
   // The whole Dropbox is read and the folders with media are listed, team folders too.
   // Tick three and bring them in with one press: what is there comes over, the PDF does not.
+  // The folders are a tab of their own, beside the connection.
+  await page.getByRole("tab", { name: "Folders" }).click();
+  await expect(page).toHaveURL(/\/settings\/integrations\/dropbox\?tab=folders$/);
   const folders = page.getByRole("region", { name: "Folders with media" });
   await expect(folders.getByText("Team folders are included.", { exact: false })).toBeVisible();
   await folders.getByRole("checkbox", { name: "Bring in /Raw footage", exact: true }).click();
@@ -56,10 +62,12 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
   await folders.getByRole("checkbox", { name: "Bring in /Marketing" }).click();
   await expect(folders.getByText("3 folders ticked")).toBeVisible();
   await folders.getByRole("button", { name: "Bring in 3 folders" }).click();
-  await expect(page.getByText("3 files on the way to Uploads")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("3 files on the way to the Library")).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(folders.getByText("Watching")).toHaveCount(3);
   const brought = page.getByRole("region", { name: "Brought in from Dropbox" });
-  await expect(brought.getByRole("link", { name: "In Uploads" }).first()).toBeVisible({
+  await expect(brought.getByRole("link", { name: "In the Library" }).first()).toBeVisible({
     timeout: 30_000,
   });
 
@@ -71,21 +79,21 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
   expect(((await told.json()) as { told: number }).told).toBe(200);
   await expect(brought.getByText("Launch teaser.mp4")).toBeVisible({ timeout: 30_000 });
 
-  await page.goto("/uploads");
-  const uploads = page.getByRole("region", { name: "Your uploads" });
-  for (const name of ["Interview.mov", "Voiceover.wav", "Logo.png", "Launch teaser.mp4"]) {
-    await expect(uploads.getByText(name)).toBeVisible({ timeout: 30_000 });
+  await page.goto("/library");
+  const uploads = page.getByRole("region", { name: "Your library" });
+  for (const name of ["Interview", "Voiceover", "Logo", "Launch teaser"]) {
+    await expect(uploads.getByText(name, { exact: true })).toBeVisible({ timeout: 30_000 });
   }
 
   // An automation switched to send its finished files to Dropbox, into a folder picked here.
   await page.goto("/automations/new");
-  await page.getByRole("button", { name: /Vertical and captioned from a watched folder/ }).click();
+  await page.getByRole("button", { name: /Vertical And Captioned From A Watched Folder/ }).click();
   await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
   const send = page.getByRole("switch", { name: "Send finished files to Dropbox" });
   await expect(send).not.toBeChecked();
   await send.click();
   await expect(send).toBeChecked();
-  await page.getByRole("button", { name: /^\/Kontifi\// }).click();
+  await page.getByRole("button", { name: /^\/takewon\// }).click();
   const folder = page.getByRole("textbox", { name: "Dropbox folder for finished files" });
   await folder.fill("/Marketing/Shorts");
   await folder.press("Enter");

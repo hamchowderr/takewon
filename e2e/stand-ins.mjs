@@ -4,7 +4,8 @@
 //
 // Two toolkit jobs run for real, as the toolkit runs them, so the agent sees and measures
 // the clip: Python (/v1/code/execute/python) and FFmpeg compose (/v1/ffmpeg/compose).
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { createReadStream, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -20,18 +21,121 @@ export const CLIPS = ["opening-hello", "why-the-station-matters"];
 export const CAPTIONS =
   "1\n00:00:01,000 --> 00:00:02,500\nWelcome back to the station.\n\n2\n00:00:03,000 --> 00:00:05,000\nToday we talk about pricing your edits.\n";
 
+/** Each word with its timing, as Whisper gives them with word timestamps. */
+const timedWords = (text, start, step) =>
+  text
+    .trim()
+    .split(" ")
+    .map((word, index) => ({
+      word: ` ${word}`,
+      start: start + index * step,
+      end: start + index * step + step * 0.8,
+    }));
+
 export const SEGMENTS = [
-  { id: 0, start: 0, end: 2.5, text: " Welcome back to the station.", tokens: [1] },
-  { id: 1, start: 2.5, end: 6, text: " Today we talk about pricing your edits.", tokens: [2] },
+  {
+    id: 0,
+    start: 0,
+    end: 2.5,
+    text: " Welcome back to the station.",
+    tokens: [1],
+    words: timedWords("Welcome back to the station.", 0, 0.5),
+  },
+  {
+    id: 1,
+    start: 2.5,
+    end: 6,
+    text: " Today we talk about pricing your edits.",
+    tokens: [2],
+    words: timedWords("Today we talk about pricing your edits.", 2.5, 0.5),
+  },
 ];
 
+/**
+ * What was said in a file with "talk" in its name: a 40-second talk about pricing, with
+ * stronger and weaker moments, for picking the best of them.
+ */
+const TALK_LINES = [
+  [0, "Welcome back to the station, everyone."],
+  [3, "Today we talk about pricing your edits."],
+  [6.5, "Never quote a price on the first call."],
+  [10, "Ask what the video has to do for them first, then price the result, not the hours."],
+  [17, "Most creators charge far too little for their work."],
+  [21, "I doubled my rate last spring and lost one client out of twelve."],
+  [27, "Anyway, that is about it for the intro."],
+  [31, "So send me your questions and we will get to them next week."],
+];
+export const TALK_SEGMENTS = TALK_LINES.map(([start, text], id) => {
+  const words = text.split(" ").length;
+  const next = TALK_LINES[id + 1]?.[0] ?? start + words * 0.4 + 0.5;
+  const step = Math.min(0.4, (next - start - 0.4) / words);
+  return {
+    id,
+    start,
+    end: start + words * step,
+    text: ` ${text}`,
+    tokens: [id + 1],
+    words: timedWords(text, start, step),
+  };
+});
+
 const clip = fileURLToPath(new URL("./fixtures/clip.webm", import.meta.url));
+// For a screen recording on real footage: STAND_IN_CLIP is served instead of the short
+// clip, and STAND_IN_PLAIN for any name with "plain" in it. Their details and camera cuts
+// are then read from the files themselves.
+const ownClip = process.env.STAND_IN_CLIP ?? null;
+const plainClip = process.env.STAND_IN_PLAIN ?? null;
+// The short clip has no sound; a name with "voiced" in it gets one that does, as a take
+// of someone talking would.
+const voiced = join(mkdtempSync(join(tmpdir(), "takewon-e2e-voiced-")), "voiced.webm");
+execFileSync(
+  "ffmpeg",
+  [
+    "-y",
+    ...["-f", "lavfi", "-i", "testsrc=size=320x180:rate=25:duration=6"],
+    ...["-f", "lavfi", "-i", "sine=frequency=220:duration=6"],
+    ...["-c:v", "libvpx", "-b:v", "300k", "-c:a", "libopus", "-shortest", voiced],
+  ],
+  { stdio: "ignore" },
+);
+// A file with "talk" in its name is 40 seconds long, as long as what TALK_SEGMENTS says.
+const talk = join(mkdtempSync(join(tmpdir(), "takewon-e2e-talk-")), "talk.webm");
+execFileSync(
+  "ffmpeg",
+  [
+    "-y",
+    ...["-f", "lavfi", "-i", "testsrc=size=180x320:rate=15:duration=40"],
+    ...["-f", "lavfi", "-i", "sine=frequency=220:duration=40"],
+    ...["-c:v", "libvpx", "-b:v", "150k", "-c:a", "libopus", "-shortest", talk],
+  ],
+  { stdio: "ignore" },
+);
+const clipFor = (url) =>
+  /talk/.test(url)
+    ? talk
+    : /voiced/.test(url)
+      ? voiced
+      : plainClip && /plain/.test(url)
+        ? plainClip
+        : (ownClip ?? clip);
 const still = fileURLToPath(new URL("./fixtures/still.jpg", import.meta.url));
-// Files the real jobs make, served at /made/<name>.
-const made = mkdtempSync(join(tmpdir(), "ncat-dash-e2e-made-"));
+// Thumbnails the Make Thumbnails step "made": real renders of the toolkit's layouts, one
+// for each version, served for any file whose name says which thumbnail it is.
+const thumbnailOf = (url) => {
+  const version = /thumbnail.*?v([1-3])(?![0-9])/i.exec(decodeURIComponent(url))?.[1];
+  return version
+    ? fileURLToPath(new URL(`./fixtures/thumbnails/youtube-v${version}.jpg`, import.meta.url))
+    : null;
+};
+// Files the real jobs make, served at /stand-in/made/<name>: inside the bucket, as the
+// toolkit puts them, so they can be kept in Finished/ like any other.
+const made = mkdtempSync(join(tmpdir(), "takewon-e2e-made-"));
 let jobs = 0;
 // The bucket's folders, so a folder can be picked and made. Files are not kept.
-const folders = new Set(["incoming/", "podcast/", "podcast/raw/"]);
+const folders = new Set(["podcast/", "podcast/raw/"]);
+// Files copied inside the bucket, such as finished files kept in Finished/<automation>/,
+// by their whole key, so a list shows them where they were put.
+const copied = new Map();
 
 // Parts sent to the bucket for uploads in parts: upload id -> { key, parts: part -> bytes }.
 const partUploads = new Map();
@@ -62,6 +166,38 @@ async function python(body) {
   return JSON.parse(await run("python3", [script]));
 }
 
+/** A file's details, as the toolkit's metadata request gives them. */
+async function probe(file) {
+  const read = JSON.parse(
+    await run("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", file]),
+  );
+  const video = read.streams.find((one) => one.codec_type === "video");
+  return {
+    duration: Number(read.format.duration),
+    format: read.format.format_name,
+    has_video: Boolean(video),
+    has_audio: read.streams.some((one) => one.codec_type === "audio"),
+    width: video?.width,
+    height: video?.height,
+    fps: 25,
+    video_codec: video?.codec_name,
+  };
+}
+
+/** A file's camera cuts, found by FFmpeg's scene change score. */
+async function cutsIn(file) {
+  const log = await new Promise((resolve) =>
+    execFile(
+      "ffmpeg",
+      ["-i", file, "-filter:v", "select='gt(scene,0.3)',showinfo", "-f", "null", "-"],
+      { timeout: 120_000, maxBuffer: 1 << 24 },
+      (_error, _stdout, stderr) => resolve(stderr),
+    ),
+  );
+  const cuts = [...String(log).matchAll(/pts_time:([\d.]+)/g)].map((match) => Number(match[1]));
+  return { duration: (await probe(file)).duration, cuts };
+}
+
 /** /v1/ffmpeg/compose: the same command the toolkit builds, with its files served here. */
 async function compose(body) {
   const flags = (options = []) =>
@@ -70,17 +206,25 @@ async function compose(body) {
   for (const input of body.inputs) args.push(...flags(input.options), "-i", input.file_url);
   if (body.filters?.length)
     args.push("-filter_complex", body.filters.map((f) => f.filter).join(";"));
-  const job = ++jobs;
+  // Named as the real toolkit names them: the job id, then the output's number.
+  const job = randomUUID();
   const outputs = body.outputs.map((output, index) => {
     const format = output.options.find((o) => o.option === "-f")?.argument;
     const extension = format === "image2" ? "png" : (format ?? "mp4");
-    const file = join(made, `job-${job}-output-${index}.${extension}`);
+    const file = join(made, `${job}_output_${index}.${extension}`);
     args.push(...flags(output.options), file);
     return file;
   });
   await run("ffmpeg", args);
-  return outputs.map((file) => ({ file_url: `${FILES}/made/${basename(file)}` }));
+  return outputs.map((file) => ({ file_url: `${FILES}/stand-in/made/${basename(file)}` }));
 }
+
+const SITE_PAGE = `<!doctype html><html><head><title>Okafor Ads</title>
+<link rel="icon" type="image/svg+xml" href="/stand-in/icon.svg">
+<link rel="stylesheet" href="/stand-in/site.css"></head>
+<body><h1>Okafor Ads</h1><a href="https://www.tiktok.com/@okaforads">TikTok</a></body></html>`;
+const SITE_CSS =
+  ":root{--primary:#e4572e;--ink:#111111;--bg:#ffffff} body{font-family:Lato,sans-serif;color:var(--ink);background:var(--bg)} h1{font-family:Oswald}";
 
 // Every name serves the same short clip, and every .jpg the same still of it.
 createServer((request, response) => {
@@ -107,13 +251,29 @@ createServer((request, response) => {
     });
     return;
   }
+  // A small brand website for the style setup to read: a page and its stylesheet.
+  if (request.url === "/stand-in/site") {
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    response.end(SITE_PAGE);
+    return;
+  }
+  if (request.url === "/stand-in/site.css") {
+    response.writeHead(200, { "Content-Type": "text/css" });
+    response.end(SITE_CSS);
+    return;
+  }
   // What the stand-in transcribe "heard", in Whisper's shape, as the toolkit uploads it.
+  if (request.url.startsWith("/segments-talk.json")) {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(TALK_SEGMENTS));
+    return;
+  }
   if (request.url.startsWith("/segments.json")) {
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(JSON.stringify(SEGMENTS));
     return;
   }
-  if (request.url.startsWith("/made/")) {
+  if (request.url.startsWith("/stand-in/made/")) {
     const file = join(made, basename(request.url));
     const type = TYPES[file.split(".").pop()] ?? "application/octet-stream";
     try {
@@ -130,6 +290,40 @@ createServer((request, response) => {
     response.end(CAPTIONS);
     return;
   }
+  const thumbnail = /\.jpg(\?|$)/.test(request.url) ? thumbnailOf(request.url) : null;
+  if (thumbnail) {
+    response.writeHead(200, {
+      "Content-Type": "image/jpeg",
+      "Content-Length": statSync(thumbnail).size,
+    });
+    createReadStream(thumbnail).pipe(response);
+    return;
+  }
+  // A carousel's files: each slide one of the layout pictures, the PDF and zip a few bytes.
+  if (request.url.startsWith("/stand-in/carousel/")) {
+    const name = basename(request.url.split("?")[0]);
+    const slide = /_slide-(\d+)\.png$/.exec(name);
+    if (slide) {
+      const looks = ["headline", "notebook", "magazine", "minimal-dark"];
+      const picture = fileURLToPath(
+        new URL(
+          `../public/carousel-layouts/${looks[(Number(slide[1]) - 1) % looks.length]}.webp`,
+          import.meta.url,
+        ),
+      );
+      response.writeHead(200, {
+        "Content-Type": "image/webp",
+        "Content-Length": statSync(picture).size,
+      });
+      createReadStream(picture).pipe(response);
+      return;
+    }
+    response.writeHead(200, {
+      "Content-Type": name.endsWith(".pdf") ? "application/pdf" : "application/zip",
+    });
+    response.end("stand-in");
+    return;
+  }
   if (request.url.endsWith(".jpg")) {
     response.writeHead(200, {
       "Content-Type": "image/jpeg",
@@ -138,10 +332,11 @@ createServer((request, response) => {
     createReadStream(still).pipe(response);
     return;
   }
-  const size = statSync(clip).size;
+  const served = clipFor(request.url);
+  const size = statSync(served).size;
   const range = /bytes=(\d*)-(\d*)/.exec(request.headers.range ?? "");
   const head = {
-    "Content-Type": "video/webm",
+    "Content-Type": served.endsWith(".mp4") ? "video/mp4" : "video/webm",
     "Accept-Ranges": "bytes",
     "Access-Control-Allow-Origin": "*",
   };
@@ -153,10 +348,10 @@ createServer((request, response) => {
       "Content-Range": `bytes ${start}-${end}/${size}`,
       "Content-Length": end - start + 1,
     });
-    createReadStream(clip, { start, end }).pipe(response);
+    createReadStream(served, { start, end }).pipe(response);
   } else {
     response.writeHead(200, { ...head, "Content-Length": size });
-    createReadStream(clip).pipe(response);
+    createReadStream(served).pipe(response);
   }
 }).listen(FILES_PORT, "127.0.0.1");
 
@@ -194,6 +389,40 @@ createServer((request, response) => {
       response.writeHead(400, { "Content-Type": "application/json" });
       response.end(
         JSON.stringify({ code: 400, message: "The picture time is past the end of the video." }),
+      );
+      return;
+    }
+    // A video from a link (yt-dlp). A link with "needs-sign-in" in it answers like YouTube
+    // does to a server with no cookies.
+    if (request.url.startsWith("/v1/BETA/media/download")) {
+      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+      if (String(body.media_url).includes("needs-sign-in") && !body.cookie) {
+        response.writeHead(500, { "Content-Type": "application/json" });
+        response.end(
+          JSON.stringify({
+            code: 500,
+            message: "ERROR: [youtube] abc: Sign in to confirm you're not a bot. Use --cookies",
+          }),
+        );
+        return;
+      }
+      response.writeHead(200, { "Content-Type": "application/json" });
+      const key = String(body.filename ?? "video.mp4").replace(/\.mp4$/, ".webm");
+      response.end(
+        JSON.stringify({
+          code: 200,
+          response: {
+            media: {
+              media_url: `${FILES}/${key}`,
+              title: "Crew interview reel",
+              ext: "webm",
+              width: 180,
+              height: 320,
+              duration: 6,
+            },
+          },
+          message: "success",
+        }),
       );
       return;
     }
@@ -278,6 +507,23 @@ createServer((request, response) => {
       const team = /^teams\/[^/]+\//.exec(asked)?.[0] ?? "";
       const prefix = asked.slice(team.length);
       if (request.url === "/v1/storage/folder" && prefix) folders.add(prefix);
+      if (request.url === "/v1/storage/copy") {
+        const to = String(body.destination);
+        copied.set(to, { key: to, etag: "stand-in", size: 48_213, last_modified: Date.now() });
+        const parts = to
+          .replace(/^teams\/[^/]+\//, "")
+          .split("/")
+          .slice(0, -1);
+        for (let depth = 1; depth <= parts.length; depth++) {
+          folders.add(`${parts.slice(0, depth).join("/")}/`);
+        }
+      }
+      // With folders asked for, only the files straight inside; otherwise all below.
+      const listed = [...copied.values()].filter(
+        (file) =>
+          file.key.startsWith(asked) &&
+          (!body.folders || !file.key.slice(asked.length).includes("/")),
+      );
       // The folders straight inside the one asked about.
       const inside = [...folders]
         .filter(
@@ -288,7 +534,7 @@ createServer((request, response) => {
       const answers = {
         info: { provider: "s3", bucket: "stand-in", endpoint: FILES, public_url: null },
         sign: { url: `${FILES}/${body.key}`, method: body.method ?? "GET" },
-        list: { files: [], folders: inside.sort(), next_token: null },
+        list: { files: listed, folders: inside.sort(), next_token: null },
         exists: { exists: false },
         copy: { key: body.destination, etag: "stand-in" },
         delete: { deleted: body.keys ?? [], failed: [] },
@@ -296,6 +542,34 @@ createServer((request, response) => {
       };
       const answer = answers[request.url.slice("/v1/storage/".length)];
       response.end(JSON.stringify({ code: 200, response: answer ?? null, message: "success" }));
+      return;
+    }
+    // Real footage for a recording: its details and cuts read from the file itself.
+    // So does the talk, which is longer than the stand-in clip.
+    let asked = "";
+    try {
+      asked = String(JSON.parse(Buffer.concat(chunks).toString() || "{}").media_url ?? "");
+    } catch {}
+    if ((ownClip || /talk/.test(asked)) && request.url.startsWith("/v1/media/metadata")) {
+      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+      response.end(
+        JSON.stringify({
+          code: 200,
+          response: await probe(clipFor(String(body.media_url))),
+          message: "success",
+        }),
+      );
+      return;
+    }
+    if (ownClip && request.url.startsWith("/v1/media/look")) {
+      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+      response.end(
+        JSON.stringify({
+          code: 200,
+          response: { media: await cutsIn(clipFor(String(body.media_url))) },
+          message: "success",
+        }),
+      );
       return;
     }
     // What the toolkit reads from a file: the stand-in clip's own details.
@@ -318,6 +592,28 @@ createServer((request, response) => {
       );
       return;
     }
+    // The footage check measures the stand-in clip: small, upright, with no sound.
+    if (request.url.startsWith("/v1/media/check")) {
+      response.end(
+        JSON.stringify({
+          code: 200,
+          response: {
+            duration: 6,
+            has_video: true,
+            has_audio: false,
+            width: 180,
+            height: 320,
+            rotation: 0,
+            fps: 25,
+            checked_seconds: 6,
+            black: [],
+            frozen: [],
+          },
+          message: "success",
+        }),
+      );
+      return;
+    }
     // A transcription kept as files at the toolkit, as with response_type "cloud".
     if (request.url.startsWith("/v1/media/transcribe")) {
       response.end(
@@ -330,7 +626,56 @@ createServer((request, response) => {
             segments: null,
             text_url: null,
             srt_url: null,
-            segments_url: `${FILES}/segments.json`,
+            segments_url: `${FILES}/${/talk/.test(asked) ? "segments-talk" : "segments"}.json`,
+          },
+          message: "success",
+        }),
+      );
+      return;
+    }
+    // Make Thumbnails: each version for each platform, named as the toolkit names them.
+    if (request.url.startsWith("/v1/image/thumbnail")) {
+      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+      const job = randomUUID();
+      const images = [];
+      for (let version = 1; version <= (body.versions ?? 1); version++) {
+        for (const platform of body.platforms ?? []) {
+          images.push({
+            platform,
+            version,
+            layout: body.layout,
+            url: `${FILES}/stand-in/${job}_v${version}_thumbnail_${platform}.jpg`,
+          });
+        }
+      }
+      response.end(
+        JSON.stringify({
+          code: 200,
+          job_id: "stand-in",
+          response: { layout: body.layout, images },
+          message: "success",
+        }),
+      );
+      return;
+    }
+    // A carousel answers with a file per slide, its PDF and its zip, named after the job.
+    if (request.url.startsWith("/v1/image/carousel")) {
+      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+      // Named after the job, as the toolkit names its files, so Takewon gives them readable names.
+      const job = randomUUID();
+      const slides = (body.slides ?? []).map(
+        (_, at) => `${FILES}/stand-in/carousel/${job}_slide-${String(at + 1).padStart(2, "0")}.png`,
+      );
+      response.end(
+        JSON.stringify({
+          code: 200,
+          job_id: "stand-in",
+          response: {
+            slides,
+            pdf_url: `${FILES}/stand-in/carousel/${job}_carousel.pdf`,
+            zip_url: `${FILES}/stand-in/carousel/${job}_slides.zip`,
+            count: slides.length,
+            layout: body.layout ?? "headline",
           },
           message: "success",
         }),
@@ -342,7 +687,10 @@ createServer((request, response) => {
       ? CLIPS.map((name) => ({ file_url: `${FILES}/${name}.webm` }))
       : request.url.startsWith("/v1/video/thumbnail")
         ? `${FILES}/still.jpg`
-        : `${FILES}/tighter-cut.webm`;
+        : // A trim's cut sits inside the bucket, as the toolkit puts it, so it can be kept in Finished/.
+          request.url.startsWith("/v1/video/trim")
+          ? `${FILES}/stand-in/tighter-cut.webm`
+          : `${FILES}/tighter-cut.webm`;
     response.end(
       JSON.stringify({ code: 200, job_id: "stand-in", response: result, message: "success" }),
     );

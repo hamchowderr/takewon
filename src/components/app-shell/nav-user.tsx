@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronsUpDown, Compass, LogOut, Settings } from "lucide-react";
+import { Bell, ChevronsUpDown, CircleUser, Compass, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -83,7 +83,13 @@ export function NavUser({ user }: { user: ShellUser }) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/settings/brand">
+              <Link href="/settings/account">
+                <CircleUser />
+                Account
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/settings/account">
                 <Settings />
                 Settings
               </Link>
@@ -97,13 +103,13 @@ export function NavUser({ user }: { user: ShellUser }) {
             {tour && (
               <DropdownMenuItem onSelect={() => tour.start(DASHBOARD_TOUR_ID)}>
                 <Compass />
-                Take the tour
+                Take The Tour
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={signOut}>
               <LogOut />
-              Log out
+              Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

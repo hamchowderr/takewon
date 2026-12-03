@@ -23,6 +23,7 @@ type AsWriter = { thread: string | null; content: string; name: string; users: s
 let asWriters: AsWriter[] = [];
 
 beforeEach(() => {
+  vi.useFakeTimers();
   process.env.DISCORD_API_URL = "https://discord.test/api";
   process.env.DISCORD_BOT_TOKEN = "discord-bot";
   process.env.MASTRA_JWT_SECRET = SECRET;
@@ -86,18 +87,16 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   delete process.env.DISCORD_API_URL;
   delete process.env.DISCORD_BOT_TOKEN;
 });
 
+// The clock is the test's own from the start, so work scheduled for later (the chat
+// pool's next round) always runs when the test waits for it.
 async function settled(t: ReturnType<typeof backend>) {
-  vi.useFakeTimers();
-  try {
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-  } finally {
-    vi.useRealTimers();
-  }
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
 
 /** A team with the bot in its Discord server, Jordan and Dev linked, Sam not. */
@@ -153,7 +152,7 @@ function agentToken() {
   const b = (value: string) => Buffer.from(value).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
   const body = `${b(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b(
-    JSON.stringify({ sub: "agent-server", iat, exp: iat + 300 }),
+    JSON.stringify({ sub: "agent-server", aud: "takewon-dashboard", iat, exp: iat + 300 }),
   )}`;
   return `${body}.${createHmac("sha256", SECRET).update(body).digest("base64url")}`;
 }
@@ -223,12 +222,12 @@ describe("what the Discord channel hears", () => {
       ],
     ]);
 
-    const token = await jordan.as.mutation(api.reviewShares.set, {
+    const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: true,
       showTeamComments: false,
     });
-    const rootId = await t.mutation(api.sharedReview.comment, {
+    const rootId = await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -309,12 +308,12 @@ describe("what the Discord channel hears", () => {
     const { t, jordan } = setup;
     const { reviewId, clipId } = await openRoom(setup);
     await settled(t);
-    const token = await jordan.as.mutation(api.reviewShares.set, {
+    const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: true,
       showTeamComments: false,
     });
-    const rootId = await t.mutation(api.sharedReview.comment, {
+    const rootId = await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # The agent server, built from the repository root:
-#   docker build -f packages/agent/Dockerfile -t ncat-dash-agent .
+#   docker build -f packages/agent/Dockerfile -t takewon-agent .
 # It listens on 4111 and keeps its memory in /data, so mount a volume there.
 #
 # GitHub Actions builds this on every push to main and publishes it to GHCR
@@ -18,10 +18,10 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN printf '\nsupportedArchitectures:\n  os: [current]\n  cpu: [current]\n  libc: [glibc]\n' >> pnpm-workspace.yaml
 COPY packages/agent/package.json packages/agent/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter @ncat-dash/agent
+    pnpm install --frozen-lockfile --filter @takewon/agent
 COPY packages/agent packages/agent
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm --filter @ncat-dash/agent build \
+    pnpm --filter @takewon/agent build \
  && node packages/agent/scripts/slim-output.mjs packages/agent/.mastra/output
 
 FROM node:22-bookworm-slim
@@ -30,10 +30,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl wget ca-ce
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/packages/agent/.mastra/output ./
+# The Takewon guide, synced into Knowledge (docs:takewon) at boot. KNOWLEDGE_DIR defaults
+# to ./knowledge, which resolves against this WORKDIR (/app).
+COPY --from=build /app/packages/agent/knowledge ./knowledge
+# The agent's FFmpeg skills (lib/agent-skills.ts), found at ./skills against /app.
+COPY --from=build /app/packages/agent/skills ./skills
+# MASTRA_AUTO_DETECT_URL: Studio (at /studio once AGENT_STUDIO=true) calls the address it
+# was opened at, not localhost:4111.
 ENV NODE_ENV=production \
     PORT=4111 \
+    MASTRA_AUTO_DETECT_URL=true \
     TURSO_DATABASE_URL=file:/data/mastra.db \
+    OBSERVABILITY_DB_PATH=/data/observability.duckdb \
     WORKSPACE_ROOT=/data/workspace \
+    WORKSPACE_SANDBOX=false \
     WORKSPACE_BROWSER=false
 VOLUME /data
 EXPOSE 4111

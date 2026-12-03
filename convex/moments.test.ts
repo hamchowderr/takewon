@@ -75,12 +75,12 @@ function fakeServers(
         // Named by where the clip starts, so the name does not depend on which job is sent first.
         return done([{ file_url: clipUrl(clipStart(body)) }]);
       }
-      if (url.startsWith(`${AGENT_URL}/ncat/moments/batch`)) {
+      if (url.startsWith(`${AGENT_URL}/takewon/moments/batch`)) {
         return batches
           ? batches(url.slice(AGENT_URL.length), body)
           : new Response(JSON.stringify({ error: "cannot batch" }), { status: 409 });
       }
-      if (url === `${AGENT_URL}/ncat/moments`) {
+      if (url === `${AGENT_URL}/takewon/moments`) {
         const answer = answers[Math.min(asked++, answers.length - 1)];
         return new Response(JSON.stringify(typeof answer === "string" ? { answer } : answer), {
           status: 200,
@@ -190,7 +190,7 @@ const answerWith = (...quotes: string[]) =>
     moments: quotes.map((quote, index) => ({ quote, title: `Moment ${index + 1}`, why: "Lands." })),
   });
 
-describe("Best moments", () => {
+describe("Best Moments", () => {
   test("transcribes with word timings, asks the model, and cuts each moment on whole sentences", async () => {
     const sent = fakeServers([
       answerWith(
@@ -223,7 +223,7 @@ describe("Best moments", () => {
       response_type: "cloud",
     });
     // The model got the transcript with times, the settings and the house rules.
-    const question = sent.find((one) => one.url === `${AGENT_URL}/ncat/moments`)!;
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
     expect(question.body).toMatchObject({
       kind: "moments",
       settings: { count: 2, minSeconds: 3, maxSeconds: 30, platform: "TikTok" },
@@ -233,6 +233,8 @@ describe("Best moments", () => {
     expect(String(question.body.transcript)).toContain("[0:01] Welcome back to the show.");
     // The team goes with it, so its own Anthropic key is used when it has one.
     expect(typeof question.body.organizationId).toBe("string");
+    // No model picked in Settings > Agent, so none is sent and the server's own is used.
+    expect(question.body).not.toHaveProperty("model");
 
     // Each cut starts in the gap before the sentence's first word and ends in the gap after
     // its last, never inside a word.
@@ -244,6 +246,88 @@ describe("Best moments", () => {
     expect(moment.start).toBeCloseTo(words[first].start - 0.2, 3);
     expect(moment.start).toBeGreaterThanOrEqual(words[first - 1].end);
     expect(run.hasCuts).toBe(true);
+  });
+
+  test("keeps each moment's virality score, highest first, and cuts each clip for its moment", async () => {
+    fakeServers([
+      JSON.stringify({
+        moments: [
+          {
+            quote: "Most creators charge far too little",
+            title: "Charge more",
+            why: "Lands.",
+            score: { hook: 6, flow: 6, value: 6, fit: 6 },
+          },
+          {
+            quote: "Never quote a price on the first call",
+            title: "The one rule",
+            why: "Lands.",
+            score: { hook: 9, flow: 8, value: 9, fit: 8 },
+          },
+        ],
+      }),
+    ]);
+    const { t, start, runOf } = await setUp([momentsNode()]);
+    const runId = await start();
+    await settled(t);
+
+    const step = (await runOf(runId))!.steps.find((one) => one.nodeId === "moments")!;
+    expect(step.moments?.map((moment) => [moment.title, moment.score])).toEqual([
+      ["The one rule", 85],
+      ["Charge more", 59],
+    ]);
+    expect(step.moments?.[0].scoreParts).toEqual({ hook: 9, flow: 8, value: 9, fit: 8 });
+    // The clips follow the moments' order, so each card shows its own clip.
+    expect(step.outputs).toEqual(step.moments!.map((one) => clipUrl(one.start)));
+  });
+
+  test("the model gets the brief of the video the run started from, or of the file it was made from", async () => {
+    const sent = fakeServers([answerWith("Never quote a price on the first call")]);
+    const { t, team, maya } = await setUp([momentsNode()]);
+    const { clipId, automationId } = await t.run(async (ctx) => {
+      const common = { organizationId: team, kind: "video" as const, tags: [], createdBy: maya.id };
+      const episodeId = await ctx.db.insert("libraryItems", {
+        ...common,
+        shortId: "V1",
+        source: "upload",
+        title: "Episode 4",
+        searchText: "V1 Episode 4",
+        brief: "  Fast pacing. Keep the pricing story whole.  ",
+      });
+      const clipId = await ctx.db.insert("libraryItems", {
+        ...common,
+        shortId: "C1",
+        source: "automation",
+        title: "Episode 4 clip",
+        searchText: "C1 Episode 4 clip",
+        parentId: episodeId,
+      });
+      const automation = (await ctx.db.query("automations").first())!;
+      return { clipId, automationId: automation._id };
+    });
+    await t.run(async (ctx) => {
+      const automation = (await ctx.db.get(automationId))!;
+      const started = await startRun(
+        ctx,
+        automation,
+        "webhook",
+        { file_url: FILE, library_item: clipId },
+        maya.id,
+      );
+      if (!started.ok) throw new Error(started.message);
+    });
+    await settled(t);
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
+    expect(question.body.brief).toBe("Fast pacing. Keep the pricing story whole.");
+  });
+
+  test("a run on a video without a brief sends none", async () => {
+    const sent = fakeServers([answerWith("Never quote a price on the first call")]);
+    const { t, start } = await setUp([momentsNode()]);
+    await start();
+    await settled(t);
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
+    expect(question.body).not.toHaveProperty("brief");
   });
 
   test("finding more on the same video skips what was picked and does not transcribe it again", async () => {
@@ -267,8 +351,14 @@ describe("Best moments", () => {
     const step = run.steps.find((one) => one.nodeId === "moments")!;
     expect(step.moments?.map((moment) => moment.text)).toEqual([SENTENCES[5], SENTENCES[3]]);
     expect(step.pickNote).toBe("1 pick was left out: 1 overlapped another moment.");
-    expect(sent.filter((one) => one.url.endsWith("/v1/media/transcribe"))).toHaveLength(1);
-    const questions = sent.filter((one) => one.url === `${AGENT_URL}/ncat/moments`);
+    expect(
+      sent.filter(
+        (one) =>
+          one.url.endsWith("/v1/media/transcribe") &&
+          String(one.body.media_url).includes("/uploads/"),
+      ),
+    ).toHaveLength(1);
+    const questions = sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`);
     expect((questions[1].body.avoid as unknown[]).length).toBe(2);
   });
 
@@ -279,7 +369,13 @@ describe("Best moments", () => {
     await settled(t);
     await start("https://files.example/uploads/podcast.mp4?X-Amz-Signature=second");
     await settled(t);
-    expect(sent.filter((one) => one.url.endsWith("/v1/media/transcribe"))).toHaveLength(1);
+    expect(
+      sent.filter(
+        (one) =>
+          one.url.endsWith("/v1/media/transcribe") &&
+          String(one.body.media_url).includes("/uploads/"),
+      ),
+    ).toHaveLength(1);
   });
 
   test("fails in plain words when no pick could be used", async () => {
@@ -292,6 +388,49 @@ describe("Best moments", () => {
     expect(run.steps[0].error).toBe(
       "No moment could be used. 1 pick was left out: 1 did not match the transcript word for word. Moments already picked from this video are skipped.",
     );
+  });
+
+  test("tries again later when the agent does not answer, then picks", async () => {
+    // The first ask gets no answer at all; the next one picks.
+    fakeServers([{}, answerWith("Never quote a price on the first call")]);
+    const { t, start, runOf } = await setUp([momentsNode()]);
+    const runId = await start();
+    await settled(t, 20);
+    const waiting = (await runOf(runId))!;
+    expect(waiting.status).toBe("running");
+    expect(waiting.steps[0]).toMatchObject({
+      retries: 1,
+      retryError: "The agent did not answer when asked to pick.",
+    });
+    expect(waiting.steps[0].retryAt).toBeGreaterThan(0);
+    // The first wait is 30 seconds.
+    await settled(t, 40);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    expect(run.steps[0].moments).toHaveLength(1);
+    expect(run.steps[0].retries).toBe(1);
+  });
+
+  test("fails once its tries are used up when the agent never answers", async () => {
+    fakeServers([{}]);
+    const { t, start, runOf } = await setUp([momentsNode()]);
+    const runId = await start();
+    // Two tries by default: 30 seconds, then 2 minutes.
+    await settled(t, 200);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("failed");
+    expect(run.steps[0]).toMatchObject({
+      retries: 2,
+      error: "The agent did not answer when asked to pick.",
+    });
+  });
+
+  test("a pick that can never work is not tried again", async () => {
+    fakeServers([answerWith("words that were never said at all")]);
+    const { t, start, runOf } = await setUp([momentsNode()]);
+    const runId = await start();
+    await settled(t);
+    expect((await runOf(runId))!.steps[0].retries).toBe(0);
   });
 
   test("says what to set when the agent is not set up", async () => {
@@ -364,7 +503,7 @@ describe("what a pick costs", () => {
     chapters: [{ title: "Welcome", opening: "Welcome back to the show", bullets: [] }],
   });
   const chaptersNode: Node = { id: "chapters", kind: "chapters", input: { bullets: 0 } };
-  const live = (sent: Sent[]) => sent.filter((one) => one.url === `${AGENT_URL}/ncat/moments`);
+  const live = (sent: Sent[]) => sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`);
 
   test("the same question again is answered from the saved answer, not the model", async () => {
     const sent = fakeServers([chaptersAnswer]);
@@ -394,11 +533,34 @@ describe("what a pick costs", () => {
     expect(live(sent)).toHaveLength(2);
   });
 
+  test("asks on the model the team picked in Settings > Agent, as a new question", async () => {
+    const sent = fakeServers([chaptersAnswer]);
+    const { t, start } = await setUp([chaptersNode]);
+    await start();
+    await settled(t);
+    await t.run(async (ctx) => {
+      const settings = (await ctx.db.query("teamSettings").first())!;
+      await ctx.db.patch(settings._id, {
+        agent: {
+          model: "anthropic/claude-opus-5-5",
+          houseRules: "Never all capitals.",
+          platforms: [],
+        },
+      } as never);
+    });
+    await start();
+    await settled(t);
+    const asked = live(sent);
+    expect(asked).toHaveLength(2);
+    expect(asked[0].body).not.toHaveProperty("model");
+    expect(asked[1].body.model).toBe("anthropic/claude-opus-5-5");
+  });
+
   test("a run nobody is watching sends its questions as one batch and picks once answered", async () => {
     let checks = 0;
     let submitted: { id: string }[] = [];
     const sent = fakeServers([], (path, body) => {
-      if (path === "/ncat/moments/batch") {
+      if (path === "/takewon/moments/batch") {
         submitted = body.requests as { id: string }[];
         return new Response(JSON.stringify({ batchId: "msgbatch_1" }), { status: 200 });
       }
@@ -440,7 +602,7 @@ describe("what a pick costs", () => {
 
   test("a question the batch could not answer is asked the usual way", async () => {
     const sent = fakeServers([chaptersAnswer], (path, body) =>
-      path === "/ncat/moments/batch"
+      path === "/takewon/moments/batch"
         ? new Response(JSON.stringify({ batchId: "msgbatch_2" }), { status: 200 })
         : new Response(
             JSON.stringify({
@@ -467,5 +629,127 @@ describe("what a pick costs", () => {
     await settled(t);
     expect(batched).toBe(0);
     expect(live(sent)).toHaveLength(1);
+  });
+});
+
+describe("the run's limit for AI", () => {
+  const chaptersAnswer = JSON.stringify({
+    chapters: [{ title: "Welcome", opening: "Welcome back to the show", bullets: [] }],
+  });
+  const chaptersNode: Node = { id: "chapters", kind: "chapters", input: { bullets: 0 } };
+  const live = (sent: Sent[]) => sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`);
+  // 100,000 tokens in and 10,000 out on Sonnet 5.5: $0.20 + $0.10.
+  const used = {
+    model: "anthropic/claude-sonnet-5-5",
+    usage: { inputTokens: 100_000, outputTokens: 10_000, cacheReadTokens: 0, cacheWriteTokens: 0 },
+  };
+
+  async function limitTo(t: ReturnType<typeof backend>, dollars: number) {
+    await t.run(async (ctx) => {
+      const settings = (await ctx.db.query("teamSettings").first())!;
+      await ctx.db.patch(settings._id, { aiLimit: dollars * 1_000_000 });
+    });
+  }
+
+  test("keeps what each answer really cost, on the step and the run", async () => {
+    fakeServers([{ answer: chaptersAnswer, ...used }]);
+    const { t, start, runOf } = await setUp([chaptersNode]);
+    await limitTo(t, 5);
+    const runId = await start();
+    await settled(t);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    expect(run.aiSpent).toBe(300_000);
+    expect(run.aiLimit).toBe(5_000_000);
+    expect(run.steps[0].aiSpent).toBe(300_000);
+    // Nothing is held once the answer is in.
+    const held = await t.run(async (ctx) => (await ctx.db.get(runId))!.aiHeld);
+    expect(held).toBe(0);
+  });
+
+  test("stops before asking when the question could take the run past its limit", async () => {
+    const sent = fakeServers([{ answer: chaptersAnswer, ...used }]);
+    const { t, start, runOf } = await setUp([chaptersNode]);
+    await limitTo(t, 0.05);
+    const runId = await start();
+    await settled(t);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("failed");
+    expect(run.steps[0].error).toMatch(
+      /^This run's limit for AI is \$0\.05, and this step could take up to \$\d+\.\d\d, so it stopped before asking\. Raise the limit in Settings → Runs/,
+    );
+    expect(live(sent)).toHaveLength(0);
+    expect(run.aiSpent).toBe(0);
+  });
+
+  test("an answer saved from before costs nothing and needs no room under the limit", async () => {
+    const sent = fakeServers([{ answer: chaptersAnswer, ...used }]);
+    const { t, start, runOf } = await setUp([chaptersNode]);
+    await start();
+    await settled(t);
+    await limitTo(t, 0.05);
+    const again = await start();
+    await settled(t);
+    const run = (await runOf(again))!;
+    expect(run.status).toBe("done");
+    expect(run.aiSpent).toBe(0);
+    expect(live(sent)).toHaveLength(1);
+  });
+
+  test("with no limit set, runs ask as before and still keep what they spent", async () => {
+    fakeServers([{ answer: chaptersAnswer, ...used }]);
+    const { t, start, runOf } = await setUp([chaptersNode]);
+    const runId = await start();
+    await settled(t);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    expect(run.aiLimit).toBeNull();
+    expect(run.aiSpent).toBe(300_000);
+  });
+
+  test("a batch answer is kept at half price", async () => {
+    let submitted: { id: string }[] = [];
+    fakeServers([], (path, body) => {
+      if (path === "/takewon/moments/batch") {
+        submitted = body.requests as { id: string }[];
+        return new Response(JSON.stringify({ batchId: "msgbatch_9" }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          answers: submitted.map(({ id }) => ({ id, answer: chaptersAnswer, ...used })),
+        }),
+        { status: 200 },
+      );
+    });
+    const { t, start, runOf } = await setUp([chaptersNode]);
+    await limitTo(t, 5);
+    const runId = await start(FILE, true);
+    await settled(t, 240);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    expect(run.aiSpent).toBe(150_000);
+  });
+});
+
+describe("setting the limit", () => {
+  test("owners set it in dollars, see it back, and can clear it", async () => {
+    const { t, team } = await setUp([], false);
+    const owner = await addPerson(t, "Ines Duarte", [team], "owner");
+    await owner.as.mutation(api.teamSettings.setAiLimit, { organizationId: team, dollars: 0.75 });
+    const get = () => owner.as.query(api.teamSettings.get, { organizationId: team });
+    expect((await get()).aiLimit).toBe(0.75);
+    await owner.as.mutation(api.teamSettings.setAiLimit, { organizationId: team, dollars: null });
+    expect((await get()).aiLimit).toBeNull();
+  });
+
+  test("refuses an amount out of range, and anyone but an owner or admin", async () => {
+    const { t, team, maya } = await setUp([], false);
+    const owner = await addPerson(t, "Ines Duarte", [team], "owner");
+    await expect(
+      owner.as.mutation(api.teamSettings.setAiLimit, { organizationId: team, dollars: 0.001 }),
+    ).rejects.toThrow(/from \$0\.05 to \$100/);
+    await expect(
+      maya.as.mutation(api.teamSettings.setAiLimit, { organizationId: team, dollars: 1 }),
+    ).rejects.toThrow();
   });
 });

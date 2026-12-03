@@ -50,6 +50,7 @@ let posted: Posted[] = [];
 let nextId = 1000;
 
 beforeEach(() => {
+  vi.useFakeTimers();
   process.env.MASTRA_JWT_SECRET = SECRET;
   process.env.TEAMS_APP_ID = "c4d4ec4e-0000-0000-0000-000000000001";
   process.env.TEAMS_APP_PASSWORD = "a-bot-password";
@@ -79,6 +80,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   for (const key of [
     "MASTRA_JWT_SECRET",
@@ -90,13 +92,10 @@ afterEach(() => {
   }
 });
 
+// The clock is the test's own from the start, so work scheduled for later (the chat
+// pool's next round) always runs when the test waits for it.
 async function settled(t: ReturnType<typeof backend>) {
-  vi.useFakeTimers();
-  try {
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-  } finally {
-    vi.useRealTimers();
-  }
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
 
 /** A team whose Microsoft organization is linked, with alerts going to the Edits channel. */
@@ -145,7 +144,7 @@ async function openRoom(setup: Awaited<ReturnType<typeof setUp>>) {
 function agentToken() {
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
-  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: "agent-server", iat, exp: iat + 300 })}`;
+  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: "agent-server", aud: "takewon-dashboard", iat, exp: iat + 300 })}`;
   return `${body}.${createHmac("sha256", SECRET).update(body).digest("base64url")}`;
 }
 
@@ -163,12 +162,12 @@ async function teamsReply(t: ReturnType<typeof backend>, body: Record<string, st
 /** A client's comment on the clip, which becomes a thread in the channel. */
 async function clientComment(setup: Awaited<ReturnType<typeof setUp>>) {
   const { reviewId, clipId } = await openRoom(setup);
-  const token = await setup.jordan.as.mutation(api.reviewShares.set, {
+  const token = await setup.jordan.as.mutation(api.paid.reviewShares.set, {
     reviewId,
     allowVerdict: true,
     showTeamComments: false,
   });
-  const rootId = await setup.t.mutation(api.sharedReview.comment, {
+  const rootId = await setup.t.mutation(api.paid.sharedReview.comment, {
     token,
     guestId: "riley-browser-0001",
     name: "Riley",
@@ -210,7 +209,7 @@ describe("what the Teams channel hears", () => {
       version: 1,
       parentId: rootId,
     });
-    await t.mutation(api.sharedReview.comment, {
+    await t.mutation(api.paid.sharedReview.comment, {
       token,
       guestId: "riley-browser-0001",
       name: "Riley",
@@ -376,8 +375,9 @@ describe("replies written in Teams", () => {
       aadObjectId: "aad-dev",
       rootActivityId: posted[1].id,
       activityId: "reply-2",
-      text: "<at>Kontifi</at> looks good to me",
-      botName: "Kontifi",
+      // A Teams app uploaded before the name went lowercase still shows its old capitalised name.
+      text: "<at>Takewon</at> looks good to me",
+      botName: "takewon",
     });
     const [reply] = await setup.t.run((ctx) =>
       ctx.db

@@ -1,0 +1,10 @@
+{
+  "name": "@takewon/skill-check",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "description": "NVIDIA SkillSpector behind POST /scan, for the Agent page's skill check. Python; see README.md.",
+  "scripts": {
+    "test": "python3 -m unittest"
+  }
+}

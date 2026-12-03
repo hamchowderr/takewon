@@ -1,4 +1,6 @@
-import { getNodeType } from "@ncat-dash/automation-core";
+import { categoryTitle } from "@convex/lib/supportCategories";
+import { getNodeType } from "@takewon/automation-core";
+import { CAROUSEL_LAYOUTS } from "@takewon/step-catalog";
 
 /**
  * What the agent's dashboard tools are doing, in plain words. The chat shows these in
@@ -44,8 +46,14 @@ function changeLine(change: Record<string, unknown>): string | null {
       return typeof change.label === "string"
         ? `Rename a step to "${change.label}"`
         : "Rename a step";
+    case "meet":
+      return "Choose how files meet at a step";
     case "trigger":
       return `Start it with: ${typeTitle((change.trigger as { kind?: unknown } | undefined)?.kind)}`;
+    case "addTrigger":
+      return `Also start it with: ${typeTitle((change.trigger as { kind?: unknown } | undefined)?.kind)}`;
+    case "removeTrigger":
+      return "Remove a trigger";
     case "name":
       return typeof change.name === "string"
         ? `Rename the automation to "${change.name}"`
@@ -56,6 +64,71 @@ function changeLine(change: Record<string, unknown>): string | null {
     default:
       return "Make a change";
   }
+}
+
+const KIND_LABELS: Record<string, string> = {
+  client: "client work",
+  ugc: "UGC and ads",
+  own: "your own content",
+  quick: "a quick personal job",
+};
+
+/** What a workflow set-up would change, one line each. */
+function workflowLines(given: Args): string[] {
+  const lines: string[] = [];
+  if (isText(given?.name)) lines.push(`Called "${given.name}"`);
+  if (isText(given?.kind) && KIND_LABELS[given.kind]) lines.push(`For ${KIND_LABELS[given.kind]}`);
+  if (given?.clientId === null) lines.push("For your team, not a client");
+  else if (isText(given?.clientId)) lines.push("For one of your clients");
+  const review = (given?.review ?? {}) as Record<string, unknown>;
+  if (review.on === false) lines.push("No review: the files go out as soon as they are made");
+  else if (review.on === true) lines.push("One review just before the last files go out");
+  if (Array.isArray(review.reviewers)) {
+    lines.push(
+      review.reviewers.length === 0
+        ? "Anyone on the team can approve"
+        : `${count(review.reviewers.length, "person", "people")} picked to approve`,
+    );
+  }
+  if (typeof review.timeLimit === "number") {
+    lines.push(
+      review.timeLimit > 0
+        ? `Decides by itself after ${review.timeLimit} ${isText(review.timeLimitUnit) ? review.timeLimitUnit : "hours"}`
+        : "Waits until someone decides",
+    );
+  }
+  return lines.length > 0 ? lines : ["Its automations become one workflow with one review"];
+}
+
+const PACE_WORDS: Record<string, string> = {
+  gentle: "Gentle cuts that keep breaths",
+  normal: "Normal cuts",
+  tight: "Tight cuts",
+  tightest: "The tightest cuts",
+};
+
+/** What a drafted edit style does, one short line per part the agent chose. */
+function editStyleLines(given: Args): string[] {
+  if (!given) return [];
+  const lines: string[] = [];
+  if (isText(given.pace) && PACE_WORDS[given.pace]) lines.push(PACE_WORDS[given.pace]!);
+  if (isText(given.captions)) {
+    const captions = given.captions.toLowerCase();
+    lines.push(
+      captions === "none"
+        ? "No captions"
+        : captions === "team"
+          ? "Your team's captions"
+          : `${given.captions} captions`,
+    );
+  }
+  if (isText(given.graphics) && given.graphics.toLowerCase() !== "none") {
+    const slug = given.graphics.split("/").at(-1)!;
+    lines.push(`Motion graphics: ${slug.replace(/-/g, " ")}`);
+  }
+  if (isText(given.broll) && given.broll !== "none") lines.push(`B-Roll: ${given.broll}`);
+  if (given.music === true) lines.push("A music bed");
+  return lines;
 }
 
 export function toolWords(name: string | undefined, args: unknown): ToolWords {
@@ -77,6 +150,8 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         lines: [],
       };
     }
+    case "motion_guide":
+      return { title: "Checking the motion graphics styles", question: "", lines: [] };
     case "change_automation": {
       const changes = Array.isArray(given?.operations) ? given.operations : [];
       const lines = changes
@@ -105,18 +180,18 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         title: "Trying the automation",
         question: "Try this automation on a file?",
         lines: [
-          "It runs the real steps on your toolkit, so it takes a while and uses your server.",
+          "It runs the real steps, so it takes a while.",
           "It runs whether or not the automation is switched on.",
         ],
       };
     case "try_team_step": {
       const step = (given?.step ?? {}) as { title?: unknown };
       return {
-        title: "Trying a new FFmpeg step",
+        title: "Trying a new step",
         question: "Try this step on a file?",
         lines: [
           isText(step.title) ? `"${step.title}"` : "A step written for you",
-          "It runs once on your toolkit, so it takes a moment and uses your server.",
+          "It runs once, so it takes a moment.",
         ],
       };
     }
@@ -133,7 +208,7 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         lines: [
           isText(step.title) ? `"${step.title}"` : "A step written for you",
           settings.length ? `Settings: ${settings.join(", ")}` : "No settings to fill in",
-          "It runs as plain FFmpeg, with no AI each time.",
+          "Each run follows the same settings, with no AI.",
         ],
       };
     }
@@ -167,12 +242,83 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
         ],
       };
     }
+    case "computer_status":
+      return { title: "Checking this computer", question: "", lines: [] };
+    case "computer_choose_files":
+      return {
+        title: "Choosing files on this computer",
+        question: "Open your file picker?",
+        lines: [
+          "You choose which files to send. Nothing else on this computer is read.",
+          `They go to ${isText(given?.folder) ? `Uploads/${given.folder.replace(/^Uploads\/?/i, "")}` : "Uploads"}.`,
+        ],
+      };
+    case "computer_watch_folder":
+      return {
+        title: "Choosing a folder on this computer",
+        question: "Open your folder picker?",
+        lines: [
+          "New files in the folder you choose start this automation while the desktop app is open.",
+        ],
+      };
+    case "computer_save_for_editor": {
+      const editor = EDITOR_NAMES[String(given?.open)];
+      return {
+        title: "Saving files to this computer",
+        question: editor
+          ? `Save this run and open it in ${editor}?`
+          : "Save this run to this computer?",
+        lines: [
+          "The timelines, the original recording and the finished clips go in one folder in Videos/Takewon.",
+          ...(editor ? [`Then the timeline opens in ${editor}.`] : []),
+        ],
+      };
+    }
+    case "computer_open_saved":
+      return {
+        title: given?.show ? "Showing a file" : "Opening a file",
+        question: given?.show ? "Show this file in its folder?" : "Open this file?",
+        lines: [
+          isText(given?.path)
+            ? (given.path.split(/[\\/]/).pop() ?? given.path)
+            : "A file takewon saved",
+        ],
+      };
+    case "ask_for_help":
+      return {
+        title: "Asking support",
+        question: "Send this to support?",
+        lines: [
+          ...(isText(given?.subject) ? [given.subject] : []),
+          ...(isText(given?.category) && categoryTitle(given.category)
+            ? [`About: ${categoryTitle(given.category)}`]
+            : []),
+        ],
+      };
     case "rename_file":
       return {
         title: "Renaming a file",
         question: "Rename this file?",
         lines: [
           `${isText(given?.key) ? fileName(given.key) : "The file"} becomes "${isText(given?.name) ? given.name : ""}"`,
+        ],
+      };
+    case "describe_workflow":
+      return { title: "Reading the workflow", question: "", lines: [] };
+    case "set_up_workflow":
+      return {
+        title: "Setting up the workflow",
+        question: "Set up this workflow?",
+        lines: workflowLines(given),
+      };
+    case "switch_workflow":
+      return {
+        title: given?.on ? "Switching the workflow on" : "Switching the workflow off",
+        question: given?.on ? "Switch this whole workflow on?" : "Switch this whole workflow off?",
+        lines: [
+          given?.on
+            ? "Every automation in it will then start by itself, with nobody logged in."
+            : "None of its automations will start by themselves.",
         ],
       };
     case "switch_automation":
@@ -185,10 +331,168 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
             : "It will stop starting by itself.",
         ],
       };
+    case "read_storyboard":
+      return { title: "Reading the storyboard", question: "", lines: [] };
+    case "check_carousel":
+      return { title: "Checking the carousel", question: "", lines: [] };
+    case "search_styles":
+      return {
+        title: isText(given?.query)
+          ? `Looking for "${given.query}" in your Style Library`
+          : "Looking in your Style Library",
+        question: "",
+        lines: [],
+      };
+    case "get_style":
+      return { title: "Reading an effect", question: "", lines: [] };
+    case "check_style_preview":
+      return { title: "Checking the effect's preview", question: "", lines: [] };
+    case "draft_style":
+      return {
+        title: "Drafting a new effect",
+        question: "Save this effect as a draft?",
+        lines: [
+          isText(given?.name) ? `"${given.name}", a new motion graphic` : "A new motion graphic",
+          given?.for === "me"
+            ? "Just for you, until you approve it on the Effects page"
+            : "On the Effects page, waiting for a team owner or admin to approve it",
+        ],
+      };
+    case "draft_edit_style":
+      return {
+        title: "Drafting a new edit style",
+        question: "Save this edit style as a draft?",
+        lines: [
+          isText(given?.name) ? `"${given.name}", a new edit style` : "A new edit style",
+          ...editStyleLines(given),
+          given?.for === "me"
+            ? "Just for you, until you approve it on the Effects page"
+            : "On the Effects page, waiting for a team owner or admin to approve it",
+        ],
+      };
+    case "preview_style":
+      return {
+        title: "Previewing an effect on your video",
+        question: "Draw this effect on your newest video?",
+        lines: [
+          "6 seconds of your newest upload, ready in about a minute",
+          "Everyone on your team sees it on the effect's page",
+        ],
+      };
+    case "write_storyboard": {
+      const script = isText(given?.script) ? given.script : "";
+      const takes = script.split("\n").filter((line) => line.trim().startsWith("[")).length;
+      return {
+        title: "Writing the storyboard",
+        question: "Write this storyboard?",
+        lines: [
+          takes > 0
+            ? `${takes} ${takes === 1 ? "take" : "takes"}, in place of what is there`
+            : "In place of what is there",
+          ...(isText(given?.aspect) ? [`Shaped ${given.aspect}`] : []),
+        ],
+      };
+    }
+    case "storyboard_from_upload":
+      return {
+        title: "Adding the lines said in an upload",
+        question: "Add the lines said in this upload to the storyboard?",
+        lines: [
+          `From ${isText(given?.file) ? given.file : "the upload"}, after the takes already there`,
+        ],
+      };
+    case "match_storyboard_takes": {
+      const files = Array.isArray(given?.files) ? given.files.filter(isText) : [];
+      return {
+        title: "Matching your takes to the lines",
+        question: "Put these takes into the storyboard?",
+        lines: [
+          files.length > 0
+            ? `Found by what was said in ${listWords(files)}`
+            : "Found by what was said",
+          given?.replace
+            ? "Lines that have a take get picked again"
+            : "Lines that have a take keep it",
+        ],
+      };
+    }
+    case "make_storyboard_video":
+      return {
+        title: "Making the storyboard's video",
+        question: "Make the video?",
+        lines: [
+          isText(given?.chapter) ? `Just the chapter "${given.chapter}"` : "The whole storyboard",
+          "Every take in its scene, joined in order and kept in your Library",
+        ],
+      };
+    case "skill":
+      return {
+        title: isText(given?.name) ? `Used ${given.name}` : plainTitle(name),
+        question: "",
+        lines: [],
+      };
+    case "team_agent_draft":
+      return { title: "Reading your team's skills", question: "", lines: [] };
+    case "save_team_skill":
+      return {
+        title: isText(given?.name)
+          ? `Saving skill ${given.name} to your draft`
+          : "Saving a skill to your draft",
+        question: "",
+        lines: [],
+      };
+    case "remove_team_skill":
+      return {
+        title: isText(given?.name)
+          ? `Taking ${given.name} out of your draft`
+          : "Taking a skill out of your draft",
+        question: "",
+        lines: [],
+      };
+    case "would_do":
+      return {
+        title: `Would make ${WOULD_MAKE[String(given?.kind)] ?? "something"} (not made while trying)`,
+        question: "",
+        lines: [],
+      };
+    case "make_carousel": {
+      const count = isText(given?.slides)
+        ? given.slides.split(/\n\s*\n|\n-{3,}\n/).filter((block) => block.trim()).length
+        : 0;
+      return {
+        title: "Drawing a carousel",
+        question: "Draw this carousel?",
+        lines: [
+          count > 0 ? `${count} ${count === 1 ? "slide" : "slides"}` : "The slides written for it",
+          `${isText(given?.layout) && Object.hasOwn(LOOK_TITLES, given.layout) ? LOOK_TITLES[given.layout] : "Headline"} look, ${given?.size === "1:1" ? "square" : "4:5"}, in your brand`,
+          isText(given?.from)
+            ? `Kept in your Library with ${given.from}, with a PDF and a zip`
+            : "Kept in your Library, with a PDF and a zip",
+        ],
+      };
+    }
     default:
       return { title: plainTitle(name), question: "", lines: [] };
   }
 }
+
+/** What would_do says it would make, while the agent is being tried. */
+const WOULD_MAKE: Record<string, string> = {
+  automation: "an automation",
+  change: "a change",
+  workflow: "a workflow",
+  run: "a run",
+  folder: "a folder",
+  post: "a post",
+  other: "something",
+};
+
+/** What the skill check said, in a few words. */
+const CHECK_WORDS: Record<string, string> = {
+  passed: "check passed",
+  warnings: "check found warnings an owner or admin has to accept",
+  blocked: "blocked by the check, so it can't be published",
+};
 
 /**
  * Tools the agent has beyond the dashboard's own: its plan, its notes, schedules, the
@@ -201,6 +505,16 @@ const PLAIN_TITLES: Record<string, string> = {
   task_check: "Checked the plan",
   updateWorkingMemory: "Saved a note",
   find_in_library: "Looking in your library",
+  library_file: "Looking up a library file",
+  knowledge_search: "Searching what I know",
+  knowledge_read: "Reading a page of notes",
+  knowledge_list: "Looking through my notes",
+  knowledge_page: "Writing a page of notes",
+  knowledge_note: "Saving a note",
+  knowledge_pin: "Keeping a page in mind",
+  skill: "Reading up on how to do it",
+  skill_search: "Looking through what I know how to do",
+  skill_read: "Reading a worked example",
   moments: "Finding the best moments",
   run_on_library_file: "Running an automation on a library file",
   list_schedules: "Looking at your schedules",
@@ -229,6 +543,11 @@ const PLAIN_PREFIXES: [prefix: string, title: string][] = [
 ];
 
 /** A plain line for any tool, so a tool id never reaches the person. */
+/** Carousel looks by name, as the layout picker shows them. */
+const LOOK_TITLES: Record<string, string> = Object.fromEntries(
+  CAROUSEL_LAYOUTS.map((one) => [one.id, one.title]),
+);
+
 export function plainTitle(name: string | undefined): string {
   if (!name) return "Working on it";
   if (Object.hasOwn(PLAIN_TITLES, name)) return PLAIN_TITLES[name];
@@ -247,6 +566,12 @@ export function resultWords(name: string | undefined, result: unknown): string[]
         `${row.name ?? "Untitled"}: ${row.on ? "on" : "off"}, ${count(row.steps ?? 0, "step", "steps")}`,
     );
   }
+  if (name === "would_do") return isText(value.summary) ? [value.summary] : [];
+  if (name === "save_team_skill") {
+    if (isText(value.error)) return [value.error];
+    const level = CHECK_WORDS[String(value.level)];
+    return [`${value.made ? "Made" : "Changed"} in your draft${level ? ` · ${level}` : ""}`];
+  }
   if (name === "describe_automation" || name === "change_automation") {
     const problems = Array.isArray(value.problems) ? value.problems : [];
     const lines = problems.map((problem) =>
@@ -262,6 +587,7 @@ export function resultWords(name: string | undefined, result: unknown): string[]
     const unknown = Array.isArray(value.unknown) ? value.unknown.filter(isText) : [];
     return unknown.length ? [`Not in the guide: ${unknown.join(", ")}`] : [];
   }
+  if (name === "motion_guide") return [];
   if (name === "list_folder") {
     const folders = Array.isArray(value.folders) ? value.folders.length : 0;
     const files = Array.isArray(value.files) ? value.files.length : 0;
@@ -279,6 +605,26 @@ export function resultWords(name: string | undefined, result: unknown): string[]
     const made = Array.isArray(value.made) ? value.made.filter(isText) : [];
     return made.length ? [`Made ${made.map(folderText).join(", ")}`] : ["It was already there."];
   }
+  if (name === "computer_status") {
+    return value.connected ? ["The desktop app is connected."] : ["The desktop app is not open."];
+  }
+  if (name === "computer_choose_files") {
+    const sent = Array.isArray(value.sent) ? value.sent.length : 0;
+    const failed = Array.isArray(value.failed) ? value.failed.filter(isText) : [];
+    return [
+      sent ? `Sent ${count(sent, "file", "files")}` : "Nothing was chosen.",
+      ...(failed.length ? [`Could not send: ${failed.join(", ")}`] : []),
+    ];
+  }
+  if (name === "computer_save_for_editor" && isText(value.folder)) {
+    return [
+      `Saved to ${value.folder}`,
+      ...(isText(value.opened) ? [`Opened ${value.opened}`] : []),
+    ];
+  }
+  if (name === "ask_for_help" && typeof value.number === "number") {
+    return [`Sent as request #${value.number}`];
+  }
   if (name === "move_files" && typeof value.moved === "number") {
     return [`Moved ${count(value.moved, "file", "files")}`];
   }
@@ -288,6 +634,39 @@ export function resultWords(name: string | undefined, result: unknown): string[]
   }
   if (name === "try_automation" && typeof value.fileName === "string") {
     return [`Started on ${value.fileName}`];
+  }
+  if (name === "make_carousel" || name === "check_carousel") {
+    if (value.status === "done") {
+      const files = Array.isArray(value.files) ? value.files.filter(isText) : [];
+      return files.length ? [`Drawn as ${files.join(", ")}`] : ["It is drawn."];
+    }
+    if (value.status === "failed") {
+      return [`It failed${isText(value.error) ? `: ${String(value.error).slice(0, 200)}` : "."}`];
+    }
+    return ["Drawing."];
+  }
+  if (name === "search_styles" && typeof value.total === "number") {
+    const entries = Array.isArray(value.entries) ? value.entries : [];
+    const names = entries
+      .map((entry) => (entry as { name?: unknown }).name)
+      .filter(isText)
+      .slice(0, 5);
+    return value.total === 0
+      ? ["Nothing matched."]
+      : [
+          `Found ${count(value.total as number, "match", "matches")}${names.length ? `: ${names.join(", ")}` : ""}`,
+        ];
+  }
+  if ((name === "draft_style" || name === "draft_edit_style") && isText(value.name)) {
+    return [`Saved "${value.name}" as a draft`];
+  }
+  if (name === "preview_style" || name === "check_style_preview") {
+    if (value.status === "ready") return [`Ready${isText(value.on) ? `, on ${value.on}` : ""}`];
+    if (value.status === "failed") {
+      return [`It failed${isText(value.error) ? `: ${String(value.error).slice(0, 200)}` : "."}`];
+    }
+    if (value.status === "none") return ["Not previewed yet."];
+    return ["Drawing it on your video."];
   }
   if (name === "check_job") {
     if (value.status === "done") {
@@ -348,6 +727,13 @@ export function errorWords(error: string): string {
 }
 
 const isText = (item: unknown): item is string => typeof item === "string" && item.length > 0;
+
+/** The editors a run can be opened in from this computer, by the id the agent passes. */
+const EDITOR_NAMES: Record<string, string> = {
+  premiere: "Premiere Pro",
+  resolve: "DaVinci Resolve",
+  finalcut: "Final Cut Pro",
+};
 
 /** "TikTok", "TikTok and X", "TikTok, X and LinkedIn". */
 function listWords(items: string[]): string {

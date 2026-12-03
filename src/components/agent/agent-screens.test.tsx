@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
 afterEach(() => {
   cleanup();
-  document.cookie = "ncat_agent_context=; path=/; max-age=0";
+  document.cookie = "takewon_agent_context=; path=/; max-age=0";
 });
 
 describe("a line for something the agent did", () => {
@@ -77,16 +77,49 @@ describe("the card that asks first", () => {
 
   test("covers every tool that changes something", () => {
     expect(Object.keys(APPROVAL_VIEWS).sort()).toEqual([
+      "ask_for_help",
       "change_automation",
+      "computer_choose_files",
+      "computer_open_saved",
+      "computer_save_for_editor",
+      "computer_watch_folder",
       "create_automation",
+      "draft_edit_style",
+      "draft_style",
+      "make_carousel",
       "make_folder",
+      "make_storyboard_video",
+      "match_storyboard_takes",
       "move_files",
+      "preview_style",
       "rename_file",
       "save_team_step",
+      "set_up_workflow",
+      "storyboard_from_upload",
       "switch_automation",
+      "switch_workflow",
       "try_automation",
       "try_team_step",
+      "write_storyboard",
     ]);
+  });
+
+  test("shows a help request the way support will read it before it goes", () => {
+    const view = APPROVAL_VIEWS.ask_for_help?.({
+      toolCallId: "call_9",
+      toolName: "ask_for_help",
+      args: {
+        subject: "The Clips step keeps failing",
+        message: "Weekly clips failed twice.\nI tried it again with the assistant.",
+        category: "automations",
+      },
+    } as never);
+    expect(view?.title).toBe("Send this to support?");
+    const { container } = render(<>{view?.body}</>);
+    expect(container.textContent).toContain("The Clips step keeps failing");
+    expect(container.textContent).toContain("Automations and Runs");
+    expect(container.textContent).toContain("I tried it again with the assistant.");
+    expect(container.textContent).not.toContain("automations,");
   });
 
   test("asks before trying an automation, in plain words", () => {
@@ -97,7 +130,7 @@ describe("the card that asks first", () => {
     } as never);
     expect(view?.title).toBe("Try this automation on a file?");
     const { container } = render(<>{view?.body}</>);
-    expect(container.textContent).toMatch(/uses your server/);
+    expect(container.textContent).toMatch(/takes a while/);
     expect(container.textContent).not.toContain("auto_1");
   });
 
@@ -126,7 +159,9 @@ describe("telling the agent what is on screen", () => {
       </TeamContext.Provider>,
     );
   const sent = () => {
-    const raw = document.cookie.split("; ").find((part) => part.startsWith("ncat_agent_context="));
+    const raw = document.cookie
+      .split("; ")
+      .find((part) => part.startsWith("takewon_agent_context="));
     return raw ? JSON.parse(decodeURIComponent(raw.split("=")[1] ?? "")) : null;
   };
 
@@ -136,7 +171,7 @@ describe("telling the agent what is on screen", () => {
     window.history.pushState({}, "", "/api/agent-controller/stream");
     show();
     expect(screen.getByText("elsewhere")).toBeTruthy();
-    expect(sent()).toEqual({ organizationId: "team_1", automationId: null });
+    expect(sent()).toEqual({ organizationId: "team_1", automationId: null, screen: null });
   });
 
   test("sends the automation that is open, on its editor and its runs", () => {
@@ -144,10 +179,34 @@ describe("telling the agent what is on screen", () => {
     pathname = "/automations/abc123";
     show();
     expect(screen.getByText("on an automation")).toBeTruthy();
-    expect(sent()).toEqual({ organizationId: "team_1", automationId: "abc123" });
+    expect(sent()).toEqual({
+      organizationId: "team_1",
+      automationId: "abc123",
+      screen: { kind: "automation", id: "abc123" },
+    });
     cleanup();
     pathname = "/automations/abc123/runs/run9";
     show();
     expect(sent()?.automationId).toBe("abc123");
+    expect(sent()?.screen).toEqual({ kind: "run", id: "run9" });
+  });
+
+  test("sends the one thing other pages are about", () => {
+    window.history.pushState({}, "", "/api/agent-controller/stream");
+    for (const [path, kind, id] of [
+      ["/library/item7", "library", "item7"],
+      ["/projects/p2", "project", "p2"],
+      ["/clients/c3", "client", "c3"],
+      ["/review/r4", "review", "r4"],
+      ["/creators/k5", "creator", "k5"],
+    ] as const) {
+      pathname = path;
+      show();
+      expect(sent()?.screen).toEqual({ kind, id });
+      cleanup();
+    }
+    pathname = "/settings/agent";
+    show();
+    expect(sent()?.screen).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 
@@ -15,6 +16,21 @@ function absoluteFileUrl(url: string): string {
   return `file:${path.resolve(process.cwd(), p.replace(/^\.\//, '')).replace(/\\/g, '/')}`;
 }
 
+/**
+ * Resolve a relative path against the server package: the nearest directory at or above
+ * the cwd that holds a package.json, else the cwd. `mastra dev` runs the server with its
+ * cwd in src/mastra/public, so a bare cwd-relative `./knowledge` would miss the folder at
+ * the package root; tests and `mastra start` run from the package root, and the Docker
+ * image (no package.json above /app) resolves against /app.
+ */
+export function packageRelative(p: string, cwd = process.cwd()): string {
+  if (path.isAbsolute(p)) return p;
+  for (let dir = cwd; ; dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, 'package.json'))) return path.resolve(dir, p);
+    if (path.dirname(dir) === dir) return path.resolve(cwd, p);
+  }
+}
+
 const boolish = z
   .union([z.literal('true'), z.literal('false'), z.literal('1'), z.literal('0')])
   .transform((v) => v === 'true' || v === '1');
@@ -26,6 +42,22 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+
+    // Traces, logs and metrics (what Studio's Traces/Logs/Metrics show) live in a DuckDB
+    // file. Keep it on a volume: the image sets /data/observability.duckdb. A relative path
+    // resolves against this package. TRACE_RETENTION is how long they stay (e.g. 14d, 72h);
+    // OBSERVABILITY_LOG_LEVEL is the lowest server log level stored alongside them.
+    OBSERVABILITY_DB_PATH: z.string().default('./mastra.duckdb').transform((p) => packageRelative(p)),
+    TRACE_RETENTION: z
+      .string()
+      .regex(/^\d+(ms|s|m|h|d|w)$/, 'TRACE_RETENTION must look like 14d, 72h or 2w')
+      .default('14d')
+      .transform((v) => v as `${number}${'ms' | 's' | 'm' | 'h' | 'd' | 'w'}`),
+    OBSERVABILITY_LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    // Optional: also send each agent run to PostHog (its AI view). The project token
+    // (phc_...) and, for the EU cloud or your own PostHog, its address.
+    POSTHOG_API_KEY: z.string().optional(),
+    POSTHOG_HOST: z.string().url().optional(),
     APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 chars'),
 
     // Storage + vectors run on libSQL/Turso. Local dev uses a file: DB (no
@@ -60,7 +92,10 @@ const envSchema = z
     // The workspace always has its filesystem and file tools; the shell sandbox and the
     // browser each have a switch. WORKSPACE_BROWSER=false turns the browser off whatever
     // BROWSER_PROVIDER says.
-    WORKSPACE_SANDBOX: boolish.default(true),
+    // Off unless asked for. The shell runs as the agent server itself, so whoever chats
+    // with the agent could read the server's settings and memory. Turn it on only for an
+    // agent that one trusted person uses, never one that several teams share.
+    WORKSPACE_SANDBOX: boolish.default(false),
     WORKSPACE_BROWSER: boolish.default(true),
     // Which browser (lib/features.ts resolveBrowser). `viewer`: the local Chrome above,
     // which the agent drives with the browser CLI through the sandbox. `firecrawl`: hosted
@@ -78,9 +113,27 @@ const envSchema = z
     SUBAGENT_WRITER: boolish.default(true),
     SUBAGENT_REVIEW: boolish.default(true),
     SUBAGENT_DATA: boolish.default(true),
-    // generateImage (needs OPENAI_API_KEY), and the demo tools getWeather + searchKnowledge.
+    // generateImage (needs OPENAI_API_KEY), and the chat kit's demo tools getWeather +
+    // searchKnowledge. The demo tools answer with made-up results (searchKnowledge cites
+    // pages on docs.example.com), so they are off unless asked for: only the kit's own
+    // tests and fixtures turn them on.
     TOOL_GENERATE_IMAGE: boolish.default(true),
-    TOOL_DEMO: boolish.default(true),
+    TOOL_DEMO: boolish.default(false),
+    // Mastra Knowledge (lib/chat-knowledge.ts): the knowledge_* tools on the chat agent and
+    // the research specialist, the Studio Knowledge explorer, and the boot-time folder sync.
+    TOOL_KNOWLEDGE: boolish.default(true),
+    // Mastra Studio at /studio on this server, for whoever runs it (the dashboard opens it
+    // from Settings → Agent with a signed token). Off by default: the image carries it,
+    // but nothing outside /api answers until this is on.
+    AGENT_STUDIO: boolish.default(false),
+    // The markdown folder mirrored into the Takewon guide scope at boot: each file becomes a
+    // page, an edited file updates its page, and a deleted file has its page removed. A
+    // relative path resolves against the agent package (packageRelative above). A folder
+    // that does not exist syncs nothing.
+    KNOWLEDGE_DIR: z
+      .string()
+      .default('./knowledge')
+      .transform((p) => packageRelative(p)),
     // Anthropic prompt caching (lib/turn-context.ts): cache breakpoints after the tools and
     // instructions, after the stable turn-context sections, and on the conversation tail.
     // Other providers ignore the markers.
@@ -130,6 +183,10 @@ const envSchema = z
     DOLT_PASSWORD: z.string().optional(),
     DOLT_DATABASE: z.string().optional(),
 
+    // Where a model on a team's ChatGPT plan (`chatgpt/<model>`, takewon/chatgpt-plan.ts) is
+    // called: OpenAI's API, with the plan's access token. Override only for a stand-in.
+    CHATGPT_API_URL: z.string().url().default('https://api.openai.com/v1'),
+
     ANTHROPIC_API_KEY: z.string().optional(),
     OPENAI_API_KEY: z.string().optional(),
     GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
@@ -139,6 +196,11 @@ const envSchema = z
     // (see mastra.ai/models). Thread auto-titles derive a cheap model from this same
     // provider automatically (lib/memory.ts). Override to run a cheap model in dev.
     CHAT_MODEL: z.string().default('anthropic/claude-sonnet-4-6'),
+    // Optional: a model that watches video, for Copy its look (takewon/look.ts), such as
+    // `vercel/google/gemini-3.8-flash` with AI_GATEWAY_API_KEY. It watches a small copy of
+    // the sample instead of reading six frames. Unset: CHAT_MODEL reads the frames.
+    LOOK_MODEL: z.string().optional(),
+    AI_GATEWAY_API_KEY: z.string().optional(),
 
     // Observational memory is ALWAYS on (core to the kit) — no env toggle; what the
     // workspace carries has its own switches below. OM and the agent's workspace are gated OFF when NODE_ENV is 'test'
@@ -146,7 +208,7 @@ const envSchema = z
     // its Observer); see lib/memory.ts + agents/chat.ts.
 
     // The dashboard's Convex deployment. The agent calls it as the signed-in person
-    // (mastra/ncat/convex.ts); without it the dashboard tools say they are not connected.
+    // (mastra/takewon/convex.ts); without it the dashboard tools say they are not connected.
     CONVEX_URL: z.string().url().optional(),
     // Where the deployment's HTTP actions answer. Left out, it is worked out from
     // CONVEX_URL (.convex.cloud becomes .convex.site; a local backend's port plus one).
@@ -191,6 +253,7 @@ const envSchema = z
     // secret, and the token's `sub` (the signed-in user) picks that user's Session,
     // so each user gets their own threads. Unset = one shared Session.
     MASTRA_JWT_SECRET: z.string().min(32, 'MASTRA_JWT_SECRET must be at least 32 chars').optional(),
+    AGENT_CONVEX_SECRET: z.string().min(32, 'AGENT_CONVEX_SECRET must be at least 32 chars').optional(),
   })
   .refine(
     // Provider-agnostic. `CHAT_MODEL` is resolved by Mastra's model router, which derives

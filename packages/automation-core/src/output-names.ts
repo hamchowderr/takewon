@@ -1,7 +1,13 @@
+import { CAROUSEL_STEP, carouselPage, getStep, userInputSchema } from "@takewon/step-catalog";
+
+import { isTakeLabel } from "./cleanup";
+import { madeWords } from "./made-words";
+
 // Readable names for the files a run makes. The toolkit names what it makes after its own
 // job ids ("ca4934e3-…_output_0.mp4", "…_captioned.mp4"), which tell a person nothing. A
 // run's files are shown under the name of the file that started it instead, with what
-// each one is: "Space interviews clip 1", "Space interviews thumbnail".
+// was done to each one: "Space interviews captioned", "Space interviews part 2",
+// "Space interviews thumbnail" (made-words.ts).
 
 const VIDEO = /\.(mp4|mov|webm|mkv|m4v|avi)$/i;
 const AUDIO = /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i;
@@ -69,25 +75,69 @@ export function outputNoun(link: string, stepId?: string | null): string {
   return "file";
 }
 
+// What a file is, as opposed to what was done to it: these keep their own word.
+const DOCUMENT_NOUNS = new Set(["captions", "text", "transcript", "files", "timeline", "file"]);
+
+/**
+ * What one file a step made is called after its stem: what the step did to it
+ * ("captioned", "part") when the step is known and the file is a picture, sound or video,
+ * else what the file is ("transcript", "clip").
+ */
+export function outputWords(link: string, stepId?: string | null): string {
+  const noun = outputNoun(link, stepId);
+  const words = madeWords(stepId);
+  return words && !DOCUMENT_NOUNS.has(noun) ? words : noun;
+}
+
 /**
  * Names for the files one step made, in their order. A file whose own name a person gave
- * keeps it; one named after a job id becomes `<stem> <noun>`, numbered when the step made
- * more than one of the same kind.
+ * keeps it; one named after a job id becomes `<stem> <what was done>`, numbered when the
+ * step made more than one of the same kind: "Space interviews captioned",
+ * "Space interviews part 2". With `bases`, one name per file, each file is named after
+ * the file it was made from instead: "Space interviews part 2 captioned". A file made for
+ * a platform says so before the step's words: "Space interviews TikTok captioned".
  */
-export function nameFiles(stem: string, files: string[], stepId?: string | null): string[] {
-  const nouns = files.map((file) => outputNoun(file, stepId));
+export function nameFiles(
+  stem: string,
+  files: string[],
+  stepId?: string | null,
+  bases?: string[],
+  platforms?: Record<string, string>,
+): string[] {
+  // A carousel's files are its slides, in order, and the PDF of them all.
+  if (stepId === CAROUSEL_STEP) {
+    return files.map((file) => {
+      const own = fileNameOfLink(file);
+      if (!isMachineName(own)) return own;
+      const page = carouselPage(file);
+      if (page === -1) return `${stem} carousel slides`;
+      return page ? `${stem} carousel slide ${page}` : `${stem} carousel`;
+    });
+  }
+  // The platform goes before the step's words, unless the file is named after one that
+  // already says it.
+  const words = files.map((file, at) => {
+    const done = outputWords(file, stepId);
+    const platform = platforms?.[file];
+    return platform && !bases?.[at] ? `${platform} ${done}` : done;
+  });
   const totals = new Map<string, number>();
-  for (const noun of nouns) totals.set(noun, (totals.get(noun) ?? 0) + 1);
+  for (const word of words) totals.set(word, (totals.get(word) ?? 0) + 1);
   const counts = new Map<string, number>();
   return files.map((file, at) => {
     const own = fileNameOfLink(file);
     if (!isMachineName(own)) return own;
-    const noun = nouns[at];
-    const count = (counts.get(noun) ?? 0) + 1;
-    counts.set(noun, count);
-    return (totals.get(noun) ?? 0) > 1 ? `${stem} ${noun} ${count}` : `${stem} ${noun}`;
+    const word = words[at];
+    const base = bases?.[at];
+    if (base) return base.endsWith(` ${word}`) ? base : `${base} ${word}`;
+    const count = (counts.get(word) ?? 0) + 1;
+    counts.set(word, count);
+    return (totals.get(word) ?? 0) > 1 ? `${stem} ${word} ${count}` : `${stem} ${word}`;
   });
 }
+
+const MEDIA_NOUNS = new Set(["clip", "audio", "image", "thumbnail"]);
+const isMedia = (link: string, stepId?: string | null) => MEDIA_NOUNS.has(outputNoun(link, stepId));
 
 /** What a run's files are named after: the file that started it, else the automation. */
 export function runStem(startedWith: string | null | undefined, automationName: string): string {
@@ -97,17 +147,92 @@ export function runStem(startedWith: string | null | undefined, automationName: 
 /**
  * Readable names for every file a run made, by link. Steps are taken in the order given;
  * a file handed on unchanged keeps the name it got from the first step that made it.
+ * `platforms` holds the platform each clip was made for (platform-labels.ts runPlatforms).
  */
 export function runOutputNames(
   stem: string,
-  steps: { stepId?: string | null; outputs: string[] }[],
+  steps: { stepId?: string | null; outputs: string[]; labels?: FileLabel[] }[],
+  platforms?: Record<string, string>,
 ): Record<string, string> {
   const names: Record<string, string> = {};
+  // The numbered pieces the last step made (clips, parts), so a step that works on each
+  // of them in turn names its files after them: "Space interviews part 2 captioned".
+  let pieces: string[] = [];
   for (const step of steps) {
+    const labels = new Map((step.labels ?? []).map((item) => [item.url, item.label]));
     const fresh = [...new Set(step.outputs)].filter((file) => !(file in names));
-    nameFiles(stem, fresh, step.stepId).forEach((name, at) => {
-      names[fresh[at]] = name;
+    const media = fresh.filter((file) => isMedia(file, step.stepId));
+    const follows = pieces.length > 1 && media.length === pieces.length;
+    const bases = follows ? fresh.map((file) => pieces[media.indexOf(file)] ?? "") : undefined;
+    const made = nameFiles(stem, fresh, step.stepId, bases, platforms);
+    made.forEach((name, at) => {
+      const label = labels.get(fresh[at]);
+      names[fresh[at]] =
+        label && isMachineName(fileNameOfLink(fresh[at])) ? `${stem} ${label}` : name;
     });
+    if (media.length > 0) pieces = media.length > 1 ? media.map((file) => names[file]) : [];
   }
   return names;
+}
+
+/** A variant code for one file a step made, such as "h02_c01_15s_9x16". */
+export interface FileLabel {
+  url: string;
+  label: string;
+}
+
+/**
+ * The variant codes for the files a finished step's jobs made. A step with codes of its
+ * own (StepDefinition.outputLabels) adds them after the code of the file each job worked
+ * on; one that only follows (a shape, captions) adds its code only to a file that has one.
+ * `earlier` holds the codes the run's earlier steps gave their files.
+ */
+export function stepFileLabels(
+  jobs: { stepId: string; input: unknown; outputs: string[] }[],
+  earlier: FileLabel[],
+): FileLabel[] {
+  const known = new Map(earlier.map((item) => [item.url, item.label]));
+  const made: FileLabel[] = [];
+  for (const job of jobs) {
+    const step = getStep(job.stepId);
+    if (!step?.outputLabels || job.outputs.length === 0) continue;
+    const input = (job.input ?? {}) as Record<string, unknown>;
+    const from = step.primaryInput ? input[step.primaryInput] : undefined;
+    // A cleaned recording's take ("hook02", "body") names where it is kept, not what a
+    // later step makes of it, so it is not carried on.
+    const found = typeof from === "string" ? known.get(from) : undefined;
+    const base = isTakeLabel(found) ? undefined : found;
+    if (step.labelsFollow && !base) continue;
+    let own: string[] = [];
+    try {
+      // With the step's defaults filled in, as when it ran.
+      const parsed = userInputSchema(step).safeParse(input);
+      own = step.outputLabels(
+        parsed.success ? (parsed.data as Record<string, unknown>) : input,
+        job.outputs.length,
+      );
+    } catch {
+      own = [];
+    }
+    job.outputs.forEach((url, at) => {
+      const parts = [base, own[at]].filter(Boolean);
+      if (parts.length > 0) made.push({ url, label: parts.join("_") });
+    });
+  }
+  return made;
+}
+
+/**
+ * A made file's name after the file it was made from was renamed: the old stem it starts
+ * with gives way to the new one ("IMG 4521 captioned" becomes "Moon interview captioned").
+ * Null when the name does not start with the old stem, as when a person renamed it.
+ */
+export function followedName(name: string, oldStem: string, newStem: string): string | null {
+  const from = oldStem.trim();
+  const to = newStem.trim();
+  if (!from || !to || from === to) return null;
+  if (name.slice(0, from.length).toLowerCase() !== from.toLowerCase()) return null;
+  const rest = name.slice(from.length);
+  if (rest && !/^[\s._-]/.test(rest)) return null;
+  return `${to}${rest}`;
 }

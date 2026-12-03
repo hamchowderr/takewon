@@ -20,12 +20,12 @@ type Alert = FunctionReturnType<typeof api.alerts.list>["alerts"][number];
 /** The views across the top of the Inbox, each a set of kinds. */
 export const VIEWS = [
   { id: "all", label: "All", kinds: null },
-  { id: "needs-you", label: "Needs you", kinds: ["approval_waiting"] },
-  { id: "failed", label: "Failed runs", kinds: ["run_failed", "approval_timed_out"] },
+  { id: "needs-you", label: "Needs You", kinds: ["approval_waiting", "rights_ending"] },
+  { id: "failed", label: "Failed Runs", kinds: ["run_failed", "approval_timed_out"] },
   {
     id: "mentions",
-    label: "Mentions and feedback",
-    kinds: ["mention", "client_feedback", "ready_for_review"],
+    label: "Mentions And Feedback",
+    kinds: ["mention", "agent_answer", "client_feedback", "ready_for_review"],
   },
 ] as const satisfies readonly { id: string; label: string; kinds: readonly Kind[] | null }[];
 
@@ -143,7 +143,7 @@ export function InboxView() {
               aria-selected={active}
               onClick={() => setView(each.id)}
               className={cn(
-                "focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
+                "focus-visible:ring-ring/50 inline-flex h-8 pointer-coarse:h-11 items-center gap-1.5 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
                 active
                   ? "bg-foreground text-background"
                   : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -182,7 +182,7 @@ export function InboxView() {
           {groups.map((group) => (
             <section key={group.label} aria-label={group.label} className="grid gap-1">
               <h2 className="text-muted-foreground px-3 pb-1 text-xs font-medium">{group.label}</h2>
-              <ul className="grid gap-1">
+              <ul className="grid gap-2">
                 {group.alerts.map((alert) => (
                   <InboxRow
                     key={alert._id}
@@ -204,8 +204,8 @@ function InboxRow({ alert, now, onSeen }: { alert: Alert; now: number; onSeen: (
   return (
     <li
       className={cn(
-        "group hover:bg-muted/60 focus-within:bg-muted/60 relative flex items-center gap-2 rounded-xl pr-2 transition-colors",
-        !alert.seen && LOOK[alert.kind].wash,
+        "group hover:bg-muted focus-within:bg-muted relative flex items-center gap-2 rounded-xl pr-2 transition-colors",
+        alert.seen ? "bg-surface" : LOOK[alert.kind].wash,
       )}
     >
       <Link

@@ -1,4 +1,5 @@
-import { teamFolder } from "@ncat-dash/automation-core";
+import { teamFolder } from "@takewon/automation-core";
+import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -14,7 +15,6 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { safeName } from "./lib/bucket";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { addUploadToLibrary } from "./lib/library";
 import {
@@ -121,7 +121,7 @@ function ready(): boolean {
 /** Back to Settings, saying how the Microsoft sign-in went. */
 export function settingsUrl(result: string): string {
   const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${base}/settings/microsoft?microsoft=${encodeURIComponent(result)}`;
+  return `${base}/settings/integrations/microsoft?microsoft=${encodeURIComponent(result)}`;
 }
 
 function randomText(): string {
@@ -1177,7 +1177,7 @@ export const startImport = internalMutation({
     }
 
     const fileName = recordingFileName(recording.topic, recording.startTime, recording.extension);
-    const key = `uploads/${crypto.randomUUID()}/${safeName(fileName)}`;
+    const key = await freeUploadKey(ctx, organizationId, "Uploads/Microsoft Teams/", fileName);
     const importId =
       before?._id ??
       (await ctx.db.insert("microsoftImports", {

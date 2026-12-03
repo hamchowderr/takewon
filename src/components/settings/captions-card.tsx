@@ -11,7 +11,7 @@ import {
   type CaptionStyle,
   LOOK_WORDS,
   POSITION_WORDS,
-} from "@ncat-dash/automation-core";
+} from "@takewon/automation-core";
 import { useMutation } from "convex/react";
 import { ArrowRight, ChevronRight, Copy, Plus, Trash2, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
+import { TabsContent } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -34,8 +35,11 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
-import { CaptionPreview } from "./caption-preview";
-import { SettingRow, SettingsSection } from "./settings-shell";
+import { CAPTION_EXAMPLE_WORDS } from "./caption-example-words";
+import { CaptionLivePreview, CaptionPreview } from "./caption-preview";
+import { EXAMPLES, ExamplePane, useExample, WithExample } from "./example-pane";
+import { SettingRow, SettingsSection, SettingsTabs } from "./settings-shell";
+import { useTouch } from "@/hooks/use-narrow";
 
 function same(a: CaptionSetup, b: CaptionSetup) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -48,6 +52,45 @@ function freeName(base: string, taken: string[]): string {
     name = `${base} ${n}`;
   }
   return name;
+}
+
+/** The example clip a built-in style was rendered to (public/examples/captions). */
+const builtInClip = (name: string) =>
+  `${EXAMPLES}/captions/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.mp4`;
+
+/**
+ * The example beside the styles: a built-in style plays the clip the toolkit rendered with
+ * it; a style of your own, or one being changed, is drawn live over the same clip.
+ */
+function CaptionExample({
+  style,
+  look,
+  builtIn,
+  font,
+}: {
+  style: CaptionStyle | null;
+  /** The look to show, with anything being tried in the editor. */
+  look: CaptionLook | null;
+  builtIn: CaptionStyle[];
+  font?: string;
+}) {
+  if (!style || !look) return <ExamplePane src={null} label="Pick a style to see it." />;
+  const asBuilt = builtIn.find((each) => each.name === style.name);
+  // The rendered clip is only true to the style when nothing changes how it looks: a brand
+  // font is used by built-in looks, which name none, so that is drawn live too.
+  const real = asBuilt && !font && JSON.stringify(asBuilt.look) === JSON.stringify(look);
+  const label = `Example: ${style.name}`;
+  if (real) return <ExamplePane src={builtInClip(style.name)} label={label} />;
+  return (
+    <ExamplePane label={label}>
+      <CaptionLivePreview
+        look={look}
+        font={font}
+        video={`${EXAMPLES}/captions/plain.mp4`}
+        segments={CAPTION_EXAMPLE_WORDS}
+      />
+    </ExamplePane>
+  );
 }
 
 /**
@@ -68,6 +111,7 @@ export function CaptionsCard({
   font?: string;
   canEdit: boolean;
 }) {
+  const touch = useTouch();
   const team = useActiveTeam();
   const setCaptions = useMutation(api.teamSettings.setCaptions);
   // What this person has changed and not saved yet; null shows what is saved.
@@ -79,6 +123,19 @@ export function CaptionsCard({
   const change = (next: Partial<CaptionSetup>) => setDraft({ ...shown, ...next });
   const all = [...shown.styles, ...builtIn];
   const opened = all.find((style) => style.name === open) ?? null;
+  // The style under the pointer plays its example; otherwise the open one does, with
+  // whatever the pointer is on in its editor (a word effect, a position) tried on it.
+  const { example, hover } = useExample<string>();
+  const [trying, setTrying] = useState<Partial<CaptionLook> | null>(null);
+  const pointed = example ? (all.find((style) => style.name === example) ?? null) : null;
+  // With nothing pointed at or open, the first built-in one plays: a phone has no pointer,
+  // so the example would otherwise stand empty above the styles.
+  const exampleStyle = pointed ?? opened ?? builtIn[0] ?? null;
+  const exampleLook = pointed
+    ? pointed.look
+    : opened
+      ? { ...opened.look, ...trying }
+      : (builtIn[0]?.look ?? null);
   const ownIndex = shown.styles.findIndex((style) => style.name === open);
   const shapeStyle = (shape: CaptionShape) => {
     const picked = shown.byShape[shape];
@@ -145,170 +202,209 @@ export function CaptionsCard({
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-12">
-      <SettingsSection
-        title="Word fixes"
-        description="Words the transcript gets wrong, and how to write them. One word each."
-        aria-label="Word fixes"
+    <form onSubmit={onSubmit} className="flex flex-col gap-10">
+      <SettingsTabs
+        label="Captions"
+        tabs={[
+          { id: "styles", label: "Styles" },
+          { id: "shapes", label: "Style For Each Shape" },
+          { id: "words", label: "Word Fixes" },
+        ]}
       >
-        {shown.fixes.length > 0 ? (
-          <ul className="flex flex-col gap-2">
-            {shown.fixes.map((fix, index) => (
-              <li key={index} className="grid grid-cols-[1fr_1rem_1fr_2.25rem] items-center gap-2">
-                <Input
-                  aria-label={`Word ${index + 1} heard as`}
-                  value={fix.find}
-                  placeholder="Heard as"
-                  maxLength={60}
-                  disabled={!canEdit}
-                  autoComplete="off"
-                  onChange={(event) => setFix(index, "find", event.target.value)}
-                />
-                <ArrowRight className="text-muted-foreground size-4" aria-hidden="true" />
-                <Input
-                  aria-label={`Word ${index + 1} written as`}
-                  value={fix.replace}
-                  placeholder="Written as"
-                  maxLength={60}
-                  disabled={!canEdit}
-                  autoComplete="off"
-                  onChange={(event) => setFix(index, "replace", event.target.value)}
-                />
-                {canEdit && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground"
-                    title="Remove"
-                    onClick={() => change({ fixes: shown.fixes.filter((_, at) => at !== index) })}
+        <TabsContent value="styles">
+          <WithExample
+            example={
+              <CaptionExample
+                style={exampleStyle}
+                look={exampleLook}
+                builtIn={builtIn}
+                font={font}
+              />
+            }
+          >
+            <SettingsSection
+              description={
+                touch
+                  ? "Tap one to see it play and pick it. Copy a built-in one to make your own."
+                  : "Point at one to see it play, or pick one to change it. Copy a built-in one to make your own."
+              }
+              aria-label="Styles"
+            >
+              <div className="flex flex-wrap gap-1">
+                {all.map((style) => {
+                  const own = shown.styles.includes(style);
+                  const active = style.name === open;
+                  return (
+                    <button
+                      key={`${own ? "own" : "built"}:${style.name}`}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={`${style.name}${own ? "" : ", built in"}`}
+                      onClick={() => setOpen(active ? null : style.name)}
+                      {...hover(style.name)}
+                      className={cn(
+                        "choice-tile focus-visible:ring-ring/50 flex w-[5.25rem] flex-col gap-1.5 rounded-xl p-1.5 text-left focus-visible:ring-3",
+                      )}
+                    >
+                      <CaptionPreview look={style.look} font={font} zoom={0.65} />
+                      <span className="truncate px-0.5 text-xs font-medium">{style.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {opened &&
+                (ownIndex >= 0 ? (
+                  <StyleEditor
+                    key={ownIndex}
+                    style={opened}
+                    font={font}
+                    taken={all.map((style) => style.name).filter((name) => name !== opened.name)}
+                    canEdit={canEdit}
+                    onChange={updateStyle}
+                    onRemove={removeStyle}
+                    onTry={setTrying}
+                  />
+                ) : (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <p className="text-muted-foreground text-sm text-pretty">
+                      {opened.name}: {LOOK_WORDS[opened.look.style ?? "classic"].text.toLowerCase()}
+                      . Built in, so it stays as it is.
+                    </p>
+                    {canEdit && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => addStyle(opened)}
+                      >
+                        <Copy />
+                        Make a copy to change
+                      </Button>
+                    )}
+                  </div>
+                ))}
+            </SettingsSection>
+          </WithExample>
+        </TabsContent>
+        <TabsContent value="shapes">
+          <SettingsSection
+            description="Used by a caption step that does not pick its own style."
+            aria-label="Style for each shape"
+          >
+            <div className="flex flex-col gap-4">
+              {CAPTION_SHAPES.map(({ shape, label, example }) => (
+                <SettingRow
+                  key={shape}
+                  label={label}
+                  htmlFor={`caption-shape-${shape}`}
+                  description={example}
+                >
+                  <Select
+                    value={shapeStyle(shape)}
+                    disabled={!canEdit}
+                    onValueChange={(name) =>
+                      change({ byShape: { ...shown.byShape, [shape]: name } })
+                    }
                   >
-                    <X />
-                    <span className="sr-only">Remove word {index + 1}</span>
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground text-sm">No word fixes yet.</p>
-        )}
-        {canEdit && (
-          <div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground -ml-2"
-              onClick={() => change({ fixes: [...shown.fixes, { find: "", replace: "" }] })}
-            >
-              <Plus />
-              Add a word
-            </Button>
-          </div>
-        )}
-      </SettingsSection>
-
-      <SettingsSection
-        title="Styles"
-        description="Pick one to see it. Copy a built-in one to make your own."
-        aria-label="Styles"
-      >
-        <div className="flex flex-wrap gap-1">
-          {all.map((style) => {
-            const own = shown.styles.includes(style);
-            const active = style.name === open;
-            return (
-              <button
-                key={`${own ? "own" : "built"}:${style.name}`}
-                type="button"
-                aria-pressed={active}
-                aria-label={`${style.name}${own ? "" : ", built in"}`}
-                onClick={() => setOpen(active ? null : style.name)}
-                className={cn(
-                  "choice-tile focus-visible:ring-ring/50 flex w-24 flex-col gap-1.5 rounded-xl p-1.5 text-left focus-visible:ring-3",
-                )}
-              >
-                <CaptionPreview look={style.look} font={font} zoom={0.75} />
-                <span className="truncate px-0.5 text-xs font-medium">{style.name}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {opened &&
-          (ownIndex >= 0 ? (
-            <StyleEditor
-              key={ownIndex}
-              style={opened}
-              font={font}
-              taken={all.map((style) => style.name).filter((name) => name !== opened.name)}
-              canEdit={canEdit}
-              onChange={updateStyle}
-              onRemove={removeStyle}
-            />
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p className="text-muted-foreground text-sm text-pretty">
-                {opened.name}: {LOOK_WORDS[opened.look.style ?? "classic"].text.toLowerCase()}.
-                Built in, so it stays as it is.
-              </p>
-              {canEdit && (
-                <Button type="button" variant="outline" size="sm" onClick={() => addStyle(opened)}>
-                  <Copy />
-                  Make a copy to change
-                </Button>
-              )}
+                    <SelectTrigger id={`caption-shape-${shape}`} className="w-48">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {shown.styles.length > 0 && (
+                        <SelectGroup>
+                          <SelectLabel>Yours</SelectLabel>
+                          {shown.styles.map((style) => (
+                            <SelectItem key={style.name} value={style.name}>
+                              {style.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      )}
+                      <SelectGroup>
+                        <SelectLabel>Built in</SelectLabel>
+                        {builtIn.map((style) => (
+                          <SelectItem key={style.name} value={style.name}>
+                            {style.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </SettingRow>
+              ))}
             </div>
-          ))}
-      </SettingsSection>
-
-      <SettingsSection
-        title="Style for each shape"
-        description="Used by a caption step that does not pick its own style."
-        aria-label="Style for each shape"
-      >
-        <div className="flex flex-col gap-4">
-          {CAPTION_SHAPES.map(({ shape, label, example }) => (
-            <SettingRow
-              key={shape}
-              label={label}
-              htmlFor={`caption-shape-${shape}`}
-              description={example}
-            >
-              <Select
-                value={shapeStyle(shape)}
-                disabled={!canEdit}
-                onValueChange={(name) => change({ byShape: { ...shown.byShape, [shape]: name } })}
-              >
-                <SelectTrigger id={`caption-shape-${shape}`} className="w-48">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {shown.styles.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel>Yours</SelectLabel>
-                      {shown.styles.map((style) => (
-                        <SelectItem key={style.name} value={style.name}>
-                          {style.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )}
-                  <SelectGroup>
-                    <SelectLabel>Built in</SelectLabel>
-                    {builtIn.map((style) => (
-                      <SelectItem key={style.name} value={style.name}>
-                        {style.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </SettingRow>
-          ))}
-        </div>
-      </SettingsSection>
+          </SettingsSection>
+        </TabsContent>
+        <TabsContent value="words">
+          <SettingsSection
+            description="Words the transcript gets wrong, and how to write them. One word each."
+            aria-label="Word fixes"
+          >
+            {shown.fixes.length > 0 ? (
+              <ul className="flex flex-col gap-2">
+                {shown.fixes.map((fix, index) => (
+                  <li
+                    key={index}
+                    className="grid grid-cols-[1fr_1rem_1fr_2.25rem] items-center gap-2"
+                  >
+                    <Input
+                      aria-label={`Word ${index + 1} heard as`}
+                      value={fix.find}
+                      placeholder="Heard as"
+                      maxLength={60}
+                      disabled={!canEdit}
+                      autoComplete="off"
+                      onChange={(event) => setFix(index, "find", event.target.value)}
+                    />
+                    <ArrowRight className="text-muted-foreground size-4" aria-hidden="true" />
+                    <Input
+                      aria-label={`Word ${index + 1} written as`}
+                      value={fix.replace}
+                      placeholder="Written as"
+                      maxLength={60}
+                      disabled={!canEdit}
+                      autoComplete="off"
+                      onChange={(event) => setFix(index, "replace", event.target.value)}
+                    />
+                    {canEdit && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-muted-foreground"
+                        title="Remove"
+                        onClick={() =>
+                          change({ fixes: shown.fixes.filter((_, at) => at !== index) })
+                        }
+                      >
+                        <X />
+                        <span className="sr-only">Remove word {index + 1}</span>
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground text-sm">No word fixes yet.</p>
+            )}
+            {canEdit && (
+              <div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground -ml-2"
+                  onClick={() => change({ fixes: [...shown.fixes, { find: "", replace: "" }] })}
+                >
+                  <Plus />
+                  Add a word
+                </Button>
+              </div>
+            )}
+          </SettingsSection>
+        </TabsContent>
+      </SettingsTabs>
 
       {canEdit ? (
         <div className="flex items-center gap-2">
@@ -341,6 +437,7 @@ function StyleEditor({
   canEdit,
   onChange,
   onRemove,
+  onTry,
 }: {
   style: CaptionStyle;
   font?: string;
@@ -348,6 +445,8 @@ function StyleEditor({
   canEdit: boolean;
   onChange: (style: CaptionStyle) => void;
   onRemove: () => void;
+  /** A change the pointer is on and not yet picked, played in the example beside. */
+  onTry: (look: Partial<CaptionLook> | null) => void;
 }) {
   const [name, setName] = useState(style.name);
   const look = style.look;
@@ -362,10 +461,8 @@ function StyleEditor({
     <div
       aria-label={`Change ${style.name}`}
       role="group"
-      className="bg-surface flex flex-col gap-6 rounded-xl p-5 sm:flex-row motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
+      className="bg-surface flex flex-col gap-6 rounded-xl p-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
     >
-      <CaptionPreview look={look} font={font} zoom={1.25} className="self-start" />
-
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <LookField
           label="Name"
@@ -393,13 +490,16 @@ function StyleEditor({
               value={effect}
               disabled={!canEdit}
               onValueChange={(value) => set({ style: value as CaptionLook["style"] })}
+              onOpenChange={(isOpen) => {
+                if (!isOpen) onTry(null);
+              }}
             >
               <SelectTrigger id={id("effect")} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {CAPTION_LOOKS.map((kind) => (
-                  <SelectItem key={kind} value={kind}>
+                  <SelectItem key={kind} value={kind} onFocus={() => onTry({ style: kind })}>
                     {LOOK_WORDS[kind].name}
                   </SelectItem>
                 ))}
@@ -436,6 +536,10 @@ function StyleEditor({
                   aria-checked={on}
                   disabled={!canEdit}
                   onClick={() => set({ position })}
+                  onPointerEnter={() => onTry({ position })}
+                  onPointerLeave={() => onTry(null)}
+                  onFocus={() => onTry({ position })}
+                  onBlur={() => onTry(null)}
                   className={cn(
                     "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex-1 rounded-lg px-3 text-sm font-medium outline-none transition-[color,background-color,box-shadow] focus-visible:ring-3",
                     on &&
@@ -455,6 +559,22 @@ function StyleEditor({
             onCheckedChange={(all_caps) => set({ all_caps })}
           />
           All capitals
+        </label>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Switch
+            checked={Boolean(look.box)}
+            disabled={!canEdit}
+            onCheckedChange={(box) => set({ box })}
+          />
+          On a box
+        </label>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Switch
+            checked={Boolean(look.pop)}
+            disabled={!canEdit}
+            onCheckedChange={(pop) => set({ pop })}
+          />
+          Pop in
         </label>
 
         <Collapsible>
@@ -512,6 +632,16 @@ function StyleEditor({
                 disabled={!canEdit}
                 onChange={(line_color) => set({ line_color })}
               />
+              {look.box && (
+                <ColourField
+                  label="Box colour"
+                  id={id("box-colour")}
+                  value={look.box_color}
+                  fallback="#000000"
+                  disabled={!canEdit}
+                  onChange={(box_color) => set({ box_color })}
+                />
+              )}
               <ColourField
                 label="Outline colour"
                 id={id("outline-colour")}

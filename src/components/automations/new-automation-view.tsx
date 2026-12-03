@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import type { Starter } from "@ncat-dash/automation-core";
+import type { Starter } from "@takewon/automation-core";
 import { useMutation } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -10,7 +10,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { PageTourButton, StartPageTour } from "@/components/tours/page-tour";
+import { StartPageTour } from "@/components/tours/page-tour";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
@@ -56,7 +56,6 @@ export function NewAutomationView() {
             Pick a template to open it on the canvas. Everything can be changed there.
           </p>
         </div>
-        <PageTourButton tourId="new-automation" className="self-start" />
       </div>
       {/* Once a template is picked the page is on its way out: no tour starts over it. */}
       <StartPageTour tourId="new-automation" ready={!pending} />

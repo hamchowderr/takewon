@@ -4,16 +4,20 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useQuery } from "convex/react";
 
+import { siteForLink } from "@convex/lib/cookiesTxt";
+
 import { FailureText } from "@/components/failure-text";
+import { WithSettingsLink } from "@/components/uploads/paste-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDuration } from "@/lib/catalog";
 
 import { MediaPreview } from "./media-preview";
 import { StatusBadge } from "./status-badge";
+import { waitingWords } from "./waiting-words";
 
 const WAITING = {
-  queued: "Sending the job to your toolkit.",
-  running: "Your toolkit is working on it. This updates by itself when it finishes.",
+  queued: "Sending the job.",
+  running: "Working on it. This updates by itself when it finishes.",
 } as const;
 
 /** One job, live: its status, then its files and data once the toolkit reports back. */
@@ -35,12 +39,23 @@ export function JobResult({ jobId }: { jobId: Id<"jobs"> }) {
       </div>
 
       {(job.status === "queued" || job.status === "running") && (
-        <p className="text-muted-foreground text-sm">{WAITING[job.status]}</p>
+        <p className="text-muted-foreground text-sm">
+          {(job.status === "queued" && waitingWords(job.waiting)) || WAITING[job.status]}
+        </p>
       )}
 
-      {job.status === "failed" && (
-        <FailureText className="text-destructive text-sm" text={job.error} />
-      )}
+      {job.status === "failed" &&
+        (job.link ? (
+          // Already in plain words, and the place it names opens right there.
+          <p className="text-sm text-pretty">
+            <WithSettingsLink
+              text={job.error ?? ""}
+              site={siteForLink(job.link.url) ?? undefined}
+            />
+          </p>
+        ) : (
+          <FailureText className="text-destructive text-sm" text={job.error} />
+        ))}
 
       {job.outputs.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">

@@ -50,14 +50,19 @@ function fakeToolkit(duration = 30, agentAnswer?: unknown) {
       if (url.endsWith("/v1/media/transcribe")) {
         return done({ text: null, srt: null, segments: null, segments_url: WORDS_FILE });
       }
-      if (url === `${AGENT_URL}/ncat/moments`) {
+      if (url === `${AGENT_URL}/takewon/moments`) {
         return new Response(JSON.stringify({ answer: JSON.stringify(agentAnswer ?? {}) }), {
           status: 200,
         });
       }
       if (url.endsWith("/v1/video/motion")) {
+        // Pieces behind the speaker with no cut-out sent: the toolkit makes one and hands it back.
+        const behind = (body.pieces as { layer?: string }[] | undefined)?.some(
+          (piece) => piece.layer === "behind",
+        );
         return done({
           file_url: "https://files.example/out/with-motion.mp4",
+          ...(behind && !body.mask_url ? { mask_url: "https://files.example/out/mask.mp4" } : {}),
           pieces: 3,
           sounds: 0,
           seconds: 30,
@@ -115,19 +120,12 @@ async function setUp(nodes: Node[], motion?: Record<string, unknown>) {
       lastError: null,
       createdBy: maya.id,
     });
-    const settings = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", team))
-      .first();
-    if (settings)
-      await ctx.db.patch(settings._id, { brand: { color: "#FF2A6D", font: "Archivo Black" } });
-    else {
-      await ctx.db.insert("teamSettings", {
-        organizationId: team,
-        maxParallelJobs: 4,
-        brand: { color: "#FF2A6D", font: "Archivo Black" },
-      });
-    }
+    await ctx.db.insert("brandKits", {
+      organizationId: team,
+      kit: { colors: { primary: "#FF2A6D" }, fonts: { heading: "Archivo Black" } },
+      updatedAt: 0,
+      updatedBy: "test",
+    });
     return await ctx.db.insert("automations", {
       organizationId: team,
       name: "Motion",
@@ -231,6 +229,49 @@ describe("Add Motion Graphics", () => {
     expect(pieces.find((piece) => piece.type === "title")?.title).toBe("Big Year");
   });
 
+  test("puts the title behind the speaker, outlines them, punches in, and keeps the cut-out", async () => {
+    const sent = fakeToolkit();
+    const { t, start, runOf } = await setUp(
+      [
+        {
+          id: "motion",
+          kind: "motion",
+          input: { title: "Big Year", behind: true, outline: true, punchIns: true },
+        },
+      ],
+      TEAM_MOTION,
+    );
+    const runId = await start();
+    await settled(t);
+    expect((await runOf(runId))!.status).toBe("done");
+    const render = sent.find((one) => one.url.endsWith("/v1/video/motion"))!;
+    const pieces = render.body.pieces as { type: string; title?: string; layer?: string }[];
+    expect(pieces.find((piece) => piece.title === "Big Year")).toMatchObject({
+      type: "big_text",
+      layer: "behind",
+    });
+    expect(render.body.outlines).toEqual([expect.objectContaining({ start: 0.2 })]);
+    expect(render.body).not.toHaveProperty("mask_url");
+    // The cut-out the toolkit made is kept for the video and is not a finished file.
+    const step = await t.run(
+      async (ctx) =>
+        (await ctx.db
+          .query("runSteps")
+          .withIndex("by_run", (q) => q.eq("runId", runId))
+          .first())!,
+    );
+    expect(step.outputs).toEqual(["https://files.example/out/with-motion.mp4"]);
+    const kept = await t.run((ctx) => ctx.db.query("speakerMasks").collect());
+    expect(kept.map((one) => one.mask)).toEqual(["https://files.example/out/mask.mp4"]);
+
+    // The next run on the same video sends it, so the speaker is not cut out again.
+    const again = await start();
+    await settled(t);
+    expect((await runOf(again))!.status).toBe("done");
+    const renders = sent.filter((one) => one.url.endsWith("/v1/video/motion"));
+    expect(renders.at(-1)!.body.mask_url).toBe("https://files.example/out/mask.mp4");
+  });
+
   test("titles a run started by hand, which only has the file's link, from that link", async () => {
     const sent = fakeToolkit();
     const { t, start, runOf } = await setUp(
@@ -251,8 +292,58 @@ describe("Add Motion Graphics", () => {
     const { t, start, runOf } = await setUp([{ id: "motion", kind: "motion", input: {} }]);
     const runId = await start();
     await settled(t);
-    expect((await runOf(runId))!.status).toBe("done");
-    expect(sent.some((one) => one.url.endsWith("/v1/video/motion"))).toBe(true);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    // The default style is a name card and a follow card, and neither has words yet, so
+    // the video goes on as it is and the step says what to fill in.
+    expect(sent.some((one) => one.url.endsWith("/v1/video/motion"))).toBe(false);
+    const step = run.steps.find((one) => one.nodeId === "motion")!;
+    expect(step.outputs).toEqual([FILE]);
+    expect(step.pickNote).toMatch(/Add a speaker name and a handle in Settings, under Motion/);
+  });
+});
+
+describe("Add Motion Graphics with nothing to draw", () => {
+  const NAME_AND_FOLLOW_ONLY = {
+    ...TEAM_MOTION,
+    style: {
+      ...TEAM_MOTION.style,
+      pieces: ["lower_third", "follow"],
+      opening: "none",
+      sound: "off",
+    },
+    hostName: "",
+    hostRole: "",
+    handle: "",
+  };
+
+  test("hands the video on unchanged, says why, and the steps after it still run", async () => {
+    const sent = fakeToolkit();
+    const { t, start, runOf } = await setUp(
+      [
+        { id: "motion", kind: "motion", input: {} },
+        { id: "sounds", kind: "sound-effects", input: {} },
+      ],
+      NAME_AND_FOLLOW_ONLY,
+    );
+    const runId = await start();
+    await settled(t);
+
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    const step = run.steps.find((one) => one.nodeId === "motion")!;
+    expect(step.status).toBe("done");
+    expect(step.error).toBeNull();
+    expect(step.outputs).toEqual([FILE]);
+    expect(step.pickNote).toBe(
+      "Nothing to draw on the video, so it went on unchanged. Add a speaker name and a handle in Settings, under Motion, for the name and follow cards to show.",
+    );
+    // No render was sent for a video with nothing on it. The one render is Add Sound
+    // Effects after it, given the untouched video.
+    const renders = sent.filter((one) => one.url.endsWith("/v1/video/motion"));
+    expect(renders).toHaveLength(1);
+    expect(renders[0].body).toMatchObject({ video_url: FILE, pieces: [] });
+    expect(run.steps.find((one) => one.nodeId === "sounds")!.status).toBe("done");
   });
 });
 
@@ -287,7 +378,7 @@ describe("Plan Motion Graphics", () => {
     expect(plan.pickNote).toMatch(/^1 piece was left out/);
 
     // The agent was asked for motion beats with the style's pieces, gap and notes.
-    const question = sent.find((one) => one.url === `${AGENT_URL}/ncat/moments`)!;
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
     expect(question.body.kind).toBe("motion");
     expect(question.body.settings).toMatchObject({
       gap: 12,
@@ -315,7 +406,13 @@ describe("Plan Motion Graphics", () => {
       subtitle: "sales in one week",
     });
     // Both steps share one transcription.
-    expect(sent.filter((one) => one.url.endsWith("/v1/media/transcribe"))).toHaveLength(1);
+    expect(
+      sent.filter(
+        (one) =>
+          one.url.endsWith("/v1/media/transcribe") &&
+          String(one.body.media_url).includes("/uploads/"),
+      ),
+    ).toHaveLength(1);
   });
 });
 

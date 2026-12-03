@@ -3,6 +3,7 @@ import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
 import {
+  action,
   internalAction,
   internalMutation,
   internalQuery,
@@ -11,7 +12,8 @@ import {
 } from "./_generated/server";
 import { createAuth } from "./auth";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
-import { botUsername, telegramReady } from "./lib/chatAlerts/telegram";
+import { connectPageUrl } from "./lib/chatConnect";
+import { botHearsGroup, botUsername, telegramReady } from "./lib/chatAlerts/telegram";
 
 /**
  * The agent in Telegram. The dashboard has ONE Telegram bot, made once in BotFather by
@@ -71,6 +73,45 @@ export const forTeam = query({
         : null,
       linkedCount: linked.length,
     };
+  },
+});
+
+/** The team's groups, for checking whether the bot hears being tagged in each. */
+export const groupsToCheck = internalQuery({
+  args: { organizationId: v.string() },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.organizationId);
+    const groups = await ctx.db
+      .query("telegramGroups")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .take(20);
+    return groups.map((group) => group.chatId);
+  },
+});
+
+/**
+ * Whether tagging the agent works in each of the team's groups, asked of Telegram. Settings
+ * shows how to fix a group where it doesn't: the bot's privacy mode in BotFather, or
+ * making the bot an admin there. Null for a group Telegram can't be asked about.
+ */
+export const groupHearing = action({
+  args: { organizationId: v.string() },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ chatId: string; hears: boolean | null; privacyOff: boolean | null }[]> => {
+    const groups: string[] = await ctx.runQuery(internal.telegram.groupsToCheck, args);
+    if (!telegramReady()) return [];
+    const checked = [];
+    for (const chatId of groups) {
+      const heard = await botHearsGroup(chatId);
+      checked.push({
+        chatId,
+        hears: heard?.hears ?? null,
+        privacyOff: heard?.privacyOff ?? null,
+      });
+    }
+    return checked;
   },
 });
 
@@ -299,7 +340,9 @@ export const rememberSession = internalMutation({
 
 export type TelegramPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: "not_connected" | "not_linked" }
+  | { ok: false; reason: "not_connected" }
+  // `connectUrl`: where they link their Telegram in one go.
+  | { ok: false; reason: "not_linked"; connectUrl: string }
   // The team's trial is over, the team or person is blocked, or they have sent a great
   // many messages in a short time. `message` says which, for the person.
   | { ok: false; reason: "refused"; message: string };
@@ -332,13 +375,18 @@ export const person = internalAction({
       : null;
     const link = pickLink(links, group, args.isGroup);
     if (link === "not_connected") return { ok: false, reason: "not_connected" };
-    if (!link) return { ok: false, reason: "not_linked" };
+    const notLinked = {
+      ok: false as const,
+      reason: "not_linked" as const,
+      connectUrl: connectPageUrl("telegram", group?.organizationId ?? link?.organizationId),
+    };
+    if (!link) return notLinked;
 
     const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
       organizationId: link.organizationId,
     });
     const member = team.members.find((one) => one.userId === link.userId);
-    if (!member) return { ok: false, reason: "not_linked" };
+    if (!member) return notLinked;
     // Checked before every reply: each one spends AI tokens.
     const answer = await ctx.runMutation(internal.access.channelTurn, {
       organizationId: link.organizationId,

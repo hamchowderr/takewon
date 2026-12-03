@@ -1,9 +1,9 @@
-import { stepsByCategory } from "@ncat-dash/step-catalog";
+import { stepsByCategory } from "@takewon/step-catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
-import { CATEGORY_LABELS, CATEGORY_ORDER } from "@/lib/catalog";
+import { CATEGORY_LABELS, CATEGORY_ORDER, stepHref } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "Steps" };
 export const instant = false;
@@ -17,8 +17,8 @@ export default function StepsPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Steps</h1>
         <p className="text-muted-foreground text-sm">
-          A workbench for building automations: every single thing your toolkit can do, to try by
-          hand on a sample file. Day to day, an automation runs these for you.
+          A workbench for building automations: every step there is, to try by hand on a sample
+          file. Day to day, an automation runs these for you.
         </p>
       </div>
       {CATEGORY_ORDER.filter((category) => category !== "team" && grouped[category]?.length).map(
@@ -29,7 +29,7 @@ export default function StepsPage() {
               {grouped[category].map((step) => (
                 <li key={step.id}>
                   <Link
-                    href={`/steps/${step.id}`}
+                    href={stepHref(step.id)}
                     className="bg-card hover:bg-accent/50 focus-visible:ring-ring/50 flex h-full flex-col gap-2 rounded-xl p-4 ring-1 ring-foreground/10 outline-none transition-colors focus-visible:ring-3"
                   >
                     <span className="flex items-start justify-between gap-2">

@@ -5,12 +5,12 @@ import { NEW_AUTOMATION_TOUR } from "../src/components/automations/new-automatio
 import { LIBRARY_TOUR } from "../src/components/library/library-tour";
 import { PROJECT_TOUR } from "../src/components/projects/project-tour";
 import { REVIEW_TOUR } from "../src/components/review/review-tour";
-import { BRAND_TOUR } from "../src/components/settings/brand-tour";
+import { BRAND_TOUR } from "../src/components/brand/brand-tour";
 import type { Tour } from "../src/components/ui/tour";
 
 // Each page's own guided tour, in a real browser against a real local backend: it starts
 // on someone's first visit, every card keeps clear of what it points at, it is remembered
-// once finished, and "Take the Tour" starts it again. On a phone too.
+// once finished, and "Take The Tour" starts it again. On a phone too.
 
 const stamp = Date.now().toString(36);
 const TOOLKIT = "http://127.0.0.1:8767";
@@ -35,11 +35,14 @@ async function setUpTeam(page: Page, who: string) {
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
   await page.getByPlaceholder("Your company or channel").fill("Grant Studio");
   await page.getByRole("button", { name: "Create team" }).click();
-  await page.getByRole("button", { name: /Yes, I Have One/ }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText(/Your toolkit answered/)).toBeVisible();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 }
 
 /**
@@ -91,14 +94,23 @@ async function walk(page: Page, tour: Tour) {
   ).toBeVisible();
 }
 
-/** Finished, a tour stays away on the next visit, and "Take the Tour" brings it back. */
+/**
+ * Finished, a tour stays away on the next visit, and "Take The Tour" in the bar along the
+ * top brings it back: a button of its own, or an item under Watch How when the page also
+ * has a video.
+ */
 async function takeAgain(page: Page, tour: Tour) {
   await page.reload();
-  const button = page.getByRole("button", { name: "Take the Tour" });
+  const button = page.getByRole("button", { name: /^(Take The Tour|Watch How)$/ });
+  await expect(button).toHaveCount(1);
   await expect(button).toBeVisible();
   await page.waitForTimeout(1000);
   await expect(page.locator("[data-tour-card]")).toHaveCount(0);
+  const both = (await button.textContent())?.includes("Watch How");
   await button.click();
+  if (both) {
+    await page.getByRole("menuitem", { name: "Take The Tour" }).click();
+  }
   await expect(page.locator("[data-tour-card]")).toContainText(String(tour.steps[0].title));
   await page.locator("[data-tour-card]").getByRole("button", { name: "Close the tour" }).click();
   await expect(page.locator("[data-tour-card]")).toHaveCount(0);
@@ -128,17 +140,17 @@ test("each page's tour shows someone around on their first visit, and again when
   await takeAgain(page, PROJECT_TOUR);
 
   // The library, with one upload in it.
-  await page.goto("/uploads");
+  await page.goto("/library");
   await page.getByLabel("Choose files to upload").setInputFiles("e2e/fixtures/clip.webm");
-  await expect(page.getByRole("button", { name: "Open clip.webm" })).toBeVisible({
+  await expect(page.getByLabel(/^Open V\d+ clip$/)).toBeVisible({
     timeout: 30_000,
   });
   await page.goto("/library");
   await walk(page, LIBRARY_TOUR);
   await takeAgain(page, LIBRARY_TOUR);
 
-  // Settings, Brand.
-  await page.goto("/settings/brand");
+  // The team's brand kit.
+  await page.goto("/brand/team");
   await walk(page, BRAND_TOUR);
   await takeAgain(page, BRAND_TOUR);
 
@@ -194,7 +206,7 @@ test.describe("on a phone", () => {
     await page.goto("/library");
     await walk(page, LIBRARY_TOUR);
 
-    await page.goto("/settings/brand");
+    await page.goto("/brand/team");
     await walk(page, BRAND_TOUR);
   });
 });
