@@ -72,6 +72,7 @@ afterEach(() => {
     "GOOGLE_MEET_CLIENT_SECRET",
     "GOOGLE_MEET_STAND_IN_URL",
     "CONVEX_SITE_URL",
+    "GOOGLE_DRIVE_OFF",
   ]) {
     delete process.env[key];
   }
@@ -218,6 +219,18 @@ describe("connecting Google Drive", () => {
       organizationId: setup.team,
     });
     expect(view?.ready).toBe(false);
+    await expect(
+      setup.owner.as.mutation(api.googleDrive.startLink, { organizationId: setup.team }),
+    ).rejects.toThrow("not set up");
+  });
+
+  test("switched off on a dashboard waiting for Google's approval, Drive is hidden", async () => {
+    const setup = await setUp();
+    process.env.GOOGLE_DRIVE_OFF = "true";
+    const view = await setup.owner.as.query(api.googleDrive.forTeam, {
+      organizationId: setup.team,
+    });
+    expect(view).toMatchObject({ ready: false, hidden: true });
     await expect(
       setup.owner.as.mutation(api.googleDrive.startLink, { organizationId: setup.team }),
     ).rejects.toThrow("not set up");
