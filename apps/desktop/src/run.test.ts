@@ -229,6 +229,20 @@ describe("running it on this computer", () => {
     expect(root.textContent).not.toMatch(/no server required/i);
   });
 
+  test("shows the computer check while it looks", async () => {
+    let answer: (check: Check) => void = () => {};
+    const check = vi.fn(() => new Promise<Check>((resolve) => (answer = resolve)));
+    const root = document.createElement("main");
+    document.body.append(root);
+    const started = startRun(root, fakeApi({ check }).api, { back: vi.fn() });
+    await vi.waitFor(() => expect(check).toHaveBeenCalled());
+    expect($<HTMLFormElement>(root, ".settings").hidden).toBe(false);
+    expect($(root, ".check .items").textContent).toContain("Looking");
+    answer(READY);
+    await started;
+    expect($(root, ".check .items").textContent).toContain("8 processor cores");
+  });
+
   test("shows what is missing and holds the settings back until it's fixed", async () => {
     const check = vi.fn(async () => NO_DOCKER);
     const { root } = await render(fakeApi({ check }).api);

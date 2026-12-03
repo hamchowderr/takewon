@@ -778,5 +778,7 @@ export async function startRun(
   }
   showWay();
   show("check");
+  // The computer check shows while it looks, so "Looking…" is on screen from the start.
+  form.hidden = !wantForm;
   await check();
 }
