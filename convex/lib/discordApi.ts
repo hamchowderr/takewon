@@ -63,6 +63,13 @@ export async function editMessage(
 }
 
 /** A text channel in a Discord server, as Settings offers it. */
+/** The message a Discord message replies to, or null when it replies to none. */
+export async function repliedTo(channel: string, message: string): Promise<string | null> {
+  const found = await call("GET", `/channels/${channel}/messages/${message}`);
+  const reference = found?.message_reference as { message_id?: unknown } | undefined;
+  return typeof reference?.message_id === "string" ? reference.message_id : null;
+}
+
 export type DiscordChannel = { id: string; name: string };
 
 /** The text channels of a server the bot is in, or null when Discord did not list them. */

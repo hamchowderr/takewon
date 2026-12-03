@@ -88,6 +88,13 @@ export function editsFrom(
   return { ok: true, value: edits };
 }
 
+/** How to answer by replying, for apps whose messages can't hold text boxes. */
+export function replyHint(ask: AgentToolAsk): string {
+  const first = ask.settings.find((setting) => setting.mayChange);
+  const change = first ? `, or a new value, like "${first.label}: …"` : "";
+  return `Or reply to this message with "No" and why${change}.`;
+}
+
 function sameName(typed: string, setting: AgentToolAskSetting): boolean {
   const plain = (text: string) =>
     text

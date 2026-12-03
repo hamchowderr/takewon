@@ -1,6 +1,7 @@
 // How an alert looks in Slack and in Discord: pure functions, so the tests can check the
 // words and buttons without either app. The senders in slack.ts and discord.ts post them.
 import type { ChatAlert } from "./index";
+import { replyHint } from "./toolAnswers";
 
 /** The action ids on our buttons. Anything else is the agent's own (tool approvals). */
 export const ALERT_ACTION_PREFIX = "takewon_alert_";
@@ -16,7 +17,8 @@ export function decisionOf(actionId: string): "approve" | "send_back" | null {
   return null;
 }
 
-type Worded = Pick<ChatAlert, "title" | "lines" | "link" | "linkLabel" | "runStepId" | "actions">;
+type Worded = Pick<ChatAlert, "title" | "lines" | "link" | "linkLabel" | "runStepId" | "actions"> &
+  Partial<Pick<ChatAlert, "toolAsk">>;
 
 /**
  * What is kept of a sent message so it can be changed later: Slack's or Discord's own
@@ -104,7 +106,12 @@ export function discordAlert(alert: Worded): { content: string; components: unkn
         }))
       : [];
   buttons.push(linkButton(alert));
-  return { content: discordText(alert), components: [{ type: 1, components: buttons }] };
+  // A tool the agent asks about can also be answered by replying (not kept once decided).
+  const hint = alert.toolAsk ? `\n${discordEscape(replyHint(alert.toolAsk))}` : "";
+  return {
+    content: fit(`${discordText(alert)}${hint}`),
+    components: [{ type: 1, components: buttons }],
+  };
 }
 
 /** What is kept of a Discord alert: its words and the link, so it can be rebuilt. */

@@ -2275,7 +2275,8 @@ export default defineSchema({
   })
     .index("by_alert", ["alertId"])
     .index("by_runStep", ["runStepId"])
-    .index("by_organization", ["organizationId"]),
+    .index("by_organization", ["organizationId"])
+    .index("by_app_ref", ["app", "ref"]),
 
   // Addresses toSend reported back: a bounce or a spam complaint (POST /email/events).
   // toSend already stops sending to them; this is so the app can say why someone hears

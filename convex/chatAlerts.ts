@@ -11,6 +11,7 @@ import { agentToolAskOf } from "./lib/agentStep";
 import { isFor } from "./lib/alerts";
 import { type ChatAlert, type ChatTarget, SENDERS, senderFor, wordAlert } from "./lib/chatAlerts";
 import { alertHref, preferenceOf, wants, type ChatApp } from "./lib/notifications";
+import { repliedTo } from "./lib/discordApi";
 import { decideApproval } from "./lib/runner";
 import { editsFrom, readReply } from "./lib/chatAlerts/toolAnswers";
 
@@ -195,6 +196,106 @@ export const decideFromChat = internalMutation({
       };
     }
     return { ok: true, message: approved ? "Approved." : "Sent back." };
+  },
+});
+
+/**
+ * A reply in Discord or Telegram to an alert about a tool the agent wants to use: "No"
+ * and why, or settings to change. The alert is found by the message replied to, and the
+ * writer by the account they linked on its team. `handled` is false for a reply to
+ * anything else, which the agent then answers as usual.
+ */
+export const replyFromChat = internalMutation({
+  args: {
+    app: v.union(v.literal("discord"), v.literal("telegram")),
+    ref: v.string(),
+    platformUserId: v.string(),
+    text: v.string(),
+  },
+  handler: async (ctx, args): Promise<{ handled: boolean; message: string | null }> => {
+    const sent = await ctx.db
+      .query("chatAlertMessages")
+      .withIndex("by_app_ref", (q) => q.eq("app", args.app).eq("ref", args.ref))
+      .first();
+    const step = sent?.runStepId ? await ctx.db.get(sent.runStepId) : null;
+    // Only tool asks take written answers; a reply to anything else is for the agent.
+    if (!sent || !step || (!step.agentPause && !step.toolDecided)) {
+      return { handled: false, message: null };
+    }
+    const link =
+      args.app === "discord"
+        ? await ctx.db
+            .query("discordPeople")
+            .withIndex("by_discord_user", (q) =>
+              q.eq("discordUserId", args.platformUserId).eq("organizationId", step.organizationId),
+            )
+            .unique()
+        : await ctx.db
+            .query("telegramPeople")
+            .withIndex("by_telegram_user", (q) =>
+              q.eq("telegramUserId", args.platformUserId).eq("organizationId", step.organizationId),
+            )
+            .unique();
+    if (!link) {
+      return {
+        handled: true,
+        message: `Nothing was decided: your ${args.app === "discord" ? "Discord" : "Telegram"} is not linked to this team. Link it in Settings first.`,
+      };
+    }
+    const answer: { ok: boolean; message: string } = await ctx.runMutation(
+      internal.chatAlerts.decideFromChat,
+      {
+        runStepId: step._id,
+        userId: link.userId,
+        decision: "approve",
+        app: args.app,
+        reply: args.text,
+      },
+    );
+    return { handled: true, message: answer.message };
+  },
+});
+
+/** Whether any alert about a tool the agent asks to use still waits in this Discord chat. */
+export const asksWaitingIn = internalQuery({
+  args: { channel: v.string() },
+  handler: async (ctx, args) => {
+    const sent = await ctx.db
+      .query("chatAlertMessages")
+      .withIndex("by_app_ref", (q) =>
+        q.eq("app", "discord").gte("ref", `${args.channel}:`).lt("ref", `${args.channel};`),
+      )
+      .order("desc")
+      .take(20);
+    for (const message of sent) {
+      if (message.settledAt !== undefined || !message.runStepId) continue;
+      const step = await ctx.db.get(message.runStepId);
+      if (step?.agentPause && step.status === "waiting_approval") return true;
+    }
+    return false;
+  },
+});
+
+/**
+ * A message someone wrote to the bot in Discord. Messages Discord delivers over the
+ * Gateway don't say what they reply to, so when a tool ask waits in that chat, Discord is
+ * asked; a reply to the ask then answers it.
+ */
+export const replyFromDiscord = internalAction({
+  args: { channel: v.string(), message: v.string(), discordUserId: v.string(), text: v.string() },
+  handler: async (ctx, args): Promise<{ handled: boolean; message: string | null }> => {
+    const waiting = await ctx.runQuery(internal.chatAlerts.asksWaitingIn, {
+      channel: args.channel,
+    });
+    if (!waiting) return { handled: false, message: null };
+    const replied = await repliedTo(args.channel, args.message);
+    if (!replied) return { handled: false, message: null };
+    return await ctx.runMutation(internal.chatAlerts.replyFromChat, {
+      app: "discord",
+      ref: `${args.channel}:${replied}`,
+      platformUserId: args.discordUserId,
+      text: args.text,
+    });
   },
 });
 
