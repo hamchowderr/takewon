@@ -12,6 +12,7 @@ import {
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { runPlaceholders } from "./placeholders";
 import { advance, bookAgentRetry, failStep, incomingFiles, templateSteps } from "./runner";
 
 type StepsByNode = Map<string, Doc<"runSteps">>;
@@ -25,10 +26,11 @@ export async function filledPrompt(
 ): Promise<{ prompt: string } | { problem: string }> {
   const inputs = incomingFiles(node, run, byNode);
   try {
-    const prompt = fillTemplates(agentStepSettings(node.input).prompt, {
+    const text = agentStepSettings(node.input).prompt;
+    const prompt = fillTemplates(text, {
       input: inputs[0],
       inputs,
-      trigger: (run.trigger ?? {}) as Record<string, unknown>,
+      ...(await runPlaceholders(ctx, run, text)),
       steps: await templateSteps(ctx, run, node, byNode),
     });
     return { prompt: typeof prompt === "string" ? prompt : JSON.stringify(prompt) };
