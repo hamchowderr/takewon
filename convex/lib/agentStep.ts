@@ -30,6 +30,7 @@ import {
   incomingFiles,
   templateSteps,
 } from "./runner";
+import { startStageWork } from "../stages";
 
 type StepsByNode = Map<string, Doc<"runSteps">>;
 
@@ -85,7 +86,7 @@ export async function startAgentStep(
     // The files it was given, until its answer says which go on.
     outputs: incomingFiles(node, run, byNode),
   });
-  await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId: step._id });
+  await startStageWork(ctx, internal.agentStep.run, { runStepId: step._id }, false);
 }
 
 /**
@@ -262,6 +263,6 @@ export async function pickUpAgentStep(
     stage: "think",
     agentPause: { ...live.step.agentPause, result, pickedUpAt: Date.now() },
   });
-  await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId });
+  await startStageWork(ctx, internal.agentStep.run, { runStepId }, false);
   return true;
 }
