@@ -153,6 +153,7 @@ import type * as lib_slackPosts from "../lib/slackPosts.js";
 import type * as lib_slackSignature from "../lib/slackSignature.js";
 import type * as lib_spoken from "../lib/spoken.js";
 import type * as lib_stepLog from "../lib/stepLog.js";
+import type * as lib_stepWork from "../lib/stepWork.js";
 import type * as lib_storyboard from "../lib/storyboard.js";
 import type * as lib_storyboardRender from "../lib/storyboardRender.js";
 import type * as lib_storyboardVideos from "../lib/storyboardVideos.js";
@@ -393,6 +394,7 @@ declare const fullApi: ApiFromModules<{
   "lib/slackSignature": typeof lib_slackSignature;
   "lib/spoken": typeof lib_spoken;
   "lib/stepLog": typeof lib_stepLog;
+  "lib/stepWork": typeof lib_stepWork;
   "lib/storyboard": typeof lib_storyboard;
   "lib/storyboardRender": typeof lib_storyboardRender;
   "lib/storyboardVideos": typeof lib_storyboardVideos;
@@ -518,4 +520,5 @@ export declare const components: {
   backgroundPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"backgroundPool">;
   chatPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"chatPool">;
   recordingPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"recordingPool">;
+  stepPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"stepPool">;
 };

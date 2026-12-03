@@ -19,5 +19,6 @@ app.use(workpool, { name: "toolkitPool" });
 app.use(workpool, { name: "backgroundPool" });
 app.use(workpool, { name: "chatPool" });
 app.use(workpool, { name: "recordingPool" });
+app.use(workpool, { name: "stepPool" });
 
 export default app;

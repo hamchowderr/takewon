@@ -102,6 +102,7 @@ import { closeReviewForStep, openReviewForApproval } from "./reviews";
 import { refusalFor } from "./access";
 import { workflowRunGraph } from "./workflows";
 import { runPlaceholders } from "./placeholders";
+import { startStepWork } from "./stepWork";
 
 // One step may fan out over this many incoming files at most.
 const MAX_JOBS_PER_STEP = 100;
@@ -861,9 +862,7 @@ async function startToolkitStep(
         captionPlan,
         startedAt: step.startedAt ?? now,
       });
-      await ctx.scheduler.runAfter(0, internal.captionTranslation.translate, {
-        runStepId: step._id,
-      });
+      await startStepWork(ctx, step._id, "translate");
       return;
     }
 
@@ -1404,15 +1403,7 @@ export async function retryAgentStepNow(
   const run = await ctx.db.get(step.runId);
   if (!run || (run.status !== "running" && run.status !== "waiting")) return;
   await ctx.db.patch(step._id, { retryAt: undefined });
-  if (ask === "pick") {
-    await ctx.scheduler.runAfter(0, internal.moments.pick, { runStepId, live: true });
-  } else if (ask === "agent") {
-    await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId });
-  } else if (ask === "match") {
-    await ctx.scheduler.runAfter(0, internal.broll.match, { runStepId });
-  } else {
-    await ctx.scheduler.runAfter(0, internal.broll.choose, { runStepId });
-  }
+  await startStepWork(ctx, runStepId, ask, { live: true });
 }
 
 /**
@@ -1684,7 +1675,7 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
       return;
     }
     // The words are read in from the toolkit's transcript files, then the jobs queued.
-    await ctx.scheduler.runAfter(0, internal.disclosure.hear, { runStepId: step._id });
+    await startStepWork(ctx, step._id, "hear");
     return;
   }
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { WorkId } from "@convex-dev/workpool";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { encryptSecret } from "./lib/crypto";
@@ -127,6 +128,74 @@ describe("a step that stopped moving", () => {
     const { look, leave, check } = await setUp();
     await leave(STUCK_AFTER_MS * 3, "done", { stage: "wait" });
     await check();
+    expect((await look()).step.status).toBe("running");
+  });
+});
+
+describe("a step whose background work ended", () => {
+  const ended = (
+    t: Awaited<ReturnType<typeof setUp>>["t"],
+    step: Doc<"runSteps">,
+    result:
+      | { kind: "success"; returnValue: null }
+      | { kind: "failed"; error: string }
+      | { kind: "canceled" },
+    mark = { stage: step.stage, retries: step.retries ?? 0, jobs: step.jobIds.length },
+  ) =>
+    t.mutation(internal.stuck.workEnded, {
+      workId: "work-1" as WorkId,
+      context: { runStepId: step._id, work: "pick", mark },
+      result,
+    });
+
+  test("is ended at once with the error when the work crashed", async () => {
+    const { t, look, leave } = await setUp();
+    await leave(60_000, "done", { stage: "listen" });
+    await ended(t, (await look()).step, {
+      kind: "failed",
+      error: "Uncaught Error: The agent server could not be reached\n    at pick",
+    });
+    const { run, step } = await look();
+    expect(step).toMatchObject({
+      status: "failed",
+      error: "This step stopped with an error: The agent server could not be reached",
+    });
+    expect(run.status).toBe("failed");
+  });
+
+  test("is ended when the work was cancelled", async () => {
+    const { t, look, leave } = await setUp();
+    await leave(60_000, "done", { stage: "listen" });
+    await ended(t, (await look()).step, { kind: "canceled" });
+    expect((await look()).step).toMatchObject({
+      status: "failed",
+      error: "This step's work was stopped before it finished.",
+    });
+  });
+
+  test("is left alone when the work finished", async () => {
+    const { t, look, leave } = await setUp();
+    await leave(60_000, "done", { stage: "listen" });
+    await ended(t, (await look()).step, { kind: "success", returnValue: null });
+    expect((await look()).step.status).toBe("running");
+  });
+
+  test("is left alone when it moved on after the work started", async () => {
+    const { t, look, leave } = await setUp();
+    await leave(60_000, "done", { stage: "listen" });
+    const before = (await look()).step;
+    // The work booked a retry before it crashed, so the next try owns the step now.
+    await leave(60_000, "done", { stage: "listen", retries: 1 });
+    await ended(
+      t,
+      before,
+      { kind: "failed", error: "Error: boom" },
+      {
+        stage: "listen",
+        retries: 0,
+        jobs: before.jobIds.length,
+      },
+    );
     expect((await look()).step.status).toBe("running");
   });
 });

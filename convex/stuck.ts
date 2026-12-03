@@ -4,11 +4,14 @@
 // This check ends such a step as failed, so the team hears about it and can pick the run
 // up where it stopped.
 import type { AutomationNode } from "@takewon/automation-core";
+import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { advance, failStep } from "./lib/runner";
+import { stillWaitingOnWork } from "./lib/stepWork";
+import { plainError } from "./send";
 
 /** A step with nothing in flight and no news for this long has stopped moving. */
 export const STUCK_AFTER_MS = 60 * 60 * 1000;
@@ -86,5 +89,42 @@ export const endStuckSteps = internalMutation({
     if (!isDone) {
       await ctx.scheduler.runAfter(0, internal.stuck.endStuckSteps, { cursor: continueCursor });
     }
+  },
+});
+
+/**
+ * stepPool's onComplete for a step's background work. When the work crashed or was
+ * cancelled and the step is still where the work left it, the step is ended now with the
+ * error, instead of an hour later by endStuckSteps. Work that reported back, or a step
+ * that moved on, is left alone.
+ */
+export const workEnded = internalMutation({
+  args: vOnCompleteArgs(
+    v.object({
+      runStepId: v.id("runSteps"),
+      work: v.string(),
+      mark: v.object({
+        stage: v.optional(v.string()),
+        retries: v.number(),
+        jobs: v.number(),
+      }),
+    }),
+  ),
+  handler: async (ctx, { context, result }) => {
+    if (result.kind === "success") return;
+    const step = await ctx.db.get(context.runStepId);
+    if (!step || !stillWaitingOnWork(step, context.mark)) return;
+    const run = await ctx.db.get(step.runId);
+    if (!run || (run.status !== "running" && run.status !== "waiting")) return;
+    const steps = await ctx.db
+      .query("runSteps")
+      .withIndex("by_run", (q) => q.eq("runId", run._id))
+      .take(200);
+    const error =
+      result.kind === "failed"
+        ? `This step stopped with an error: ${plainError(result.error)}`
+        : "This step's work was stopped before it finished.";
+    await failStep(ctx, run, step, new Map(steps.map((other) => [other.nodeId, other])), error);
+    await advance(ctx, run._id);
   },
 });

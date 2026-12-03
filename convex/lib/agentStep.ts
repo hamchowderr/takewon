@@ -15,13 +15,13 @@ import {
   fillTemplates,
   TemplateError,
 } from "@takewon/automation-core";
-import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { runPlaceholders } from "./placeholders";
 import { fileNames } from "./fileNames";
 import { collectUrls } from "./outputs";
 import { brandOfRun } from "./queue";
+import { startStepWork } from "./stepWork";
 import {
   advance,
   bookAgentRetry,
@@ -85,7 +85,7 @@ export async function startAgentStep(
     // The files it was given, until its answer says which go on.
     outputs: incomingFiles(node, run, byNode),
   });
-  await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId: step._id });
+  await startStepWork(ctx, step._id, "agent");
 }
 
 /**
@@ -262,6 +262,6 @@ export async function pickUpAgentStep(
     stage: "think",
     agentPause: { ...live.step.agentPause, result, pickedUpAt: Date.now() },
   });
-  await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId });
+  await startStepWork(ctx, runStepId, "agent");
   return true;
 }

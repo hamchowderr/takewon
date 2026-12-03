@@ -26,12 +26,12 @@ import {
   type Word,
 } from "@takewon/automation-core";
 import { readPauses } from "@takewon/step-catalog";
-import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { finishCarouselPick } from "./carousel";
 import { motionPlanOf } from "./motion";
 import { advance, enqueueAll, failStep, incomingFiles } from "./runner";
+import { startStepWork } from "./stepWork";
 
 /**
  * The Best Moments and Chapters steps in a run. Both start the same way: each video is
@@ -164,11 +164,11 @@ export async function finishListening(
   if (node?.kind === "broll") {
     // Add B-Roll needs no AI: it goes on to find footage for what was said.
     await ctx.db.patch(step._id, { stage: "match" });
-    await ctx.scheduler.runAfter(0, internal.broll.match, { runStepId: step._id });
+    await startStepWork(ctx, step._id, "match");
     return;
   }
   await ctx.db.patch(step._id, { stage: "pick" });
-  await ctx.scheduler.runAfter(0, internal.moments.pick, { runStepId: step._id });
+  await startStepWork(ctx, step._id, "pick");
 }
 
 /** What the "listen" jobs found about one video. */
@@ -271,13 +271,7 @@ export async function finishPicking(
   }
 
   if (node.kind === "motion-plan") {
-    const { setup } = await motionPlanOf(
-      ctx,
-      run,
-      node.id,
-      nodes,
-      edges,
-    );
+    const { setup } = await motionPlanOf(ctx, run, node.id, nodes, edges);
     const allowed = motionPlanSettings(setup, 0, node.input);
     const plan: { source: string; beats: PlacedPiece[] }[] = [];
     let dropped = 0;

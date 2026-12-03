@@ -33,6 +33,7 @@ import { motionPlanOf } from "./lib/motion";
 import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
 import { signAgentToken } from "./reviewAgent";
+import { startStepWork } from "./lib/stepWork";
 
 /**
  * The "pick" stage of the Best Moments and Chapters steps (see lib/moments.ts): gets each
@@ -333,10 +334,7 @@ export const endBatch = internalMutation({
       .first();
     if (batch) await ctx.db.delete(batch._id);
     if (args.pickAgain) {
-      await ctx.scheduler.runAfter(0, internal.moments.pick, {
-        runStepId: args.runStepId,
-        live: true,
-      });
+      await startStepWork(ctx, args.runStepId, "pick", { live: true });
     }
   },
 });

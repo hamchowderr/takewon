@@ -51,6 +51,16 @@ export const chatPool = new Workpool(components.chatPool, {
 });
 
 /**
+ * Work a run step starts and waits on: asking the agent and reading transcripts in
+ * (lib/stepWork.ts). onComplete ends a step whose work broke without reporting. Not tried
+ * again here: the step's own tries (Settings) ask again.
+ */
+export const stepPool = new Workpool(components.stepPool, {
+  maxParallelism: 10,
+  retryActionsByDefault: false,
+});
+
+/**
  * Page recordings for storyboard takes (pageRecordings.ts): one at a time. The agent
  * server makes one recording at a time (Mastra's browser recording is one per process),
  * and each holds a Firecrawl browser open while it runs. Not tried again: a take that
