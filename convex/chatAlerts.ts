@@ -1,11 +1,18 @@
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  internalAction,
+  internalMutation,
+  internalQuery,
+  type QueryCtx,
+} from "./_generated/server";
+import { agentToolAskOf } from "./lib/agentStep";
 import { isFor } from "./lib/alerts";
 import { type ChatAlert, type ChatTarget, SENDERS, senderFor, wordAlert } from "./lib/chatAlerts";
 import { alertHref, preferenceOf, wants, type ChatApp } from "./lib/notifications";
 import { decideApproval } from "./lib/runner";
+import { editsFrom, readReply } from "./lib/chatAlerts/toolAnswers";
 
 // Alerts in chat apps (Telegram, Slack, Discord, Teams): who gets one where, sending it,
 // approving from a button, and changing the messages once an approval is decided. How
@@ -21,6 +28,14 @@ const chatApp = v.union(
 /** The dashboard's own address for a path, as links in chat apps need it whole. */
 export function siteUrl(path: string): string {
   return `${(process.env.SITE_URL ?? "").replace(/\/+$/, "")}${path}`;
+}
+
+/** What the agent asks to do, when an approval alert is about a tool it wants to use. */
+async function toolAskOf(ctx: QueryCtx, alert: Doc<"alerts">) {
+  if (alert.kind !== "approval_waiting" || !alert.runStepId) return null;
+  const step = await ctx.db.get(alert.runStepId);
+  const run = step ? await ctx.db.get(step.runId) : null;
+  return step && run ? agentToolAskOf(step, run) : null;
 }
 
 /** An alert worded for chat apps, and where each app should send it. */
@@ -52,7 +67,10 @@ export const plan = internalQuery({
       const targets = await sender.targets(ctx, alert.organizationId, userIds);
       if (targets.length > 0) sends.push({ app: sender.app, targets });
     }
-    return { alert: wordAlert(alert, siteUrl(alertHref(alert))), sends };
+    return {
+      alert: wordAlert(alert, siteUrl(alertHref(alert)), await toolAskOf(ctx, alert)),
+      sends,
+    };
   },
 });
 
@@ -115,6 +133,8 @@ export const record = internalMutation({
  * Approves or sends back an approval from a button in a chat app. Each app's webhook
  * finds which member pressed it (their linked account) and calls this. The same rules as
  * the run page apply: the reviewers it names, or a team owner or admin, may decide.
+ * For a tool the agent asks about, the app may also send why not (`reason`), settings
+ * typed in its form (`values`), or a written reply to read instead of a button (`reply`).
  * Returns what to tell the person.
  */
 export const decideFromChat = internalMutation({
@@ -123,6 +143,9 @@ export const decideFromChat = internalMutation({
     userId: v.string(),
     decision: v.union(v.literal("approve"), v.literal("send_back")),
     app: chatApp,
+    reason: v.optional(v.string()),
+    values: v.optional(v.record(v.string(), v.string())),
+    reply: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ ok: boolean; message: string }> => {
     const step = await ctx.db.get(args.runStepId);
@@ -136,8 +159,24 @@ export const decideFromChat = internalMutation({
     if (step.status !== "waiting_approval") {
       return { ok: false, message: "Someone has already decided this." };
     }
+    let approved = args.decision === "approve";
+    let reason = args.reason?.trim() || undefined;
+    let edits: Record<string, unknown> = {};
+    const run = step.agentPause ? await ctx.db.get(step.runId) : null;
+    const ask = run ? agentToolAskOf(step, run) : null;
+    if (ask && args.reply !== undefined) {
+      const read = readReply(ask, args.reply);
+      if (!read.ok) return { ok: false, message: read.problem };
+      approved = read.value.approved;
+      reason = read.value.approved ? undefined : read.value.reason;
+      edits = read.value.approved ? read.value.edits : {};
+    } else if (ask && approved && args.values) {
+      const read = editsFrom(ask, args.values);
+      if (!read.ok) return { ok: false, message: `Nothing was decided: ${read.problem}` };
+      edits = read.value;
+    }
     try {
-      await decideApproval(ctx, step, args.decision === "approve", args.userId);
+      await decideApproval(ctx, step, approved, args.userId, approved ? undefined : reason, edits);
     } catch (error) {
       if (error instanceof ConvexError) {
         const data = error.data as { message?: string } | string;
@@ -148,7 +187,14 @@ export const decideFromChat = internalMutation({
       }
       throw error;
     }
-    return { ok: true, message: args.decision === "approve" ? "Approved." : "Sent back." };
+    if (ask) {
+      if (!approved) return { ok: true, message: "Declined." };
+      return {
+        ok: true,
+        message: Object.keys(edits).length ? "Approved with your changes." : "Approved.",
+      };
+    }
+    return { ok: true, message: approved ? "Approved." : "Sent back." };
   },
 });
 
@@ -172,10 +218,13 @@ export const toSettle = internalQuery({
       });
       by = team.members.find((member) => member.userId === step.decidedBy)?.name ?? null;
     }
-    const approved = step.status === "done";
+    // A tool the agent asked about is approved or turned down; the run goes on either way.
+    const agent = step.toolDecided;
+    const approved = agent ? agent === "approved" : step.status === "done";
+    const no = agent ? "Declined" : "Sent back";
     const outcome = step.decidedAutomatically
-      ? `${approved ? "Approved" : "Sent back"} by itself: nobody decided in time.`
-      : `${approved ? "Approved" : "Sent back"}${by ? ` by ${by}` : ""}.`;
+      ? `${approved ? "Approved" : no} by itself: nobody decided in time.`
+      : `${approved ? "Approved" : no}${by ? ` by ${by}` : ""}.`;
     return {
       outcome,
       messages: messages.map((message) => ({
