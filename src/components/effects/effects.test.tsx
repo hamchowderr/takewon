@@ -134,6 +134,14 @@ describe("an effect's own page", () => {
     expect(screen.getByText(/It sits at the top for about 3 seconds\./)).toBeVisible();
     expect(screen.getByText(/It needs the speaker cut out from the background\./)).toBeVisible();
     expect(screen.getByText("builtin:piece/big_text")).toBeVisible();
+    // Not one narrow column of text: what it is for in a card on the wide side, how it
+    // shows and how to use it in a Details card beside it.
+    const about = screen.getByRole("region", { name: "About it" });
+    const details = screen.getByRole("complementary", { name: "Details" });
+    expect(within(about).getByText("When to use it")).toBeVisible();
+    expect(within(details).getByText(/It sits at the top/)).toBeVisible();
+    expect(within(details).getByText("builtin:piece/big_text")).toBeVisible();
+    expect(about.closest("article")!.querySelector("[class*='lg:grid-cols-']")).not.toBeNull();
   });
 
   test("says the audiogram fills the whole frame", () => {

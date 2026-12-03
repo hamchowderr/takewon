@@ -50,6 +50,11 @@ test("the Effects page lists takewon's effects by kind, searches them and opens 
   await expect(page.getByRole("heading", { level: 1, name: "Stat Card" })).toBeVisible();
   await expect(page.getByText("When to use it")).toBeVisible();
   await expect(page.getByText(/It sits at the side for about 3 seconds/)).toBeVisible();
+  // The page uses its width: what it is for on the left, its details in a card beside it.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const about = (await page.getByRole("region", { name: "About it" }).boundingBox())!;
+  const details = (await page.getByRole("complementary", { name: "Details" }).boundingBox())!;
+  expect(details.x).toBeGreaterThan(about.x + about.width - 1);
   // It can be previewed on the team's own footage; with nothing uploaded yet, it says so.
   await expect(page.getByText("Drawn on 6 seconds of your newest video.")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Effect Page.png`, animations: "disabled" });
