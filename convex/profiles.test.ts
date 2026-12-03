@@ -134,3 +134,61 @@ describe("profile photo", () => {
     expect(await t.run((ctx) => ctx.db.system.get(file))).toBeNull();
   });
 });
+
+describe("appearance", () => {
+  test("someone new, or nobody signed in, sees the app's own look", async () => {
+    const t = backend();
+    const own = {
+      color: "default",
+      font: "default",
+      heading: "default",
+      scale: "default",
+      radius: "default",
+      layout: "full",
+      sidebar: "inset",
+      fold: "icon",
+      mode: "light",
+    };
+    expect(await t.query(api.profiles.appearance, {})).toEqual(own);
+    const maya = await addPerson(t, "Maya Ortiz");
+    expect(await maya.as.query(api.profiles.appearance, {})).toEqual(own);
+  });
+
+  test("each change is kept, only for that person, and the rest stay as they were", async () => {
+    const t = backend();
+    const maya = await addPerson(t, "Maya Ortiz");
+    const sam = await addPerson(t, "Sam Lee");
+    await maya.as.mutation(api.profiles.setAppearance, { color: "indigo", radius: "xl" });
+    await maya.as.mutation(api.profiles.setAppearance, { font: "inter" });
+    expect(await maya.as.query(api.profiles.appearance, {})).toMatchObject({
+      color: "indigo",
+      radius: "xl",
+      font: "inter",
+      scale: "default",
+    });
+    expect((await sam.as.query(api.profiles.appearance, {})).color).toBe("default");
+  });
+
+  test("a choice not on the list is refused", async () => {
+    const t = backend();
+    const maya = await addPerson(t, "Maya Ortiz");
+    await expect(
+      maya.as.mutation(api.profiles.setAppearance, { color: "#ff00ff" }),
+    ).rejects.toThrow(/Pick one of the choices/);
+    await expect(t.mutation(api.profiles.setAppearance, { font: "inter" })).rejects.toThrow(
+      /Sign in/,
+    );
+  });
+
+  test("setting one back, or reset, forgets it on the profile", async () => {
+    const t = backend();
+    const maya = await addPerson(t, "Maya Ortiz");
+    await maya.as.mutation(api.profiles.setAppearance, { color: "rose", scale: "lg" });
+    await maya.as.mutation(api.profiles.setAppearance, { color: "default" });
+    const kept = await t.run((ctx) => ctx.db.query("profiles").collect());
+    expect(kept[0]?.appearance).toEqual({ scale: "lg" });
+    await maya.as.mutation(api.profiles.setAppearance, { reset: true });
+    const after = await t.run((ctx) => ctx.db.query("profiles").collect());
+    expect(after[0]?.appearance).toBeUndefined();
+  });
+});

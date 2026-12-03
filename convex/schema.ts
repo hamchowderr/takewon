@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { appearanceValidator } from "./lib/appearance";
 import { drawingValidator } from "./lib/drawing";
 import { reviewPostValidator } from "./lib/reviewPost";
 import { tourIdValidator } from "./lib/tours";
@@ -2453,6 +2454,9 @@ export default defineSchema({
     title: v.optional(v.string()),
     // Their uploaded photo, in Convex file storage. Better Auth's `image` holds its address.
     avatar: v.optional(v.id("_storage")),
+    // How they like the app to look (color, font, spacing, roundness, page width). Only
+    // what they changed; the rest is the app's own look. See convex/lib/appearance.ts.
+    appearance: v.optional(appearanceValidator),
   }).index("by_user", ["userId"]),
 
   tourEnds: defineTable({
