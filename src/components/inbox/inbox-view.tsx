@@ -134,11 +134,18 @@ export function InboxView() {
       </div>
 
       <Tabs value={view} onValueChange={(next) => setView(next as typeof view)}>
-        <TabsList aria-label="Show">
+        <TabsList
+          aria-label="Show"
+          className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto pointer-coarse:group-data-horizontal/tabs:h-auto"
+        >
           {VIEWS.map((each) => {
             const unseen = alerts.filter((alert) => !alert.seen && inView(each.id, alert)).length;
             return (
-              <TabsTrigger key={each.id} value={each.id}>
+              <TabsTrigger
+                key={each.id}
+                value={each.id}
+                className="h-8 flex-none pointer-coarse:h-11"
+              >
                 {each.label}
                 {unseen > 0 && <span className="sr-only">{`, ${unseen} new`}</span>}
                 {unseen > 0 && (
