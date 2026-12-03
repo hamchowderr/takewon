@@ -82,7 +82,7 @@ test("product news starts off, the customer subscribes and confirms by email, an
   await expect
     .poll(async () => {
       confirm = (await sent()).find(
-        (email) => email.to[0].email === CUSTOMER && /Confirm/.test(email.subject),
+        (email) => email.to[0].email === CUSTOMER && /product news/.test(email.subject),
       );
       return Boolean(confirm);
     })
