@@ -69,9 +69,12 @@ const chip =
  */
 export function TemplateGallery({
   disabled = false,
+  emptyCanvas = true,
   onPick,
 }: {
   disabled?: boolean;
+  /** Off where the page header already has a "New automation" button. */
+  emptyCanvas?: boolean;
   onPick: (starter: Starter | null) => void;
 }) {
   const [category, setCategory] = useState<StarterCategory | "all">("all");
@@ -113,17 +116,19 @@ export function TemplateGallery({
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="ml-auto"
-            data-tour-step-id="tour-new-empty"
-            disabled={disabled}
-            onClick={() => onPick(null)}
-          >
-            <Plus />
-            Empty canvas
-          </Button>
+          {emptyCanvas && (
+            <Button
+              type="button"
+              variant="outline"
+              className="ml-auto"
+              data-tour-step-id="tour-new-empty"
+              disabled={disabled}
+              onClick={() => onPick(null)}
+            >
+              <Plus />
+              Empty canvas
+            </Button>
+          )}
         </div>
         <div
           role="group"
