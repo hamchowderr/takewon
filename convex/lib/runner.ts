@@ -71,6 +71,7 @@ import {
   readSource,
 } from "@takewon/automation-core";
 import { startSend } from "./send";
+import { startAgentStep } from "./agentStep";
 import { type Item, recordItems } from "./items";
 import { mustWaitForSlot } from "./runLimit";
 import { getStep, pictureGivenForVideo } from "@takewon/step-catalog";
@@ -507,6 +508,11 @@ async function startNode(
     return;
   }
 
+  if (node.kind === "agent") {
+    await startAgentStep(ctx, run, node, step, byNode);
+    return;
+  }
+
   if (node.kind === "automation") {
     await startAutomationStep(ctx, run, node, step, byNode, incomingFiles(node, run, byNode));
     return;
@@ -623,6 +629,29 @@ function pairPartners(
 }
 
 /**
+ * What placeholders can read of every finished step: its files and, for a step that ran
+ * as a single job, that job's result. An Agent step's result is its answer.
+ */
+export async function templateSteps(
+  ctx: QueryCtx,
+  run: Doc<"runs">,
+  node: AutomationNode,
+  byNode: Map<string, Doc<"runSteps">>,
+): Promise<TemplateContext["steps"]> {
+  const steps: TemplateContext["steps"] = {};
+  for (const [nodeId, other] of byNode) {
+    if (other.status !== "done") continue;
+    const only =
+      other.answer === undefined && other.jobIds.length === 1
+        ? await ctx.db.get(other.jobIds[0])
+        : null;
+    const urls = outputsToward(other, node, run);
+    steps[nodeId] = { url: urls[0], urls, result: other.answer ?? only?.result };
+  }
+  return steps;
+}
+
+/**
  * Starts a toolkit step: works out its settings and queues one job per file. A caption
  * step may first read its videos' sizes ("size" stage); it comes back here with them.
  */
@@ -646,13 +675,7 @@ async function startToolkitStep(
 
   // What placeholders can read: every finished step's files and, for a step that ran
   // as a single job, that job's result.
-  const steps: TemplateContext["steps"] = {};
-  for (const [nodeId, other] of byNode) {
-    if (other.status !== "done") continue;
-    const only = other.jobIds.length === 1 ? await ctx.db.get(other.jobIds[0]) : null;
-    const urls = outputsToward(other, node, run);
-    steps[nodeId] = { url: urls[0], urls, result: only?.result };
-  }
+  const steps = await templateSteps(ctx, run, node, byNode);
 
   const inputs = filesFor(
     wantedKind(definition.primaryInput ?? definition.listInput?.field),
@@ -1364,7 +1387,7 @@ export async function bookAgentRetry(
 }
 
 /** The parts of a step that ask the agent, which can be tried again on their own. */
-export type AgentAsk = "pick" | "match" | "choose";
+export type AgentAsk = "pick" | "match" | "choose" | "agent";
 
 /** Runs a booked try of asking the agent. Does nothing if the run was stopped meanwhile. */
 export async function retryAgentStepNow(
@@ -1382,6 +1405,8 @@ export async function retryAgentStepNow(
   await ctx.db.patch(step._id, { retryAt: undefined });
   if (ask === "pick") {
     await ctx.scheduler.runAfter(0, internal.moments.pick, { runStepId, live: true });
+  } else if (ask === "agent") {
+    await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId });
   } else if (ask === "match") {
     await ctx.scheduler.runAfter(0, internal.broll.match, { runStepId });
   } else {
