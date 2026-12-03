@@ -7,7 +7,8 @@ import { MICROSOFT, MICROSOFT_USER } from "./microsoft-data.mjs";
 // once), and the page says whose OneDrive it is. Nothing to paste. Then the folders with
 // footage are listed, two are ticked and brought in with one press, and their videos
 // land in the Library while the documents stay in OneDrive. A video added to a watched
-// folder afterwards comes in by itself.
+// folder afterwards comes in by itself. Then an automation is switched to send its
+// finished files to OneDrive.
 
 const TOOLKIT = "http://127.0.0.1:8767";
 
@@ -125,5 +126,26 @@ test("finds OneDrive under Files, connects it, and brings in the folders ticked"
   }
   await expect(library.getByText("Invoice", { exact: true })).toHaveCount(0);
   await shot(page, "6 Library From OneDrive");
+
+  // An automation switched to send its finished files to OneDrive, into a folder picked here.
+  await page.goto("/automations/new");
+  await page.getByRole("button", { name: /Vertical And Captioned From A Watched Folder/ }).click();
+  await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
+  const send = page.getByRole("switch", { name: "Send finished files to OneDrive" });
+  await expect(send).not.toBeChecked();
+  await send.click();
+  await expect(send).toBeChecked();
+  await page
+    .locator("[data-onedrive-send]")
+    .getByRole("button", { name: /^\/takewon\// })
+    .click();
+  const folder = page.getByRole("textbox", { name: "OneDrive folder for finished files" });
+  await folder.fill("/Marketing/Shorts");
+  await folder.press("Enter");
+  await expect(page.getByRole("button", { name: "/Marketing/Shorts" })).toBeVisible();
+  await shot(page, "7 Send To OneDrive");
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Send finished files to OneDrive" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "/Marketing/Shorts" })).toBeVisible();
   await context.close();
 });
