@@ -190,7 +190,7 @@ export async function startRun(
               </li>`,
           ).join("")}
         </ol>
-        <button type="button" class="link back">Back</button>
+        <button type="button" class="link back">Back to Connect</button>
       </aside>
 
       <div class="run-main">
@@ -221,15 +221,28 @@ export async function startRun(
           <button type="button" class="link change">Change its settings</button>
         </section>
 
-        <section class="panel check" id="part-check" aria-labelledby="check-title">
-          <h2 id="check-title">This computer</h2>
-          <p class="hint">What ${NAME} needs here, checked now.</p>
-          <ul class="items" aria-live="polite"></ul>
-          <button type="button" class="secondary check-again">Check again</button>
-        </section>
-
         <form class="settings" novalidate hidden aria-label="Settings">
-          <section class="panel" id="part-model" aria-labelledby="model-title">
+          <section
+            class="panel check step"
+            id="part-check"
+            data-step="check"
+            aria-labelledby="check-title"
+          >
+            <p class="step-count" aria-hidden="true"></p>
+            <h2 id="check-title">This computer</h2>
+            <p class="hint">What ${NAME} needs here, checked now.</p>
+            <ul class="items" aria-live="polite"></ul>
+            <button type="button" class="secondary check-again">Check again</button>
+          </section>
+
+          <section
+            class="panel step"
+            id="part-model"
+            data-step="model"
+            aria-labelledby="model-title"
+            hidden
+          >
+            <p class="step-count" aria-hidden="true"></p>
             <h2 id="model-title">AI model</h2>
             <p class="hint">The agent's model runs through an AI gateway. One key covers it.</p>
             <div class="row">
@@ -250,7 +263,14 @@ export async function startRun(
             <div class="netlify-site" hidden>${field("siteId", "Netlify site ID")}</div>
           </section>
 
-          <section class="panel" id="part-addresses" aria-labelledby="addresses-title">
+          <section
+            class="panel step"
+            id="part-addresses"
+            data-step="addresses"
+            aria-labelledby="addresses-title"
+            hidden
+          >
+            <p class="step-count" aria-hidden="true"></p>
             <h2 id="addresses-title">Addresses</h2>
             <p class="hint">
               Teammates, phones and webhooks reach this computer at https addresses on your own
@@ -309,7 +329,8 @@ export async function startRun(
 
           <div class="save-bar">
             <p class="error" role="alert" hidden></p>
-            <button type="submit" class="primary">Save and start</button>
+            <button type="button" class="secondary step-back" hidden>Back</button>
+            <button type="submit" class="primary">Next</button>
           </div>
         </form>
 
@@ -350,11 +371,42 @@ export async function startRun(
   const tryAgain = root.querySelector<HTMLButtonElement>(".try-again")!;
   root.querySelector<HTMLButtonElement>(".back")!.addEventListener("click", back);
   const checkPart = root.querySelector<HTMLElement>("[data-part=check]")!;
+  const ORDER = PARTS.map(({ id }) => id);
+  type StepId = (typeof ORDER)[number];
+  /** The step on screen, and the furthest one reached; earlier steps stay one click away. */
+  let step: StepId = "check";
+  let reached = 0;
+  let ready = false;
+  const stepBack = root.querySelector<HTMLButtonElement>(".step-back")!;
+  function show(next: StepId) {
+    step = next;
+    const at = ORDER.indexOf(next);
+    reached = Math.max(reached, at);
+    for (const section of root.querySelectorAll<HTMLElement>(".settings .step")) {
+      section.hidden = section.dataset.step !== next;
+      section.querySelector(".step-count")!.textContent = `Step ${at + 1} of ${ORDER.length}`;
+    }
+    for (const part of root.querySelectorAll<HTMLElement>("[data-part]")) {
+      const index = ORDER.indexOf(part.dataset.part as StepId);
+      const button = part.querySelector("button")!;
+      button.disabled = index > reached;
+      if (index === at) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+      if (part.dataset.part !== "check") {
+        part.dataset.state = index === at ? "current" : index < reached ? "done" : "";
+      }
+    }
+    stepBack.hidden = at === 0;
+    save.textContent = at === ORDER.length - 1 ? "Save and start" : "Next";
+    save.disabled = next === "check" && !ready;
+    showError(formError, null);
+  }
   for (const part of root.querySelectorAll<HTMLElement>("[data-part]")) {
     part.querySelector("button")!.addEventListener("click", () => {
-      root.querySelector(`#part-${part.dataset.part}`)?.scrollIntoView({ behavior: "smooth" });
+      show(part.dataset.part as StepId);
     });
   }
+  stepBack.addEventListener("click", () => show(ORDER[Math.max(0, ORDER.indexOf(step) - 1)]!));
 
   const input = (name: string) => form.querySelector<HTMLInputElement>(`[name=${name}]`)!;
   const cloudflare = form.querySelector<HTMLElement>(".cloudflare")!;
@@ -419,8 +471,10 @@ export async function startRun(
           return row;
         }),
       );
-      form.hidden = !result.ready || !wantForm;
+      ready = result.ready;
+      form.hidden = !wantForm;
       checkPart.dataset.state = result.ready ? "done" : "blocked";
+      if (step === "check") save.disabled = !ready;
     } catch (problem) {
       items.replaceChildren(
         Object.assign(document.createElement("li"), {
@@ -428,7 +482,10 @@ export async function startRun(
           textContent: message(problem),
         }),
       );
-      form.hidden = true;
+      ready = false;
+      checkPart.dataset.state = "blocked";
+      form.hidden = !wantForm;
+      if (step === "check") save.disabled = true;
     } finally {
       checkAgain.disabled = false;
     }
@@ -549,6 +606,10 @@ export async function startRun(
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     showError(formError, null);
+    if (step === "check") {
+      if (ready) show("model");
+      return;
+    }
     const typed = settings();
     const missing = (
       [
@@ -557,8 +618,14 @@ export async function startRun(
       ] as const
     ).find(([name]) => !input(name).value.trim());
     if (missing) {
+      const at = input(missing[0]).closest<HTMLElement>(".step")!.dataset.step as StepId;
+      if (at !== step) show(at);
       showError(formError, `Enter ${missing[1]}.`);
       input(missing[0]).focus();
+      return;
+    }
+    if (step === "model") {
+      show("addresses");
       return;
     }
     save.disabled = true;
@@ -673,6 +740,8 @@ export async function startRun(
   });
   root.querySelector(".change")!.addEventListener("click", () => {
     wantForm = true;
+    here.hidden = true;
+    show("check");
     void check();
   });
   tryAgain.addEventListener("click", () => {
@@ -709,5 +778,6 @@ export async function startRun(
     listBackups(saved.backups);
   }
   showWay();
+  show("check");
   await check();
 }

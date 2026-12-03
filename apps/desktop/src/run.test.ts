@@ -84,6 +84,14 @@ function fill(root: Element, { cloudflare = false } = {}) {
   for (const [name, value] of Object.entries(values)) {
     $<HTMLInputElement>(root, `[name=${name}]`).value = value;
   }
+  goTo(root, "addresses");
+}
+
+/** Presses Next until a step shows, as a person would. */
+function goTo(root: Element, step: "check" | "model" | "addresses") {
+  for (let tries = 0; tries < 3 && $<HTMLElement>(root, `[data-step=${step}]`).hidden; tries++) {
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+  }
 }
 
 function choose(root: Element, way: "own" | "cloudflare") {
@@ -104,7 +112,7 @@ afterEach(() => {
 });
 
 describe("the setup's layout", () => {
-  test("lists its parts beside the form, each going to its section", async () => {
+  test("lists its steps beside the form, one on screen at a time", async () => {
     const { root } = await render(fakeApi().api);
     const parts = [...root.querySelectorAll<HTMLElement>(".parts [data-part]")];
     expect(parts.map((part) => part.textContent?.replace(/\s+/g, " ").trim())).toEqual([
@@ -115,10 +123,44 @@ describe("the setup's layout", () => {
     for (const part of parts) {
       expect(root.querySelector(`#part-${part.dataset.part}`)).not.toBeNull();
     }
-    const scroll = vi.fn();
-    $<HTMLElement>(root, "#part-model").scrollIntoView = scroll;
-    $<HTMLButtonElement>(root, "[data-part=model] button").click();
-    expect(scroll).toHaveBeenCalled();
+    const showing = () =>
+      [...root.querySelectorAll<HTMLElement>(".settings .step")]
+        .filter((step) => !step.hidden)
+        .map((step) => step.dataset.step);
+    const current = () => $<HTMLElement>(root, ".part[aria-current=step]").closest("li")!;
+    expect(showing()).toEqual(["check"]);
+    expect(current().dataset.part).toBe("check");
+    expect($<HTMLButtonElement>(root, ".step-back").hidden).toBe(true);
+    expect($(root, ".settings button[type=submit]").textContent).toBe("Next");
+    // Steps not reached yet can't be skipped to.
+    expect($<HTMLButtonElement>(root, "[data-part=addresses] button").disabled).toBe(true);
+
+    goTo(root, "model");
+    expect(showing()).toEqual(["model"]);
+    expect(current().dataset.part).toBe("model");
+    expect($<HTMLButtonElement>(root, ".step-back").hidden).toBe(false);
+
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "sk-or-key";
+    goTo(root, "addresses");
+    expect(showing()).toEqual(["addresses"]);
+    expect($<HTMLElement>(root, "[data-part=model]").dataset.state).toBe("done");
+    expect($(root, ".settings button[type=submit]").textContent).toBe("Save and start");
+
+    $<HTMLButtonElement>(root, ".step-back").click();
+    expect(showing()).toEqual(["model"]);
+    $<HTMLButtonElement>(root, "[data-part=addresses] button").click();
+    expect(showing()).toEqual(["addresses"]);
+    $<HTMLButtonElement>(root, "[data-part=check] button").click();
+    expect(showing()).toEqual(["check"]);
+  });
+
+  test("goes on from the model only with its key", async () => {
+    const { root } = await render(fakeApi().api);
+    goTo(root, "model");
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    expect($(root, ".settings .error").textContent).toBe("Enter the OpenRouter key.");
+    expect($<HTMLElement>(root, "[data-step=model]").hidden).toBe(false);
+    expect($<HTMLButtonElement>(root, "[data-part=addresses] button").disabled).toBe(true);
   });
 
   test("marks the computer check done, or blocked when something is missing", async () => {
@@ -190,12 +232,16 @@ describe("running it on this computer", () => {
     const { root } = await render(fakeApi({ check }).api);
     expect($(root, "[data-id=docker]").textContent).toContain("Open Docker Desktop.");
     expect($(root, "[data-id=docker]").className).toContain("fail");
-    expect($<HTMLFormElement>(root, ".settings").hidden).toBe(true);
+    const next = $<HTMLButtonElement>(root, ".settings button[type=submit]");
+    expect(next.disabled).toBe(true);
+    expect($<HTMLButtonElement>(root, "[data-part=model] button").disabled).toBe(true);
 
     check.mockResolvedValue(READY);
     $<HTMLButtonElement>(root, ".check-again").click();
     await flush();
-    expect($<HTMLFormElement>(root, ".settings").hidden).toBe(false);
+    expect(next.disabled).toBe(false);
+    next.click();
+    expect($<HTMLElement>(root, "[data-step=model]").hidden).toBe(false);
   });
 
   test("asks for each setting it lacks", async () => {
@@ -206,9 +252,11 @@ describe("running it on this computer", () => {
     $<HTMLFormElement>(root, ".settings").requestSubmit();
     await flush();
     expect($(root, ".settings .error").textContent).toBe("Enter the OpenRouter key.");
+    expect($<HTMLElement>(root, "[data-step=model]").hidden).toBe(false);
     expect(document.activeElement).toBe($(root, "[name=modelKey]"));
     $<HTMLInputElement>(root, "[name=modelKey]").value = "sk-or-key";
     $<HTMLInputElement>(root, "[name=agent]").value = "";
+    goTo(root, "addresses");
     $<HTMLFormElement>(root, ".settings").requestSubmit();
     await flush();
     expect($(root, ".settings .error").textContent).toBe("Enter the agent server's address.");
@@ -243,6 +291,7 @@ describe("running it on this computer", () => {
     expect($(root, ".settings .error").textContent).toBe("Enter the Vercel AI Gateway key.");
 
     $<HTMLInputElement>(root, "[name=modelKey]").value = "vck-key";
+    goTo(root, "addresses");
     $<HTMLFormElement>(root, ".settings").requestSubmit();
     await vi.waitFor(() =>
       expect(api.save).toHaveBeenCalledWith(
