@@ -46,8 +46,18 @@ const START_TTL_MS = 15 * 60 * 1000;
 const RENEW_MS = 5 * 60 * 1000;
 
 /** Whether this dashboard has a Google app set up. */
+/**
+ * Google Drive stays hidden while GOOGLE_DRIVE_OFF is "true": a dashboard whose Google app is
+ * still waiting for Google to approve the Drive scope keeps it out of sight until then.
+ */
+function hidden(): boolean {
+  return process.env.GOOGLE_DRIVE_OFF === "true";
+}
+
 function ready(): boolean {
-  return Boolean(process.env.GOOGLE_MEET_CLIENT_ID && process.env.GOOGLE_MEET_CLIENT_SECRET);
+  return (
+    !hidden() && Boolean(process.env.GOOGLE_MEET_CLIENT_ID && process.env.GOOGLE_MEET_CLIENT_SECRET)
+  );
 }
 
 function clientFields() {
@@ -94,6 +104,7 @@ export const forTeam = query({
       .take(20);
     return {
       ready: ready(),
+      hidden: hidden(),
       me: mine
         ? {
             googleName: mine.googleName,
