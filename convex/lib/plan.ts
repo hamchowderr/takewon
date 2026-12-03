@@ -56,5 +56,5 @@ export function teamsPerUserLimit(): number | undefined {
 
 /** The message for a paid feature the copy's edition does not include. */
 export function needsLicence(feature: Feature): string {
-  return `${FEATURE_LABELS[feature]} needs a Takewon licence key.`;
+  return `${FEATURE_LABELS[feature]} needs a takewon licence key.`;
 }

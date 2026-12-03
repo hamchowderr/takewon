@@ -116,7 +116,7 @@ export const findInLibrary = createTool({
           transcript: transcriptNote(hit),
           storage:
             hit.storedElsewhere === "hosted"
-              ? "On Takewon's storage, from before the team switched to its own server. It still works."
+              ? "On takewon's storage, from before the team switched to its own server. It still works."
               : hit.storedElsewhere === "earlier"
                 ? "On the storage the team used before it switched servers. It can no longer be reached; it must be uploaded again."
                 : null,

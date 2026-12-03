@@ -113,7 +113,7 @@ test("on the Agent page the owner publishes instructions and puts an old version
   const bar = jordan.getByRole("region", { name: "Unpublished changes" });
   await instructions.fill("Captions never in all capitals.\nClips no longer than 45 seconds.");
   await jordan.getByRole("button", { name: "Save To Draft" }).click();
-  await expect(bar).toContainText("The agent uses Takewon's own setup until you publish.");
+  await expect(bar).toContainText("The agent uses takewon's own setup until you publish.");
   await bar.getByRole("button", { name: "Publish" }).click();
   await bar.getByLabel("What changed").fill("First rules");
   await bar.getByRole("button", { name: "Publish Version 1" }).click();
@@ -141,12 +141,12 @@ test("on the Agent page the owner publishes instructions and puts an old version
   await expect(instructions).toHaveValue(/45 seconds/);
 });
 
-test("Skills lists Takewon's own skills and asks Takewon to make the team's", async () => {
+test("Skills lists takewon's own skills and asks takewon to make the team's", async () => {
   await jordan.goto("/agent?tab=skills");
-  await expect(jordan.getByRole("list", { name: "Takewon's own skills" })).toBeVisible();
-  await jordan.getByRole("button", { name: /Ask Takewon To Make One/ }).click();
+  await expect(jordan.getByRole("list", { name: "takewon's own skills" })).toBeVisible();
+  await jordan.getByRole("button", { name: /Ask takewon To Make One/ }).click();
   const panel = jordan.getByRole("complementary", { name: "Try It" });
-  await expect(panel.getByPlaceholder("Tell Takewon what skill to make…")).toBeFocused();
+  await expect(panel.getByPlaceholder("Tell takewon what skill to make…")).toBeFocused();
   await panel.getByRole("button", { name: "Try It" }).click();
   await expect(panel.getByPlaceholder("Ask something to try it…")).toBeVisible();
 });
@@ -166,22 +166,35 @@ test("a member sees the team's settings and agent but cannot change them", async
   await expect(maya.getByRole("button", { name: /Add From Library/ })).toHaveCount(0);
 });
 
-test("What It Can Do lists what this agent server has, what it asks first and what it can't", async () => {
+test("What It Can Do lists what this agent server has, grouped, and says what asks first", async () => {
   await jordan.goto("/agent?tab=abilities");
-  const can = jordan.getByRole("list", { name: "It can", exact: true });
-  await expect(can.getByText("Build And Change Automations")).toBeVisible();
-  await expect(can.getByText("Try Them On Your Files")).toBeVisible();
-  // The test agent server has no sandbox, so there is no browser and no Code helper.
-  await expect(can.getByText("Use A Browser")).toHaveCount(0);
-  // A self-hosted owner runs the server, so is told what is off and how to switch it on.
-  const off = jordan.getByRole("list", { name: "Off on your agent server" });
-  await expect(off.getByText("Use A Browser")).toBeVisible();
+  const automations = jordan.getByRole("list", { name: "Automations", exact: true });
+  const build = automations
+    .getByRole("listitem")
+    .filter({ hasText: "Build And Change Automations" });
+  await expect(build.getByText("Asks First")).toBeVisible();
+  await expect(automations.getByText("Try Them On Your Files")).toBeVisible();
+  const files = jordan.getByRole("list", { name: "Your Files", exact: true });
   await expect(
-    jordan.getByRole("list", { name: "It asks you first" }).getByText(/changing one/),
+    files
+      .getByRole("listitem")
+      .filter({ hasText: "Read What Your Team Has" })
+      .getByText("On Its Own"),
   ).toBeVisible();
-  await expect(
-    jordan.getByRole("list", { name: "It can't" }).getByText(/Delete your files/),
-  ).toBeVisible();
+  // The test agent server has no sandbox, so there is no browser: a self-hosted owner sees
+  // it as Off, with a link to where it is switched on, and no setting names on the page.
+  const browser = jordan
+    .getByRole("list", { name: "The Web", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: "Use A Browser" });
+  await expect(browser.getByText("Off", { exact: true })).toBeVisible();
+  await expect(jordan.getByRole("link", { name: "See how" })).toHaveAttribute(
+    "href",
+    /self-hosting\.md#agent-server/,
+  );
+  await expect(jordan.getByRole("main")).not.toContainText(
+    /WORKSPACE_BROWSER|AGENT_STUDIO|It Can't/,
+  );
   // Settings → Agent names the model a team on Default gets.
   await jordan.goto("/settings/agent");
   await card(jordan).getByRole("combobox", { name: "Model" }).click();
@@ -201,7 +214,7 @@ test("the owner of a self-hosted copy opens Mastra Studio, already signed in", a
   await expect(studio).not.toHaveURL(/auth_header/);
   // Its own calls to the agent server go through signed in, so it lists the agent. (A
   // reload would drop the token, which Studio keeps in memory only.)
-  await expect(studio.getByText("Takewon").first()).toBeVisible({ timeout: 30_000 });
+  await expect(studio.getByText("takewon").first()).toBeVisible({ timeout: 30_000 });
   await studio.close();
 });
 

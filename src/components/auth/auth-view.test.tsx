@@ -59,7 +59,7 @@ beforeEach(() => {
 describe("signing in", () => {
   test("is titled with the product's name and asks for email and password", () => {
     show("signIn");
-    expect(screen.getByRole("heading", { level: 1, name: "Sign in to Takewon" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in to takewon" })).toBeTruthy();
     expect(screen.getByLabelText("Email address")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
   });
@@ -91,7 +91,7 @@ describe("creating an account", () => {
   test("on the hosted dashboard, says it is free for 3 days with no card", () => {
     show("signUp", { edition: "hosted", trialDays: 3 });
     expect(
-      screen.getByRole("heading", { level: 1, name: "Create your Takewon account" }),
+      screen.getByRole("heading", { level: 1, name: "Create your takewon account" }),
     ).toBeTruthy();
     expect(screen.getByText(/Free for 3 days, with no card needed\./)).toBeTruthy();
     expect(screen.queryByLabelText(/card/i)).toBeNull();
@@ -104,10 +104,10 @@ describe("creating an account", () => {
 
   test("on an invite-only copy, says an invitation is needed", () => {
     show("signUp", { inviteOnly: true });
-    expect(screen.getByText(/invite-only/)).toBeTruthy();
+    expect(screen.getByText(/by invitation only/)).toBeTruthy();
   });
 
-  test("on the hosted Takewon in its closed beta, points strangers at the beta form", () => {
+  test("on the hosted takewon in its closed beta, points strangers at the beta form", () => {
     show("signUp", {
       edition: "hosted",
       trialDays: 3,
@@ -130,7 +130,7 @@ describe("creating an account", () => {
     });
     answerQuery(api.access.signUpAllowed, ({ email }: Record<string, unknown>) =>
       email === "stranger@example.test"
-        ? "Takewon is in a closed beta. Join the beta at takewon.com/beta and you'll get an invite by email."
+        ? "takewon is in a closed beta. Join the beta at takewon.com/beta and you'll get an invite by email."
         : null,
     );
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam Lee" } });

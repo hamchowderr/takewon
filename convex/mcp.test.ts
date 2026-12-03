@@ -146,7 +146,7 @@ describe("the MCP server", () => {
     expect(hello.body.result).toMatchObject({
       protocolVersion: "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "takewon", title: "Takewon" },
+      serverInfo: { name: "takewon", title: "takewon" },
     });
     const notified = await t.fetch("/mcp", {
       method: "POST",
@@ -234,7 +234,7 @@ describe("the MCP server", () => {
     expect(found.isError).toBe(false);
     expect(found.data.entries[0]).toMatchObject({
       id: "builtin:piece/lower_third",
-      owner: "Takewon",
+      owner: "takewon",
       address: expect.stringContaining("/effects/view?id=builtin%3Apiece%2Flower_third"),
     });
     const read = await call(t, key, "get_style", { id: "builtin:piece/lower_third" });
@@ -301,7 +301,7 @@ describe("the MCP server", () => {
     ).toMatchObject({ isError: true, text: expect.stringMatching(/no scripts/) });
   });
 
-  test("drafts an edit style from a description, checked like Takewon's own", async () => {
+  test("drafts an edit style from a description, checked like takewon's own", async () => {
     const { t, key } = await setUp();
     const drafted = await call(t, key, "draft_edit_style", {
       name: "Quiet Morning",
@@ -370,7 +370,7 @@ describe("the MCP server", () => {
     });
   });
 
-  test("asks Takewon support as the person, filed under the category given", async () => {
+  test("asks takewon support as the person, filed under the category given", async () => {
     const { t, key } = await setUp();
     const asked = await call(t, key, "ask_for_help", {
       subject: "The Clips step keeps failing",
@@ -1612,7 +1612,7 @@ describe("autocomplete, attachable automations and runs, events and the server c
     expect(card).toMatchObject({
       $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
       name: "com.takewon/takewon",
-      title: "Takewon",
+      title: "takewon",
       version: expect.any(String),
       description: expect.stringContaining("Your content, social media ready."),
       remotes: [

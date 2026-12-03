@@ -183,7 +183,7 @@ describe("a page's tour", () => {
     answerQuery(api.tours.ended, true);
     const view = renderPage({ ready: false });
     fireEvent.click(screen.getByRole("button", { name: "Dashboard tour" }));
-    expect(card()).toHaveTextContent("Welcome to Takewon");
+    expect(card()).toHaveTextContent("Welcome to takewon");
     answerQuery(api.tours.ended, false);
     view.rerender(
       <TooltipProvider>
@@ -195,7 +195,7 @@ describe("a page's tour", () => {
       </TooltipProvider>,
     );
     await act(async () => {});
-    expect(card()).toHaveTextContent("Welcome to Takewon");
+    expect(card()).toHaveTextContent("Welcome to takewon");
   });
 });
 

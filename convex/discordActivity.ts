@@ -80,7 +80,7 @@ export const keyFor = internalMutation({
     if (people.length === 0) {
       return {
         message:
-          "Link your Discord in Takewon first (Settings, Discord), then ask the agent for an upload page again.",
+          "Link your Discord in takewon first (Settings, Discord), then ask the agent for an upload page again.",
       };
     }
     const now = Date.now();
