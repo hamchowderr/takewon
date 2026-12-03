@@ -24,11 +24,13 @@ import {
   SOUND_LEVELS,
 } from "@takewon/automation-core";
 import { useMutation } from "convex/react";
-import { Check } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
   FieldContent,
@@ -115,20 +117,6 @@ function Choice<T extends string>({
         </SelectContent>
       </Select>
     </Field>
-  );
-}
-
-function Tick({ on }: { on: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
-        on ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/60",
-      )}
-    >
-      {on && <Check className="size-3" />}
-    </span>
   );
 }
 
@@ -265,7 +253,16 @@ export function MotionCard({
                       Where your motion graphics start. Pick the one closest to your videos, then
                       change anything below. A step can still use another one.
                     </FieldDescription>
-                    <div className="flex flex-col gap-5" role="radiogroup" aria-label="Style">
+                    <RadioGroup
+                      value={shown.preset ?? ""}
+                      onValueChange={(id) => {
+                        const next = presets.find((preset) => preset.id === id);
+                        if (next) pick(next);
+                      }}
+                      disabled={!canEdit}
+                      aria-label="Style"
+                      className="flex flex-col gap-5"
+                    >
                       {PRESET_GROUPS.map((group) => {
                         const inGroup = presets.filter((preset) => preset.group === group);
                         if (inGroup.length === 0) return null;
@@ -274,15 +271,10 @@ export function MotionCard({
                             <p className="text-muted-foreground text-xs font-medium">{group}</p>
                             <div className="grid gap-1.5 sm:grid-cols-2">
                               {inGroup.map((preset) => {
-                                const on = preset.id === shown.preset;
                                 return (
-                                  <button
+                                  <RadioGroupPrimitive.Item
                                     key={preset.id}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={on}
-                                    disabled={!canEdit}
-                                    onClick={() => pick(preset)}
+                                    value={preset.id}
                                     {...hover(`preset-${preset.id}`)}
                                     className={cn(
                                       "choice-tile focus-visible:ring-ring/50 flex flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-60",
@@ -292,14 +284,14 @@ export function MotionCard({
                                     <span className="text-muted-foreground text-xs leading-snug">
                                       {preset.bestFor}
                                     </span>
-                                  </button>
+                                  </RadioGroupPrimitive.Item>
                                 );
                               })}
                             </div>
                           </div>
                         );
                       })}
-                    </div>
+                    </RadioGroup>
                   </FieldSet>
 
                   <FieldSet>
@@ -388,29 +380,28 @@ export function MotionCard({
                       {MOTION_PIECES.map((piece) => {
                         const on = shown.style.pieces.includes(piece.type);
                         return (
-                          <button
+                          <label
                             key={piece.type}
-                            type="button"
-                            role="checkbox"
-                            aria-checked={on}
-                            disabled={!canEdit}
-                            onClick={() => togglePiece(piece.type)}
                             {...hover(`piece-${piece.type}`)}
                             className={cn(
-                              "bg-surface hover:bg-muted focus-visible:ring-ring/50 flex items-start gap-2.5 rounded-lg px-3 py-2 text-left outline-none transition-colors focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-60",
+                              "bg-surface hover:bg-muted has-focus-visible:ring-ring/50 flex cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 text-left transition-colors has-focus-visible:ring-3",
                               on && "bg-primary/10 hover:bg-primary/15",
+                              !canEdit && "pointer-events-none opacity-60",
                             )}
                           >
-                            <span className="pt-0.5">
-                              <Tick on={on} />
-                            </span>
+                            <Checkbox
+                              checked={on}
+                              disabled={!canEdit}
+                              onCheckedChange={() => togglePiece(piece.type)}
+                              className="mt-0.5"
+                            />
                             <span className="flex flex-col gap-0.5">
                               <span className="text-sm font-medium">{piece.title}</span>
                               <span className="text-muted-foreground text-xs leading-snug">
                                 {piece.description}
                               </span>
                             </span>
-                          </button>
+                          </label>
                         );
                       })}
                     </div>

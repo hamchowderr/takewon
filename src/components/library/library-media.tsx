@@ -8,6 +8,8 @@ import { Star } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { RadioGroup } from "@/components/ui/radio-group";
 
 export type LibraryKind = "video" | "audio" | "image" | "other";
 
@@ -156,22 +158,23 @@ export function StarRating({
     );
   }
   return (
-    <div
-      className="inline-flex items-center"
-      role="radiogroup"
+    <RadioGroup
+      value={value === null ? "" : String(value)}
+      onValueChange={(next) => onChange(Number(next))}
+      orientation="horizontal"
+      className="inline-flex w-auto items-center gap-0"
       aria-label={label}
       onPointerLeave={() => setHover(null)}
     >
       {[1, 2, 3, 4, 5].map((star) => (
-        <button
+        <RadioGroupPrimitive.Item
           key={star}
-          type="button"
-          role="radio"
-          aria-checked={value === star}
+          value={String(star)}
           aria-label={star === 1 ? "1 star" : `${star} stars`}
           className="focus-visible:ring-ring/50 rounded p-0.5 outline-none focus-visible:ring-2 pointer-coarse:p-2.5"
           onPointerEnter={() => setHover(star)}
-          onClick={() => onChange(value === star ? null : star)}
+          // Picking the stars already picked clears the rating.
+          onClick={() => value === star && onChange(null)}
         >
           <Star
             className={cn(
@@ -181,8 +184,8 @@ export function StarRating({
             )}
             aria-hidden="true"
           />
-        </button>
+        </RadioGroupPrimitive.Item>
       ))}
-    </div>
+    </RadioGroup>
   );
 }

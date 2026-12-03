@@ -11,6 +11,7 @@ import { type DragEvent, type FormEvent, type ReactNode, useState } from "react"
 import { toast } from "sonner";
 
 import { KindIcon, StatusIcon, statusLabel } from "@/components/projects/slot-status";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -458,28 +459,28 @@ function AddPost({
       )}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 text-sm font-medium">When</legend>
-        {(
-          [
-            ["queue", "Next Free Slot"],
-            ["later", "Not Scheduled Yet"],
-            ["time", "Pick A Time"],
-          ] as const
-        ).map(([value, label]) => (
-          <label
-            key={value}
-            className="choice-tile has-focus-visible:ring-ring/50 flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm has-focus-visible:ring-3"
-          >
-            <input
-              type="radio"
-              name="post-when"
-              value={value}
-              checked={when === value}
-              onChange={() => setWhen(value)}
-              className="accent-foreground"
-            />
-            {label}
-          </label>
-        ))}
+        <RadioGroup
+          value={when}
+          onValueChange={(next) => setWhen(next as typeof when)}
+          aria-label="When"
+          className="gap-1.5"
+        >
+          {(
+            [
+              ["queue", "Next Free Slot"],
+              ["later", "Not Scheduled Yet"],
+              ["time", "Pick A Time"],
+            ] as const
+          ).map(([value, label]) => (
+            <label
+              key={value}
+              className="choice-tile has-focus-visible:ring-ring/50 flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm has-focus-visible:ring-3"
+            >
+              <RadioGroupItem value={value} />
+              {label}
+            </label>
+          ))}
+        </RadioGroup>
         {when === "time" && (
           <Input
             type="datetime-local"

@@ -10,6 +10,8 @@ import {
 import { RectangleHorizontal, RectangleVertical, Smartphone, Square } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { RadioGroup } from "@/components/ui/radio-group";
 
 // The outline drawn on each tile, in the shape its clips are made.
 const OUTLINE: Record<Frame, string> = {
@@ -55,22 +57,20 @@ export function PlatformPicker({
   const selected = PLATFORMS.find((platform) => platform.name === value);
   return (
     <div className="flex flex-col gap-3">
-      <div
-        role="radiogroup"
+      <RadioGroup
+        value={value ?? ""}
+        onValueChange={(platform) => onChange(platform as PlatformName)}
+        disabled={disabled}
         aria-label="Platform"
         className={cn("grid grid-cols-2 gap-2", !compact && "sm:grid-cols-3")}
       >
         {PLATFORMS.map((platform) => {
           const on = platform.name === value;
           return (
-            <button
+            <RadioGroupPrimitive.Item
               key={platform.name}
-              type="button"
-              role="radio"
-              aria-checked={on}
+              value={platform.name}
               aria-label={`${platform.name}, ${frameName(platform.frame).toLowerCase()}, up to ${formatLimit(platform.maxSeconds)}`}
-              disabled={disabled}
-              onClick={() => onChange(platform.name)}
               className={cn(
                 "choice-tile focus-visible:ring-ring/50 grid grid-cols-[auto_minmax(0,1fr)] items-center rounded-lg text-left focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-60",
                 // In a narrow panel the tiles are tighter, so whole names fit without scrolling.
@@ -94,10 +94,10 @@ export function PlatformPicker({
               <span className="text-muted-foreground font-mono text-[11px]">
                 up to {formatLimit(platform.maxSeconds)}
               </span>
-            </button>
+            </RadioGroupPrimitive.Item>
           );
         })}
-      </div>
+      </RadioGroup>
       {selected && (
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
           {(() => {

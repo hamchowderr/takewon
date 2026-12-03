@@ -39,4 +39,18 @@ describe("stack components", () => {
   test("placeholders use Skeleton, not a pulsing grey block", () => {
     expect(hits(/bg-muted\b[^"'`]*animate-pulse|animate-pulse[^"'`]*bg-muted\b/)).toEqual([]);
   });
+
+  test("choices use RadioGroup and Checkbox, not hand-built radios or checkboxes", () => {
+    // The Support page and agent settings are being reworked in their own changes.
+    const found = hits(/role="(radio|radiogroup|checkbox)"/).filter(
+      (hit) =>
+        !hit.startsWith("components/support/categories.tsx") &&
+        !hit.startsWith("components/settings/agent-card.tsx"),
+    );
+    expect(found).toEqual([]);
+  });
+
+  test("radios use RadioGroupItem, not a native radio", () => {
+    expect(hits(/type="radio"/)).toEqual([]);
+  });
 });
