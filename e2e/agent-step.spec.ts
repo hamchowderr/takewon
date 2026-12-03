@@ -52,6 +52,16 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   await expect(box).toContainText("Answers in text");
   await shot(page, "agent-step-text");
 
+  // Insert Data puts a placeholder in, and the prompt reads back in plain words.
+  await panel.getByRole("button", { name: "Insert Data" }).click();
+  await expect(panel.getByText(/Values show here once the automation has run/)).toBeVisible();
+  await panel.getByRole("textbox", { name: "Prompt" }).press("End");
+  await panel.getByRole("button", { name: "Who It Is For" }).click();
+  await expect(panel.getByRole("textbox", { name: "Prompt" })).toHaveValue(/\{\{client\.name\}\}$/);
+  await expect(panel.getByText(/It reads: .*\[Who It Is For\]/)).toBeVisible();
+  await shot(page, "agent-step-insert");
+  await panel.getByRole("button", { name: "Insert Data" }).click();
+
   await panel.getByRole("radio", { name: "Fields" }).click();
   await panel.getByRole("textbox", { name: "Field 1 name" }).fill("Post");
   await expect(panel.getByText(/needs a name in lowercase letters/)).toBeVisible();
@@ -73,7 +83,9 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   await page.reload();
   await expect(box).toContainText("Answers in 2 fields", { timeout: 30_000 });
   await box.click();
-  await expect(panel.getByRole("textbox", { name: "Prompt" })).toHaveValue(/fits LinkedIn best/);
+  await expect(panel.getByRole("textbox", { name: "Prompt" })).toHaveValue(
+    /fits LinkedIn best.*\{\{client\.name\}\}/s,
+  );
   await expect(panel.getByRole("textbox", { name: "Field 2 name" })).toHaveValue("why");
 
   // On a phone the panel stacks its two settings and nothing runs off the screen.

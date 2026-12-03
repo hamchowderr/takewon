@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Doc } from "./_generated/dataModel";
+import { api } from "./_generated/api";
 import { fileNames, nowIn } from "./agentStep";
 import { addPerson, addTeam, backend } from "./test.setup";
 
@@ -83,7 +84,7 @@ async function setUp(
       const of = (id: string) => steps.find((step) => step.nodeId === id)!;
       return { run, agent: of("agent"), after: of("after") };
     });
-  return { t, start, state };
+  return { t, start, state, maya, automationId };
 }
 
 /** Answers the agent server's calls with `answer`, and keeps what was asked. */
@@ -227,6 +228,28 @@ describe("Agent step", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(asked).toHaveLength(0);
     expect((await state()).agent.error).toBe("Nothing to fill in for {{project.name}}.");
+  });
+
+  test("Insert data shows the last run's values, to members only", async () => {
+    vi.useFakeTimers();
+    agentAnswers({ picked: ["interview cut.mp4"], why: "It opens on the joke." });
+    const { t, start, maya, automationId } = await setUp({ prompt: "Pick.", answer: "pick-files" });
+    const outsider = await addPerson(t, "Outsider");
+    expect(await maya.as.query(api.insertData.lastRun, { automationId })).toBeNull();
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const last = await maya.as.query(api.insertData.lastRun, { automationId });
+    expect(last?.trigger).toMatchObject({ file_url: CLIP, "body.title": "Episode 4" });
+    expect(last?.run).toMatchObject({
+      "run.automation": "Weekly clips",
+      "client.name": "Salt House's own brand",
+    });
+    expect(last?.steps.agent).toEqual({
+      urls: "1 file",
+      "result.picked": "1 item",
+      "result.why": "It opens on the joke.",
+    });
+    expect(await outsider.as.query(api.insertData.lastRun, { automationId })).toBeNull();
   });
 
   test("a picked name that matches no file hands nothing on", async () => {

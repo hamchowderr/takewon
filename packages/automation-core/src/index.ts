@@ -6,6 +6,7 @@ export * from "./schedule";
 export * from "./stock";
 export * from "./starters";
 export * from "./templates";
+export * from "./insert-data";
 export * from "./clips";
 export * from "./follow";
 export * from "./setup";
