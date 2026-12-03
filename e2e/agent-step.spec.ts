@@ -78,6 +78,22 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   await expect(box).toContainText("Answers in 2 fields");
   await shot(page, "agent-step-fields");
 
+  // A step becomes a tool the agent may run; the agent decides where the trim starts.
+  await panel.getByRole("button", { name: "Add Tool" }).click();
+  await page.getByPlaceholder("Find a step").fill("Trim video");
+  await page.getByRole("option", { name: "Trim video" }).click();
+  await expect(panel.getByRole("textbox", { name: "Name the Agent Sees" })).toHaveValue(
+    "trim_video",
+  );
+  await panel.getByRole("button", { name: /More Settings/ }).click();
+  await panel
+    .getByRole("radiogroup", { name: /^Start/ })
+    .getByRole("radio", { name: "Agent Decides" })
+    .click();
+  await expect(panel.getByText(/The agent decides Start\./)).toBeVisible();
+  await panel.getByRole("textbox", { name: "Name the Agent Sees" }).scrollIntoViewIfNeeded();
+  await shot(page, "agent-step-tool");
+
   await page.getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
   await page.reload();
@@ -87,6 +103,9 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
     /fits LinkedIn best.*\{\{client\.name\}\}/s,
   );
   await expect(panel.getByRole("textbox", { name: "Field 2 name" })).toHaveValue("why");
+  await expect(panel.getByRole("button", { name: /Trim video/ })).toContainText(
+    "The agent decides Start.",
+  );
 
   // On a phone the panel stacks its two settings and nothing runs off the screen.
   await page.setViewportSize({ width: 402, height: 874 });
