@@ -117,6 +117,40 @@ pub struct Settings {
     /// person's own reverse proxy.
     #[serde(default)]
     pub tunnel: bool,
+    /// Runs a toolkit on this computer, with the bucket above. Otherwise the person has a
+    /// toolkit already, connects it in the dashboard, and the bucket isn't asked for.
+    #[serde(default = "yes")]
+    pub toolkit_here: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// Whether a saved settings file runs the toolkit on this computer.
+pub fn toolkit_here(values: &BTreeMap<String, String>) -> bool {
+    values.get("TOOLKIT_HERE").map(String::as_str) != Some("no")
+}
+
+/// compose.yml for a copy whose toolkit runs elsewhere: without the toolkit and its
+/// Redis, whose required bucket settings Compose would otherwise ask for.
+pub fn without_toolkit(compose: &str) -> String {
+    const LEFT_OUT: [&str; 4] = ["  toolkit:", "  redis:", "  toolkit-work:", "  redis-data:"];
+    let mut out = String::new();
+    let mut skipping = false;
+    for line in compose.lines() {
+        // A service or volume starts at two spaces in; its settings sit deeper.
+        let starts_entry = line.starts_with("  ") && !line.starts_with("   ");
+        let top_level = !line.is_empty() && !line.starts_with(' ');
+        if starts_entry || top_level {
+            skipping = LEFT_OUT.contains(&line);
+        }
+        if !skipping {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
 }
 
 /// How much of the machine the toolkit may take, leaving the rest for everything else.
@@ -189,39 +223,7 @@ pub fn render(
         ),
         ("SITE_URL", address("dashboard", &addresses.dashboard)?),
         ("AGENT_URL", address("agent", &addresses.agent)?),
-        ("TOOLKIT_URL", address("toolkit", &addresses.toolkit)?),
         ("CONVEX_INSTANCE_NAME", "takewon".into()),
-        (
-            "S3_ENDPOINT_URL",
-            address("bucket endpoint", &bucket.endpoint)?,
-        ),
-        (
-            "S3_ACCESS_KEY",
-            needed("bucket access key", &bucket.access_key)?,
-        ),
-        (
-            "S3_SECRET_KEY",
-            needed("bucket secret key", &bucket.secret_key)?,
-        ),
-        ("S3_BUCKET_NAME", needed("bucket name", &bucket.name)?),
-        (
-            "S3_REGION",
-            if bucket.region.trim().is_empty() {
-                "auto".into()
-            } else {
-                needed("bucket region", &bucket.region)?
-            },
-        ),
-        (
-            "S3_PUBLIC_URL",
-            if bucket.public_url.trim().is_empty() {
-                String::new()
-            } else {
-                address("bucket's public", &bucket.public_url)?
-            },
-        ),
-        ("TOOLKIT_CPUS", share.cpus.to_string()),
-        ("TOOLKIT_MEMORY", format!("{}g", share.memory_gb)),
         (
             settings.gateway.key().0,
             needed(settings.gateway.key().1, &settings.model_key)?,
@@ -230,6 +232,46 @@ pub fn render(
         ("CHAT_MODEL", "anthropic/claude-sonnet-5-5".into()),
         ("SIGN_UPS", "invite-only".into()),
     ];
+    if settings.toolkit_here {
+        values.extend([
+            ("TOOLKIT_URL", address("toolkit", &addresses.toolkit)?),
+            (
+                "S3_ENDPOINT_URL",
+                address("bucket endpoint", &bucket.endpoint)?,
+            ),
+            (
+                "S3_ACCESS_KEY",
+                needed("bucket access key", &bucket.access_key)?,
+            ),
+            (
+                "S3_SECRET_KEY",
+                needed("bucket secret key", &bucket.secret_key)?,
+            ),
+            ("S3_BUCKET_NAME", needed("bucket name", &bucket.name)?),
+            (
+                "S3_REGION",
+                if bucket.region.trim().is_empty() {
+                    "auto".into()
+                } else {
+                    needed("bucket region", &bucket.region)?
+                },
+            ),
+            (
+                "S3_PUBLIC_URL",
+                if bucket.public_url.trim().is_empty() {
+                    String::new()
+                } else {
+                    address("bucket's public", &bucket.public_url)?
+                },
+            ),
+            ("TOOLKIT_CPUS", share.cpus.to_string()),
+            ("TOOLKIT_MEMORY", format!("{}g", share.memory_gb)),
+        ]);
+    }
+    values.push((
+        "TOOLKIT_HERE",
+        if settings.toolkit_here { "yes" } else { "no" }.into(),
+    ));
     if settings.gateway == Gateway::Netlify {
         values.push((
             "NETLIFY_SITE_ID",
@@ -333,7 +375,12 @@ impl Stack {
             )
         };
         fs::create_dir_all(&self.folder).map_err(problem)?;
-        fs::write(self.folder.join("compose.yml"), COMPOSE).map_err(problem)?;
+        let compose = if toolkit_here(&parse(env)) {
+            COMPOSE.to_string()
+        } else {
+            without_toolkit(COMPOSE)
+        };
+        fs::write(self.folder.join("compose.yml"), compose).map_err(problem)?;
         let path = self.env_path();
         let part = self.folder.join(".env.part");
         fs::write(&part, env).map_err(problem)?;
@@ -417,6 +464,7 @@ mod tests {
                 toolkit: "https://toolkit.example.com".into(),
             },
             tunnel: false,
+            toolkit_here: true,
         }
     }
 
@@ -677,6 +725,99 @@ mod tests {
             .unwrap();
         assert_eq!(stack.values()["TUNNEL_TOKEN"], "newer-token");
         assert!(stack.keep_tunnel_token("bad token").is_err());
+    }
+
+    #[test]
+    fn asks_for_no_bucket_when_the_toolkit_runs_elsewhere() {
+        let elsewhere = Settings {
+            toolkit_here: false,
+            bucket: Bucket {
+                endpoint: String::new(),
+                access_key: String::new(),
+                secret_key: String::new(),
+                name: String::new(),
+                region: String::new(),
+                public_url: String::new(),
+            },
+            addresses: Addresses {
+                toolkit: String::new(),
+                ..settings().addresses
+            },
+            ..settings()
+        };
+        let values = parse(&render(&elsewhere, SHARE, &BTreeMap::new(), counter()).unwrap());
+        assert_eq!(values["TOOLKIT_HERE"], "no");
+        assert!(!toolkit_here(&values));
+        for name in values.keys() {
+            assert!(!name.starts_with("S3_"), "{name} written");
+        }
+        assert!(!values.contains_key("TOOLKIT_URL"));
+        assert!(!values.contains_key("TOOLKIT_CPUS"));
+        // Every value the trimmed compose.yml insists on is still there.
+        let compose = without_toolkit(COMPOSE);
+        for required in compose.split("${").skip(1) {
+            if let Some((name, rest)) = required.split_once(":?") {
+                if !rest.starts_with('}')
+                    && name.chars().all(|c| c.is_ascii_uppercase() || c == '_')
+                {
+                    assert!(
+                        values.get(name).is_some_and(|value| !value.is_empty()),
+                        "{name} is required by compose.yml"
+                    );
+                }
+            }
+        }
+        let here = parse(&render(&settings(), SHARE, &BTreeMap::new(), counter()).unwrap());
+        assert!(toolkit_here(&here));
+        // Copies saved before the choice existed ran the toolkit here.
+        assert!(toolkit_here(&BTreeMap::new()));
+    }
+
+    #[test]
+    fn leaves_the_toolkit_and_its_redis_out_of_compose() {
+        let compose = without_toolkit(COMPOSE);
+        for gone in [
+            "  toolkit:",
+            "  redis:",
+            "  toolkit-work:",
+            "  redis-data:",
+            "S3_",
+        ] {
+            assert!(!compose.contains(gone), "{gone} still there");
+        }
+        for kept in [
+            "  convex:",
+            "  convex-admin:",
+            "  agent:",
+            "  web:",
+            "  setup:",
+            "  tunnel:",
+            "  convex-data:",
+            "  agent-data:",
+            "volumes:",
+        ] {
+            assert!(compose.lines().any(|line| line == kept), "{kept} missing");
+        }
+
+        let folder = tempfile::tempdir().unwrap();
+        let stack = Stack::new(folder.path(), "docker".into());
+        let elsewhere = Settings {
+            toolkit_here: false,
+            ..settings()
+        };
+        stack.save(&elsewhere, SHARE).unwrap();
+        let written = fs::read_to_string(folder.path().join("compose.yml")).unwrap();
+        assert_eq!(written, compose);
+        // The admin key, kept later, keeps the choice too.
+        stack.keep_admin_key("takewon|abc").unwrap();
+        assert!(!fs::read_to_string(folder.path().join("compose.yml"))
+            .unwrap()
+            .contains("  toolkit:"));
+        stack.save(&settings(), SHARE).unwrap();
+        assert_eq!(
+            fs::read_to_string(folder.path().join("compose.yml")).unwrap(),
+            COMPOSE
+        );
     }
 
     #[test]

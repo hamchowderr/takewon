@@ -39,6 +39,7 @@ const NOTHING: StackSaved = {
   tunnel: null,
   usesTunnel: false,
   gateway: null,
+  toolkitHere: false,
 };
 const DOMAIN: Domain = { id: "zone1", name: "example.com", account: "acct1" };
 const MADE = {
@@ -79,8 +80,9 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const $ = <T extends Element>(root: Element, selector: string) => root.querySelector<T>(selector)!;
 
 /** The bucket and keys, and (unless `cloudflare`) addresses of the person's own. */
-function fill(root: Element, { cloudflare = false } = {}) {
+function fill(root: Element, { cloudflare = false, toolkitHere = true } = {}) {
   if (!cloudflare) choose(root, "own");
+  if (toolkitHere) runToolkitHere(root);
   const values: Record<string, string> = {
     endpoint: "https://acct.r2.cloudflarestorage.com",
     name: "videos",
@@ -92,6 +94,12 @@ function fill(root: Element, { cloudflare = false } = {}) {
   for (const [name, value] of Object.entries(values)) {
     $<HTMLInputElement>(root, `[name=${name}]`).value = value;
   }
+}
+
+function runToolkitHere(root: Element) {
+  const radio = $<HTMLInputElement>(root, "[name=toolkitWhere][value=here]");
+  radio.checked = true;
+  radio.dispatchEvent(new Event("change"));
 }
 
 function choose(root: Element, way: "own" | "cloudflare") {
@@ -118,7 +126,7 @@ describe("the setup's layout", () => {
     const parts = [...root.querySelectorAll<HTMLElement>(".parts [data-part]")];
     expect(parts.map((part) => part.textContent?.replace(/\s+/g, " ").trim())).toEqual([
       "1This computer",
-      "2Storage",
+      "2Toolkit",
       "3AI model",
       "4Addresses",
     ]);
@@ -137,6 +145,52 @@ describe("the setup's layout", () => {
     document.body.innerHTML = "";
     const blocked = await render(fakeApi({ check: vi.fn(async () => NO_DOCKER) }).api);
     expect($<HTMLElement>(blocked.root, "[data-part=check]").dataset.state).toBe("blocked");
+  });
+
+  test("asks no bucket of someone who has a toolkit, only of one run here", async () => {
+    const { api } = fakeApi();
+    const { root } = await render(api);
+    const checked = $<HTMLInputElement>(root, "[name=toolkitWhere]:checked");
+    expect(checked.value).toBe("elsewhere");
+    expect($<HTMLElement>(root, ".bucket").hidden).toBe(true);
+    expect($<HTMLElement>(root, ".toolkit-address").hidden).toBe(true);
+
+    fill(root, { toolkitHere: false });
+    for (const name of ["endpoint", "name", "accessKey", "secretKey", "toolkit"]) {
+      $<HTMLInputElement>(root, `[name=${name}]`).value = "";
+    }
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await vi.waitFor(() => expect(api.save).toHaveBeenCalled());
+    expect(vi.mocked(api.save).mock.calls[0][0].toolkitHere).toBe(false);
+
+    runToolkitHere(root);
+    expect($<HTMLElement>(root, ".bucket").hidden).toBe(false);
+    expect($<HTMLElement>(root, ".toolkit-address").hidden).toBe(false);
+  });
+
+  test("asks for the bucket and the toolkit's address when the toolkit runs here", async () => {
+    const { api } = fakeApi();
+    const { root } = await render(api);
+    fill(root);
+    $<HTMLInputElement>(root, "[name=endpoint]").value = "";
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await flush();
+    expect($(root, ".settings .error").textContent).toBe("Enter the bucket endpoint.");
+    $<HTMLInputElement>(root, "[name=endpoint]").value = "https://acct.r2.cloudflarestorage.com";
+    $<HTMLInputElement>(root, "[name=toolkit]").value = "";
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await flush();
+    expect($(root, ".settings .error").textContent).toBe("Enter the toolkit's address.");
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  test("picks running the toolkit here again for a copy that does", async () => {
+    const { api } = fakeApi({
+      saved: vi.fn(async () => ({ ...NOTHING, saved: true, toolkitHere: true })),
+    });
+    const { root } = await render(api);
+    expect($<HTMLInputElement>(root, "[name=toolkitWhere]:checked").value).toBe("here");
+    expect($<HTMLElement>(root, ".bucket").hidden).toBe(false);
   });
 
   test("puts short bucket fields side by side and the save button after every section", async () => {
@@ -323,6 +377,7 @@ describe("running it on this computer", () => {
       tunnel: null,
       usesTunnel: false,
       gateway: "openrouter",
+      toolkitHere: true,
     };
     const { root } = await render(fakeApi({ saved: async () => saved }).api);
     expect($<HTMLInputElement>(root, "[name=way][value=own]").checked).toBe(true);

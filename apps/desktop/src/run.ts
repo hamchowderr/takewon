@@ -25,6 +25,8 @@ export type StackSaved = {
   usesTunnel: boolean;
   /** The AI gateway it has a key for. */
   gateway: Gateway | null;
+  /** Runs its own toolkit here, rather than one the person already has. */
+  toolkitHere: boolean;
 };
 
 /** The AI gateways Mastra has built in, which the agent's model runs through (stack.rs). */
@@ -98,6 +100,8 @@ export type Settings = {
   addresses: { dashboard: string; api: string; site: string; agent: string; toolkit: string };
   /** Reached through the Cloudflare Tunnel the app made. */
   tunnel: boolean;
+  /** Runs a toolkit here with the bucket; otherwise the person connects theirs. */
+  toolkitHere: boolean;
 };
 
 export type Step = "pull" | "start" | "adminKey" | "setup";
@@ -148,7 +152,7 @@ const MARKS = { ok: "✓", warn: "!", fail: "✕" } as const;
 /** The setup's parts, listed beside the form; each scrolls to its section. */
 const PARTS = [
   { id: "check", label: "This computer" },
-  { id: "storage", label: "Storage" },
+  { id: "toolkit", label: "Toolkit" },
   { id: "model", label: "AI model" },
   { id: "addresses", label: "Addresses" },
 ] as const;
@@ -240,21 +244,44 @@ export async function startRun(
         </section>
 
         <form class="settings" novalidate hidden aria-label="Settings">
-          <section class="panel" id="part-storage" aria-labelledby="storage-title">
-            <h2 id="storage-title">Storage</h2>
-            <p class="hint">
-              Videos are kept in your own bucket: Cloudflare R2, AWS S3, Backblaze B2 or any
-              S3-style storage. Only this computer holds its keys.
-            </p>
-            ${field("endpoint", "Bucket endpoint", "For R2: https://&lt;account id&gt;.r2.cloudflarestorage.com")}
-            <div class="row">
-              ${field("name", "Bucket name")} ${field("region", "Region", "Leave empty for R2.")}
+          <section class="panel" id="part-toolkit" aria-labelledby="toolkit-title">
+            <h2 id="toolkit-title">Toolkit</h2>
+            <p class="hint">The toolkit does the video work and keeps the files.</p>
+            <fieldset class="ways toolkit-ways">
+              <legend class="sr-only">Where the toolkit runs</legend>
+              <label class="way">
+                <input type="radio" name="toolkitWhere" value="elsewhere" checked />
+                <span
+                  ><strong>I have a toolkit</strong
+                  ><small
+                    >Already running with its storage. You connect it when the dashboard
+                    opens.</small
+                  ></span
+                >
+              </label>
+              <label class="way">
+                <input type="radio" name="toolkitWhere" value="here" />
+                <span
+                  ><strong>Run one on this computer</strong
+                  ><small>It needs a bucket to keep the files in.</small></span
+                >
+              </label>
+            </fieldset>
+            <div class="bucket" hidden>
+              <p class="hint">
+                Cloudflare R2, AWS S3, Backblaze B2 or any S3-style storage. Only this computer
+                holds its keys.
+              </p>
+              ${field("endpoint", "Bucket endpoint", "For R2: https://&lt;account id&gt;.r2.cloudflarestorage.com")}
+              <div class="row">
+                ${field("name", "Bucket name")} ${field("region", "Region", "Leave empty for R2.")}
+              </div>
+              <div class="row">
+                ${field("accessKey", "Access key")}
+                ${field("secretKey", "Secret key", "", "password")}
+              </div>
+              ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
             </div>
-            <div class="row">
-              ${field("accessKey", "Access key")}
-              ${field("secretKey", "Secret key", "", "password")}
-            </div>
-            ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
           </section>
 
           <section class="panel" id="part-model" aria-labelledby="model-title">
@@ -333,7 +360,9 @@ export async function startRun(
               </div>
               <div class="row">
                 ${field("agent", "Agent server", "To port 4111")}
-                ${field("toolkit", "Toolkit", "To port 8080")}
+                <div class="toolkit-address" hidden>
+                  ${field("toolkit", "Toolkit", "To port 8080")}
+                </div>
               </div>
             </div>
           </section>
@@ -404,6 +433,13 @@ export async function startRun(
   function showWay() {
     cloudflare.hidden = way() !== "cloudflare";
     own.hidden = way() !== "own";
+  }
+  const toolkitHere = () =>
+    form.querySelector<HTMLInputElement>("[name=toolkitWhere]:checked")?.value === "here";
+  /** The bucket, and the toolkit's own address, only when the toolkit runs here. */
+  function showToolkit() {
+    form.querySelector<HTMLElement>(".bucket")!.hidden = !toolkitHere();
+    form.querySelector<HTMLElement>(".toolkit-address")!.hidden = !toolkitHere();
   }
   const chosenDomain = () => domains.find((domain) => domain.id === domainSelect.value);
   function showPreview() {
@@ -498,6 +534,7 @@ export async function startRun(
         toolkit: value("toolkit"),
       },
       tunnel: way() === "cloudflare",
+      toolkitHere: toolkitHere(),
     };
   }
 
@@ -510,7 +547,7 @@ export async function startRun(
           ["api", "the Convex API address"],
           ["site", "the Convex HTTP actions address"],
           ["agent", "the agent server's address"],
-          ["toolkit", "the toolkit's address"],
+          ...(typed.toolkitHere ? ([["toolkit", "the toolkit's address"]] as const) : []),
         ] as const
       ).find(([name]) => !input(name).value.trim());
       if (missing) {
@@ -592,10 +629,14 @@ export async function startRun(
     const typed = settings();
     const missing = (
       [
-        ["endpoint", "the bucket endpoint"],
-        ["name", "the bucket name"],
-        ["accessKey", "the access key"],
-        ["secretKey", "the secret key"],
+        ...(typed.toolkitHere
+          ? ([
+              ["endpoint", "the bucket endpoint"],
+              ["name", "the bucket name"],
+              ["accessKey", "the access key"],
+              ["secretKey", "the secret key"],
+            ] as const)
+          : []),
         ["modelKey", `the ${GATEWAYS[typed.gateway].key}`],
         ...(typed.gateway === "netlify" ? ([["siteId", "the Netlify site ID"]] as const) : []),
       ] as const
@@ -638,6 +679,9 @@ export async function startRun(
   input("tunnelName").addEventListener("input", showPreview);
   for (const radio of form.querySelectorAll("[name=way]")) {
     radio.addEventListener("change", showWay);
+  }
+  for (const radio of form.querySelectorAll("[name=toolkitWhere]")) {
+    radio.addEventListener("change", showToolkit);
   }
   root.querySelector(".open-here")!.addEventListener("click", () => {
     if (saved) void api.open(saved.addresses.dashboard);
@@ -736,6 +780,9 @@ export async function startRun(
       gatewaySelect.value = saved.gateway;
       showGateway();
     }
+    if (saved.toolkitHere) {
+      form.querySelector<HTMLInputElement>("[name=toolkitWhere][value=here]")!.checked = true;
+    }
     input("endpoint").value = saved.bucketEndpoint;
     input("name").value = saved.bucketName;
     if (!saved.usesTunnel) {
@@ -753,5 +800,6 @@ export async function startRun(
     listBackups(saved.backups);
   }
   showWay();
+  showToolkit();
   await check();
 }

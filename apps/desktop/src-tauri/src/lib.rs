@@ -1029,6 +1029,8 @@ struct StackSaved {
     uses_tunnel: bool,
     /// The AI gateway it has a key for.
     gateway: Option<stack::Gateway>,
+    /// Whether it runs its own toolkit here, rather than using one the person has.
+    toolkit_here: bool,
 }
 
 #[tauri::command]
@@ -1066,6 +1068,7 @@ fn stack_saved(
             .split(',')
             .any(|name| name == "tunnel"),
         gateway: stack::Gateway::saved(&values),
+        toolkit_here: stack::toolkit_here(&values),
     })
 }
 
