@@ -102,9 +102,11 @@ test("a coach is asked what they make and their first upload starts the fitting 
   await expect(page.locator("[data-tour-card]")).toHaveCount(0);
   // Answered, so Home no longer asks; the agent now makes clips for these by default.
   await expect(page.getByRole("link", { name: /Tell us what you make/ })).toHaveCount(0);
-  await page.goto("/settings/agent");
-  await expect(page.getByRole("checkbox", { name: /Instagram Reels/ })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: /^LinkedIn/ })).toBeChecked();
+  await page.goto("/agent");
+  await page.getByRole("tab", { name: "Knowledge" }).click();
+  const platforms = page.getByRole("region", { name: "Where clips go" });
+  await expect(platforms.getByRole("checkbox", { name: /Instagram Reels/ })).toBeChecked();
+  await expect(platforms.getByRole("checkbox", { name: /^LinkedIn/ })).toBeChecked();
 
   // It is on the team's automations list, and nothing else was added.
   await page.goto("/automations");
