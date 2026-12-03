@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cheapModelFor, openRouterId, throughGateway } from '../../src/lib/model-provider';
+import { cheapModelFor, GATEWAYS, throughGateway } from '../../src/lib/model-provider';
 
 /** Which provider a model is called through (lib/model-provider.ts). */
 
@@ -35,14 +35,37 @@ describe('throughGateway', () => {
     expect(throughGateway('chatgpt/gpt-5.5', onlyOpenRouter)).toBe('chatgpt/gpt-5.5');
   });
 
-  it('names ids OpenRouter lists', () => {
-    expect(openRouterId('anthropic', 'claude-opus-5-5')).toBe('openrouter/anthropic/claude-opus-5.5');
-    expect(openRouterId('openai', 'gpt-4.1-nano')).toBe('openrouter/openai/gpt-4.1-nano');
+  it("names each built-in gateway's own ids for Claude Sonnet 5.5", () => {
+    const sonnet = (keys: Record<string, string>) =>
+      throughGateway('anthropic/claude-sonnet-5-5', keys);
+    expect(sonnet({ AI_GATEWAY_API_KEY: 'k' })).toBe('vercel/anthropic/claude-sonnet-5.5');
+    expect(sonnet({ MASTRA_GATEWAY_API_KEY: 'k' })).toBe('mastra/anthropic/claude-sonnet-5.5');
+    expect(sonnet({ REQUESTY_API_KEY: 'k' })).toBe('requesty/claude-sonnet-5-5');
+    expect(sonnet({ MERGE_GATEWAY_API_KEY: 'k' })).toBe('merge-gateway/anthropic/claude-sonnet-5-5');
+    expect(sonnet({ NEON_AI_GATEWAY_TOKEN: 'k' })).toBe('neon/claude-sonnet-5-5');
+    // Netlify needs its site as well as its token.
+    expect(sonnet({ NETLIFY_TOKEN: 'k' })).toBe('anthropic/claude-sonnet-5-5');
+    expect(sonnet({ NETLIFY_TOKEN: 'k', NETLIFY_SITE_ID: 's' })).toBe(
+      'netlify/anthropic/claude-sonnet-5-5',
+    );
+    // Neon serves no OpenAI models, so those stay as they are.
+    expect(throughGateway('openai/gpt-5.5', { NEON_AI_GATEWAY_TOKEN: 'k' })).toBe('openai/gpt-5.5');
+    expect(GATEWAYS.map((gateway) => gateway.id)).toEqual([
+      'openrouter',
+      'vercel',
+      'mastra',
+      'requesty',
+      'merge-gateway',
+      'netlify',
+      'neon',
+    ]);
   });
 });
 
 describe('cheapModelFor on OpenRouter', () => {
-  it('picks the small model of the same provider through OpenRouter', () => {
+  it('picks the small model of the same provider through the gateway', () => {
+    expect(cheapModelFor('requesty/claude-sonnet-5-5')).toBe('requesty/claude-haiku-5-5');
+    expect(cheapModelFor('vercel/openai/gpt-5.5')).toBe('vercel/openai/gpt-4.1-nano');
     expect(cheapModelFor('openrouter/anthropic/claude-sonnet-5.5')).toBe(
       'openrouter/anthropic/claude-haiku-5.5',
     );

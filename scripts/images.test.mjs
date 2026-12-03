@@ -171,6 +171,12 @@ test("deploy/compose.yml gives the agent every model key a self-hoster may pick"
     "GOOGLE_GENERATIVE_AI_API_KEY",
     "OPENROUTER_API_KEY",
     "AI_GATEWAY_API_KEY",
+    "MASTRA_GATEWAY_API_KEY",
+    "REQUESTY_API_KEY",
+    "MERGE_GATEWAY_API_KEY",
+    "NETLIFY_TOKEN",
+    "NETLIFY_SITE_ID",
+    "NEON_AI_GATEWAY_TOKEN",
   ]) {
     assert.match(agent, new RegExp(`\\b${key}: \\$\\{${key}:-\\}`), key);
   }

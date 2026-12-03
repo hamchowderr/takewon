@@ -1027,8 +1027,8 @@ struct StackSaved {
     /// The Cloudflare Tunnel made for it, if any, and whether the stack uses it.
     tunnel: Option<tunnel::Saved>,
     uses_tunnel: bool,
-    /// The model provider it has a key for.
-    provider: Option<stack::Provider>,
+    /// The AI gateway it has a key for.
+    gateway: Option<stack::Gateway>,
 }
 
 #[tauri::command]
@@ -1065,7 +1065,7 @@ fn stack_saved(
         uses_tunnel: get("COMPOSE_PROFILES")
             .split(',')
             .any(|name| name == "tunnel"),
-        provider: stack::Provider::saved(&values),
+        gateway: stack::Gateway::saved(&values),
     })
 }
 
