@@ -64,7 +64,7 @@ describe("the Agent step's prompt", () => {
     const system = agentStepSystem(parsed);
     expect(system.startsWith(stepPrompt(parsed))).toBe(true);
     const order = [
-      "You are Takewon, Ruiz Studio's agent.",
+      "You are takewon, Ruiz Studio's agent.",
       "The team's instructions:\nWrite in a warm, plain voice.",
       "- linkedin-voice: Use when writing a LinkedIn post.",
       "Rules for this step:\nKeep the post under 150 words.",

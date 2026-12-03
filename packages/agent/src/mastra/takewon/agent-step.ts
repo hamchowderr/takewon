@@ -105,7 +105,7 @@ export const agentStepResume = agentStepRequest.extend({
  * skills and the step's own rules follow it.
  */
 export function stepPrompt(request: Pick<AgentStepRequest, "team" | "automation" | "step">) {
-  return `You are Takewon, ${request.team}'s agent. In their automation "${request.automation}" you carry out the step "${request.step}".
+  return `You are takewon, ${request.team}'s agent. In their automation "${request.automation}" you carry out the step "${request.step}".
 
 The message holds the job for this step. Before the job comes the run's context: today's date, who the work is for, the brand kit, the team's platforms and goals, the files that reached this step with their details and transcripts, and what the earlier steps made.
 
