@@ -84,6 +84,16 @@ describe("Get Help", () => {
     ).toBe("true");
   });
 
+  test("problems with how a page looks have a topic and a choice of their own", () => {
+    place.pathname = "/help";
+    place.search = "new=1&topic=screens";
+    answerQuery(api.support.mine, []);
+    renderInApp(<HelpView />);
+    expect(
+      screen.getByRole("radio", { name: /Screens and Design/ }).getAttribute("aria-checked"),
+    ).toBe("true");
+  });
+
   test("the form guesses the category from the page, says what goes with it, and sends", async () => {
     place.pathname = "/help";
     place.search = "from=%2Fruns&new=1";

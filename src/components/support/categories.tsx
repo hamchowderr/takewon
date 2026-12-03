@@ -13,6 +13,7 @@ import {
   Film,
   FolderUp,
   Lightbulb,
+  LayoutPanelLeft,
   type LucideIcon,
   Plug,
   Users,
@@ -27,6 +28,7 @@ export const CATEGORY_ICONS: Record<SupportCategory, LucideIcon> = {
   files: FolderUp,
   connections: Plug,
   account: Users,
+  screens: LayoutPanelLeft,
   billing: CreditCard,
   idea: Lightbulb,
   other: CircleHelp,
@@ -79,7 +81,8 @@ export function CategoryPicker({
               }
             }}
             className={cn(
-              "focus-visible:ring-ring/50 flex items-start gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-3",
+              // In two columns the odd one out at the end takes the whole row.
+              "focus-visible:ring-ring/50 flex items-start gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-3 sm:last:odd:col-span-2",
               picked ? "row-selected" : "hover:bg-muted/70",
             )}
           >
