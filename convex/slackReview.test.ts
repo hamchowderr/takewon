@@ -624,3 +624,44 @@ describe("replies written in Slack", () => {
     expect(comments.filter((one) => one.parentId === rootId)).toEqual([]);
   });
 });
+
+describe("when the workspace removes the app", () => {
+  test("app_uninstalled deletes the connection, its people and its review threads", async () => {
+    const setup = await setUp();
+    const { t, team, jordan } = setup;
+    await openRoom(setup);
+    await settled(t);
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: true,
+    });
+    expect((await slackEvent(t, { type: "app_uninstalled" })).status).toBe(200);
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: false,
+    });
+    const left = await t.run(async (ctx) => ({
+      connections: await ctx.db.query("slackConnections").collect(),
+      threads: await ctx.db.query("slackThreads").collect(),
+    }));
+    expect(left).toEqual({ connections: [], threads: [] });
+  });
+
+  test("a revoked bot token deletes it; a revoked user token alone does not", async () => {
+    const { t, team, jordan } = await setUp();
+    await slackEvent(t, { type: "tokens_revoked", tokens: { oauth: ["U0JORDAN"] } });
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: true,
+    });
+    await slackEvent(t, { type: "tokens_revoked", tokens: { bot: ["U0BOT"] } });
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: false,
+    });
+  });
+
+  test("an unsigned uninstall changes nothing", async () => {
+    const { t, team, jordan } = await setUp();
+    expect((await slackEvent(t, { type: "app_uninstalled" }, "not-the-secret")).status).toBe(401);
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: true,
+    });
+  });
+});

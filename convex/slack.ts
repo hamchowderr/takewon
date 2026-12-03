@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import type { ActionCtx } from "./_generated/server";
+import type { ActionCtx, MutationCtx } from "./_generated/server";
 import {
   action,
   internalAction,
@@ -250,18 +250,37 @@ export const disconnect = mutation({
       .query("slackConnections")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .unique();
-    if (!row) return;
-    await ctx.db.delete(row._id);
-    const people = await ctx.db
-      .query("slackPeople")
-      .withIndex("by_slack_user", (q) => q.eq("slackTeamId", row.slackTeamId))
-      .collect();
-    for (const person of people) await ctx.db.delete(person._id);
-    const threads = await ctx.db
-      .query("slackThreads")
-      .withIndex("by_slack_thread", (q) => q.eq("slackTeamId", row.slackTeamId))
-      .collect();
-    for (const thread of threads) await ctx.db.delete(thread._id);
+    if (row) await forget(ctx, row);
+  },
+});
+
+/** Deletes a workspace's connection, its linked people and its review threads. */
+async function forget(ctx: MutationCtx, row: Doc<"slackConnections">) {
+  await ctx.db.delete(row._id);
+  const people = await ctx.db
+    .query("slackPeople")
+    .withIndex("by_slack_user", (q) => q.eq("slackTeamId", row.slackTeamId))
+    .collect();
+  for (const person of people) await ctx.db.delete(person._id);
+  const threads = await ctx.db
+    .query("slackThreads")
+    .withIndex("by_slack_thread", (q) => q.eq("slackTeamId", row.slackTeamId))
+    .collect();
+  for (const thread of threads) await ctx.db.delete(thread._id);
+}
+
+/**
+ * The workspace removed the app, or took back its bot token: the saved token is useless,
+ * so the connection is deleted as if a manager pressed Disconnect.
+ */
+export const forgetWorkspace = internalMutation({
+  args: { slackTeamId: v.string() },
+  handler: async (ctx, args) => {
+    const row = await ctx.db
+      .query("slackConnections")
+      .withIndex("by_slack_team", (q) => q.eq("slackTeamId", args.slackTeamId))
+      .unique();
+    if (row) await forget(ctx, row);
   },
 });
 

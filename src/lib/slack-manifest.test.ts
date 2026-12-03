@@ -32,6 +32,9 @@ describe("the Slack app manifest", () => {
       domain_allowlist: ["app.example.test"],
     });
     expect(manifest.settings.event_subscriptions.bot_events).toContain("entity_details_requested");
+    expect(manifest.settings.event_subscriptions.bot_events).toEqual(
+      expect.arrayContaining(["app_uninstalled", "tokens_revoked"]),
+    );
     expect(manifest.oauth_config.scopes.bot).toContain("files:read");
     expect(manifest.oauth_config.scopes.bot).toContain("files:write");
   });

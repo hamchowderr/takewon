@@ -325,6 +325,8 @@ type SlackMessageEvent = {
   ts?: string;
   thread_ts?: string;
   channel?: string;
+  /** tokens_revoked: which kinds of token the workspace took back. */
+  tokens?: { bot?: string[] };
 };
 
 /**
@@ -351,6 +353,14 @@ export const takeEvent = internalAction({
     if (!(await slackSigned(secret, args))) return 401;
 
     const event = parsed.event ?? {};
+    // The workspace removed the app, or took back its bot token: forget the connection.
+    if (
+      event.type === "app_uninstalled" ||
+      (event.type === "tokens_revoked" && (event.tokens?.bot?.length ?? 0) > 0)
+    ) {
+      await ctx.runMutation(internal.slack.forgetWorkspace, { slackTeamId: parsed.team_id });
+      return 200;
+    }
     if (
       event.type !== "message" ||
       event.subtype ||
