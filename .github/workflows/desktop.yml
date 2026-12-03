@@ -230,6 +230,17 @@ jobs:
           workspaces: apps/desktop/src-tauri
           key: ${{ matrix.target }}
       - run: pnpm install --frozen-lockfile
+      # Windows installers are signed with Azure Artifact Signing once its account exists: the
+      # repository variable ARTIFACT_SIGNING_ACCOUNT and the AZURE_* secrets turn it on
+      # (docs/desktop-app.md, Signing). Without them the installers stay unsigned.
+      - name: Get ready to sign for Windows
+        if: runner.os == 'Windows' && needs.release.outputs.publish == 'true' && vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        shell: bash
+        run: |
+          cargo install trusted-signing-cli --version 0.11.0 --locked
+          sign="trusted-signing-cli -e ${{ vars.ARTIFACT_SIGNING_ENDPOINT }} -a ${{ vars.ARTIFACT_SIGNING_ACCOUNT }} -c ${{ vars.ARTIFACT_SIGNING_PROFILE }} -d Takewon %1"
+          node -e 'console.log(JSON.stringify({bundle:{windows:{signCommand:process.argv[1]}}}))' "$sign" > sign.json
+          echo "SIGN_CONFIG=--config sign.json" >> "$GITHUB_ENV"
       - name: Build
         if: needs.release.outputs.publish != 'true'
         run: pnpm tauri build --target ${{ matrix.target }}
@@ -240,9 +251,13 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         run: >
           pnpm tauri build --target ${{ matrix.target }}
           --config '{"version":"${{ needs.release.outputs.version }}","bundle":{"createUpdaterArtifacts":true}}'
+          $SIGN_CONFIG
       - name: Add the files to the release
         if: needs.release.outputs.publish == 'true'
         shell: bash
@@ -280,9 +295,11 @@ jobs:
           retention-days: 14
 
   # Writes the update feed from every build's signatures, then makes the release the latest.
+  # Runs even when one build failed or never got a machine (GitHub's Mac runners are sometimes
+  # full): the release then ships the systems that built, and the feed lists only those.
   publish:
     needs: [release, build]
-    if: needs.release.outputs.publish == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.publish == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
