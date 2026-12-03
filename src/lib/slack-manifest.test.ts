@@ -15,12 +15,14 @@ describe("the Slack app manifest", () => {
       expect.arrayContaining([
         "app_mentions:read",
         "chat:write",
-        "chat:write.customize",
+        "team.billing:read",
         "users:read.email",
         "channels:read",
         "channels:join",
       ]),
     );
+    // Slack does not allow an app to post under a person's own name and picture.
+    expect(manifest.oauth_config.scopes.bot).not.toContain("chat:write.customize");
     expect(manifest.settings.event_subscriptions.bot_events).toContain("app_mention");
   });
 

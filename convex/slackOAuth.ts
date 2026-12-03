@@ -174,6 +174,15 @@ async function slackForm(method: string, params: Record<string, string>, bearer?
 }
 
 /**
+ * Whether the workspace is on Slack's free plan. Only Slack's own "free" answer counts:
+ * an Enterprise organization, for one, is not asked for its plan and answers with an error.
+ */
+async function onFreePlan(botToken: string): Promise<boolean> {
+  const billing = await slackForm("team.billing.info", {}, botToken);
+  return billing?.ok === true && billing.plan === "free";
+}
+
+/**
  * Finishes adding the app or Sign in with Slack: trades the code with Slack, saves what
  * it found, and says where to send the person.
  */
@@ -199,6 +208,12 @@ export const finish = internalAction({
         const botUserId = typeof answer?.bot_user_id === "string" ? answer.bot_user_id : "";
         if (!answer?.ok || !team?.id || !botToken || !botUserId) {
           return slackSettingsUrl("refused");
+        }
+        // Slack asks apps that run automations to stay out of workspaces on its free plan.
+        // The app is taken back out of a free workspace at once, and nothing is saved.
+        if (await onFreePlan(botToken)) {
+          await slackForm("auth.revoke", {}, botToken).catch(() => null);
+          return slackSettingsUrl("free_plan");
         }
         const saved = await ctx.runMutation(internal.slack.save, {
           organizationId: started.organizationId,
