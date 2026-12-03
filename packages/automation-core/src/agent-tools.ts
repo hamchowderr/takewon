@@ -185,7 +185,8 @@ export function agentToolSpec(tool: AgentTool): AgentToolSpec {
   const settings = nodeType ? toolSettings(nodeType) : [];
   for (const name of tool.decides) {
     const found = settings.find((one) => one.name === name);
-    if (!found || name === TOOL_FILE || name === TOOL_FILES) continue;
+    // The agent server takes tool inputs named like answer fields.
+    if (!found || name === TOOL_FILE || name === TOOL_FILES || !TOOL_NAME.test(name)) continue;
     inputs.push({ name, description: describe(found.schema, name), type: inputType(found.schema) });
   }
   const what = nodeType ? ` It runs "${nodeType.title}": ${nodeType.description}` : "";
