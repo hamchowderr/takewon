@@ -877,6 +877,26 @@ http.route({
   }),
 });
 
+// Microsoft's change notices for OneDrives whose folders are watched for new files. When
+// a watch is made, Microsoft first checks the address by sending a token to say back.
+http.route({
+  path: "/onedrive/events",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const validationToken = new URL(request.url).searchParams.get("validationToken");
+    if (validationToken !== null) {
+      return new Response(validationToken.slice(0, 1000), {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      });
+    }
+    const body = await request.text();
+    if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
+    const answer = await ctx.runAction(internal.oneDriveWatch.takeEvent, { body });
+    return new Response(null, { status: answer.status });
+  }),
+});
+
 // Dropbox sends people back here after they connect their Dropbox.
 http.route({
   path: "/dropbox/callback",

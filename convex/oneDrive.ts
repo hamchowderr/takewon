@@ -60,7 +60,7 @@ export function redirectUri(): string {
 }
 
 /** Whether this dashboard has a Microsoft app set up. */
-function ready(): boolean {
+export function ready(): boolean {
   return Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
 }
 
@@ -173,6 +173,10 @@ export const setAutoImport = mutation({
       throw new ConvexError({ code: "not_connected", message: "Connect your OneDrive first." });
     }
     await ctx.db.patch(mine._id, { autoImport: args.autoImport });
+    // Switched back on: what was added meanwhile comes in now, not at the next sweep.
+    if (args.autoImport && !mine.autoImport) {
+      await ctx.scheduler.runAfter(0, internal.oneDriveWatch.check, { connectionId: mine._id });
+    }
   },
 });
 
@@ -190,6 +194,12 @@ export const disconnect = mutation({
 /** Removes a OneDrive connection and everything kept only for it. */
 async function forget(ctx: MutationCtx, row: Doc<"oneDriveConnections">): Promise<void> {
   await forgetFolders(ctx, row._id);
+  if (row.subscriptionId) {
+    await ctx.scheduler.runAfter(0, internal.oneDriveWatch.unwatch, {
+      subscriptionId: row.subscriptionId,
+      refreshTokenCipher: row.refreshTokenCipher,
+    });
+  }
   await ctx.db.delete(row._id);
 }
 
@@ -200,7 +210,7 @@ interface MicrosoftTokens {
 }
 
 /** Trades a code or a refresh token for new tokens. Null when Microsoft refuses. */
-async function tokens(form: Record<string, string>): Promise<MicrosoftTokens | null> {
+export async function tokens(form: Record<string, string>): Promise<MicrosoftTokens | null> {
   const response = await fetch(`${loginBase()}/oauth2/v2.0/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -337,6 +347,10 @@ export const patchConnection = internalMutation({
       expiresAt: v.optional(v.number()),
       needsReconnect: v.optional(v.boolean()),
       lastCheckedAt: v.optional(v.number()),
+      subscriptionId: v.optional(v.string()),
+      subscriptionExpiresAt: v.optional(v.number()),
+      clientState: v.optional(v.string()),
+      deltaLink: v.optional(v.string()),
     }),
   },
   handler: async (ctx, { connectionId, fields }) => {
