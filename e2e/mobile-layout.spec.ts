@@ -32,6 +32,7 @@ const PAGES = [
   "/files",
   "/jobs",
   "/help",
+  "/agent",
   "/settings/account",
   "/settings/agent",
   "/brand",
@@ -90,6 +91,18 @@ async function problems(page: Page) {
       if (getComputedStyle(el).visibility === "hidden") continue;
       if (box.height < 39.5)
         found.push(`too small to tap: ${name(el)} ${Math.round(box.height)}px tall`);
+    }
+    // Tabs that wrap onto a second row must grow their row, not spill over what is below.
+    for (const list of document.querySelectorAll("main [role=tablist]")) {
+      const bottom = list.getBoundingClientRect().bottom;
+      for (const tab of list.querySelectorAll("[role=tab]")) {
+        const box = tab.getBoundingClientRect();
+        if (box.height && box.bottom > bottom + 1) {
+          found.push(
+            `spills out of its tab row: ${name(tab)} by ${Math.round(box.bottom - bottom)}px`,
+          );
+        }
+      }
     }
     for (const el of document.querySelectorAll(
       "main input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), main textarea",
