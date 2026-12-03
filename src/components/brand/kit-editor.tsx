@@ -493,10 +493,7 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
             <ExtraColors {...field} />
           </SettingsSection>
 
-          <SettingsSection
-            title="Fonts"
-            description="Fonts installed on your toolkit. Left empty, text uses The Bold Font."
-          >
+          <SettingsSection title="Fonts" description="Left empty, text uses The Bold Font.">
             <FontField
               path="fonts.heading"
               label="Heading font"

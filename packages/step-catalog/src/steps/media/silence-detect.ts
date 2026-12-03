@@ -10,6 +10,9 @@ export const mediaSilenceDetect = defineStep({
   endpoint: "/v1/media/silence",
   method: "POST",
   output: "json",
+  results: {
+    "": "Each quiet stretch, with start and end as hh:mm:ss.mmm and duration in seconds",
+  },
   primaryInput: "media_url",
   input: z.object({
     media_url: z.string().url().describe("URL of the media file to analyze for silence"),

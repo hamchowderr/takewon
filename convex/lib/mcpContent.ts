@@ -39,7 +39,7 @@ export const OPERATION_SCHEMA = {
 
 const SKILL_MD = `---
 name: content-automations
-description: Build, try, publish and run the team's content automations in Takewon (clips, captions, reframing and other FFmpeg steps that run on the team's own toolkit). Use when asked to make or change an automation, switch one on, run one on a file, check how a run went, or approve one.
+description: Build, try, publish and run the team's content automations in takewon (clips, captions, reframing and other FFmpeg steps that run on the team's own toolkit). Use when asked to make or change an automation, switch one on, run one on a file, check how a run went, or approve one.
 ---
 
 # Content automations
@@ -82,7 +82,7 @@ A run can stop at an Approval step or a workflow's review until someone decides.
 
 ## When you can't fix it
 
-When something is broken that you can't fix with these tools, or the person wants a human, offer to ask Takewon support with \`ask_for_help\`. Show them the subject and message first and send it only once they agree. Write it in their words: what they tried, what happened, what they expected, with the automation's and run's names. Pick the category that fits. Give them the address it returns: the answer shows there and comes by email.
+When something is broken that you can't fix with these tools, or the person wants a human, offer to ask takewon support with \`ask_for_help\`. Show them the subject and message first and send it only once they agree. Write it in their words: what they tried, what happened, what they expected, with the automation's and run's names. Pick the category that fits. Give them the address it returns: the answer shows there and comes by email.
 
 You do not post to social platforms, generate video from text, dub voices or make avatars.
 `;
@@ -192,7 +192,7 @@ const RUN_APP_HTML = `<!doctype html>
 <p class="label" id="files-label" hidden>Finished files</p>
 <div id="files" hidden></div>
 <div id="review" hidden></div>
-<div class="actions" id="footer" hidden><a id="open" class="button" href="#" target="_blank" rel="noopener">Open in Takewon</a></div>
+<div class="actions" id="footer" hidden><a id="open" class="button" href="#" target="_blank" rel="noopener">Open in takewon</a></div>
 </div>
 <div id="list" hidden></div>
 <script>
@@ -298,7 +298,7 @@ const RUN_APP_HTML = `<!doctype html>
       // The button is the person's decision, so no form follows it (reason is sent empty).
       request("tools/call", { name: "decide_approval", arguments: { approval_id: approval.approval_id, decision: decision, reason: "" } })
         .then(function (result) {
-          if (result && result.resultType && result.resultType !== "complete") throw new Error("Decide in Takewon instead.");
+          if (result && result.resultType && result.resultType !== "complete") throw new Error("Decide in takewon instead.");
           if (result && result.isError) throw new Error(result.content && result.content[0] ? result.content[0].text : "That did not work.");
           done(decision);
         })
@@ -361,7 +361,7 @@ const RUN_APP_HTML = `<!doctype html>
 
     var urls = run.files || [];
     var files = $("files");
-    files.replaceWith(Object.assign(fileList(urls, 6, "in Takewon"), { id: "files", hidden: !urls.length }));
+    files.replaceWith(Object.assign(fileList(urls, 6, "in takewon"), { id: "files", hidden: !urls.length }));
     $("files-label").hidden = !urls.length;
 
     // Waiting at an approval: the files to look at, and the decision for whoever may make it.
@@ -371,7 +371,7 @@ const RUN_APP_HTML = `<!doctype html>
     if (approval) {
       if ((approval.files || []).length) {
         review.appendChild(el("p", "label", "To review"));
-        review.appendChild(fileList(approval.files, 6, "in Takewon"));
+        review.appendChild(fileList(approval.files, 6, "in takewon"));
       }
       if (deciding) {
         review.appendChild(decideButtons(approval, function () { clearTimeout(timer); poll(); }));
@@ -383,7 +383,7 @@ const RUN_APP_HTML = `<!doctype html>
     $("footer").hidden = !run.address || deciding;
     if (run.address) {
       link(open, run.address);
-      open.textContent = approval ? "Review in Takewon" : "Open in Takewon";
+      open.textContent = approval ? "Review in takewon" : "Open in takewon";
     }
     size();
     clearTimeout(timer); clearInterval(clock);
@@ -413,7 +413,7 @@ const RUN_APP_HTML = `<!doctype html>
       meta.appendChild(status);
       meta.appendChild(document.createTextNode(" · " + (approval.step || "Approval") + (since ? " · waiting " + since : "")));
       block.appendChild(meta);
-      if ((approval.files || []).length) block.appendChild(fileList(approval.files, 3, "to look at in Takewon"));
+      if ((approval.files || []).length) block.appendChild(fileList(approval.files, 3, "to look at in takewon"));
       if (approval.you_may_decide) {
         var buttons = decideButtons(approval, function (decision) {
           status.textContent = decision === "approve" ? "Approved" : "Sent back";
@@ -423,7 +423,7 @@ const RUN_APP_HTML = `<!doctype html>
         });
         block.appendChild(buttons);
       } else if (approval.address) {
-        var row = el("div", "actions"), a = el("a", "button", "Open in Takewon");
+        var row = el("div", "actions"), a = el("a", "button", "Open in takewon");
         link(a, approval.address);
         row.appendChild(a);
         block.appendChild(row);

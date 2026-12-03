@@ -64,7 +64,7 @@ describe("Settings → Agent", () => {
     expect(tabs).toEqual(["Setup", "Your Anthropic Key"]);
     expect(
       await screen.findByText(
-        "Default is Claude Sonnet 5.5, the model your agent server is set up with.",
+        "Default is Claude Sonnet 5.5.",
       ),
     ).toBeInTheDocument();
   });

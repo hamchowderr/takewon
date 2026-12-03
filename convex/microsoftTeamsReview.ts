@@ -381,7 +381,9 @@ export const reply = internalAction({
     }
     let body = plainFromTeams(args.text);
     if (args.botName) {
-      body = body.split(`@${args.botName}`).join("").trim();
+      // Case-insensitive: a Teams app uploaded under an older capitalised name still mentions it that way.
+      const name = args.botName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      body = body.replace(new RegExp(`@${name}`, "gi"), "").trim();
     }
     if (!body) return { handled: true, added: false, message: null };
     const added = await ctx.runMutation(internal.reviews.commentFromTeams, {

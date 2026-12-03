@@ -15,6 +15,14 @@ export const videoCutout = defineStep({
   endpoint: "/v1/video/cutout",
   method: "POST",
   output: "json",
+  results: {
+    mask_url: "Address of the mask video that marks the person",
+    person_share: "How much of the picture is the person, 0 to 1",
+    width: "Mask width in pixels",
+    height: "Mask height in pixels",
+    fps: "Mask frames per second",
+    duration: "Mask length in seconds",
+  },
   primaryInput: "video_url",
   input: z.object({
     video_url: z.string().url(),

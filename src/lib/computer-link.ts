@@ -81,7 +81,7 @@ export async function runJob(job: ComputerJob, deps: ComputerDeps): Promise<unkn
 
     case "choose_files": {
       const prefix = uploadsFolder(job.args.folder);
-      deps.tell("The agent opened your file picker. Choose what to send to Takewon.");
+      deps.tell("The agent opened your file picker. Choose what to send to takewon.");
       const files = (await deps.chooseFiles()) ?? [];
       const sent: { name: string; folder: string }[] = [];
       const failed: string[] = [];
@@ -150,7 +150,7 @@ export async function runJob(job: ComputerJob, deps: ComputerDeps): Promise<unkn
       const path = text(job.args.path, "file");
       const done = job.args.show === true ? await deps.show(path) : await deps.open(path);
       // The app opens only files it saved itself, in its own exports folder.
-      if (!done) throw new Error("That file could not be opened. Only files Takewon saved can be.");
+      if (!done) throw new Error("That file could not be opened. Only files takewon saved can be.");
       return { done };
     }
 

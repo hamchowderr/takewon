@@ -478,7 +478,7 @@ export const scanDraftSkill = internalAction({
               {
                 severity: "ok" as const,
                 title: "SkillSpector",
-                detail: "Could not be reached, so only Takewon's own check ran.",
+                detail: "Could not be reached, so only takewon's own check ran.",
               },
             ],
           },
