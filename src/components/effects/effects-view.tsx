@@ -98,7 +98,7 @@ export function EffectsView() {
         <h1 className="text-2xl font-semibold tracking-tight">Effects</h1>
         <p className="text-muted-foreground max-w-prose text-sm">
           Everything you can put on a video: motion graphics, transitions and camera moves, caption
-          looks, colour looks, sounds, edit styles and kits. Takewon&apos;s own are here for every
+          looks, colour looks, sounds, edit styles and kits. takewon&apos;s own are here for every
           team; the ones you, your team and your clients make sit beside them.
         </p>
       </div>

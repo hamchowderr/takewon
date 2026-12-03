@@ -32,7 +32,7 @@ export function dashFor(userId: string | undefined) {
   const session = sessionOf(userId);
   if (!session) {
     throw new NotConnected(
-      "Takewon has not said who is asking yet. Ask the person to send their message again from Takewon.",
+      "takewon has not said who is asking yet. Ask the person to send their message again from takewon.",
     );
   }
   if (!env.CONVEX_URL && makeClient === realClient) {
@@ -50,7 +50,7 @@ export function plainError(caught: unknown): string {
   // A deployed Convex backend hides the reason for anything but its own errors, so the model
   // would only see "Server Error" and retry the same thing.
   if (/\bServer Error\b/.test(message)) {
-    return "Takewon could not do that, and gave no reason. Check every value against list_step_types, and change one thing at a time to find the one it refuses.";
+    return "takewon could not do that, and gave no reason. Check every value against list_step_types, and change one thing at a time to find the one it refuses.";
   }
   return message.split("\n")[0]?.slice(0, 400) ?? "Something went wrong.";
 }

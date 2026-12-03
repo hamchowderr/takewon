@@ -44,7 +44,7 @@ describe("the Clean Up Pauses And Retakes step", () => {
     );
     expect(screen.getByText(/Say “hook one”, “hook two”/)).toBeInTheDocument();
     // What the step finds for itself.
-    expect(screen.getByText(/where the toolkit hears silence in the video/)).toBeInTheDocument();
+    expect(screen.getByText(/where the video goes silent/)).toBeInTheDocument();
   });
 
   test("saves a creator, a pause length and retakes turned off", async () => {

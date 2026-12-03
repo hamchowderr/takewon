@@ -6,7 +6,7 @@ import { expect, test } from "./test";
 const stamp = Date.now().toString(36);
 const SHOTS = process.env.EFFECTS_SHOTS;
 
-test("the Effects page lists Takewon's effects by kind, searches them and opens one", async ({
+test("the Effects page lists takewon's effects by kind, searches them and opens one", async ({
   page,
 }) => {
   await page.goto("/sign-up");

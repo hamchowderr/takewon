@@ -92,7 +92,7 @@ export function LookPicker({
               </SelectGroup>
             )}
             <SelectGroup>
-              <SelectLabel>Takewon looks</SelectLabel>
+              <SelectLabel>takewon looks</SelectLabel>
               {BUILTIN_LOOKS_KITS.filter(
                 (one) => !looks.some((look) => look.name.toLowerCase() === one.name.toLowerCase()),
               ).map((one) => (
@@ -119,7 +119,7 @@ export function LookPicker({
           ) : named ? (
             `There is no look called "${named}" any more, so this step will stop. Pick another.`
           ) : (
-            "Your team has no saved looks yet. Pick one of Takewon's, or copy one from a video you like."
+            "Your team has no saved looks yet. Pick one of takewon's, or copy one from a video you like."
           )}
         </p>
       </Field>
