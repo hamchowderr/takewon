@@ -10,6 +10,7 @@ import {
   query,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { formAnswer } from "./lib/chatAlerts/toolAnswers";
 
 /**
  * The agent in Microsoft Teams, and alerts posted to a Teams channel.
@@ -752,6 +753,8 @@ export const alertPress = internalMutation({
     aadObjectId: v.string(),
     runStepId: v.string(),
     decision: v.union(v.literal("approve"), v.literal("send_back")),
+    /** What the person left in the card's inputs (a tool the agent asks about). */
+    inputs: v.optional(v.record(v.string(), v.string())),
   },
   handler: async (ctx, args): Promise<{ ok: boolean; message: string }> => {
     const tenant = await ctx.db
@@ -779,6 +782,7 @@ export const alertPress = internalMutation({
       userId: person.userId,
       decision: args.decision,
       app: "teams",
+      ...formAnswer(args.inputs),
     });
   },
 });
