@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -15,6 +16,8 @@ permissions:
 jobs:
   # Typecheck, lint and the production build. The tests run beside it, split across machines.
   check:
+    # Drafts skip this: it runs once the PR is marked ready, to keep the shared job queue short.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -38,6 +41,8 @@ jobs:
   # the agent's own tests (the longest part) in two halves, the other packages, and the
   # Convex functions, the screens and the scripts.
   test:
+    # Drafts skip this: it runs once the PR is marked ready, to keep the shared job queue short.
+    if: github.event.pull_request.draft != true
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -144,6 +149,8 @@ jobs:
   # starts its own backend, agent server and app; scripts/e2e-shard.mjs picks its test files
   # by how long each took (e2e/timings.json), and every file runs on exactly one machine.
   browser:
+    # Drafts skip this: it runs once the PR is marked ready, to keep the shared job queue short.
+    if: github.event.pull_request.draft != true
     name: browser (${{ matrix.shard }} of 5)
     # Pinned: ubuntu-latest is moving to 26.04, where Playwright's font packages are missing
     # and `playwright install --with-deps` fails before any test runs.
