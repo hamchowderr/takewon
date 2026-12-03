@@ -395,9 +395,21 @@ test("an open question never makes Support scroll sideways, at any window size",
       return found;
     });
     expect(spill, `at ${width}px wide`).toEqual([]);
+    // Every line of a list row, and the long value in the details, stays on one line.
+    const tall = await operator.evaluate(() =>
+      [
+        ...document.querySelectorAll('section[aria-label="Questions"] li button > span'),
+        ...document.querySelectorAll('aside[aria-label="Who asked"] dd > span'),
+      ]
+        .filter((el) => el.getBoundingClientRect().height > 26)
+        .map((el) => (el.textContent ?? "").trim().slice(0, 30)),
+    );
+    expect(tall, `at ${width}px wide`).toEqual([]);
     if (SHOTS && (width === 1440 || width === 390)) await shot(operator, `Support Inbox ${width}`);
   }
-  // The long value wraps inside the details.
-  expect((await cameFrom.boundingBox())!.height).toBeGreaterThan(30);
+  // The long value is cut short on screen and copied whole.
+  await operator.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await operator.getByRole("button", { name: "Copy Came from" }).click();
+  expect(await operator.evaluate(() => navigator.clipboard.readText())).toContain(longPath);
   await operator.setViewportSize({ width: 1440, height: 900 });
 });

@@ -1,6 +1,6 @@
 import { api } from "@convex/_generated/api";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { barTitle } from "@/components/app-shell/app-shell";
 import { AppSidebar } from "@/components/app-shell/app-sidebar";
@@ -323,6 +323,7 @@ describe("Support under Admin", () => {
 
   test("sends a request to the Factory with the summary the platform admin checked", async () => {
     inStaffView(row, { stepLog: "Weekly clips: failed\n- Cut clips: failed" });
+    fireEvent.click(screen.getByRole("button", { name: "Step Log" }));
     expect(screen.getByLabelText("Step log").textContent).toContain("- Cut clips: failed");
     const summary = screen.getByLabelText("Summary for the Factory") as HTMLInputElement;
     // It starts from the subject, for the platform admin to check.
@@ -335,6 +336,23 @@ describe("Support under Admin", () => {
         summary: "Captions drift by a second",
       }),
     );
+  });
+
+  test("copies a long page address whole, and folds the details and step log away", async () => {
+    const page = `/files/${"00dad41c5f5e2ef9".repeat(6)}/output.mp4`;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    inStaffView(row, { page, stepLog: "Weekly clips: failed" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy Came from" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(page));
+
+    // The step log starts folded; the details start open and fold away.
+    expect(screen.queryByLabelText("Step log")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Step Log" }));
+    expect(screen.getByLabelText("Step log")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.queryByText(page)).toBeNull();
   });
 
   test("shows a sent request as sent, and a fixed one as Fixed", () => {

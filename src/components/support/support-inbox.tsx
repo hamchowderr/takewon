@@ -3,9 +3,10 @@
 import { api } from "@convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowLeft, CheckCircle2, RotateCcw } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, Copy, RotateCcw } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import {
   categoryTitle,
@@ -14,9 +15,11 @@ import {
 } from "@convex/lib/supportCategories";
 
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PickList } from "@/components/ui/pick-list";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 import { CategoryLabel, ViaLabel } from "./categories";
@@ -91,7 +94,10 @@ function Inbox() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <section
           aria-label="Questions"
-          className={cn("grid min-w-0 grid-cols-1 content-start gap-3", selected && "max-lg:hidden")}
+          className={cn(
+            "grid min-w-0 grid-cols-1 content-start gap-3",
+            selected && "max-lg:hidden",
+          )}
         >
           <div className="grid grid-cols-1 gap-2">
             <Segmented
@@ -200,7 +206,7 @@ function InboxRow({ row, active, onOpen }: { row: Row; active: boolean; onOpen: 
           {row.subject}
         </span>
         <span className="text-muted-foreground line-clamp-1 text-sm">{row.preview}</span>
-        <span className="mt-1 flex min-w-0 items-center gap-2 text-xs">
+        <span className="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-xs whitespace-nowrap">
           {row.unread && (
             <span className="bg-destructive size-1.5 shrink-0 rounded-full" aria-hidden="true" />
           )}
@@ -309,10 +315,13 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
         className="grid min-w-0 grid-cols-1 content-start gap-4 text-sm @3xl:border-l @3xl:pl-6"
       >
         <div className="grid grid-cols-1 gap-0.5">
-          <span className="font-medium wrap-anywhere">{ticket.requesterName}</span>
+          <span className="truncate font-medium" title={ticket.requesterName}>
+            {ticket.requesterName}
+          </span>
           <a
             href={`mailto:${ticket.requesterEmail}`}
-            className="text-muted-foreground hover:text-foreground wrap-anywhere"
+            title={ticket.requesterEmail}
+            className="text-muted-foreground hover:text-foreground truncate"
           >
             {ticket.requesterEmail}
           </a>
@@ -334,27 +343,92 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
         </div>
         <FactoryPanel key={ticket.id} ticket={ticket} />
         {facts.length > 0 && (
-          <dl className="grid grid-cols-1 gap-3">
-            {facts.map(([key, label]) => (
-              <div key={key} className="grid grid-cols-1 gap-0.5">
-                <dt className="text-muted-foreground text-xs">{label}</dt>
-                <dd className="wrap-anywhere">{context[key]}</dd>
-              </div>
-            ))}
-          </dl>
+          <Section title="Details" defaultOpen>
+            <TooltipProvider>
+              <dl className="grid grid-cols-1 gap-3">
+                {facts.map(([key, label]) => (
+                  <Fact key={key} label={label} value={context[key] ?? ""} />
+                ))}
+              </dl>
+            </TooltipProvider>
+          </Section>
         )}
         {context.stepLog && (
-          <div className="grid grid-cols-1 gap-1">
-            <span className="text-muted-foreground text-xs">Step log</span>
+          <Section title="Step Log">
             <pre
               aria-label="Step log"
               className="bg-surface max-h-64 overflow-x-hidden overflow-y-auto rounded-lg p-2 text-xs whitespace-pre-wrap wrap-anywhere"
             >
               {context.stepLog}
             </pre>
-          </div>
+          </Section>
         )}
       </aside>
+    </div>
+  );
+}
+
+/**
+ * A part of the details panel that folds away, the way Intercom's and Zendesk's
+ * side panels do, so a long step log never pushes the rest out of reach.
+ */
+function Section({
+  title,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="grid grid-cols-1 gap-2">
+      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -mx-1 flex items-center gap-1 rounded-md px-1 text-left text-xs font-medium outline-none focus-visible:ring-3">
+        <ChevronRight
+          aria-hidden="true"
+          className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
+        />
+        {title}
+      </CollapsibleTrigger>
+      <CollapsibleContent>{children}</CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/**
+ * One fact kept with the question, on one line: a long page address or file path is
+ * cut short, shown in full on hover, and copied whole with the button beside it.
+ */
+function Fact({ label, value }: { label: string; value: string }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied.`);
+    } catch {
+      toast.error(`${label} could not be copied.`);
+    }
+  }
+  return (
+    <div className="grid grid-cols-1 gap-0.5">
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd className="flex min-w-0 items-center gap-1">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="min-w-0 flex-1 truncate">{value}</span>
+          </TooltipTrigger>
+          <TooltipContent className="wrap-anywhere">{value}</TooltipContent>
+        </Tooltip>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground size-6 shrink-0"
+          aria-label={`Copy ${label}`}
+          onClick={() => void copy()}
+        >
+          <Copy className="size-3.5" />
+        </Button>
+      </dd>
     </div>
   );
 }
