@@ -63,7 +63,7 @@ const ABILITIES: Ability[] = [
     id: "knowledge",
     icon: <BookOpen />,
     title: "Keep Your Team's Guide",
-    text: "Reads the Takewon guide, and keeps pages on how your team and each client like things when you tell it.",
+    text: "Reads the takewon guide, and keeps pages on how your team and each client like things when you tell it.",
     on: (profile) => profile.knowledge,
     switchOn: "TOOL_KNOWLEDGE=true",
   },
@@ -254,11 +254,11 @@ export function AgentAbilities({
           </div>
           <div className="bg-surface flex flex-col gap-2 rounded-xl p-4">
             <span className="text-sm font-medium">
-              {edition === "hosted" ? "Takewon" : "Whoever Runs This Copy"}
+              {edition === "hosted" ? "takewon" : "Whoever Runs This Copy"}
             </span>
             <PlainList
               icon={<Check />}
-              label={edition === "hosted" ? "Takewon decides" : "Whoever runs this copy decides"}
+              label={edition === "hosted" ? "takewon decides" : "Whoever runs this copy decides"}
               items={["How it is told to work", "Which tools it has", "What it asks before doing"]}
             />
             <span className="text-muted-foreground mt-1 text-sm text-pretty">

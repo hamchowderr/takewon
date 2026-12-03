@@ -9,7 +9,7 @@ export const BETA_FORM_URL = "https://takewon.com/beta";
  * closed beta, so they ask on the website first and get an invite by email.
  */
 export const CLOSED_BETA_MESSAGE =
-  "Takewon is in a closed beta. Join the beta at takewon.com/beta and you'll get an invite by email.";
+  "takewon is in a closed beta. Join the beta at takewon.com/beta and you'll get an invite by email.";
 
 /**
  * Who may make an account, set with SIGN_UPS:

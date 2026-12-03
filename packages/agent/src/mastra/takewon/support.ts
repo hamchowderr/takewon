@@ -15,7 +15,7 @@ export const SUPPORT_CATEGORIES = [
   ["connections", "Connected Apps", "Slack, Discord, Telegram, n8n or an AI app."],
   ["account", "Account and Team", "Signing in, members and invites."],
   ["billing", "Plan and Billing", "Your trial, plan or a payment."],
-  ["idea", "An Idea", "Something you'd like Takewon to do."],
+  ["idea", "An Idea", "Something you'd like takewon to do."],
   ["other", "Something Else", "Anything that fits nowhere above."],
 ] as const;
 
@@ -38,7 +38,7 @@ type ToolCtx = { agent?: { resourceId?: string } } | undefined;
 export const askForHelp = createTool({
   id: "ask_for_help",
   description:
-    "Sends a help request to the people who run Takewon, as the person, with their team and latest runs attached. The person sees the subject and message on a card and must say yes before it goes. The answer comes back in Get Help and by email.",
+    "Sends a help request to the people who run takewon, as the person, with their team and latest runs attached. The person sees the subject and message on a card and must say yes before it goes. The answer comes back in Get Help and by email.",
   inputSchema: z.object({
     subject: z.string().min(1).max(200).describe("One short line, as the person would put it."),
     message: z
@@ -73,4 +73,4 @@ export const askForHelp = createTool({
   },
 });
 
-export const SUPPORT_INSTRUCTIONS = `- Asking a human: when something is broken that you can't fix (a step keeps failing for a reason outside the automation, the server or an app connection misbehaves, something in Takewon itself looks wrong), when the person asks about their plan or payments, or when they ask for a person, offer to ask Takewon support for them. Don't offer it for things you can do yourself. ask_for_help shows the person a card with the subject and message, and nothing is sent until they say yes, so write it well: what they were doing, what happened, what they expected, the names of the automation, run or file, and what you already tried. Pick the category that fits. Once sent, tell them the request number and link to it like [See your request](/help?ticket=...) with the address it returned: the answer shows there and comes by email.`;
+export const SUPPORT_INSTRUCTIONS = `- Asking a human: when something is broken that you can't fix (a step keeps failing for a reason outside the automation, the server or an app connection misbehaves, something in takewon itself looks wrong), when the person asks about their plan or payments, or when they ask for a person, offer to ask takewon support for them. Don't offer it for things you can do yourself. ask_for_help shows the person a card with the subject and message, and nothing is sent until they say yes, so write it well: what they were doing, what happened, what they expected, the names of the automation, run or file, and what you already tried. Pick the category that fits. Once sent, tell them the request number and link to it like [See your request](/help?ticket=...) with the address it returned: the answer shows there and comes by email.`;

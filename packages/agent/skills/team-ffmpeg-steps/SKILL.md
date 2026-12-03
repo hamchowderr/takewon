@@ -6,7 +6,7 @@ description: Use when no step in list_step_types does what the person wants and 
 # Writing a team's own FFmpeg step
 
 A team step is one request to the toolkit's `/v1/ffmpeg/compose` route, with `{{name}}`
-where each setting goes. Takewon fills the settings, sends the request, and the toolkit runs
+where each setting goes. takewon fills the settings, sends the request, and the toolkit runs
 one FFmpeg command. It runs the same way for every video, with no AI.
 
 ## Before you write one
@@ -55,7 +55,7 @@ version:
 - Output options go in `outputs[0].options`, and they set the format with `-f`. Use `-f mp4`
   with `-c:v libx264 -pix_fmt yuv420p -c:a aac` for video. See the table of formats in
   `references/compose-request.md`; an unknown format still gets the `.mp4` name.
-- Leave out `webhook_url` and `id`; Takewon sets them. Leave out the output file name.
+- Leave out `webhook_url` and `id`; takewon sets them. Leave out the output file name.
 - Keep the person's sound unless they asked to lose it: map `0:a?` (the `?` keeps the step
   working on a video with no sound) or the label of the audio you made.
 

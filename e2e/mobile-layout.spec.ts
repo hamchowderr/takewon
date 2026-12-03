@@ -237,7 +237,7 @@ test("a phone keeps the top bar pinned while the page scrolls", async ({ browser
   await page.context().close();
 });
 
-test("Takewon can be added to a Home Screen as an app of its own", async ({ page, request }) => {
+test("takewon can be added to a Home Screen as an app of its own", async ({ page, request }) => {
   await page.goto("/sign-in");
   // The viewport fills the screen past the notch, keeps zoom, and shrinks above the keyboard.
   const viewport = await page.locator('meta[name="viewport"]').getAttribute("content");
@@ -248,13 +248,13 @@ test("Takewon can be added to a Home Screen as an app of its own", async ({ page
   expect(await page.locator('meta[name="theme-color"]').getAttribute("content")).toBe("#ffffff");
   expect(
     await page.locator('meta[name="apple-mobile-web-app-title"]').getAttribute("content"),
-  ).toBe("Takewon");
+  ).toBe("takewon");
   const appleIcon = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
   expect((await request.get(appleIcon!)).status()).toBe(200);
 
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");
   const manifest = await (await request.get(href!)).json();
-  expect(manifest).toMatchObject({ name: "Takewon", start_url: "/", display: "standalone" });
+  expect(manifest).toMatchObject({ name: "takewon", start_url: "/", display: "standalone" });
   for (const icon of manifest.icons as { src: string }[]) {
     const answer = await request.get(icon.src);
     expect(answer.status(), icon.src).toBe(200);

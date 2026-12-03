@@ -4,7 +4,7 @@ import type { StyleEntry } from "@takewon/style-library";
 export function ownerWord(entry: StyleEntry, clients: Record<string, string>): string {
   switch (entry.owner.level) {
     case "builtin":
-      return "Takewon";
+      return "takewon";
     case "profile":
       return "Yours";
     case "team":
@@ -16,7 +16,7 @@ export function ownerWord(entry: StyleEntry, clients: Record<string, string>): s
 
 export const OWNER_FILTERS = [
   { value: "all", label: "All" },
-  { value: "builtin", label: "Takewon" },
+  { value: "builtin", label: "takewon" },
   { value: "team", label: "Team" },
   { value: "mine", label: "Mine" },
 ] as const;

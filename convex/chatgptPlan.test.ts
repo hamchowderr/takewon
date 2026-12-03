@@ -152,14 +152,14 @@ async function askAgent(t: ReturnType<typeof backend>, organizationId: string) {
 }
 
 describe("signing in with ChatGPT on a self-hosted copy", () => {
-  test("the sign-in asks OpenAI to register Takewon, with PKCE and a loopback address", async () => {
+  test("the sign-in asks OpenAI to register takewon, with PKCE and a loopback address", async () => {
     const { team, owner } = await setUp();
     const { asked } = await signIn(owner, team);
     expect(`${asked.origin}${asked.pathname}`).toBe(`${AUTH}/api/accounts/authorize`);
     const params = Object.fromEntries(asked.searchParams);
     expect(params).toMatchObject({
       client_id: "dynamic_agent_client",
-      agent_name_hint: "Takewon",
+      agent_name_hint: "takewon",
       response_type: "code",
       redirect_uri: "http://127.0.0.1:1477/auth/callback",
       scope: "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
@@ -270,7 +270,7 @@ describe("signing in with ChatGPT on a self-hosted copy", () => {
     });
     await expect(
       owner.as.action(api.chatgptPlan.finish, { organizationId: team, address: third.back }),
-    ).rejects.toThrow(/didn't allow Takewon to use your plan/);
+    ).rejects.toThrow(/didn't allow takewon to use your plan/);
     expect(
       (await owner.as.query(api.teamSettings.get, { organizationId: team })).chatgptPlan,
     ).toBeNull();

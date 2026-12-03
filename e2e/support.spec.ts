@@ -269,7 +269,7 @@ async function agentAsksForHelp(page: Page) {
               content: [
                 {
                   type: "text",
-                  text: "I couldn't fix that from here: the toolkit stops the Clips step before it starts. I can ask Takewon support for you.",
+                  text: "I couldn't fix that from here: the toolkit stops the Clips step before it starts. I can ask takewon support for you.",
                 },
               ],
             },

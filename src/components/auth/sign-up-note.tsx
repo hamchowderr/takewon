@@ -14,7 +14,7 @@ export function SignUpNote() {
   if (settings.betaFormUrl) {
     return (
       <p className="text-muted-foreground mt-4 px-4 text-center text-sm text-pretty">
-        Takewon is in a closed beta. If you were invited, sign up with the email address your
+        takewon is in a closed beta. If you were invited, sign up with the email address your
         invite went to. If not,{" "}
         <a className="text-foreground underline underline-offset-4" href={settings.betaFormUrl}>
           join the beta

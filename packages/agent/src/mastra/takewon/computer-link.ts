@@ -152,7 +152,7 @@ export function runOnComputer<T>(
   if (!isLinked(person)) {
     return Promise.reject(
       new NotLinked(
-        "This computer is not connected. Ask the person to open the Takewon desktop app and sign in; it connects by itself.",
+        "This computer is not connected. Ask the person to open the takewon desktop app and sign in; it connects by itself.",
       ),
     );
   }
@@ -203,7 +203,7 @@ function personFor(ctx: ToolCtx): string {
   const person = resourceId ? personOf(resourceId) : null;
   if (!person) {
     throw new NotLinked(
-      "Only someone using Takewon itself has a computer to reach; this chat came from a chat app.",
+      "Only someone using takewon itself has a computer to reach; this chat came from a chat app.",
     );
   }
   return person;
@@ -217,7 +217,7 @@ const watch = z.object({
 export const computerStatus = createTool({
   id: "computer_status",
   description:
-    "Whether the person's own computer is connected through the Takewon desktop app, and which folders on it feed automations. Call this before any other computer_* tool when you are not sure the app is open.",
+    "Whether the person's own computer is connected through the takewon desktop app, and which folders on it feed automations. Call this before any other computer_* tool when you are not sure the app is open.",
   inputSchema: z.object({}),
   outputSchema: z.object({ connected: z.boolean(), watchedFolders: z.array(watch) }),
   execute: async (_input, ctx) => {
@@ -285,7 +285,7 @@ export const computerSaveForEditor = createTool({
 export const computerOpenSaved = createTool({
   id: "computer_open_saved",
   description:
-    "Opens a file that computer_save_for_editor saved, in the app the computer opens it with, or shows it in its folder. Only files Takewon saved can be opened.",
+    "Opens a file that computer_save_for_editor saved, in the app the computer opens it with, or shows it in its folder. Only files takewon saved can be opened.",
   inputSchema: z.object({
     path: z.string().min(1).max(2000).describe("A path computer_save_for_editor returned."),
     show: z.boolean().optional().describe("Show it in its folder instead of opening it."),
@@ -314,7 +314,7 @@ export const COMPUTER_ACTION_TOOLS = [
 ] as const;
 
 export const COMPUTER_INSTRUCTIONS = `
-On this computer: when the person uses the Takewon desktop app, you can work on their own computer through the computer_* tools. Check with computer_status first. If it says not connected, tell them to open the desktop app; never pretend to reach their computer.
+On this computer: when the person uses the takewon desktop app, you can work on their own computer through the computer_* tools. Check with computer_status first. If it says not connected, tell them to open the desktop app; never pretend to reach their computer.
 - To bring recordings in from their computer, use computer_choose_files: it opens their own file picker, and they choose. You never browse their disk.
 - To have a folder on their computer start an automation, use computer_watch_folder on an automation that starts from a folder.
 - To hand a finished run to Premiere Pro, DaVinci Resolve or Final Cut Pro, use computer_save_for_editor (with open to open it straight away), then computer_open_saved to open or show a saved file. CapCut opens no timeline: point them at the saved clips instead.

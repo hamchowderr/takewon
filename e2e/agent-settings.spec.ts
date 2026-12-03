@@ -113,7 +113,7 @@ test("on the Agent page the owner publishes instructions and puts an old version
   const bar = jordan.getByRole("region", { name: "Unpublished changes" });
   await instructions.fill("Captions never in all capitals.\nClips no longer than 45 seconds.");
   await jordan.getByRole("button", { name: "Save To Draft" }).click();
-  await expect(bar).toContainText("The agent uses Takewon's own setup until you publish.");
+  await expect(bar).toContainText("The agent uses takewon's own setup until you publish.");
   await bar.getByRole("button", { name: "Publish" }).click();
   await bar.getByLabel("What changed").fill("First rules");
   await bar.getByRole("button", { name: "Publish Version 1" }).click();
@@ -141,12 +141,12 @@ test("on the Agent page the owner publishes instructions and puts an old version
   await expect(instructions).toHaveValue(/45 seconds/);
 });
 
-test("Skills lists Takewon's own skills and asks Takewon to make the team's", async () => {
+test("Skills lists takewon's own skills and asks takewon to make the team's", async () => {
   await jordan.goto("/agent?tab=skills");
-  await expect(jordan.getByRole("list", { name: "Takewon's own skills" })).toBeVisible();
-  await jordan.getByRole("button", { name: /Ask Takewon To Make One/ }).click();
+  await expect(jordan.getByRole("list", { name: "takewon's own skills" })).toBeVisible();
+  await jordan.getByRole("button", { name: /Ask takewon To Make One/ }).click();
   const panel = jordan.getByRole("complementary", { name: "Try It" });
-  await expect(panel.getByPlaceholder("Tell Takewon what skill to make…")).toBeFocused();
+  await expect(panel.getByPlaceholder("Tell takewon what skill to make…")).toBeFocused();
   await panel.getByRole("button", { name: "Try It" }).click();
   await expect(panel.getByPlaceholder("Ask something to try it…")).toBeVisible();
 });
@@ -201,7 +201,7 @@ test("the owner of a self-hosted copy opens Mastra Studio, already signed in", a
   await expect(studio).not.toHaveURL(/auth_header/);
   // Its own calls to the agent server go through signed in, so it lists the agent. (A
   // reload would drop the token, which Studio keeps in memory only.)
-  await expect(studio.getByText("Takewon").first()).toBeVisible({ timeout: 30_000 });
+  await expect(studio.getByText("takewon").first()).toBeVisible({ timeout: 30_000 });
   await studio.close();
 });
 
