@@ -5,8 +5,11 @@
 //!
 //! The settings file is the record of this copy. Secrets are made once and kept on every
 //! later save: a new CONVEX_INSTANCE_SECRET or MASTRA_JWT_SECRET would lock the dashboard
-//! out of its own backend. Only what the person typed (bucket, model key, addresses) is
-//! replaced.
+//! out of its own backend. Only what the person typed (model key, addresses) is replaced.
+//!
+//! The toolkit is not part of it: the person connects their own toolkit in the dashboard
+//! (onboarding, or Settings > Toolkit), as on the web. A copy saved when the app still
+//! ran a toolkit here keeps running it, with the bucket it was given then.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -28,19 +31,6 @@ pub const SECRETS: [&str; 4] = [
     "MASTRA_JWT_SECRET",
 ];
 
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct Bucket {
-    pub endpoint: String,
-    pub access_key: String,
-    pub secret_key: String,
-    pub name: String,
-    #[serde(default)]
-    pub region: String,
-    #[serde(default)]
-    pub public_url: String,
-}
-
 /// The public address of each piece (see deploy/.env.example).
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -49,6 +39,8 @@ pub struct Addresses {
     pub api: String,
     pub site: String,
     pub agent: String,
+    /// Only for a copy that still runs its toolkit here.
+    #[serde(default)]
     pub toolkit: String,
 }
 
@@ -104,7 +96,6 @@ impl Gateway {
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
-    pub bucket: Bucket,
     /// The AI gateway the agent's model runs through, and its key.
     #[serde(default)]
     pub gateway: Gateway,
@@ -117,19 +108,26 @@ pub struct Settings {
     /// person's own reverse proxy.
     #[serde(default)]
     pub tunnel: bool,
-    /// Runs a toolkit on this computer, with the bucket above. Otherwise the person has a
-    /// toolkit already, connects it in the dashboard, and the bucket isn't asked for.
-    #[serde(default = "yes")]
-    pub toolkit_here: bool,
 }
 
-fn yes() -> bool {
-    true
-}
+/// The toolkit settings a copy that runs its toolkit here keeps.
+const TOOLKIT_SETTINGS: [&str; 7] = [
+    "TOOLKIT_URL",
+    "S3_ENDPOINT_URL",
+    "S3_ACCESS_KEY",
+    "S3_SECRET_KEY",
+    "S3_BUCKET_NAME",
+    "S3_REGION",
+    "S3_PUBLIC_URL",
+];
 
-/// Whether a saved settings file runs the toolkit on this computer.
-pub fn toolkit_here(values: &BTreeMap<String, String>) -> bool {
+/// Whether a saved settings file runs a toolkit on this computer: only copies saved
+/// before the toolkit moved to the dashboard, which have a bucket.
+pub fn runs_toolkit(values: &BTreeMap<String, String>) -> bool {
     values.get("TOOLKIT_HERE").map(String::as_str) != Some("no")
+        && values
+            .get("S3_ENDPOINT_URL")
+            .is_some_and(|endpoint| !endpoint.is_empty())
 }
 
 /// compose.yml for a copy whose toolkit runs elsewhere: without the toolkit and its
@@ -213,7 +211,6 @@ pub fn render(
     existing: &BTreeMap<String, String>,
     mut make_secret: impl FnMut() -> String,
 ) -> Result<String, String> {
-    let bucket = &settings.bucket;
     let addresses = &settings.addresses;
     let mut values: Vec<(&str, String)> = vec![
         ("CONVEX_URL", address("Convex API", &addresses.api)?),
@@ -232,46 +229,23 @@ pub fn render(
         ("CHAT_MODEL", "anthropic/claude-sonnet-5-5".into()),
         ("SIGN_UPS", "invite-only".into()),
     ];
-    if settings.toolkit_here {
-        values.extend([
-            ("TOOLKIT_URL", address("toolkit", &addresses.toolkit)?),
-            (
-                "S3_ENDPOINT_URL",
-                address("bucket endpoint", &bucket.endpoint)?,
-            ),
-            (
-                "S3_ACCESS_KEY",
-                needed("bucket access key", &bucket.access_key)?,
-            ),
-            (
-                "S3_SECRET_KEY",
-                needed("bucket secret key", &bucket.secret_key)?,
-            ),
-            ("S3_BUCKET_NAME", needed("bucket name", &bucket.name)?),
-            (
-                "S3_REGION",
-                if bucket.region.trim().is_empty() {
-                    "auto".into()
-                } else {
-                    needed("bucket region", &bucket.region)?
-                },
-            ),
-            (
-                "S3_PUBLIC_URL",
-                if bucket.public_url.trim().is_empty() {
-                    String::new()
-                } else {
-                    address("bucket's public", &bucket.public_url)?
-                },
-            ),
-            ("TOOLKIT_CPUS", share.cpus.to_string()),
-            ("TOOLKIT_MEMORY", format!("{}g", share.memory_gb)),
-        ]);
+    if runs_toolkit(existing) {
+        for name in TOOLKIT_SETTINGS {
+            let kept = existing.get(name).cloned().unwrap_or_default();
+            // New addresses (a tunnel made again) win over the toolkit's old one.
+            let value = if name == "TOOLKIT_URL" && !addresses.toolkit.trim().is_empty() {
+                address("toolkit", &addresses.toolkit)?
+            } else {
+                kept
+            };
+            values.push((name, value));
+        }
+        values.push(("TOOLKIT_CPUS", share.cpus.to_string()));
+        values.push(("TOOLKIT_MEMORY", format!("{}g", share.memory_gb)));
+        values.push(("TOOLKIT_HERE", "yes".into()));
+    } else {
+        values.push(("TOOLKIT_HERE", "no".into()));
     }
-    values.push((
-        "TOOLKIT_HERE",
-        if settings.toolkit_here { "yes" } else { "no" }.into(),
-    ));
     if settings.gateway == Gateway::Netlify {
         values.push((
             "NETLIFY_SITE_ID",
@@ -375,7 +349,7 @@ impl Stack {
             )
         };
         fs::create_dir_all(&self.folder).map_err(problem)?;
-        let compose = if toolkit_here(&parse(env)) {
+        let compose = if runs_toolkit(&parse(env)) {
             COMPOSE.to_string()
         } else {
             without_toolkit(COMPOSE)
@@ -445,14 +419,6 @@ mod tests {
 
     fn settings() -> Settings {
         Settings {
-            bucket: Bucket {
-                endpoint: "https://acct.r2.cloudflarestorage.com".into(),
-                access_key: "access".into(),
-                secret_key: "secret".into(),
-                name: "videos".into(),
-                region: String::new(),
-                public_url: String::new(),
-            },
             gateway: Gateway::OpenRouter,
             model_key: "sk-or-key".into(),
             site_id: String::new(),
@@ -461,10 +427,9 @@ mod tests {
                 api: "https://api.example.com".into(),
                 site: "https://site.example.com".into(),
                 agent: "https://agent.example.com".into(),
-                toolkit: "https://toolkit.example.com".into(),
+                toolkit: String::new(),
             },
             tunnel: false,
-            toolkit_here: true,
         }
     }
 
@@ -481,26 +446,28 @@ mod tests {
         memory_gb: 9,
     };
 
+    /// Every value `compose` insists on (${NAME:?...}) that `values` leaves out or empty.
+    fn missing_for(compose: &str, values: &BTreeMap<String, String>) -> Vec<String> {
+        compose
+            .split("${")
+            .skip(1)
+            .filter_map(|required| {
+                let (name, rest) = required.split_once(":?")?;
+                let named = name.chars().all(|c| c.is_ascii_uppercase() || c == '_');
+                (named && !rest.starts_with('}')).then(|| name.to_string())
+            })
+            .filter(|name| !values.get(name).is_some_and(|value| !value.is_empty()))
+            .collect()
+    }
+
     #[test]
     fn writes_everything_compose_needs() {
         let values = parse(&render(&settings(), SHARE, &BTreeMap::new(), counter()).unwrap());
-        // Every value compose.yml insists on (${NAME:?...}) is there and not empty.
-        for required in COMPOSE.split("${").skip(1) {
-            if let Some((name, rest)) = required.split_once(":?") {
-                if !rest.starts_with('}')
-                    && name.chars().all(|c| c.is_ascii_uppercase() || c == '_')
-                {
-                    assert!(
-                        values.get(name).is_some_and(|value| !value.is_empty()),
-                        "{name} is required by compose.yml"
-                    );
-                }
-            }
-        }
+        assert_eq!(
+            missing_for(&without_toolkit(COMPOSE), &values),
+            Vec::<String>::new()
+        );
         assert_eq!(values["SITE_URL"], "https://app.example.com");
-        assert_eq!(values["S3_REGION"], "auto");
-        assert_eq!(values["TOOLKIT_CPUS"], "6");
-        assert_eq!(values["TOOLKIT_MEMORY"], "9g");
         assert_eq!(values["SIGN_UPS"], "invite-only");
         assert_eq!(values["CONVEX_ADMIN_KEY"], "");
     }
@@ -514,22 +481,22 @@ mod tests {
         let mut existing = first.clone();
         existing.insert("CONVEX_ADMIN_KEY".into(), "takewon|abc".into());
         let mut changed = settings();
-        changed.bucket.name = "other".into();
+        changed.model_key = "sk-or-other".into();
         let again = parse(&render(&changed, SHARE, &existing, || "new".into()).unwrap());
         for name in SECRETS {
             assert_eq!(again[name], first[name], "{name} changed");
         }
         assert_eq!(again["CONVEX_ADMIN_KEY"], "takewon|abc");
-        assert_eq!(again["S3_BUCKET_NAME"], "other");
+        assert_eq!(again["OPENROUTER_API_KEY"], "sk-or-other");
     }
 
     #[test]
     fn refuses_what_would_break_the_file_or_the_stack() {
         let mut bad = settings();
-        bad.bucket.secret_key = "has space".into();
+        bad.model_key = "has space".into();
         assert!(render(&bad, SHARE, &BTreeMap::new(), secret)
             .unwrap_err()
-            .contains("bucket secret key"));
+            .contains("OpenRouter key"));
         let mut bad = settings();
         bad.addresses.api = "api.example.com".into();
         assert!(render(&bad, SHARE, &BTreeMap::new(), secret)
@@ -580,8 +547,7 @@ mod tests {
 
     #[test]
     fn reads_the_gateway_the_installer_sends() {
-        let sent = r#"{"bucket":{"endpoint":"e","accessKey":"a","secretKey":"s","name":"n"},
-            "gateway":"merge-gateway","modelKey":"k","addresses":{"dashboard":"d","api":"a",
+        let sent = r#"{"gateway":"merge-gateway","modelKey":"k","addresses":{"dashboard":"d","api":"a",
             "site":"s","agent":"g","toolkit":"t"}}"#;
         let settings: Settings = serde_json::from_str(sent).unwrap();
         assert_eq!(settings.gateway, Gateway::MergeGateway);
@@ -634,7 +600,7 @@ mod tests {
         stack.save(&settings(), SHARE).unwrap();
         assert_eq!(
             fs::read_to_string(stack.folder.join("compose.yml")).unwrap(),
-            COMPOSE
+            without_toolkit(COMPOSE)
         );
         let first = stack.values();
         #[cfg(unix)]
@@ -728,49 +694,50 @@ mod tests {
     }
 
     #[test]
-    fn asks_for_no_bucket_when_the_toolkit_runs_elsewhere() {
-        let elsewhere = Settings {
-            toolkit_here: false,
-            bucket: Bucket {
-                endpoint: String::new(),
-                access_key: String::new(),
-                secret_key: String::new(),
-                name: String::new(),
-                region: String::new(),
-                public_url: String::new(),
-            },
-            addresses: Addresses {
-                toolkit: String::new(),
-                ..settings().addresses
-            },
-            ..settings()
-        };
-        let values = parse(&render(&elsewhere, SHARE, &BTreeMap::new(), counter()).unwrap());
+    fn asks_for_no_toolkit_or_bucket() {
+        let values = parse(&render(&settings(), SHARE, &BTreeMap::new(), counter()).unwrap());
         assert_eq!(values["TOOLKIT_HERE"], "no");
-        assert!(!toolkit_here(&values));
+        assert!(!runs_toolkit(&values));
         for name in values.keys() {
-            assert!(!name.starts_with("S3_"), "{name} written");
+            assert!(
+                !name.starts_with("S3_") && !name.starts_with("TOOLKIT_")
+                    || name == "TOOLKIT_HERE"
+                    || name == "TOOLKIT_API_KEY",
+                "{name} written"
+            );
         }
-        assert!(!values.contains_key("TOOLKIT_URL"));
-        assert!(!values.contains_key("TOOLKIT_CPUS"));
-        // Every value the trimmed compose.yml insists on is still there.
-        let compose = without_toolkit(COMPOSE);
-        for required in compose.split("${").skip(1) {
-            if let Some((name, rest)) = required.split_once(":?") {
-                if !rest.starts_with('}')
-                    && name.chars().all(|c| c.is_ascii_uppercase() || c == '_')
-                {
-                    assert!(
-                        values.get(name).is_some_and(|value| !value.is_empty()),
-                        "{name} is required by compose.yml"
-                    );
-                }
-            }
+    }
+
+    #[test]
+    fn keeps_a_toolkit_already_running_here() {
+        // Saved when the app still ran a toolkit here: no TOOLKIT_HERE, and a bucket.
+        let mut old = parse(&render(&settings(), SHARE, &BTreeMap::new(), counter()).unwrap());
+        old.remove("TOOLKIT_HERE");
+        for (name, value) in [
+            ("TOOLKIT_URL", "https://toolkit.example.com"),
+            ("S3_ENDPOINT_URL", "https://acct.r2.cloudflarestorage.com"),
+            ("S3_ACCESS_KEY", "access"),
+            ("S3_SECRET_KEY", "secret"),
+            ("S3_BUCKET_NAME", "videos"),
+            ("S3_REGION", "auto"),
+            ("S3_PUBLIC_URL", ""),
+        ] {
+            old.insert(name.into(), value.into());
         }
-        let here = parse(&render(&settings(), SHARE, &BTreeMap::new(), counter()).unwrap());
-        assert!(toolkit_here(&here));
-        // Copies saved before the choice existed ran the toolkit here.
-        assert!(toolkit_here(&BTreeMap::new()));
+        assert!(runs_toolkit(&old));
+        let again = parse(&render(&settings(), SHARE, &old, counter()).unwrap());
+        assert_eq!(again["TOOLKIT_HERE"], "yes");
+        assert_eq!(again["S3_SECRET_KEY"], "secret");
+        assert_eq!(again["TOOLKIT_URL"], "https://toolkit.example.com");
+        assert_eq!(again["TOOLKIT_CPUS"], "6");
+        assert_eq!(missing_for(COMPOSE, &again), Vec::<String>::new());
+
+        // A tunnel made again gives the toolkit its new address.
+        let mut moved = settings();
+        moved.addresses.toolkit = "https://new-toolkit.example.com".into();
+        let again = parse(&render(&moved, SHARE, &old, counter()).unwrap());
+        assert_eq!(again["TOOLKIT_URL"], "https://new-toolkit.example.com");
+        assert!(!runs_toolkit(&BTreeMap::new()));
     }
 
     #[test]
@@ -801,23 +768,20 @@ mod tests {
 
         let folder = tempfile::tempdir().unwrap();
         let stack = Stack::new(folder.path(), "docker".into());
-        let elsewhere = Settings {
-            toolkit_here: false,
-            ..settings()
-        };
-        stack.save(&elsewhere, SHARE).unwrap();
-        let written = fs::read_to_string(folder.path().join("compose.yml")).unwrap();
-        assert_eq!(written, compose);
-        // The admin key, kept later, keeps the choice too.
-        stack.keep_admin_key("takewon|abc").unwrap();
-        assert!(!fs::read_to_string(folder.path().join("compose.yml"))
-            .unwrap()
-            .contains("  toolkit:"));
+        let written = || fs::read_to_string(folder.path().join("compose.yml")).unwrap();
         stack.save(&settings(), SHARE).unwrap();
-        assert_eq!(
-            fs::read_to_string(folder.path().join("compose.yml")).unwrap(),
-            COMPOSE
-        );
+        assert_eq!(written(), compose);
+        // The admin key, kept later, keeps it that way.
+        stack.keep_admin_key("takewon|abc").unwrap();
+        assert_eq!(written(), compose);
+
+        // A copy that runs its toolkit here gets the whole file.
+        let text = fs::read_to_string(folder.path().join(".env"))
+            .unwrap()
+            .replace("TOOLKIT_HERE=no\n", "")
+            + "S3_ENDPOINT_URL=https://acct.r2.cloudflarestorage.com\n";
+        stack.write(&text).unwrap();
+        assert_eq!(written(), COMPOSE);
     }
 
     #[test]

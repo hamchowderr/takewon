@@ -545,11 +545,3 @@ button:focus-visible {
     grid-template-columns: 1fr;
   }
 }
-
-/* The bucket opens under the toolkit's choice only when the toolkit runs here. */
-.toolkit-ways {
-  margin-bottom: 0;
-}
-.bucket {
-  margin-top: 20px;
-}

@@ -12,8 +12,6 @@ export type Domain = { id: string; name: string; account: string };
 export type StackSaved = {
   saved: boolean;
   addresses: Settings["addresses"];
-  bucketEndpoint: string;
-  bucketName: string;
   hasAdminKey: boolean;
   /** The newest backup's folder name ("2026-11-22 0518", in UTC), and where backups go. */
   lastBackup: string | null;
@@ -25,8 +23,6 @@ export type StackSaved = {
   usesTunnel: boolean;
   /** The AI gateway it has a key for. */
   gateway: Gateway | null;
-  /** Runs its own toolkit here, rather than one the person already has. */
-  toolkitHere: boolean;
 };
 
 /** The AI gateways Mastra has built in, which the agent's model runs through (stack.rs). */
@@ -85,14 +81,6 @@ function keyHint(gateway: Gateway): string {
 }
 
 export type Settings = {
-  bucket: {
-    endpoint: string;
-    accessKey: string;
-    secretKey: string;
-    name: string;
-    region: string;
-    publicUrl: string;
-  };
   gateway: Gateway;
   modelKey: string;
   /** Netlify's site, which its gateway needs beside the token. */
@@ -100,8 +88,6 @@ export type Settings = {
   addresses: { dashboard: string; api: string; site: string; agent: string; toolkit: string };
   /** Reached through the Cloudflare Tunnel the app made. */
   tunnel: boolean;
-  /** Runs a toolkit here with the bucket; otherwise the person connects theirs. */
-  toolkitHere: boolean;
 };
 
 export type Step = "pull" | "start" | "adminKey" | "setup";
@@ -152,7 +138,6 @@ const MARKS = { ok: "✓", warn: "!", fail: "✕" } as const;
 /** The setup's parts, listed beside the form; each scrolls to its section. */
 const PARTS = [
   { id: "check", label: "This computer" },
-  { id: "toolkit", label: "Toolkit" },
   { id: "model", label: "AI model" },
   { id: "addresses", label: "Addresses" },
 ] as const;
@@ -177,7 +162,7 @@ function field(name: string, label: string, hint = "", type = "text") {
 
 /**
  * Runs the whole of the product on this computer with Docker: checks the machine, takes
- * the bucket, the model key and the addresses, then starts everything and opens it.
+ * the model key and the addresses, then starts everything and opens it.
  */
 export async function startRun(
   root: HTMLElement,
@@ -244,46 +229,6 @@ export async function startRun(
         </section>
 
         <form class="settings" novalidate hidden aria-label="Settings">
-          <section class="panel" id="part-toolkit" aria-labelledby="toolkit-title">
-            <h2 id="toolkit-title">Toolkit</h2>
-            <p class="hint">The toolkit does the video work and keeps the files.</p>
-            <fieldset class="ways toolkit-ways">
-              <legend class="sr-only">Where the toolkit runs</legend>
-              <label class="way">
-                <input type="radio" name="toolkitWhere" value="elsewhere" checked />
-                <span
-                  ><strong>I have a toolkit</strong
-                  ><small
-                    >Already running with its storage. You connect it when the dashboard
-                    opens.</small
-                  ></span
-                >
-              </label>
-              <label class="way">
-                <input type="radio" name="toolkitWhere" value="here" />
-                <span
-                  ><strong>Run one on this computer</strong
-                  ><small>It needs a bucket to keep the files in.</small></span
-                >
-              </label>
-            </fieldset>
-            <div class="bucket" hidden>
-              <p class="hint">
-                Cloudflare R2, AWS S3, Backblaze B2 or any S3-style storage. Only this computer
-                holds its keys.
-              </p>
-              ${field("endpoint", "Bucket endpoint", "For R2: https://&lt;account id&gt;.r2.cloudflarestorage.com")}
-              <div class="row">
-                ${field("name", "Bucket name")} ${field("region", "Region", "Leave empty for R2.")}
-              </div>
-              <div class="row">
-                ${field("accessKey", "Access key")}
-                ${field("secretKey", "Secret key", "", "password")}
-              </div>
-              ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
-            </div>
-          </section>
-
           <section class="panel" id="part-model" aria-labelledby="model-title">
             <h2 id="model-title">AI model</h2>
             <p class="hint">The agent's model runs through an AI gateway. One key covers it.</p>
@@ -358,12 +303,7 @@ export async function startRun(
                 ${field("api", "Convex API", "To port 3210")}
                 ${field("site", "Convex HTTP actions", "To port 3211")}
               </div>
-              <div class="row">
-                ${field("agent", "Agent server", "To port 4111")}
-                <div class="toolkit-address" hidden>
-                  ${field("toolkit", "Toolkit", "To port 8080")}
-                </div>
-              </div>
+              <div class="row">${field("agent", "Agent server", "To port 4111")}</div>
             </div>
           </section>
 
@@ -433,13 +373,6 @@ export async function startRun(
   function showWay() {
     cloudflare.hidden = way() !== "cloudflare";
     own.hidden = way() !== "own";
-  }
-  const toolkitHere = () =>
-    form.querySelector<HTMLInputElement>("[name=toolkitWhere]:checked")?.value === "here";
-  /** The bucket, and the toolkit's own address, only when the toolkit runs here. */
-  function showToolkit() {
-    form.querySelector<HTMLElement>(".bucket")!.hidden = !toolkitHere();
-    form.querySelector<HTMLElement>(".toolkit-address")!.hidden = !toolkitHere();
   }
   const chosenDomain = () => domains.find((domain) => domain.id === domainSelect.value);
   function showPreview() {
@@ -515,14 +448,6 @@ export async function startRun(
   function settings(): Settings {
     const value = (name: string) => input(name).value.trim();
     return {
-      bucket: {
-        endpoint: value("endpoint"),
-        accessKey: value("accessKey"),
-        secretKey: value("secretKey"),
-        name: value("name"),
-        region: value("region"),
-        publicUrl: value("publicUrl"),
-      },
       gateway: gateway(),
       modelKey: value("modelKey"),
       siteId: value("siteId"),
@@ -531,10 +456,9 @@ export async function startRun(
         api: value("api"),
         site: value("site"),
         agent: value("agent"),
-        toolkit: value("toolkit"),
+        toolkit: "",
       },
       tunnel: way() === "cloudflare",
-      toolkitHere: toolkitHere(),
     };
   }
 
@@ -547,7 +471,6 @@ export async function startRun(
           ["api", "the Convex API address"],
           ["site", "the Convex HTTP actions address"],
           ["agent", "the agent server's address"],
-          ...(typed.toolkitHere ? ([["toolkit", "the toolkit's address"]] as const) : []),
         ] as const
       ).find(([name]) => !input(name).value.trim());
       if (missing) {
@@ -629,14 +552,6 @@ export async function startRun(
     const typed = settings();
     const missing = (
       [
-        ...(typed.toolkitHere
-          ? ([
-              ["endpoint", "the bucket endpoint"],
-              ["name", "the bucket name"],
-              ["accessKey", "the access key"],
-              ["secretKey", "the secret key"],
-            ] as const)
-          : []),
         ["modelKey", `the ${GATEWAYS[typed.gateway].key}`],
         ...(typed.gateway === "netlify" ? ([["siteId", "the Netlify site ID"]] as const) : []),
       ] as const
@@ -680,9 +595,6 @@ export async function startRun(
   for (const radio of form.querySelectorAll("[name=way]")) {
     radio.addEventListener("change", showWay);
   }
-  for (const radio of form.querySelectorAll("[name=toolkitWhere]")) {
-    radio.addEventListener("change", showToolkit);
-  }
   root.querySelector(".open-here")!.addEventListener("click", () => {
     if (saved) void api.open(saved.addresses.dashboard);
   });
@@ -722,7 +634,7 @@ export async function startRun(
     const when = whenBackedUp(restoreFrom.value);
     root.querySelector(".restore-what")!.textContent =
       `Everything in ${NAME} goes back to how it was on ${when}: automations, uploads, ` +
-      `sign-ins, saved keys and the agent's memory. Videos in the bucket stay as they are. ` +
+      `sign-ins, saved keys and the agent's memory. Videos in your storage stay as they are. ` +
       `What's there now is backed up first, so you can bring it back too. ` +
       `${NAME} is unavailable for a few minutes while this runs.`;
     restoreResult.textContent = "";
@@ -780,13 +692,10 @@ export async function startRun(
       gatewaySelect.value = saved.gateway;
       showGateway();
     }
-    if (saved.toolkitHere) {
-      form.querySelector<HTMLInputElement>("[name=toolkitWhere][value=here]")!.checked = true;
-    }
-    input("endpoint").value = saved.bucketEndpoint;
-    input("name").value = saved.bucketName;
     if (!saved.usesTunnel) {
-      for (const [name, value] of Object.entries(saved.addresses)) input(name).value = value;
+      for (const name of ["dashboard", "api", "site", "agent"] as const) {
+        input(name).value = saved.addresses[name];
+      }
       form.querySelector<HTMLInputElement>("[name=way][value=own]")!.checked = true;
     }
   }
@@ -800,6 +709,5 @@ export async function startRun(
     listBackups(saved.backups);
   }
   showWay();
-  showToolkit();
   await check();
 }
