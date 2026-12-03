@@ -13,6 +13,20 @@ import { rightsStatus } from "./rights";
 
 const TODAY = "2026-11-21";
 
+/** Opens a date picker and picks a day through its year and month dropdowns. */
+async function pickDay(
+  user: ReturnType<typeof userEvent.setup>,
+  trigger: HTMLElement,
+  year: string,
+  month: string,
+  day: string,
+) {
+  await user.click(trigger);
+  await user.selectOptions(screen.getByRole("combobox", { name: "Choose the Year" }), year);
+  await user.selectOptions(screen.getByRole("combobox", { name: "Choose the Month" }), month);
+  await user.click(screen.getByRole("button", { name: new RegExp(day) }));
+}
+
 const creator = (over: Record<string, unknown> = {}) => ({
   _id: "cr1",
   organizationId: TEAM.id,
@@ -136,8 +150,15 @@ describe("a creator's page", () => {
     const form = screen.getByRole("form", { name: "Add a deal" });
     const add = within(form).getByRole("button", { name: "Add deal" });
     expect(add).toBeDisabled();
-    await user.selectOptions(within(form).getByLabelText("Client"), "Bright Co");
-    await user.type(within(form).getByLabelText("Last day of use"), "2027-03-31");
+    await user.click(within(form).getByRole("combobox", { name: "Client" }));
+    await user.click(screen.getByRole("option", { name: "Bright Co" }));
+    await pickDay(
+      user,
+      within(form).getByLabelText("Last day of use"),
+      "2027",
+      "2",
+      "March 31st, 2027",
+    );
     await user.click(within(form).getByRole("radio", { name: "Paid ads" }));
     await user.type(within(form).getByLabelText(/Note/), "TikTok Spark Ads");
     await user.click(add);
@@ -161,9 +182,13 @@ describe("a creator's page", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Change Acme" }));
     const form = screen.getByRole("form", { name: "Change deal" });
-    const day = within(form).getByLabelText("Last day of use");
-    await user.clear(day);
-    await user.type(day, "2027-05-27");
+    await pickDay(
+      user,
+      within(form).getByLabelText("Last day of use"),
+      "2027",
+      "4",
+      "May 27th, 2027",
+    );
     await user.click(within(form).getByRole("button", { name: "Save" }));
     expect(save).toHaveBeenCalledWith({
       creatorId: "cr1",

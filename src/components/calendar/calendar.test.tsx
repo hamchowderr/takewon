@@ -399,7 +399,10 @@ describe("the Calendar", () => {
       "href",
       "/projects/p1",
     );
-    fireEvent.change(within(side).getByLabelText("Due"), { target: { value: "2026-11-28" } });
+    await userEvent.click(within(side).getByLabelText("Due"));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: /November 28th, 2026/ }),
+    );
     expect(mutationOf(api.calendar.setDue)).toHaveBeenCalledWith({
       deliverableId: "slot1",
       dueAt: local(28, 17),
