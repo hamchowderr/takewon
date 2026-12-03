@@ -36,7 +36,7 @@ const askDashboard: Ask = async (body) => {
     const response = await fetch(`${site}/teams/person`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${signForDashboard(secret)}`,
+        authorization: `Bearer ${await signForDashboard(secret)}`,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
@@ -117,7 +117,7 @@ const askReviewOfDashboard: AskReview = async (body) => {
     const response = await fetch(`${site}/teams/review-reply`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${signForDashboard(secret)}`,
+        authorization: `Bearer ${await signForDashboard(secret)}`,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
@@ -264,7 +264,7 @@ const askPressDashboard: AskPress = async (body) => {
     const response = await fetch(`${site}/teams/alert-action`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${signForDashboard(secret)}`,
+        authorization: `Bearer ${await signForDashboard(secret)}`,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),

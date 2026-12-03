@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { SignJWT } from "jose";
 import { env } from "../../lib/env";
 
 /** Where the dashboard's HTTP actions answer. */
@@ -12,10 +12,6 @@ export function convexSiteUrl(): string | null {
     url.port = String(Number(url.port) + 1);
   }
   return url.origin;
-}
-
-function base64url(value: Buffer | string): string {
-  return Buffer.from(value).toString("base64url");
 }
 
 /**
@@ -35,10 +31,13 @@ export function dashboardSecret(): string | undefined {
 }
 
 /** A five-minute HS256 token for the dashboard's backend, and only for it. */
-export function signForDashboard(secret: string, now = Date.now()): string {
+export async function signForDashboard(secret: string, now = Date.now()): Promise<string> {
   const iat = Math.floor(now / 1000);
-  const body = `${base64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${base64url(
-    JSON.stringify({ sub: "agent-server", aud: DASHBOARD_AUDIENCE, iat, exp: iat + 300 }),
-  )}`;
-  return `${body}.${base64url(createHmac("sha256", secret).update(body).digest())}`;
+  return await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setSubject("agent-server")
+    .setAudience(DASHBOARD_AUDIENCE)
+    .setIssuedAt(iat)
+    .setExpirationTime(iat + 300)
+    .sign(new TextEncoder().encode(secret));
 }

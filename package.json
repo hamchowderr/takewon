@@ -64,6 +64,7 @@
     "date-fns": "^4.4.0",
     "embla-carousel-react": "^8.6.0",
     "fflate": "0.8.3",
+    "jose": "6.2.17",
     "lucide-react": "^0.577.0",
     "motion": "^14.14.0",
     "nanoid": "^6.0.2",

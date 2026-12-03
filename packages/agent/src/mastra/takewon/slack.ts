@@ -61,7 +61,7 @@ const askDashboard: Ask = async (path, body) => {
     const response = await fetch(`${site}${path}`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${signForDashboard(secret)}`,
+        authorization: `Bearer ${await signForDashboard(secret)}`,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),

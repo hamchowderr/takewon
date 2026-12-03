@@ -43,12 +43,12 @@ describe("token audiences", () => {
       const user = await auth.authenticateToken(sign(claims));
       expect(await auth.authorizeUser(user)).toBe(false);
     }
-    const replayed = await auth.authenticateToken(signForDashboard(SECRET));
+    const replayed = await auth.authenticateToken(await signForDashboard(SECRET));
     expect(await auth.authorizeUser(replayed)).toBe(false);
   });
 
-  it("signs calls to the dashboard with its audience and the separate secret when set", () => {
-    const [, body] = signForDashboard(SECRET).split(".");
+  it("signs calls to the dashboard with its audience and the separate secret when set", async () => {
+    const [, body] = (await signForDashboard(SECRET)).split(".");
     expect(JSON.parse(Buffer.from(body, "base64url").toString()).aud).toBe(DASHBOARD_AUDIENCE);
     Object.assign(env, { MASTRA_JWT_SECRET: SECRET, AGENT_CONVEX_SECRET: undefined });
     expect(dashboardSecret()).toBe(SECRET);
