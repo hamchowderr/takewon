@@ -14,11 +14,14 @@ function Segmented<T extends string>({
   onValueChange,
   options,
   className,
+  itemClassName,
   ...props
 }: Omit<React.ComponentProps<typeof RadioGroupPrimitive.Root>, "value" | "onValueChange"> & {
   value: T;
   onValueChange: (value: T) => void;
   options: readonly { value: T; label: React.ReactNode }[];
+  /** Extra classes on each choice, e.g. a height when the track is laid out as a grid. */
+  itemClassName?: string;
 }) {
   return (
     <RadioGroupPrimitive.Root
@@ -40,6 +43,7 @@ function Segmented<T extends string>({
           className={cn(
             "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center justify-center gap-1.5 truncate rounded-lg px-3 text-sm font-medium transition-[color,background-color,box-shadow] outline-none focus-visible:ring-3",
             "data-[state=checked]:bg-background data-[state=checked]:text-foreground data-[state=checked]:shadow-[0_1px_2px_rgb(0_0_0/0.06),0_1px_1px_rgb(0_0_0/0.04)]",
+            itemClassName,
           )}
         >
           {option.label}
