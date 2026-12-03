@@ -520,7 +520,8 @@ const CAROUSEL: NodeType = {
         type: "string",
         enum: ["4:5", "1:1"],
         default: CAROUSEL_DEFAULTS.size,
-        description: "4:5 is Instagram's tall 1080 by 1350; 1:1 is square. LinkedIn takes the PDF of either.",
+        description:
+          "4:5 is Instagram's tall 1080 by 1350; 1:1 is square. LinkedIn takes the PDF of either.",
       },
       cta: {
         type: "string",
@@ -530,7 +531,8 @@ const CAROUSEL: NodeType = {
       handle: {
         type: "string",
         default: "",
-        description: 'Your handle, such as "@anaruiz", on the foot of each slide and the last slide.',
+        description:
+          'Your handle, such as "@anaruiz", on the foot of each slide and the last slide.',
       },
       name: {
         type: "string",
@@ -1038,6 +1040,27 @@ const AGENT: NodeType = {
         description:
           "A model to try when the team's model fails, such as anthropic/claude-haiku-5-5. Leave empty for none.",
       },
+      tools: {
+        type: "array",
+        // MAX_AGENT_TOOLS in agent-tools.ts, which reads this file.
+        maxItems: 10,
+        default: [],
+        description:
+          "Steps the agent may run while it works. Each names the step (type step:<id>), what the agent calls it (name), when to use it (whenToUse), the settings fixed by a person (fixed), the ones the agent decides (decides), most uses in one run (maxUses) and whether a person approves each use first (askFirst).",
+        items: {
+          type: "object",
+          properties: {
+            type: { type: "string" },
+            name: { type: "string" },
+            whenToUse: { type: "string" },
+            fixed: { type: "object" },
+            decides: { type: "array", items: { type: "string" } },
+            maxUses: { type: "number" },
+            askFirst: { type: "boolean" },
+          },
+          required: ["type", "name", "whenToUse"],
+        },
+      },
     },
     required: ["prompt"],
   },
@@ -1255,8 +1278,7 @@ export function actionTypesByGroup(): { group: NodeGroup; label: string; types: 
     group,
     label: GROUP_LABELS[group],
     types: allNodeTypes().filter(
-      (nodeType) =>
-        nodeType.role === "action" && nodeType.group === group,
+      (nodeType) => nodeType.role === "action" && nodeType.group === group,
     ),
   })).filter((entry) => entry.types.length > 0);
 }
