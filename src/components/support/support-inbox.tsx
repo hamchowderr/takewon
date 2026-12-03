@@ -86,12 +86,14 @@ function Inbox() {
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      {/* Every track is minmax(0, …): a long value inside can never widen a column past the
+          page, which once made the whole page scroll sideways. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <section
           aria-label="Questions"
-          className={cn("grid content-start gap-3", selected && "max-lg:hidden")}
+          className={cn("grid min-w-0 grid-cols-1 content-start gap-3", selected && "max-lg:hidden")}
         >
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Segmented
               aria-label="Show"
               className="w-fit"
@@ -143,7 +145,7 @@ function Inbox() {
                   : "No closed questions yet."}
             </p>
           ) : (
-            <ul className="grid gap-2">
+            <ul className="grid grid-cols-1 gap-2">
               {data.tickets.map((row) => (
                 <InboxRow
                   key={row.id}
@@ -156,7 +158,7 @@ function Inbox() {
           )}
         </section>
 
-        <section aria-label="Conversation" className="min-w-0">
+        <section aria-label="Conversation" className="@container min-w-0">
           {selected ? (
             <StaffConversation ticketId={selected} onBack={() => go({ ticket: null })} />
           ) : (
@@ -179,12 +181,12 @@ function InboxRow({ row, active, onOpen }: { row: Row; active: boolean; onOpen: 
         aria-current={active ? "true" : undefined}
         data-ticket={row.unread ? "new" : "seen"}
         className={cn(
-          "focus-visible:ring-ring/50 grid w-full gap-0.5 rounded-xl px-4 py-3 text-left outline-none transition-colors focus-visible:ring-3",
+          "focus-visible:ring-ring/50 grid w-full min-w-0 grid-cols-1 gap-0.5 rounded-xl px-4 py-3 text-left outline-none transition-colors focus-visible:ring-3",
           active ? "row-selected" : "bg-surface hover:bg-muted",
         )}
       >
-        <span className="flex items-baseline justify-between gap-3">
-          <span className={cn("truncate text-sm", row.unread && "font-semibold")}>
+        <span className="flex min-w-0 items-baseline justify-between gap-3">
+          <span className={cn("min-w-0 truncate text-sm", row.unread && "font-semibold")}>
             {row.requesterName}
             {row.team && <span className="text-muted-foreground font-normal"> · {row.team}</span>}
           </span>
@@ -245,9 +247,11 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
   const { ticket, messages, context } = data;
   const facts = CONTEXT_LABELS.filter(([key]) => context[key]);
 
+  // Who asked sits beside the conversation when this column has room for both (48rem),
+  // measured on the column itself so an open menu or a narrow window never squeezes it.
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_16rem]">
-      <div className="grid min-w-0 content-start gap-5">
+    <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2">
             <Button
@@ -260,7 +264,7 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
               <span className="sr-only">All questions</span>
             </Button>
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold tracking-tight text-balance break-words">
+              <h2 className="text-lg font-semibold tracking-tight text-balance wrap-anywhere">
                 {ticket.subject}
               </h2>
               <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -300,17 +304,20 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
         />
       </div>
 
-      <aside aria-label="Who asked" className="grid content-start gap-4 text-sm">
-        <div className="grid gap-0.5">
-          <span className="font-medium">{ticket.requesterName}</span>
+      <aside
+        aria-label="Who asked"
+        className="grid min-w-0 grid-cols-1 content-start gap-4 text-sm @3xl:border-l @3xl:pl-6"
+      >
+        <div className="grid grid-cols-1 gap-0.5">
+          <span className="font-medium wrap-anywhere">{ticket.requesterName}</span>
           <a
             href={`mailto:${ticket.requesterEmail}`}
-            className="text-muted-foreground hover:text-foreground break-all"
+            className="text-muted-foreground hover:text-foreground wrap-anywhere"
           >
             {ticket.requesterEmail}
           </a>
         </div>
-        <div className="grid gap-1">
+        <div className="grid grid-cols-1 gap-1">
           <label htmlFor="support-category" className="text-muted-foreground text-xs">
             Category
           </label>
@@ -327,21 +334,21 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
         </div>
         <FactoryPanel key={ticket.id} ticket={ticket} />
         {facts.length > 0 && (
-          <dl className="grid gap-3">
+          <dl className="grid grid-cols-1 gap-3">
             {facts.map(([key, label]) => (
-              <div key={key} className="grid gap-0.5">
+              <div key={key} className="grid grid-cols-1 gap-0.5">
                 <dt className="text-muted-foreground text-xs">{label}</dt>
-                <dd className="break-words">{context[key]}</dd>
+                <dd className="wrap-anywhere">{context[key]}</dd>
               </div>
             ))}
           </dl>
         )}
         {context.stepLog && (
-          <div className="grid gap-1">
+          <div className="grid grid-cols-1 gap-1">
             <span className="text-muted-foreground text-xs">Step log</span>
             <pre
               aria-label="Step log"
-              className="bg-surface max-h-64 overflow-auto rounded-lg p-2 text-xs whitespace-pre-wrap break-words"
+              className="bg-surface max-h-64 overflow-x-hidden overflow-y-auto rounded-lg p-2 text-xs whitespace-pre-wrap wrap-anywhere"
             >
               {context.stepLog}
             </pre>
