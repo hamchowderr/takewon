@@ -1,0 +1,84 @@
+import { expect, type Page, test } from "./test";
+
+// The Agent step on the canvas, in a real browser against a real backend: it is in the
+// step list, its panel takes a job, rules and an answer with fields, the canvas box says
+// what it answers with, and everything is still there after saving and reloading.
+
+const stamp = Date.now().toString(36);
+// SHOTS=<folder> keeps screenshots of the panel for review.
+const SHOTS = process.env.SHOTS;
+
+async function shot(page: Page, name: string) {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+}
+
+test("sets up an Agent step that answers in fields", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Rae Kim");
+  await page.locator("#email").fill(`rae.agent-step.${stamp}@example.test`);
+  await page.locator("#password").fill("agent-step-e2e-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Kim Studio");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await page.goto("/automations");
+  await page.getByRole("link", { name: "New automation", exact: true }).click();
+  await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
+  await page.getByLabel("Automation name").fill("LinkedIn Post From A Talk");
+
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page.getByLabel("Search steps").fill("Agent");
+  await page
+    .getByRole("complementary", { name: "Steps you can add" })
+    .getByRole("button", { name: "Agent", exact: true })
+    .click();
+
+  const panel = page.getByRole("complementary", { name: "Settings for this step" });
+  const box = page.locator(".react-flow__node").filter({ hasText: "Agent" });
+  await expect(box).toContainText("Needs settings");
+  await panel
+    .getByRole("textbox", { name: "Prompt" })
+    .fill(
+      "From the clips that reach this step, pick the one that fits LinkedIn best and write its post.",
+    );
+  await panel
+    .getByRole("textbox", { name: "Rules for This Step" })
+    .fill("Never pick a clip under 20 seconds. Keep the post under 150 words.");
+  await expect(box).toContainText("Answers in text");
+  await shot(page, "agent-step-text");
+
+  await panel.getByRole("radio", { name: "Fields" }).click();
+  await panel.getByRole("textbox", { name: "Field 1 name" }).fill("Post");
+  await expect(panel.getByText(/needs a name in lowercase letters/)).toBeVisible();
+  await panel.getByRole("textbox", { name: "Field 1 name" }).fill("post");
+  await panel
+    .getByRole("textbox", { name: "Field 1 description" })
+    .fill("The post, under 150 words");
+  await panel.getByRole("button", { name: "Add Field" }).click();
+  await panel.getByRole("textbox", { name: "Field 2 name" }).fill("why");
+  await panel
+    .getByRole("textbox", { name: "Field 2 description" })
+    .fill("Why this clip, in a sentence");
+  await expect(panel.getByText(/use its answers: post and why/)).toBeVisible();
+  await expect(box).toContainText("Answers in 2 fields");
+  await shot(page, "agent-step-fields");
+
+  await page.getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await page.reload();
+  await expect(box).toContainText("Answers in 2 fields", { timeout: 30_000 });
+  await box.click();
+  await expect(panel.getByRole("textbox", { name: "Prompt" })).toHaveValue(/fits LinkedIn best/);
+  await expect(panel.getByRole("textbox", { name: "Field 2 name" })).toHaveValue("why");
+
+  // On a phone the panel stacks its two settings and nothing runs off the screen.
+  await page.setViewportSize({ width: 402, height: 874 });
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(wide).toBeLessThanOrEqual(402);
+  await shot(page, "agent-step-phone");
+});

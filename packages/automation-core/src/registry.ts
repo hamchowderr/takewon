@@ -129,35 +129,6 @@ export interface NodeType {
    * and each way hands on only the files that went that way.
    */
   branches?: string[];
-  /**
-   * What a later step can read from it, each as the part after "steps.<node id>." in a
-   * placeholder, such as "urls" or "result.tempo", with what is there.
-   */
-  results?: NodeResult[];
-}
-
-export interface NodeResult {
-  read: string;
-  description: string;
-}
-
-/** Fills in `results` from what a node type gives. Triggers are read as trigger.* instead. */
-function withResults(nodeType: NodeType, step?: StepDefinition): NodeType {
-  if (nodeType.role === "trigger") return nodeType;
-  const results: NodeResult[] = [];
-  if (nodeType.gives === "file" || nodeType.gives === "files") {
-    results.push(
-      { read: "url", description: "The first file it hands on." },
-      { read: "urls", description: "Every file it hands on, as a list." },
-    );
-  }
-  for (const [path, description] of Object.entries(step?.results ?? {})) {
-    results.push({
-      read: path ? `result.${path}` : "result",
-      description: `${description}. Only there when the step ran as one job.`,
-    });
-  }
-  return { ...nodeType, results };
 }
 
 export const GROUP_LABELS: Record<NodeGroup, string> = {
@@ -282,24 +253,19 @@ const TRIGGERS: NodeType[] = [
       type: "object",
       properties: {
         schedule: {
-          description: "When it runs: every so many minutes, or once a day at a set time.",
           oneOf: [
             {
               type: "object",
               properties: {
-                mode: { const: "interval", description: "Every so many minutes." },
-                minutes: {
-                  type: "number",
-                  minimum: MIN_INTERVAL_MINUTES,
-                  description: "How many minutes between runs.",
-                },
+                mode: { const: "interval" },
+                minutes: { type: "number", minimum: MIN_INTERVAL_MINUTES },
               },
               required: ["mode", "minutes"],
             },
             {
               type: "object",
               properties: {
-                mode: { const: "daily", description: "Once a day at a set time." },
+                mode: { const: "daily" },
                 time: { type: "string", description: "24-hour time, for example 09:30." },
                 timeZone: { type: "string", description: "For example America/Los_Angeles." },
               },
@@ -411,12 +377,7 @@ const APPROVAL: NodeType = {
         description:
           "How long to wait for a decision, in timeLimitUnit. Leave it out to wait until someone decides. 6 days at most.",
       },
-      timeLimitUnit: {
-        type: "string",
-        enum: [...TIME_LIMIT_UNITS],
-        default: "hours",
-        description: "Whether timeLimit counts hours or days.",
-      },
+      timeLimitUnit: { type: "string", enum: [...TIME_LIMIT_UNITS], default: "hours" },
       whenTimeUp: {
         type: "string",
         enum: [...TIME_UP_CHOICES],
@@ -1015,7 +976,7 @@ const AGENT: NodeType = {
   group: "logic",
   title: "Agent",
   description:
-    "The team's agent does one job here, written in its Prompt: pick, write or decide from the files that reach it, their transcripts and what earlier steps made, following the team's instructions and skills. Its answer goes to the next steps as text, yes or no, picked files, or named fields; the files it was given go on with it (only the picked ones when it picks files).",
+    "Your team's agent does one job you describe: it picks, writes or decides from the files that reach it, their transcripts and what earlier steps made, following your team's instructions and skills. Its answer goes to the steps after it.",
   takes: "files",
   gives: "files",
   settings: {
@@ -1101,12 +1062,7 @@ const WAIT: NodeType = {
         default: 30,
         description: "How many minutes, hours or days to wait.",
       },
-      unit: {
-        type: "string",
-        enum: [...WAIT_UNITS],
-        default: "minutes",
-        description: "Whether amount counts minutes, hours or days.",
-      },
+      unit: { type: "string", enum: [...WAIT_UNITS], default: "minutes" },
     },
     required: ["amount", "unit"],
   },
@@ -1212,8 +1168,7 @@ function stepSettings(step: StepDefinition): JsonSchema {
 }
 
 function stepType(step: StepDefinition): NodeType {
-  return withResults(
-    {
+  return {
     type: `step:${step.id}`,
     role: "action",
     group: step.category,
@@ -1236,9 +1191,7 @@ function stepType(step: StepDefinition): NodeType {
           ),
         }
       : {}),
-    },
-    step,
-  );
+  };
 }
 
 /** Every node type, triggers first, then in the order the step list shows them. */
@@ -1265,9 +1218,7 @@ export const NODE_TYPES: NodeType[] = [
   EDIT_STYLE,
   ...allSteps.map(stepType),
   APPROVAL,
-]
-  .map((nodeType) => (nodeType.results ? nodeType : withResults(nodeType)))
-  .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
 
 const byType = new Map(NODE_TYPES.map((nodeType) => [nodeType.type, nodeType]));
 
@@ -1294,10 +1245,10 @@ export function getNodeType(type: string): NodeType | undefined {
 
 /** The types that can be added as steps, grouped for the step list. */
 /**
- * Kinds that run but are not offered yet: left out of the step list and the agent's index
- * until their canvas panel ships, so nobody adds a step they cannot set.
+ * Kinds left out of the agent's index of steps until the chat agent and MCP can set them
+ * up properly: the Agent step's prompt and answer fields.
  */
-export const NOT_LISTED_YET: ReadonlySet<string> = new Set(["agent"]);
+export const NOT_IN_AGENT_INDEX: ReadonlySet<string> = new Set(["agent"]);
 
 export function actionTypesByGroup(): { group: NodeGroup; label: string; types: NodeType[] }[] {
   return GROUP_ORDER.map((group) => ({
@@ -1305,7 +1256,7 @@ export function actionTypesByGroup(): { group: NodeGroup; label: string; types: 
     label: GROUP_LABELS[group],
     types: allNodeTypes().filter(
       (nodeType) =>
-        nodeType.role === "action" && nodeType.group === group && !NOT_LISTED_YET.has(nodeType.type),
+        nodeType.role === "action" && nodeType.group === group,
     ),
   })).filter((entry) => entry.types.length > 0);
 }
@@ -1463,7 +1414,7 @@ export function withStart(
  */
 export function nodeTypeIndex(): string {
   return allNodeTypes()
-    .filter((nodeType) => !NOT_LISTED_YET.has(nodeType.type))
+    .filter((nodeType) => !NOT_IN_AGENT_INDEX.has(nodeType.type))
     .map(
       (nodeType) =>
         `${nodeType.type} (${GROUP_LABELS[nodeType.group]}; takes ${nodeType.takes}, gives ${nodeType.gives}${
