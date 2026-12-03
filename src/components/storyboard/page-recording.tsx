@@ -4,7 +4,7 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { describeStep, isUnderWay, STATUS_WORDS } from "@convex/lib/pageRecording";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Check, Loader2, MonitorPlay, Repeat2, Search } from "lucide-react";
+import { Check, MonitorPlay, Repeat2, Search } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/catalog";
 
 import type { Board, Take } from "./types";
+import { Spinner } from "@/components/ui/spinner";
 
 type SignInId = Id<"recordingSignIns">;
 
@@ -488,7 +489,7 @@ export function PageRecording({
   return (
     <div className="flex flex-col gap-2 text-sm" aria-label="Where the recording stands">
       <div className="flex flex-wrap items-center gap-2">
-        {underWay && <Loader2 className="text-muted-foreground size-4 animate-spin" aria-hidden />}
+        {underWay && <Spinner className="text-muted-foreground" aria-hidden />}
         <span
           role="status"
           className={row.status === "failed" ? "text-destructive font-medium" : "font-medium"}
