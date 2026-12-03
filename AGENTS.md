@@ -38,6 +38,8 @@ When you add a setting the code reads, document it in docs/self-hosting.md (and 
 
 `.github/workflows/ci.yml` splits the checks so a pull request is done in under ten minutes: `check` (typecheck, lint, build), `test` in four parts (the agent's tests in two halves, the other packages, then Convex, screens and scripts; together exactly what `pnpm test` runs) and `browser` on five machines. `scripts/e2e-shard.mjs` gives each machine its browser test files by the seconds each took on CI (`e2e/timings.json`); every file runs on exactly one machine and a new file counts as an average one. When one browser machine starts taking much longer than the others, refresh `e2e/timings.json` from a recent run's log. A failing test is fixed, never re-run until it passes.
 
+Draft pull requests run only the PR title and issue check. CI, the images and the desktop app run when a PR is opened ready, marked ready, or pushed to while ready, so run `pnpm test` and the browser tests you touched locally before marking it ready. The web image runs on pull requests only when the packaging changes (Dockerfile, deploy, lockfile, `next.config.ts`); main builds it after every merge. GitHub's free plan runs 20 jobs at once for the whole account, and every thread shares them.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
