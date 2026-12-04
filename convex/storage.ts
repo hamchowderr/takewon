@@ -49,7 +49,7 @@ const UPLOAD_LINK_SECONDS = 60 * 60;
 const READ_LINK_SECONDS = 7 * 24 * 60 * 60;
 // Parts are signed in batches as the browser goes, so links never sit unused for long.
 const MAX_PARTS_PER_SIGN = 100;
-// Previews on the Uploads page: long enough for a working session, then asked for again.
+// Previews in the Library: long enough for a working session, then asked for again.
 const PREVIEW_LINK_SECONDS = 6 * 60 * 60;
 const MAX_PREVIEW_LINKS = 25;
 
@@ -583,7 +583,7 @@ export const linkFor = action({
 });
 
 /**
- * Links the Uploads page plays and shows files from, for the uploads on screen. Only finished
+ * Links the Library plays and shows files from, for the uploads on screen. Only finished
  * videos, sounds and pictures of the caller's own team get one; anything else is left out.
  */
 export const previewLinks = action({
