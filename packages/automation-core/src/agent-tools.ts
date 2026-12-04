@@ -6,6 +6,7 @@
  */
 import { getStep } from "@takewon/step-catalog";
 import { type AgentFieldType, type AgentFile } from "./agent-step";
+import { titleCase } from "./insert-data";
 import { getNodeType, type NodeType } from "./registry";
 
 export interface AgentTool {
@@ -241,4 +242,48 @@ export function agentToolJob(
     input[step.primaryInput] = url;
   }
   return { stepId, input };
+}
+
+/** One setting of a tool use a person is asked about. */
+export interface AgentToolAskSetting {
+  name: string;
+  label: string;
+  value: unknown;
+  /** The agent decided it, so the person may change it before saying yes. */
+  mayChange: boolean;
+  type: AgentFieldType;
+  choices: string[];
+}
+
+/** What a person sees when the agent asks to use a tool: which step, on what, and how. */
+export interface AgentToolAsk {
+  tool: string;
+  title: string;
+  files: string[];
+  settings: AgentToolAskSetting[];
+}
+
+/** The ask for one use of a tool, from what the agent sent. */
+export function agentToolAsk(tool: AgentTool, given: Record<string, unknown>): AgentToolAsk {
+  const nodeType = getNodeType(tool.type);
+  const settings = nodeType ? toolSettings(nodeType) : [];
+  const files = [
+    given[TOOL_FILE],
+    ...(Array.isArray(given[TOOL_FILES]) ? given[TOOL_FILES] : []),
+  ].filter((name): name is string => typeof name === "string" && name !== "");
+  const shown: AgentToolAskSetting[] = [];
+  for (const { name, schema } of settings) {
+    const decided = tool.decides.includes(name);
+    const value = decided ? given[name] : tool.fixed[name];
+    if (!decided && (value === undefined || value === "")) continue;
+    shown.push({
+      name,
+      label: schema.title?.trim() || titleCase(name.replace(/_/g, " ")),
+      value: value ?? null,
+      mayChange: decided,
+      type: inputType(schema),
+      choices: Array.isArray(schema.enum) ? schema.enum.map((one) => String(one)) : [],
+    });
+  }
+  return { tool: tool.name, title: nodeType?.title ?? tool.name, files, settings: shown };
 }

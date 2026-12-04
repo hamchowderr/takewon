@@ -43,7 +43,7 @@ const MAX_PULL_FOLDERS = 50;
 const MAX_BRING = 500;
 
 /** What Graph is asked for when listing files: only what the dashboard reads. */
-const ITEM_FIELDS =
+export const ITEM_FIELDS =
   "id,name,size,file,folder,root,deleted,package,parentReference,lastModifiedDateTime";
 
 export async function foldersOf(
@@ -333,6 +333,12 @@ export const pullIn = action({
         }
         next = body["@odata.nextLink"];
       }
+    }
+    // From now on, new files in these folders come in by themselves.
+    if (!found.row.subscriptionId) {
+      await ctx.scheduler.runAfter(0, internal.oneDriveWatch.watch, {
+        connectionId: found.row._id,
+      });
     }
     return { watching, started, more };
   },

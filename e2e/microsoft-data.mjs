@@ -59,7 +59,8 @@ export const ONEDRIVE_TREE = [
   oneDriveFile("od-invoice", "Invoice.pdf", "od-docs", "application/pdf"),
 ];
 
-function oneDriveFile(id, name, parentId, mimeType) {
+/** A file in that OneDrive, as Graph lists it. */
+export function oneDriveFile(id, name, parentId, mimeType) {
   return {
     id,
     name,
