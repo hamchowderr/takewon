@@ -350,7 +350,8 @@ function DriveFolders({ watched, lastScan }: { watched: WatchedDriveFolder[]; la
         }
       : null,
   );
-  const [refreshing, setRefreshing] = useState(true);
+  // The scan round that last finished; a newer round means Drive is being read.
+  const [finishedRound, setFinishedRound] = useState(-1);
   const [failed, setFailed] = useState(false);
   const [changed, setChanged] = useState<Map<string, boolean>>(new Map());
   const [search, setSearch] = useState("");
@@ -359,7 +360,6 @@ function DriveFolders({ watched, lastScan }: { watched: WatchedDriveFolder[]; la
 
   useEffect(() => {
     let current = true;
-    setRefreshing(true);
     scan({ organizationId: team.id })
       .then((result) => {
         if (!current) return;
@@ -372,13 +372,14 @@ function DriveFolders({ watched, lastScan }: { watched: WatchedDriveFolder[]; la
         toast.error(errorMessage(caught, "Google Drive could not be read. Try again."));
       })
       .finally(() => {
-        if (current) setRefreshing(false);
+        if (current) setFinishedRound(round);
       });
     return () => {
       current = false;
     };
   }, [scan, team.id, round]);
 
+  const refreshing = finishedRound !== round;
   const watchedIds = useMemo(() => new Set(watched.map((one) => one.folderId)), [watched]);
   const isPicked = (folderId: string) => changed.get(folderId) ?? watchedIds.has(folderId);
 
