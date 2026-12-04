@@ -191,6 +191,7 @@ import type * as news from "../news.js";
 import type * as notes from "../notes.js";
 import type * as notifications from "../notifications.js";
 import type * as oauth from "../oauth.js";
+import type * as oneDrive from "../oneDrive.js";
 import type * as operator from "../operator.js";
 import type * as outputs from "../outputs.js";
 import type * as pageRecordings from "../pageRecordings.js";
@@ -216,6 +217,7 @@ import type * as storage from "../storage.js";
 import type * as storyboardMatch from "../storyboardMatch.js";
 import type * as storyboardVideos from "../storyboardVideos.js";
 import type * as storyboards from "../storyboards.js";
+import type * as stages from "../stages.js";
 import type * as stuck from "../stuck.js";
 import type * as styleLibrary from "../styleLibrary.js";
 import type * as stylePreviews from "../stylePreviews.js";
@@ -431,6 +433,7 @@ declare const fullApi: ApiFromModules<{
   notes: typeof notes;
   notifications: typeof notifications;
   oauth: typeof oauth;
+  oneDrive: typeof oneDrive;
   operator: typeof operator;
   outputs: typeof outputs;
   pageRecordings: typeof pageRecordings;
@@ -456,6 +459,7 @@ declare const fullApi: ApiFromModules<{
   storyboardMatch: typeof storyboardMatch;
   storyboardVideos: typeof storyboardVideos;
   storyboards: typeof storyboards;
+  stages: typeof stages;
   stuck: typeof stuck;
   styleLibrary: typeof styleLibrary;
   stylePreviews: typeof stylePreviews;
@@ -518,4 +522,5 @@ export declare const components: {
   backgroundPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"backgroundPool">;
   chatPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"chatPool">;
   recordingPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"recordingPool">;
+  stagePool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"stagePool">;
 };

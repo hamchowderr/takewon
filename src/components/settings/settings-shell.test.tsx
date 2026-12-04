@@ -69,6 +69,7 @@ describe("a settings page", () => {
       ["teams", "Microsoft Teams"],
       ["microsoft", "Microsoft 365"],
       ["dropbox", "Dropbox"],
+      ["onedrive", "OneDrive"],
     ]) {
       path.current = `/settings/integrations/${slug}`;
       const { unmount } = renderInApp(

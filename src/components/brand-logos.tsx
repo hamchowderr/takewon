@@ -176,7 +176,15 @@ export function ICloudLogo(props: SVGProps<SVGSVGElement>) {
 }
 
 export type ConnectedApp =
-  "slack" | "discord" | "telegram" | "zoom" | "google-meet" | "microsoft" | "teams" | "dropbox";
+  | "slack"
+  | "discord"
+  | "telegram"
+  | "zoom"
+  | "google-meet"
+  | "microsoft"
+  | "teams"
+  | "dropbox"
+  | "onedrive";
 
 const APP_TILES: Record<ConnectedApp, { name: string; tile: string; mark: ReactNode }> = {
   slack: { name: "Slack", tile: "bg-muted", mark: <SlackColorLogo className="size-6" /> },
@@ -210,6 +218,11 @@ const APP_TILES: Record<ConnectedApp, { name: string; tile: string; mark: ReactN
     name: "Dropbox",
     tile: "bg-[#0061FF] text-white",
     mark: <DropboxLogo className="size-6" />,
+  },
+  onedrive: {
+    name: "OneDrive",
+    tile: "bg-[#0078D4] text-white",
+    mark: <OneDriveLogo className="size-6" />,
   },
 };
 
