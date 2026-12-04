@@ -14,7 +14,7 @@ export type NewsSource = Doc<"subscribers">["source"];
 export const SIGN_UP_WORDING = "Send me product news and tips by email. I can stop any time.";
 export const SETTINGS_WORDING = "Product news: new features and tips, a few times a month at most.";
 export const WEBSITE_WORDING =
-  "Get Takewon product news by email. We'll ask you to confirm first, and you can stop any time.";
+  "Get takewon product news by email. We'll ask you to confirm first, and you can stop any time.";
 
 export function normalEmail(email: string): string {
   return email.trim().toLowerCase();

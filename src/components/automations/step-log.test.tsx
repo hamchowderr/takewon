@@ -57,7 +57,7 @@ describe("a step's log on the run page", () => {
     );
     const jobs = within(within(log).getByRole("list", { name: "Jobs" })).getAllByRole("listitem");
     expect(jobs).toHaveLength(2);
-    expect(jobs[0]).toHaveTextContent("The toolkit refused it, so it was not tried again.");
+    expect(jobs[0]).toHaveTextContent("It was refused, so it was not tried again.");
     expect(jobs[1]).toHaveTextContent("Trim video · episode-4.mp4");
     expect(jobs[1]).toHaveTextContent("Toolkit job tk-42");
     expect(jobs[1]).toHaveTextContent('"start": "00:00:05"');
@@ -96,8 +96,8 @@ describe("a step's log on the run page", () => {
     );
   });
 
-  test("says how long a job waited for a slot and how long the toolkit took", () => {
-    expect(jobTiming(job)).toMatch(/^Waited 12s? for a free slot, 41s? on the toolkit$/);
+  test("says how long a job waited for a slot and how long it took to make", () => {
+    expect(jobTiming(job)).toMatch(/^Waited 12s? for a free slot, 41s? to make$/);
     expect(jobTiming({ ...job, sentAt: null, startedAt: null, finishedAt: null })).toBe(
       "Waiting for a free slot",
     );

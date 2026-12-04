@@ -82,7 +82,7 @@ describe("the This Computer link", () => {
     expect(answers[1]).toMatchObject({
       id: "job-2",
       ok: false,
-      error: expect.stringMatching(/Only files Takewon saved/),
+      error: expect.stringMatching(/Only files takewon saved/),
     });
     unmount();
   });

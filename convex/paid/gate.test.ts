@@ -46,7 +46,7 @@ describe("the paid-feature gate", () => {
         allowVerdict: true,
         showTeamComments: false,
       }),
-    ).rejects.toThrow(/Client Review needs a Takewon licence key/);
+    ).rejects.toThrow(/Client Review needs a takewon licence key/);
   });
 
   test("with gates on, an Approval step may not name reviewers, but a plain one still runs", () => {
@@ -57,7 +57,7 @@ describe("the paid-feature gate", () => {
       automationProblem({ kind: "webhook" }, approval(input), [], {});
     expect(problem({ reviewers: ["ana"] })).toBeNull();
     process.env.LICENSE_GATES = "on";
-    expect(problem({ reviewers: ["ana"] })).toMatch(/named reviewers needs a Takewon licence key/);
+    expect(problem({ reviewers: ["ana"] })).toMatch(/named reviewers needs a takewon licence key/);
     expect(problem({})).toBeNull();
   });
 });

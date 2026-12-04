@@ -2137,6 +2137,42 @@ export default defineSchema({
     .index("by_member", ["organizationId", "userId"])
     .index("by_account", ["accountId"]),
 
+  // A team member's own OneDrive, connected from Settings so footage in the folders they
+  // pick comes into the team's Library. It uses the dashboard's ONE Microsoft app
+  // (MICROSOFT_*), and is kept apart from microsoftConnections so recordings and files
+  // switch on and off on their own. One Microsoft account's OneDrive belongs to one team.
+  // Tokens are stored encrypted and never leave the server.
+  oneDriveConnections: defineTable({
+    organizationId: v.string(),
+    userId: v.string(),
+    msUserId: v.string(),
+    email: v.string(),
+    name: v.string(),
+    accessTokenCipher: v.string(),
+    refreshTokenCipher: v.string(),
+    // When the access token stops working.
+    expiresAt: v.number(),
+    connectedAt: v.number(),
+    // False: new files in watched folders wait to be brought in by hand from Settings.
+    autoImport: v.boolean(),
+    // Set when Microsoft stopped accepting the sign-in: the member connects again.
+    needsReconnect: v.optional(v.boolean()),
+    lastCheckedAt: v.optional(v.number()),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_member", ["organizationId", "userId"])
+    .index("by_ms_user", ["msUserId"]),
+
+  // A OneDrive sign-in someone started from Settings, matched when Microsoft sends them back.
+  oneDriveLinkStarts: defineTable({
+    nonce: v.string(),
+    organizationId: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_nonce", ["nonce"])
+    .index("by_organization", ["organizationId"]),
+
   // A Dropbox sign-in someone started from Settings, matched when Dropbox sends them back.
   dropboxLinkStarts: defineTable({
     nonce: v.string(),
@@ -2235,6 +2271,43 @@ export default defineSchema({
   })
     .index("by_organization", ["organizationId"])
     .index("by_run", ["runId"]),
+
+  // A member's Google Drive, connected from Settings through the same Google app as
+  // Google Meet. Each member connects their own.
+  googleDriveConnections: defineTable({
+    organizationId: v.string(),
+    userId: v.string(),
+    // Google's own id for the account ("sub").
+    googleUserId: v.string(),
+    googleEmail: v.string(),
+    googleName: v.string(),
+    accessTokenCipher: v.string(),
+    refreshTokenCipher: v.string(),
+    // When the access token stops working.
+    expiresAt: v.number(),
+    connectedAt: v.number(),
+    // False: new files in watched folders wait to be brought in by hand from Settings.
+    autoImport: v.boolean(),
+    // Where Drive's list of changes was read up to, for finding new files.
+    changesToken: v.optional(v.string()),
+    // Set when Google stopped accepting the sign-in (taken back, or run out).
+    signInLostAt: v.optional(v.number()),
+    lastCheckedAt: v.optional(v.number()),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_member", ["organizationId", "userId"])
+    .index("by_google_user", ["googleUserId"]),
+
+  // A Google Drive sign-in someone started from Settings, matched when Google sends them
+  // back.
+  googleDriveLinkStarts: defineTable({
+    nonce: v.string(),
+    organizationId: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_nonce", ["nonce"])
+    .index("by_organization", ["organizationId"]),
 
   // The toSend account this dashboard sends email through: failed-run alerts, sign-in
   // emails and team invitations. One for the whole deployment, set once in Settings by

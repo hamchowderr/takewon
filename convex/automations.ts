@@ -200,7 +200,7 @@ export function automationProblem(
       approvalSettings(node.input).reviewers.length > 0 &&
       !hasFeature("approvals")
     ) {
-      return `${title}: asking named reviewers needs a Takewon licence key.`;
+      return `${title}: asking named reviewers needs a takewon licence key.`;
     }
   }
   const all = { trigger, ...more, nodes, edges } as AutomationDraft;
@@ -1282,7 +1282,7 @@ function pickUpload(
   );
   if (fits.length > 0) return fits[0];
   return ready.length === 0
-    ? "There are no uploads to try it on. Upload a file on the Uploads page first."
+    ? "There are no uploads to try it on. Add a file to the Library first."
     : "None of your uploads is the kind of file this automation starts with.";
 }
 

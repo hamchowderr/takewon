@@ -337,7 +337,7 @@ export const beatRecipes: StepDefinition[] = [
     askFirst: ["cut_every", "length", "shape"],
     blanks: {
       video_urls: z
-        .array(z.object({ video_url: z.string().url() }))
+        .array(z.object({ video_url: z.string().url().describe("URL of one video") }))
         .min(1)
         .max(30)
         .describe("The clips and pictures, in the order they take turns")

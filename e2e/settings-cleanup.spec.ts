@@ -114,9 +114,10 @@ test("AI Apps and Sending Email show their page in the tab", async () => {
   await pause(page, 2000);
   await shot(page, "4 Sending Email Without A Click");
 
-  // Files lists Dropbox alone: Video Links is not an app.
+  // Files lists the file stores, Dropbox and OneDrive among them: Video Links is not an app.
   await page.getByRole("tab", { name: "Files" }).click();
-  await expect(page.locator("[data-integration]")).toHaveCount(1);
+  await expect(page.locator('[data-integration="dropbox"]')).toBeVisible();
+  await expect(page.locator('[data-integration="onedrive"]')).toBeVisible();
   await expect(page.getByText("Video Links")).toHaveCount(0);
 });
 

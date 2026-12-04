@@ -13,6 +13,7 @@ const env = vi.hoisted(() => ({
   TEAMS_APP_PASSWORD: undefined as string | undefined,
   TEAMS_APP_TENANT_ID: undefined as string | undefined,
   TEAMS_APP_NAME: undefined as string | undefined,
+  PRODUCT_SITE_URL: undefined as string | undefined,
 }));
 vi.mock("../../src/lib/env", () => ({ env }));
 
@@ -27,7 +28,13 @@ import {
 import { forgetSessions, sessionOf } from "../../src/mastra/takewon/session-store";
 import {
   asTheTeamsWriter,
+  helpText,
+  keepTyping,
   onTeamsAlertButton,
+  quickReply,
+  welcomeOnInstall,
+  welcomeText,
+  withStoreRules,
   questionFor,
   refusalText,
   reviewQuestionFor,
@@ -287,7 +294,7 @@ describe("Approve and Send back pressed on a Teams alert card", () => {
 const IN_A_THREAD = {
   ...IN_A_CHANNEL,
   id: "activity-7",
-  text: "<at>Takewon</at> looks good",
+  text: "<at>takewon</at> looks good",
   conversation: { id: "19:edits@thread.tacv2;messageid=root-1", tenantId: "tenant-1" },
 };
 
@@ -304,7 +311,7 @@ describe("replies in a Teams review thread", () => {
       rootActivityId: "root-1",
       activityId: "activity-7",
       text: "looks good",
-      botName: "Takewon",
+      botName: "takewon",
     });
     // A message straight in the channel, not in a thread, is no reply.
     expect(reviewQuestionFor(IN_A_CHANNEL, "hi")).toBeNull();
@@ -343,10 +350,20 @@ describe("replies in a Teams review thread", () => {
     useDashboardForTests(async () => ADA);
     const t = thread();
     const next = vi.fn(async () => undefined);
-    await teamsReviewRepliesOnly(t as never, said(IN_A_THREAD, "hi"), next, context() as never);
+    await teamsReviewRepliesOnly(
+      t as never,
+      said(IN_A_THREAD, "how did the last run go"),
+      next,
+      context() as never,
+    );
     expect(next).not.toHaveBeenCalled();
     expect(t.post).not.toHaveBeenCalled();
-    await asTheTeamsWriter(t as never, said(IN_A_THREAD, "hi"), next, context() as never);
+    await asTheTeamsWriter(
+      t as never,
+      said(IN_A_THREAD, "how did the last run go"),
+      next,
+      context() as never,
+    );
     expect(next).toHaveBeenCalledOnce();
   });
 
@@ -375,5 +392,142 @@ describe("someone the agent does not know yet", () => {
     const text = refusalText({ ok: false, reason: "not_linked", connectUrl });
     expect(text).toContain(connectUrl);
     expect(text).not.toMatch(/Link my|code/);
+  });
+});
+
+describe("what the Teams Store asks of the bot", () => {
+  function said(text: string) {
+    return { ...(message() as object), text } as never;
+  }
+
+  it("answers hi, hello and help at once, linked or not, without the agent", async () => {
+    const asked = vi.fn(async () => ADA);
+    useDashboardForTests(asked);
+    for (const text of ["help", "Help!", "<at>takewon</at> help", "hi", "Hello", "@takewon hey"]) {
+      const t = thread();
+      const next = vi.fn();
+      await asTheTeamsWriter(t as never, said(text), next, context() as never);
+      expect(t.post).toHaveBeenCalledWith(expect.stringContaining("I build, test and run"));
+      expect(next).not.toHaveBeenCalled();
+    }
+    expect(asked).not.toHaveBeenCalled();
+    expect(quickReply("help me caption this upload")).toBeNull();
+    expect(quickReply("")).toBeNull();
+  });
+
+  it("help says how to start, where to get access, and that answers are AI's", () => {
+    env.PRODUCT_SITE_URL = "https://example.test/";
+    const text = helpText();
+    expect(text).toContain("[Ask for access](https://example.test)");
+    expect(text).toContain("written by AI");
+    expect(text).toContain("[Report a problem](https://example.test/support)");
+    env.PRODUCT_SITE_URL = undefined;
+    expect(helpText()).toContain("https://takewon.com/support");
+  });
+
+  it("someone from an organization not on takewon is shown a way in", () => {
+    expect(refusalText({ ok: false, reason: "not_connected" })).toContain(
+      "[Ask for access](https://takewon.com)",
+    );
+  });
+
+  it("welcomes a person in their own chat, and a team in the channel, naming who added it", () => {
+    expect(welcomeText({ conversation: { conversationType: "personal" } })).toMatch(
+      /^Hi, thanks for adding me\. I'm takewon\./,
+    );
+    const team = welcomeText({
+      from: { name: "Maya Ortiz" },
+      conversation: { conversationType: "channel" },
+    });
+    expect(team).toMatch(/^Maya Ortiz added takewon here\./);
+    expect(team).toContain("Tag @takewon");
+  });
+
+  it("posts the welcome once, on a new install only, where it was added", async () => {
+    const postMessage = vi.fn(async () => undefined);
+    const adapter = { postMessage };
+    const raw = { conversation: { conversationType: "personal" } };
+    await welcomeOnInstall({ action: "add", channelId: "teams:a:b", raw, adapter });
+    await welcomeOnInstall({ action: "add-upgrade", channelId: "teams:a:b", raw, adapter });
+    await welcomeOnInstall({ action: "add", raw, adapter });
+    expect(postMessage).toHaveBeenCalledOnce();
+    expect(postMessage).toHaveBeenCalledWith("teams:a:b", {
+      markdown: expect.stringContaining("thanks for adding me"),
+    });
+    // A failed post is logged, not thrown into Teams' webhook.
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await welcomeOnInstall({
+      action: "add",
+      channelId: "teams:a:b",
+      raw,
+      adapter: { postMessage: async () => Promise.reject(new Error("offline")) },
+    });
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("labels the agent's answers as AI generated, and sees installs before the Chat SDK", async () => {
+    const stream = vi.fn(
+      async (_id: string, _text: unknown, _options?: Record<string, unknown>) => undefined,
+    );
+    let given: Record<string, unknown> | undefined;
+    const adapter = withStoreRules({
+      stream,
+      postMessage: vi.fn(async () => undefined),
+      initialize: async (chat: never) => {
+        given = chat;
+      },
+    });
+    await adapter.stream?.("teams:a:b", [] as never, { fallbackStreamingPlaceholderText: "…" });
+    expect(stream).toHaveBeenCalledWith("teams:a:b", [], {
+      fallbackStreamingPlaceholderText: "…",
+      aiGenerated: true,
+    });
+
+    const processInstalled = vi.fn();
+    const chat = { processInstalled, getState: () => "state" };
+    await adapter.initialize(chat as never);
+    const event = {
+      action: "add",
+      channelId: "teams:a:b",
+      raw: { conversation: { conversationType: "personal" } },
+      adapter,
+    };
+    const waitUntil = vi.fn((_work: Promise<unknown>) => undefined);
+    (given as { processInstalled: (e: unknown, o: unknown) => void }).processInstalled(event, {
+      waitUntil,
+    });
+    expect(processInstalled).toHaveBeenCalledWith(event, { waitUntil });
+    expect(waitUntil).toHaveBeenCalledOnce();
+    await waitUntil.mock.calls[0][0];
+    expect(adapter.postMessage).toHaveBeenCalledOnce();
+    // Everything else on the chat instance is the chat instance's own.
+    expect((given as { getState: () => string }).getState()).toBe("state");
+  });
+
+  it("shows typing until the answer, sending it again before Teams drops it", async () => {
+    vi.useFakeTimers();
+    const startTyping = vi.fn(async () => undefined);
+    const stop = keepTyping({ startTyping });
+    expect(startTyping).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(6_100);
+    expect(startTyping).toHaveBeenCalledTimes(3);
+    stop();
+    vi.advanceTimersByTime(10_000);
+    expect(startTyping).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+    expect(keepTyping({})).toBeTypeOf("function");
+  });
+
+  it("types while it finds who wrote and while the agent answers", async () => {
+    useDashboardForTests(async () => ADA);
+    const t = { ...thread(), startTyping: vi.fn(async () => undefined) };
+    await asTheTeamsWriter(
+      t as never,
+      message(),
+      vi.fn(async () => undefined),
+      context() as never,
+    );
+    expect(t.startTyping).toHaveBeenCalled();
   });
 });

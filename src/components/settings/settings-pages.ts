@@ -17,7 +17,7 @@ export const SETTINGS_GROUPS = [
       {
         slug: "notifications",
         title: "Notifications",
-        description: "What you hear about, and how, from your team's work and from Takewon itself.",
+        description: "What you hear about, and how, from your team's work and from takewon itself.",
       },
     ],
   },
@@ -142,6 +142,12 @@ export const INTEGRATION_GROUPS = [
       {
         slug: "dropbox",
         title: "Dropbox",
+        description:
+          "Footage in the folders you pick comes into the Library; finished clips can go back.",
+      },
+      {
+        slug: "onedrive",
+        title: "OneDrive",
         description:
           "Footage in the folders you pick comes into the Library; finished clips can go back.",
       },
