@@ -33,3 +33,39 @@ export function recording(id, topic, minutesAgo) {
     video: { duration: 37 * 60_000 },
   };
 }
+
+/**
+ * The OneDrive the files page reads, the way Microsoft Graph's delta lists it: the top,
+ * two folders with footage (one inside the other), a folder of documents, and the files.
+ * Delta gives each item its parent's id but no path.
+ */
+export const ONEDRIVE_TREE = [
+  { id: "od-root", name: "root", root: {}, folder: { childCount: 3 } },
+  {
+    id: "od-raw",
+    name: "Raw footage",
+    folder: { childCount: 2 },
+    parentReference: { id: "od-root" },
+  },
+  { id: "od-day1", name: "Day 1", folder: { childCount: 1 }, parentReference: { id: "od-raw" } },
+  {
+    id: "od-docs",
+    name: "Documents",
+    folder: { childCount: 1 },
+    parentReference: { id: "od-root" },
+  },
+  oneDriveFile("od-interview", "Interview.mp4", "od-raw", "video/mp4"),
+  oneDriveFile("od-broll", "Harbour b-roll.mov", "od-day1", "video/quicktime"),
+  oneDriveFile("od-invoice", "Invoice.pdf", "od-docs", "application/pdf"),
+];
+
+function oneDriveFile(id, name, parentId, mimeType) {
+  return {
+    id,
+    name,
+    size: 24_000_000,
+    lastModifiedDateTime: new Date(Date.UTC(2026, 11, 1, 9)).toISOString(),
+    file: { mimeType, hashes: { quickXorHash: `hash-${id}` } },
+    parentReference: { id: parentId },
+  };
+}
