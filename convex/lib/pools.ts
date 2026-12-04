@@ -60,3 +60,15 @@ export const recordingPool = new Workpool(components.recordingPool, {
   maxParallelism: 1,
   retryActionsByDefault: false,
 });
+
+/**
+ * Work a run step does in the dashboard itself: reading transcripts in, asking the agent,
+ * picking moments, matching b-roll (stages.ts). Live work, so it has its own pool. Work
+ * that is safe to do again is tried up to three times, about 2 and 4 seconds apart, since
+ * what breaks it is almost always the backend being busy for a moment.
+ */
+export const stagePool = new Workpool(components.stagePool, {
+  maxParallelism: 20,
+  retryActionsByDefault: false,
+  defaultRetryBehavior: { maxAttempts: 3, initialBackoffMs: 2_000, base: 2 },
+});

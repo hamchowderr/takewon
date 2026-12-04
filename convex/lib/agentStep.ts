@@ -4,7 +4,10 @@
 import {
   type AutomationNode,
   agentHandsOn,
+  type AgentTool,
   agentToolJob,
+  TOOL_FILE,
+  TOOL_FILES,
   agentToolSpec,
   agentToolsOf,
   agentToolsProblem,
@@ -18,6 +21,7 @@ import {
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { notify } from "./alerts";
 import { runPlaceholders } from "./placeholders";
 import { fileNames } from "./fileNames";
 import { collectUrls } from "./outputs";
@@ -30,6 +34,7 @@ import {
   incomingFiles,
   templateSteps,
 } from "./runner";
+import { startStageWork } from "../stages";
 
 type StepsByNode = Map<string, Doc<"runSteps">>;
 
@@ -85,7 +90,7 @@ export async function startAgentStep(
     // The files it was given, until its answer says which go on.
     outputs: incomingFiles(node, run, byNode),
   });
-  await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId: step._id });
+  await startStageWork(ctx, internal.agentStep.run, { runStepId: step._id }, false);
 }
 
 /**
@@ -205,18 +210,129 @@ export async function pauseAgentStep(
     await pickUpAgentStep(ctx, runStepId, { error: job.problem });
     return;
   }
+  if (tool.askFirst) {
+    await askAboutTool(ctx, run, { ...step, stage: "paused" }, node!, tool, paused.input);
+    return;
+  }
+  await runTool(ctx, run, step, tool, job);
+}
+
+type ToolJob = { stepId: string; input: Record<string, unknown> };
+
+/** Runs a tool's job for the paused agent, counting the use. */
+async function runTool(
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  step: Doc<"runSteps">,
+  tool: AgentTool,
+  job: ToolJob,
+) {
   // The team's brand fills whatever the tool's step leaves empty, as on the canvas.
   const nodeType = getNodeType(tool.type);
   const input = nodeType ? withBrand(nodeType, job.input, await brandOfRun(ctx, run)) : job.input;
   const queued = await enqueueAll(ctx, run, step, [{ stepId: job.stepId, input }]);
   if (!queued.ok) {
-    await pickUpAgentStep(ctx, runStepId, { error: queued.message });
+    await pickUpAgentStep(ctx, step._id, { error: queued.message });
     return;
   }
+  const used = step.toolUses?.[tool.name] ?? 0;
   await ctx.db.patch(step._id, {
     jobIds: [...step.jobIds, ...queued.jobIds],
     toolUses: { ...step.toolUses, [tool.name]: used + 1 },
   });
+}
+
+/**
+ * A tool that asks first: the step waits for a person the way an Approval step does, so
+ * it shows on the run page, under the bell and in the team's chat apps.
+ */
+async function askAboutTool(
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  step: Doc<"runSteps">,
+  node: AutomationNode,
+  tool: AgentTool,
+  given: Record<string, unknown>,
+) {
+  await ctx.db.patch(step._id, { status: "waiting_approval" });
+  // The run reads "waiting" while nothing else in it is working.
+  await advance(ctx, run._id);
+  const decided = tool.decides
+    .filter((name) => given[name] !== undefined && given[name] !== "")
+    .map(
+      (name) =>
+        `${name}: ${typeof given[name] === "string" ? given[name] : JSON.stringify(given[name])}`,
+    );
+  const file = [given[TOOL_FILE], ...(Array.isArray(given[TOOL_FILES]) ? given[TOOL_FILES] : [])]
+    .filter((name): name is string => typeof name === "string" && name !== "")
+    .join(", ");
+  await notify(ctx, {
+    organizationId: run.organizationId,
+    kind: "approval_waiting",
+    runStepId: step._id,
+    runId: run._id,
+    automationId: run.automationId,
+    automationName: run.automationName,
+    stepName: node.label ?? "Agent",
+    message: [
+      `The agent wants to use ${tool.name}${file ? ` on ${file}` : ""}.`,
+      decided.length ? `It chose ${decided.join("; ")}.`.slice(0, 600) : "",
+      "It waits until someone approves or says no.",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    retries: 0,
+  });
+}
+
+/**
+ * Someone decided a tool that asks first. Approved: its job runs, with any settings the
+ * person changed in place of the agent's. Declined: the agent carries on without it.
+ */
+export async function decideAgentTool(
+  ctx: MutationCtx,
+  step: Doc<"runSteps">,
+  approved: boolean,
+  userId: string | null,
+  edits: Record<string, unknown> = {},
+  reason?: string,
+) {
+  const pause = step.agentPause;
+  const run = await ctx.db.get(step.runId);
+  if (!pause || !run || step.status !== "waiting_approval") return;
+  const decided = userId === null ? { decidedAutomatically: true } : { decidedBy: userId };
+  await ctx.db.patch(step._id, { status: "running", ...decided });
+  await advance(ctx, run._id);
+  const fresh = (await ctx.db.get(step._id))!;
+  if (!approved) {
+    const why = reason?.trim() ? ` They said: ${reason.trim().slice(0, 500)}` : "";
+    await pickUpAgentStep(ctx, step._id, {
+      error: `A person said no to using ${pause.tool}.${why} Finish the job without it.`,
+    });
+    return;
+  }
+  const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
+  const tool = node
+    ? agentToolsOf(node.input.tools).find((one) => one.name === pause.tool)
+    : undefined;
+  if (!tool) {
+    await pickUpAgentStep(ctx, step._id, { error: `${pause.tool} is no longer offered.` });
+    return;
+  }
+  // A person may change only what the agent decides; fixed settings and files stay.
+  const changed = Object.fromEntries(
+    Object.entries(edits).filter(([name]) => tool.decides.includes(name)),
+  );
+  const given = { ...pause.input, ...changed };
+  if (Object.keys(changed).length) {
+    await ctx.db.patch(step._id, { agentPause: { ...pause, input: given } });
+  }
+  const job = agentToolJob(tool, given, fileNames(fresh.outputs));
+  if ("problem" in job) {
+    await pickUpAgentStep(ctx, step._id, { error: job.problem });
+    return;
+  }
+  await runTool(ctx, run, fresh, tool, job);
 }
 
 /**
@@ -262,6 +378,6 @@ export async function pickUpAgentStep(
     stage: "think",
     agentPause: { ...live.step.agentPause, result, pickedUpAt: Date.now() },
   });
-  await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId });
+  await startStageWork(ctx, internal.agentStep.run, { runStepId }, false);
   return true;
 }
