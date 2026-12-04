@@ -1089,13 +1089,26 @@ const AGENT: NodeType = {
         items: {
           type: "object",
           properties: {
-            type: { type: "string" },
-            name: { type: "string" },
-            whenToUse: { type: "string" },
-            fixed: { type: "object" },
-            decides: { type: "array", items: { type: "string" } },
-            maxUses: { type: "number" },
-            askFirst: { type: "boolean" },
+            type: { type: "string", description: "The step the agent may run, as step:<id>." },
+            name: { type: "string", description: "What the agent calls this tool." },
+            whenToUse: {
+              type: "string",
+              description: "When the agent should use this tool, in plain words.",
+            },
+            fixed: {
+              type: "object",
+              description: "Settings a person set for this step, which the agent can't change.",
+            },
+            decides: {
+              type: "array",
+              items: { type: "string" },
+              description: "Names of the settings the agent fills in each time it uses the tool.",
+            },
+            maxUses: { type: "number", description: "Most times the agent may use it in one run." },
+            askFirst: {
+              type: "boolean",
+              description: "Whether a person approves each use before the step runs.",
+            },
           },
           required: ["type", "name", "whenToUse"],
         },
