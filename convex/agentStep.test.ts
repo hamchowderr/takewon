@@ -643,6 +643,23 @@ describe("Agent step tools", () => {
     );
   });
 
+  test("the run page and the team's approvals show what the agent wants to do", async () => {
+    const { state, maya } = await asking();
+    const { run, agent } = await state();
+    const page = await maya.as.query(api.runs.get, { runId: run._id });
+    const shown = page!.steps.find((one) => one._id === agent._id)!;
+    expect(shown.approval).toMatchObject({ mayDecide: true, asked: [] });
+    expect(shown.toolAsk).toMatchObject({ tool: "trim_video", files: ["interview cut.mp4"] });
+    expect(shown.toolAsk!.settings.find((one) => one.name === "end")).toMatchObject({
+      value: "00:00:30",
+      mayChange: true,
+    });
+    const waiting = await maya.as.query(api.runs.waitingApprovals, {
+      organizationId: run.organizationId,
+    });
+    expect(waiting.map((one) => one.toolAsk?.tool)).toEqual(["trim_video"]);
+  });
+
   test("approved with a change: the job runs with the person's setting, once", async () => {
     const { t, state, maya } = await asking();
     const { agent } = await state();
@@ -686,6 +703,83 @@ describe("Agent step tools", () => {
     expect(done.agent.jobIds).toEqual([]);
     expect(done.agent.answer).toEqual({ text: "Left it as it was." });
     expect(done.run.status).toBe("done");
+  });
+
+  test("chat apps show what the agent chose and can change it before approving", async () => {
+    const { t, state, maya } = await asking();
+    const { agent } = await state();
+    const [alert] = await t.run((ctx) => ctx.db.query("alerts").collect());
+    const planned = await t.query(internal.chatAlerts.plan, { alertId: alert._id });
+    expect(planned!.alert).toMatchObject({
+      lines: [
+        "The agent wants to use Trim video on interview cut.mp4.",
+        "Start: 00:00:00",
+        "End: 00:00:30",
+      ],
+      actions: [
+        { id: "approve", label: "Approve" },
+        { id: "send_back", label: "Say No" },
+      ],
+      toolAsk: { tool: "trim_video" },
+    });
+    // A value of the wrong kind decides nothing.
+    const bad = await t.mutation(internal.chatAlerts.decideFromChat, {
+      runStepId: agent._id,
+      userId: maya.id,
+      decision: "approve",
+      app: "slack",
+      reply: "Start: 00:00:05",
+    });
+    expect(bad).toEqual({ ok: false, message: "Start is set on the step and can't be changed." });
+    expect((await state()).agent.status).toBe("waiting_approval");
+
+    const answer = await t.mutation(internal.chatAlerts.decideFromChat, {
+      runStepId: agent._id,
+      userId: maya.id,
+      decision: "approve",
+      app: "slack",
+      values: { end: "00:00:20", start: "00:05:00" },
+    });
+    expect(answer).toEqual({ ok: true, message: "Approved with your changes." });
+    const after = (await state()).agent;
+    expect(after.toolDecided).toBe("approved");
+    const job = await t.run(async (ctx) => (await ctx.db.get(after.jobIds.at(-1)!))!);
+    expect(job.input).toMatchObject({ start: "00:00:00", end: "00:00:20" });
+  });
+
+  test("a reply in a chat app can say no and why", async () => {
+    const { t, state, maya, asked } = await asking({ text: "Left it as it was." });
+    const { agent } = await state();
+    const answer = await t.mutation(internal.chatAlerts.decideFromChat, {
+      runStepId: agent._id,
+      userId: maya.id,
+      decision: "approve",
+      app: "telegram",
+      reply: "No, the ending matters.",
+    });
+    expect(answer).toEqual({ ok: true, message: "Declined." });
+    expect((await state()).agent.toolDecided).toBe("declined");
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked.at(-1)!.body.resume).toMatchObject({
+      result: {
+        error:
+          "A person said no to using trim_video. They said: the ending matters. Finish the job without it.",
+      },
+    });
+    // Chat messages about it then say it was declined, and by whom.
+    await t.run(async (ctx) => {
+      const [alert] = await ctx.db.query("alerts").collect();
+      await ctx.db.insert("chatAlertMessages", {
+        organizationId: agent.organizationId,
+        alertId: alert._id,
+        runStepId: agent._id,
+        app: "telegram",
+        ref: "chat:1",
+        text: "Waiting",
+      });
+    });
+    const found = await t.query(internal.chatAlerts.toSettle, { runStepId: agent._id });
+    expect(found?.outcome).toBe("Declined by Maya Ortiz.");
   });
 
   test("a step whose tools are set up wrong does not start", async () => {

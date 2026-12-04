@@ -1,6 +1,8 @@
 // How an alert looks in Slack and in Discord: pure functions, so the tests can check the
 // words and buttons without either app. The senders in slack.ts and discord.ts post them.
+import type { AgentToolAskSetting } from "@takewon/automation-core";
 import type { ChatAlert } from "./index";
+import { shownValue } from "./toolAnswers";
 
 /** The action ids on our buttons. Anything else is the agent's own (tool approvals). */
 export const ALERT_ACTION_PREFIX = "takewon_alert_";
@@ -16,7 +18,83 @@ export function decisionOf(actionId: string): "approve" | "send_back" | null {
   return null;
 }
 
-type Worded = Pick<ChatAlert, "title" | "lines" | "link" | "linkLabel" | "runStepId" | "actions">;
+type Worded = Pick<ChatAlert, "title" | "lines" | "link" | "linkLabel" | "runStepId" | "actions"> &
+  Partial<Pick<ChatAlert, "toolAsk">>;
+
+/** Block ids of the fields on a tool ask in Slack: one per setting, and why not. */
+export const SLACK_SETTING_BLOCK = "takewon_tool_setting:";
+export const SLACK_REASON_BLOCK = "takewon_tool_reason";
+
+/** One field for a setting the agent chose, filled with its choice. */
+function slackField(setting: AgentToolAskSetting): unknown {
+  const options = setting.type === "yes-no" ? ["Yes", "No"] : setting.choices;
+  const now = shownValue(setting.value);
+  const option = (text: string) => ({ text: { type: "plain_text", text }, value: text });
+  const element =
+    options.length > 0
+      ? {
+          type: "static_select",
+          action_id: "value",
+          options: options.map(option),
+          ...(options.includes(now) ? { initial_option: option(now) } : {}),
+        }
+      : {
+          type: "plain_text_input",
+          action_id: "value",
+          ...(setting.value === null || setting.value === undefined || setting.value === ""
+            ? {}
+            : { initial_value: now }),
+        };
+  return {
+    type: "input",
+    block_id: `${SLACK_SETTING_BLOCK}${setting.name}`,
+    optional: true,
+    label: { type: "plain_text", text: setting.label },
+    element,
+  };
+}
+
+/**
+ * The fields on a tool ask: each setting the agent chose, which the person may change
+ * before Approve, and Why Not, which Say No sends to the agent.
+ */
+function slackToolFields(alert: Worded): unknown[] {
+  if (!alert.toolAsk) return [];
+  return [
+    ...alert.toolAsk.settings.filter((setting) => setting.mayChange).map(slackField),
+    {
+      type: "input",
+      block_id: SLACK_REASON_BLOCK,
+      optional: true,
+      label: { type: "plain_text", text: "Why Not" },
+      hint: { type: "plain_text", text: "Only for Say No. The agent reads it." },
+      element: { type: "plain_text_input", action_id: "value", multiline: true },
+    },
+  ];
+}
+
+type SlackState = Record<
+  string,
+  Record<string, { value?: string | null; selected_option?: { value?: string } | null }>
+>;
+
+/** What the person typed in a tool ask's fields when they pressed a button. */
+export function slackToolAnswer(state: SlackState | undefined): {
+  values: Record<string, string>;
+  reason?: string;
+} {
+  const values: Record<string, string> = {};
+  let reason: string | undefined;
+  for (const [block, fields] of Object.entries(state ?? {})) {
+    const field = fields.value;
+    const typed = field?.selected_option?.value ?? field?.value ?? "";
+    if (block === SLACK_REASON_BLOCK) reason = typed.trim() || undefined;
+    else if (block.startsWith(SLACK_SETTING_BLOCK)) {
+      values[block.slice(SLACK_SETTING_BLOCK.length)] = typed;
+    }
+  }
+  return reason ? { values, reason } : { values };
+}
 
 /**
  * What is kept of a sent message so it can be changed later: Slack's or Discord's own
@@ -43,6 +121,7 @@ export function slackText(alert: Worded): string {
 export function slackAlert(alert: Worded): { text: string; blocks: unknown[] } {
   const blocks: unknown[] = [{ type: "section", text: { type: "mrkdwn", text: slackText(alert) } }];
   if (alert.actions?.length && alert.runStepId) {
+    blocks.push(...slackToolFields(alert));
     blocks.push({
       type: "actions",
       block_id: "takewon_alert",

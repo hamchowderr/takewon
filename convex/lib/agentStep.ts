@@ -5,6 +5,7 @@ import {
   type AutomationNode,
   agentHandsOn,
   type AgentTool,
+  agentToolAsk,
   agentToolJob,
   TOOL_FILE,
   TOOL_FILES,
@@ -196,6 +197,7 @@ export async function pauseAgentStep(
   await ctx.db.patch(step._id, {
     stage: "paused",
     agentPause: { ...paused, since: Date.now() },
+    toolDecided: undefined,
   });
   // A call the tool can't take is told back to the agent at once, which can try again.
   const used = step.toolUses?.[tool.name] ?? 0;
@@ -286,6 +288,20 @@ async function askAboutTool(
 }
 
 /**
+ * What a person is asked about an Agent step waiting on a tool that asks first, or null
+ * when the step is not waiting on one.
+ */
+export function agentToolAskOf(step: Doc<"runSteps">, run: Doc<"runs">) {
+  const pause = step.agentPause;
+  if (!pause || step.status !== "waiting_approval") return null;
+  const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
+  const tool = node
+    ? agentToolsOf(node.input.tools).find((one) => one.name === pause.tool)
+    : undefined;
+  return tool ? agentToolAsk(tool, (pause.input ?? {}) as Record<string, unknown>) : null;
+}
+
+/**
  * Someone decided a tool that asks first. Approved: its job runs, with any settings the
  * person changed in place of the agent's. Declined: the agent carries on without it.
  */
@@ -301,7 +317,13 @@ export async function decideAgentTool(
   const run = await ctx.db.get(step.runId);
   if (!pause || !run || step.status !== "waiting_approval") return;
   const decided = userId === null ? { decidedAutomatically: true } : { decidedBy: userId };
-  await ctx.db.patch(step._id, { status: "running", ...decided });
+  await ctx.db.patch(step._id, {
+    status: "running",
+    ...decided,
+    toolDecided: approved ? "approved" : "declined",
+  });
+  // Chat messages about it say how it ended and lose their buttons.
+  await ctx.scheduler.runAfter(0, internal.chatAlerts.settle, { runStepId: step._id });
   await advance(ctx, run._id);
   const fresh = (await ctx.db.get(step._id))!;
   if (!approved) {

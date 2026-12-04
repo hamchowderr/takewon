@@ -16,6 +16,7 @@ type Call = { app: "slack" | "discord"; method: string; body: Record<string, unk
 let calls: Call[] = [];
 let slackUsers: Record<string, string> = {};
 let nextId = 1000;
+let resumed: Record<string, unknown>[] = [];
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -26,6 +27,7 @@ beforeEach(() => {
   process.env.MASTRA_JWT_SECRET = SECRET;
   process.env.SITE_URL = "https://dash.test";
   calls = [];
+  resumed = [];
   slackUsers = { U0OLU: "olu.bello@example.test", U0ANA: "ana.reyes@example.test" };
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
@@ -66,6 +68,10 @@ beforeEach(() => {
         return Response.json({ id: `dm-${body.recipient_id}` });
       return Response.json({ id: `msg-${++nextId}` });
     }
+    if (url.startsWith("https://agent.test")) {
+      resumed.push(JSON.parse(String(init?.body ?? "{}")));
+      return Response.json({ answer: { text: "Done." } });
+    }
     return new Response("unknown", { status: 404 });
   });
 });
@@ -74,6 +80,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   delete process.env.DISCORD_BOT_TOKEN;
+  delete process.env.AGENT_URL;
 });
 
 /** A team with Slack connected, Ben's Discord linked, and a run waiting on an approval. */
@@ -141,6 +148,7 @@ function slackPress(
   slackUser: string,
   actionId: string,
   value: string,
+  state?: Record<string, unknown>,
 ) {
   const body = new URLSearchParams({
     payload: JSON.stringify({
@@ -149,6 +157,7 @@ function slackPress(
       user: { id: slackUser },
       container: { channel_id: `D${slackUser}` },
       actions: [{ action_id: actionId, value }],
+      ...(state ? { state: { values: state } } : {}),
     }),
   }).toString();
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -221,6 +230,69 @@ describe("alerts in Slack and Discord", () => {
     const edits = calls.filter((c) => c.app === "discord" && c.method.startsWith("PATCH"));
     expect(edits).toHaveLength(1);
     expect(String(edits[0].body.content)).toContain("Approved by Ana Reyes.");
+  });
+
+  test("a tool the agent asks about: Say No in Slack sends what was typed in Why Not", async () => {
+    process.env.AGENT_URL = "https://agent.test";
+    const { t, ana, step } = await waiting();
+    await settleDown(t);
+    const { _id, runId } = await step();
+    // The approval becomes an Agent step waiting on a tool that asks first.
+    await t.run(async (ctx) => {
+      const run = (await ctx.db.get(runId))!;
+      await ctx.db.patch(runId, {
+        nodes: run.nodes.map((node) => ({
+          ...node,
+          kind: "agent",
+          input: {
+            prompt: "Trim it.",
+            tools: [
+              {
+                type: "step:video-trim",
+                name: "trim_video",
+                whenToUse: "When the clip is too long.",
+                fixed: { start: "00:00:00" },
+                decides: ["end"],
+                maxUses: 1,
+                askFirst: true,
+              },
+            ],
+          },
+        })),
+      });
+      await ctx.db.patch(_id, {
+        stage: "paused",
+        agentPause: {
+          runId: "run_1",
+          toolCallId: "toolu_1",
+          tool: "trim_video",
+          input: { file: "x.mp4", end: "00:00:30" },
+          since: Date.now(),
+        },
+      });
+    });
+    calls = [];
+    await slackPress(t, "U0ANA", "takewon_alert_send_back", _id, {
+      "takewon_tool_setting:end": { value: { value: "00:00:30" } },
+      takewon_tool_reason: { value: { value: "The ending matters." } },
+    });
+    await settleDown(t);
+    const after = await step();
+    expect(after).toMatchObject({ toolDecided: "declined", decidedBy: ana.id });
+    // The agent is picked up with the reason Ana typed.
+    expect(resumed.at(-1)).toMatchObject({
+      resume: {
+        result: {
+          error:
+            "A person said no to using trim_video. They said: The ending matters. Finish the job without it.",
+        },
+      },
+    });
+    // Every message about it then says it was declined, and loses its fields and buttons.
+    const updates = calls.filter((c) => c.method === "chat.update");
+    expect(updates).toHaveLength(2);
+    expect(String(updates[0].body.blocks)).toContain("Declined by Ana Reyes.");
+    expect(String(updates[0].body.blocks)).not.toContain("takewon_tool_");
   });
 
   test("a press with a bad signature, or by someone not on the team, decides nothing", async () => {

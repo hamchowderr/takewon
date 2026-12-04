@@ -872,6 +872,14 @@ export default defineSchema({
         by: v.string(),
       }),
     ),
+    // The same, to a member's OneDrive. Not part of versions.
+    oneDriveSend: v.optional(
+      v.object({
+        connectionId: v.id("oneDriveConnections"),
+        folder: v.optional(v.string()),
+        by: v.string(),
+      }),
+    ),
   })
     .index("by_organization", ["organizationId"])
     .index("by_client", ["clientId"])
@@ -1142,6 +1150,9 @@ export default defineSchema({
         pickedUpAt: v.optional(v.number()),
       }),
     ),
+    // How a person (or the time limit) last decided a tool the agent asked to use; kept
+    // after the pause ends, so chat messages about it can say how it went.
+    toolDecided: v.optional(v.union(v.literal("approved"), v.literal("declined"))),
     // An Agent step's tool calls so far in this run, by tool name, for its most uses.
     toolUses: v.optional(v.record(v.string(), v.number())),
     // An Agent step's answer, in the shape its settings ask for. Later steps read it as
@@ -2162,10 +2173,18 @@ export default defineSchema({
     // Set when Microsoft stopped accepting the sign-in: the member connects again.
     needsReconnect: v.optional(v.boolean()),
     lastCheckedAt: v.optional(v.number()),
+    // Microsoft's watch on the whole OneDrive, which says when anything in it changes, and
+    // the secret its notices carry.
+    subscriptionId: v.optional(v.string()),
+    subscriptionExpiresAt: v.optional(v.number()),
+    clientState: v.optional(v.string()),
+    // Where to ask Microsoft for what changed since the last look.
+    deltaLink: v.optional(v.string()),
   })
     .index("by_organization", ["organizationId"])
     .index("by_member", ["organizationId", "userId"])
-    .index("by_ms_user", ["msUserId"]),
+    .index("by_ms_user", ["msUserId"])
+    .index("by_subscription", ["subscriptionId"]),
 
   // A OneDrive sign-in someone started from Settings, matched when Microsoft sends them back.
   oneDriveLinkStarts: defineTable({
@@ -2309,6 +2328,31 @@ export default defineSchema({
     dropboxPath: v.optional(v.string()),
     status: v.union(v.literal("sending"), v.literal("done"), v.literal("failed")),
     sessionId: v.optional(v.string()),
+    offset: v.number(),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_run", ["runId"]),
+
+  // A finished file being sent to a member's OneDrive, for an automation switched to it.
+  oneDriveSends: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("oneDriveConnections"),
+    runId: v.id("runs"),
+    automationName: v.string(),
+    // The file in the team's folder.
+    key: v.string(),
+    name: v.string(),
+    size: v.number(),
+    // The OneDrive folder it goes to ("/takewon/Weekly shorts"), and where it landed.
+    folder: v.string(),
+    oneDrivePath: v.optional(v.string()),
+    webUrl: v.optional(v.string()),
+    status: v.union(v.literal("sending"), v.literal("done"), v.literal("failed")),
+    // Microsoft's address for sending a big file in pieces, encrypted: it lets anyone
+    // holding it write the file.
+    uploadUrlCipher: v.optional(v.string()),
     offset: v.number(),
     error: v.optional(v.string()),
     createdAt: v.number(),

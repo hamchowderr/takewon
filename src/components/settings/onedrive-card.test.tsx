@@ -15,7 +15,7 @@ import { openTab, renderInApp, TEAM } from "@/test/render";
 
 import { OneDriveCard } from "./onedrive-card";
 
-const empty = { ready: true, me: null, others: [], imports: [] };
+const empty = { ready: true, me: null, others: [], imports: [], sends: [] };
 const me = {
   name: "Jordan Lee",
   email: "jordan@salthouse.test",
@@ -250,5 +250,63 @@ describe("the OneDrive card", () => {
       .type(screen.getByRole("textbox", { name: "Search folders" }), "shoot 10");
     expect(screen.getByText("Shoot 10")).toBeInTheDocument();
     expect(screen.queryByText("Shoot 2")).toBeNull();
+  });
+
+  test("lists files sent to OneDrive, opens a sent one, and sends a failed one again", async () => {
+    answerQuery(api.oneDrive.forTeam, {
+      ...empty,
+      me,
+      sends: [
+        {
+          _id: "s1",
+          name: "short-1.mp4",
+          automationName: "Weekly shorts",
+          folder: "/takewon/Weekly shorts",
+          oneDrivePath: "/takewon/Weekly shorts/short-1.mp4",
+          webUrl: "https://onedrive.test/view/1",
+          size: 100,
+          offset: 100,
+          status: "done",
+          error: null,
+        },
+        {
+          _id: "s2",
+          name: "short-2.mp4",
+          automationName: "Weekly shorts",
+          folder: "/takewon/Weekly shorts",
+          oneDrivePath: null,
+          webUrl: null,
+          size: 200,
+          offset: 80,
+          status: "sending",
+          error: null,
+        },
+        {
+          _id: "s3",
+          name: "short-3.mp4",
+          automationName: "Weekly shorts",
+          folder: "/takewon/Weekly shorts",
+          oneDrivePath: null,
+          webUrl: null,
+          size: 0,
+          offset: 0,
+          status: "failed",
+          error: "The OneDrive is full, so the file could not be added.",
+        },
+      ],
+    });
+    actionOf(api.oneDriveFiles.scan).mockResolvedValue({ folders: [], partial: false });
+    const again = mutationOf(api.oneDriveSend.sendAgain);
+    renderInApp(<OneDriveCard />);
+    await openTab("Folders");
+    const sent = screen.getByRole("region", { name: "Sent to OneDrive" });
+    expect(within(sent).getByRole("link", { name: "Open in OneDrive" })).toHaveAttribute(
+      "href",
+      "https://onedrive.test/view/1",
+    );
+    expect(within(sent).getByText("Sending 40%")).toBeInTheDocument();
+    expect(within(sent).getByText(/OneDrive is full/)).toBeInTheDocument();
+    await userEvent.setup().click(within(sent).getByRole("button", { name: "Send Again" }));
+    expect(again).toHaveBeenCalledWith({ sendId: "s3" });
   });
 });
