@@ -71,6 +71,7 @@ function newTool(type: string, taken: string[]): AgentTool {
     fixed: {},
     decides: [],
     maxUses: DEFAULT_TOOL_USES,
+    askFirst: false,
   };
 }
 

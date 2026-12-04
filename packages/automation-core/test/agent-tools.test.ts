@@ -20,6 +20,7 @@ const trim: AgentTool = {
   fixed: { video_crf: 20, start: "00:00:00" },
   decides: ["end"],
   maxUses: 2,
+  askFirst: false,
 };
 
 const files = [
@@ -68,7 +69,9 @@ describe("Agent step tools", () => {
       fixed: {},
       decides: [],
       maxUses: 10,
+      askFirst: false,
     });
+    expect(agentToolsOf([{ type: "step:video-trim", askFirst: true }])[0].askFirst).toBe(true);
     expect(agentToolsOf("nope")).toEqual([]);
     expect(agentToolsProblem([trim])).toBeNull();
     expect(agentToolsProblem([read])).toBe('Say when the agent should use "trim_video".');
@@ -94,6 +97,10 @@ describe("Agent step tools", () => {
       ["file", "text"],
       ["end", "text"],
     ]);
+    expect(spec.description).not.toContain("approves");
+    expect(agentToolSpec({ ...trim, askFirst: true }).description).toContain(
+      "A person approves each use first and may change what you sent or say no.",
+    );
   });
 
   it("asks for a list of files for a step that joins them", () => {

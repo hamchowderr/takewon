@@ -254,3 +254,32 @@ describe("the What starts it list", () => {
     expect(schedule.querySelector("svg")).toBeTruthy();
   });
 });
+
+describe("the New upload trigger panel", () => {
+  test("says files come in through the Library", () => {
+    const { rerender } = renderInApp(
+      <TriggerPanel
+        trigger={{ kind: "upload", fileType: "video" }}
+        onChange={vi.fn()}
+        automationId="a"
+        hookToken="t"
+      />,
+    );
+    expect(
+      screen.getByText("Each matching file added to the Library starts a run on that file."),
+    ).toBeTruthy();
+    rerender(
+      <TriggerPanel
+        trigger={{ kind: "upload", fileType: "video", ask: true }}
+        onChange={vi.fn()}
+        automationId="a"
+        hookToken="t"
+      />,
+    );
+    expect(
+      screen.getByText("Each matching file added to the Library offers it on that file's page."),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("combobox", { name: "What starts it" }));
+    expect(screen.getByText("When a file is added to the Library")).toBeTruthy();
+  });
+});

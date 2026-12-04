@@ -81,6 +81,7 @@ const PERSONAL: { table: TableNames; index: string }[] = [
   { table: "microsoftConnections", index: "by_member" },
   { table: "dropboxConnections", index: "by_member" },
   { table: "googleDriveConnections", index: "by_member" },
+  { table: "oneDriveConnections", index: "by_member" },
 ];
 
 interface ByMember {
