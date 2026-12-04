@@ -1,7 +1,9 @@
+import { ed25519 } from "@noble/curves/ed25519.js";
 import { describe, expect, it } from "vitest";
 import {
   KEY_MESSAGES,
   MAX_CLOCK_SKEW_SECONDS,
+  PUBLIC_KEYS,
   canonicalJson,
   coversBuild,
   publicKeyFor,
@@ -107,8 +109,13 @@ describe("verifyKey", () => {
     expect(check.ok && check.licence.features).toEqual(["sharing"]);
   });
 
-  it("has no trusted keys by default until the production key is added", () => {
+  it("by default trusts only the production key, not the test key pair", () => {
+    expect(Object.keys(PUBLIC_KEYS)).toEqual(["k1"]);
     expect(verifyKey(vectors.keys.paid.key, undefined, now)).toMatchObject({ problem: "unknown_kid" });
+  });
+
+  it("ships a production public key that is a valid Ed25519 point", () => {
+    expect(() => ed25519.Point.fromHex(PUBLIC_KEYS.k1 as string)).not.toThrow();
   });
 });
 

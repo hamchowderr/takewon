@@ -24,9 +24,12 @@ export const MAX_CLOCK_SKEW_SECONDS = 5 * 60;
 /**
  * Public keys this build trusts, by key id, as 64 hex characters. A new key id ships in
  * a release before any licence is signed with it; old ids stay so old licences keep
- * working. The production key is added with the signing key pair.
+ * working. The private half of k1 is kept in Infisical (prod /takewon,
+ * TAKEWON_LICENSE_SIGNING_KEY) and nowhere else.
  */
-export const PUBLIC_KEYS: Readonly<Record<string, string>> = {};
+export const PUBLIC_KEYS: Readonly<Record<string, string>> = {
+  k1: "9bf3f3b58c033ac02918f954301b8b9d1fdbcfbd8ff8a7b1370fd115d6a81566",
+};
 
 export type KeyEdition = Exclude<Edition, "community">;
 
