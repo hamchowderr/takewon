@@ -5,6 +5,7 @@ import {
   type AutomationNode,
   agentHandsOn,
   type AgentTool,
+  agentToolAsk,
   agentToolJob,
   TOOL_FILE,
   TOOL_FILES,
@@ -283,6 +284,20 @@ async function askAboutTool(
       .join(" "),
     retries: 0,
   });
+}
+
+/**
+ * What a person is asked about an Agent step waiting on a tool that asks first, or null
+ * when the step is not waiting on one.
+ */
+export function agentToolAskOf(step: Doc<"runSteps">, run: Doc<"runs">) {
+  const pause = step.agentPause;
+  if (!pause || step.status !== "waiting_approval") return null;
+  const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
+  const tool = node
+    ? agentToolsOf(node.input.tools).find((one) => one.name === pause.tool)
+    : undefined;
+  return tool ? agentToolAsk(tool, (pause.input ?? {}) as Record<string, unknown>) : null;
 }
 
 /**

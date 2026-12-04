@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type AgentTool,
+  agentToolAsk,
   agentToolJob,
   agentToolSpec,
   agentToolsOf,
@@ -146,5 +147,25 @@ describe("Agent step tools", () => {
     expect(agentToolJob(trim, { file: "other.mp4" }, files)).toEqual({
       problem: "Name one file by its exact name. The files are: keynote.mp4, q-and-a.mp4.",
     });
+  });
+});
+
+describe("agentToolAsk", () => {
+  it("shows the file, the fixed settings and what the agent decided", () => {
+    const ask = agentToolAsk(trim, { file: "keynote.mp4", end: "00:00:45", start: "00:09:00" });
+    expect(ask.tool).toBe("trim_video");
+    expect(ask.title).toBe(getNodeType("step:video-trim")!.title);
+    expect(ask.files).toEqual(["keynote.mp4"]);
+    const byName = Object.fromEntries(ask.settings.map((one) => [one.name, one]));
+    // The agent can't move a fixed setting, so the person sees the fixed value.
+    expect(byName.start).toMatchObject({ value: "00:00:00", mayChange: false });
+    expect(byName.end).toMatchObject({ value: "00:00:45", mayChange: true, type: "text" });
+    expect(byName.video_crf).toMatchObject({ value: 20, mayChange: false });
+  });
+
+  it("leaves out settings nobody set", () => {
+    const ask = agentToolAsk({ ...trim, fixed: {} }, { file: "keynote.mp4" });
+    expect(ask.settings.map((one) => one.name)).toEqual(["end"]);
+    expect(ask.settings[0].value).toBeNull();
   });
 });
