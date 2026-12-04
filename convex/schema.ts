@@ -590,6 +590,8 @@ export default defineSchema({
     microsoftImportId: v.optional(v.id("microsoftImports")),
     // Set when the job brings a file from a watched Dropbox folder into the team's folder.
     dropboxImportId: v.optional(v.id("dropboxImports")),
+    // Set when the job brings a file from a watched Google Drive folder into the team's folder.
+    googleDriveImportId: v.optional(v.id("googleDriveImports")),
     // Set when the job brings a file from a watched OneDrive folder into the team's folder.
     oneDriveImportId: v.optional(v.id("oneDriveImports")),
     // Set when the job brings a video from a pasted link into the team's folder.
@@ -2395,6 +2397,44 @@ export default defineSchema({
     .index("by_nonce", ["nonce"])
     .index("by_organization", ["organizationId"]),
 
+  // A Google Drive folder a member watches: the files right in it come in.
+  googleDriveFolders: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("googleDriveConnections"),
+    // Drive's id for the folder, which stays the same when it is moved or renamed.
+    folderId: v.string(),
+    name: v.string(),
+    addedAt: v.number(),
+  })
+    .index("by_connection", ["connectionId"])
+    .index("by_organization", ["organizationId"]),
+
+  // One Google Drive file being brought in, or brought in: the toolkit streams it from
+  // Drive straight into the team's folder, then it becomes an upload like any other.
+  googleDriveImports: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("googleDriveConnections"),
+    fileId: v.string(),
+    name: v.string(),
+    // Drive's MD5 of the contents: the same file in two watched folders, or watched by
+    // two members, comes in once.
+    contentHash: v.string(),
+    size: v.number(),
+    modifiedAt: v.number(),
+    status: v.union(
+      v.literal("importing"),
+      v.literal("done"),
+      v.literal("failed"),
+      v.literal("duplicate"),
+    ),
+    uploadId: v.optional(v.id("uploads")),
+    jobId: v.optional(v.id("jobs")),
+    error: v.optional(v.string()),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_file", ["organizationId", "fileId"])
+    .index("by_hash", ["organizationId", "contentHash"]),
+
   // The toSend account this dashboard sends email through: failed-run alerts, sign-in
   // emails and team invitations. One for the whole deployment, set once in Settings by
   // the team named here. TOSEND_API_KEY and EMAIL_FROM on the deployment win over it.
@@ -2698,6 +2738,7 @@ export default defineSchema({
         v.literal("google_meet"),
         v.literal("microsoft"),
         v.literal("dropbox"),
+        v.literal("google_drive"),
         v.literal("onedrive"),
         v.literal("link"),
         // Sent from a chat app, through the upload page the agent sent there.
@@ -3164,6 +3205,7 @@ export default defineSchema({
         v.literal("google_meet"),
         v.literal("microsoft"),
         v.literal("dropbox"),
+        v.literal("google_drive"),
         v.literal("onedrive"),
         v.literal("link"),
         // Sent from a chat app, through the upload page the agent sent there.

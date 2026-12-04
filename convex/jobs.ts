@@ -50,6 +50,11 @@ import {
   DropboxSignInError,
   onDropboxJobFinished,
 } from "./dropbox";
+import {
+  DriveSignInError,
+  googleDriveDownloadHeaders,
+  onGoogleDriveJobFinished,
+} from "./googleDrive";
 import { downloadUrlFor as oneDriveDownloadUrlFor, onOneDriveJobFinished } from "./oneDriveFiles";
 import { OneDriveSignInError } from "./oneDrive";
 import { downloadHeadersFor, onZoomJobFinished, ZoomSignInError } from "./zoom";
@@ -157,6 +162,7 @@ export const list = query({
           !job.googleMeetImportId &&
           !job.microsoftImportId &&
           !job.dropboxImportId &&
+          !job.googleDriveImportId &&
           !job.oneDriveImportId &&
           (args.show !== "hand" || madeForOf(job) === null),
       )
@@ -254,6 +260,7 @@ export const outputs = query({
             !job.googleMeetImportId &&
             !job.microsoftImportId &&
             !job.dropboxImportId &&
+            !job.googleDriveImportId &&
             !job.oneDriveImportId &&
             !job.linkImportId,
         )
@@ -306,6 +313,13 @@ async function withZoomSignIn(ctx: ActionCtx, job: Doc<"jobs">, input: unknown):
     return {
       ...input,
       download_headers: await googleMeetDownloadHeaders(ctx, job.googleMeetImportId),
+    };
+  }
+  // Likewise a file from a watched Google Drive folder.
+  if (job.googleDriveImportId) {
+    return {
+      ...input,
+      download_headers: await googleDriveDownloadHeaders(ctx, job.googleDriveImportId),
     };
   }
   return input;
@@ -426,6 +440,7 @@ export const dispatch = internalAction({
               error instanceof GoogleSignInError ||
               error instanceof MicrosoftSignInError ||
               error instanceof DropboxSignInError ||
+              error instanceof DriveSignInError ||
               error instanceof OneDriveSignInError
             ? error.message
             : "The toolkit could not be reached.";
@@ -440,6 +455,7 @@ export const dispatch = internalAction({
             error instanceof GoogleSignInError ||
             error instanceof MicrosoftSignInError ||
             error instanceof DropboxSignInError ||
+            error instanceof DriveSignInError ||
             error instanceof OneDriveSignInError;
       // A shared toolkit that is busy or out of reach gets less sent to it for a while.
       const toolkitTrouble =
@@ -532,6 +548,12 @@ export const finish = internalMutation({
       args.ok ? null : (args.error ?? "The step failed."),
     );
     await onDropboxJobFinished(
+      ctx,
+      job,
+      args.ok,
+      args.ok ? null : (args.error ?? "The step failed."),
+    );
+    await onGoogleDriveJobFinished(
       ctx,
       job,
       args.ok,
@@ -635,6 +657,12 @@ export const giveUp = internalMutation({
       "The toolkit never reported a result for this job.",
     );
     await onDropboxJobFinished(
+      ctx,
+      job,
+      false,
+      "The toolkit never reported a result for this job.",
+    );
+    await onGoogleDriveJobFinished(
       ctx,
       job,
       false,

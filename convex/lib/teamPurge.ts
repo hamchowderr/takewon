@@ -175,6 +175,8 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "dropboxSends", index: "by_organization" },
   { table: "googleDriveConnections", index: "by_organization" },
   { table: "googleDriveLinkStarts", index: "by_organization" },
+  { table: "googleDriveFolders", index: "by_organization" },
+  { table: "googleDriveImports", index: "by_organization" },
   { table: "oneDriveConnections", index: "by_organization" },
   { table: "oneDriveLinkStarts", index: "by_organization" },
   { table: "oneDriveFolders", index: "by_organization" },
