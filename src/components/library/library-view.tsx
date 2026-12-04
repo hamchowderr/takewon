@@ -654,8 +654,7 @@ export function LibraryView() {
             data-tour-step-id="tour-library-searchable"
           >
             Every video and sound, uploaded or made by your automations, is transcribed once by
-            itself, with no AI tokens spent, so you can search what was said. New videos are also
-            looked at for B-Roll.
+            itself, so you can search what was said. New videos are also looked at for B-Roll.
           </p>
 
           <ComingIn uploader={uploader} />

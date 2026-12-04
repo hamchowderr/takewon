@@ -942,11 +942,51 @@ describe("the Teams app a team uploads", () => {
       scopes: ["personal", "team", "groupChat"],
     });
     expect(manifest.name.short.length).toBeLessThanOrEqual(30);
-    expect(manifest.validDomains).toEqual(["dash.test"]);
+    expect(manifest.validDomains).toEqual(["dash.test", "takewon.com"]);
+  });
+
+  test("meets the Teams Store's current rules", () => {
+    const manifest = teamsManifest({ botId: "b", name: "takewon", siteUrl: "https://dash.test" });
+    // Schema 1.25, and the bot declared fit for standard, private and shared channels.
+    expect(manifest.manifestVersion).toBe("1.25");
+    expect(manifest.$schema).toContain("/v1.25/");
+    expect(manifest.supportsChannelFeatures).toBe("tier1");
+    // Privacy and terms on the product's own pages, not the dashboard's home page.
+    expect(manifest.developer).toEqual({
+      name: "takewon",
+      websiteUrl: "https://takewon.com",
+      privacyUrl: "https://takewon.com/privacy",
+      termsOfUseUrl: "https://takewon.com/terms",
+    });
+    // Help is offered in every scope the bot is in.
+    const [commands] = manifest.bots[0].commandLists;
+    expect(commands.scopes).toEqual(manifest.bots[0].scopes);
+    expect(commands.commands.map((command) => command.title)).toContain("help");
+    for (const command of commands.commands) {
+      expect(command.title.length).toBeLessThanOrEqual(32);
+      expect(command.description.length).toBeLessThanOrEqual(128);
+    }
+    // Store limits: short description 80 characters, long one 4,000; it says what is needed.
+    expect(manifest.description.short.length).toBeLessThanOrEqual(80);
+    expect(manifest.description.full.length).toBeLessThanOrEqual(4000);
+    expect(manifest.description.full).toContain("You need a takewon account");
+    expect(manifest.description.full).toContain("written by AI");
+  });
+
+  test("a self-hoster's own site holds the privacy and terms pages", () => {
+    const manifest = teamsManifest({
+      botId: "b",
+      name: "Clips",
+      siteUrl: "https://dash.example.com",
+      productSiteUrl: "https://example.com/",
+    });
+    expect(manifest.developer.privacyUrl).toBe("https://example.com/privacy");
+    expect(manifest.developer.termsOfUseUrl).toBe("https://example.com/terms");
+    expect(manifest.validDomains).toEqual(["dash.example.com", "example.com"]);
   });
 
   test("is a zip with the manifest and both icons, served to anyone", async () => {
-    const bytes = teamsAppPackage({ botId: "b", name: "Takewon", siteUrl: "https://dash.test" });
+    const bytes = teamsAppPackage({ botId: "b", name: "takewon", siteUrl: "https://dash.test" });
     const text = Buffer.from(bytes).toString("latin1");
     expect(text.startsWith("PK\u0003\u0004")).toBe(true);
     for (const name of ["manifest.json", "color.png", "outline.png"]) expect(text).toContain(name);
@@ -956,11 +996,11 @@ describe("the Teams app a team uploads", () => {
     expect(Object.keys(opened).sort()).toEqual(["color.png", "manifest.json", "outline.png"]);
     const inside = JSON.parse(new TextDecoder().decode(opened["manifest.json"]));
     expect(inside).toEqual(
-      teamsManifest({ botId: "b", name: "Takewon", siteUrl: "https://dash.test" }),
+      teamsManifest({ botId: "b", name: "takewon", siteUrl: "https://dash.test" }),
     );
     expect(opened["color.png"].slice(0, 4)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
     // The same package every time, so Teams does not see a new upload when nothing changed.
-    expect(teamsAppPackage({ botId: "b", name: "Takewon", siteUrl: "https://dash.test" })).toEqual(
+    expect(teamsAppPackage({ botId: "b", name: "takewon", siteUrl: "https://dash.test" })).toEqual(
       bytes,
     );
 
@@ -968,7 +1008,7 @@ describe("the Teams app a team uploads", () => {
     const served = await t.fetch("/teams/app.zip", { method: "GET" });
     expect(served.status).toBe(200);
     expect(served.headers.get("content-type")).toBe("application/zip");
-    expect(served.headers.get("content-disposition")).toContain("Takewon for Teams.zip");
+    expect(served.headers.get("content-disposition")).toContain("takewon for Teams.zip");
   });
 });
 

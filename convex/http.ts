@@ -14,8 +14,11 @@ import { getTicket, listTickets, ticketFixed } from "./factoryHttp";
 import { noStream, openaiAppsChallenge, serverCard } from "./mcp";
 import { authorizationServer, serve } from "./mcpHttp";
 import { settingsUrl as googleMeetSettingsUrl } from "./googleMeet";
+import { settingsUrl as googleDriveSettingsUrl } from "./googleDrive";
+import { DRIVE_STATE_PREFIX } from "./lib/googleDrive";
 import { settingsUrl as microsoftSettingsUrl } from "./microsoft";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "./microsoftTeams";
+import { ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
 import { DEFAULT_BOT_NAME, teamsAppPackage } from "./lib/teamsApp";
 import { settingsUrl as dropboxSettingsUrl } from "./dropbox";
 import { settingsUrl as zoomSettingsUrl } from "./zoom";
@@ -670,7 +673,7 @@ for (const [path, wholeAccount] of [
   });
 }
 
-// Google sends people back here after they connect their Google account for Meet.
+// Google sends people back here after they connect their Google account for Meet or Drive.
 http.route({
   path: "/google-meet/callback",
   method: "GET",
@@ -678,12 +681,20 @@ http.route({
     const url = new URL(request.url);
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
+    // A Google Drive sign-in uses the same Google app and comes back here too.
+    const forDrive = state?.startsWith(DRIVE_STATE_PREFIX) ?? false;
+    const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
     const location =
       code && state
-        ? await ctx.runAction(internal.googleMeet.finishLink, { code, state })
-        : googleMeetSettingsUrl(
-            url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
-          );
+        ? forDrive
+          ? await ctx.runAction(internal.googleDrive.finishLink, {
+              code,
+              nonce: state.slice(DRIVE_STATE_PREFIX.length),
+            })
+          : await ctx.runAction(internal.googleMeet.finishLink, { code, state })
+        : forDrive
+          ? googleDriveSettingsUrl(failed)
+          : googleMeetSettingsUrl(failed);
     return new Response(null, { status: 302, headers: { location } });
   }),
 });
@@ -696,9 +707,19 @@ http.route({
     const url = new URL(request.url);
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
-    // A sign-in started from the Teams settings page comes back here too.
+    // Sign-ins started from the Teams and OneDrive settings pages come back here too.
     const forTeams = state?.startsWith(TEAMS_STATE_PREFIX) ?? false;
+    const forOneDrive = state?.startsWith(ONEDRIVE_STATE_PREFIX) ?? false;
     const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
+    if (forOneDrive) {
+      const location = code
+        ? await ctx.runAction(internal.oneDrive.finishLink, {
+            code,
+            nonce: state!.slice(ONEDRIVE_STATE_PREFIX.length),
+          })
+        : oneDriveSettingsUrl(failed);
+      return new Response(null, { status: 302, headers: { location } });
+    }
     const location =
       code && state
         ? forTeams
@@ -844,7 +865,12 @@ http.route({
     const botId = process.env.TEAMS_APP_ID;
     if (!botId) return new Response("Teams is not set up on this dashboard", { status: 404 });
     const name = process.env.TEAMS_APP_NAME || DEFAULT_BOT_NAME;
-    const zip = teamsAppPackage({ botId, name, siteUrl: process.env.SITE_URL ?? "" });
+    const zip = teamsAppPackage({
+      botId,
+      name,
+      siteUrl: process.env.SITE_URL ?? "",
+      productSiteUrl: process.env.PRODUCT_SITE_URL,
+    });
     return new Response(zip.buffer as ArrayBuffer, {
       headers: {
         "content-type": "application/zip",
@@ -870,6 +896,26 @@ http.route({
     const body = await request.text();
     if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
     const answer = await ctx.runAction(internal.microsoft.takeEvent, { body });
+    return new Response(null, { status: answer.status });
+  }),
+});
+
+// Microsoft's change notices for OneDrives whose folders are watched for new files. When
+// a watch is made, Microsoft first checks the address by sending a token to say back.
+http.route({
+  path: "/onedrive/events",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const validationToken = new URL(request.url).searchParams.get("validationToken");
+    if (validationToken !== null) {
+      return new Response(validationToken.slice(0, 1000), {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      });
+    }
+    const body = await request.text();
+    if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
+    const answer = await ctx.runAction(internal.oneDriveWatch.takeEvent, { body });
     return new Response(null, { status: answer.status });
   }),
 });

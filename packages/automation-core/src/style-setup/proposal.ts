@@ -11,7 +11,7 @@ export const SOURCE_WORDS: Record<StyleSource, string> = {
   guide: "From your guide",
   videos: "From your example videos",
   questions: "From your answers",
-  default: "Takewon's starting choice",
+  default: "takewon's starting choice",
 };
 
 // ---------------------------------------------------------------------------------------

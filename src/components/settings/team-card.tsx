@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { DeleteTeam } from "./delete-team";
+import { MemberActions } from "./member-actions";
 import { InviteForm, PendingInvite } from "./team-invites.paid";
 import { SettingsSection } from "./settings-shell";
 
@@ -35,6 +36,8 @@ function initials(name: string) {
 export function TeamCard({ canEdit }: { canEdit: boolean }) {
   const team = useActiveTeam();
   const people = useQuery(api.teams.people, { organizationId: team.id });
+  const myRole = useQuery(api.teams.mine)?.find((each) => each.id === team.id)?.role;
+  const owners = people?.members.filter((person) => person.role === "owner").length ?? 0;
 
   return (
     <SettingsSection className="gap-6">
@@ -61,7 +64,15 @@ export function TeamCard({ canEdit }: { canEdit: boolean }) {
                   <span className="text-muted-foreground block truncate">{person.email}</span>
                 </span>
               </span>
-              <Badge variant="secondary">{roleNames[person.role] ?? person.role}</Badge>
+              <span className="flex shrink-0 items-center gap-2">
+                <Badge variant="secondary">{roleNames[person.role] ?? person.role}</Badge>
+                <MemberActions
+                  person={person}
+                  myRole={myRole}
+                  owners={owners}
+                  organizationId={team.id}
+                />
+              </span>
             </li>
           ))}
           {people.invitations.map((invite) => (

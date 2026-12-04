@@ -372,7 +372,7 @@ export function LibraryItemView({
   async function sendToSearch() {
     try {
       const sent = await makeSearchable({ organizationId: team.id, itemIds: [itemId] });
-      if (sent === 0) toast.error("This file could not be sent to your toolkit.");
+      if (sent === 0) toast.error("This file could not be sent. Try again in a minute.");
     } catch (caught) {
       toast.error(errorMessage(caught, "The file could not be sent."));
     }
@@ -733,7 +733,7 @@ export function LibraryItemView({
                         </Button>
                         {!captions && (
                           <p className="text-muted-foreground text-xs">
-                            Transcribed once, with no AI tokens spent.
+                            Transcribed once, so you can search what was said.
                           </p>
                         )}
                       </div>

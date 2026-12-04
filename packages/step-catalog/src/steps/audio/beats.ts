@@ -10,6 +10,17 @@ export const audioBeats = defineStep({
   endpoint: "/v1/audio/beats",
   method: "POST",
   output: "json",
+  results: {
+    duration: "Seconds of audio read",
+    tempo: "Beats per minute, or null when no beat was found",
+    beat_seconds: "Seconds between beats, or null",
+    steadiness: "How steady the beat is, 0 to 1",
+    beats_per_bar: "Beats in each bar, as asked",
+    beats: "When each beat falls, in seconds",
+    strengths: "How strong each beat is, 0 to 1",
+    downbeats: "When each bar starts, in seconds",
+    loudness: "Loudness of each beat in dB, 0 for the loudest down to -60",
+  },
   primaryInput: "media_url",
   input: z.object({
     media_url: z.string().url().describe("The song, or a video with music"),

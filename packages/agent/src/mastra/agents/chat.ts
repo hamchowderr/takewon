@@ -311,7 +311,7 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
   const searchInstructions = webSearchInstructions(f);
   return new Agent({
     id: 'chat',
-    name: 'Takewon',
+    name: 'takewon',
     description:
       'Builds, changes and switches on automations in the dashboard, using the same pieces the canvas uses.',
     // What a turn carries on its request context, all of it set by this server
