@@ -77,6 +77,20 @@ test("the settings menu is short, and every app lives under Integrations", async
   await expect(page.getByRole("img", { name: "Slack logo" })).toHaveCount(0);
   await slow(page, 2000);
 
+  // A narrow window: each app's description wraps onto a second line rather than being
+  // cut short.
+  await groups.getByRole("tab", { name: "Files" }).click();
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 700, height: 900 });
+  const cut = await page.locator("[data-integration] [data-description]").evaluateAll((all) =>
+    all
+      .filter((one) => one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 1)
+      .map((one) => one.textContent),
+  );
+  expect(cut).toEqual([]);
+  if (size) await page.setViewportSize(size);
+  await groups.getByRole("tab", { name: "Meeting Recordings" }).click();
+
   // An app opens its own page; Integrations stays lit and leads back to the app's tab.
   await page.locator("[data-integration=zoom]").click();
   await expect(page).toHaveURL(/\/settings\/integrations\/zoom$/);

@@ -172,7 +172,11 @@ export function IntegrationsList() {
                       <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                         <span className="flex min-w-0 flex-col gap-0.5 sm:flex-1">
                           <span className="text-sm font-medium">{app.title}</span>
-                          <span className="text-muted-foreground line-clamp-2 text-sm sm:truncate">
+                          {/* Two lines at most, never cut short beside a state like Connected. */}
+                          <span
+                            data-description
+                            className="text-muted-foreground line-clamp-2 text-sm"
+                          >
                             {app.description}
                           </span>
                         </span>
