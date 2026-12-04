@@ -80,13 +80,26 @@ describe("the home page", () => {
         forYou: true,
         asked: ["Olu"],
       },
+      {
+        runStepId: "s2",
+        runId: "run10",
+        automationId: "auto3",
+        automationName: "Trim long answers",
+        waitingSince: NOW - 600_000,
+        forYou: false,
+        asked: [],
+        toolAsk: { tool: "trim_video", title: "Trim Video", files: [], settings: [] },
+      },
     ]);
     renderInApp(<HomeView />);
     const needs = screen.getByRole("region", { name: "Needs you" });
-    expect(within(needs).getByRole("link", { name: "Review" }).getAttribute("href")).toBe(
+    expect(within(needs).getAllByRole("link", { name: "Review" })[0].getAttribute("href")).toBe(
       "/automations/auto2/runs/run9",
     );
     expect(within(needs).getByText("Asks you")).toBeTruthy();
+    // An Agent step's tool that asks first says which tool.
+    expect(needs).toHaveTextContent("Trim long answers wants to use Trim Video");
+    expect(needs).toHaveTextContent("Podcast master is waiting for approval");
     // How long it has waited is the day and time it started waiting, never "1 hour ago".
     expect(needs).toHaveTextContent(/Since .+ at \d{1,2}:\d{2} [AP]M/);
     expect(needs).not.toHaveTextContent(/ ago/);

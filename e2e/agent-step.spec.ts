@@ -91,8 +91,13 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
     .getByRole("radio", { name: "Agent Decides" })
     .click();
   await expect(panel.getByText(/The agent decides Start\./)).toBeVisible();
+  // Each use waits for a person to approve it.
+  await panel.getByRole("switch", { name: "Ask a Person First" }).click();
+  await expect(panel.getByRole("switch", { name: "Ask a Person First" })).toBeChecked();
   await panel.getByRole("textbox", { name: "Name the Agent Sees" }).scrollIntoViewIfNeeded();
   await shot(page, "agent-step-tool");
+  await panel.getByRole("switch", { name: "Ask a Person First" }).scrollIntoViewIfNeeded();
+  await shot(page, "agent-step-ask-first");
 
   await page.getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
@@ -106,6 +111,8 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   await expect(panel.getByRole("button", { name: /Trim video/ })).toContainText(
     "The agent decides Start.",
   );
+  await panel.getByRole("button", { name: /Trim video/ }).click();
+  await expect(panel.getByRole("switch", { name: "Ask a Person First" })).toBeChecked();
 
   // On a phone the panel stacks its two settings and nothing runs off the screen.
   await page.setViewportSize({ width: 402, height: 874 });

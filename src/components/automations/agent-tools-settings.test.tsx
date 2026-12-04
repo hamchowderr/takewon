@@ -107,6 +107,17 @@ describe("the Agent step's tools", () => {
     expect(saved).toHaveBeenLastCalledWith({});
   });
 
+  test("turns on Ask a Person First", async () => {
+    const user = userEvent.setup();
+    const saved = tools({ tools: [trim] });
+    await user.click(screen.getByRole("button", { name: /Trim video/ }));
+    const ask = screen.getByRole("switch", { name: "Ask a Person First" });
+    expect(ask).not.toBeChecked();
+    await user.click(ask);
+    expect((saved.mock.lastCall?.[0] as { tools: (typeof trim)[] }).tools[0].askFirst).toBe(true);
+    expect(screen.getByRole("switch", { name: "Ask a Person First" })).toBeChecked();
+  });
+
   test("a setting already set shows without opening More Settings", async () => {
     const user = userEvent.setup();
     tools({ tools: [{ ...trim, decides: ["start"] }] });

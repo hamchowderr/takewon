@@ -155,8 +155,10 @@ export function HomeView() {
                       />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">
-                          <span className="font-medium">{approval.automationName}</span> is waiting
-                          for approval
+                          <span className="font-medium">{approval.automationName}</span>{" "}
+                          {approval.toolAsk
+                            ? `wants to use ${approval.toolAsk.title}`
+                            : "is waiting for approval"}
                           {approval.forYou && approval.asked.length > 0 && (
                             <span className="ml-2 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-300">
                               Asks you
