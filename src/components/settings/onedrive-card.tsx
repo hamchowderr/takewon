@@ -14,6 +14,7 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { OneDriveFolders, OneDriveImports, OneDriveSends } from "./onedrive-folders";
+import { filesTabs } from "./files-tabs";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What the OneDrive page says when Microsoft sends someone back, by the result in the address. */
@@ -99,12 +100,7 @@ export function OneDriveCard() {
     <SettingsSection data-onedrive-card>
       <SettingsTabs
         label="OneDrive"
-        tabs={[
-          { id: "connection", label: "Connection" },
-          ...(me !== null || drive.imports.length > 0 || drive.sends.length > 0
-            ? [{ id: "folders", label: "Folders" }]
-            : []),
-        ]}
+        tabs={filesTabs({ connected: me !== null, needsSignIn: me?.needsReconnect === true, history: drive.imports.length > 0 || drive.sends.length > 0 })}
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
           <section className="flex flex-col gap-3" aria-label="Your OneDrive">

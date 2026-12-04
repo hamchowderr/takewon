@@ -18,6 +18,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
+import { filesTabs } from "./files-tabs";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Google sends someone back, by the result in the address. */
@@ -138,12 +139,7 @@ export function GoogleDriveCard() {
     <SettingsSection data-google-drive-card>
       <SettingsTabs
         label="Google Drive"
-        tabs={[
-          { id: "connection", label: "Connection" },
-          ...(me !== null || drive.imports.length > 0 || sent.length > 0
-            ? [{ id: "folders", label: "Folders" }]
-            : []),
-        ]}
+        tabs={filesTabs({ connected: me !== null, needsSignIn: me?.signInLost === true, history: drive.imports.length > 0 || sent.length > 0 })}
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
           <section className="flex flex-col gap-3" aria-label="Your Google Drive">
