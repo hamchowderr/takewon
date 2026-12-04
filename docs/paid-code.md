@@ -17,7 +17,11 @@ The list of features and editions is one package, `@takewon/license` (`packages/
 
 `convex/lib/plan.ts` decides what a copy may use. `requireFeature("client_review")` refuses a paid feature the copy's edition does not include, with the message "Client Review needs a Takewon licence key."
 
-Licence keys are not sold yet, so nothing is locked: while the Convex setting `LICENSE_GATES` is unset, every feature is on. `LICENSE_GATES=on` makes a copy without a key run as Community, to try the gates before keys ship. The limits on people per team and teams per person come from the same edition list (`licenseQuotas()`).
+During the beta nothing is locked: while the Convex setting `LICENSE_GATES` is unset, every feature is on, and the hosted edition keeps every feature on until hosted plans ship. With `LICENSE_GATES=on`, a self-hosted copy runs as what its licence key in `TAKEWON_LICENSE_KEY` says, or as Community without a valid key. The limits on people per team and teams per person come from the edition list, with any numbers the key sets on top (`licenseQuotas()`).
+
+## Licence keys
+
+A key is one line, `TKW1.<payload>.<signature>`, signed with Ed25519 (`packages/license/src/key.ts`). The payload names the edition, the features it unlocks, any quota numbers, the holder's name and email, when it was issued and `updatesUntil`: builds released after that date are not covered. The app checks the key against the public keys built into `PUBLIC_KEYS`, with no network and no activation. A key from a newer signing key asks the person to update takewon first.
 
 ## Where each paid feature lives
 
