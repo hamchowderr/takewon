@@ -14,6 +14,8 @@ import { getTicket, listTickets, ticketFixed } from "./factoryHttp";
 import { noStream, openaiAppsChallenge, serverCard } from "./mcp";
 import { authorizationServer, serve } from "./mcpHttp";
 import { settingsUrl as googleMeetSettingsUrl } from "./googleMeet";
+import { settingsUrl as googleDriveSettingsUrl } from "./googleDrive";
+import { DRIVE_STATE_PREFIX } from "./lib/googleDrive";
 import { settingsUrl as microsoftSettingsUrl } from "./microsoft";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "./microsoftTeams";
 import { ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
@@ -671,7 +673,7 @@ for (const [path, wholeAccount] of [
   });
 }
 
-// Google sends people back here after they connect their Google account for Meet.
+// Google sends people back here after they connect their Google account for Meet or Drive.
 http.route({
   path: "/google-meet/callback",
   method: "GET",
@@ -679,12 +681,20 @@ http.route({
     const url = new URL(request.url);
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
+    // A Google Drive sign-in uses the same Google app and comes back here too.
+    const forDrive = state?.startsWith(DRIVE_STATE_PREFIX) ?? false;
+    const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
     const location =
       code && state
-        ? await ctx.runAction(internal.googleMeet.finishLink, { code, state })
-        : googleMeetSettingsUrl(
-            url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
-          );
+        ? forDrive
+          ? await ctx.runAction(internal.googleDrive.finishLink, {
+              code,
+              nonce: state.slice(DRIVE_STATE_PREFIX.length),
+            })
+          : await ctx.runAction(internal.googleMeet.finishLink, { code, state })
+        : forDrive
+          ? googleDriveSettingsUrl(failed)
+          : googleMeetSettingsUrl(failed);
     return new Response(null, { status: 302, headers: { location } });
   }),
 });
