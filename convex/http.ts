@@ -16,6 +16,7 @@ import { authorizationServer, serve } from "./mcpHttp";
 import { settingsUrl as googleMeetSettingsUrl } from "./googleMeet";
 import { settingsUrl as microsoftSettingsUrl } from "./microsoft";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "./microsoftTeams";
+import { ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
 import { DEFAULT_BOT_NAME, teamsAppPackage } from "./lib/teamsApp";
 import { settingsUrl as dropboxSettingsUrl } from "./dropbox";
 import { settingsUrl as zoomSettingsUrl } from "./zoom";
@@ -696,9 +697,19 @@ http.route({
     const url = new URL(request.url);
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
-    // A sign-in started from the Teams settings page comes back here too.
+    // Sign-ins started from the Teams and OneDrive settings pages come back here too.
     const forTeams = state?.startsWith(TEAMS_STATE_PREFIX) ?? false;
+    const forOneDrive = state?.startsWith(ONEDRIVE_STATE_PREFIX) ?? false;
     const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
+    if (forOneDrive) {
+      const location = code
+        ? await ctx.runAction(internal.oneDrive.finishLink, {
+            code,
+            nonce: state!.slice(ONEDRIVE_STATE_PREFIX.length),
+          })
+        : oneDriveSettingsUrl(failed);
+      return new Response(null, { status: 302, headers: { location } });
+    }
     const location =
       code && state
         ? forTeams
@@ -836,7 +847,12 @@ http.route({
     const botId = process.env.TEAMS_APP_ID;
     if (!botId) return new Response("Teams is not set up on this dashboard", { status: 404 });
     const name = process.env.TEAMS_APP_NAME || DEFAULT_BOT_NAME;
-    const zip = teamsAppPackage({ botId, name, siteUrl: process.env.SITE_URL ?? "" });
+    const zip = teamsAppPackage({
+      botId,
+      name,
+      siteUrl: process.env.SITE_URL ?? "",
+      productSiteUrl: process.env.PRODUCT_SITE_URL,
+    });
     return new Response(zip.buffer as ArrayBuffer, {
       headers: {
         "content-type": "application/zip",
