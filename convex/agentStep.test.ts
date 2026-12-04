@@ -608,6 +608,86 @@ describe("Agent step tools", () => {
     });
   });
 
+  /** A run whose agent asked to use a tool that asks a person first. */
+  async function asking(answer: unknown = { text: "Done." }) {
+    vi.useFakeTimers();
+    const asked = agentReplies([
+      { body: { paused: { ...PAUSED, input: { file: "interview cut.mp4", end: "00:00:30" } } } },
+      { body: { answer } },
+    ]);
+    const set = await setUp({ prompt: "Trim it.", tools: [{ ...TRIM, askFirst: true }] });
+    await connectToolkit(set.t);
+    await set.start();
+    await set.t.finishAllScheduledFunctions(vi.runAllTimers);
+    return { ...set, asked };
+  }
+
+  test("a tool that asks first waits for a person and tells the team", async () => {
+    const { t, state, asked } = await asking();
+    const { agent, run } = await state();
+    expect(agent.status).toBe("waiting_approval");
+    expect(agent.jobIds).toEqual([]);
+    expect(run.status).toBe("waiting");
+    expect(asked).toHaveLength(1);
+    const alerts = await t.run((ctx) => ctx.db.query("alerts").collect());
+    expect(alerts.map((one) => [one.kind, one.message])).toEqual([
+      [
+        "approval_waiting",
+        "The agent wants to use trim_video on interview cut.mp4. It chose end: 00:00:30. It waits until someone approves or says no.",
+      ],
+    ]);
+    // Waiting on a person, not stuck.
+    const later = Date.now() + 3 * STUCK_AFTER_MS;
+    expect(await t.run(async (ctx) => isStuck(ctx, (await ctx.db.get(agent._id))!, later))).toBe(
+      false,
+    );
+  });
+
+  test("approved with a change: the job runs with the person's setting, once", async () => {
+    const { t, state, maya } = await asking();
+    const { agent } = await state();
+    const as = maya.as;
+    await as.mutation(api.runs.decide, {
+      runStepId: agent._id,
+      approved: true,
+      edits: { end: "00:00:20", start: "00:05:00" },
+    });
+    const after = (await state()).agent;
+    expect(after.status).toBe("running");
+    expect(after.stage).toBe("paused");
+    expect(after.decidedBy).toBe(maya.id);
+    expect(after.toolUses).toEqual({ trim_video: 1 });
+    const job = await t.run(async (ctx) => (await ctx.db.get(after.jobIds.at(-1)!))!);
+    // Only what the agent decides can change: the fixed start stays.
+    expect(job.input).toMatchObject({ start: "00:00:00", end: "00:00:20", video_url: CLIP });
+    // The first answer decides.
+    await expect(
+      as.mutation(api.runs.decide, { runStepId: agent._id, approved: false }),
+    ).rejects.toThrow("Someone has already decided this.");
+  });
+
+  test("declined: the agent carries on without the tool", async () => {
+    const { t, state, maya, asked } = await asking({ text: "Left it as it was." });
+    const { agent } = await state();
+    const as = maya.as;
+    await as.mutation(api.runs.decide, {
+      runStepId: agent._id,
+      approved: false,
+      reason: "Keep the whole answer.",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked.at(-1)!.body.resume).toMatchObject({
+      result: {
+        error:
+          "A person said no to using trim_video. They said: Keep the whole answer. Finish the job without it.",
+      },
+    });
+    const done = await state();
+    expect(done.agent.jobIds).toEqual([]);
+    expect(done.agent.answer).toEqual({ text: "Left it as it was." });
+    expect(done.run.status).toBe("done");
+  });
+
   test("a step whose tools are set up wrong does not start", async () => {
     vi.useFakeTimers();
     const asked = agentReplies([{ body: { answer: { text: "x" } } }]);

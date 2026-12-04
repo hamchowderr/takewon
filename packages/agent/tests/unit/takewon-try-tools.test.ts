@@ -128,11 +128,11 @@ describe("try_automation", () => {
     answers["automations:tryOnUpload"] = () => {
       throw Object.assign(new Error("x"), {
         data: {
-          message: "There are no uploads to try it on. Upload a file on the Uploads page first.",
+          message: "There are no uploads to try it on. Add a file to the Library first.",
         },
       });
     };
-    await expect(run(tryAutomation, {})).rejects.toThrow(/Upload a file on the Uploads page/);
+    await expect(run(tryAutomation, {})).rejects.toThrow(/Add a file to the Library/);
   });
 });
 
