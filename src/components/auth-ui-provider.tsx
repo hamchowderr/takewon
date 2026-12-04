@@ -6,10 +6,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo } from "react";
 
+import { organizationPlugin } from "@better-auth-ui/core/plugins/organization";
+
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { deleteUserPlugin } from "@/lib/auth/delete-user-plugin";
 import { authClient } from "@/lib/auth-client";
-import { DELETE_ACCOUNT_WORDS, LOCALIZATION } from "@/lib/auth-words";
+import { DELETE_ACCOUNT_WORDS, LOCALIZATION, TEAM_MEMBER_WORDS } from "@/lib/auth-words";
 
 /**
  * The sign-in screens and account cards come from Better Auth UI (better-auth-ui.com),
@@ -44,7 +46,12 @@ export function AuthUiProvider({ children }: { children: ReactNode }) {
       }}
       avatar={avatar}
       // Delete account, at the foot of Settings > Account > Password And Devices.
-      plugins={[deleteUserPlugin({ localization: DELETE_ACCOUNT_WORDS })]}
+      // Changing roles and removing people, on Settings > Members.
+      plugins={[
+        deleteUserPlugin({ localization: DELETE_ACCOUNT_WORDS }),
+        // One role each: Owner, Admin or Member.
+        organizationPlugin({ localization: TEAM_MEMBER_WORDS, allowMultipleRoles: false }),
+      ]}
       localization={LOCALIZATION}
     >
       {children}

@@ -35,6 +35,7 @@ const FOLDER_SOURCES: [string, LibraryFrom][] = [
   ["Uploads/Google Meet/", "google_meet"],
   ["Uploads/Microsoft Teams/", "microsoft"],
   ["Uploads/Dropbox/", "dropbox"],
+  ["Uploads/OneDrive/", "onedrive"],
 ];
 
 /** Where an uploaded file came from; null for a file an automation made. */

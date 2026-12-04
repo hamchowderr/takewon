@@ -32,7 +32,7 @@ test("the Custom edit step has a plain address and plain words", async ({ page }
     .click();
   await expect(page).toHaveURL(/\/steps\/custom-edit$/);
   await expect(page.getByRole("heading", { level: 1, name: "Custom edit" })).toBeVisible();
-  await expect(page.getByText("Runs on your toolkit with these settings.")).toBeVisible();
+  await expect(page.getByText("Runs with these settings.")).toBeVisible();
   expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/ffmpeg/i);
 
   await page.goto("/steps/ffmpeg-compose");

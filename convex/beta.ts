@@ -118,7 +118,7 @@ export const apply = internalMutation({
 
 /** The words next to the newsletter box on the website, when the site doesn't send its own. */
 export const BETA_NEWSLETTER_WORDING =
-  "Send me Takewon news now and then. I'll confirm by email first, and can stop any time.";
+  "Send me takewon news now and then. I'll confirm by email first, and can stop any time.";
 
 /**
  * Someone made an account. If their address is on the beta list, they have joined: their

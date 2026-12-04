@@ -12,28 +12,37 @@ const OUTLINE_ICON =
   "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGYktHRAD/AP8A/6C9p5MAAAAHdElNRQfqCxQHKTnNrGL7AAAAmUlEQVRYw+3WsQkCQRCF4V0RDcyNTSzADkxswxpMzyKsxTZswD6s4DPazIODUx7C/gXM/gyzb6aUTqczERwRFYAHdkmBxgXLpAC8cEgKNG7YJAUap7QA3LFNCjTOqEkBeGKfFGgMWI3Vndwm5sVgrfXjW4uvtWicayllPbvKv81A7BdEcyCWhLFdEN2GsXsgehFlb8JO51e8AQ80Ykj1aI+6AAAAAElFTkSuQmCC";
 
 /** What the agent is called in Teams, unless whoever runs the dashboard names it. */
-export const DEFAULT_BOT_NAME = "Takewon";
+export const DEFAULT_BOT_NAME = "takewon";
+
+/**
+ * The public site with the product's privacy, terms and support pages, which the Teams
+ * Store wants linked from the app. A self-hoster points PRODUCT_SITE_URL at their own.
+ */
+export const DEFAULT_PRODUCT_SITE_URL = "https://takewon.com";
+
+type AppOptions = { botId: string; name: string; siteUrl: string; productSiteUrl?: string };
 
 /** The manifest for the dashboard's bot. Exported for the tests. */
-export function teamsManifest(options: { botId: string; name: string; siteUrl: string }) {
+export function teamsManifest(options: AppOptions) {
   const site = options.siteUrl.replace(/\/+$/, "");
+  const product = (options.productSiteUrl || DEFAULT_PRODUCT_SITE_URL).replace(/\/+$/, "");
   const name = options.name.slice(0, 30);
   return {
     $schema:
-      "https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
-    manifestVersion: "1.17",
-    version: "1.0.0",
+      "https://developer.microsoft.com/en-us/json-schemas/teams/v1.25/MicrosoftTeams.schema.json",
+    manifestVersion: "1.25",
+    version: "1.1.0",
     id: options.botId,
     developer: {
       name,
-      websiteUrl: site,
-      privacyUrl: site,
-      termsOfUseUrl: site,
+      websiteUrl: product,
+      privacyUrl: `${product}/privacy`,
+      termsOfUseUrl: `${product}/terms`,
     },
     name: { short: name, full: `${name} agent` },
     description: {
       short: "Build and run your video automations from Teams.",
-      full: "Ask the agent to build, test and run your team's video automations, check on runs and find clips. It acts as you, with the rights you have in the dashboard. Alerts about failed runs, approvals and review comments can post to a channel.",
+      full: "Ask the agent to build, test and run your team's video automations, check on runs and find clips. It acts as you, with the rights you have in the dashboard. Alerts about failed runs, approvals and review comments can post to a channel. You need a takewon account, and your Microsoft organization linked to your team in takewon Settings. Answers are written by AI and can be wrong.",
     },
     icons: { color: "color.png", outline: "outline.png" },
     accentColor: "#5B3DF5",
@@ -43,8 +52,24 @@ export function teamsManifest(options: { botId: string; name: string; siteUrl: s
         scopes: ["personal", "team", "groupChat"],
         supportsFiles: false,
         isNotificationOnly: false,
+        // What Teams suggests under the message box. Each goes to the bot as typed.
+        commandLists: [
+          {
+            scopes: ["personal", "team", "groupChat"],
+            commands: [
+              { title: "help", description: "What I can do and how to start" },
+              { title: "Check my runs", description: "How your latest automation runs went" },
+              {
+                title: "Build an automation",
+                description: "Describe what should happen to your videos",
+              },
+            ],
+          },
+        ],
       },
     ],
+    // The bot works in standard, private and shared channels alike.
+    supportsChannelFeatures: "tier1",
     permissions: ["identity", "messageTeamMembers"],
     // Lets the bot read replies in a review thread without being tagged, so a teammate's
     // reply in Teams goes into the review the way it does from Slack.
@@ -54,7 +79,7 @@ export function teamsManifest(options: { botId: string; name: string; siteUrl: s
         resourceSpecific: [{ name: "ChannelMessage.Read.Group", type: "Application" }],
       },
     },
-    validDomains: site ? [new URL(site).host] : [],
+    validDomains: [...new Set([site, product].filter(Boolean).map((url) => new URL(url).host))],
   };
 }
 
@@ -77,7 +102,7 @@ function fromBase64(text: string): Uint8Array {
 }
 
 /** The app package, ready to upload in Teams. */
-export function teamsAppPackage(options: { botId: string; name: string; siteUrl: string }) {
+export function teamsAppPackage(options: AppOptions) {
   const manifest = new TextEncoder().encode(JSON.stringify(teamsManifest(options), null, 2));
   return zip([
     { name: "manifest.json", data: manifest },

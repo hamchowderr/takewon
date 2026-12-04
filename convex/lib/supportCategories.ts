@@ -22,7 +22,7 @@ export const SUPPORT_CATEGORIES = [
   },
   { id: "account", title: "Account and Team", hint: "Signing in, members and invites." },
   { id: "billing", title: "Plan and Billing", hint: "Your trial, plan or a payment." },
-  { id: "idea", title: "An Idea", hint: "Something you'd like Takewon to do." },
+  { id: "idea", title: "An Idea", hint: "Something you'd like takewon to do." },
   { id: "other", title: "Something Else", hint: "Anything that fits nowhere above." },
 ] as const;
 
