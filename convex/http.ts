@@ -847,7 +847,12 @@ http.route({
     const botId = process.env.TEAMS_APP_ID;
     if (!botId) return new Response("Teams is not set up on this dashboard", { status: 404 });
     const name = process.env.TEAMS_APP_NAME || DEFAULT_BOT_NAME;
-    const zip = teamsAppPackage({ botId, name, siteUrl: process.env.SITE_URL ?? "" });
+    const zip = teamsAppPackage({
+      botId,
+      name,
+      siteUrl: process.env.SITE_URL ?? "",
+      productSiteUrl: process.env.PRODUCT_SITE_URL,
+    });
     return new Response(zip.buffer as ArrayBuffer, {
       headers: {
         "content-type": "application/zip",

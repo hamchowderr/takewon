@@ -35,6 +35,7 @@ const trim = {
   fixed: {},
   decides: [],
   maxUses: 3,
+  askFirst: false,
 };
 
 describe("the Agent step's tools", () => {
@@ -53,6 +54,7 @@ describe("the Agent step's tools", () => {
       fixed: {},
       decides: [],
       maxUses: 3,
+      askFirst: false,
     });
     expect(added[0].whenToUse).not.toBe("");
     expect(screen.getByRole("textbox", { name: "Name the Agent Sees" })).toHaveValue("trim_video");

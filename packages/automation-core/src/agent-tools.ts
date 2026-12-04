@@ -21,6 +21,8 @@ export interface AgentTool {
   decides: string[];
   /** How many times one run of the step may use it. */
   maxUses: number;
+  /** A person approves each use first, and may change what the agent decided or say no. */
+  askFirst: boolean;
 }
 
 /** A setting of the tool as the agent fills it in. */
@@ -132,6 +134,7 @@ export function agentToolsOf(raw: unknown): AgentTool[] {
         maxUses: Number.isFinite(uses)
           ? Math.min(MAX_TOOL_USES, Math.max(1, Math.round(uses)))
           : DEFAULT_TOOL_USES,
+        askFirst: tool.askFirst === true,
       },
     ];
   });
@@ -190,10 +193,13 @@ export function agentToolSpec(tool: AgentTool): AgentToolSpec {
     inputs.push({ name, description: describe(found.schema, name), type: inputType(found.schema) });
   }
   const what = nodeType ? ` It runs "${nodeType.title}": ${nodeType.description}` : "";
+  const asks = tool.askFirst
+    ? " A person approves each use first and may change what you sent or say no."
+    : "";
   return {
     name: tool.name,
     description:
-      `${tool.whenToUse.trim()}${what} Use it at most ${tool.maxUses} time${tool.maxUses === 1 ? "" : "s"}.`.slice(
+      `${tool.whenToUse.trim()}${what}${asks} Use it at most ${tool.maxUses} time${tool.maxUses === 1 ? "" : "s"}.`.slice(
         0,
         1000,
       ),
