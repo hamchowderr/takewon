@@ -191,6 +191,7 @@ import type * as news from "../news.js";
 import type * as notes from "../notes.js";
 import type * as notifications from "../notifications.js";
 import type * as oauth from "../oauth.js";
+import type * as oneDrive from "../oneDrive.js";
 import type * as operator from "../operator.js";
 import type * as outputs from "../outputs.js";
 import type * as pageRecordings from "../pageRecordings.js";
@@ -431,6 +432,7 @@ declare const fullApi: ApiFromModules<{
   notes: typeof notes;
   notifications: typeof notifications;
   oauth: typeof oauth;
+  oneDrive: typeof oneDrive;
   operator: typeof operator;
   outputs: typeof outputs;
   pageRecordings: typeof pageRecordings;
