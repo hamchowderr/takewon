@@ -49,6 +49,7 @@ crons.interval(
   internal.googleDrive.sweep,
   {},
 );
+crons.interval("check watched OneDrive folders", { minutes: 15 }, internal.oneDriveWatch.sweep, {});
 
 // Forgets webhook calls' Idempotency-Keys after a day.
 crons.daily(

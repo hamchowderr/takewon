@@ -38,6 +38,19 @@ export type OneDriveImportRow = {
   error: string | null;
 };
 
+export type OneDriveSendRow = {
+  _id: Id<"oneDriveSends">;
+  name: string;
+  automationName: string;
+  folder: string;
+  oneDrivePath: string | null;
+  webUrl: string | null;
+  size: number;
+  offset: number;
+  status: "sending" | "done" | "failed";
+  error: string | null;
+};
+
 const IMPORT_TEXT = {
   importing: "Coming in",
   done: "In the Library",
@@ -308,6 +321,78 @@ export function OneDriveImports({ imports }: { imports: OneDriveImportRow[] }) {
                   IMPORT_TEXT[one.status]
                 )}
               </span>
+            </span>
+            {one.status === "failed" && one.error && (
+              <span className="text-muted-foreground">{one.error}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Finished files automations sent to OneDrive lately, with a way to send a failed one again. */
+export function OneDriveSends({ sends }: { sends: OneDriveSendRow[] }) {
+  const sendAgain = useMutation(api.oneDriveSend.sendAgain);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function again(sendId: Id<"oneDriveSends">) {
+    setBusy(sendId);
+    try {
+      await sendAgain({ sendId });
+    } catch (caught) {
+      toast.error(errorMessage(caught, "That file could not be sent again."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3" aria-label="Sent to OneDrive">
+      <p className="text-sm font-medium">Sent to OneDrive</p>
+      <ul className="flex flex-col gap-2 text-sm">
+        {sends.map((one) => (
+          <li key={one._id} className="flex flex-col gap-0.5">
+            <span className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate">
+                <span className="font-medium">{one.name}</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {one.automationName} ·{" "}
+                  {one.oneDrivePath ? parentOf(one.oneDrivePath) : one.folder}
+                </span>
+              </span>
+              {one.status === "failed" ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="shrink-0"
+                  disabled={busy !== null}
+                  onClick={() => void again(one._id)}
+                >
+                  Send Again
+                </Button>
+              ) : one.status === "done" ? (
+                one.webUrl ? (
+                  <a
+                    href={one.webUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-muted-foreground shrink-0 underline-offset-4 hover:underline"
+                  >
+                    Open in OneDrive
+                  </a>
+                ) : (
+                  <span className="text-muted-foreground shrink-0">Sent</span>
+                )
+              ) : (
+                <span className="text-muted-foreground shrink-0 tabular-nums">
+                  {one.size > 0
+                    ? `Sending ${Math.floor((one.offset / one.size) * 100)}%`
+                    : "Sending"}
+                </span>
+              )}
             </span>
             {one.status === "failed" && one.error && (
               <span className="text-muted-foreground">{one.error}</span>

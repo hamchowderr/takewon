@@ -182,6 +182,7 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "oneDriveLinkStarts", index: "by_organization" },
   { table: "oneDriveFolders", index: "by_organization" },
   { table: "oneDriveImports", index: "by_organization" },
+  { table: "oneDriveSends", index: "by_organization" },
   { table: "linkImports", index: "by_organization" },
   { table: "emailConnections", index: "by_organization" },
   { table: "notificationPreferences", index: "by_organization_and_user" },

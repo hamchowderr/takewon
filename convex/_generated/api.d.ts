@@ -198,6 +198,8 @@ import type * as notifications from "../notifications.js";
 import type * as oauth from "../oauth.js";
 import type * as oneDrive from "../oneDrive.js";
 import type * as oneDriveFiles from "../oneDriveFiles.js";
+import type * as oneDriveSend from "../oneDriveSend.js";
+import type * as oneDriveWatch from "../oneDriveWatch.js";
 import type * as operator from "../operator.js";
 import type * as outputs from "../outputs.js";
 import type * as pageRecordings from "../pageRecordings.js";
@@ -446,6 +448,8 @@ declare const fullApi: ApiFromModules<{
   oauth: typeof oauth;
   oneDrive: typeof oneDrive;
   oneDriveFiles: typeof oneDriveFiles;
+  oneDriveSend: typeof oneDriveSend;
+  oneDriveWatch: typeof oneDriveWatch;
   operator: typeof operator;
   outputs: typeof outputs;
   pageRecordings: typeof pageRecordings;
