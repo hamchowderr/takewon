@@ -3,6 +3,7 @@ import { looksLikeBroll } from "@takewon/automation-core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { failStep } from "./runner";
+import { startStageWork } from "../stages";
 
 /**
  * The parts of an Add B-Roll run that happen inside the runner (see convex/broll.ts for
@@ -41,7 +42,7 @@ export async function finishLooking(
     );
     return;
   }
-  await ctx.scheduler.runAfter(0, internal.broll.choose, { runStepId: step._id });
+  await startStageWork(ctx, internal.broll.choose, { runStepId: step._id }, false);
 }
 
 /**

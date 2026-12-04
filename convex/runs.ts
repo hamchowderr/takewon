@@ -333,7 +333,14 @@ export const waitingApprovals = query({
  * team's owners and admins; with no reviewers named, anyone on the team.
  */
 export const decide = mutation({
-  args: { runStepId: v.id("runSteps"), approved: v.boolean() },
+  args: {
+    runStepId: v.id("runSteps"),
+    approved: v.boolean(),
+    // For an Agent step's tool that asks first: settings the person changed before saying
+    // yes, and why they said no.
+    edits: v.optional(v.record(v.string(), v.any())),
+    reason: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const step = await ctx.db.get(args.runStepId);
     if (!step) throw new ConvexError({ code: "not_found", message: "This step no longer exists." });
@@ -341,7 +348,7 @@ export const decide = mutation({
     if (step.status !== "waiting_approval") {
       throw new ConvexError({ code: "conflict", message: "Someone has already decided this." });
     }
-    await decideApproval(ctx, step, args.approved, userId);
+    await decideApproval(ctx, step, args.approved, userId, args.reason, args.edits);
   },
 });
 
