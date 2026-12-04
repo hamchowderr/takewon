@@ -2160,10 +2160,18 @@ export default defineSchema({
     // Set when Microsoft stopped accepting the sign-in: the member connects again.
     needsReconnect: v.optional(v.boolean()),
     lastCheckedAt: v.optional(v.number()),
+    // Microsoft's watch on the whole OneDrive, which says when anything in it changes, and
+    // the secret its notices carry.
+    subscriptionId: v.optional(v.string()),
+    subscriptionExpiresAt: v.optional(v.number()),
+    clientState: v.optional(v.string()),
+    // Where to ask Microsoft for what changed since the last look.
+    deltaLink: v.optional(v.string()),
   })
     .index("by_organization", ["organizationId"])
     .index("by_member", ["organizationId", "userId"])
-    .index("by_ms_user", ["msUserId"]),
+    .index("by_ms_user", ["msUserId"])
+    .index("by_subscription", ["subscriptionId"]),
 
   // A OneDrive sign-in someone started from Settings, matched when Microsoft sends them back.
   oneDriveLinkStarts: defineTable({
