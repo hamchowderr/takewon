@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { startRun } from "./lib/runner";
 import { addPerson, addTeam, backend } from "./test.setup";
 
@@ -16,6 +16,8 @@ type Call = { app: "slack" | "discord"; method: string; body: Record<string, unk
 let calls: Call[] = [];
 let slackUsers: Record<string, string> = {};
 let nextId = 1000;
+/** What a Discord message the test asks about replies to. */
+let repliesTo: string | null = null;
 let resumed: Record<string, unknown>[] = [];
 
 beforeEach(() => {
@@ -27,6 +29,7 @@ beforeEach(() => {
   process.env.MASTRA_JWT_SECRET = SECRET;
   process.env.SITE_URL = "https://dash.test";
   calls = [];
+  repliesTo = null;
   resumed = [];
   slackUsers = { U0OLU: "olu.bello@example.test", U0ANA: "ana.reyes@example.test" };
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
@@ -66,6 +69,12 @@ beforeEach(() => {
       calls.push({ app: "discord", method, body });
       if (method === "POST /users/@me/channels")
         return Response.json({ id: `dm-${body.recipient_id}` });
+      if (method.startsWith("GET /channels/") && method.includes("/messages/")) {
+        return Response.json({
+          id: method.split("/").at(-1),
+          ...(repliesTo ? { message_reference: { message_id: repliesTo } } : {}),
+        });
+      }
       return Response.json({ id: `msg-${++nextId}` });
     }
     if (url.startsWith("https://agent.test")) {
@@ -349,6 +358,94 @@ describe("alerts in Slack and Discord", () => {
       body: JSON.stringify({ runStepId: _id, discordUserId: "1", decision: "approve" }),
     });
     expect(unsigned.status).toBe(401);
+  });
+
+  test("a tool the agent asks about can be answered by replying to the Discord alert", async () => {
+    const { t, ben, step } = await waiting();
+    await settleDown(t);
+    const { _id, runId } = await step();
+    await t.run(async (ctx) => {
+      const run = (await ctx.db.get(runId))!;
+      await ctx.db.patch(runId, {
+        nodes: run.nodes.map((node) => ({
+          ...node,
+          kind: "agent",
+          input: {
+            prompt: "Trim it.",
+            tools: [
+              {
+                type: "step:video-trim",
+                name: "trim_video",
+                whenToUse: "When the clip is too long.",
+                fixed: {},
+                decides: ["end"],
+                maxUses: 1,
+                askFirst: true,
+              },
+            ],
+          },
+        })),
+      });
+      await ctx.db.patch(_id, {
+        stage: "paused",
+        agentPause: {
+          runId: "run_1",
+          toolCallId: "toolu_1",
+          tool: "trim_video",
+          input: { end: "00:00:30" },
+          since: Date.now(),
+        },
+      });
+      // Earlier messages were about the plain approval.
+      for (const sent of await ctx.db.query("chatAlertMessages").collect()) {
+        await ctx.db.delete(sent._id);
+      }
+    });
+    const alert = await t.run(async (ctx) => (await ctx.db.query("alerts").collect())[0]);
+    calls = [];
+    await t.action(internal.chatAlerts.deliver, { alertId: alert._id });
+    const dm = calls.find((c) => c.app === "discord" && c.method.endsWith("/messages"))!;
+    expect(String(dm.body.content)).toContain("End: 00:00:30");
+    expect(String(dm.body.content)).toContain(
+      'Or reply to this message with "No" and why, or a new value, like "End: …".',
+    );
+    const sent = await t.run(async (ctx) =>
+      (await ctx.db.query("chatAlertMessages").collect()).find((one) => one.app === "discord"),
+    );
+    const [channel, alertMessage] = sent!.ref.split(":");
+
+    const reply = (text: string, messageId: string, discordUserId = "200000000000000001") =>
+      t.fetch("/chat/alert-reply", {
+        method: "POST",
+        headers: { authorization: `Bearer ${agentToken()}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          app: "discord",
+          channelId: channel,
+          messageId,
+          platformUserId: discordUserId,
+          text,
+        }),
+      });
+    // A message that replies to nothing is the agent's.
+    expect(await (await reply("Hi", "m1")).json()).toEqual({ handled: false, message: null });
+    repliesTo = alertMessage;
+    // Someone not linked, or a reply that can't be read, decides nothing.
+    expect(await (await reply("No", "m2", "999")).json()).toMatchObject({
+      handled: true,
+      message: expect.stringContaining("not linked"),
+    });
+    expect(await (await reply("make it nicer", "m3")).json()).toMatchObject({
+      handled: true,
+      message: expect.stringContaining("I couldn't read that."),
+    });
+    expect((await step()).status).toBe("waiting_approval");
+    expect(await (await reply("No, keep the ending", "m4")).json()).toEqual({
+      handled: true,
+      message: "Declined.",
+    });
+    expect(await step()).toMatchObject({ toolDecided: "declined", decidedBy: ben.id });
+    // Once decided, a reply is no longer looked up.
+    expect(await (await reply("Yes", "m5")).json()).toEqual({ handled: false, message: null });
   });
 
   test("Settings shows Slack and Discord only to the members who can get them", async () => {

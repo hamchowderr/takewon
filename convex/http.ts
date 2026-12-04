@@ -350,6 +350,50 @@ http.route({
   }),
 });
 
+// A reply in Discord or Telegram to an alert about a tool the agent wants to use, handed
+// over by the agent server. Only a caller holding MASTRA_JWT_SECRET is answered.
+http.route({
+  path: "/chat/alert-reply",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
+    let body: Record<string, unknown>;
+    try {
+      body = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return new Response("Body must be JSON", { status: 400 });
+    }
+    const text = (key: string, most: number) => {
+      const value = body[key];
+      return typeof value === "string" && value.trim() && value.length <= most ? value : "";
+    };
+    if (!text("platformUserId", 64) || !text("text", 2000)) {
+      return Response.json({ handled: false, message: null });
+    }
+    // Discord: the chat and the message, as what it replies to is looked up.
+    if (body.app === "discord" && text("channelId", 64) && text("messageId", 64)) {
+      const answer = await ctx.runAction(internal.chatAlerts.replyFromDiscord, {
+        channel: text("channelId", 64),
+        message: text("messageId", 64),
+        discordUserId: text("platformUserId", 64),
+        text: text("text", 2000),
+      });
+      return Response.json(answer);
+    }
+    // Telegram: the message it replies to, as "<chat>:<message>".
+    if (body.app !== "telegram" || !text("ref", 128)) {
+      return new Response("Missing app, ref or message", { status: 400 });
+    }
+    const answer = await ctx.runMutation(internal.chatAlerts.replyFromChat, {
+      app: "telegram",
+      ref: text("ref", 128),
+      platformUserId: text("platformUserId", 64),
+      text: text("text", 2000),
+    });
+    return Response.json(answer);
+  }),
+});
+
 // The agent server asks who a Discord user is on the team that owns the server they
 // wrote in. Only a caller holding MASTRA_JWT_SECRET is answered.
 http.route({
