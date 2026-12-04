@@ -18,7 +18,7 @@ import { settingsUrl as googleDriveSettingsUrl } from "./googleDrive";
 import { DRIVE_STATE_PREFIX } from "./lib/googleDrive";
 import { settingsUrl as microsoftSettingsUrl } from "./microsoft";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "./microsoftTeams";
-import { ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
+import { logRefusal, ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
 import { DEFAULT_BOT_NAME, teamsAppPackage } from "./lib/teamsApp";
 import { settingsUrl as dropboxSettingsUrl } from "./dropbox";
 import { settingsUrl as zoomSettingsUrl } from "./zoom";
@@ -756,6 +756,14 @@ http.route({
     const forOneDrive = state?.startsWith(ONEDRIVE_STATE_PREFIX) ?? false;
     const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
     if (forOneDrive) {
+      if (!code) {
+        logRefusal(
+          "sign-in",
+          0,
+          url.searchParams.get("error") ?? undefined,
+          url.searchParams.get("error_description") ?? undefined,
+        );
+      }
       const location = code
         ? await ctx.runAction(internal.oneDrive.finishLink, {
             code,

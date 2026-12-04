@@ -174,6 +174,43 @@ describe("connecting OneDrive", () => {
     );
   });
 
+  test("a refused sign-in logs Microsoft's reason, never the code", async () => {
+    const { t, team, owner } = await setUp();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const stateOf = async () =>
+      encodeURIComponent(
+        new URL(
+          await owner.as.mutation(api.oneDrive.startLink, { organizationId: team }),
+        ).searchParams.get("state") ?? "",
+      );
+
+    const denied = await t.fetch(
+      `/microsoft/callback?error=invalid_request&error_description=AADSTS50011%20bad%20address&state=${await stateOf()}`,
+      { method: "GET" },
+    );
+    expect(new URL(denied.headers.get("location") ?? "").searchParams.get("onedrive")).toBe(
+      "refused",
+    );
+    expect(warn).toHaveBeenLastCalledWith(
+      expect.stringMatching(/sign-in refused.*invalid_request.*AADSTS50011 bad address/),
+    );
+
+    const badCode = await t.fetch(
+      `/microsoft/callback?code=secret-code-1&state=${await stateOf()}`,
+      {
+        method: "GET",
+      },
+    );
+    expect(new URL(badCode.headers.get("location") ?? "").searchParams.get("onedrive")).toBe(
+      "refused",
+    );
+    expect(warn).toHaveBeenLastCalledWith(
+      expect.stringMatching(/token refused.*400 invalid_grant/),
+    );
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("secret-code-1");
+    warn.mockRestore();
+  });
+
   test("it cannot start until the dashboard has a Microsoft app", async () => {
     const { team, owner } = await setUp();
     delete process.env.MICROSOFT_CLIENT_SECRET;
