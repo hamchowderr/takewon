@@ -6,6 +6,7 @@
  */
 import { getStep } from "@takewon/step-catalog";
 import { type AgentFieldType, type AgentFile } from "./agent-step";
+import { titleCase } from "./insert-data";
 import { getNodeType, type NodeType } from "./registry";
 
 export interface AgentTool {
@@ -277,7 +278,7 @@ export function agentToolAsk(tool: AgentTool, given: Record<string, unknown>): A
     if (!decided && (value === undefined || value === "")) continue;
     shown.push({
       name,
-      label: (schema.title ?? name).trim(),
+      label: schema.title?.trim() || titleCase(name.replace(/_/g, " ")),
       value: value ?? null,
       mayChange: decided,
       type: inputType(schema),

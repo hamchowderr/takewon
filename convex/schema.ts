@@ -1148,6 +1148,9 @@ export default defineSchema({
         pickedUpAt: v.optional(v.number()),
       }),
     ),
+    // How a person (or the time limit) last decided a tool the agent asked to use; kept
+    // after the pause ends, so chat messages about it can say how it went.
+    toolDecided: v.optional(v.union(v.literal("approved"), v.literal("declined"))),
     // An Agent step's tool calls so far in this run, by tool name, for its most uses.
     toolUses: v.optional(v.record(v.string(), v.number())),
     // An Agent step's answer, in the shape its settings ask for. Later steps read it as
