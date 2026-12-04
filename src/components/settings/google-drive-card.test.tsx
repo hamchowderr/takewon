@@ -169,4 +169,26 @@ describe("the Google Drive card", () => {
       expect(toastSuccess).toHaveBeenCalledWith("3 files on the way to the Library"),
     );
   });
+
+  test("the last folder list shows straight away while Drive is read again", async () => {
+    answerQuery(api.googleDrive.forTeam, {
+      ...connected,
+      me: {
+        ...connected.me,
+        lastScan: {
+          folders: [{ folderId: "pod2", name: "Podcast", files: 3, fresh: 3 }],
+          partial: false,
+        },
+      },
+    });
+    answerQuery(api.googleDriveSend.recent, []);
+    actionOf(api.googleDrive.scan).mockReturnValue(new Promise(() => {}));
+    renderInApp(<GoogleDriveCard />);
+    await openTab("Folders");
+    const folders = screen.getByRole("region", { name: "Folders with media" });
+    expect(within(folders).getByText("Podcast")).toBeInTheDocument();
+    expect(within(folders).getByText("3 files")).toBeInTheDocument();
+    expect(within(folders).getByText(/Checking Drive for changes/)).toBeInTheDocument();
+    expect(within(folders).queryByLabelText("Reading your Google Drive")).toBeNull();
+  });
 });
