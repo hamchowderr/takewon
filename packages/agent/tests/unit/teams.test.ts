@@ -233,7 +233,7 @@ describe("Approve and Send back pressed on a Teams alert card", () => {
   }
 
   it("hands the press to the dashboard with who pressed it, and says nothing when it worked", async () => {
-    const asked: Record<string, string>[] = [];
+    const asked: Record<string, unknown>[] = [];
     usePressDashboardForTests(async (body) => {
       asked.push(body);
       return { ok: true, message: "Approved." };
@@ -241,8 +241,25 @@ describe("Approve and Send back pressed on a Teams alert card", () => {
     const { event, post } = pressed("takewon_alert_approve");
     const next = vi.fn(async () => undefined);
     await onTeamsAlertButton(event, next, {} as never);
+    // A card with inputs (a tool the agent asks about) sends what the person left in them.
+    const withInputs = pressed("takewon_alert_send_back").event as { values?: unknown };
+    withInputs.values = { takewon_tool_reason: "The ending matters." };
+    await onTeamsAlertButton(withInputs as never, next, {} as never);
     expect(asked).toEqual([
-      { tenantId: "tenant-1", aadObjectId: "aad-ada", runStepId: "step-1", decision: "approve" },
+      {
+        tenantId: "tenant-1",
+        aadObjectId: "aad-ada",
+        runStepId: "step-1",
+        decision: "approve",
+        inputs: {},
+      },
+      {
+        tenantId: "tenant-1",
+        aadObjectId: "aad-ada",
+        runStepId: "step-1",
+        decision: "send_back",
+        inputs: { takewon_tool_reason: "The ending matters." },
+      },
     ]);
     expect(next).not.toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
