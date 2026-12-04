@@ -9,6 +9,17 @@ name: Web image
 # :sha-<commit> and :latest.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # On pull requests only when the packaging changes; main builds it after every merge.
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - deploy/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - next.config.ts
+      - .github/workflows/web-image.yml
   push:
     branches: [main]
   workflow_dispatch:
@@ -28,6 +39,8 @@ env:
 
 jobs:
   image:
+    # Drafts skip this: it runs once the PR is marked ready, to keep the shared job queue short.
+    if: github.event.pull_request.draft != true
     strategy:
       fail-fast: false
       matrix:

@@ -18,25 +18,30 @@ export const ffmpegCompose = defineStep({
   primaryInput: null,
   input: z.object({
     inputs: z
-      .array(z.object({ file_url: z.string().url(), options: z.array(ffmpegOption).optional() }))
+      .array(
+        z.object({
+          file_url: z.string().url().describe("URL of one input file"),
+          options: z.array(ffmpegOption).optional().describe("Flags for this input, such as -ss"),
+        }),
+      )
       .min(1)
       .describe("Input files, each with its own settings if needed"),
     filters: z
-      .array(z.object({ filter: z.string() }))
+      .array(z.object({ filter: z.string().describe("One FFmpeg filter, such as scale=1280:-2") }))
       .optional()
       .describe("Filters to apply"),
     outputs: z
-      .array(z.object({ options: z.array(ffmpegOption) }))
+      .array(z.object({ options: z.array(ffmpegOption).describe("Flags for this output, such as -c:v") }))
       .min(1)
       .describe("One entry per output file, each with its settings"),
     global_options: z.array(ffmpegOption).optional().describe("Flags for the whole command"),
     metadata: z
       .object({
-        thumbnail: z.boolean().optional(),
-        filesize: z.boolean().optional(),
-        duration: z.boolean().optional(),
-        bitrate: z.boolean().optional(),
-        encoder: z.boolean().optional(),
+        thumbnail: z.boolean().optional().describe("Also return a thumbnail of each output"),
+        filesize: z.boolean().optional().describe("Also return each output's size"),
+        duration: z.boolean().optional().describe("Also return each output's length"),
+        bitrate: z.boolean().optional().describe("Also return each output's bitrate"),
+        encoder: z.boolean().optional().describe("Also return the encoder that made each output"),
       })
       .optional()
       .describe("Extra details to report about each output"),

@@ -141,3 +141,21 @@ export function readReply(ask: AgentToolAsk, text: string): Read<ToolAnswer> {
   const edits = editsFrom(ask, values);
   return edits.ok ? { ok: true, value: { approved: true, edits: edits.value } } : edits;
 }
+
+/** Ids of the fields a chat app's form has on a tool ask: one per setting, and why not. */
+export const FORM_SETTING = "takewon_tool_setting:";
+export const FORM_REASON = "takewon_tool_reason";
+
+/** What the person left in a tool ask's form fields, keyed by those ids. */
+export function formAnswer(inputs: Record<string, string> | undefined): {
+  values: Record<string, string>;
+  reason?: string;
+} {
+  const values: Record<string, string> = {};
+  let reason: string | undefined;
+  for (const [id, typed] of Object.entries(inputs ?? {})) {
+    if (id === FORM_REASON) reason = typed.trim() || undefined;
+    else if (id.startsWith(FORM_SETTING)) values[id.slice(FORM_SETTING.length)] = typed;
+  }
+  return reason ? { values, reason } : { values };
+}

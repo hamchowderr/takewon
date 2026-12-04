@@ -14,7 +14,12 @@ export const videoCut = defineStep({
   input: z.object({
     video_url: z.string().url().describe("URL of the video to cut"),
     cuts: z
-      .array(z.object({ start: z.string(), end: z.string() }))
+      .array(
+        z.object({
+          start: z.string().describe("Start of the part to cut out, hh:mm:ss.ms"),
+          end: z.string().describe("End of the part to cut out, hh:mm:ss.ms"),
+        }),
+      )
       .min(1)
       .describe("Segments to remove, each with a start and end time (e.g. '00:00:05')"),
     video_codec: z.string().optional().describe("Video codec (e.g. 'libx264')"),

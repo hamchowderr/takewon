@@ -130,7 +130,7 @@ describe("the card that asks first", () => {
     } as never);
     expect(view?.title).toBe("Try this automation on a file?");
     const { container } = render(<>{view?.body}</>);
-    expect(container.textContent).toMatch(/uses your server/);
+    expect(container.textContent).toMatch(/takes a while/);
     expect(container.textContent).not.toContain("auto_1");
   });
 

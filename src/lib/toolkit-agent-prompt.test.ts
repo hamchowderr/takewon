@@ -42,7 +42,7 @@ describe("the prompt for a team's own AI agent", () => {
   });
 
   test("still reads well before the page knows its address", () => {
-    expect(toolkitAgentPrompt("")).toContain("this Takewon dashboard's address");
+    expect(toolkitAgentPrompt("")).toContain("this takewon dashboard's address");
   });
 
   test("the recommended setup names Cloudflare for files and the address", () => {

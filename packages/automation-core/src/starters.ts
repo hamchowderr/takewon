@@ -214,7 +214,7 @@ const WORKFLOWS: Starter[] = [
     category: "clips",
     name: "Clean Up Pauses And Retakes",
     description:
-      "Each recording you upload comes back ready to edit: long pauses taken down to a short breath and every line you said again kept only as its last take, with picture and voice still together. Plain rules on the transcript and the pauses the toolkit hears, no AI on your video.",
+      "Each recording you upload comes back ready to edit: long pauses taken down to a short breath and every line you said again kept only as its last take, with picture and voice still together.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "video" },
     nodes: [cleanup({ hooks: "none" })],

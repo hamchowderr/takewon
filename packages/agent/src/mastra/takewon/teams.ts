@@ -89,6 +89,82 @@ export function questionFor(raw: unknown): Record<string, string> | null {
   };
 }
 
+/** The public site: help, getting access and support. */
+function productSite(): string {
+  return (env.PRODUCT_SITE_URL || "https://takewon.com").replace(/\/+$/, "");
+}
+
+function botName(): string {
+  return env.TEAMS_APP_NAME || "takewon";
+}
+
+/** What the agent does, how to start, and that its answers are AI's. */
+export function helpText(): string {
+  const site = productSite();
+  const name = botName();
+  return [
+    `I'm ${name}. I build, test and run your team's video automations, check on runs and find clips. I act as you, with the rights you have in ${name}.`,
+    'Try "Check my runs" or "Build an automation that captions every new upload". In a channel, tag me so I see the message.',
+    `New to ${name}? [Ask for access](${site}).`,
+    `My answers are written by AI and can be wrong. [Report a problem](${site}/support).`,
+  ].join("\n\n");
+}
+
+/**
+ * The few words Teams' own rules say a bot must answer at once, signed in or not: hi,
+ * hello and help. Anything else goes on to the agent.
+ */
+export function quickReply(text: string): string | null {
+  const words = text
+    .replace(/<at>[^<]*<\/at>/gi, "")
+    .replace(new RegExp(`@${botName()}`, "gi"), "")
+    .replace(/[^\p{L}\s]/gu, "")
+    .trim()
+    .toLowerCase();
+  if (words === "help" || words === "what can you do") return helpText();
+  if (["hi", "hello", "hey", "hi there", "hello there"].includes(words)) {
+    return `Hi! ${helpText()}`;
+  }
+  return null;
+}
+
+type Installed = {
+  action: string;
+  channelId?: string;
+  raw: unknown;
+  adapter: { postMessage: (threadId: string, message: { markdown: string }) => Promise<unknown> };
+};
+
+/**
+ * The welcome when the app is added. In a person's own chat, once, when they add it; in a
+ * team, only in the channel it was added to, saying who added it.
+ */
+export function welcomeText(raw: unknown): string {
+  const activity = (raw ?? {}) as {
+    from?: { name?: string };
+    conversation?: { conversationType?: string };
+  };
+  const name = botName();
+  if (activity.conversation?.conversationType === "personal") {
+    return `Hi, thanks for adding me. ${helpText()}`;
+  }
+  const who = activity.from?.name?.trim();
+  return [
+    `${who || "Someone"} added ${name} here. Tag @${name} in this channel to build, test or run your team's video automations, or to check on runs. Alerts about failed runs, approvals and reviews can post here too.`,
+    `Each person links their Microsoft account to ${name} once, so I act as them. Tag me with "help" for more.`,
+  ].join("\n\n");
+}
+
+export async function welcomeOnInstall(event: Installed): Promise<void> {
+  // An upgrade of an app already there is not a new install: no second welcome.
+  if (event.action !== "add" || !event.channelId) return;
+  try {
+    await event.adapter.postMessage(event.channelId, { markdown: welcomeText(event.raw) });
+  } catch (error) {
+    console.error("[teams] could not post the welcome", error);
+  }
+}
+
 /** What someone the agent cannot help is told, where they wrote. */
 export function refusalText(person: TeamsPerson | null): string {
   if (!person) return "I can't reach the dashboard right now. Try again in a minute.";
@@ -101,7 +177,7 @@ export function refusalText(person: TeamsPerson | null): string {
         ? `I don't know who you are on the team yet. [Connect your Microsoft account](${person.connectUrl}), then write to me again.`
         : 'I only work for people on the team who linked their Microsoft account. Open Settings in the dashboard, go to Microsoft Teams, press "Link my Microsoft account", then write to me again.';
     default:
-      return "Your Microsoft organization is not linked to a team in the dashboard. A team owner can link it in Settings under Microsoft Teams.";
+      return `Your Microsoft organization is not linked to a team in ${botName()} yet. A team owner can link it in Settings under Microsoft Teams. New to ${botName()}? [Ask for access](${productSite()}), or write "help".`;
   }
 }
 
@@ -163,7 +239,7 @@ export function reviewQuestionFor(raw: unknown, text: string): Record<string, st
     rootActivityId,
     activityId: activity.id,
     text: text || activity.text || "",
-    botName: env.TEAMS_APP_NAME || "Takewon",
+    botName: botName(),
   };
 }
 
@@ -202,12 +278,39 @@ export const asTheTeamsWriter: ChannelHandler = async (thread, message: Message,
   if (message.author.isBot || message.author.isMe) return;
   // Tagging the bot in a review thread still adds the reply to the review.
   if (await asReviewReply(thread, message)) return;
-  const question = questionFor(message.raw);
-  const person = question ? await ask(question) : null;
-  if (!person?.ok) {
-    await thread.post(refusalText(person));
+  const quick = quickReply(message.text ?? "");
+  if (quick) {
+    await thread.post(quick);
     return;
   }
+  // Teams wants a sign within two seconds; the dashboard and the agent take longer.
+  const stopTyping = keepTyping(thread);
+  try {
+    const question = questionFor(message.raw);
+    const person = question ? await ask(question) : null;
+    if (!person?.ok) {
+      await thread.post(refusalText(person));
+      return;
+    }
+    await answerAs(person, thread, message, next, ctx);
+  } finally {
+    stopTyping();
+  }
+};
+
+/** Teams drops a typing sign after a few seconds, so it is sent again until the answer. */
+export function keepTyping(thread: { startTyping?: () => Promise<unknown> }): () => void {
+  if (!thread.startTyping) return () => {};
+  const send = () => void thread.startTyping?.().catch(() => undefined);
+  send();
+  const timer = setInterval(send, 3_000);
+  return () => clearInterval(timer);
+}
+
+async function answerAs(
+  person: Extract<TeamsPerson, { ok: true }>,
+  ...[thread, message, next, ctx]: Parameters<ChannelHandler>
+) {
   const resourceId = `channel:${thread.id}`;
   rememberSession(resourceId, {
     convexToken: person.convexToken,
@@ -218,7 +321,7 @@ export const asTheTeamsWriter: ChannelHandler = async (thread, message: Message,
   // Chat-app messages come minutes apart: keep the prompt cached an hour (lib/cost.ts).
   ctx.requestContext.set(LONG_CACHE_KEY, true);
   await next(thread, message);
-};
+}
 
 /** Whether this server has the dashboard's Teams bot set up. */
 export function teamsReady(): boolean {
@@ -227,17 +330,55 @@ export function teamsReady(): boolean {
   );
 }
 
+type TeamsAdapterLike = {
+  initialize: (chat: never) => Promise<void>;
+  stream?: (threadId: string, textStream: never, options?: Record<string, unknown>) => unknown;
+};
+
+/**
+ * What the Teams Store asks of the adapter: the agent's answers carry Teams' "AI generated"
+ * label, and adding the app posts a welcome. The Chat SDK hands installs to the chat
+ * instance the adapter is given, so that instance is wrapped to see them first.
+ */
+export function withStoreRules<A extends TeamsAdapterLike>(adapter: A): A {
+  const stream = adapter.stream?.bind(adapter);
+  if (stream) {
+    adapter.stream = (threadId, textStream, options) =>
+      stream(threadId, textStream, { ...options, aiGenerated: true });
+  }
+  const initialize = adapter.initialize.bind(adapter);
+  adapter.initialize = (chat: never) =>
+    initialize(
+      new Proxy(chat as object, {
+        get(target, key) {
+          const value = Reflect.get(target, key, target) as unknown;
+          if (key === "processInstalled") {
+            return (event: Installed, options?: { waitUntil?: (p: Promise<unknown>) => void }) => {
+              const welcome = welcomeOnInstall(event);
+              options?.waitUntil?.(welcome);
+              return typeof value === "function" ? value.call(target, event, options) : undefined;
+            };
+          }
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      }) as never,
+    );
+  return adapter;
+}
+
 /** The Teams adapter entry for the agent controller, or none without a bot. */
 export function teamsAdapter() {
   if (!teamsReady()) return undefined;
   return {
-    adapter: createTeamsAdapter({
-      appId: env.TEAMS_APP_ID,
-      appPassword: env.TEAMS_APP_PASSWORD,
-      ...(env.TEAMS_APP_TENANT_ID
-        ? { appType: "SingleTenant" as const, appTenantId: env.TEAMS_APP_TENANT_ID }
-        : { appType: "MultiTenant" as const }),
-    }),
+    adapter: withStoreRules(
+      createTeamsAdapter({
+        appId: env.TEAMS_APP_ID,
+        appPassword: env.TEAMS_APP_PASSWORD,
+        ...(env.TEAMS_APP_TENANT_ID
+          ? { appType: "SingleTenant" as const, appTenantId: env.TEAMS_APP_TENANT_ID }
+          : { appType: "MultiTenant" as const }),
+      }),
+    ),
     toolDisplay: "hidden" as const,
     formatError: () => ({
       markdown: "Something went wrong on my side and I stopped. Try asking again.",
@@ -254,7 +395,7 @@ export function teamsAdapter() {
 const ALERT_PREFIX = "takewon_alert_";
 
 export type PressAnswer = { ok: boolean; message: string };
-type AskPress = (body: Record<string, string>) => Promise<PressAnswer | null>;
+type AskPress = (body: Record<string, unknown>) => Promise<PressAnswer | null>;
 
 const askPressDashboard: AskPress = async (body) => {
   const site = convexSiteUrl();
@@ -300,6 +441,8 @@ export const onTeamsAlertButton: ActionChannelHandler = async (event, defaultHan
     aadObjectId: who.aadObjectId,
     runStepId: event.value,
     decision,
+    // A tool the agent asks about: the settings as the person left them, and why not.
+    inputs: event.values ?? {},
   });
   // When it worked the dashboard changes the card itself to say so.
   if (answer?.ok) return;

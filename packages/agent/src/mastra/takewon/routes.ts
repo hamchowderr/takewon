@@ -1,4 +1,5 @@
 import { registerApiRoute } from "@mastra/core/server";
+import type { Context } from "hono";
 import { RequestContext } from "@mastra/core/request-context";
 import { z } from "zod";
 import { env } from "../../lib/env";
@@ -34,6 +35,18 @@ import {
   takeRequest,
 } from "./page-recording";
 import { scenesAgent, scenesPrompt, scenesRequest } from "./scenes";
+import {
+  agentStepAgent,
+  agentStepMessage,
+  agentStepRequest,
+  agentStepResume,
+  agentStepSystem,
+  answerSchema,
+  STEP_FALLBACK,
+  STEP_MODEL,
+  STEP_SKILLS,
+  STEP_TOOLS,
+} from "./agent-step";
 import {
   finishSignIn,
   finishSignInRequest,
@@ -75,6 +88,78 @@ const body = z.object({
 function organizationOf(body: unknown): string | undefined {
   const id = (body as { organizationId?: unknown } | undefined)?.organizationId;
   return typeof id === "string" && id.length > 0 && id.length <= 200 ? id : undefined;
+}
+
+/**
+ * Runs or resumes an Agent step. A finished run answers `{ answer }`; a run that called
+ * one of the dashboard's tools answers `{ paused }` with what it asked for. Its state is
+ * kept in the agent server's storage, so it can be resumed after a restart.
+ */
+async function agentStepHandler(
+  c: Context,
+  schema: typeof agentStepRequest | typeof agentStepResume,
+) {
+  if (!resourceIdOf(c)) {
+    return c.json({ error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." }, 401);
+  }
+  const body = await c.req.json().catch(() => undefined);
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) return c.json({ error: "invalid body" }, 400);
+  const request = parsed.data;
+  try {
+    const requestContext = new RequestContext();
+    const key = await teamKey(organizationOf(body));
+    if (key) requestContext.set(TEAM_KEY, key);
+    const model =
+      request.model && MODEL_ALLOWLIST.has(request.model) ? request.model : env.CHAT_MODEL;
+    requestContext.set(STEP_MODEL, model);
+    if (request.fallbackModel && MODEL_ALLOWLIST.has(request.fallbackModel)) {
+      requestContext.set(STEP_FALLBACK, request.fallbackModel);
+    }
+    requestContext.set(STEP_SKILLS, request.skills);
+    requestContext.set(STEP_TOOLS, request.tools);
+    const options = {
+      instructions: agentStepSystem(request),
+      requestContext,
+      maxSteps: request.maxRounds,
+      structuredOutput: { schema: answerSchema(request) },
+    };
+    const resume = (request as Partial<z.infer<typeof agentStepResume>>).resume;
+    const result = resume
+      ? await agentStepAgent.resumeGenerate(
+          { result: resume.result },
+          { ...options, runId: resume.runId, toolCallId: resume.toolCallId },
+        )
+      : await agentStepAgent.generate(
+          [{ role: "user", content: agentStepMessage(request) }],
+          options,
+        );
+    const usage = dashboardUsage(result.usage, result.providerMetadata);
+    if (result.finishReason === "suspended") {
+      const paused = result.suspendPayload as {
+        toolCallId?: string;
+        suspendPayload?: { tool?: string; input?: unknown };
+      };
+      if (!result.runId || !paused?.toolCallId || !paused.suspendPayload?.tool) {
+        return c.json({ error: "The agent paused without saying what it waits for." }, 502);
+      }
+      return c.json({
+        paused: {
+          runId: result.runId,
+          toolCallId: paused.toolCallId,
+          tool: paused.suspendPayload.tool,
+          input: paused.suspendPayload.input ?? {},
+        },
+        rounds: result.steps?.length ?? 1,
+        model,
+        usage,
+      });
+    }
+    if (!result.object) return c.json({ error: "The agent gave no answer." }, 502);
+    return c.json({ answer: result.object, rounds: result.steps?.length ?? 1, model, usage });
+  } catch {
+    return c.json({ error: "The model did not answer." }, 502);
+  }
 }
 
 export const createTakewonRoutes = () => [
@@ -223,6 +308,20 @@ export const createTakewonRoutes = () => [
       }
     },
   }),
+  // POST /takewon/agent-step: Convex runs an automation's Agent step. The run's context,
+  // the team's instructions and skills and the step's settings all come in the request;
+  // the answer goes back in the shape the step asks for. When the agent calls one of the
+  // dashboard's tools, the run pauses instead and the reply says what it asked for.
+  registerApiRoute("/takewon/agent-step", {
+    method: "POST",
+    handler: (c) => agentStepHandler(c, agentStepRequest),
+  }),
+  // POST /takewon/agent-step/resume: the dashboard did what a paused run asked for (ran
+  // a step, or a person answered) and the run carries on from where it stopped.
+  registerApiRoute("/takewon/agent-step/resume", {
+    method: "POST",
+    handler: (c) => agentStepHandler(c, agentStepResume),
+  }),
   // POST /takewon/scenes: Convex asks, when someone presses "Suggest scenes" on a storyboard,
   // which lines are better shown another way than Full Screen, and a name for each chapter.
   // The answer goes back as text; the dashboard checks it against the storyboard itself.
@@ -330,7 +429,7 @@ export const createTakewonRoutes = () => [
     method: "GET",
     handler: async (c) => {
       const teamId = sessionOf(resourceIdOf(c))?.organizationId;
-      if (!teamId) return c.json({ error: "Open a team in Takewon first." }, 401);
+      if (!teamId) return c.json({ error: "Open a team in takewon first." }, 401);
       try {
         return c.json(await agentKnowledge(teamId));
       } catch (caught) {
@@ -345,7 +444,7 @@ export const createTakewonRoutes = () => [
       const resourceId = resourceIdOf(c);
       const teamId = sessionOf(resourceId)?.organizationId;
       const person = resourceId ? personOf(resourceId) : null;
-      if (!teamId || !person) return c.json({ error: "Open a team in Takewon first." }, 401);
+      if (!teamId || !person) return c.json({ error: "Open a team in takewon first." }, 401);
       const parsed = newPage.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) return c.json({ error: "A page needs a name and some text." }, 400);
       try {

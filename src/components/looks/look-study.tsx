@@ -159,8 +159,8 @@ export function CopyLookFromVideo({
       )}
       <PasteLink forLook />
       <p className="text-muted-foreground text-xs text-pretty">
-        The toolkit takes six frames and finds the cuts, and the agent looks at them once. Every run
-        after that runs on your toolkit by plain rules, with no AI spent per video.
+        takewon looks at the video once to learn its look. Every video after that gets the same
+        look.
       </p>
     </div>
   );

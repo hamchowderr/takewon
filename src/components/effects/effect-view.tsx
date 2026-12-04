@@ -252,7 +252,7 @@ function EntryPage({ entry, clients }: { entry: StyleEntry; clients: Record<stri
       <Part title="Use it">
         <p>
           Ask the agent, such as &ldquo;add {entry.name} to my automation&rdquo;. AI apps connected
-          to Takewon find it as <code className="text-xs">{entry.id}</code>.
+          to takewon find it as <code className="text-xs">{entry.id}</code>.
         </p>
       </Part>
     </article>
