@@ -49,7 +49,7 @@ const link = (id: string) => `/effects/view?id=${encodeURIComponent(id)}`;
 
 export const searchStyles = createTool({
   id: "search_styles",
-  description: `Find effects, styles and kits in the team's Style Library: Takewon's own and the ones the team, its clients and the person saved. Best matches first, each with when to use it. Kinds: ${Object.entries(
+  description: `Find effects, styles and kits in the team's Style Library: takewon's own and the ones the team, its clients and the person saved. Best matches first, each with when to use it. Kinds: ${Object.entries(
     STYLE_KIND_WORDS,
   )
     .map(([kind, about]) => `${kind} (${about})`)

@@ -108,7 +108,7 @@ test("Subscribers finds the customer, with when and where they agreed", async ()
 test("the operator writes, previews, tests and sends an email", async () => {
   await operator.goto("/admin/emails/new");
   await operator.getByLabel("Subject").fill(`New: Best Moments ${stamp}`);
-  await operator.getByLabel("Message").fill("Takewon finds the best parts.\n\nTry it today.");
+  await operator.getByLabel("Message").fill("takewon finds the best parts.\n\nTry it today.");
   const preview = operator.frameLocator("iframe[title='Email preview']");
   await expect(preview.getByText("Try it today.")).toBeVisible();
   await expect(preview.getByText("Unsubscribe")).toBeVisible();
@@ -140,7 +140,7 @@ test("the customer's one-click unsubscribe is counted on Sent Emails", async () 
   const email = (await sent()).find(
     (entry) => entry.to[0].email === CUSTOMER && entry.subject === `New: Best Moments ${stamp}`,
   )!;
-  expect(email.text).toContain("You get this because you asked for Takewon product news.");
+  expect(email.text).toContain("You get this because you asked for takewon product news.");
   const link = email.headers!["List-Unsubscribe"].replace(/^<|>$/g, "");
   const answer = await fetch(link, {
     method: "POST",

@@ -56,7 +56,7 @@ export function TryItPanel({
         title={
           <span className="flex items-center gap-2 text-base">
             <MessageCircle className="size-4" aria-hidden="true" />
-            {editing ? "Takewon" : "Try It"}
+            {editing ? "takewon" : "Try It"}
           </span>
         }
         className="rounded-2xl bg-transparent [--chat-panel-header-height:3.5rem]"
@@ -66,21 +66,21 @@ export function TryItPanel({
         intro={
           editing
             ? focus.kind === "make"
-              ? "Tell Takewon how your team does something. It makes a skill of it in the draft, checked before anyone can publish it."
-              : `Tell Takewon what to change in ${focus.skill}. It updates the draft and the check runs again.`
+              ? "Tell takewon how your team does something. It makes a skill of it in the draft, checked before anyone can publish it."
+              : `Tell takewon what to change in ${focus.skill}. It updates the draft and the check runs again.`
             : "Chat with your changes before anyone else gets them. Nothing it would build is made here."
         }
         greeting={{
           title: editing ? "What should it know?" : "Try your agent",
           description: editing
             ? undefined
-            : "Ask what you would ask Takewon. It answers with these instructions and skills.",
+            : "Ask what you would ask takewon. It answers with these instructions and skills.",
         }}
         placeholder={
           focus.kind === "make"
-            ? "Tell Takewon what skill to make…"
+            ? "Tell takewon what skill to make…"
             : focus.kind === "change"
-              ? "Tell Takewon what to change…"
+              ? "Tell takewon what to change…"
               : "Ask something to try it…"
         }
         approvalViews={APPROVAL_VIEWS}

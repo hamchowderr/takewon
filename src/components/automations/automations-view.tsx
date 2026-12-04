@@ -176,8 +176,8 @@ export function AutomationsView() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Automations</h1>
           <p className="text-muted-foreground max-w-2xl text-sm">
-            Chains of steps that run on your toolkit by themselves: when a file arrives, on a
-            schedule, or when another tool calls them.
+            Chains of steps that run by themselves: when a file arrives, on a schedule, or when
+            another tool calls them.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

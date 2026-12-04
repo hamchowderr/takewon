@@ -83,7 +83,7 @@ function ProfileForm({
               <TimeZonePicker id="profile-time-zone" value={timeZone} onChange={setTimeZone} />
               <FieldDescription>
                 Daily summaries, calendar times, schedules and the agent go by this, wherever you
-                open Takewon from.
+                open takewon from.
               </FieldDescription>
             </Field>
           </CardContent>

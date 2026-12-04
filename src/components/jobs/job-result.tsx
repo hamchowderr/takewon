@@ -16,8 +16,8 @@ import { StatusBadge } from "./status-badge";
 import { waitingWords } from "./waiting-words";
 
 const WAITING = {
-  queued: "Sending the job to your toolkit.",
-  running: "Your toolkit is working on it. This updates by itself when it finishes.",
+  queued: "Sending the job.",
+  running: "Working on it. This updates by itself when it finishes.",
 } as const;
 
 /** One job, live: its status, then its files and data once the toolkit reports back. */

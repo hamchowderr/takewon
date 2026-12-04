@@ -7,6 +7,7 @@ name: Agent image
 # what the test copy deploys from (packages/agent/Dockerfile.release).
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - packages/agent/**
       - package.json
@@ -39,6 +40,8 @@ env:
 
 jobs:
   image:
+    # Drafts skip this: it runs once the PR is marked ready, to keep the shared job queue short.
+    if: github.event.pull_request.draft != true
     strategy:
       fail-fast: false
       matrix:
