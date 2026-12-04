@@ -59,3 +59,19 @@ export const DELETE_ACCOUNT_WORDS = {
   deleteUserSuccess: "Your account is deleted.",
   deleteUserVerificationSent: "Check your email to confirm deleting your account.",
 };
+
+/** Changing someone's role or taking them off a team (Settings > Members). */
+export const TEAM_MEMBER_WORDS = {
+  owner: "Owner",
+  admin: "Admin",
+  member: "Member",
+  changeMemberRole: "Change role",
+  changeMemberRoleDescription:
+    "Owners and admins change the team's settings and its people. Only owners can delete the team or change another owner.",
+  selectAtLeastOneRole: "Choose a role.",
+  memberRoleUpdated: "Role changed.",
+  removeMember: "Remove from team",
+  removeMemberWarning: "They lose access to this team right away.",
+  memberRemoved: "Removed from the team.",
+  onlyOwnerActionDisabled: "Make someone else an owner first.",
+};
