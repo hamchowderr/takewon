@@ -1,4 +1,4 @@
-import { explainFailure } from "@takewon/automation-core";
+import { type AgentToolAsk, explainFailure } from "@takewon/automation-core";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { ActionCtx, QueryCtx } from "../../_generated/server";
 import type { ChatApp } from "../notifications";
@@ -6,6 +6,7 @@ import { discordSender } from "./discord";
 import { slackSender } from "./slack";
 import { teamsSender } from "./teams";
 import { telegramSender } from "./telegram";
+import { askLines } from "./toolAnswers";
 
 /**
  * Alerts in chat apps. `notify` writes an alert; `chatAlerts.deliver` then works out who
@@ -34,6 +35,8 @@ export type ChatAlert = {
   /** For an approval waiting: the step, and the buttons to show. */
   runStepId?: Id<"runSteps">;
   actions?: ChatAlertAction[];
+  /** For an Agent step waiting on a tool: what it wants to do, which a person may change. */
+  toolAsk?: AgentToolAsk;
 };
 
 /** Where one message goes: a person's chat with the bot, or a team channel. */
@@ -74,9 +77,27 @@ export async function linkedChatApps(
 }
 
 /** Words an alert once for every app. */
-export function wordAlert(alert: Doc<"alerts">, link: string): ChatAlert {
+export function wordAlert(
+  alert: Doc<"alerts">,
+  link: string,
+  toolAsk?: AgentToolAsk | null,
+): ChatAlert {
   const base = { alertId: alert._id, organizationId: alert.organizationId, kind: alert.kind, link };
   const step = alert.stepName ? ` (${alert.stepName})` : "";
+  if (alert.kind === "approval_waiting" && toolAsk && alert.runStepId) {
+    return {
+      ...base,
+      title: `${alert.automationName} is waiting for your approval${step}`,
+      lines: askLines(toolAsk),
+      linkLabel: "Open the run",
+      runStepId: alert.runStepId,
+      actions: [
+        { id: "approve", label: "Approve" },
+        { id: "send_back", label: "Say No" },
+      ],
+      toolAsk,
+    };
+  }
   switch (alert.kind) {
     case "approval_waiting":
       return {

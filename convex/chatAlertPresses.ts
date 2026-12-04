@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalQuery } from "./_generated/server";
-import { decisionOf } from "./lib/chatAlerts/chatFormats";
+import { decisionOf, slackToolAnswer } from "./lib/chatAlerts/chatFormats";
 import { decryptSecret } from "./lib/crypto";
 import { signingSecretOf } from "./lib/slackApp";
 import { emailOf, postEphemeral } from "./lib/slackApi";
@@ -29,6 +29,7 @@ type SlackPress = {
   actions?: { action_id?: string; value?: string }[];
   container?: { channel_id?: string };
   channel?: { id?: string };
+  state?: { values?: Parameters<typeof slackToolAnswer>[0] };
 };
 
 /**
@@ -65,6 +66,8 @@ export const takeSlackPress = internalAction({
       decision,
       slackUserId,
       channel,
+      // A tool the agent asks about: the settings as the person left them, and why not.
+      ...slackToolAnswer(press.state?.values),
     });
     return 200;
   },
@@ -91,6 +94,8 @@ export const slackPress = internalAction({
     decision: v.union(v.literal("approve"), v.literal("send_back")),
     slackUserId: v.string(),
     channel: v.string(),
+    values: v.optional(v.record(v.string(), v.string())),
+    reason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const connection: Doc<"slackConnections"> | null = await ctx.runQuery(
@@ -134,6 +139,8 @@ export const slackPress = internalAction({
       userId: member.userId,
       decision: args.decision,
       app: "slack",
+      values: args.values,
+      reason: args.reason,
     });
     if (!answer.ok) await tell(answer.message);
   },
