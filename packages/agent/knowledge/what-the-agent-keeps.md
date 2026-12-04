@@ -5,7 +5,7 @@ description: Where the agent keeps what it is told about a team, a client or a p
 
 The agent keeps pages of notes, and each page belongs to one place:
 
-- **The Takewon guide**: these pages. Every team reads them; nobody changes them from a chat.
+- **The takewon guide**: these pages. Every team reads them; nobody changes them from a chat.
 - **Your team**: how your team likes things done, written when someone on the team asks the
   agent to remember it. Everyone on the team sees these pages, in their own chats. Another
   team never does.

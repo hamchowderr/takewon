@@ -293,12 +293,12 @@ export function NodePanel({
     });
   }
   if (node.kind === "cleanup") {
-    handled.push({ label: "Pauses", text: "where the toolkit hears silence in the video" });
+    handled.push({ label: "Pauses", text: "where the video goes silent" });
   }
   if (node.kind === "footage-check") {
     handled.push({
       label: "Videos",
-      text: "every video before this step and, from a creator's folder, each hook and ending take, measured by your toolkit",
+      text: "every video before this step and, from a creator's folder, each hook and ending take",
     });
   }
   // Length Cuts and Hook And Ending Variants keeping a paid creator's ad disclosure.

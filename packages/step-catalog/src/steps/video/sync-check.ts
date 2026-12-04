@@ -15,6 +15,13 @@ export const videoSyncCheck = defineStep({
   endpoint: "/v1/video/sync/check",
   method: "POST",
   output: "json",
+  results: {
+    in_sync: "Whether every checked join is in sync, or null when none could be checked",
+    checked: "How many joins were checked",
+    off: "How many joins are out of sync",
+    worst_ms: "The largest gap between voice and picture, in milliseconds",
+    joins: "Each join, with where it is in seconds and how late the voice is in milliseconds",
+  },
   primaryInput: "video_url",
   input: z.object({
     video_url: z.string().url().describe("The edited video"),

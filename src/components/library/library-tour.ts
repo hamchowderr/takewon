@@ -23,7 +23,7 @@ export const LIBRARY_TOUR: Tour = {
       id: "tour-library-searchable",
       title: "Searchable By Itself",
       content:
-        "Every video and sound, uploaded or made by your automations, is transcribed once, with no AI tokens spent, so you can search what was said in them.",
+        "Every video and sound, uploaded or made by your automations, is transcribed once, so you can search what was said in them.",
       side: "bottom",
       align: "end",
     },

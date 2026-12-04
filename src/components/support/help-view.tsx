@@ -169,7 +169,7 @@ export function HelpView() {
         <div className="grid max-w-xl gap-2">
           <h1 className="text-3xl font-semibold tracking-tight text-balance">Get Help</h1>
           <p className="text-muted-foreground text-[15px] leading-relaxed text-pretty">
-            Ask us anything about Takewon, or tell us what went wrong. We answer right here and
+            Ask us anything about takewon, or tell us what went wrong. We answer right here and
             email you when we do.
           </p>
         </div>
@@ -436,7 +436,7 @@ function OtherWays({ email }: { email: string | null }) {
             </button>
           }
         >
-          Short videos on every part of Takewon, from your first automation to approvals.
+          Short videos on every part of takewon, from your first automation to approvals.
         </Way>
         {email && (
           <Way

@@ -83,7 +83,7 @@ export const DASHBOARD_TOUR: Tour = {
       id: "tour-builder",
       title: "Builder",
       content:
-        "For building and testing: try one step on a file by hand, and see every job sent to your toolkit.",
+        "For building and testing: try one step on a file by hand, and see every job as it runs.",
       side: "right",
     },
     {

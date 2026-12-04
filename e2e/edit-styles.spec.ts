@@ -3,7 +3,7 @@ import { execSync } from "node:child_process";
 import { expect, type Page, test } from "./test";
 
 // Edit In A Style in a real browser against a real backend: the ready-made starts with a
-// style, the step's panel picks one of Takewon's styles and a strength and says what the
+// style, the step's panel picks one of takewon's styles and a strength and says what the
 // steps after it will do, and the canvas shows the pick.
 
 const stamp = Date.now().toString(36);
