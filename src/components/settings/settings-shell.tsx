@@ -44,6 +44,7 @@ const APP_PAGES = new Set<string>([
   "microsoft",
   "dropbox",
   "google-drive",
+  "onedrive",
 ]);
 
 export function SettingsShell({ children }: { children: ReactNode }) {

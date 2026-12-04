@@ -70,6 +70,7 @@ describe("a settings page", () => {
       ["microsoft", "Microsoft 365"],
       ["dropbox", "Dropbox"],
       ["google-drive", "Google Drive"],
+      ["onedrive", "OneDrive"],
     ]) {
       path.current = `/settings/integrations/${slug}`;
       const { unmount } = renderInApp(

@@ -22,6 +22,7 @@ function nothingConnected() {
   answerQuery(api.microsoft.forTeam, { ready: true, me: null });
   answerQuery(api.dropbox.forTeam, { ready: true, me: null });
   answerQuery(api.googleDrive.forTeam, { ready: true, me: null });
+  answerQuery(api.oneDrive.forTeam, { ready: true, me: null });
   answerQuery(api.email.get, { configured: false, canEdit: true });
   answerQuery(api.oauth.connections, []);
 }
@@ -139,6 +140,7 @@ describe("the Integrations page", () => {
     expect(integrationsTabHref("zoom")).toBe("/settings/integrations?tab=meetings");
     expect(integrationsTabHref("dropbox")).toBe("/settings/integrations?tab=files");
     expect(integrationsTabHref("google-drive")).toBe("/settings/integrations?tab=files");
+    expect(integrationsTabHref("onedrive")).toBe("/settings/integrations?tab=files");
     expect(integrationsTabHref("mcp")).toBe("/settings/integrations?tab=ai-apps");
     expect(integrationsTabHref("email")).toBe("/settings/integrations?tab=email");
   });

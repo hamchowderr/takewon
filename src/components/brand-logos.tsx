@@ -216,7 +216,8 @@ export type ConnectedApp =
   | "microsoft"
   | "teams"
   | "dropbox"
-  | "google-drive";
+  | "google-drive"
+  | "onedrive";
 
 const APP_TILES: Record<ConnectedApp, { name: string; tile: string; mark: ReactNode }> = {
   slack: { name: "Slack", tile: "bg-muted", mark: <SlackColorLogo className="size-6" /> },
@@ -255,6 +256,11 @@ const APP_TILES: Record<ConnectedApp, { name: string; tile: string; mark: ReactN
     name: "Google Drive",
     tile: "bg-muted",
     mark: <GoogleDriveColorLogo className="size-6" />,
+  },
+  onedrive: {
+    name: "OneDrive",
+    tile: "bg-[#0078D4] text-white",
+    mark: <OneDriveLogo className="size-6" />,
   },
 };
 
