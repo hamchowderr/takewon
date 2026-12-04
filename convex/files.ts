@@ -1301,8 +1301,13 @@ export const keepFinished = internalAction({
       count: placed.length,
       files: placed.map((one) => one.link),
     });
-    // An automation switched to send its files to Dropbox: the kept copies go there too.
+    // An automation switched to send its files to Dropbox, Google Drive or OneDrive: the kept copies
+    // go there too.
     await ctx.runMutation(internal.dropbox.queueSends, {
+      runId: args.runId,
+      keys: [...placed.map((one) => one.key), ...extra],
+    });
+    await ctx.runMutation(internal.googleDriveSend.queueSends, {
       runId: args.runId,
       keys: [...placed.map((one) => one.key), ...extra],
     });

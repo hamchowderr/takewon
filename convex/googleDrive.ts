@@ -161,6 +161,16 @@ export const disconnect = mutation({
     const mine = await findMine(ctx, args.organizationId, userId);
     if (!mine) return;
     for (const folder of await foldersOf(ctx, mine._id)) await ctx.db.delete(folder._id);
+    // Automations that sent files to this Drive stop doing so.
+    const automations = await ctx.db
+      .query("automations")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .take(500);
+    for (const automation of automations) {
+      if (automation.googleDriveSend?.connectionId === mine._id) {
+        await ctx.db.patch(automation._id, { googleDriveSend: undefined });
+      }
+    }
     await ctx.db.delete(mine._id);
     await ctx.scheduler.runAfter(0, internal.googleDrive.revoke, {
       tokenCipher: mine.refreshTokenCipher,

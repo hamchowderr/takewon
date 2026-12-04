@@ -13,7 +13,7 @@ import { isMember, requireMember } from "./lib/authz";
 import { bucketOf, presign, storageConnection } from "./lib/bucket";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { dropboxName, sendFolderOf } from "./lib/dropbox";
-import { readPiece, SendError, sizeOf } from "./dropbox";
+import { readPiece, SendError, sizeOf } from "./lib/bucketPieces";
 import { accessTokenFor, OneDriveSignInError, ready } from "./oneDrive";
 import { graph } from "./oneDriveFiles";
 

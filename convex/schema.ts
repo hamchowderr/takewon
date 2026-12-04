@@ -872,6 +872,16 @@ export default defineSchema({
         by: v.string(),
       }),
     ),
+    // Switched on: each finished run's files are also sent to this Google Drive, into a
+    // "takewon/<automation>" folder the dashboard made (`folderId` once made). Not part of
+    // versions.
+    googleDriveSend: v.optional(
+      v.object({
+        connectionId: v.id("googleDriveConnections"),
+        folderId: v.optional(v.string()),
+        by: v.string(),
+      }),
+    ),
     // The same, to a member's OneDrive. Not part of versions.
     oneDriveSend: v.optional(
       v.object({
@@ -2381,6 +2391,8 @@ export default defineSchema({
     // Set when Google stopped accepting the sign-in (taken back, or run out).
     signInLostAt: v.optional(v.number()),
     lastCheckedAt: v.optional(v.number()),
+    // The "takewon" folder the dashboard made in this Drive for finished files.
+    sendRootId: v.optional(v.string()),
   })
     .index("by_organization", ["organizationId"])
     .index("by_member", ["organizationId", "userId"])
@@ -2434,6 +2446,31 @@ export default defineSchema({
     .index("by_organization", ["organizationId"])
     .index("by_file", ["organizationId", "fileId"])
     .index("by_hash", ["organizationId", "contentHash"]),
+
+  // One finished file being sent to Google Drive, or sent, for an automation switched to
+  // send its files there. Files go up in pieces through one upload session, `offset` bytes
+  // so far.
+  googleDriveSends: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("googleDriveConnections"),
+    runId: v.id("runs"),
+    automationId: v.id("automations"),
+    automationName: v.string(),
+    // The file in the team's folder.
+    key: v.string(),
+    name: v.string(),
+    size: v.number(),
+    // Google's address for the upload under way.
+    sessionUrl: v.optional(v.string()),
+    offset: v.number(),
+    // Drive's id for the file once sent.
+    driveFileId: v.optional(v.string()),
+    status: v.union(v.literal("sending"), v.literal("done"), v.literal("failed")),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_run", ["runId"]),
 
   // The toSend account this dashboard sends email through: failed-run alerts, sign-in
   // emails and team invitations. One for the whole deployment, set once in Settings by
