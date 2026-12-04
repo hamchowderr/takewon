@@ -31,4 +31,21 @@ describe("automation file format", () => {
     expect(read(true)).toEqual({ kind: "upload", fileType: "video", maxSeconds: 90, ask: true });
     expect(read("yes")).toEqual({ kind: "upload", fileType: "video", maxSeconds: 90 });
   });
+
+  test("an Agent step keeps its tools", () => {
+    const tool = {
+      type: "step:video-trim",
+      name: "trim_video",
+      whenToUse: "Use it to cut the end off a video.",
+      fixed: { start: "00:00:00" },
+      decides: ["end"],
+      maxUses: 2,
+      askFirst: true,
+    };
+    const result = readAutomationFile({
+      ...file(AUTOMATION_FILE_FORMAT),
+      nodes: [{ id: "agent_1", kind: "agent", input: { prompt: "Trim it.", tools: [tool] } }],
+    });
+    expect(result.ok && result.draft.nodes[0].input.tools).toEqual([tool]);
+  });
 });
