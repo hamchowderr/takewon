@@ -217,6 +217,7 @@ import type * as storage from "../storage.js";
 import type * as storyboardMatch from "../storyboardMatch.js";
 import type * as storyboardVideos from "../storyboardVideos.js";
 import type * as storyboards from "../storyboards.js";
+import type * as stages from "../stages.js";
 import type * as stuck from "../stuck.js";
 import type * as styleLibrary from "../styleLibrary.js";
 import type * as stylePreviews from "../stylePreviews.js";
@@ -458,6 +459,7 @@ declare const fullApi: ApiFromModules<{
   storyboardMatch: typeof storyboardMatch;
   storyboardVideos: typeof storyboardVideos;
   storyboards: typeof storyboards;
+  stages: typeof stages;
   stuck: typeof stuck;
   styleLibrary: typeof styleLibrary;
   stylePreviews: typeof stylePreviews;
@@ -520,4 +522,5 @@ export declare const components: {
   backgroundPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"backgroundPool">;
   chatPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"chatPool">;
   recordingPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"recordingPool">;
+  stagePool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"stagePool">;
 };
