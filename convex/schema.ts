@@ -592,6 +592,8 @@ export default defineSchema({
     dropboxImportId: v.optional(v.id("dropboxImports")),
     // Set when the job brings a file from a watched Google Drive folder into the team's folder.
     googleDriveImportId: v.optional(v.id("googleDriveImports")),
+    // Set when the job brings a file from a watched OneDrive folder into the team's folder.
+    oneDriveImportId: v.optional(v.id("oneDriveImports")),
     // Set when the job brings a video from a pasted link into the team's folder.
     linkImportId: v.optional(v.id("linkImports")),
     // A carousel drawn outside a run (Edit Slides, the agent, an MCP client): what its files
@@ -2175,6 +2177,46 @@ export default defineSchema({
     .index("by_nonce", ["nonce"])
     .index("by_organization", ["organizationId"]),
 
+  // A OneDrive folder a member watches: only the files right in it. Folders are told
+  // apart by OneDrive's id, which stays the same when a folder is renamed or moved.
+  oneDriveFolders: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("oneDriveConnections"),
+    folderId: v.string(),
+    // Where it was when it was picked, for showing.
+    path: v.string(),
+    addedAt: v.number(),
+  })
+    .index("by_connection", ["connectionId"])
+    .index("by_organization", ["organizationId"]),
+
+  // One OneDrive file being brought in, or brought in: the toolkit streams it from
+  // OneDrive straight into the team's folder, then it becomes an upload like any other.
+  oneDriveImports: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("oneDriveConnections"),
+    itemId: v.string(),
+    path: v.string(),
+    name: v.string(),
+    // Microsoft's hash of the file's contents: the same file in two watched folders, or
+    // watched by two members, comes in once.
+    contentHash: v.string(),
+    size: v.number(),
+    modifiedAt: v.number(),
+    status: v.union(
+      v.literal("importing"),
+      v.literal("done"),
+      v.literal("failed"),
+      v.literal("duplicate"),
+    ),
+    uploadId: v.optional(v.id("uploads")),
+    jobId: v.optional(v.id("jobs")),
+    error: v.optional(v.string()),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_item", ["organizationId", "itemId"])
+    .index("by_hash", ["organizationId", "contentHash"]),
+
   // A Dropbox sign-in someone started from Settings, matched when Dropbox sends them back.
   dropboxLinkStarts: defineTable({
     nonce: v.string(),
@@ -2652,6 +2694,7 @@ export default defineSchema({
         v.literal("microsoft"),
         v.literal("dropbox"),
         v.literal("google_drive"),
+        v.literal("onedrive"),
         v.literal("link"),
         // Sent from a chat app, through the upload page the agent sent there.
         v.literal("slack"),
@@ -3118,6 +3161,7 @@ export default defineSchema({
         v.literal("microsoft"),
         v.literal("dropbox"),
         v.literal("google_drive"),
+        v.literal("onedrive"),
         v.literal("link"),
         // Sent from a chat app, through the upload page the agent sent there.
         v.literal("slack"),

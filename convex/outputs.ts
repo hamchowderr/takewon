@@ -133,6 +133,7 @@ export const byHand = query({
             !job.microsoftImportId &&
             !job.dropboxImportId &&
             !job.googleDriveImportId &&
+            !job.oneDriveImportId &&
             !job.linkImportId,
         )
         .map((job) => ({

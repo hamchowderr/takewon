@@ -61,6 +61,7 @@ const SOURCES = [
   ["microsoft", "Microsoft Teams"],
   ["dropbox", "Dropbox"],
   ["google_drive", "Google Drive"],
+  ["onedrive", "OneDrive"],
 ] as const;
 
 export type Uploader = ReturnType<typeof useUploader>;

@@ -1,7 +1,8 @@
 // A stand-in for Microsoft, for the browser tests and local runs: its sign-in page (which
 // signs in at once and sends the person back), its token requests, and the parts of
-// Microsoft Graph the dashboard uses: who you are, the OneDrive Recordings folder, watches
-// on the OneDrive, and the search that finds recordings other people shared with you.
+// Microsoft Graph the dashboard uses: who you are, the OneDrive Recordings folder, the
+// whole OneDrive and its folders (for the files page), watches on the OneDrive, and the
+// search that finds recordings other people shared with you.
 // Nothing here is used by the product.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -10,6 +11,7 @@ import {
   MICROSOFT,
   MICROSOFT_PORT,
   MICROSOFT_USER,
+  ONEDRIVE_TREE,
   recording,
   TEAMS_TEAM,
 } from "./microsoft-data.mjs";
@@ -40,6 +42,20 @@ const watches = new Map();
 // What the Teams bot posted.
 const posts = [];
 const STARTED = Date.now().toString(36);
+
+// Where an item of the OneDrive is, as Graph gives it on a single item or a folder's files
+// (delta leaves it out): "/drive/root:/Raw footage" for something in Raw footage.
+function withPath(item) {
+  const names = [];
+  let at = ONEDRIVE_TREE.find((one) => one.id === item.parentReference?.id);
+  while (at && !at.root) {
+    names.unshift(encodeURIComponent(at.name));
+    at = ONEDRIVE_TREE.find((one) => one.id === at.parentReference?.id);
+  }
+  if (!item.parentReference) return item;
+  const path = `/drive/root:${names.length ? `/${names.join("/")}` : ""}`;
+  return { ...item, parentReference: { ...item.parentReference, path } };
+}
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", MICROSOFT);
@@ -193,12 +209,25 @@ const server = createServer(async (request, response) => {
   if (path === "/v1.0/me/drive/items/folder-rec/children") {
     return send(response, 200, { value: files });
   }
+  // The whole OneDrive in one page, and one folder's files.
+  if (path === "/v1.0/me/drive/root/delta") {
+    return send(response, 200, {
+      value: ONEDRIVE_TREE,
+      "@odata.deltaLink": `${MICROSOFT}/v1.0/me/drive/root/delta?token=stand-in`,
+    });
+  }
+  if (path.startsWith("/v1.0/me/drive/items/") && path.endsWith("/children")) {
+    const id = decodeURIComponent(path.slice("/v1.0/me/drive/items/".length, -"/children".length));
+    return send(response, 200, {
+      value: ONEDRIVE_TREE.filter((one) => one.parentReference?.id === id).map(withPath),
+    });
+  }
   if (path.startsWith("/v1.0/me/drive/items/")) {
     const id = decodeURIComponent(path.slice("/v1.0/me/drive/items/".length));
-    const file = files.find((one) => one.id === id);
+    const file = files.find((one) => one.id === id) ?? ONEDRIVE_TREE.find((one) => one.id === id);
     if (!file) return send(response, 404, { error: { code: "itemNotFound" } });
     return send(response, 200, {
-      ...file,
+      ...withPath(file),
       "@microsoft.graph.downloadUrl": "http://127.0.0.1:8766/clip.webm",
     });
   }
