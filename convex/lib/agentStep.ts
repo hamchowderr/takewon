@@ -197,6 +197,7 @@ export async function pauseAgentStep(
   await ctx.db.patch(step._id, {
     stage: "paused",
     agentPause: { ...paused, since: Date.now() },
+    toolDecided: undefined,
   });
   // A call the tool can't take is told back to the agent at once, which can try again.
   const used = step.toolUses?.[tool.name] ?? 0;
@@ -316,7 +317,13 @@ export async function decideAgentTool(
   const run = await ctx.db.get(step.runId);
   if (!pause || !run || step.status !== "waiting_approval") return;
   const decided = userId === null ? { decidedAutomatically: true } : { decidedBy: userId };
-  await ctx.db.patch(step._id, { status: "running", ...decided });
+  await ctx.db.patch(step._id, {
+    status: "running",
+    ...decided,
+    toolDecided: approved ? "approved" : "declined",
+  });
+  // Chat messages about it say how it ended and lose their buttons.
+  await ctx.scheduler.runAfter(0, internal.chatAlerts.settle, { runStepId: step._id });
   await advance(ctx, run._id);
   const fresh = (await ctx.db.get(step._id))!;
   if (!approved) {
