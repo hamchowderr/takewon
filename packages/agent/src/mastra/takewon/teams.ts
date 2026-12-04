@@ -395,7 +395,7 @@ export function teamsAdapter() {
 const ALERT_PREFIX = "takewon_alert_";
 
 export type PressAnswer = { ok: boolean; message: string };
-type AskPress = (body: Record<string, string>) => Promise<PressAnswer | null>;
+type AskPress = (body: Record<string, unknown>) => Promise<PressAnswer | null>;
 
 const askPressDashboard: AskPress = async (body) => {
   const site = convexSiteUrl();
@@ -441,6 +441,8 @@ export const onTeamsAlertButton: ActionChannelHandler = async (event, defaultHan
     aadObjectId: who.aadObjectId,
     runStepId: event.value,
     decision,
+    // A tool the agent asks about: the settings as the person left them, and why not.
+    inputs: event.values ?? {},
   });
   // When it worked the dashboard changes the card itself to say so.
   if (answer?.ok) return;

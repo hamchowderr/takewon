@@ -802,11 +802,19 @@ http.route({
     if (decision !== "approve" && decision !== "send_back") {
       return new Response("Unknown decision", { status: 400 });
     }
+    // A tool the agent asks about: what the person left in the card's inputs.
+    const inputs = Object.fromEntries(
+      Object.entries(body.inputs && typeof body.inputs === "object" ? (body.inputs as object) : {})
+        .filter(([key, value]) => typeof value === "string" && key.length <= 128)
+        .slice(0, 50)
+        .map(([key, value]) => [key, (value as string).slice(0, 2000)]),
+    );
     const answer = await ctx.runMutation(internal.microsoftTeams.alertPress, {
       tenantId: text("tenantId"),
       aadObjectId: text("aadObjectId"),
       runStepId,
       decision,
+      inputs,
     });
     return Response.json(answer);
   }),
