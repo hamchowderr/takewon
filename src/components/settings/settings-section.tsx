@@ -21,6 +21,7 @@ import {
 import { DropboxCard } from "./dropbox-card";
 import { GoogleMeetCard } from "./google-meet-card";
 import { MicrosoftCard } from "./microsoft-card";
+import { OneDriveCard } from "./onedrive-card";
 import { TelegramCard } from "./telegram-card";
 import { TeamsCard } from "./teams-card";
 import { ZoomCard } from "./zoom-card";
@@ -49,6 +50,7 @@ const APPS: Record<IntegrationSlug, () => React.ReactNode> = {
   microsoft: MicrosoftCard,
   teams: TeamsCard,
   dropbox: DropboxCard,
+  onedrive: OneDriveCard,
   mcp: McpSettings,
 };
 
