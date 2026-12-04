@@ -43,6 +43,7 @@ const APP_PAGES = new Set<string>([
   "google-meet",
   "microsoft",
   "dropbox",
+  "onedrive",
 ]);
 
 export function SettingsShell({ children }: { children: ReactNode }) {
