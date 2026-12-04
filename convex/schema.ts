@@ -870,6 +870,14 @@ export default defineSchema({
         by: v.string(),
       }),
     ),
+    // The same, to a member's OneDrive. Not part of versions.
+    oneDriveSend: v.optional(
+      v.object({
+        connectionId: v.id("oneDriveConnections"),
+        folder: v.optional(v.string()),
+        by: v.string(),
+      }),
+    ),
   })
     .index("by_organization", ["organizationId"])
     .index("by_client", ["clientId"])
@@ -2318,6 +2326,31 @@ export default defineSchema({
     dropboxPath: v.optional(v.string()),
     status: v.union(v.literal("sending"), v.literal("done"), v.literal("failed")),
     sessionId: v.optional(v.string()),
+    offset: v.number(),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_run", ["runId"]),
+
+  // A finished file being sent to a member's OneDrive, for an automation switched to it.
+  oneDriveSends: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("oneDriveConnections"),
+    runId: v.id("runs"),
+    automationName: v.string(),
+    // The file in the team's folder.
+    key: v.string(),
+    name: v.string(),
+    size: v.number(),
+    // The OneDrive folder it goes to ("/takewon/Weekly shorts"), and where it landed.
+    folder: v.string(),
+    oneDrivePath: v.optional(v.string()),
+    webUrl: v.optional(v.string()),
+    status: v.union(v.literal("sending"), v.literal("done"), v.literal("failed")),
+    // Microsoft's address for sending a big file in pieces, encrypted: it lets anyone
+    // holding it write the file.
+    uploadUrlCipher: v.optional(v.string()),
     offset: v.number(),
     error: v.optional(v.string()),
     createdAt: v.number(),
