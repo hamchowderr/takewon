@@ -68,6 +68,15 @@ export const lastRun = query({
           made.urls = `${step.outputs.length} file${step.outputs.length === 1 ? "" : "s"}`;
         }
         flattenForInsert(step.answer ?? only?.result, "result", made);
+        // An Agent step's answer for a file: with once per file, the first file's.
+        if (step.answer !== undefined) {
+          const files = (step.answer as { files?: unknown }).files;
+          const first = Array.isArray(files) ? (files[0] as Record<string, unknown>) : null;
+          const answer = first
+            ? Object.fromEntries(Object.entries(first).filter(([key]) => key !== "file"))
+            : step.answer;
+          flattenForInsert(answer, "answer", made);
+        }
         steps[step.nodeId] = made;
       }
     }

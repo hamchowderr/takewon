@@ -666,7 +666,8 @@ function pairPartners(
 
 /**
  * What placeholders can read of every finished step: its files and, for a step that ran
- * as a single job, that job's result. An Agent step's result is its answer.
+ * as a single job, that job's result. An Agent step's result is its answer; its `answer`
+ * is the one for the file a job works on (see answersByFile).
  */
 export async function templateSteps(
   ctx: QueryCtx,
@@ -675,6 +676,7 @@ export async function templateSteps(
   byNode: Map<string, Doc<"runSteps">>,
 ): Promise<TemplateContext["steps"]> {
   const steps: TemplateContext["steps"] = {};
+  let all: Doc<"runSteps">[] | null = null;
   for (const [nodeId, other] of byNode) {
     if (other.status !== "done") continue;
     const only =
@@ -683,8 +685,49 @@ export async function templateSteps(
         : null;
     const urls = outputsToward(other, node, run);
     steps[nodeId] = { url: urls[0], urls, result: other.answer ?? only?.result };
+    const kind = (run.nodes as AutomationNode[]).find((one) => one.id === nodeId)?.kind;
+    if (kind !== "agent" || other.answer === undefined) continue;
+    all ??= await ctx.db
+      .query("runSteps")
+      .withIndex("by_run", (q) => q.eq("runId", run._id))
+      .take(400);
+    const files = all.filter((one) => one.parentStepId === other._id);
+    if (files.length) steps[nodeId].answers = answersByFile(files, byNode);
+    else steps[nodeId].answer = other.answer;
   }
   return steps;
+}
+
+/**
+ * An Agent step's answer about each file, by the address of every file it reaches: the
+ * file the agent was asked about, and each file made from it later on (traced to the
+ * same upload). A file traced to two answered files gets neither.
+ */
+function answersByFile(
+  files: Doc<"runSteps">[],
+  byNode: Map<string, Doc<"runSteps">>,
+): Record<string, unknown> {
+  const known = new Map<string, Item>();
+  for (const other of byNode.values()) {
+    for (const item of (other.items ?? []) as Item[]) known.set(item.url, item);
+  }
+  const sourceOf = (url: string) => known.get(url)?.source ?? url;
+  const answers: Record<string, unknown> = {};
+  const bySource = new Map<string, unknown>();
+  const shared = new Set<string>();
+  for (const file of files) {
+    if (file.status !== "done" || !file.agentFile) continue;
+    answers[file.agentFile] = file.answer;
+    const source = sourceOf(file.agentFile);
+    if (bySource.has(source)) shared.add(source);
+    bySource.set(source, file.answer);
+  }
+  for (const url of known.keys()) {
+    const source = sourceOf(url);
+    if (Object.hasOwn(answers, url) || shared.has(source) || !bySource.has(source)) continue;
+    answers[url] = bySource.get(source);
+  }
+  return answers;
 }
 
 /**
