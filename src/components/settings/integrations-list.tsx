@@ -73,6 +73,8 @@ export function useAppStates(): Partial<Record<IntegrationSlug, AppState>> {
   const meet = useQuery(api.googleMeet.forTeam, args);
   const microsoft = useQuery(api.microsoft.forTeam, args);
   const dropbox = useQuery(api.dropbox.forTeam, args);
+  const drive = useQuery(api.googleDrive.forTeam, args);
+  const oneDrive = useQuery(api.oneDrive.forTeam, args);
   const email = useQuery(api.email.get, args);
   const mcp = useQuery(api.oauth.connections, args);
 
@@ -90,6 +92,8 @@ export function useAppStates(): Partial<Record<IntegrationSlug, AppState>> {
     "google-meet": meet ? state(meet.ready, meet.me !== null) : undefined,
     microsoft: microsoft ? state(microsoft.ready, microsoft.me !== null) : undefined,
     dropbox: dropbox ? state(dropbox.ready, dropbox.me !== null) : undefined,
+    "google-drive": drive ? state(drive.ready, drive.me !== null) : undefined,
+    onedrive: oneDrive ? state(oneDrive.ready, oneDrive.me !== null) : undefined,
     email: email ? state(true, email.configured) : undefined,
     mcp: mcp ? state(true, mcp.length > 0) : undefined,
   };
@@ -168,7 +172,11 @@ export function IntegrationsList() {
                       <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                         <span className="flex min-w-0 flex-col gap-0.5 sm:flex-1">
                           <span className="text-sm font-medium">{app.title}</span>
-                          <span className="text-muted-foreground line-clamp-2 text-sm sm:truncate">
+                          {/* Two lines at most, never cut short beside a state like Connected. */}
+                          <span
+                            data-description
+                            className="text-muted-foreground line-clamp-2 text-sm"
+                          >
                             {app.description}
                           </span>
                         </span>

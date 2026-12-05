@@ -243,6 +243,95 @@ describe("what happened in a run", () => {
     );
   });
 
+  describe("an Agent step waiting on a tool that asks first", () => {
+    const ask = {
+      tool: "trim_video",
+      title: "Trim Video",
+      files: ["interview cut.mp4"],
+      settings: [
+        {
+          name: "start",
+          label: "start",
+          value: "00:00:00",
+          mayChange: false,
+          type: "text",
+          choices: [],
+        },
+        {
+          name: "end",
+          label: "end",
+          value: "00:00:30",
+          mayChange: true,
+          type: "text",
+          choices: [],
+        },
+      ],
+    };
+    const waiting = () =>
+      run({
+        status: "waiting",
+        nodes: [
+          { id: "agent", kind: "agent", input: { prompt: "Trim it." }, position: { x: 0, y: 0 } },
+        ],
+        steps: [
+          step({
+            nodeId: "agent",
+            status: "waiting_approval",
+            finishedAt: undefined,
+            toolAsk: ask,
+            approval: {
+              asked: [],
+              forYou: false,
+              mayDecide: true,
+              decideBy: null,
+              whenTimeUp: "reject",
+              decidedBy: null,
+              decidedAutomatically: false,
+            },
+          } as Partial<RunDetails["steps"][number]> & { nodeId: string }),
+        ],
+      } as Partial<RunDetails>);
+
+    test("shows what the agent wants and approves with the person's change", () => {
+      const onDecide = vi.fn();
+      renderInApp(<RunSteps run={waiting()} highlighted={null} busy={false} onDecide={onDecide} />);
+      expect(
+        screen.getByText("Waiting for someone to approve a tool the agent wants to use."),
+      ).toBeTruthy();
+      const card = screen.getByText(/The agent wants to use/).closest("[data-tool-ask]")!;
+      expect(card.textContent).toContain("Trim Video");
+      expect(card.textContent).toContain("interview cut.mp4");
+      // The fixed setting is only shown; the agent's choice can be changed.
+      expect(card.textContent).toContain("Start: 00:00:00");
+      expect(screen.queryByLabelText("Start")).toBeNull();
+      const end = screen.getByLabelText("End") as HTMLInputElement;
+      expect(end.value).toBe("00:00:30");
+      fireEvent.change(end, { target: { value: "00:00:20" } });
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+      expect(onDecide).toHaveBeenCalledWith("s_agent", true, { edits: { end: "00:00:20" } });
+      // No plain Reject: saying no goes through the reason box.
+      expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+    });
+
+    test("says no with a reason", () => {
+      const onDecide = vi.fn();
+      renderInApp(<RunSteps run={waiting()} highlighted={null} busy={false} onDecide={onDecide} />);
+      fireEvent.click(screen.getByRole("button", { name: "Say No" }));
+      fireEvent.change(screen.getByLabelText("Why Not"), {
+        target: { value: "Keep the full answer." },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Say No" }));
+      expect(onDecide).toHaveBeenCalledWith("s_agent", false, { reason: "Keep the full answer." });
+    });
+
+    test("approving without changes sends nothing extra", () => {
+      const onDecide = vi.fn();
+      renderInApp(<RunSteps run={waiting()} highlighted={null} busy={false} onDecide={onDecide} />);
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+      expect(onDecide).toHaveBeenCalledWith("s_agent", true, {});
+    });
+  });
+
   test("a failed step shows why, and a step chosen on the canvas is marked", () => {
     renderInApp(
       <RunSteps

@@ -109,6 +109,8 @@ import { isNoteId, notePlace, useCanvasNotes } from "./canvas-notes";
 import { ChainView, useChainView } from "./chain-view";
 import { ClientPicker } from "./client-picker";
 import { DropboxSend } from "./dropbox-send";
+import { GoogleDriveSend } from "./google-drive-send";
+import { OneDriveSend } from "./onedrive-send";
 import { DraftBar } from "./draft-bar";
 import { CanvasBar, CanvasZoom, FitOnResize } from "./canvas-bar";
 import { LiveRunBadge, useLiveRun } from "./live-run";
@@ -1005,6 +1007,8 @@ function Editor({ automation }: { automation: Loaded }) {
                   brandUserId={automation.brandUserId ?? null}
                 />
                 <DropboxSend automationId={automation._id} />
+                <GoogleDriveSend automationId={automation._id} />
+                <OneDriveSend automationId={automation._id} />
                 <div role="group" aria-label="History" className="flex items-center">
                   <Button
                     variant="ghost"

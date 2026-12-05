@@ -98,14 +98,7 @@ export const MESSAGE_VECTOR_INDEX = 'memory_messages_384';
  * to have a working key). Pure for testability.
  */
 export function deriveTitleModelId(chatModelId: string): string {
-  if (chatModelId.startsWith('openai/')) {
-    return 'openai/gpt-4.1-nano';
-  }
-  if (chatModelId.startsWith('anthropic/')) {
-    return 'anthropic/claude-haiku-5-5';
-  }
-  // Unknown/other provider (or AIMock): reuse the chat model — it definitely resolves.
-  return chatModelId;
+  return cheapModelFor(chatModelId);
 }
 
 /** The auto-title model id, derived from CHAT_MODEL's provider. */
@@ -173,6 +166,52 @@ export function createDefaultMemory(template: string = DEFAULT_WORKING_MEMORY_TE
             },
           }
         : {}),
+    },
+  });
+}
+
+/** The notes an automation's Agent step keeps between runs (working memory). */
+export const AUTOMATION_NOTES_TEMPLATE = `# Notes for this automation
+
+## What worked
+-
+
+## What to avoid
+-
+
+## Facts to remember
+-
+`;
+
+/**
+ * Memory for an automation's Agent step (./takewon/agent-step.ts). One memory per
+ * automation: the run passes `resource: automation:<team>:<automation>`, a key no person or
+ * chat uses, so nothing reaches it from a chat or from another automation. It keeps the
+ * agent's notes (working memory), the last run's answer, and recalls up to three past
+ * answers that look like this job (semantic recall, assistant messages only). A run's
+ * message carries its files' transcripts, so earlier runs' messages are never brought back
+ * in full. Titles are not needed and the Observer is off, so memory adds no model calls.
+ * Same shared store as every other agent: on Hosted that is takewon's database, on a
+ * self-hosted server whatever TURSO_DATABASE_URL points at.
+ */
+export function createAutomationMemory(): Memory {
+  return new Memory({
+    storage: getSharedStore(),
+    embedder: fastembed,
+    vector: getSharedVector(),
+    options: {
+      // Not `false`: Mastra saves a run's messages only while history is on (the
+      // MessageHistory processor, @mastra/core run-registry), and recall needs them saved.
+      lastMessages: 1,
+      workingMemory: { enabled: true, scope: 'resource', template: AUTOMATION_NOTES_TEMPLATE },
+      semanticRecall: {
+        topK: 3,
+        messageRange: 0,
+        scope: 'resource',
+        // Each vector row carries its message's role, so only past answers come back.
+        filter: { role: { $eq: 'assistant' } },
+      },
+      generateTitle: false,
     },
   });
 }

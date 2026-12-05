@@ -51,6 +51,22 @@ export function isThreadReply(body: string): boolean {
 }
 
 /**
+ * Whether the workspace removed the app or took back its bot token. The dashboard's
+ * backend then deletes the saved connection.
+ */
+export function isUninstall(body: string): boolean {
+  try {
+    const parsed = JSON.parse(body) as { type?: string; event?: { type?: string } };
+    const type = parsed.event?.type;
+    return (
+      parsed.type === "event_callback" && (type === "app_uninstalled" || type === "tokens_revoked")
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Whether a Slack event asks what to show in the side panel for a Work Object card: the
  * upload page the agent posted. The dashboard's backend answers it.
  */
@@ -195,7 +211,7 @@ export async function forwardSlack(
     );
   }
   const toReview =
-    convexSiteUrl && isThreadReply(body)
+    convexSiteUrl && (isThreadReply(body) || isUninstall(body))
       ? fetch(`${convexSiteUrl.replace(/\/$/, "")}/slack/events`, {
           method: "POST",
           headers,

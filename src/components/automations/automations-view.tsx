@@ -293,7 +293,7 @@ export function AutomationsView() {
               </p>
             </div>
           </div>
-          <TemplateGallery disabled={pending} onPick={onPick} />
+          <TemplateGallery disabled={pending} emptyCanvas={false} onPick={onPick} />
         </div>
       ) : (
         <div className="flex flex-col gap-4">

@@ -79,6 +79,19 @@ describe("the Automations page", () => {
     expect(within(failed).getByText("Failed")).toBeInTheDocument();
   });
 
+  test("with nothing made yet, offers templates under one New Automation button", () => {
+    place.pathname = "/automations";
+    place.search = "";
+    answerQuery(api.automations.list, []);
+    answerQuery(api.clients.list, CLIENTS);
+    answerQuery(api.automationFolders.list, []);
+    answerQuery(api.runs.waitingApprovals, []);
+    renderInApp(<AutomationsView />);
+    expect(screen.getByText("Start from a template")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /New automation/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Empty canvas/ })).toBeNull();
+  });
+
   test("lists each automation as a row, with folders at the top", () => {
     show([
       automation("a1", { name: "Daily reel", enabled: true, hasDraft: true, clientId: "clio" }),

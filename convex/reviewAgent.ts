@@ -1,4 +1,5 @@
 import { type AutomationDraft, outline } from "@takewon/automation-core";
+import { SignJWT } from "jose";
 import {
   AGENT,
   AGENT_ANSWER_LIMIT,
@@ -186,28 +187,16 @@ export const settle = internalMutation({
 /** The agent server only takes tokens with this audience (packages/agent lib/auth.ts). */
 export const AGENT_AUDIENCE = "takewon-agent";
 
-function base64url(bytes: Uint8Array | string): string {
-  const raw = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;
-  let text = "";
-  for (const byte of raw) text += String.fromCharCode(byte);
-  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 /** The short-lived token the agent server accepts: HS256 with the shared secret, as the web app signs it. */
 export async function signAgentToken(secret: string, sub: string, now = Date.now()) {
   const iat = Math.floor(now / 1000);
-  const body = `${base64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${base64url(
-    JSON.stringify({ sub, aud: AGENT_AUDIENCE, iat, exp: iat + 300 }),
-  )}`;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
-  return `${body}.${base64url(new Uint8Array(signature))}`;
+  return await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setSubject(sub)
+    .setAudience(AGENT_AUDIENCE)
+    .setIssuedAt(iat)
+    .setExpirationTime(iat + 300)
+    .sign(new TextEncoder().encode(secret));
 }
 
 type Toolkit = { baseUrl: string; apiKeyCipher: string };

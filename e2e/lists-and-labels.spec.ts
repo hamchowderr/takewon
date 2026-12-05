@@ -133,12 +133,11 @@ test("lists, labels and the bars around them", async ({ page }) => {
   await shot(page, "Runs With Day And Time");
   await pause(page);
 
-  // Home's latest runs stand apart like every other list.
+  // Home lists the latest runs in a table, one row each.
   await page.goto("/");
-  const latest = page.getByRole("region", { name: "Latest runs" }).locator("li");
+  const latest = page.getByRole("region", { name: "Latest runs" }).locator("tbody tr");
   await expect(latest).toHaveCount(2);
-  for (const gap of await gaps(latest)) expect(gap).toBeGreaterThanOrEqual(6);
-  await shot(page, "Home Latest Runs Apart");
+  await shot(page, "Home Latest Runs");
   await pause(page);
 
   // Automations: every row one height, the branching one too.

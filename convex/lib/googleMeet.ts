@@ -109,6 +109,7 @@ export function googleUrls() {
       userinfo: `${standIn}/v1/userinfo`,
       meet: `${standIn}/v2`,
       drive: `${standIn}/drive/v3`,
+      driveUpload: `${standIn}/upload/drive/v3`,
       calendar: `${standIn}/calendar/v3`,
     };
   }
@@ -119,6 +120,7 @@ export function googleUrls() {
     userinfo: "https://openidconnect.googleapis.com/v1/userinfo",
     meet: "https://meet.googleapis.com/v2",
     drive: "https://www.googleapis.com/drive/v3",
+    driveUpload: "https://www.googleapis.com/upload/drive/v3",
     calendar: "https://www.googleapis.com/calendar/v3",
   };
 }

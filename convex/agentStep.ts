@@ -138,6 +138,8 @@ export const load = internalQuery({
         ...(team?.agent?.model ? { model: team.agent.model } : {}),
         ...(settings.fallbackModel ? { fallbackModel: settings.fallbackModel } : {}),
         tools: agentStepTools(node),
+        // Memory for this automation; a test of the step reads it but adds nothing.
+        ...(settings.memory ? { memory: { automation: run.automationId, write: !run.test } } : {}),
         teamInstructions: (agent?.content.instructions ?? team?.agent?.houseRules ?? "").slice(
           0,
           8000,

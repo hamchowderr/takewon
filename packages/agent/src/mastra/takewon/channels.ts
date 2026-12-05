@@ -3,13 +3,24 @@ import type {
   AgentControllerChannelsConfig,
   ChannelHandler,
   SlashCommandChannelHandler,
-} from '@mastra/core/channels';
-import { onAlertButton } from './alert-buttons';
-import { asTheDiscordWriter, discordAdapter } from './discord';
-import { onReviewReply } from './review-replies';
-import { asTheWriter, slackChannels } from './slack';
-import { asTheTeamsWriter, onTeamsAlertButton, teamsAdapter, teamsReviewRepliesOnly } from './teams';
-import { asTheTelegramWriter, onTelegramAction, onTelegramCommand, telegramAdapter } from './telegram';
+} from "@mastra/core/channels";
+import { onAlertButton } from "./alert-buttons";
+import { asAlertReply } from "./alert-replies";
+import { asTheDiscordWriter, discordAdapter } from "./discord";
+import { onReviewReply } from "./review-replies";
+import { asTheWriter, slackChannels } from "./slack";
+import {
+  asTheTeamsWriter,
+  onTeamsAlertButton,
+  teamsAdapter,
+  teamsReviewRepliesOnly,
+} from "./teams";
+import {
+  asTheTelegramWriter,
+  onTelegramAction,
+  onTelegramCommand,
+  telegramAdapter,
+} from "./telegram";
 
 /**
  * The chat apps the agent answers in: Slack (each team's own app), and Discord, Microsoft
@@ -17,9 +28,12 @@ import { asTheTelegramWriter, onTelegramAction, onTelegramCommand, telegramAdapt
  * on this server. Every message first finds who wrote it, the way that app allows.
  */
 export const byPlatform: ChannelHandler = async (thread, message, next, ctx) => {
-  if (thread.id.startsWith('discord:')) return await asTheDiscordWriter(thread, message, next, ctx);
-  if (thread.id.startsWith('teams:')) return await asTheTeamsWriter(thread, message, next, ctx);
-  if (thread.id.startsWith('telegram:')) return await asTheTelegramWriter(thread, message, next, ctx);
+  // A written answer to an alert about a tool the agent wants to use (Discord, Telegram).
+  if (await asAlertReply(thread, message)) return;
+  if (thread.id.startsWith("discord:")) return await asTheDiscordWriter(thread, message, next, ctx);
+  if (thread.id.startsWith("teams:")) return await asTheTeamsWriter(thread, message, next, ctx);
+  if (thread.id.startsWith("telegram:"))
+    return await asTheTelegramWriter(thread, message, next, ctx);
   return await asTheWriter(thread, message, next, ctx);
 };
 
@@ -29,19 +43,22 @@ export const onChatAlertButton: ActionChannelHandler = (event, next, ctx) =>
 
 /** Button presses: Telegram's alert buttons are handled here; the rest by onChatAlertButton. */
 export const actionByPlatform: ActionChannelHandler = async (event, defaultHandler, ctx) => {
-  if (event.threadId?.startsWith('telegram:')) return await onTelegramAction(event, defaultHandler, ctx);
+  if (event.threadId?.startsWith("telegram:"))
+    return await onTelegramAction(event, defaultHandler, ctx);
   return await onChatAlertButton(event, defaultHandler, ctx);
 };
 
 /** Untagged messages: a reply in a review's thread, in Discord or Teams. */
 export const onReviewMessage: ChannelHandler = async (thread, message, next, ctx) => {
-  if (thread.id.startsWith('teams:')) return await teamsReviewRepliesOnly(thread, message, next, ctx);
+  if (thread.id.startsWith("teams:"))
+    return await teamsReviewRepliesOnly(thread, message, next, ctx);
   return await onReviewReply(thread, message, next, ctx);
 };
 
 /** Commands: Telegram's /start links a person or group; the rest as usual. */
 export const commandByPlatform: SlashCommandChannelHandler = async (event, defaultHandler, ctx) => {
-  if (event.channel?.id?.startsWith('telegram:')) return await onTelegramCommand(event, defaultHandler, ctx);
+  if (event.channel?.id?.startsWith("telegram:"))
+    return await onTelegramCommand(event, defaultHandler, ctx);
   return await defaultHandler();
 };
 

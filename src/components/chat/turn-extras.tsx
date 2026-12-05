@@ -13,6 +13,7 @@ import {
   ContextTrigger,
 } from '@/components/ai-elements/context';
 import { MessageAction, MessageActions } from '@/components/ai-elements/message';
+import { Shimmer } from '@/components/ai-elements/shimmer';
 import {
   Queue,
   QueueItem,
@@ -109,7 +110,7 @@ export function SubagentCard({
         ))}
         {run?.text && <ChatMarkdown>{run.text}</ChatMarkdown>}
         {running ? (
-          <p className="animate-pulse text-muted-foreground text-xs italic">Working…</p>
+          <Shimmer as="p" className="text-xs italic">Working…</Shimmer>
         ) : run?.isError ? (
           <p className="text-destructive text-xs">Subagent reported an error.</p>
         ) : null}

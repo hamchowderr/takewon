@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export type UploadKind = "video" | "audio" | "image" | "other";
 
@@ -143,7 +144,7 @@ export function UploadFrame({
 /** The upload played or shown at full size, for the details view. */
 export function UploadPlayer({ kind, url }: { kind: UploadKind; url: string | undefined }) {
   if (kind === "other") return null;
-  if (!url) return <div className="bg-muted aspect-video w-full animate-pulse rounded-lg" />;
+  if (!url) return <Skeleton className="aspect-video w-full rounded-lg" />;
   if (kind === "video") {
     return (
       <video
@@ -246,12 +247,15 @@ export function UploadingCard({ name, percent }: { name: string; percent: number
         {...progressProps(name, done)}
         className="bg-muted relative flex aspect-video items-center justify-center overflow-hidden rounded-xl"
       >
-        <span className="bg-muted-foreground/5 absolute inset-0 animate-pulse" aria-hidden="true" />
+        <Skeleton
+          className="bg-muted-foreground/5 absolute inset-0 rounded-none"
+          aria-hidden="true"
+        />
         <UploadRing percent={done} size="lg" />
       </div>
       <div className="flex flex-col gap-1.5">
         <p className="text-muted-foreground truncate text-sm font-medium">{name}</p>
-        <span className="bg-muted h-3 w-2/5 animate-pulse rounded" aria-hidden="true" />
+        <Skeleton className="h-3 w-2/5 rounded" aria-hidden="true" />
       </div>
     </div>
   );
@@ -275,7 +279,7 @@ export function UploadingRow({ name, percent }: { name: string; percent: number 
       </TableCell>
       {Array.from({ length: 6 }, (_, cell) => (
         <TableCell key={cell}>
-          <span className="bg-muted block h-3 w-12 animate-pulse rounded" aria-hidden="true" />
+          <Skeleton className="h-3 w-12 rounded" aria-hidden="true" />
         </TableCell>
       ))}
       <TableCell />

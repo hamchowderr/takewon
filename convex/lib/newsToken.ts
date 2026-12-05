@@ -2,6 +2,8 @@
 // sign-ups): one to confirm a sign-up (double opt-in) and one to unsubscribe. Each names
 // one email address, so the link alone is enough; nobody has to sign in.
 
+import { hmacBase64url, sameSecret } from "./hmac";
+
 const CONFIRM_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type NewsLink =
@@ -27,19 +29,7 @@ function fromBase64url(value: string): Uint8Array {
 }
 
 async function sign(payload: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret()),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(`product-news:${payload}`),
-  );
-  return base64url(new Uint8Array(signature));
+  return await hmacBase64url(secret(), `product-news:${payload}`);
 }
 
 export async function newsToken(link: NewsLink): Promise<string> {
@@ -55,7 +45,7 @@ export async function newsToken(link: NewsLink): Promise<string> {
 export async function readNewsToken(token: string, now = Date.now()): Promise<NewsLink | null> {
   const [payload, signature, extra] = token.split(".");
   if (!payload || !signature || extra !== undefined) return null;
-  if ((await sign(payload)) !== signature) return null;
+  if (!sameSecret(signature, await sign(payload))) return null;
   try {
     const value: unknown = JSON.parse(new TextDecoder().decode(fromBase64url(payload)));
     if (!Array.isArray(value) || value.length !== 3) return null;

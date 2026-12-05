@@ -4,7 +4,7 @@ import type { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { type ClipsSetup, explainFailure, type Frame, getPlatform } from "@takewon/automation-core";
 import type { FunctionReturnType } from "convex/server";
-import { Check, CircleAlert, Copy, LoaderCircle, X } from "lucide-react";
+import { Check, CircleAlert, Copy, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { fileNameOf } from "@/components/jobs/media-preview";
@@ -13,6 +13,7 @@ import { SaveMediaButton } from "@/components/ui/save-media-button";
 import { cn } from "@/lib/utils";
 
 import { ApprovalWaitingNote } from "./approval-status.paid";
+import { Spinner } from "@/components/ui/spinner";
 
 type Run = NonNullable<FunctionReturnType<typeof api.runs.get>>;
 type Step = Run["steps"][number];
@@ -248,7 +249,7 @@ export function ClipsRun({
                 )}
               >
                 {(clip.state === "cutting" || clip.state === "captioning") && (
-                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  <Spinner aria-hidden="true" />
                 )}
                 {clip.state === "cutting"
                   ? "Cutting now"

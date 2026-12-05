@@ -75,6 +75,8 @@ export type LibraryFrom =
   | "google_meet"
   | "microsoft"
   | "dropbox"
+  | "google_drive"
+  | "onedrive"
   | "link"
   | "slack"
   | "discord"
@@ -88,6 +90,8 @@ export const FROM_LABELS: Record<LibraryFrom, string> = {
   google_meet: "Google Meet",
   microsoft: "Microsoft Teams",
   dropbox: "Dropbox",
+  google_drive: "Google Drive",
+  onedrive: "OneDrive",
   link: "Links",
   slack: "Slack",
   discord: "Discord",
