@@ -18,6 +18,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
+import { filesTabs } from "./files-tabs";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Google sends someone back, by the result in the address. */
@@ -138,12 +139,7 @@ export function GoogleDriveCard() {
     <SettingsSection data-google-drive-card>
       <SettingsTabs
         label="Google Drive"
-        tabs={[
-          { id: "connection", label: "Connection" },
-          ...(me !== null || drive.imports.length > 0 || sent.length > 0
-            ? [{ id: "folders", label: "Folders" }]
-            : []),
-        ]}
+        tabs={filesTabs({ connected: me !== null, needsSignIn: me?.signInLost === true, history: drive.imports.length > 0 || sent.length > 0 })}
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
           <section className="flex flex-col gap-3" aria-label="Your Google Drive">
@@ -236,7 +232,7 @@ export function GoogleDriveCard() {
           </section>
         </TabsContent>
         <TabsContent value="folders" className="flex flex-col gap-8">
-          {me && <DriveFolders watched={me.folders} />}
+          {me && <DriveFolders watched={me.folders} lastScan={me.lastScan} />}
 
           {drive.imports.length > 0 && (
             <section className="flex flex-col gap-3" aria-label="Brought in from Google Drive">
@@ -328,17 +324,30 @@ type DriveFolder = {
 
 type WatchedDriveFolder = { _id: Id<"googleDriveFolders">; folderId: string; name: string };
 
+type ScannedDriveFolder = { folderId: string; name: string; files: number; fresh: number };
+type LastScan = { folders: ScannedDriveFolder[]; partial: boolean } | null;
+
 /**
  * Every folder in the person's Drive that holds videos, sounds or pictures, with tick
  * boxes. One press watches the ticked folders, brings in what is in them, and stops
  * watching the ones unticked.
  */
-function DriveFolders({ watched }: { watched: WatchedDriveFolder[] }) {
+function DriveFolders({ watched, lastScan }: { watched: WatchedDriveFolder[]; lastScan: LastScan }) {
   const team = useActiveTeam();
   const scan = useAction(api.googleDrive.scan);
   const pullIn = useAction(api.googleDrive.pullIn);
   const removeFolder = useMutation(api.googleDrive.removeFolder);
-  const [found, setFound] = useState<{ folders: DriveFolder[]; partial: boolean } | null>(null);
+  // The last scan shows straight away while the Drive is read again.
+  const [found, setFound] = useState<{ folders: DriveFolder[]; partial: boolean } | null>(() =>
+    lastScan
+      ? {
+          partial: lastScan.partial,
+          folders: lastScan.folders.map((one) => ({ ...one, watched: false })),
+        }
+      : null,
+  );
+  // The scan round that last finished; a newer round means Drive is being read.
+  const [finishedRound, setFinishedRound] = useState(-1);
   const [failed, setFailed] = useState(false);
   const [changed, setChanged] = useState<Map<string, boolean>>(new Map());
   const [search, setSearch] = useState("");
@@ -357,17 +366,24 @@ function DriveFolders({ watched }: { watched: WatchedDriveFolder[] }) {
         if (!current) return;
         setFailed(true);
         toast.error(errorMessage(caught, "Google Drive could not be read. Try again."));
+      })
+      .finally(() => {
+        if (current) setFinishedRound(round);
       });
     return () => {
       current = false;
     };
   }, [scan, team.id, round]);
 
+  const refreshing = finishedRound !== round;
   const watchedIds = useMemo(() => new Set(watched.map((one) => one.folderId)), [watched]);
   const isPicked = (folderId: string) => changed.get(folderId) ?? watchedIds.has(folderId);
 
   const rows = useMemo(() => {
-    const list: DriveFolder[] = (found?.folders ?? []).map((one) => ({ ...one }));
+    const list: DriveFolder[] = (found?.folders ?? []).map((one) => ({
+      ...one,
+      watched: watchedIds.has(one.folderId),
+    }));
     const listed = new Set(list.map((one) => one.folderId));
     // Watched folders with no media right in them still show, so they can be unticked.
     for (const one of watched) {
@@ -375,7 +391,7 @@ function DriveFolders({ watched }: { watched: WatchedDriveFolder[] }) {
       list.push({ folderId: one.folderId, name: one.name, files: null, fresh: 0, watched: true });
     }
     return list;
-  }, [found, watched]);
+  }, [found, watched, watchedIds]);
 
   const words = search.trim().toLowerCase();
   const shown = rows.filter((one) => !words || one.name.toLowerCase().includes(words));
@@ -526,6 +542,7 @@ function DriveFolders({ watched }: { watched: WatchedDriveFolder[] }) {
           <div className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground text-sm">
               {plural(rows.filter((one) => isPicked(one.folderId)).length, "folder")} ticked
+              {refreshing && " · Checking Drive for changes"}
             </span>
             <Button
               size="sm"

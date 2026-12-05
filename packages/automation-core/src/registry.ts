@@ -1079,6 +1079,12 @@ const AGENT: NodeType = {
         description:
           "A model to try when the team's model fails, such as anthropic/claude-haiku-5-5. Leave empty for none.",
       },
+      memory: {
+        type: "boolean",
+        default: AGENT_STEP_DEFAULTS.memory,
+        description:
+          "Whether the agent keeps notes and past answers for this automation, so later runs can use them. Test runs read them but add nothing.",
+      },
       tools: {
         type: "array",
         // MAX_AGENT_TOOLS in agent-tools.ts, which reads this file.

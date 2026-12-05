@@ -71,9 +71,9 @@ const count = (amount: number, one: string, many: string) =>
   `${amount} ${amount === 1 ? one : many}`;
 
 /**
- * Brand: the team's kit, your own and one for each client, both on top of the team's.
- * Every automation and the agent use these by themselves; a client's work uses its kit,
- * and work you pick "Brand: Me" for uses yours. A team of one sees only the team's kit.
+ * Brand: the team's kit and your own on top of it. Every automation and the agent use these
+ * by themselves, and work you pick "Brand: Me" for uses yours. A client's kit is on its
+ * client page. A team of one sees only the team's kit.
  */
 export function BrandKitsView() {
   const team = useActiveTeam();
@@ -84,7 +84,11 @@ export function BrandKitsView() {
         <h1 className="text-2xl font-semibold tracking-tight">Brand</h1>
         <p className="text-muted-foreground max-w-prose text-sm">
           Your logos, colours, fonts, intro, outro and music, set once. Every automation uses them
-          by itself, and work for a client uses that client&apos;s kit.
+          by itself. Each client&apos;s own kit is on its{" "}
+          <Link href="/clients" className="text-foreground underline underline-offset-4">
+            client page
+          </Link>
+          .
         </p>
       </div>
       {kits === undefined ? (
@@ -126,34 +130,6 @@ export function BrandKitsView() {
               </ul>
             </section>
           )}
-          <section className="flex flex-col gap-3">
-            <h2 className="text-muted-foreground text-sm font-medium">Clients</h2>
-            {kits.clients.length === 0 ? (
-              <p className="text-muted-foreground max-w-prose rounded-xl bg-surface px-4 py-3 text-sm">
-                Each client you add gets a kit of its own, holding only what is different from
-                yours.{" "}
-                <Link href="/clients" className="text-foreground underline underline-offset-4">
-                  Add a client
-                </Link>
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {kits.clients.map((client) => (
-                  <KitRow
-                    key={client.clientId}
-                    href={`/brand/clients/${client.clientId}`}
-                    name={client.name}
-                    kit={client}
-                    line={
-                      client.filled === 0
-                        ? "Uses your team's kit"
-                        : `${count(client.filled, "setting", "settings")} of its own`
-                    }
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
         </div>
       )}
     </>

@@ -236,6 +236,16 @@ interface MicrosoftTokens {
   expires_in: number;
 }
 
+/**
+ * Writes why Microsoft refused a OneDrive step to the backend log: the step, the status and
+ * Microsoft's own error code and description. Never tokens, codes or secrets.
+ */
+export function logRefusal(step: string, status: number, code?: string, description?: string) {
+  console.warn(
+    `OneDrive ${step} refused by Microsoft: ${status} ${code ?? "no error code"}: ${(description ?? "").slice(0, 300)}`,
+  );
+}
+
 /** Trades a code or a refresh token for new tokens. Null when Microsoft refuses. */
 export async function tokens(form: Record<string, string>): Promise<MicrosoftTokens | null> {
   const response = await fetch(`${loginBase()}/oauth2/v2.0/token`, {
@@ -248,8 +258,14 @@ export async function tokens(form: Record<string, string>): Promise<MicrosoftTok
       ...form,
     }).toString(),
   });
-  const token = (response.ok ? await response.json() : {}) as Partial<MicrosoftTokens>;
-  if (!token.access_token || !token.refresh_token) return null;
+  const token = (await response.json().catch(() => ({}))) as Partial<MicrosoftTokens> & {
+    error?: string;
+    error_description?: string;
+  };
+  if (!response.ok || !token.access_token || !token.refresh_token) {
+    logRefusal("token", response.status, token.error, token.error_description);
+    return null;
+  }
   return token as MicrosoftTokens;
 }
 
@@ -332,7 +348,13 @@ export const finishLink = internalAction({
       const meResponse = await fetch(`${graphBase()}/me`, {
         headers: { authorization: `Bearer ${token.access_token}` },
       });
-      if (!meResponse.ok) return settingsUrl("refused");
+      if (!meResponse.ok) {
+        const body = (await meResponse.json().catch(() => ({}))) as {
+          error?: { code?: string; message?: string };
+        };
+        logRefusal("profile", meResponse.status, body.error?.code, body.error?.message);
+        return settingsUrl("refused");
+      }
       const me = (await meResponse.json()) as {
         id?: string;
         displayName?: string;

@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
+import { filesTabs } from "./files-tabs";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Dropbox sends someone back, by the result in the address. */
@@ -125,12 +126,7 @@ export function DropboxCard() {
     <SettingsSection data-dropbox-card>
       <SettingsTabs
         label="Dropbox"
-        tabs={[
-          { id: "connection", label: "Connection" },
-          ...(me !== null || box.imports.length > 0 || box.sends.length > 0
-            ? [{ id: "folders", label: "Folders" }]
-            : []),
-        ]}
+        tabs={filesTabs({ connected: me !== null, history: box.imports.length > 0 || box.sends.length > 0 })}
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
           <section className="flex flex-col gap-3" aria-label="Your Dropbox">

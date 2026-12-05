@@ -23,6 +23,10 @@ describe("Agent step settings", () => {
     expect(agentStepSettings({ maxRounds: 0 }).maxRounds).toBe(1);
     expect(agentStepSettings({ answer: "poem" }).answer).toBe("text");
     expect(agentStepSettings({ fallbackModel: "  " }).fallbackModel).toBeNull();
+    // Memory is off unless it was turned on with a real yes.
+    expect(agentStepSettings({}).memory).toBe(false);
+    expect(agentStepSettings({ memory: "true" }).memory).toBe(false);
+    expect(agentStepSettings({ memory: true }).memory).toBe(true);
     expect(
       agentStepSettings({ fields: [{ name: "post", description: "The post", type: "x" }] }).fields,
     ).toEqual([{ name: "post", description: "The post", type: "text" }]);

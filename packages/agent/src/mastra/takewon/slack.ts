@@ -1,5 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { createSlackAdapter } from "@chat-adapter/slack";
+import { verifySlackSignature } from "@chat-adapter/slack/webhook";
 import type { AgentControllerChannelsConfig, ChannelHandler } from "@mastra/core/channels";
 import type { Message } from "chat";
 import { env } from "../../lib/env";
@@ -61,7 +61,7 @@ const askDashboard: Ask = async (path, body) => {
     const response = await fetch(`${site}${path}`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${signForDashboard(secret)}`,
+        authorization: `Bearer ${await signForDashboard(secret)}`,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
@@ -166,19 +166,14 @@ export async function verifySlackRequest(request: Request, body: string, now = D
   if (!teamId) throw new Error("No Slack workspace in the request");
   const installation = await installationFor(teamId);
   if (!installation) throw new Error(`Slack workspace ${teamId} is not connected`);
-  const timestamp = request.headers.get("x-slack-request-timestamp") ?? "";
-  const signature = request.headers.get("x-slack-signature") ?? "";
-  const seconds = Number(timestamp);
-  if (!Number.isFinite(seconds) || Math.abs(now / 1000 - seconds) > TOLERANCE_S) {
-    throw new Error("Stale or missing Slack timestamp");
-  }
-  const expected = `v0=${createHmac("sha256", installation.signingSecret)
-    .update(`v0:${timestamp}:${body}`)
-    .digest("hex")}`;
-  const given = Buffer.from(signature);
-  const wanted = Buffer.from(expected);
-  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) {
-    throw new Error("Bad Slack signature");
+  try {
+    await verifySlackSignature(body, request.headers, {
+      signingSecret: installation.signingSecret,
+      maxSkewSeconds: TOLERANCE_S,
+      now: () => now,
+    });
+  } catch (error) {
+    throw new Error(`Bad Slack signature: ${(error as Error).message}`);
   }
   return true;
 }

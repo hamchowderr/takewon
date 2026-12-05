@@ -140,14 +140,8 @@ describe("the Brand page", () => {
     const list = await member.as.query(api.brandKits.list, { organizationId: team });
     expect(list.canEditTeam).toBe(false);
     expect(list.team).toMatchObject({ name: "Salt House", logo: ref(logo), heading: "Archivo" });
-    expect(list.clients).toEqual([
-      expect.objectContaining({
-        name: "Example Studio",
-        logo: ref(logo),
-        colors: ["#FF0000", "#FFFFFF"],
-        filled: 1,
-      }),
-    ]);
+    // Each client's kit lives on its client page, not in the Brand page's list.
+    expect(list).not.toHaveProperty("clients");
   });
 
   test("bad values are refused in plain words, naming the setting", async () => {

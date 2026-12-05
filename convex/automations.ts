@@ -76,7 +76,8 @@ import {
   operationValidator,
   triggerValidator,
 } from "./schema";
-import { HOOK_KEY_MS, hookTrigger, readHookCall, sameSecret } from "./lib/hooks";
+import { sameSecret } from "./lib/hmac";
+import { HOOK_KEY_MS, hookTrigger, readHookCall } from "./lib/hooks";
 import {
   dueSchedules,
   multiTriggerOf,

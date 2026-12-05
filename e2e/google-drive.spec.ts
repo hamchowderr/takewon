@@ -51,6 +51,9 @@ test("connects Google Drive, ticks folders to bring in, and sends clips back", a
   await page.getByRole("button", { name: "Connect Google Drive" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations\/google-drive$/, { timeout: 30_000 });
   await expect(page.getByText(/Your Google Drive is connected/)).toBeVisible();
+  // Connected, the page opens on the folders; the account is on the Connection tab.
+  await expect(page.getByRole("tab", { name: "Folders" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Connection" }).click();
   await expect(
     page.getByRole("region", { name: "Your Google Drive" }).getByText(GOOGLE_USER.name),
   ).toBeVisible();

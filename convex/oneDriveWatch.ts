@@ -8,7 +8,8 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { decryptSecret } from "./lib/crypto";
-import { RENEW_WATCH_MS, sameSecret, WATCH_MS } from "./lib/microsoft";
+import { sameSecret } from "./lib/hmac";
+import { RENEW_WATCH_MS, WATCH_MS } from "./lib/microsoft";
 import { joinPath, type OneDriveItem, pickOneDriveFile } from "./lib/oneDrive";
 import { accessTokenFor, graphBase, ready, tokens } from "./oneDrive";
 import { foldersOf, graph, ITEM_FIELDS } from "./oneDriveFiles";
