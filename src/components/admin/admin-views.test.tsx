@@ -69,7 +69,7 @@ describe("Send An Email", () => {
       "radio",
     );
     expect(choices).toHaveLength(4);
-    expect((choices[0] as HTMLInputElement).checked).toBe(true);
+    expect(choices[0].getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("Product news subscribers")).toBeTruthy();
     expect(screen.getByText("12")).toBeTruthy();
     expect(screen.getAllByText(/never marketing/).length).toBeGreaterThan(0);
