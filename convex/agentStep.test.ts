@@ -180,6 +180,32 @@ describe("Agent step", () => {
     expect(agent.outputs).toEqual([CLIP]);
   });
 
+  test("asks with the automation's memory only when the step's memory is on", async () => {
+    vi.useFakeTimers();
+    const off = agentAnswers({ text: "A short post." });
+    const plain = await setUp({ prompt: "Write a post." });
+    await plain.start();
+    await plain.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(off[0].body).not.toHaveProperty("memory");
+
+    const on = agentAnswers({ text: "A short post." });
+    const kept = await setUp({ prompt: "Write a post.", memory: true });
+    await kept.start();
+    await kept.t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(on[0].body.memory).toEqual({ automation: kept.automationId, write: true });
+  });
+
+  test("a test of the step reads the automation's memory but adds nothing", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "A short post." });
+    const { t, start, state, automationId } = await setUp({ prompt: "Write a post.", memory: true });
+    await start();
+    const { run } = await state();
+    await t.run((ctx) => ctx.db.patch(run._id, { test: "agent" }));
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked[0].body.memory).toEqual({ automation: automationId, write: false });
+  });
+
   test("a later step reads the answer, and is told what earlier steps made", async () => {
     vi.useFakeTimers();
     const asked = agentAnswers({ text: "A long post about pricing." });

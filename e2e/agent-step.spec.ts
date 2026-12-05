@@ -78,6 +78,14 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   await expect(box).toContainText("Answers in 2 fields");
   await shot(page, "agent-step-fields");
 
+  // It can remember between runs of this automation; off until switched on.
+  const memory = panel.getByRole("switch", { name: "Remember Between Runs" });
+  await expect(memory).not.toBeChecked();
+  await memory.click();
+  await expect(memory).toBeChecked();
+  await memory.scrollIntoViewIfNeeded();
+  await shot(page, "agent-step-memory");
+
   // A step becomes a tool the agent may run; the agent decides where the trim starts.
   await panel.getByRole("button", { name: "Add Tool" }).click();
   await page.getByPlaceholder("Find a step").fill("Trim video");
@@ -108,6 +116,7 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
     /fits LinkedIn best.*\{\{client\.name\}\}/s,
   );
   await expect(panel.getByRole("textbox", { name: "Field 2 name" })).toHaveValue("why");
+  await expect(panel.getByRole("switch", { name: "Remember Between Runs" })).toBeChecked();
   await expect(panel.getByRole("button", { name: /Trim video/ })).toContainText(
     "The agent decides Start.",
   );
