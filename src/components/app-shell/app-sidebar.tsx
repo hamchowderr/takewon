@@ -38,6 +38,8 @@ import {
   Bot,
 } from "lucide-react";
 import Link from "next/link";
+
+import { useAppearance } from "@/components/appearance/use-appearance";
 import { usePathname, useRouter } from "next/navigation";
 
 import {
@@ -261,6 +263,7 @@ export function AppSidebar({
   user: ShellUser;
 }) {
   const pathname = usePathname();
+  const look = useAppearance();
   const back = useBackToApp(pathname);
   const inSettings = isSettingsPath(pathname);
   const team = useActiveTeam();
@@ -274,7 +277,7 @@ export function AppSidebar({
   const activeUrl = adminRouteFor(pathname)?.url ?? navItemFor(pathname).url;
 
   return (
-    <Sidebar variant="inset" collapsible="icon" {...props}>
+    <Sidebar variant={look.sidebar} collapsible={look.fold} {...props}>
       <SidebarHeader>
         <TeamMenu teamName={teamName} edition={edition} />
       </SidebarHeader>

@@ -2,6 +2,14 @@ import { ConvexError, v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import {
+  APPEARANCE_CHOICES,
+  appearanceValidator,
+  type AppearanceSetting,
+  DEFAULT_APPEARANCE,
+  fullAppearance,
+  isChoice,
+} from "./lib/appearance";
 import { getCaller } from "./lib/caller";
 
 /**
@@ -184,3 +192,56 @@ export async function titlesOf(ctx: QueryCtx, userIds: string[]): Promise<Map<st
   }
   return titles;
 }
+
+const lookValidator = v.object({
+  color: v.string(),
+  font: v.string(),
+  heading: v.string(),
+  scale: v.string(),
+  radius: v.string(),
+  layout: v.string(),
+  sidebar: v.string(),
+  fold: v.string(),
+  mode: v.string(),
+});
+
+/** How you like the app to look. The app's own look when nobody is signed in. */
+export const appearance = query({
+  args: {},
+  returns: lookValidator,
+  handler: async (ctx) => {
+    const user = await getCaller(ctx);
+    if (!user) return DEFAULT_APPEARANCE;
+    return fullAppearance((await profileOf(ctx, user._id))?.appearance);
+  },
+});
+
+/**
+ * Changes how the app looks for you. Only the settings given change; a setting set back to
+ * the app's own look is forgotten. `reset` puts every one back.
+ */
+export const setAppearance = mutation({
+  args: { ...appearanceValidator.fields, reset: v.optional(v.boolean()) },
+  returns: lookValidator,
+  handler: async (ctx, { reset, ...changes }) => {
+    const user = await requireCaller(ctx);
+    const profile = await profileOf(ctx, user._id);
+    const kept: Partial<Record<AppearanceSetting, string>> = reset
+      ? {}
+      : { ...profile?.appearance };
+    for (const setting of Object.keys(APPEARANCE_CHOICES) as AppearanceSetting[]) {
+      const value = changes[setting];
+      if (value === undefined) continue;
+      if (!isChoice(setting, value)) throw new ConvexError("Pick one of the choices shown.");
+      if (value === DEFAULT_APPEARANCE[setting]) delete kept[setting];
+      else kept[setting] = value;
+    }
+    const appearance = Object.keys(kept).length ? kept : undefined;
+    if (!profile) {
+      if (appearance) await ctx.db.insert("profiles", { userId: user._id, appearance });
+    } else {
+      await ctx.db.patch(profile._id, { appearance });
+    }
+    return fullAppearance(appearance);
+  },
+});
