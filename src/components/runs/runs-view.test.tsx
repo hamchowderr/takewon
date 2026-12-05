@@ -126,7 +126,7 @@ describe("the Runs page", () => {
     answerQuery(api.runs.listForTeam, { runs: [], failedCount: 0 });
     renderInApp(<RunsView />);
     expect(screen.getByText(/Nothing has run yet/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Failed" }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Failed" }));
     expect(replaced).toHaveBeenCalledWith("/runs?show=failed");
   });
 

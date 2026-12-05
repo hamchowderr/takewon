@@ -9,6 +9,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -22,7 +23,6 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ItemBadge, ItemList, ItemRow, MetaLine, Pager, usePages } from "@/components/ui/item-list";
 import { errorMessage, formatDuration, stepHref, stepTitle } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
-import { cn } from "@/lib/utils";
 import { dayAndTime, exactly } from "@/lib/when";
 
 import { JobResult } from "./job-result";
@@ -87,25 +87,12 @@ export function JobsView() {
         </p>
       </div>
 
-      <div role="tablist" aria-label="Show" className="flex flex-wrap gap-1.5">
-        {(["hand", "all"] as const).map((each) => (
-          <button
-            key={each}
-            type="button"
-            role="tab"
-            aria-selected={show === each}
-            onClick={() => choose(each)}
-            className={cn(
-              "focus-visible:ring-ring/50 inline-flex h-8 pointer-coarse:h-11 items-center rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
-              show === each
-                ? "bg-foreground text-background"
-                : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            {each === "hand" ? "Run By Hand" : "Everything"}
-          </button>
-        ))}
-      </div>
+      <Tabs value={show} onValueChange={(next) => choose(next as typeof show)}>
+        <TabsList aria-label="Show">
+          <TabsTrigger value="hand">Run By Hand</TabsTrigger>
+          <TabsTrigger value="all">Everything</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {jobs === undefined ? (
         <Skeleton className="h-48 rounded-xl" />
