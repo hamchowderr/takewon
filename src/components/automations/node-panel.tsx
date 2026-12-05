@@ -26,7 +26,7 @@ import {
 import { getStep, SAVED_LOOK_STEP, userInputSchema } from "@takewon/step-catalog";
 import { ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   FilePicture,
@@ -54,6 +54,7 @@ import { nodeTitle } from "@/lib/automations";
 import { fieldLabel } from "@/lib/catalog";
 
 import { TeamApprovalSettings } from "./approval-panel.paid";
+import type { AgentPart } from "./agent-parts";
 import { AgentStepMain, AgentStepMore } from "./agent-step-settings";
 import { AgentTools } from "./agent-tools-settings";
 import { AutomationPicker } from "./automation-picker";
@@ -155,6 +156,7 @@ export function NodePanel({
   automationId,
   feedsFollow,
   captions,
+  show,
 }: {
   node: NodeContent;
   /** The steps that run before this one, nearest first. Their files can be used here. */
@@ -183,6 +185,11 @@ export function NodePanel({
   feedsFollow?: boolean;
   /** The team's captions from Settings, for a caption step. */
   captions?: TeamCaptions;
+  /**
+   * For an Agent step: the part clicked on the canvas, to open its setting. `at` changes with
+   * each click, so clicking the same part again shows it again.
+   */
+  show?: AgentPart & { at: number };
 }) {
   useTeamStepsVersion();
   const step = node.kind === "step" ? getStep(node.stepId ?? "") : undefined;
@@ -197,6 +204,31 @@ export function NodePanel({
   const [values, setValues] = useState(() => fromInput(node.input));
   const [problem, setProblem] = useState<string | null>(null);
   const look = nodeLook(node);
+  const [moreOpen, setMoreOpen] = useState(show?.part === "model");
+  // The model is set under More options, so a click on the model circle opens them.
+  const [seenShow, setSeenShow] = useState(show);
+  if (seenShow !== show) {
+    setSeenShow(show);
+    if (show?.part === "model") setMoreOpen(true);
+  }
+  // A part of an Agent step clicked on the canvas: bring where it is set into view.
+  useEffect(() => {
+    if (!show) return;
+    const target =
+      show.part === "model"
+        ? "fallback"
+        : show.part === "memory"
+          ? "memory"
+          : show.tool === undefined
+            ? "add-tool"
+            : `tool-${show.tool}-item`;
+    const frame = requestAnimationFrame(() => {
+      const element = document.getElementById(`node-${node.id}-${target}`);
+      element?.scrollIntoView({ block: "center" });
+      element?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [show, node.id]);
 
   // Where a file setting can come from, in plain words. What is saved is a reference the
   // runner fills in; nobody sees or types it.
@@ -562,7 +594,11 @@ export function NodePanel({
       )}
 
       {node.kind === "agent" && (
-        <AgentTools node={node} onChange={(input) => onChange({ input })} />
+        <AgentTools
+          node={node}
+          onChange={(input) => onChange({ input })}
+          openTool={show?.part === "tools" ? show : undefined}
+        />
       )}
 
       {node.kind === "approval" && <TeamApprovalSettings node={node} onChange={onChange} />}
@@ -648,7 +684,7 @@ export function NodePanel({
         <p className="text-muted-foreground text-sm">Nothing to set. This step works as it is.</p>
       )}
 
-      <Collapsible>
+      <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
         <CollapsibleTrigger className="group text-muted-foreground hover:text-foreground flex w-full items-center gap-1.5 rounded-md py-1 text-sm font-medium outline-none focus-visible:underline">
           <ChevronRight
             className="size-4 transition-transform group-data-[state=open]:rotate-90"

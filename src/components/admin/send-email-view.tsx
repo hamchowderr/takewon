@@ -17,6 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -129,20 +130,18 @@ function SendEmailForm() {
         <FieldGroup>
           <Field>
             <FieldLabel>Who gets it</FieldLabel>
-            <div className="flex flex-col gap-1" role="radiogroup" aria-label="Who gets it">
+            <RadioGroup
+              value={audience}
+              onValueChange={(next) => setAudience(next as Audience)}
+              aria-label="Who gets it"
+              className="gap-1"
+            >
               {options.map((key) => (
                 <label
                   key={key}
-                  className="hover:bg-muted/60 has-[:checked]:bg-muted flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5"
+                  className="hover:bg-muted/60 has-data-checked:bg-muted flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5"
                 >
-                  <input
-                    type="radio"
-                    name="audience"
-                    value={key}
-                    checked={audience === key}
-                    onChange={() => setAudience(key)}
-                    className="accent-primary mt-1"
-                  />
+                  <RadioGroupItem value={key} className="mt-0.5" />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex items-baseline justify-between gap-3 text-sm font-medium">
                       {AUDIENCES[key].label}
@@ -154,7 +153,7 @@ function SendEmailForm() {
                   </span>
                 </label>
               ))}
-            </div>
+            </RadioGroup>
           </Field>
           <Field>
             <FieldLabel htmlFor="email-subject">Subject</FieldLabel>

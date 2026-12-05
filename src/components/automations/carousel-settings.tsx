@@ -8,6 +8,8 @@ import {
 } from "@takewon/automation-core";
 import { CAROUSEL_LAYOUTS, CAROUSEL_SIZES, type CarouselLayout } from "@takewon/step-catalog";
 
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,17 +36,19 @@ export function LayoutPicker({
   onChange: (layout: CarouselLayout) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label="Layout" className="grid grid-cols-3 gap-3">
+    <RadioGroup
+      value={value}
+      onValueChange={(layout) => onChange(layout as CarouselLayout)}
+      aria-label="Layout"
+      className="grid grid-cols-3 gap-3"
+    >
       {CAROUSEL_LAYOUTS.map((layout) => {
         const picked = layout.id === value;
         return (
-          <button
+          <RadioGroupPrimitive.Item
             key={layout.id}
-            type="button"
-            role="radio"
-            aria-checked={picked}
+            value={layout.id}
             title={layout.description}
-            onClick={() => onChange(layout.id)}
             className={cn(
               "group flex flex-col gap-1.5 rounded-md p-1 text-left outline-none transition-colors",
               "focus-visible:ring-ring/50 focus-visible:ring-[3px]",
@@ -67,10 +71,10 @@ export function LayoutPicker({
             >
               {layout.title}
             </span>
-          </button>
+          </RadioGroupPrimitive.Item>
         );
       })}
-    </div>
+    </RadioGroup>
   );
 }
 
