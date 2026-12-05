@@ -120,15 +120,17 @@ describe("the Google Drive card", () => {
       partial: false,
     });
     renderInApp(<GoogleDriveCard />);
+    // Connected, the page opens on Folders; the account is on Connection.
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Folders",
+      "Connection",
+    ]);
+    await openTab("Connection");
     expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
     expect(screen.getByText(/Maya Ortiz \(Maya O\)/)).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole("switch"));
     expect(setAuto).toHaveBeenCalledWith({ organizationId: TEAM.id, autoImport: false });
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Connection",
-      "Folders",
-    ]);
     await openTab("Folders");
     const folders = screen.getByRole("region", { name: "Folders with media" });
     expect(await within(folders).findByText("Podcast")).toBeInTheDocument();
