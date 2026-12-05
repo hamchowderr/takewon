@@ -115,9 +115,10 @@ test("Subscribers finds the customer, with when and where they agreed", async ()
   await expect(row.first()).toBeVisible();
   await row.first().click();
   await expect(operator.getByText("Agreed · Settings")).toBeVisible();
+  // The wording they saw, quoted once for the request and once for the confirmed link.
   await expect(
     operator.getByText(/Product news: new features and tips, a few times a month at most\./),
-  ).toBeVisible();
+  ).toHaveCount(2);
 });
 
 test("the operator writes, previews, tests and sends an email", async () => {
