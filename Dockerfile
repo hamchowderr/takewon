@@ -23,6 +23,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN printf '\nsupportedArchitectures:\n  os: [current]\n  cpu: [current]\n  libc: [glibc]\n' >> pnpm-workspace.yaml
 COPY packages/automation-core/package.json packages/automation-core/
 COPY packages/email/package.json packages/email/
+COPY packages/license/package.json packages/license/
 COPY packages/review-core/package.json packages/review-core/
 COPY packages/step-catalog/package.json packages/step-catalog/
 COPY packages/timeline-export/package.json packages/timeline-export/
