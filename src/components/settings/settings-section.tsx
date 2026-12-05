@@ -3,6 +3,7 @@
 import { AccountCard } from "./account-card";
 import { BrollCard } from "./broll-card";
 import { McpSettings } from "./mcp-settings";
+import { PlanSettings } from "./plan-card";
 import { ToolkitCard } from "./toolkit-card";
 import { IntegrationsList } from "./integrations-list";
 import type { IntegrationSlug, SettingsSlug } from "./settings-pages";
@@ -37,6 +38,7 @@ const SECTIONS: Record<SettingsSlug, () => React.ReactNode> = {
   notifications: NotificationsSettings,
   team: TeamSettings,
   integrations: IntegrationsList,
+  plan: PlanSettings,
 };
 
 const APPS: Record<IntegrationSlug, () => React.ReactNode> = {

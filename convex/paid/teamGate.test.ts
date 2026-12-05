@@ -43,7 +43,7 @@ describe("team limits by edition", () => {
       expect(await org.organizationLimit({ id: maya.id })).toBe(true);
       expect(await org.organizationLimit({ id: ana.id })).toBe(false);
       await expect(org.organizationHooks.beforeCreateInvitation()).rejects.toThrow(
-        /Team Members And Sharing needs a takewon licence key/,
+        /Team Members and Sharing needs a takewon licence key/,
       );
     });
   });
