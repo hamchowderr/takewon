@@ -293,7 +293,7 @@ export function AutomationsView() {
               </p>
             </div>
           </div>
-          <TemplateGallery disabled={pending} onPick={onPick} />
+          <TemplateGallery disabled={pending} emptyCanvas={false} onPick={onPick} />
         </div>
       ) : (
         <div className="flex flex-col gap-4">
@@ -499,6 +499,12 @@ export function AutomationsView() {
   );
 }
 
+/**
+ * The last run shows on a row only while it is going or needs someone. A finished run is
+ * not news on the list, and a green tick read as if the automation itself were done.
+ */
+const NEEDS_A_LOOK = new Set<string>(["running", "waiting", "waiting_approval", "failed"]);
+
 function AutomationRow({
   automation,
   folders,
@@ -548,7 +554,7 @@ function AutomationRow({
               Draft
             </ItemBadge>
           )}
-          {automation.lastRun && (
+          {automation.lastRun && NEEDS_A_LOOK.has(automation.lastRun.status) && (
             <Link
               href={`/automations/${automation._id}/runs/${automation.lastRun._id}`}
               title={`Last run ${when.format(automation.lastRun.startedAt)}`}

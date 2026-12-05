@@ -30,11 +30,14 @@ async function signedIn(ctx: Parameters<typeof getCaller>[0]) {
   return caller;
 }
 
-/** Whether I get product news, for Settings, Email Preferences. */
+/**
+ * Where my product news stands, for Settings, Email Preferences: "pending" between asking
+ * and clicking the confirmation link.
+ */
 export const mine = query({
   args: {},
   returns: v.object({
-    subscribed: v.boolean(),
+    status: v.union(v.literal("none"), v.literal("pending"), v.literal("subscribed")),
     since: v.union(v.null(), v.number()),
     email: v.string(),
     wording: v.string(),
@@ -42,35 +45,58 @@ export const mine = query({
   handler: async (ctx) => {
     const caller = await signedIn(ctx);
     const row = await newsFor(ctx, { userId: caller._id, email: caller.email });
-    const subscribed = row?.status === "subscribed";
+    const status =
+      row?.status === "subscribed" ? "subscribed" : row?.status === "pending" ? "pending" : "none";
     return {
-      subscribed,
-      since: subscribed ? (row?.subscribedAt ?? null) : null,
-      email: caller.email,
+      status,
+      since: status === "subscribed" ? (row?.subscribedAt ?? null) : null,
+      email: row?.email ?? caller.email,
       wording: SETTINGS_WORDING,
-    };
+    } as const;
   },
 });
 
-/** Switches my product news on or off. */
-export const setMine = mutation({
-  args: { subscribed: v.boolean() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
+/**
+ * Subscribe to product news from Settings: like the website, it starts only once the
+ * person clicks the link in the confirmation email (double opt-in). Asking again resends
+ * the link, within the same per-address limit as the website.
+ */
+export const subscribeMine = mutation({
+  args: {},
+  returns: v.union(v.literal("sent"), v.literal("subscribed"), v.literal("busy")),
+  handler: async (ctx) => {
     const caller = await signedIn(ctx);
     const row = await newsFor(ctx, { userId: caller._id, email: caller.email });
-    const change = {
+    if (row?.status === "subscribed") return "subscribed";
+    const email = normalEmail(row?.email ?? caller.email);
+    const one = await limiter.limit(ctx, "newsSignUpToAddress", { key: email });
+    if (!one.ok) return "busy";
+    await requestConsent(ctx, {
+      email,
+      userId: caller._id,
+      name: caller.name,
+      source: "settings",
+      wording: SETTINGS_WORDING,
+    });
+    await ctx.scheduler.runAfter(0, internal.broadcasts.sendConfirmation, { email });
+    return "sent";
+  },
+});
+
+/** Stop my product news, or cancel a subscription still waiting to be confirmed. */
+export const unsubscribeMine = mutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const caller = await signedIn(ctx);
+    const row = await newsFor(ctx, { userId: caller._id, email: caller.email });
+    await withdrawConsent(ctx, {
       email: row?.email ?? caller.email,
       userId: caller._id,
       name: caller.name,
-      source: "settings" as const,
+      source: "settings",
       wording: SETTINGS_WORDING,
-    };
-    if (args.subscribed) {
-      if (row?.status !== "subscribed") await giveConsent(ctx, change);
-    } else {
-      await withdrawConsent(ctx, change);
-    }
+    });
     return null;
   },
 });
@@ -140,10 +166,13 @@ export const confirm = internalMutation({
     if (!existing || existing.status === "unsubscribed") return null;
     if (existing.confirmSentAt && link.issuedAt < existing.confirmSentAt - 1000) return null;
     if (existing.status !== "subscribed") {
+      // Confirms the request where it was made: the website's box, or Settings.
+      const fromSettings = existing.source === "settings";
       await giveConsent(ctx, {
         email: link.email,
-        source: "website",
-        wording: WEBSITE_WORDING,
+        source: fromSettings ? "settings" : "website",
+        wording: fromSettings ? SETTINGS_WORDING : WEBSITE_WORDING,
+        ...(existing.userId ? { userId: existing.userId } : {}),
         ...(args.networkKey ? { networkKey: args.networkKey } : {}),
         ...(args.userAgent ? { userAgent: args.userAgent } : {}),
       });

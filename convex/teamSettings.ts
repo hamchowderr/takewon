@@ -27,6 +27,8 @@ import { skillContent, type TeamAgentContent } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { isOperator } from "./lib/operator";
+import { isOurs } from "./toolkitConnections";
 import { publishedTeamAgent } from "./teamAgent";
 import { agentBriefValidator, agentBriefWith, planModelOptions } from "./lib/agentBrief";
 import {
@@ -106,11 +108,34 @@ export const get = query({
   },
 });
 
+/**
+ * Runs settings (jobs at once, tries, the AI limit, clearing in-between files) belong to
+ * whoever runs the toolkit: a team on its own toolkit, or the operator on the one they lend.
+ * A team on the lent toolkit uses the platform's settings and cannot change them.
+ */
+async function requireOwnToolkit(ctx: QueryCtx, organizationId: string) {
+  if (!(await onLentToolkit(ctx, organizationId))) return;
+  if (await isOperator(ctx)) return;
+  throw new ConvexError({
+    code: "forbidden",
+    message: "These are set for everyone on our toolkit. Use your own toolkit to change them.",
+  });
+}
+
+async function onLentToolkit(ctx: QueryCtx, organizationId: string): Promise<boolean> {
+  const connections = await ctx.db
+    .query("toolkitConnections")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .take(10);
+  return connections.some((one) => isOurs(one.baseUrl));
+}
+
 /** Sets how many jobs the team may have on its toolkit at once. Owners and admins only. */
 export const setMaxParallelJobs = mutation({
   args: { organizationId: v.string(), maxParallelJobs: v.number() },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    await requireOwnToolkit(ctx, args.organizationId);
     const limit = args.maxParallelJobs;
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PARALLEL_JOBS) {
       throw new ConvexError({
@@ -166,6 +191,7 @@ export const setStepRetries = mutation({
   args: { organizationId: v.string(), stepRetries: v.number() },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    await requireOwnToolkit(ctx, args.organizationId);
     const retries = args.stepRetries;
     if (!Number.isInteger(retries) || retries < 0 || retries > MAX_STEP_RETRIES) {
       throw new ConvexError({
@@ -196,6 +222,7 @@ export const setClearInBetween = mutation({
   args: { organizationId: v.string(), days: v.union(v.null(), v.number()) },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    await requireOwnToolkit(ctx, args.organizationId);
     const days = args.days;
     if (
       days !== null &&
@@ -230,6 +257,7 @@ export const setAiLimit = mutation({
   args: { organizationId: v.string(), dollars: v.union(v.null(), v.number()) },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.organizationId, MANAGER_ROLES);
+    await requireOwnToolkit(ctx, args.organizationId);
     const problem = aiLimitProblem(args.dollars);
     if (problem) throw new ConvexError({ code: "invalid_input", message: problem });
     const aiLimit =

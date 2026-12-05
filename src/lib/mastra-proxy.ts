@@ -10,7 +10,7 @@
 //   signed-in user becomes the JWT `sub`, so the server gives each user their own
 //   Session and threads. A request with no user gets 401 and never reaches the server.
 // Neither set: the open, single-user default.
-import { createHmac } from "node:crypto";
+import { SignJWT } from "jose";
 
 const SERVER_URL = process.env.MASTRA_SERVER_URL ?? "http://localhost:4111";
 
@@ -36,8 +36,6 @@ function proxyConfig(): ChatKitProxyConfig {
   return (globalThis as Holder)[KEY] ?? {};
 }
 
-const b64url = (v: string | Buffer) => Buffer.from(v).toString("base64url");
-
 /** The agent server only takes tokens with this audience (packages/agent lib/auth.ts). */
 export const AGENT_AUDIENCE = "takewon-agent";
 
@@ -45,17 +43,20 @@ export const AGENT_AUDIENCE = "takewon-agent";
  * A short-lived HS256 JWT for the Mastra server's MastraJwtAuth: five minutes unless
  * `seconds` says otherwise.
  */
-export function signServerToken(
+export async function signServerToken(
   secret: string,
   sub: string,
   now = Date.now(),
   seconds = 300,
-): string {
+): Promise<string> {
   const iat = Math.floor(now / 1000);
-  const body = `${b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64url(
-    JSON.stringify({ sub, aud: AGENT_AUDIENCE, iat, exp: iat + seconds }),
-  )}`;
-  return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
+  return await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setSubject(sub)
+    .setAudience(AGENT_AUDIENCE)
+    .setIssuedAt(iat)
+    .setExpirationTime(iat + seconds)
+    .sign(new TextEncoder().encode(secret));
 }
 
 /** The single-user id the server uses when no user is configured. */
@@ -78,7 +79,7 @@ export async function serverHeaders(request: Request): Promise<Headers | Respons
   }
   const secret = process.env.MASTRA_JWT_SECRET;
   if (secret) {
-    headers.set("authorization", `Bearer ${signServerToken(secret, user)}`);
+    headers.set("authorization", `Bearer ${await signServerToken(secret, user)}`);
   }
   return headers;
 }

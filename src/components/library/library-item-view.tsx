@@ -459,7 +459,7 @@ export function LibraryItemView({
         data-testid="library-player"
       />
     ) : (
-      <div className="bg-muted aspect-video w-full animate-pulse rounded-xl" />
+      <Skeleton className="aspect-video w-full rounded-xl" />
     )
   ) : item.kind === "audio" ? (
     <div className="bg-surface flex aspect-[3/1] w-full flex-col items-center justify-center gap-5 rounded-xl p-6">

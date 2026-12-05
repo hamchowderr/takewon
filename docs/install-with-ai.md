@@ -218,8 +218,8 @@ After that the app updates itself.
 **Run the stack.** The buyer does this in the app; the agent says what each screen asks for and does not type keys:
 
 1. On Connect, choose **Run one on this computer**. The app checks cores, memory, disk, and Docker with Compose, running, and says how to fix whatever falls short.
-2. Enter the bucket (endpoint, name, access key, secret key, region `auto` for R2) and the Anthropic key.
-3. Addresses: with a Cloudflare token (Zone: Read, DNS: Edit, Cloudflare Tunnel: Edit), pick the domain and a name; the app makes the tunnel and routes `name.yourdomain.com` to the dashboard and `name-api`, `name-actions`, `name-agent` and `name-toolkit` to the rest. The token is used once and not kept. With a tunnel or reverse proxy of your own, choose **I have my own** and type the five addresses.
+2. Pick the AI gateway (OpenRouter unless the buyer has another) and enter its key. The app asks nothing about the toolkit or storage: the buyer connects their toolkit in the dashboard (onboarding's "Do you have a toolkit?", or **Settings > Toolkit**).
+3. Addresses: with a Cloudflare token (Zone: Read, DNS: Edit, Cloudflare Tunnel: Edit), pick the domain and a name; the app makes the tunnel and routes `name.yourdomain.com` to the dashboard and `name-api`, `name-actions`, `name-agent` and `name-toolkit` to the rest. The token is used once and not kept. With a tunnel or reverse proxy of your own, choose **I have my own** and type the four addresses.
 4. The app downloads the programs (about 9 GB the first time), starts them, makes the database's key, sets up the backend and opens the dashboard.
 
 The app keeps the computer awake and opens when the buyer signs in, so automations keep running; both can be turned off from its tray icon. Its settings file is `stack/.env` in the app's data folder, readable only by the buyer: `~/Library/Application Support/io.otakusolutions.desktop/stack/` on a Mac. On Windows and Linux it is Tauri's default data folder for that name (`%APPDATA%\io.otakusolutions.desktop\stack\`, `~/.local/share/io.otakusolutions.desktop/stack/`; not checked on those systems).

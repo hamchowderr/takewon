@@ -5,7 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { addPerson, addTeam, backend } from "./test.setup";
 import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
 
-/** The Uploads page shows each file: it asks for short-lived links to play and show them. */
+/** The Library shows each upload: it asks for short-lived links to play and show them. */
 let toolkit: ReturnType<typeof fakeToolkitStorage> | null = null;
 afterEach(() => toolkit?.restore());
 
@@ -41,7 +41,7 @@ async function studio() {
   return { t, team, owner, otherTeam, outsider, toolkit, add };
 }
 
-describe("preview links for the Uploads page", () => {
+describe("preview links for the Library", () => {
   test("videos, sounds and pictures get a link signed for six hours", async () => {
     const { team, owner, toolkit, add } = await studio();
     const talk = await add(team, "talk.mp4", "video/mp4");

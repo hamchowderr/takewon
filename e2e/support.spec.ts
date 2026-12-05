@@ -347,3 +347,69 @@ test("an AI app's request reaches the inbox, filed and marked as opened by an AI
   await shot(operator, "Support Inbox Request From An AI App");
   await pause(operator);
 });
+
+test("an open question never makes Support scroll sideways, at any window size", async () => {
+  // A long value with no spaces, like the storage link in a failed run's error, once
+  // widened the details beside the conversation until the whole page scrolled sideways.
+  const longPath = `/files/${"00dad41c5f5e2ef9fc19dbfca978eec8".repeat(3)}.r2.example.test/output.mp4`;
+  await ana.goto(`/help?from=${encodeURIComponent(longPath)}`);
+  await ana.getByRole("button", { name: "Ask a Question" }).click();
+  await ana.getByLabel("Subject").fill("A link that never breaks");
+  await ana.getByLabel("Details").fill(`It failed on https://example.test${longPath}`);
+  await ana.getByRole("button", { name: "Send" }).click();
+  await expect(ana).toHaveURL(/ticket=/);
+
+  await operator.goto("/admin/support");
+  await operator
+    .getByRole("button", { name: /A link that never breaks/ })
+    .first()
+    .click();
+  const cameFrom = operator.getByRole("definition").filter({ hasText: "output.mp4" });
+  await expect(cameFrom).toBeVisible();
+  for (const [width, height] of [
+    [1660, 1000],
+    [1440, 900],
+    [1280, 800],
+    [1024, 768],
+    [768, 1024],
+    [390, 844],
+  ]) {
+    await operator.setViewportSize({ width, height });
+    await operator.waitForTimeout(200);
+    const spill = await operator.evaluate(() => {
+      const found: string[] = [];
+      for (const el of [document.scrollingElement, ...document.querySelectorAll("*")]) {
+        if (!(el instanceof HTMLElement) || el.scrollWidth <= el.clientWidth + 1) continue;
+        const { overflowX } = getComputedStyle(el);
+        // Text cut off with an ellipsis is meant to be; anything that scrolls is not.
+        if (el !== document.scrollingElement && overflowX !== "auto" && overflowX !== "scroll")
+          continue;
+        found.push(`${el.tagName.toLowerCase()} by ${el.scrollWidth - el.clientWidth}px`);
+      }
+      // Nothing reaches past the right edge of the window, where it would be cut off.
+      for (const el of document.querySelectorAll("main *")) {
+        const box = el.getBoundingClientRect();
+        if (box.width > 0 && box.right > window.innerWidth + 1)
+          found.push(`"${(el.textContent ?? "").trim().slice(0, 30)}" past the edge`);
+      }
+      return found;
+    });
+    expect(spill, `at ${width}px wide`).toEqual([]);
+    // Every line of a list row, and the long value in the details, stays on one line.
+    const tall = await operator.evaluate(() =>
+      [
+        ...document.querySelectorAll('section[aria-label="Questions"] li button > span'),
+        ...document.querySelectorAll('aside[aria-label="Who asked"] dd > span'),
+      ]
+        .filter((el) => el.getBoundingClientRect().height > 26)
+        .map((el) => (el.textContent ?? "").trim().slice(0, 30)),
+    );
+    expect(tall, `at ${width}px wide`).toEqual([]);
+    if (SHOTS && (width === 1440 || width === 390)) await shot(operator, `Support Inbox ${width}`);
+  }
+  // The long value is cut short on screen and copied whole.
+  await operator.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await operator.getByRole("button", { name: "Copy Came from" }).click();
+  expect(await operator.evaluate(() => navigator.clipboard.readText())).toContain(longPath);
+  await operator.setViewportSize({ width: 1440, height: 900 });
+});

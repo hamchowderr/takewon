@@ -2,7 +2,9 @@ import { Agent } from "@mastra/core/agent";
 import type { RequestContext } from "@mastra/core/request-context";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
+import type { AgentMemoryOption } from "@mastra/core/agent";
 import { env } from "../../lib/env";
+import { createAutomationMemory } from "../lib/memory";
 import { onTeamKey, TEAM_KEY } from "./team-key";
 
 /**
@@ -86,6 +88,13 @@ export const agentStepRequest = z.object({
       .max(50)
       .default([]),
   }),
+  /**
+   * Set when the step keeps memory for its automation: the automation's id, and whether
+   * this run may add to it (a test run only reads).
+   */
+  memory: z
+    .object({ automation: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), write: z.boolean() })
+    .optional(),
 });
 
 export type AgentStepRequest = z.infer<typeof agentStepRequest>;
@@ -99,6 +108,24 @@ export const agentStepResume = agentStepRequest.extend({
     result: z.unknown(),
   }),
 });
+
+/**
+ * Which memory a run of the step reads and adds to: one per automation of one team, under
+ * an `automation:` resource that no person or chat uses. Without the step's memory setting,
+ * or without the team (organizationId), the run has no memory at all.
+ */
+export function stepMemory(
+  request: Pick<AgentStepRequest, "memory">,
+  organizationId: string | undefined,
+): AgentMemoryOption | undefined {
+  if (!request.memory || !organizationId) return undefined;
+  const resource = `automation:${organizationId}:${request.memory.automation}`;
+  return {
+    resource,
+    thread: `${resource}:runs`,
+    options: { readOnly: !request.memory.write },
+  };
+}
 
 /**
  * Our part of the system prompt, the same for every team. The team's instructions, its
@@ -274,4 +301,6 @@ export const agentStepAgent = new Agent({
   ],
   // read_skill, then the tools the dashboard carries out for this step.
   tools: ({ requestContext }) => ({ read_skill: readSkill, ...stepTools(requestContext) }),
+  // Used only when a run passes `memory` (stepMemory): the step's memory setting is on.
+  memory: createAutomationMemory(),
 });

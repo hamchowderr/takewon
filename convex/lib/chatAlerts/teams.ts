@@ -11,8 +11,42 @@ import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import type { ActionCtx } from "../../_generated/server";
 import { botToken } from "../../microsoftTeams";
+import type { AgentToolAskSetting } from "@takewon/automation-core";
 import { actionIdFor } from "./chatFormats";
 import type { ChatAlert, ChatSender, ChatTarget } from "./index";
+import { FORM_REASON, FORM_SETTING, shownValue } from "./toolAnswers";
+
+/** One input for a setting the agent chose, filled with its choice. */
+function teamsField(setting: AgentToolAskSetting): unknown {
+  const options = setting.type === "yes-no" ? ["Yes", "No"] : setting.choices;
+  const now =
+    setting.value === null || setting.value === undefined ? "" : shownValue(setting.value);
+  const base = { id: `${FORM_SETTING}${setting.name}`, label: setting.label };
+  return options.length > 0
+    ? {
+        type: "Input.ChoiceSet",
+        ...base,
+        style: "compact",
+        value: options.includes(now) ? now : undefined,
+        choices: options.map((title) => ({ title, value: title })),
+      }
+    : { type: "Input.Text", ...base, value: now };
+}
+
+/** The inputs on a tool ask's card: each setting the agent chose, and Why Not. */
+function teamsToolFields(alert: Partial<Pick<ChatAlert, "toolAsk">>): unknown[] {
+  if (!alert.toolAsk) return [];
+  return [
+    ...alert.toolAsk.settings.filter((setting) => setting.mayChange).map(teamsField),
+    {
+      type: "Input.Text",
+      id: FORM_REASON,
+      label: "Why Not",
+      placeholder: "Only for Say No. The agent reads it.",
+      isMultiline: true,
+    },
+  ];
+}
 
 /** Someone an approval waits for: tagged when their Microsoft account is known. */
 export type Tagged = { name: string; aadObjectId: string | null };
@@ -41,7 +75,7 @@ function mentions(who: Tagged[]) {
  * and Approve / Send back (or how it ended, once decided). Exported for the tests.
  */
 export function teamsCard(
-  alert: Kept & Pick<ChatAlert, "runStepId" | "actions">,
+  alert: Kept & Pick<ChatAlert, "runStepId" | "actions"> & Partial<Pick<ChatAlert, "toolAsk">>,
   outcome?: string,
 ) {
   const body: unknown[] = [
@@ -59,6 +93,7 @@ export function teamsCard(
     });
   }
   if (outcome) body.push({ type: "TextBlock", text: outcome, weight: "Bolder", wrap: true });
+  else if (alert.runStepId && alert.actions?.length) body.push(...teamsToolFields(alert));
   const actions: unknown[] = [];
   if (!outcome && alert.runStepId && alert.actions?.length) {
     for (const action of alert.actions) {
@@ -245,7 +280,14 @@ export const teamsSender: ChatSender = {
       body: JSON.stringify({
         type: "message",
         summary: alert.title,
-        attachments: [teamsCard({ ...kept, runStepId: alert.runStepId, actions: alert.actions })],
+        attachments: [
+          teamsCard({
+            ...kept,
+            runStepId: alert.runStepId,
+            actions: alert.actions,
+            toolAsk: alert.toolAsk,
+          }),
+        ],
       }),
     }).catch(() => null);
     if (!response?.ok) {

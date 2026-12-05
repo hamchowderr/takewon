@@ -1,3 +1,4 @@
+import { sameSecret } from "./lib/hmac";
 import { teamFolder } from "@takewon/automation-core";
 import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
@@ -22,7 +23,6 @@ import {
   looksLikeTeamsRecording,
   pickRecording,
   RENEW_WATCH_MS,
-  sameSecret,
   sharedFileOf,
   WATCH_MS,
 } from "./lib/microsoft";

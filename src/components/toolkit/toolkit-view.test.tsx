@@ -92,7 +92,7 @@ describe("the Toolkit page", () => {
     );
     expect(screen.getByRole("link", { name: "Settings, under Runs" })).toHaveAttribute(
       "href",
-      "/settings/runs",
+      "/settings/toolkit",
     );
   });
 
