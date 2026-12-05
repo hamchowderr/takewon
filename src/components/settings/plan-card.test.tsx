@@ -1,0 +1,164 @@
+import { api } from "@convex/_generated/api";
+import { EDITION_FEATURES, EDITION_QUOTAS } from "@takewon/license";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, test } from "vitest";
+
+import { answerQuery, mutationOf, toastSuccess } from "@/test/convex";
+import { renderInApp } from "@/test/render";
+
+import { PLANS_URL, PlanCard, PlanSettings, type PlanView } from "./plan-card";
+
+const KEY = "TKW1.eyJ2IjoxfQ.c2lnbmF0dXJl";
+
+const community: PlanView = {
+  gates: true,
+  edition: "community",
+  features: [],
+  quotas: EDITION_QUOTAS.community,
+  key: { source: null, edition: null, updatesUntil: null, holder: null, problem: null },
+  canChange: true,
+};
+
+const business: PlanView = {
+  gates: true,
+  edition: "paid",
+  features: EDITION_FEATURES.paid,
+  quotas: EDITION_QUOTAS.paid,
+  key: {
+    source: "app",
+    edition: "paid",
+    updatesUntil: Date.UTC(2026, 11, 5, 12) / 1000,
+    holder: { name: "Rosa Diaz", email: "rosa@saltwater.test" },
+    problem: null,
+  },
+  canChange: true,
+};
+
+const featureState = (name: string) =>
+  screen.getByText(name).closest("li")?.textContent?.includes("(on)") ? "on" : "off";
+
+describe("Settings, Plan & Usage", () => {
+  test("a copy with no key runs as Community, every paid feature off, one person per team", () => {
+    renderInApp(<PlanCard plan={community} />);
+    expect(screen.getByText("Community")).toBeInTheDocument();
+    expect(screen.getByText("No licence key. Paid features are off.")).toBeInTheDocument();
+    for (const name of ["Client Review", "Approvals", "Automation Folders"]) {
+      expect(featureState(name)).toBe("off");
+    }
+    const limits = screen.getByRole("heading", { name: "Limits" }).closest("section")!;
+    expect(within(limits).getAllByText("1")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "takewon.com" })).toHaveAttribute("href", PLANS_URL);
+  });
+
+  test("the owner pastes a key, and the page says which edition it now runs as", async () => {
+    const user = userEvent.setup();
+    mutationOf(api.licence.setKey).mockResolvedValueOnce({ edition: "paid" });
+    renderInApp(<PlanCard plan={community} />);
+    await user.click(screen.getByRole("button", { name: "Enter Licence Key" }));
+    const field = screen.getByLabelText("Licence Key");
+    expect(screen.getByRole("button", { name: "Activate" })).toBeDisabled();
+    await user.type(field, KEY);
+    await user.click(screen.getByRole("button", { name: "Activate" }));
+    expect(mutationOf(api.licence.setKey)).toHaveBeenCalledWith({ key: KEY });
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Licence key activated. This copy now runs as Business.",
+      ),
+    );
+    expect(screen.queryByLabelText("Licence Key")).not.toBeInTheDocument();
+  });
+
+  test("a key that doesn't check out shows the verifier's words and keeps what was pasted", async () => {
+    const user = userEvent.setup();
+    mutationOf(api.licence.setKey).mockRejectedValueOnce(
+      Object.assign(new Error("invalid"), {
+        data: { message: "This licence key isn't valid. Paste it again exactly as it was sent." },
+      }),
+    );
+    renderInApp(<PlanCard plan={community} />);
+    await user.click(screen.getByRole("button", { name: "Enter Licence Key" }));
+    await user.type(screen.getByLabelText("Licence Key"), KEY);
+    await user.click(screen.getByRole("button", { name: "Activate" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This licence key isn't valid. Paste it again exactly as it was sent.",
+    );
+    expect(screen.getByLabelText("Licence Key")).toHaveValue(KEY);
+    expect(screen.getByLabelText("Licence Key")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("a Business key shows its holder, its updates date and every feature on", async () => {
+    const user = userEvent.setup();
+    renderInApp(<PlanCard plan={business} />);
+    expect(screen.getByText("Business")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Licensed to Rosa Diaz \(rosa@saltwater\.test\)\. Updates until Dec 5, 2026\./,
+      ),
+    ).toBeInTheDocument();
+    for (const name of ["Client Review", "Team Members And Sharing", "Run History Search"]) {
+      expect(featureState(name)).toBe("on");
+    }
+    expect(screen.getAllByText("No limit")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Remove Key" }));
+    expect(mutationOf(api.licence.removeKey)).toHaveBeenCalledWith({});
+  });
+
+  test("a key set on the server says so and can be replaced here, not removed", () => {
+    renderInApp(<PlanCard plan={{ ...business, key: { ...business.key, source: "setting" } }} />);
+    expect(screen.getByText(/Set on the server \(TAKEWON_LICENSE_KEY\)\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change Licence Key" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove Key" })).not.toBeInTheDocument();
+  });
+
+  test("a key the copy refuses says why to its owner", () => {
+    renderInApp(
+      <PlanCard
+        plan={{
+          ...community,
+          key: {
+            ...community.key,
+            source: "setting",
+            problem:
+              "This key is newer than this copy of takewon. Update takewon, then paste it again.",
+          },
+        }}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(/Update takewon, then paste it again/);
+  });
+
+  test("before gates are on, every feature is on and the page still names the key", () => {
+    renderInApp(
+      <PlanCard
+        plan={{
+          ...business,
+          gates: false,
+          key: { ...business.key, edition: "registered", updatesUntil: null },
+        }}
+      />,
+    );
+    expect(
+      screen.getByText(
+        /Every feature is on during the beta\. Your key is for Community, Registered\..*Updates for good\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  test("anyone else sees the plan, but no key controls", () => {
+    renderInApp(
+      <PlanCard plan={{ ...business, canChange: false, key: { ...business.key, holder: null } }} />,
+    );
+    expect(screen.queryByRole("button", { name: /Licence Key/ })).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Only the person who runs this copy of takewon can change its licence key."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Licensed to/)).not.toBeInTheDocument();
+  });
+
+  test("the page reads the plan from the backend", () => {
+    answerQuery(api.licence.get, community);
+    renderInApp(<PlanSettings />);
+    expect(screen.getByText("Community")).toBeInTheDocument();
+  });
+});
