@@ -1,6 +1,8 @@
 "use client";
 
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+
+import { useDark } from "@/lib/use-dark";
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -10,10 +12,12 @@ import {
 } from "lucide-react";
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const dark = useDark();
   return (
     <Sonner
-      // The app is light only; following the phone's dark mode made dark toasts on a light page.
-      theme="light"
+      // Toasts follow the person's own light or dark look, never the phone's setting, which
+      // made dark toasts on a light page.
+      theme={dark ? "dark" : "light"}
       className="toaster group"
       // In the middle of the top bar, where nothing can be clicked (see globals.css).
       position="top-center"

@@ -34,7 +34,7 @@ Teams work in the dashboard alongside Slack or Discord, approve clips in the Rev
 
 ## Brand Commitments
 
-- Light interface only; there is no dark mode.
+- Light by default; each person can switch to dark in the Appearance panel, and every page works in both.
 - Nothing overlays anything; side panels push content aside. Transitions are seamless.
 - No heavy box outlines or divider lines; separate areas with space and quiet tones.
 - No sparkle or star "AI" icons. Real platform logos, never stand-ins.
