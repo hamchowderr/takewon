@@ -608,6 +608,180 @@ describe("Agent step tools", () => {
     });
   });
 
+  /** A run whose agent asked to use a tool that asks a person first. */
+  async function asking(answer: unknown = { text: "Done." }) {
+    vi.useFakeTimers();
+    const asked = agentReplies([
+      { body: { paused: { ...PAUSED, input: { file: "interview cut.mp4", end: "00:00:30" } } } },
+      { body: { answer } },
+    ]);
+    const set = await setUp({ prompt: "Trim it.", tools: [{ ...TRIM, askFirst: true }] });
+    await connectToolkit(set.t);
+    await set.start();
+    await set.t.finishAllScheduledFunctions(vi.runAllTimers);
+    return { ...set, asked };
+  }
+
+  test("a tool that asks first waits for a person and tells the team", async () => {
+    const { t, state, asked } = await asking();
+    const { agent, run } = await state();
+    expect(agent.status).toBe("waiting_approval");
+    expect(agent.jobIds).toEqual([]);
+    expect(run.status).toBe("waiting");
+    expect(asked).toHaveLength(1);
+    const alerts = await t.run((ctx) => ctx.db.query("alerts").collect());
+    expect(alerts.map((one) => [one.kind, one.message])).toEqual([
+      [
+        "approval_waiting",
+        "The agent wants to use trim_video on interview cut.mp4. It chose end: 00:00:30. It waits until someone approves or says no.",
+      ],
+    ]);
+    // Waiting on a person, not stuck.
+    const later = Date.now() + 3 * STUCK_AFTER_MS;
+    expect(await t.run(async (ctx) => isStuck(ctx, (await ctx.db.get(agent._id))!, later))).toBe(
+      false,
+    );
+  });
+
+  test("the run page and the team's approvals show what the agent wants to do", async () => {
+    const { state, maya } = await asking();
+    const { run, agent } = await state();
+    const page = await maya.as.query(api.runs.get, { runId: run._id });
+    const shown = page!.steps.find((one) => one._id === agent._id)!;
+    expect(shown.approval).toMatchObject({ mayDecide: true, asked: [] });
+    expect(shown.toolAsk).toMatchObject({ tool: "trim_video", files: ["interview cut.mp4"] });
+    expect(shown.toolAsk!.settings.find((one) => one.name === "end")).toMatchObject({
+      value: "00:00:30",
+      mayChange: true,
+    });
+    const waiting = await maya.as.query(api.runs.waitingApprovals, {
+      organizationId: run.organizationId,
+    });
+    expect(waiting.map((one) => one.toolAsk?.tool)).toEqual(["trim_video"]);
+  });
+
+  test("approved with a change: the job runs with the person's setting, once", async () => {
+    const { t, state, maya } = await asking();
+    const { agent } = await state();
+    const as = maya.as;
+    await as.mutation(api.runs.decide, {
+      runStepId: agent._id,
+      approved: true,
+      edits: { end: "00:00:20", start: "00:05:00" },
+    });
+    const after = (await state()).agent;
+    expect(after.status).toBe("running");
+    expect(after.stage).toBe("paused");
+    expect(after.decidedBy).toBe(maya.id);
+    expect(after.toolUses).toEqual({ trim_video: 1 });
+    const job = await t.run(async (ctx) => (await ctx.db.get(after.jobIds.at(-1)!))!);
+    // Only what the agent decides can change: the fixed start stays.
+    expect(job.input).toMatchObject({ start: "00:00:00", end: "00:00:20", video_url: CLIP });
+    // The first answer decides.
+    await expect(
+      as.mutation(api.runs.decide, { runStepId: agent._id, approved: false }),
+    ).rejects.toThrow("Someone has already decided this.");
+  });
+
+  test("declined: the agent carries on without the tool", async () => {
+    const { t, state, maya, asked } = await asking({ text: "Left it as it was." });
+    const { agent } = await state();
+    const as = maya.as;
+    await as.mutation(api.runs.decide, {
+      runStepId: agent._id,
+      approved: false,
+      reason: "Keep the whole answer.",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked.at(-1)!.body.resume).toMatchObject({
+      result: {
+        error:
+          "A person said no to using trim_video. They said: Keep the whole answer. Finish the job without it.",
+      },
+    });
+    const done = await state();
+    expect(done.agent.jobIds).toEqual([]);
+    expect(done.agent.answer).toEqual({ text: "Left it as it was." });
+    expect(done.run.status).toBe("done");
+  });
+
+  test("chat apps show what the agent chose and can change it before approving", async () => {
+    const { t, state, maya } = await asking();
+    const { agent } = await state();
+    const [alert] = await t.run((ctx) => ctx.db.query("alerts").collect());
+    const planned = await t.query(internal.chatAlerts.plan, { alertId: alert._id });
+    expect(planned!.alert).toMatchObject({
+      lines: [
+        "The agent wants to use Trim video on interview cut.mp4.",
+        "Start: 00:00:00",
+        "End: 00:00:30",
+      ],
+      actions: [
+        { id: "approve", label: "Approve" },
+        { id: "send_back", label: "Say No" },
+      ],
+      toolAsk: { tool: "trim_video" },
+    });
+    // A value of the wrong kind decides nothing.
+    const bad = await t.mutation(internal.chatAlerts.decideFromChat, {
+      runStepId: agent._id,
+      userId: maya.id,
+      decision: "approve",
+      app: "slack",
+      reply: "Start: 00:00:05",
+    });
+    expect(bad).toEqual({ ok: false, message: "Start is set on the step and can't be changed." });
+    expect((await state()).agent.status).toBe("waiting_approval");
+
+    const answer = await t.mutation(internal.chatAlerts.decideFromChat, {
+      runStepId: agent._id,
+      userId: maya.id,
+      decision: "approve",
+      app: "slack",
+      values: { end: "00:00:20", start: "00:05:00" },
+    });
+    expect(answer).toEqual({ ok: true, message: "Approved with your changes." });
+    const after = (await state()).agent;
+    expect(after.toolDecided).toBe("approved");
+    const job = await t.run(async (ctx) => (await ctx.db.get(after.jobIds.at(-1)!))!);
+    expect(job.input).toMatchObject({ start: "00:00:00", end: "00:00:20" });
+  });
+
+  test("a reply in a chat app can say no and why", async () => {
+    const { t, state, maya, asked } = await asking({ text: "Left it as it was." });
+    const { agent } = await state();
+    const answer = await t.mutation(internal.chatAlerts.decideFromChat, {
+      runStepId: agent._id,
+      userId: maya.id,
+      decision: "approve",
+      app: "telegram",
+      reply: "No, the ending matters.",
+    });
+    expect(answer).toEqual({ ok: true, message: "Declined." });
+    expect((await state()).agent.toolDecided).toBe("declined");
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked.at(-1)!.body.resume).toMatchObject({
+      result: {
+        error:
+          "A person said no to using trim_video. They said: the ending matters. Finish the job without it.",
+      },
+    });
+    // Chat messages about it then say it was declined, and by whom.
+    await t.run(async (ctx) => {
+      const [alert] = await ctx.db.query("alerts").collect();
+      await ctx.db.insert("chatAlertMessages", {
+        organizationId: agent.organizationId,
+        alertId: alert._id,
+        runStepId: agent._id,
+        app: "telegram",
+        ref: "chat:1",
+        text: "Waiting",
+      });
+    });
+    const found = await t.query(internal.chatAlerts.toSettle, { runStepId: agent._id });
+    expect(found?.outcome).toBe("Declined by Maya Ortiz.");
+  });
+
   test("a step whose tools are set up wrong does not start", async () => {
     vi.useFakeTimers();
     const asked = agentReplies([{ body: { answer: { text: "x" } } }]);

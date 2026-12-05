@@ -78,7 +78,8 @@ describe("the Projects list", () => {
     renderInApp(<ProjectsView />);
     expect(asked).toEqual({ organizationId: TEAM.id });
     expect(screen.getByText(/No projects yet/)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "New project" })[0]).toHaveAttribute(
+    // One create button: the header's, not a second one in the empty state.
+    expect(screen.getByRole("link", { name: "New project" })).toHaveAttribute(
       "href",
       "/projects/new",
     );

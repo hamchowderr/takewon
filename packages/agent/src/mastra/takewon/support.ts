@@ -14,6 +14,11 @@ export const SUPPORT_CATEGORIES = [
   ["files", "Uploads and Files", "A file won't upload, play or show up."],
   ["connections", "Connected Apps", "Slack, Discord, Telegram, n8n or an AI app."],
   ["account", "Account and Team", "Signing in, members and invites."],
+  [
+    "screens",
+    "Screens and Design",
+    "A page looks wrong, is hard to use or doesn't fit your screen.",
+  ],
   ["billing", "Plan and Billing", "Your trial, plan or a payment."],
   ["idea", "An Idea", "Something you'd like takewon to do."],
   ["other", "Something Else", "Anything that fits nowhere above."],

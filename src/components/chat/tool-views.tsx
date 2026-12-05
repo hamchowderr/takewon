@@ -31,6 +31,8 @@ import {
 } from '@/components/ai-elements/terminal';
 import type { AgentControllerGoal, PendingSuspension } from '@/lib/agent-controller/events';
 import { useGeneratedImage } from '@/lib/agent-controller/use-workspace';
+import { Badge } from '@/components/ui/badge';
+import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 
 /**
@@ -163,18 +165,18 @@ export function GoalCard({ goal, onClear }: { goal: AgentControllerGoal; onClear
             <p className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
               Goal
             </p>
-            <span
+            <Badge
+              variant={passed || paused ? 'secondary' : 'outline'}
               className={cn(
-                'shrink-0 rounded-full px-2 py-0.5 font-medium text-[11px]',
-                passed
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : paused
-                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                    : 'animate-pulse bg-muted text-muted-foreground',
+                'shrink-0',
+                passed && 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+                paused && 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+                !passed && !paused && 'text-muted-foreground',
               )}
             >
+              {!passed && !paused && <Spinner aria-hidden="true" />}
               {statusLabel}
-            </span>
+            </Badge>
           </div>
           <p className="mt-1 text-pretty text-sm">{goal.objective}</p>
         </div>

@@ -23,7 +23,71 @@ export type StackSaved = {
   /** The Cloudflare Tunnel made for it, and whether the stack uses it. */
   tunnel: { domain: Domain; name: string; tunnel: string } | null;
   usesTunnel: boolean;
+  /** The AI gateway it has a key for. */
+  gateway: Gateway | null;
 };
+
+/** The AI gateways Mastra has built in, which the agent's model runs through (stack.rs). */
+export type Gateway =
+  | "openrouter"
+  | "vercel"
+  | "mastra"
+  | "requesty"
+  | "merge-gateway"
+  | "netlify"
+  | "neon";
+
+export const GATEWAYS: Record<Gateway, { name: string; key: string; site: string; url: string }> =
+  {
+    openrouter: {
+      name: "OpenRouter",
+      key: "OpenRouter key",
+      site: "openrouter.ai",
+      url: "https://openrouter.ai/keys",
+    },
+    vercel: {
+      name: "Vercel AI Gateway",
+      key: "Vercel AI Gateway key",
+      site: "vercel.com",
+      url: "https://vercel.com/ai-gateway",
+    },
+    mastra: {
+      name: "Mastra Gateway",
+      key: "Mastra Gateway key",
+      site: "projects.mastra.ai",
+      url: "https://projects.mastra.ai",
+    },
+    requesty: {
+      name: "Requesty",
+      key: "Requesty key",
+      site: "requesty.ai",
+      url: "https://requesty.ai",
+    },
+    "merge-gateway": {
+      name: "Merge Gateway",
+      key: "Merge Gateway key",
+      site: "merge.dev",
+      url: "https://docs.merge.dev/merge-gateway",
+    },
+    netlify: {
+      name: "Netlify AI Gateway",
+      key: "Netlify token",
+      site: "netlify.com",
+      url: "https://docs.netlify.com/build/ai-gateway/overview/",
+    },
+    neon: {
+      name: "Neon AI Gateway",
+      key: "Neon AI Gateway token",
+      site: "neon.com",
+      url: "https://neon.com/docs",
+    },
+  };
+
+function keyHint(gateway: Gateway): string {
+  const { site, url } = GATEWAYS[gateway];
+  return html`One key for Claude, GPT and the rest. From
+    <a href="${url}" target="_blank" rel="noreferrer">${site}</a>.`;
+}
 
 export type Settings = {
   bucket: {
@@ -34,7 +98,10 @@ export type Settings = {
     region: string;
     publicUrl: string;
   };
+  gateway: Gateway;
   modelKey: string;
+  /** Netlify's site, which its gateway needs beside the token. */
+  siteId: string;
   addresses: { dashboard: string; api: string; site: string; agent: string; toolkit: string };
   /** Reached through the Cloudflare Tunnel the app made. */
   tunnel: boolean;
@@ -167,7 +234,21 @@ export async function startRun(
         ${field("secretKey", "Secret key", "", "password")}
         ${field("region", "Region", "Leave empty for R2.")}
         ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
-        ${field("modelKey", "Anthropic key", "The agent's model. From console.anthropic.com.", "password")}
+        <label class="field">
+          <span>AI gateway</span>
+          <select name="gateway">
+            ${(Object.keys(GATEWAYS) as Gateway[])
+              .map((id) => html`<option value="${id}">${GATEWAYS[id].name}</option>`)
+              .join("")}
+          </select>
+          <small>Where the agent's model runs.</small>
+        </label>
+        <label class="field model-key">
+          <span>${GATEWAYS.openrouter.key}</span>
+          <input name="modelKey" type="password" spellcheck="false" autocomplete="off" />
+          <small>${keyHint("openrouter")}</small>
+        </label>
+        <div class="netlify-site" hidden>${field("siteId", "Netlify site ID")}</div>
         <h2>Addresses</h2>
         <p class="hint">
           Teammates, phones and webhooks reach this computer at https addresses on your own domain.
@@ -337,6 +418,17 @@ export async function startRun(
     }
   }
 
+  const gatewaySelect = form.querySelector<HTMLSelectElement>("[name=gateway]")!;
+  const gateway = () => gatewaySelect.value as Gateway;
+  /** Names the key the chosen gateway needs, and asks for Netlify's site. */
+  function showGateway() {
+    const keyField = form.querySelector(".model-key")!;
+    keyField.querySelector("span")!.textContent = GATEWAYS[gateway()].key;
+    keyField.querySelector("small")!.innerHTML = keyHint(gateway());
+    form.querySelector<HTMLElement>(".netlify-site")!.hidden = gateway() !== "netlify";
+  }
+  gatewaySelect.addEventListener("change", showGateway);
+
   function settings(): Settings {
     const value = (name: string) => input(name).value.trim();
     return {
@@ -348,7 +440,9 @@ export async function startRun(
         region: value("region"),
         publicUrl: value("publicUrl"),
       },
+      gateway: gateway(),
       modelKey: value("modelKey"),
+      siteId: value("siteId"),
       addresses: {
         dashboard: value("dashboard"),
         api: value("api"),
@@ -455,7 +549,8 @@ export async function startRun(
         ["name", "the bucket name"],
         ["accessKey", "the access key"],
         ["secretKey", "the secret key"],
-        ["modelKey", "the Anthropic key"],
+        ["modelKey", `the ${GATEWAYS[typed.gateway].key}`],
+        ...(typed.gateway === "netlify" ? ([["siteId", "the Netlify site ID"]] as const) : []),
       ] as const
     ).find(([name]) => !input(name).value.trim());
     if (missing) {
@@ -590,6 +685,10 @@ export async function startRun(
   input("tunnelName").value = saved?.tunnel?.name ?? DEFAULT_NAME;
   if (saved?.tunnel) listDomains([saved.tunnel.domain], saved.tunnel.domain.id);
   if (saved?.saved) {
+    if (saved.gateway) {
+      gatewaySelect.value = saved.gateway;
+      showGateway();
+    }
     input("endpoint").value = saved.bucketEndpoint;
     input("name").value = saved.bucketName;
     if (!saved.usesTunnel) {
