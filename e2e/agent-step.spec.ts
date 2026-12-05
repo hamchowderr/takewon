@@ -89,7 +89,9 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   // The canvas shows what the agent uses under its box, like n8n; each opens its setting.
   const parts = page.getByRole("list", { name: "What this agent uses" });
   await expect(parts.getByRole("button", { name: /^Model:/ })).toBeVisible();
-  await expect(parts.getByRole("button", { name: /^Memory: Remembers between runs/ })).toBeVisible();
+  await expect(
+    parts.getByRole("button", { name: /^Memory: Remembers between runs/ }),
+  ).toBeVisible();
   await expect(parts.getByRole("button", { name: /^Tool: No tools yet/ })).toBeVisible();
   await parts.getByRole("button", { name: /^Model:/ }).click();
   await expect(panel.getByRole("combobox", { name: "Fallback Model" })).toBeFocused();
@@ -305,4 +307,15 @@ test("an Agent step set to once per file shows each file on the run page", async
   await expect(page.getByText(/Answered for 0 of 2 files so far\./)).toBeVisible();
   await each.scrollIntoViewIfNeeded();
   await shot(page, "agent-step-each-file");
+
+  // Each file keeps what the agent did: here, the calls the replayed model could not answer.
+  const history = each.getByRole("region", { name: "What the agent did" }).first();
+  await expect(history).toBeVisible({ timeout: 60_000 });
+  await expect(history).toContainText("call to the agent");
+  await history.getByText("Show what the agent did").click();
+  await expect(history.locator('[data-agent-entry="failed"]').first()).toContainText(
+    "No answer from the agent",
+  );
+  await history.scrollIntoViewIfNeeded();
+  await shot(page, "agent-step-history");
 });
