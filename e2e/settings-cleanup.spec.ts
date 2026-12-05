@@ -90,9 +90,8 @@ test("the platform owner sees the toolkit he runs, not one of his own", async ()
   await pause(page, 2000);
   await shot(page, "1 Toolkit Settings For The Platform Owner");
 
-  // Its load, which other teams on it never see.
-  await run.getByRole("link", { name: "See its load and jobs" }).click();
-  await expect(page).toHaveURL(/\/toolkit$/);
+  // Its load, which other teams on it never see, is on the Toolkit page in the sidebar.
+  await page.goto("/toolkit");
   await expect(page.getByRole("button", { name: "Check now" })).toBeVisible();
   await pause(page, 2000);
   await shot(page, "2 Toolkit Load For The Platform Owner");
@@ -114,9 +113,11 @@ test("AI Apps and Sending Email show their page in the tab", async () => {
   await pause(page, 2000);
   await shot(page, "4 Sending Email Without A Click");
 
-  // Files lists Dropbox alone: Video Links is not an app.
+  // Files lists the file stores, Dropbox, Google Drive and OneDrive: Video Links is not an app.
   await page.getByRole("tab", { name: "Files" }).click();
-  await expect(page.locator("[data-integration]")).toHaveCount(1);
+  await expect(page.locator('[data-integration="dropbox"]')).toBeVisible();
+  await expect(page.locator('[data-integration="google-drive"]')).toBeVisible();
+  await expect(page.locator('[data-integration="onedrive"]')).toBeVisible();
   await expect(page.getByText("Video Links")).toHaveCount(0);
 });
 

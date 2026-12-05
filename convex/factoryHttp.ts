@@ -1,6 +1,6 @@
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
-import { sameSecret } from "./lib/hooks";
+import { sameSecret } from "./lib/hmac";
 
 // The Factory's HTTP endpoints (docs/factory.md), guarded the way the automation webhook
 // is (docs/webhooks.md): a shared token, compared in constant time. The token is the

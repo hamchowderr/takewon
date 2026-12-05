@@ -1,3 +1,4 @@
+import { decodeJwt } from "jose";
 import { api } from "@convex/_generated/api";
 
 import { fetchAuthQuery, getToken } from "@/lib/auth-server";
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
   } catch {
     return back("not-allowed");
   }
-  const link = studioLink({
+  const link = await studioLink({
     canOpen: access.canOpen,
     address: access.address,
     secret: process.env.MASTRA_JWT_SECRET,
@@ -38,8 +39,8 @@ export async function GET(request: Request) {
 /** The `sub` of the Convex token: who is signed in. Convex has just checked the token. */
 function subjectOf(token: string): string | null {
   try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString());
-    return typeof payload.sub === "string" && payload.sub ? payload.sub : null;
+    const { sub } = decodeJwt(token);
+    return typeof sub === "string" && sub ? sub : null;
   } catch {
     return null;
   }

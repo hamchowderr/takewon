@@ -71,7 +71,7 @@ import {
   readSource,
 } from "@takewon/automation-core";
 import { startSend } from "./send";
-import { finishAgentTool, startAgentStep } from "./agentStep";
+import { decideAgentTool, finishAgentTool, startAgentStep } from "./agentStep";
 import { type Item, recordItems } from "./items";
 import { mustWaitForSlot } from "./runLimit";
 import { getStep, pictureGivenForVideo } from "@takewon/step-catalog";
@@ -102,6 +102,7 @@ import { closeReviewForStep, openReviewForApproval } from "./reviews";
 import { refusalFor } from "./access";
 import { workflowRunGraph } from "./workflows";
 import { runPlaceholders } from "./placeholders";
+import { startStageWork } from "../stages";
 
 // One step may fan out over this many incoming files at most.
 const MAX_JOBS_PER_STEP = 100;
@@ -1405,13 +1406,13 @@ export async function retryAgentStepNow(
   if (!run || (run.status !== "running" && run.status !== "waiting")) return;
   await ctx.db.patch(step._id, { retryAt: undefined });
   if (ask === "pick") {
-    await ctx.scheduler.runAfter(0, internal.moments.pick, { runStepId, live: true });
+    await startStageWork(ctx, internal.moments.pick, { runStepId, live: true }, false);
   } else if (ask === "agent") {
-    await ctx.scheduler.runAfter(0, internal.agentStep.run, { runStepId });
+    await startStageWork(ctx, internal.agentStep.run, { runStepId }, false);
   } else if (ask === "match") {
-    await ctx.scheduler.runAfter(0, internal.broll.match, { runStepId });
+    await startStageWork(ctx, internal.broll.match, { runStepId }, false);
   } else {
-    await ctx.scheduler.runAfter(0, internal.broll.choose, { runStepId });
+    await startStageWork(ctx, internal.broll.choose, { runStepId }, false);
   }
 }
 
@@ -1684,7 +1685,7 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
       return;
     }
     // The words are read in from the toolkit's transcript files, then the jobs queued.
-    await ctx.scheduler.runAfter(0, internal.disclosure.hear, { runStepId: step._id });
+    await startStageWork(ctx, internal.disclosure.hear, { runStepId: step._id }, true);
     return;
   }
 
@@ -1789,6 +1790,8 @@ export async function decideApproval(
   userId: string | null,
   /** Why it was sent back, in the reviewer's words, shown as the step's error. */
   reason?: string,
+  /** For an Agent step's tool that asks first: settings the person changed. */
+  edits?: Record<string, unknown>,
 ): Promise<void> {
   const run = await ctx.db.get(step.runId);
   if (!run) return;
@@ -1804,6 +1807,11 @@ export async function decideApproval(
         message: `Only ${names.join(" or ")}, or a team owner or admin, can decide this.`,
       });
     }
+  }
+  // An Agent step waiting on a tool that asks first carries on either way.
+  if (step.agentPause) {
+    await decideAgentTool(ctx, step, approved, userId, edits, reason);
+    return;
   }
   const steps = await ctx.db
     .query("runSteps")

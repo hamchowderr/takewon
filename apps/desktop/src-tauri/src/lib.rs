@@ -1016,8 +1016,6 @@ async fn check_machine(
 struct StackSaved {
     saved: bool,
     addresses: stack::Addresses,
-    bucket_endpoint: String,
-    bucket_name: String,
     has_admin_key: bool,
     /// The newest backup's folder name, every backup there (newest first), and where
     /// backups go.
@@ -1027,6 +1025,8 @@ struct StackSaved {
     /// The Cloudflare Tunnel made for it, if any, and whether the stack uses it.
     tunnel: Option<tunnel::Saved>,
     uses_tunnel: bool,
+    /// The AI gateway it has a key for.
+    gateway: Option<stack::Gateway>,
 }
 
 #[tauri::command]
@@ -1051,8 +1051,6 @@ fn stack_saved(
             agent: get("AGENT_URL"),
             toolkit: get("TOOLKIT_URL"),
         },
-        bucket_endpoint: get("S3_ENDPOINT_URL"),
-        bucket_name: get("S3_BUCKET_NAME"),
         has_admin_key: !get("CONVEX_ADMIN_KEY").is_empty(),
         last_backup: backups.first().cloned(),
         backups,
@@ -1063,6 +1061,7 @@ fn stack_saved(
         uses_tunnel: get("COMPOSE_PROFILES")
             .split(',')
             .any(|name| name == "tunnel"),
+        gateway: stack::Gateway::saved(&values),
     })
 }
 

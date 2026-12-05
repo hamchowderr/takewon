@@ -17,8 +17,6 @@ export const SLACK_BOT_SCOPES = [
   "im:write",
   // Answering, and posting review activity to the channel the team picks.
   "chat:write",
-  // Copying a teammate's review reply under their own name and picture.
-  "chat:write.customize",
   "channels:read",
   "groups:read",
   "channels:join",
@@ -26,6 +24,8 @@ export const SLACK_BOT_SCOPES = [
   // Telling who wrote: their email address is how the dashboard knows them.
   "users:read",
   "users:read.email",
+  // Turning away workspaces on Slack's free plan, as Slack asks of automation apps.
+  "team.billing:read",
   // Saving a video someone sends the app, straight to the team's storage.
   "files:read",
   // Sending a clip or picture the agent made, so it plays right in the channel.

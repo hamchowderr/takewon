@@ -70,6 +70,10 @@ const RESULTS: Record<string, { ok: boolean; text: string }> = {
   expired: { ok: false, text: "That took too long. Try again." },
   not_ready: { ok: false, text: "Slack is not set up on this dashboard yet" },
   refused: { ok: false, text: "Slack did not allow it. Try again." },
+  free_plan: {
+    ok: false,
+    text: "takewon works with paid Slack workspaces only. Your workspace is on Slack's free plan.",
+  },
   unreachable: { ok: false, text: "Slack could not be reached. Try again in a minute." },
 };
 
@@ -417,7 +421,8 @@ export function SlackCard() {
         <div className="flex flex-col items-start gap-3">
           <p className="text-muted-foreground text-sm">
             Add the agent to your Slack workspace. Slack asks you to allow it, then brings you back
-            here. People on the team can then tag it or message it in Slack.
+            here. People on the team can then tag it or message it in Slack. It works with paid
+            Slack workspaces, not Slack&apos;s free plan.
           </p>
           <Button onClick={() => void onAdd()} disabled={busy !== null}>
             {busy === "save" ? "Opening Slack" : "Add to Slack"}

@@ -88,14 +88,6 @@ export function pickRecording(
   };
 }
 
-/** Text compared without giving away, by how long it takes, how much of it matched. */
-export function sameSecret(a: string, b: string): boolean {
-  if (!a || !b || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 /**
  * How long a watch on a OneDrive lasts. Microsoft allows just under 30 days (42,300
  * minutes); a little less is asked for so a slow clock never makes it refuse.

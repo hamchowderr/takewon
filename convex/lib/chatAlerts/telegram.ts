@@ -1,4 +1,5 @@
 import type { ChatAlert, ChatSender, ChatTarget, SentMessage } from "./index";
+import { replyHint } from "./toolAnswers";
 
 /**
  * Alerts in Telegram: each linked member gets them in their own chat with the
@@ -152,9 +153,12 @@ export const telegramSender: ChatSender = {
   async send(_ctx, alert, target): Promise<SentMessage | null> {
     const text = textFor(alert);
     const keyboard = keyboardFor(alert);
+    // A tool the agent asks about can also be answered by replying; once decided, the
+    // message is rebuilt from `text`, without that line.
+    const hint = alert.toolAsk ? `\n\n${replyHint(alert.toolAsk)}` : "";
     const result = (await call("sendMessage", {
       chat_id: target.address,
-      text,
+      text: `${text}${hint}`.slice(0, 4096),
       link_preview_options: { is_disabled: true },
       ...(keyboard ? { reply_markup: keyboard } : {}),
     })) as { message_id?: number } | null;

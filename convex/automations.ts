@@ -76,7 +76,8 @@ import {
   operationValidator,
   triggerValidator,
 } from "./schema";
-import { HOOK_KEY_MS, hookTrigger, readHookCall, sameSecret } from "./lib/hooks";
+import { sameSecret } from "./lib/hmac";
+import { HOOK_KEY_MS, hookTrigger, readHookCall } from "./lib/hooks";
 import {
   dueSchedules,
   multiTriggerOf,
@@ -1282,7 +1283,7 @@ function pickUpload(
   );
   if (fits.length > 0) return fits[0];
   return ready.length === 0
-    ? "There are no uploads to try it on. Upload a file on the Uploads page first."
+    ? "There are no uploads to try it on. Add a file to the Library first."
     : "None of your uploads is the kind of file this automation starts with.";
 }
 

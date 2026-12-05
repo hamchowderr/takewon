@@ -111,7 +111,7 @@ export async function agentUserFor(request: Request): Promise<string | null> {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${signServerToken(secret, owner)}`,
+        authorization: `Bearer ${await signServerToken(secret, owner)}`,
       },
       body: JSON.stringify({ convexToken: token, ...context }),
     });

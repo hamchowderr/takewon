@@ -28,7 +28,7 @@ export function FactoryPanel({ ticket }: { ticket: Staff }) {
 
   if (factory?.status === "fixed") {
     return (
-      <section aria-label="Factory" className="grid gap-1" data-factory="fixed">
+      <section aria-label="Factory" className="grid min-w-0 grid-cols-1 gap-1" data-factory="fixed">
         <span className="text-muted-foreground text-xs">Factory</span>
         <span className="inline-flex items-center gap-1.5 font-medium">
           <CheckCircle2 className="size-4" aria-hidden="true" />
@@ -38,7 +38,7 @@ export function FactoryPanel({ ticket }: { ticket: Staff }) {
           {factory.beadId ? `${factory.beadId} · ` : ""}
           {factory.fixedAt ? day.format(factory.fixedAt) : ""}
         </span>
-        {factory.reason && <p className="break-words">{factory.reason}</p>}
+        {factory.reason && <p className="wrap-anywhere">{factory.reason}</p>}
       </section>
     );
   }
@@ -57,7 +57,7 @@ export function FactoryPanel({ ticket }: { ticket: Staff }) {
   }
 
   return (
-    <section aria-label="Factory" className="grid gap-1.5" data-factory={factory?.status ?? "no"}>
+    <section aria-label="Factory" className="grid min-w-0 grid-cols-1 gap-1.5" data-factory={factory?.status ?? "no"}>
       <label htmlFor="factory-summary" className="text-muted-foreground text-xs">
         Summary for the Factory
       </label>
