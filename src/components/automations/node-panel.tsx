@@ -204,11 +204,16 @@ export function NodePanel({
   const [values, setValues] = useState(() => fromInput(node.input));
   const [problem, setProblem] = useState<string | null>(null);
   const look = nodeLook(node);
-  const [moreOpen, setMoreOpen] = useState(false);
-  // A part of an Agent step clicked on the canvas: open where it is set and bring it into view.
+  const [moreOpen, setMoreOpen] = useState(show?.part === "model");
+  // The model is set under More options, so a click on the model circle opens them.
+  const [seenShow, setSeenShow] = useState(show);
+  if (seenShow !== show) {
+    setSeenShow(show);
+    if (show?.part === "model") setMoreOpen(true);
+  }
+  // A part of an Agent step clicked on the canvas: bring where it is set into view.
   useEffect(() => {
     if (!show) return;
-    if (show.part === "model") setMoreOpen(true);
     const target =
       show.part === "model"
         ? "fallback"

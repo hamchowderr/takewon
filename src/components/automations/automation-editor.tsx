@@ -446,9 +446,11 @@ function Editor({ automation }: { automation: Loaded }) {
     setAgentShow({ ...part, at: Date.now(), nodeId });
   }
   // Once the step is closed or another is opened, the clicked part no longer applies.
-  useEffect(() => {
-    if (agentShow && selected?.id !== agentShow.nodeId) setAgentShow(undefined);
-  }, [selected?.id, agentShow]);
+  const [shownFor, setShownFor] = useState(selected?.id);
+  if (shownFor !== selected?.id) {
+    setShownFor(selected?.id);
+    if (agentShow && agentShow.nodeId !== selected?.id) setAgentShow(undefined);
+  }
 
   function insertOnEdge(source: string, target: string) {
     setInsertOn({ source, target });

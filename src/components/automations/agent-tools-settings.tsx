@@ -18,7 +18,7 @@ import {
 } from "@takewon/automation-core";
 import { getStep } from "@takewon/step-catalog";
 import { ChevronRight, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { fromInput, StepFields, toInput } from "@/components/steps/step-fields";
 import { Button } from "@/components/ui/button";
@@ -92,9 +92,12 @@ export function AgentTools({
 }) {
   const tools = agentToolsOf(node.input.tools);
   const [open, setOpen] = useState<number | null>(openTool?.tool ?? null);
-  useEffect(() => {
+  // A new click on a tool's circle opens that tool, even after it was closed here.
+  const [seenOpenTool, setSeenOpenTool] = useState(openTool);
+  if (seenOpenTool !== openTool) {
+    setSeenOpenTool(openTool);
     if (openTool?.tool !== undefined) setOpen(openTool.tool);
-  }, [openTool]);
+  }
   const [picking, setPicking] = useState(false);
   const problem = agentToolsProblem(tools);
   const save = (next: AgentTool[]) => {
