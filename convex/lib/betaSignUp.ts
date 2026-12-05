@@ -2,25 +2,15 @@
 // `Authorization: Bearer <BETA_SIGNUP_SECRET>`. Nothing is accepted without that secret,
 // so the list can't be filled from a browser.
 
-const encoder = new TextEncoder();
-
-async function digest(text: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)));
-}
+import { sameSecret } from "./hmac";
 
 /** Whether the request carries BETA_SIGNUP_SECRET, compared in constant time. */
-export async function hasBetaSecret(
+export function hasBetaSecret(
   authorization: string | null,
   secret = process.env.BETA_SIGNUP_SECRET,
-): Promise<boolean> {
+): boolean {
   if (!secret || secret.length < 16 || !authorization?.startsWith("Bearer ")) return false;
-  const [given, wanted] = await Promise.all([
-    digest(authorization.slice("Bearer ".length).trim()),
-    digest(secret),
-  ]);
-  let diff = 0;
-  for (let index = 0; index < wanted.length; index += 1) diff |= given[index]! ^ wanted[index]!;
-  return diff === 0;
+  return sameSecret(authorization.slice("Bearer ".length).trim(), secret);
 }
 
 export type BetaSignUp = {

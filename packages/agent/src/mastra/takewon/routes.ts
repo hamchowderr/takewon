@@ -40,6 +40,7 @@ import {
   agentStepMessage,
   agentStepRequest,
   agentStepResume,
+  stepMemory,
   agentStepSystem,
   answerSchema,
   STEP_FALLBACK,
@@ -118,7 +119,9 @@ async function agentStepHandler(
     }
     requestContext.set(STEP_SKILLS, request.skills);
     requestContext.set(STEP_TOOLS, request.tools);
+    const memory = stepMemory(request, organizationOf(body));
     const options = {
+      ...(memory ? { memory } : {}),
       instructions: agentStepSystem(request),
       requestContext,
       maxSteps: request.maxRounds,

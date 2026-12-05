@@ -98,11 +98,11 @@ describe("a sign-up from the website", () => {
 describe("the endpoint the website posts to", () => {
   test("needs the shared secret", async () => {
     process.env.BETA_SIGNUP_SECRET = "a-long-shared-secret-123";
-    expect(await hasBetaSecret("Bearer a-long-shared-secret-123")).toBe(true);
-    expect(await hasBetaSecret("Bearer a-long-shared-secret-124")).toBe(false);
-    expect(await hasBetaSecret(null)).toBe(false);
+    expect(hasBetaSecret("Bearer a-long-shared-secret-123")).toBe(true);
+    expect(hasBetaSecret("Bearer a-long-shared-secret-124")).toBe(false);
+    expect(hasBetaSecret(null)).toBe(false);
     delete process.env.BETA_SIGNUP_SECRET;
-    expect(await hasBetaSecret("Bearer a-long-shared-secret-123")).toBe(false);
+    expect(hasBetaSecret("Bearer a-long-shared-secret-123")).toBe(false);
   });
 
   test("keeps only fields of the right shape", () => {

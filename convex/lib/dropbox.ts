@@ -3,6 +3,7 @@
 // pieces. No database or network here.
 
 import { PRODUCT_NAME } from "@takewon/automation-core";
+import { hmacHex } from "./hmac";
 
 /** One entry in a Dropbox folder listing (files/list_folder). */
 export interface DropboxEntry {
@@ -108,23 +109,7 @@ export function isInside(folderPath: string, filePath: string): boolean {
  * as lowercase hex in X-Dropbox-Signature.
  */
 export async function signatureOf(secret: string, body: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
-  return Array.from(new Uint8Array(signed), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** Text compared without giving away, by how long it takes, how much of it matched. */
-export function sameSecret(a: string, b: string): boolean {
-  if (!a || !b || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+  return await hmacHex(secret, body);
 }
 
 /**
