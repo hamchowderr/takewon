@@ -1,5 +1,7 @@
 import { execSync } from "node:child_process";
 
+import type { Locator, Page } from "@playwright/test";
+
 import { expect, test } from "./test";
 
 // Creators and their usage rights in a real browser: a team adds a creator from the main
@@ -9,8 +11,35 @@ import { expect, test } from "./test";
 const stamp = Date.now().toString(36);
 const SHOTS = process.env.CREATOR_SHOTS;
 
-function daysFromNow(days: number): string {
-  return new Date(Date.now() + days * 24 * 3600 * 1000).toISOString().slice(0, 10);
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** Picks the day `days` from now in a date picker, through its year and month dropdowns. */
+async function pickDaysFromNow(page: Page, trigger: Locator, days: number) {
+  const day = new Date(Date.now() + days * 24 * 3600 * 1000);
+  await trigger.click();
+  const popover = page.getByRole("dialog");
+  await popover.getByLabel("Choose the Year").selectOption(String(day.getFullYear()));
+  await popover.getByLabel("Choose the Month").selectOption(String(day.getMonth()));
+  await popover
+    .getByRole("button", {
+      name: new RegExp(
+        `${MONTHS[day.getMonth()]} ${day.getDate()}(st|nd|rd|th), ${day.getFullYear()}`,
+      ),
+    })
+    .click();
 }
 
 test("a creator's deals are kept on their page, and the team hears a week before one ends", async ({
@@ -49,8 +78,9 @@ test("a creator's deals are kept on their page, and the team hears a week before
   const creatorUrl = page.url();
 
   const add = page.getByRole("form", { name: "Add a deal" });
-  await add.getByLabel("Client").selectOption({ label: "Acme" });
-  await add.getByLabel("Last day of use").fill(daysFromNow(3));
+  await add.getByRole("combobox", { name: "Client" }).click();
+  await page.getByRole("option", { name: "Acme" }).click();
+  await pickDaysFromNow(page, add.getByLabel("Last day of use"), 3);
   await add.getByRole("radio", { name: "Paid ads" }).click();
   await add.getByLabel(/Note/).fill("Whitelisted on Meta");
   await add.getByRole("button", { name: "Add deal" }).click();
@@ -58,7 +88,7 @@ test("a creator's deals are kept on their page, and the team hears a week before
   await expect(acme.getByText(/Last day .*, in 3 days/)).toHaveAttribute("data-tone", "soon");
   await expect(acme.getByText("Paid ads. Whitelisted on Meta")).toBeVisible();
 
-  await add.getByLabel("Last day of use").fill(daysFromNow(70));
+  await pickDaysFromNow(page, add.getByLabel("Last day of use"), 70);
   await add.getByRole("radio", { name: "Organic" }).click();
   await add.getByRole("button", { name: "Add deal" }).click();
   await expect(page.locator('[data-deal="Your own content"]')).toBeVisible();

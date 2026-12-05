@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { KindIcon, StatusIcon, statusLabel } from "@/components/projects/slot-status";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,7 +21,7 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
-import { dayKey, DUE_HOUR, fromInputValue, timeLabel, toInputValue } from "./dates";
+import { DUE_HOUR, fromInputValue, timeLabel, toInputValue } from "./dates";
 import { type LibraryFile, LibraryPicker, PickedFiles } from "./library-picker";
 import { movePostLocally, setDueLocally } from "./optimistic";
 import { type Dragged, type Due, PlatformMark, type Post, type Waiting } from "./entries";
@@ -628,7 +629,6 @@ function PostDetails({ post, onClose }: { post: Post; onClose: () => void }) {
 
 function DueDetails({ due }: { due: Due }) {
   const setDue = useMutation(api.calendar.setDue).withOptimisticUpdate(setDueLocally);
-  const value = due.dueAt === null ? "" : dayKey(due.dueAt);
   return (
     <div className="flex flex-col gap-4">
       <p className="flex items-center gap-2 text-sm">
@@ -641,14 +641,17 @@ function DueDetails({ due }: { due: Due }) {
         </Link>
       </p>
       <Field id="due-day" label="Due">
-        <Input
+        <DatePicker
           id="due-day"
-          type="date"
-          value={value}
-          onChange={(event) => {
-            if (!event.target.value) return;
-            const [y, m, d] = event.target.value.split("-").map(Number);
-            const dueAt = new Date(y, m - 1, d, DUE_HOUR).getTime();
+          value={due.dueAt === null ? undefined : new Date(due.dueAt)}
+          onChange={(day) => {
+            if (!day) return;
+            const dueAt = new Date(
+              day.getFullYear(),
+              day.getMonth(),
+              day.getDate(),
+              DUE_HOUR,
+            ).getTime();
             void attempt(
               () => setDue({ deliverableId: due._id, dueAt }),
               "The due date could not be saved.",

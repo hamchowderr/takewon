@@ -8,6 +8,7 @@ import { StickyNote, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 export const NOTE_PREFIX = "note:";
@@ -121,7 +122,7 @@ function NoteNode({ data, selected }: NodeProps<NoteFlowNode>) {
           {text}
         </p>
       ) : (
-        <textarea
+        <Textarea
           aria-label="Note"
           value={text}
           maxLength={2000}
@@ -135,7 +136,7 @@ function NoteNode({ data, selected }: NodeProps<NoteFlowNode>) {
             setText(event.target.value);
             save(event.target.value);
           }}
-          className="nodrag nowheel min-h-0 flex-1 resize-none bg-transparent px-2.5 pb-2 text-sm text-amber-950 outline-none placeholder:text-amber-700/60 dark:text-amber-50 dark:placeholder:text-amber-300/50"
+          className="nodrag nowheel field-sizing-fixed min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-2.5 pt-0 pb-2 text-sm text-amber-950 shadow-none placeholder:text-amber-700/60 focus-visible:ring-0 md:text-sm dark:bg-transparent dark:text-amber-50 dark:placeholder:text-amber-300/50"
         />
       )}
     </div>
