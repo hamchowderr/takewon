@@ -194,26 +194,200 @@ button:focus-visible {
   display: none !important;
 }
 
-/* Running the whole product on this computer. */
+/* Running the whole product on this computer: the parts beside, the form in panels. */
+#app:has(> .run) {
+  display: block;
+  place-items: normal;
+  padding: 0;
+}
 .run {
-  max-width: 520px;
+  /* Hints sit on grey panels here, so they need a darker grey to stay readable. */
+  --muted-foreground: oklch(0.48 0 0);
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  min-height: 100vh;
 }
-.run h2 {
-  font-size: 14px;
+.run-side {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 32px 28px;
+  background: var(--surface);
+}
+.run-side .brand {
+  margin-bottom: 32px;
+}
+.run-side h1 {
+  font-size: 20px;
+}
+.run-side .lead {
+  font-size: 13px;
+  margin-bottom: 28px;
+}
+.parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.part {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: calc(var(--radius) * 0.8);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.part:hover {
+  background: var(--selected);
+}
+.part-mark {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--background);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+[data-part="check"][data-state="done"] .part-mark {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+[data-part="check"][data-state="blocked"] .part-mark {
+  color: var(--destructive);
+}
+[data-part][data-state="done"] .part-mark {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.part[aria-current="step"] {
+  background: var(--selected);
+  font-weight: 500;
+}
+.part[aria-current="step"] .part-mark {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.part:disabled {
+  color: var(--muted-foreground);
+  cursor: default;
+}
+.part:disabled:hover {
+  background: none;
+}
+.run-side .back {
+  margin-top: auto;
+  align-self: flex-start;
+  color: var(--muted-foreground);
+}
+
+.run-main {
+  justify-self: center;
+  width: 100%;
+  max-width: 720px;
+  /* The step sits in the middle of the window, both ways. */
+  min-height: 100vh;
+  padding: 40px;
+  display: grid;
+  align-content: center;
+  gap: 16px;
+}
+.settings {
+  display: grid;
+  gap: 16px;
+}
+.panel {
+  padding: 24px;
+  border-radius: calc(var(--radius) * 1.4);
+  background: var(--background);
+  box-shadow:
+    0 0 0 1px oklch(0.145 0 0 / 0.06),
+    0 1px 2px oklch(0.145 0 0 / 0.04);
+  scroll-margin-top: 32px;
+}
+.panel h2 {
+  font-size: 15px;
   font-weight: 600;
-  margin: 32px 0 8px;
+  margin: 0 0 4px;
 }
-.run .hint {
+/* One setup step on screen at a time, headed like a page. */
+.settings .step {
+  padding: 32px;
+}
+.settings .step h2 {
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+.step-count {
+  margin: 0 0 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.panel > .hint {
+  margin-bottom: 20px;
+}
+.hint {
   color: var(--muted-foreground);
   margin: 0 0 12px;
 }
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  margin-bottom: 16px;
+}
+.field > span {
+  font-size: 13px;
+  font-weight: 500;
+}
+.field small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.field a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+.run input:not([type="radio"]),
+.run select {
+  width: 100%;
+  height: 38px;
+}
+.with-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: start;
+}
+.with-button .find-domains {
+  height: 38px;
+  margin-top: 25px;
+}
+
 .items,
 .steps {
   list-style: none;
-  margin: 0 0 12px;
+  margin: 0 0 16px;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 .item {
   display: flex;
@@ -230,21 +404,19 @@ button:focus-visible {
   font-size: 12px;
   background: var(--surface);
 }
+.item.ok .mark {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
 .item.fail .mark {
   color: var(--destructive);
 }
 .item .detail {
   color: var(--muted-foreground);
 }
-.field {
-  display: grid;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-.field small {
-  color: var(--muted-foreground);
-}
-.here .actions {
+
+.here .actions,
+.restore-confirm .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -272,22 +444,20 @@ button:focus-visible {
   flex: 1 1 200px;
   width: auto;
 }
+
 .ways {
   border: 0;
-  margin: 0 0 16px;
+  margin: 0 0 20px;
   padding: 0;
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-}
-.ways legend {
-  padding: 0;
-  margin-bottom: 8px;
 }
 .way {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: var(--radius);
   background: var(--surface);
   cursor: pointer;
@@ -297,20 +467,40 @@ button:focus-visible {
 }
 .way input {
   flex: none;
-  height: auto;
   margin: 3px 0 0;
   accent-color: var(--primary);
+}
+.way span {
+  display: grid;
+  gap: 2px;
 }
 .way small {
   color: var(--muted-foreground);
 }
-.cloudflare .find-domains {
-  margin: 0 0 12px;
+.preview:empty {
+  display: none;
 }
-.field a {
-  color: inherit;
-  text-underline-offset: 2px;
+
+.save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 8px 0 40px;
 }
+.save-bar .error {
+  margin: 0 auto 0 0;
+}
+/* Back sits at the start and Next at the end, with any error between them. */
+.save-bar .step-back {
+  order: -1;
+  height: 40px;
+}
+.save-bar .step-back + .primary,
+.save-bar .error[hidden] ~ .primary {
+  margin-left: auto;
+}
+
 .steps li {
   color: var(--muted-foreground);
   padding-left: 26px;
@@ -342,6 +532,7 @@ button:focus-visible {
   height: 36px;
   padding: 0 16px;
   border-radius: calc(var(--radius) * 0.8);
+  font-weight: 500;
 }
 .primary {
   border: 0;
@@ -353,6 +544,13 @@ button:focus-visible {
   background: var(--background);
   color: inherit;
 }
+.secondary:hover {
+  background: var(--surface);
+}
+.save-bar .primary {
+  height: 40px;
+  padding: 0 22px;
+}
 .link {
   border: 0;
   background: none;
@@ -361,10 +559,30 @@ button:focus-visible {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.run .back {
-  margin-top: 32px;
-}
 .run-here {
   margin-top: 32px;
   color: var(--muted-foreground);
+}
+
+@media (max-width: 860px) {
+  .run {
+    grid-template-columns: 1fr;
+  }
+  .run-side {
+    position: static;
+    height: auto;
+  }
+  .parts,
+  .run-side .back {
+    display: none;
+  }
+  .run-main {
+    min-height: 0;
+    padding: 24px 16px 0;
+    align-content: start;
+  }
+  .row,
+  .ways {
+    grid-template-columns: 1fr;
+  }
 }
