@@ -70,7 +70,7 @@ const PAGES: Array<[match: RegExp, videos: number[]]> = [
   [/^\/settings\/team(\/|$)/, [10]],
   [/^\/settings\/notifications/, [28]],
   [/^\/settings\/(integrations\/)?(slack|discord|telegram|teams)(\/|$)/, [28]],
-  [/^\/settings\/(integrations\/)?(zoom|google-meet|microsoft|dropbox)(\/|$)/, [27]],
+  [/^\/settings\/(integrations\/)?(zoom|google-meet|microsoft|dropbox|google-drive)(\/|$)/, [27]],
   [/^\/settings\/runs/, [13]],
 ];
 

@@ -19,6 +19,7 @@ import {
   TeamSettings,
 } from "./settings-view";
 import { DropboxCard } from "./dropbox-card";
+import { GoogleDriveCard } from "./google-drive-card";
 import { GoogleMeetCard } from "./google-meet-card";
 import { MicrosoftCard } from "./microsoft-card";
 import { OneDriveCard } from "./onedrive-card";
@@ -50,6 +51,7 @@ const APPS: Record<IntegrationSlug, () => React.ReactNode> = {
   microsoft: MicrosoftCard,
   teams: TeamsCard,
   dropbox: DropboxCard,
+  "google-drive": GoogleDriveCard,
   onedrive: OneDriveCard,
   mcp: McpSettings,
 };

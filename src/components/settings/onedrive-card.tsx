@@ -9,10 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { TabsContent } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
-import { SettingsSection } from "./settings-shell";
+import { OneDriveFolders, OneDriveImports, OneDriveSends } from "./onedrive-folders";
+import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What the OneDrive page says when Microsoft sends someone back, by the result in the address. */
 export const ONEDRIVE_RESULTS: Record<string, { ok: boolean; text: string }> = {
@@ -95,82 +97,101 @@ export function OneDriveCard() {
 
   return (
     <SettingsSection data-onedrive-card>
-      <section className="flex flex-col gap-3" aria-label="Your OneDrive">
-        {me ? (
-          <>
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="min-w-0">
-                Connected as <span className="font-medium">{me.name}</span>
-                {me.email && <span className="text-muted-foreground"> · {me.email}</span>}
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy !== null}
-                onClick={() =>
-                  run(
-                    "disconnect",
-                    () => disconnect({ organizationId: team.id }),
-                    "Your OneDrive is disconnected",
-                  )
-                }
-              >
-                Disconnect
-              </Button>
-            </div>
-            {me.needsReconnect && (
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="text-destructive">
-                  Microsoft stopped accepting your sign-in, so nothing new comes in.
-                </span>
-                <Button size="sm" disabled={busy !== null} onClick={connect}>
-                  Connect again
-                </Button>
-              </div>
-            )}
-            <div className="flex items-start gap-3">
-              <Switch
-                id="onedrive-auto"
-                checked={me.autoImport}
-                disabled={busy !== null}
-                onCheckedChange={(checked) =>
-                  run("auto", () => setAutoImport({ organizationId: team.id, autoImport: checked }))
-                }
-              />
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="onedrive-auto">Bring in new files by themselves</Label>
+      <SettingsTabs
+        label="OneDrive"
+        tabs={[
+          { id: "connection", label: "Connection" },
+          ...(me !== null || drive.imports.length > 0 || drive.sends.length > 0
+            ? [{ id: "folders", label: "Folders" }]
+            : []),
+        ]}
+      >
+        <TabsContent value="connection" className="flex flex-col gap-8">
+          <section className="flex flex-col gap-3" aria-label="Your OneDrive">
+            {me ? (
+              <>
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="min-w-0">
+                    Connected as <span className="font-medium">{me.name}</span>
+                    {me.email && <span className="text-muted-foreground"> · {me.email}</span>}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      run(
+                        "disconnect",
+                        () => disconnect({ organizationId: team.id }),
+                        "Your OneDrive is disconnected",
+                      )
+                    }
+                  >
+                    Disconnect
+                  </Button>
+                </div>
+                {me.needsReconnect && (
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-destructive">
+                      Microsoft stopped accepting your sign-in, so nothing new comes in.
+                    </span>
+                    <Button size="sm" disabled={busy !== null} onClick={connect}>
+                      Connect Again
+                    </Button>
+                  </div>
+                )}
+                <div className="flex items-start gap-3">
+                  <Switch
+                    id="onedrive-auto"
+                    checked={me.autoImport}
+                    disabled={busy !== null}
+                    onCheckedChange={(checked) =>
+                      run("auto", () =>
+                        setAutoImport({ organizationId: team.id, autoImport: checked }),
+                      )
+                    }
+                  />
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor="onedrive-auto">Bring in new files by themselves</Label>
+                    <p className="text-muted-foreground text-sm">
+                      When a video, sound or picture is added to a folder you watch, it goes to the
+                      Library and starts any automation set to run on an upload. Documents and other
+                      files stay in OneDrive.
+                    </p>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
                 <p className="text-muted-foreground text-sm">
-                  When a video, sound or picture is added to a folder you watch, it goes to the
-                  Library and starts any automation set to run on an upload. Documents and other
-                  files stay in OneDrive.
+                  Connect your OneDrive, then tick the folders to bring in. Their footage comes into
+                  the Library, now and whenever more is added, and automations can send finished
+                  clips back to OneDrive.
                 </p>
-              </div>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="text-muted-foreground text-sm">
-              Connect your OneDrive, then tick the folders to bring in. Their footage comes into the
-              Library, now and whenever more is added, and automations can send finished clips back
-              to OneDrive.
-            </p>
-            <div>
-              <Button size="sm" disabled={busy !== null} onClick={connect}>
-                {busy === "connect" ? "Opening Microsoft" : "Connect OneDrive"}
-              </Button>
-            </div>
-          </>
-        )}
-        {drive.others.length > 0 && (
-          <p className="text-muted-foreground text-sm">
-            Also connected on this team:{" "}
-            {drive.others
-              .map((one) => (one.memberName ? `${one.memberName} (${one.name})` : one.name))
-              .join(", ")}
-            .
-          </p>
-        )}
-      </section>
+                <div>
+                  <Button size="sm" disabled={busy !== null} onClick={connect}>
+                    {busy === "connect" ? "Opening Microsoft" : "Connect OneDrive"}
+                  </Button>
+                </div>
+              </>
+            )}
+            {drive.others.length > 0 && (
+              <p className="text-muted-foreground text-sm">
+                Also connected on this team:{" "}
+                {drive.others
+                  .map((one) => (one.memberName ? `${one.memberName} (${one.name})` : one.name))
+                  .join(", ")}
+                .
+              </p>
+            )}
+          </section>
+        </TabsContent>
+        <TabsContent value="folders" className="flex flex-col gap-8">
+          {me && <OneDriveFolders watched={me.folders} />}
+          {drive.imports.length > 0 && <OneDriveImports imports={drive.imports} />}
+          {drive.sends.length > 0 && <OneDriveSends sends={drive.sends} />}
+        </TabsContent>
+      </SettingsTabs>
     </SettingsSection>
   );
 }

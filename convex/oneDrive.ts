@@ -1,16 +1,19 @@
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
+  type ActionCtx,
   internalAction,
   internalMutation,
+  internalQuery,
   mutation,
   type MutationCtx,
   query,
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { encryptSecret } from "./lib/crypto";
+import { decryptSecret, encryptSecret } from "./lib/crypto";
+import { foldersOf, forgetFolders } from "./oneDriveFiles";
 
 /**
  * OneDrive files. A member connects their own OneDrive from Settings, picks folders, and
@@ -24,6 +27,8 @@ import { encryptSecret } from "./lib/crypto";
 
 /** A sign-in started from the OneDrive page must come back within this long. */
 const START_TTL_MS = 15 * 60 * 1000;
+/** An access token with less than this left is renewed before it is used. */
+const RENEW_MS = 5 * 60 * 1000;
 
 /**
  * What the dashboard asks Microsoft for: who you are, and reading and writing your own
@@ -55,7 +60,7 @@ export function redirectUri(): string {
 }
 
 /** Whether this dashboard has a Microsoft app set up. */
-function ready(): boolean {
+export function ready(): boolean {
   return Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
 }
 
@@ -94,6 +99,16 @@ export const forTeam = query({
       const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
       others.push({ name: one.name, memberName: by?.name ?? null });
     }
+    const imports = await ctx.db
+      .query("oneDriveImports")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .order("desc")
+      .take(20);
+    const sends = await ctx.db
+      .query("oneDriveSends")
+      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
+      .order("desc")
+      .take(10);
     return {
       ready: ready(),
       me: mine
@@ -103,9 +118,33 @@ export const forTeam = query({
             connectedAt: mine.connectedAt,
             autoImport: mine.autoImport,
             needsReconnect: mine.needsReconnect ?? false,
+            folders: (await foldersOf(ctx, mine._id)).map((one) => ({
+              _id: one._id,
+              folderId: one.folderId,
+              path: one.path,
+            })),
           }
         : null,
       others,
+      imports: imports.map((one) => ({
+        _id: one._id,
+        name: one.name,
+        path: one.path,
+        status: one.status,
+        error: one.error ?? null,
+      })),
+      sends: sends.map((one) => ({
+        _id: one._id,
+        name: one.name,
+        automationName: one.automationName,
+        folder: one.folder,
+        oneDrivePath: one.oneDrivePath ?? null,
+        webUrl: one.webUrl ?? null,
+        size: one.size,
+        offset: one.offset,
+        status: one.status,
+        error: one.error ?? null,
+      })),
     };
   },
 });
@@ -151,6 +190,10 @@ export const setAutoImport = mutation({
       throw new ConvexError({ code: "not_connected", message: "Connect your OneDrive first." });
     }
     await ctx.db.patch(mine._id, { autoImport: args.autoImport });
+    // Switched back on: what was added meanwhile comes in now, not at the next sweep.
+    if (args.autoImport && !mine.autoImport) {
+      await ctx.scheduler.runAfter(0, internal.oneDriveWatch.check, { connectionId: mine._id });
+    }
   },
 });
 
@@ -167,6 +210,23 @@ export const disconnect = mutation({
 
 /** Removes a OneDrive connection and everything kept only for it. */
 async function forget(ctx: MutationCtx, row: Doc<"oneDriveConnections">): Promise<void> {
+  await forgetFolders(ctx, row._id);
+  // Automations that sent files to it stop doing so.
+  const automations = await ctx.db
+    .query("automations")
+    .withIndex("by_organization", (q) => q.eq("organizationId", row.organizationId))
+    .take(500);
+  for (const automation of automations) {
+    if (automation.oneDriveSend?.connectionId === row._id) {
+      await ctx.db.patch(automation._id, { oneDriveSend: undefined });
+    }
+  }
+  if (row.subscriptionId) {
+    await ctx.scheduler.runAfter(0, internal.oneDriveWatch.unwatch, {
+      subscriptionId: row.subscriptionId,
+      refreshTokenCipher: row.refreshTokenCipher,
+    });
+  }
   await ctx.db.delete(row._id);
 }
 
@@ -177,7 +237,7 @@ interface MicrosoftTokens {
 }
 
 /** Trades a code or a refresh token for new tokens. Null when Microsoft refuses. */
-async function tokens(form: Record<string, string>): Promise<MicrosoftTokens | null> {
+export async function tokens(form: Record<string, string>): Promise<MicrosoftTokens | null> {
   const response = await fetch(`${loginBase()}/oauth2/v2.0/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -297,3 +357,69 @@ export const finishLink = internalAction({
     }
   },
 });
+
+// Tokens.
+
+export const connection = internalQuery({
+  args: { connectionId: v.id("oneDriveConnections") },
+  handler: async (ctx, args) => await ctx.db.get(args.connectionId),
+});
+
+export const patchConnection = internalMutation({
+  args: {
+    connectionId: v.id("oneDriveConnections"),
+    fields: v.object({
+      accessTokenCipher: v.optional(v.string()),
+      refreshTokenCipher: v.optional(v.string()),
+      expiresAt: v.optional(v.number()),
+      needsReconnect: v.optional(v.boolean()),
+      lastCheckedAt: v.optional(v.number()),
+      subscriptionId: v.optional(v.string()),
+      subscriptionExpiresAt: v.optional(v.number()),
+      clientState: v.optional(v.string()),
+      deltaLink: v.optional(v.string()),
+    }),
+  },
+  handler: async (ctx, { connectionId, fields }) => {
+    if (await ctx.db.get(connectionId)) await ctx.db.patch(connectionId, fields);
+  },
+});
+
+export class OneDriveSignInError extends Error {}
+
+/**
+ * A working access token for a connected OneDrive, renewed when it runs low. Microsoft
+ * may hand out a new refresh token each time, so the new one is kept.
+ */
+export async function accessTokenFor(
+  ctx: ActionCtx,
+  connectionId: Id<"oneDriveConnections">,
+): Promise<string> {
+  const row: Doc<"oneDriveConnections"> | null = await ctx.runQuery(internal.oneDrive.connection, {
+    connectionId,
+  });
+  if (!row) throw new OneDriveSignInError("This OneDrive is no longer connected.");
+  if (row.expiresAt - Date.now() > RENEW_MS) return await decryptSecret(row.accessTokenCipher);
+  const token = await tokens({
+    grant_type: "refresh_token",
+    refresh_token: await decryptSecret(row.refreshTokenCipher),
+  });
+  if (!token) {
+    await ctx.runMutation(internal.oneDrive.patchConnection, {
+      connectionId,
+      fields: { needsReconnect: true },
+    });
+    throw new OneDriveSignInError(
+      "Microsoft no longer accepts this OneDrive's sign-in. Connect it again in Settings.",
+    );
+  }
+  await ctx.runMutation(internal.oneDrive.patchConnection, {
+    connectionId,
+    fields: {
+      accessTokenCipher: await encryptSecret(token.access_token),
+      refreshTokenCipher: await encryptSecret(token.refresh_token),
+      expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
+    },
+  });
+  return token.access_token;
+}

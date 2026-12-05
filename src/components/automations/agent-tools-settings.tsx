@@ -35,6 +35,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldLabel } from "@/lib/catalog";
 
@@ -341,6 +342,23 @@ function ToolEditor({
           </Collapsible>
         )}
       </section>
+
+      <Field orientation="horizontal" className="items-start">
+        <Switch
+          id={id("ask")}
+          checked={tool.askFirst}
+          onCheckedChange={(on) => onChange({ ...tool, askFirst: on })}
+        />
+        <div className="flex flex-col gap-1">
+          <FieldLabel htmlFor={id("ask")} className="font-normal">
+            Ask a Person First
+          </FieldLabel>
+          <FieldDescription className="text-sm">
+            Each use waits until someone on the team approves it. They can change what the agent
+            decided, or say no and tell it why.
+          </FieldDescription>
+        </div>
+      </Field>
 
       <Field>
         <FieldLabel htmlFor={id("uses")}>Most Uses in One Run</FieldLabel>
