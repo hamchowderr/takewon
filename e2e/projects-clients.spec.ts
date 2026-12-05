@@ -50,7 +50,7 @@ test("a client's project is laid out from a package and worked through", async (
   await page.getByLabel("Heading font", { exact: true }).fill("Acme Sans");
   await page.getByRole("button", { name: "Save brand kit" }).click();
   await expect(page.getByText("Saved").first()).toBeVisible();
-  await page.getByRole("link", { name: "Open client" }).click();
+  await page.getByRole("link", { name: "Back to client" }).click();
   await expect(page.getByText(/Its own font Acme Sans/)).toBeVisible();
   await page.getByLabel("Folder", { exact: true }).fill("Deliveries/Acme");
   await page

@@ -621,9 +621,9 @@ export function KitEditor({ clientId, mine }: { clientId?: Id<"clients">; mine?:
     <>
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant="ghost" size="icon" className="-ml-2">
-          <Link href="/brand" transitionTypes={["nav-back"]}>
+          <Link href={clientId ? `/clients/${clientId}` : "/brand"} transitionTypes={["nav-back"]}>
             <ArrowLeft />
-            <span className="sr-only">Back to brand kits</span>
+            <span className="sr-only">{clientId ? "Back to client" : "Back to brand kits"}</span>
           </Link>
         </Button>
         <div className="flex flex-col gap-0.5">
@@ -638,11 +638,6 @@ export function KitEditor({ clientId, mine }: { clientId?: Id<"clients">; mine?:
                 : "Set once. Every automation uses it by itself, and each client's kit fills in on top of it."}
           </p>
         </div>
-        {clientId && loaded && (
-          <Button asChild variant="ghost" size="sm" className="ml-auto">
-            <Link href={`/clients/${clientId}`}>Open client</Link>
-          </Button>
-        )}
         {!clientId && !mine && loaded?.canEdit && (
           <Button asChild variant="secondary" size="sm" className="ml-auto">
             <Link href="/brand/style-setup">Set up my style</Link>
@@ -658,8 +653,8 @@ export function KitEditor({ clientId, mine }: { clientId?: Id<"clients">; mine?:
       ) : loaded === null ? (
         <p className="text-muted-foreground rounded-xl bg-surface px-4 py-3 text-sm">
           This client is gone.{" "}
-          <Link href="/brand" className="underline underline-offset-4">
-            Back to brand kits
+          <Link href="/clients" className="underline underline-offset-4">
+            Back to clients
           </Link>
         </p>
       ) : (
