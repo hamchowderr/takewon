@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/catalog";
 
+import { AgentTestResult } from "./agent-test-result";
 import { RunDialog } from "./run-dialog";
 import { RunStatusBadge, shownStatus } from "./run-status";
 import { StepFacts, StepFiles } from "./run-steps";
@@ -38,6 +39,7 @@ export function StepTest({
   const run = useQuery(api.runs.get, runId ? { runId } : "skip");
   const step = run?.steps[0];
   const going = step !== undefined && (step.status === "running" || step.status === "pending");
+  const agent = node.kind === "agent";
 
   return (
     <section aria-label="Test this step" className="flex flex-col gap-3 pt-2">
@@ -46,6 +48,7 @@ export function StepTest({
           <h3 className="text-sm font-medium">Test this step</h3>
           <p className="text-muted-foreground text-xs">
             Runs just this step on one file. Nothing after it runs.
+            {agent && " Nothing is sent out of takewon and nobody is asked."}
           </p>
         </div>
         <Button
@@ -86,8 +89,12 @@ export function StepTest({
             </Alert>
           )}
           <StepFacts facts={step.facts} />
+          {agent && <AgentTestResult step={step} toolsInput={node.input.tools} />}
           <StepFiles label="Files from the test" files={step.outputs} className="sm:grid-cols-2" />
-          {step.status === "done" && step.outputs.length === 0 && step.facts.length === 0 && (
+          {step.status === "done" &&
+            step.outputs.length === 0 &&
+            step.facts.length === 0 &&
+            !step.answer && (
             <p className="text-muted-foreground text-sm">Finished, with nothing to show.</p>
           )}
           <Link

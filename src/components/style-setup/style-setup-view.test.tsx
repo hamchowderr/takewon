@@ -152,6 +152,29 @@ describe("the style setup", () => {
     expect(screen.getAllByText("From your answers").length).toBeGreaterThan(0);
   });
 
+  test("shows what an answer looks like while it is pointed at, else the last one picked", async () => {
+    const user = page();
+    await user.click(screen.getByRole("radio", { name: "Four questions" }));
+    const example = () => screen.getByRole("figure");
+    expect(example().getAttribute("data-example")).toBe("/examples/motion/preset-calm-creator.mp4");
+
+    await user.hover(screen.getByRole("radio", { name: /Bold and loud/ }));
+    expect(example().getAttribute("data-example")).toBe("/examples/motion/preset-bold-hook.mp4");
+    expect(example().textContent).toBe("Example: Bold Hook");
+    await user.unhover(screen.getByRole("radio", { name: /Bold and loud/ }));
+    expect(example().getAttribute("data-example")).toBe("/examples/motion/preset-calm-creator.mp4");
+
+    await user.hover(screen.getByRole("radio", { name: /One word at a time/ }));
+    expect(example().getAttribute("data-example")).toBe("live");
+    expect(example().textContent).toBe("Example: One word at a time in #5B3DF5");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "What is your main colour?" }), {
+      target: { value: "#E4572E" },
+    });
+    await user.unhover(screen.getByRole("radio", { name: /One word at a time/ }));
+    expect(example().textContent).toBe("Example: Big words in #E4572E");
+  });
+
   test("won't take a colour it can't use", async () => {
     const user = page();
     await user.click(screen.getByRole("radio", { name: "Four questions" }));

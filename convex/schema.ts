@@ -1174,6 +1174,9 @@ export default defineSchema({
     toolDecided: v.optional(v.union(v.literal("approved"), v.literal("declined"))),
     // An Agent step's tool calls so far in this run, by tool name, for its most uses.
     toolUses: v.optional(v.record(v.string(), v.number())),
+    // In a test of an Agent step: the tool calls that would have sent files out of takewon,
+    // which a test does not run, with what the agent gave each.
+    wouldSend: v.optional(v.array(v.object({ tool: v.string(), input: v.any() }))),
     // An Agent step's answer, in the shape its settings ask for. Later steps read it as
     // steps.<id>.result.
     answer: v.optional(v.any()),

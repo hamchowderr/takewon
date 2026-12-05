@@ -821,3 +821,109 @@ describe("Agent step tools", () => {
     expect((await state()).agent.error).toBe('Say when the agent should use "trim_video".');
   });
 });
+
+describe("testing an Agent step", () => {
+  const UPLOAD = {
+    type: "step:storage-upload-s3",
+    name: "upload_to_s3",
+    whenToUse: "When the clip is ready to keep.",
+    fixed: {},
+    decides: ["filename"],
+    maxUses: 2,
+  };
+  const TRIM = {
+    type: "step:video-trim",
+    name: "trim_video",
+    whenToUse: "When the clip is too long.",
+    fixed: { start: "00:00:00" },
+    decides: ["end"],
+    maxUses: 1,
+  };
+
+  /** Starts the automation and marks its run as a test of the Agent step before it works. */
+  async function testRun(tool: Record<string, unknown>, input: Record<string, unknown>) {
+    vi.useFakeTimers();
+    const asked = agentReplies([
+      { body: { paused: { ...PAUSED, tool: tool.name, input } } },
+      { body: { answer: { text: "Kept it." } } },
+    ]);
+    const set = await setUp({ prompt: "Keep the clip.", tools: [tool] });
+    await connectToolkit(set.t);
+    await set.start();
+    const { run } = await set.state();
+    await set.t.run((ctx) => ctx.db.patch(run._id, { test: "agent" }));
+    await set.t.finishAllScheduledFunctions(vi.runAllTimers);
+    return { ...set, asked };
+  }
+
+  test("a tool that sends files out does not run; the test shows what it would have sent", async () => {
+    const { t, state, asked } = await testRun(UPLOAD, {
+      file: "interview cut.mp4",
+      filename: "keep.mp4",
+    });
+    const { agent } = await state();
+    expect(agent.status).toBe("done");
+    expect(agent.jobIds).toEqual([]);
+    expect(await t.run((ctx) => ctx.db.query("jobs").collect())).toEqual([]);
+    expect(agent.toolUses).toEqual({ upload_to_s3: 1 });
+    expect(agent.wouldSend).toEqual([
+      { tool: "upload_to_s3", input: { file: "interview cut.mp4", filename: "keep.mp4" } },
+    ]);
+    // The agent is told it was a test and carries on.
+    expect(asked.at(-1)!.body.resume).toMatchObject({
+      result: { test: expect.stringContaining("nothing was sent") },
+    });
+    expect(agent.answer).toEqual({ text: "Kept it." });
+  });
+
+  test("a tool that asks first runs without asking anyone", async () => {
+    const { t, state } = await testRun(
+      { ...TRIM, askFirst: true },
+      { file: "interview cut.mp4", end: "00:00:30" },
+    );
+    const { agent } = await state();
+    expect(agent.status).toBe("running");
+    expect(agent.jobIds).toHaveLength(1);
+    expect(await t.run((ctx) => ctx.db.query("alerts").collect())).toEqual([]);
+    expect(await t.run((ctx) => ctx.db.query("jobs").collect())).toMatchObject([
+      { stepId: "video-trim" },
+    ]);
+  });
+
+  test("outside a test the same upload runs as a job", async () => {
+    vi.useFakeTimers();
+    agentReplies([
+      { body: { paused: { ...PAUSED, tool: "upload_to_s3", input: { file: "interview cut.mp4" } } } },
+    ]);
+    const { t, start, state } = await setUp({ prompt: "Keep the clip.", tools: [UPLOAD] });
+    await connectToolkit(t);
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent } = await state();
+    expect(agent.wouldSend).toBeUndefined();
+    expect(await t.run((ctx) => ctx.db.query("jobs").collect())).toMatchObject([
+      { stepId: "storage-upload-s3" },
+    ]);
+  });
+
+  test("Test This Step takes an Agent step and the run page shows its answer", async () => {
+    vi.useFakeTimers();
+    agentAnswers({ text: "A short post." });
+    const { t, maya, automationId } = await setUp({ prompt: "Write a post." });
+    const runId = await maya.as.mutation(api.automations.testStep, {
+      automationId,
+      node: {
+        id: "agent",
+        kind: "agent",
+        input: { prompt: "Write a post." },
+        position: { x: 0, y: 0 },
+      },
+      fileUrl: CLIP,
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const shown = await maya.as.query(api.runs.get, { runId });
+    expect(shown?.steps.map((step) => [step.nodeId, step.status, step.answer])).toEqual([
+      ["agent", "done", { text: "A short post." }],
+    ]);
+  });
+});

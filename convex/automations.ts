@@ -1413,6 +1413,7 @@ export const testStep = mutation({
       "cleanup",
       "footage-check",
       "subtitles",
+      "agent",
     ];
     if (!testable.includes(args.node.kind)) {
       fail("invalid_input", "Only steps that do work on a file can be tested on their own.");

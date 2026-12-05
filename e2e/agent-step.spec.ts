@@ -139,3 +139,64 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   expect(wide).toBeLessThanOrEqual(402);
   await shot(page, "agent-step-phone");
 });
+
+test("tests an Agent step on a Library file", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Ines Duarte");
+  await page.locator("#email").fill(`ines.agent-test.${stamp}@example.test`);
+  await page.locator("#password").fill("agent-test-e2e-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Duarte Talks");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // The toolkit stand-in holds the Library's files.
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+
+  await page.goto("/library");
+  await page.getByLabel("Choose files to upload").setInputFiles("e2e/fixtures/clip.webm");
+  await expect(page.getByLabel(/^Open V\d+ clip$/)).toBeVisible({ timeout: 30_000 });
+
+  await page.goto("/automations");
+  await page.getByRole("link", { name: "New automation", exact: true }).click();
+  await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page.getByLabel("Search steps").fill("Agent");
+  await page
+    .getByRole("complementary", { name: "Steps you can add" })
+    .getByRole("button", { name: "Agent", exact: true })
+    .click();
+
+  const panel = page.getByRole("complementary", { name: "Settings for this step" });
+  await panel
+    .getByRole("textbox", { name: "Prompt" })
+    .fill("AGENT STEP TEST: write a post for the clip");
+  await panel.getByRole("radio", { name: "Fields" }).click();
+  await panel.getByRole("textbox", { name: "Field 1 name" }).fill("post");
+  await panel.getByRole("textbox", { name: "Field 1 description" }).fill("The LinkedIn post");
+  await panel.getByRole("button", { name: "Add Field" }).click();
+  await panel.getByRole("textbox", { name: "Field 2 name" }).fill("score");
+  await panel.getByRole("textbox", { name: "Field 2 description" }).fill("How strong, 1 to 10");
+
+  const testing = panel.getByRole("region", { name: "Test this step" });
+  await expect(testing).toContainText("Nothing is sent out of takewon and nobody is asked.");
+  await testing.getByRole("button", { name: "Test" }).click();
+  const dialog = page.getByRole("dialog", { name: "Test this step on one file" });
+  await dialog.getByRole("button", { name: /clip/ }).first().click();
+
+  // The test runs just this step on the chosen file. The browser tests replay only
+  // recorded model answers, so what the agent answers is checked in step-test.test.tsx
+  // and convex/agentStep.test.ts.
+  await expect(testing).toContainText("On clip.webm", { timeout: 30_000 });
+  await expect(testing.getByRole("link", { name: "Open the test run" })).toBeVisible();
+  await testing.scrollIntoViewIfNeeded();
+  await shot(page, "agent-step-test");
+});

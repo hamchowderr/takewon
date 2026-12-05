@@ -11,6 +11,7 @@ import {
   getNodeType,
   personOnly,
   toolNameFor,
+  toolSendsOut,
   toolSettings,
 } from "../src";
 
@@ -167,5 +168,16 @@ describe("agentToolAsk", () => {
     const ask = agentToolAsk({ ...trim, fixed: {} }, { file: "keynote.mp4" });
     expect(ask.settings.map((one) => one.name)).toEqual(["end"]);
     expect(ask.settings[0].value).toBeNull();
+  });
+});
+
+describe("toolSendsOut", () => {
+  it("is true only for steps that send files out to storage", () => {
+    const sending = agentToolTypes(allNodeTypes())
+      .filter((type) => toolSendsOut(type.type))
+      .map((type) => type.type);
+    expect(sending).toEqual(["step:storage-upload-gcp", "step:storage-upload-s3"]);
+    expect(toolSendsOut("step:video-trim")).toBe(false);
+    expect(toolSendsOut("agent")).toBe(false);
   });
 });
