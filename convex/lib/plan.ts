@@ -11,6 +11,8 @@ import {
   UNLIMITED,
   verifyKey,
 } from "@takewon/license";
+import type { Doc } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getEdition } from "./edition";
 
 /**
@@ -19,8 +21,9 @@ import { getEdition } from "./edition";
  *
  * While `LICENSE_GATES` is unset every feature is on, as it is for everyone in the beta,
  * and on the hosted edition every feature is on until hosted plans ship. With
- * `LICENSE_GATES=on` a self-hosted copy runs as what its licence key (the Convex setting
- * `TAKEWON_LICENSE_KEY`) says, or as the free Community edition without a valid key. The
+ * `LICENSE_GATES=on` a self-hosted copy runs as what its licence key says, or as the free
+ * Community edition without a valid key. The key pasted on the Plan page wins over the
+ * Convex setting `TAKEWON_LICENSE_KEY`, as n8n's activated key wins over its setting. The
  * key is checked offline on every call, so a new key works without a restart.
  */
 export type Plan = {
@@ -31,9 +34,18 @@ export type Plan = {
   holder: { name: string; email: string } | null;
   /** Builds released after this time (Unix seconds) are not covered; null is for good. */
   updatesUntil: number | null;
-  /** Why the key in TAKEWON_LICENSE_KEY was refused, when it was. */
+  /** Why the key in use was refused, when it was. */
   keyProblem: string | null;
+  /** Where the key in use came from: pasted in the app, the Convex setting, or none. */
+  keySource: KeySource;
 };
+
+export type KeySource = "app" | "setting" | null;
+
+/** Whether the paid features are checked at all on this copy. */
+export function gatesOn(): boolean {
+  return process.env.LICENSE_GATES === "on" && getEdition() !== "hosted";
+}
 
 const ALL_ON: Plan = {
   edition: "paid",
@@ -42,19 +54,20 @@ const ALL_ON: Plan = {
   holder: null,
   updatesUntil: null,
   keyProblem: null,
+  keySource: null,
 };
 
 // Ed25519 checks are cheap, but every gated call asks; one key text is checked once.
 let checked: { text: string; result: KeyCheck } | null = null;
 
-function checkKey(text: string): KeyCheck {
+/** Checks a licence key against this build's public keys. */
+export function checkKey(text: string): KeyCheck {
   if (checked?.text !== text) checked = { text, result: verifyKey(text, PUBLIC_KEYS) };
   return checked.result;
 }
 
-/** What this copy may use right now. */
-export function currentPlan(): Plan {
-  if (process.env.LICENSE_GATES !== "on" || getEdition() === "hosted") return ALL_ON;
+/** The plan a key gives, with the gates on. No key, or a refused one, is Community. */
+export function planFromKey(text: string | undefined, keySource: KeySource): Plan {
   const community: Plan = {
     edition: "community",
     features: [],
@@ -62,11 +75,11 @@ export function currentPlan(): Plan {
     holder: null,
     updatesUntil: null,
     keyProblem: null,
+    keySource: null,
   };
-  const text = process.env.TAKEWON_LICENSE_KEY?.trim();
   if (!text) return community;
   const check = checkKey(text);
-  if (!check.ok) return { ...community, keyProblem: check.message };
+  if (!check.ok) return { ...community, keyProblem: check.message, keySource };
   const { licence } = check;
   return {
     edition: licence.edition,
@@ -75,22 +88,36 @@ export function currentPlan(): Plan {
     holder: { name: licence.name, email: licence.email },
     updatesUntil: licence.updatesUntil,
     keyProblem: null,
+    keySource,
   };
 }
 
-/** The edition this copy runs as. */
-export function licenseEdition(): Edition {
-  return currentPlan().edition;
+/** The key pasted in the app, if there is one. */
+export async function storedKey(ctx: QueryCtx | MutationCtx): Promise<Doc<"licenceKey"> | null> {
+  return await ctx.db.query("licenceKey").first();
+}
+
+/** The plan the key in use gives, whether or not the gates are on. */
+export async function keyPlan(ctx: QueryCtx | MutationCtx): Promise<Plan> {
+  const stored = await storedKey(ctx);
+  if (stored) return planFromKey(stored.key, "app");
+  const setting = process.env.TAKEWON_LICENSE_KEY?.trim();
+  return planFromKey(setting || undefined, setting ? "setting" : null);
+}
+
+/** What this copy may use right now. */
+export async function planFor(ctx: QueryCtx | MutationCtx): Promise<Plan> {
+  return gatesOn() ? await keyPlan(ctx) : ALL_ON;
 }
 
 /** Whether this copy may use a feature. */
-export function hasFeature(feature: Feature): boolean {
-  return currentPlan().features.includes(feature);
+export async function hasFeature(ctx: QueryCtx | MutationCtx, feature: Feature): Promise<boolean> {
+  return (await planFor(ctx)).features.includes(feature);
 }
 
 /** Refuses a paid or registered feature the copy's edition does not include. */
-export function requireFeature(feature: Feature): void {
-  if (hasFeature(feature)) return;
+export async function requireFeature(ctx: QueryCtx | MutationCtx, feature: Feature): Promise<void> {
+  if (await hasFeature(ctx, feature)) return;
   throw new ConvexError({
     code: "needs_licence",
     feature,
@@ -98,21 +125,14 @@ export function requireFeature(feature: Feature): void {
   });
 }
 
-/** The numbers this copy's edition allows (people per team, teams per person). */
-export function licenseQuotas(): Quotas {
-  return currentPlan().quotas;
-}
-
 /** Better Auth's limit on people in one team: its own default of 100 when there is no limit. */
-export function membersPerTeamLimit(): number {
-  const { membersPerTeam } = licenseQuotas();
+export function membersPerTeamLimit({ membersPerTeam }: Quotas): number {
   return membersPerTeam === UNLIMITED ? 100 : membersPerTeam;
 }
 
-/** Better Auth's limit on teams one person can make, or undefined for no limit. */
-export function teamsPerUserLimit(): number | undefined {
-  const { teamsPerUser } = licenseQuotas();
-  return teamsPerUser === UNLIMITED ? undefined : teamsPerUser;
+/** Whether one more team is over the limit on teams one person can make. */
+export function teamsPerUserReached({ teamsPerUser }: Quotas, teams: number): boolean {
+  return teamsPerUser !== UNLIMITED && teams >= teamsPerUser;
 }
 
 /** The message for a paid feature the copy's edition does not include. */
