@@ -233,28 +233,40 @@ function EntryPage({ entry, clients }: { entry: StyleEntry; clients: Record<stri
   const placed = ["piece", "transition", "camera_move"].includes(entry.kind);
   const pieces = entry.kind === "motion_preset" ? (entry.body.pieces as string[]) : [];
   return (
-    <article className="flex max-w-prose flex-col gap-5">
+    <article className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">{entry.name}</h1>
         <p className="text-muted-foreground text-sm">
           {KIND_LABELS[entry.kind]} · {ownerWord(entry, clients)}
           {entry.status === "draft" && " · Waiting for approval"}
         </p>
+        <p className="max-w-prose pt-1 text-base">{entry.summary}</p>
       </div>
-      <p className="text-base">{entry.summary}</p>
       {entry.status === "draft" && <DraftBar entry={entry} />}
-      <EffectPreview entry={entry} />
-      <Part title="When to use it">{entry.whenToUse}</Part>
-      {entry.whenNotTo && <Part title="When to leave it out">{entry.whenNotTo}</Part>}
-      {placed && <HowItShows body={entry.body} />}
-      {pieces.length > 0 && <StylePieces ids={pieces} />}
-      {entry.kind === "edit_style" && <EditStyleParts entry={entry} />}
-      <Part title="Use it">
-        <p>
-          Ask the agent, such as &ldquo;add {entry.name} to my automation&rdquo;. AI apps connected
-          to takewon find it as <code className="text-xs">{entry.id}</code>.
-        </p>
-      </Part>
+      {/* The preview and what it is for take the wide column; the facts sit beside them. */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <EffectPreview entry={entry} />
+          <section aria-label="About it" className="bg-surface flex flex-col gap-4 rounded-xl p-5">
+            <Part title="When to use it">{entry.whenToUse}</Part>
+            {entry.whenNotTo && <Part title="When to leave it out">{entry.whenNotTo}</Part>}
+            {pieces.length > 0 && <StylePieces ids={pieces} />}
+            {entry.kind === "edit_style" && <EditStyleParts entry={entry} />}
+          </section>
+        </div>
+        <aside
+          aria-label="Details"
+          className="bg-surface flex flex-col gap-4 rounded-xl p-5 lg:sticky lg:top-6"
+        >
+          {placed && <HowItShows body={entry.body} />}
+          <Part title="Use it">
+            <p>
+              Ask the agent, such as &ldquo;add {entry.name} to my automation&rdquo;. AI apps
+              connected to takewon find it as <code className="text-xs break-all">{entry.id}</code>.
+            </p>
+          </Part>
+        </aside>
+      </div>
     </article>
   );
 }
@@ -276,7 +288,10 @@ export function EffectView() {
         Effects
       </Link>
       {entry === undefined ? (
-        <Skeleton className="h-48 max-w-prose rounded-xl" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <Skeleton className="aspect-video rounded-xl" />
+          <Skeleton className="h-64 rounded-xl" />
+        </div>
       ) : entry === null ? (
         <p className="text-muted-foreground max-w-prose rounded-xl bg-surface px-4 py-3 text-sm">
           This effect isn&apos;t in your team&apos;s library. It may have been removed.

@@ -46,15 +46,18 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
   await page.getByRole("button", { name: "Connect Dropbox" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations\/dropbox$/, { timeout: 30_000 });
   await expect(page.getByText(/Your Dropbox is connected/)).toBeVisible();
+  // Connected, the page opens on the folders; the account is on the Connection tab.
+  await expect(page.getByRole("tab", { name: "Folders" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Connection" }).click();
   await expect(
     page.getByRole("region", { name: "Your Dropbox" }).getByText(DROPBOX_ACCOUNT.name.display_name),
   ).toBeVisible();
 
   // The whole Dropbox is read and the folders with media are listed, team folders too.
   // Tick three and bring them in with one press: what is there comes over, the PDF does not.
-  // The folders are a tab of their own, beside the connection.
+  // The folders are the first tab, beside the connection.
   await page.getByRole("tab", { name: "Folders" }).click();
-  await expect(page).toHaveURL(/\/settings\/integrations\/dropbox\?tab=folders$/);
+  await expect(page).toHaveURL(/\/settings\/integrations\/dropbox$/);
   const folders = page.getByRole("region", { name: "Folders with media" });
   await expect(folders.getByText("Team folders are included.", { exact: false })).toBeVisible();
   await folders.getByRole("checkbox", { name: "Bring in /Raw footage", exact: true }).click();

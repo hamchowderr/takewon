@@ -13,6 +13,8 @@ import {
 } from "@takewon/automation-core";
 import { type FormEvent, useId, useState } from "react";
 
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -39,20 +41,18 @@ function Choices<T extends string>({
       <legend className="mb-2 text-base font-medium" id={id}>
         {question}
       </legend>
-      <div
-        role="radiogroup"
+      <RadioGroup
+        value={value}
+        onValueChange={(next) => onChange(next as T)}
         aria-labelledby={id}
         className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
       >
         {values.map((option) => {
           const picked = option === value;
           return (
-            <button
+            <RadioGroupPrimitive.Item
               key={option}
-              type="button"
-              role="radio"
-              aria-checked={picked}
-              onClick={() => onChange(option)}
+              value={option}
               className={cn(
                 "focus-visible:ring-ring/50 flex flex-col items-start gap-0.5 rounded-xl px-4 py-3 text-left outline-none transition-colors focus-visible:ring-3",
                 picked ? "bg-foreground text-background" : "bg-surface hover:bg-muted",
@@ -64,10 +64,10 @@ function Choices<T extends string>({
               >
                 {options[option].hint}
               </span>
-            </button>
+            </RadioGroupPrimitive.Item>
           );
         })}
-      </div>
+      </RadioGroup>
     </fieldset>
   );
 }

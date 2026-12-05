@@ -42,12 +42,7 @@ export function cacheBreakpoint(requestContext?: Pick<RequestContext, 'get'>) {
 }
 
 /** A cheap model from the same provider as `modelId`, for titles and memory notes. */
-export function cheapModelFor(modelId: string): string {
-  if (modelId.startsWith('anthropic/')) return 'anthropic/claude-haiku-5-5';
-  if (modelId.startsWith('openai/')) return 'openai/gpt-4.1-nano';
-  // Unknown provider (or AIMock): the chat model itself, which certainly has a key.
-  return modelId;
-}
+export { cheapModelFor } from '../../lib/model-provider';
 
 // Asking, greeting or thanking, with nothing for the agent to build or change.
 const ASKING =

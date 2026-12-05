@@ -342,11 +342,13 @@ function Topics({ onPick }: { onPick: (category: SupportCategory) => void }) {
           Pick a topic and write your question. It goes to the right person straight away.
         </p>
       </div>
-      <ul className="-mx-3 grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Nine topics: three rows of three on a wide screen; in two columns the last one,
+          Something Else, takes the whole row so none sits alone beside a gap. */}
+      <ul className="-mx-3 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
         {SUPPORT_CATEGORIES.map((category) => {
           const Icon = CATEGORY_ICONS[category.id];
           return (
-            <li key={category.id}>
+            <li key={category.id} className="sm:max-lg:last:odd:col-span-2">
               <button
                 type="button"
                 onClick={() => onPick(category.id)}

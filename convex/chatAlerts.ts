@@ -1,11 +1,19 @@
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  internalAction,
+  internalMutation,
+  internalQuery,
+  type QueryCtx,
+} from "./_generated/server";
+import { agentToolAskOf } from "./lib/agentStep";
 import { isFor } from "./lib/alerts";
 import { type ChatAlert, type ChatTarget, SENDERS, senderFor, wordAlert } from "./lib/chatAlerts";
 import { alertHref, preferenceOf, wants, type ChatApp } from "./lib/notifications";
+import { repliedTo } from "./lib/discordApi";
 import { decideApproval } from "./lib/runner";
+import { editsFrom, readReply } from "./lib/chatAlerts/toolAnswers";
 
 // Alerts in chat apps (Telegram, Slack, Discord, Teams): who gets one where, sending it,
 // approving from a button, and changing the messages once an approval is decided. How
@@ -21,6 +29,14 @@ const chatApp = v.union(
 /** The dashboard's own address for a path, as links in chat apps need it whole. */
 export function siteUrl(path: string): string {
   return `${(process.env.SITE_URL ?? "").replace(/\/+$/, "")}${path}`;
+}
+
+/** What the agent asks to do, when an approval alert is about a tool it wants to use. */
+async function toolAskOf(ctx: QueryCtx, alert: Doc<"alerts">) {
+  if (alert.kind !== "approval_waiting" || !alert.runStepId) return null;
+  const step = await ctx.db.get(alert.runStepId);
+  const run = step ? await ctx.db.get(step.runId) : null;
+  return step && run ? agentToolAskOf(step, run) : null;
 }
 
 /** An alert worded for chat apps, and where each app should send it. */
@@ -52,7 +68,10 @@ export const plan = internalQuery({
       const targets = await sender.targets(ctx, alert.organizationId, userIds);
       if (targets.length > 0) sends.push({ app: sender.app, targets });
     }
-    return { alert: wordAlert(alert, siteUrl(alertHref(alert))), sends };
+    return {
+      alert: wordAlert(alert, siteUrl(alertHref(alert)), await toolAskOf(ctx, alert)),
+      sends,
+    };
   },
 });
 
@@ -115,6 +134,8 @@ export const record = internalMutation({
  * Approves or sends back an approval from a button in a chat app. Each app's webhook
  * finds which member pressed it (their linked account) and calls this. The same rules as
  * the run page apply: the reviewers it names, or a team owner or admin, may decide.
+ * For a tool the agent asks about, the app may also send why not (`reason`), settings
+ * typed in its form (`values`), or a written reply to read instead of a button (`reply`).
  * Returns what to tell the person.
  */
 export const decideFromChat = internalMutation({
@@ -123,6 +144,9 @@ export const decideFromChat = internalMutation({
     userId: v.string(),
     decision: v.union(v.literal("approve"), v.literal("send_back")),
     app: chatApp,
+    reason: v.optional(v.string()),
+    values: v.optional(v.record(v.string(), v.string())),
+    reply: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ ok: boolean; message: string }> => {
     const step = await ctx.db.get(args.runStepId);
@@ -136,8 +160,24 @@ export const decideFromChat = internalMutation({
     if (step.status !== "waiting_approval") {
       return { ok: false, message: "Someone has already decided this." };
     }
+    let approved = args.decision === "approve";
+    let reason = args.reason?.trim() || undefined;
+    let edits: Record<string, unknown> = {};
+    const run = step.agentPause ? await ctx.db.get(step.runId) : null;
+    const ask = run ? agentToolAskOf(step, run) : null;
+    if (ask && args.reply !== undefined) {
+      const read = readReply(ask, args.reply);
+      if (!read.ok) return { ok: false, message: read.problem };
+      approved = read.value.approved;
+      reason = read.value.approved ? undefined : read.value.reason;
+      edits = read.value.approved ? read.value.edits : {};
+    } else if (ask && approved && args.values) {
+      const read = editsFrom(ask, args.values);
+      if (!read.ok) return { ok: false, message: `Nothing was decided: ${read.problem}` };
+      edits = read.value;
+    }
     try {
-      await decideApproval(ctx, step, args.decision === "approve", args.userId);
+      await decideApproval(ctx, step, approved, args.userId, approved ? undefined : reason, edits);
     } catch (error) {
       if (error instanceof ConvexError) {
         const data = error.data as { message?: string } | string;
@@ -148,7 +188,114 @@ export const decideFromChat = internalMutation({
       }
       throw error;
     }
-    return { ok: true, message: args.decision === "approve" ? "Approved." : "Sent back." };
+    if (ask) {
+      if (!approved) return { ok: true, message: "Declined." };
+      return {
+        ok: true,
+        message: Object.keys(edits).length ? "Approved with your changes." : "Approved.",
+      };
+    }
+    return { ok: true, message: approved ? "Approved." : "Sent back." };
+  },
+});
+
+/**
+ * A reply in Discord or Telegram to an alert about a tool the agent wants to use: "No"
+ * and why, or settings to change. The alert is found by the message replied to, and the
+ * writer by the account they linked on its team. `handled` is false for a reply to
+ * anything else, which the agent then answers as usual.
+ */
+export const replyFromChat = internalMutation({
+  args: {
+    app: v.union(v.literal("discord"), v.literal("telegram")),
+    ref: v.string(),
+    platformUserId: v.string(),
+    text: v.string(),
+  },
+  handler: async (ctx, args): Promise<{ handled: boolean; message: string | null }> => {
+    const sent = await ctx.db
+      .query("chatAlertMessages")
+      .withIndex("by_app_ref", (q) => q.eq("app", args.app).eq("ref", args.ref))
+      .first();
+    const step = sent?.runStepId ? await ctx.db.get(sent.runStepId) : null;
+    // Only tool asks take written answers; a reply to anything else is for the agent.
+    if (!sent || !step || (!step.agentPause && !step.toolDecided)) {
+      return { handled: false, message: null };
+    }
+    const link =
+      args.app === "discord"
+        ? await ctx.db
+            .query("discordPeople")
+            .withIndex("by_discord_user", (q) =>
+              q.eq("discordUserId", args.platformUserId).eq("organizationId", step.organizationId),
+            )
+            .unique()
+        : await ctx.db
+            .query("telegramPeople")
+            .withIndex("by_telegram_user", (q) =>
+              q.eq("telegramUserId", args.platformUserId).eq("organizationId", step.organizationId),
+            )
+            .unique();
+    if (!link) {
+      return {
+        handled: true,
+        message: `Nothing was decided: your ${args.app === "discord" ? "Discord" : "Telegram"} is not linked to this team. Link it in Settings first.`,
+      };
+    }
+    const answer: { ok: boolean; message: string } = await ctx.runMutation(
+      internal.chatAlerts.decideFromChat,
+      {
+        runStepId: step._id,
+        userId: link.userId,
+        decision: "approve",
+        app: args.app,
+        reply: args.text,
+      },
+    );
+    return { handled: true, message: answer.message };
+  },
+});
+
+/** Whether any alert about a tool the agent asks to use still waits in this Discord chat. */
+export const asksWaitingIn = internalQuery({
+  args: { channel: v.string() },
+  handler: async (ctx, args) => {
+    const sent = await ctx.db
+      .query("chatAlertMessages")
+      .withIndex("by_app_ref", (q) =>
+        q.eq("app", "discord").gte("ref", `${args.channel}:`).lt("ref", `${args.channel};`),
+      )
+      .order("desc")
+      .take(20);
+    for (const message of sent) {
+      if (message.settledAt !== undefined || !message.runStepId) continue;
+      const step = await ctx.db.get(message.runStepId);
+      if (step?.agentPause && step.status === "waiting_approval") return true;
+    }
+    return false;
+  },
+});
+
+/**
+ * A message someone wrote to the bot in Discord. Messages Discord delivers over the
+ * Gateway don't say what they reply to, so when a tool ask waits in that chat, Discord is
+ * asked; a reply to the ask then answers it.
+ */
+export const replyFromDiscord = internalAction({
+  args: { channel: v.string(), message: v.string(), discordUserId: v.string(), text: v.string() },
+  handler: async (ctx, args): Promise<{ handled: boolean; message: string | null }> => {
+    const waiting = await ctx.runQuery(internal.chatAlerts.asksWaitingIn, {
+      channel: args.channel,
+    });
+    if (!waiting) return { handled: false, message: null };
+    const replied = await repliedTo(args.channel, args.message);
+    if (!replied) return { handled: false, message: null };
+    return await ctx.runMutation(internal.chatAlerts.replyFromChat, {
+      app: "discord",
+      ref: `${args.channel}:${replied}`,
+      platformUserId: args.discordUserId,
+      text: args.text,
+    });
   },
 });
 
@@ -172,10 +319,13 @@ export const toSettle = internalQuery({
       });
       by = team.members.find((member) => member.userId === step.decidedBy)?.name ?? null;
     }
-    const approved = step.status === "done";
+    // A tool the agent asked about is approved or turned down; the run goes on either way.
+    const agent = step.toolDecided;
+    const approved = agent ? agent === "approved" : step.status === "done";
+    const no = agent ? "Declined" : "Sent back";
     const outcome = step.decidedAutomatically
-      ? `${approved ? "Approved" : "Sent back"} by itself: nobody decided in time.`
-      : `${approved ? "Approved" : "Sent back"}${by ? ` by ${by}` : ""}.`;
+      ? `${approved ? "Approved" : no} by itself: nobody decided in time.`
+      : `${approved ? "Approved" : no}${by ? ` by ${by}` : ""}.`;
     return {
       outcome,
       messages: messages.map((message) => ({

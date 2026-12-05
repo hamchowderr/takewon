@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 import { InsertData, type InsertSource, useLastRun } from "./insert-data";
@@ -173,6 +174,23 @@ export function AgentStepMain({
               : ". The files it was given go on to the next step."}
           </FieldDescription>
         )}
+      </Field>
+
+      <Field orientation="horizontal" className="items-start">
+        <Switch
+          id={id("memory")}
+          checked={settings.memory}
+          onCheckedChange={(on) => set("memory", on || undefined)}
+        />
+        <div className="flex flex-col gap-1">
+          <FieldLabel htmlFor={id("memory")} className="font-normal">
+            Remember Between Runs
+          </FieldLabel>
+          <FieldDescription className="text-sm">
+            The agent keeps notes and its past answers for this automation, so later runs can
+            build on them. Only this automation uses them. Tests read them but add nothing.
+          </FieldDescription>
+        </div>
       </Field>
     </>
   );

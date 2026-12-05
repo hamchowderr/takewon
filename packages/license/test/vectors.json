@@ -1,0 +1,61 @@
+{
+  "note": "Test-only key pair (RFC 8032 test 1 secret). Never used for real licences.",
+  "privateKey": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+  "kid": "test1",
+  "publicKey": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+  "keys": {
+    "paid": {
+      "payload": {
+        "v": 1,
+        "kid": "test1",
+        "lid": "lic_test_paid",
+        "edition": "paid",
+        "features": [
+          "sharing",
+          "team_projects",
+          "approvals",
+          "client_review",
+          "automation_folders",
+          "run_history_search"
+        ],
+        "quotas": {},
+        "email": "buyer@example.com",
+        "name": "Test Buyer",
+        "iat": 1764806400,
+        "updatesUntil": 1796342400,
+        "order": "in_test_123"
+      },
+      "key": "TKW1.eyJlZGl0aW9uIjoicGFpZCIsImVtYWlsIjoiYnV5ZXJAZXhhbXBsZS5jb20iLCJmZWF0dXJlcyI6WyJzaGFyaW5nIiwidGVhbV9wcm9qZWN0cyIsImFwcHJvdmFscyIsImNsaWVudF9yZXZpZXciLCJhdXRvbWF0aW9uX2ZvbGRlcnMiLCJydW5faGlzdG9yeV9zZWFyY2giXSwiaWF0IjoxNzY0ODA2NDAwLCJraWQiOiJ0ZXN0MSIsImxpZCI6ImxpY190ZXN0X3BhaWQiLCJuYW1lIjoiVGVzdCBCdXllciIsIm9yZGVyIjoiaW5fdGVzdF8xMjMiLCJxdW90YXMiOnt9LCJ1cGRhdGVzVW50aWwiOjE3OTYzNDI0MDAsInYiOjF9.0maadi0GWo3Be8fcyadwwTI3GJEf3xIhhitHOEvMOKiRo_W7e9ysexqooN0rfCPUcX8ZGJJMnUFtE2tQnbC0DQ"
+    },
+    "registered": {
+      "payload": {
+        "v": 1,
+        "kid": "test1",
+        "lid": "lic_test_registered",
+        "edition": "registered",
+        "features": [
+          "automation_folders",
+          "run_history_search"
+        ],
+        "quotas": {},
+        "email": "free@example.com",
+        "name": "Free User",
+        "iat": 1764806400,
+        "updatesUntil": null,
+        "order": null
+      },
+      "key": "TKW1.eyJlZGl0aW9uIjoicmVnaXN0ZXJlZCIsImVtYWlsIjoiZnJlZUBleGFtcGxlLmNvbSIsImZlYXR1cmVzIjpbImF1dG9tYXRpb25fZm9sZGVycyIsInJ1bl9oaXN0b3J5X3NlYXJjaCJdLCJpYXQiOjE3NjQ4MDY0MDAsImtpZCI6InRlc3QxIiwibGlkIjoibGljX3Rlc3RfcmVnaXN0ZXJlZCIsIm5hbWUiOiJGcmVlIFVzZXIiLCJvcmRlciI6bnVsbCwicXVvdGFzIjp7fSwidXBkYXRlc1VudGlsIjpudWxsLCJ2IjoxfQ.25IvVQGoscP_kzMOvL9XhSTmykEcw66K4t6UFW94l33bpiavrZl0CX9XZZ9m-2yVHdoTSV845sIQnlRS7vf6BA"
+    }
+  },
+  "refundList": {
+    "payload": {
+      "v": 1,
+      "kid": "test1",
+      "iat": 1764892800,
+      "revoked": [
+        "lic_test_refunded"
+      ]
+    },
+    "text": "TKWR1.eyJpYXQiOjE3NjQ4OTI4MDAsImtpZCI6InRlc3QxIiwicmV2b2tlZCI6WyJsaWNfdGVzdF9yZWZ1bmRlZCJdLCJ2IjoxfQ.iiQh7d7AkSTcuqRTsAw6LLf2QsL1ndNZIVh5jPl1Qr2YaCGAa7h5296N9FqGbgyt2zTF-KwSSGu0aSPe8LO2Dw"
+  }
+}

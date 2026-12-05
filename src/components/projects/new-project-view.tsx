@@ -11,6 +11,7 @@ import posthog from "posthog-js";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -110,25 +111,20 @@ export function NewProjectView({ clientId }: { clientId?: string }) {
 
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">Package</legend>
-            {PACKAGES.map((entry) => (
-              <label
-                key={entry.id}
-                className="choice-tile has-focus-visible:ring-ring/50 flex cursor-pointer items-start gap-3 rounded-xl p-3 has-focus-visible:ring-3"
-              >
-                <input
-                  type="radio"
-                  name="package"
-                  value={entry.id}
-                  checked={entry.id === packageId}
-                  onChange={() => onPickPackage(entry.id)}
-                  className="accent-foreground mt-1"
-                />
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-sm font-medium">{entry.name}</span>
-                  <span className="text-muted-foreground text-sm">{entry.description}</span>
-                </span>
-              </label>
-            ))}
+            <RadioGroup value={packageId} onValueChange={onPickPackage} aria-label="Package">
+              {PACKAGES.map((entry) => (
+                <label
+                  key={entry.id}
+                  className="choice-tile has-focus-visible:ring-ring/50 flex cursor-pointer items-start gap-3 rounded-xl p-3 has-focus-visible:ring-3"
+                >
+                  <RadioGroupItem value={entry.id} className="mt-0.5" />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-sm font-medium">{entry.name}</span>
+                    <span className="text-muted-foreground text-sm">{entry.description}</span>
+                  </span>
+                </label>
+              ))}
+            </RadioGroup>
           </fieldset>
 
           {picked.shorts !== null && (

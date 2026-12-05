@@ -14,13 +14,14 @@ import {
   EmailSettings,
   MotionSettings,
   NotificationsSettings,
-  RunsSettings,
   SlackSettings,
   TeamSettings,
 } from "./settings-view";
 import { DropboxCard } from "./dropbox-card";
+import { GoogleDriveCard } from "./google-drive-card";
 import { GoogleMeetCard } from "./google-meet-card";
 import { MicrosoftCard } from "./microsoft-card";
+import { OneDriveCard } from "./onedrive-card";
 import { TelegramCard } from "./telegram-card";
 import { TeamsCard } from "./teams-card";
 import { ZoomCard } from "./zoom-card";
@@ -32,7 +33,6 @@ const SECTIONS: Record<SettingsSlug, () => React.ReactNode> = {
   motion: MotionSettings,
   editors: EditorsSettings,
   agent: AgentSettings,
-  runs: RunsSettings,
   toolkit: ToolkitCard,
   notifications: NotificationsSettings,
   team: TeamSettings,
@@ -49,6 +49,8 @@ const APPS: Record<IntegrationSlug, () => React.ReactNode> = {
   microsoft: MicrosoftCard,
   teams: TeamsCard,
   dropbox: DropboxCard,
+  "google-drive": GoogleDriveCard,
+  onedrive: OneDriveCard,
   mcp: McpSettings,
 };
 

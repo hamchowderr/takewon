@@ -162,7 +162,7 @@
   }
   &[aria-pressed="true"],
   &[aria-checked="true"],
-  &:has(> input:checked) {
+  &:has(> [data-slot="radio-group-item"][data-state="checked"]) {
     background-color: var(--background);
     outline-color: color-mix(in oklab, var(--foreground) 55%, transparent);
     box-shadow:
