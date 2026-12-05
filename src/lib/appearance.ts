@@ -91,7 +91,7 @@ export const ACCENTS: Record<
 
 /** What each choice is called in the customizer, in the kit's order. */
 export const COLOR_OPTIONS: readonly (Option<"color"> & { swatch: string })[] = [
-  { value: "default", label: "Default", swatch: "oklch(0.205 0 0)" },
+  { value: "default", label: "Neutral", swatch: "oklch(0.205 0 0)" },
   ...APPEARANCE_CHOICES.color.slice(1).map((value) => {
     const [l, c, h] = ACCENTS[value as keyof typeof ACCENTS];
     return {
@@ -103,7 +103,7 @@ export const COLOR_OPTIONS: readonly (Option<"color"> & { swatch: string })[] = 
 ];
 
 export const FONT_OPTIONS: readonly (Option<"font"> & { css: string })[] = [
-  { value: "default", label: "Default", css: "var(--font-geist-sans)" },
+  { value: "default", label: "Geist", css: "var(--font-geist-sans)" },
   { value: "inter", label: "Inter", css: "var(--font-inter)" },
   { value: "roboto", label: "Roboto", css: "var(--font-roboto)" },
   { value: "poppins", label: "Poppins", css: "var(--font-poppins)" },
@@ -127,19 +127,21 @@ export const HEADING_OPTIONS: readonly (Option<"heading"> & { css: string })[] =
   },
 ];
 
+/** Smallest first; the app's own size sits in its place in the order. */
 export const SCALE_OPTIONS: readonly Option<"scale">[] = [
-  { value: "default", label: "Default" },
   { value: "sm", label: "Small" },
+  { value: "default", label: "Default" },
   { value: "lg", label: "Large" },
 ];
 
-export const RADIUS_OPTIONS: readonly Option<"radius">[] = [
-  { value: "default", label: "Default" },
-  { value: "none", label: "None" },
-  { value: "sm", label: "SM" },
-  { value: "md", label: "MD" },
-  { value: "lg", label: "LG" },
-  { value: "xl", label: "XL" },
+/** Squarest first, each with the corner it draws (the app's own is 0.625rem). */
+export const RADIUS_OPTIONS: readonly (Option<"radius"> & { corner: string })[] = [
+  { value: "none", label: "None", corner: "0rem" },
+  { value: "sm", label: "Small", corner: "0.3rem" },
+  { value: "md", label: "Medium", corner: "0.5rem" },
+  { value: "default", label: "Default", corner: "0.625rem" },
+  { value: "lg", label: "Large", corner: "1rem" },
+  { value: "xl", label: "Extra Large", corner: "1.5rem" },
 ];
 
 export const LAYOUT_OPTIONS: readonly Option<"layout">[] = [
@@ -148,9 +150,14 @@ export const LAYOUT_OPTIONS: readonly Option<"layout">[] = [
 ];
 
 export const SIDEBAR_OPTIONS: readonly Option<"sidebar">[] = [
-  { value: "inset", label: "Inset" },
-  { value: "sidebar", label: "Sidebar" },
+  { value: "inset", label: "Card" },
+  { value: "sidebar", label: "Edge" },
   { value: "floating", label: "Floating" },
+];
+
+export const FOLD_OPTIONS: readonly Option<"fold">[] = [
+  { value: "icon", label: "Icons Only" },
+  { value: "offcanvas", label: "Hidden" },
 ];
 
 /** A random look, as the kit's Random button makes: every setting picked at random. */

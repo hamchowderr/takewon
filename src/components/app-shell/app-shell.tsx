@@ -20,6 +20,7 @@ import {
 } from "@/components/trial/trial-notice";
 import { OfflineNotice } from "./offline-notice";
 import { AppearanceSync } from "@/components/appearance/appearance-sync";
+import { AppearanceTrigger } from "@/components/appearance/appearance-trigger";
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { showAgent, useAgentOpen } from "@/lib/agent-open";
 import { TeamContext } from "@/lib/team-context";
@@ -76,6 +77,12 @@ const AgentPanel = dynamic(
   { ssr: false },
 );
 
+// Fetched once someone opens it, like the chat.
+const AppearancePanel = dynamic(
+  () => import("@/components/appearance/appearance-panel").then((panel) => panel.AppearancePanel),
+  { ssr: false },
+);
+
 function Shell({
   state,
   edition,
@@ -95,11 +102,30 @@ function Shell({
   const watching = watch?.pathname === pathname;
   // The tour the page on screen has, offered in the bar beside its video.
   const [pageTour, setPageTour] = useState<TourId | null>(null);
+  // The Appearance panel and the agent share the right side: opening one puts the other away.
+  const [lookOpen, setLookOpen] = useState(false);
+  const lookButton = useRef<HTMLButtonElement>(null);
+  // Adjusted while drawing (not in an effect), so the two never show together for a frame.
+  const [agentWas, setAgentWas] = useState(agentOpen);
+  if (agentOpen !== agentWas) {
+    setAgentWas(agentOpen);
+    if (agentOpen) setLookOpen(false);
+  }
+  const toggleLook = () => {
+    if (!lookOpen) showAgent(false);
+    setLookOpen(!lookOpen);
+  };
+  // Closing it hands the keyboard back to the palette that opened it.
+  const closeLook = () => {
+    setLookOpen(false);
+    lookButton.current?.focus();
+  };
+  const sideOpen = agentOpen || lookOpen;
 
   return (
     <SidebarProvider className="md:h-svh md:overflow-hidden">
       <DashboardTour>
-        <RoomForAgent agentOpen={agentOpen} />
+        <RoomForAgent agentOpen={sideOpen} />
         <CloseMenuOnNavigate pathname={pathname} />
         <AlertNotices />
         <LocalFolders />
@@ -113,7 +139,7 @@ function Shell({
         <SidebarInset
           className={cn(
             "min-w-0 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:overflow-hidden",
-            agentOpen && "max-lg:hidden",
+            sideOpen && "max-lg:hidden",
           )}
         >
           {/* On a phone the page itself scrolls, so the bar stays pinned along the top; on a
@@ -132,6 +158,7 @@ function Shell({
                 onToggle={() => setWatch(watching ? null : { pathname, playing: null })}
               />
               <TrialDays organizationId={state.team.id} />
+              <AppearanceTrigger ref={lookButton} open={lookOpen} onToggle={toggleLook} />
               {/* The agent's button, the mirror of the menu's on the left. */}
               {!agentOpen && <AgentTrigger className="-mr-1" />}
             </div>
@@ -185,6 +212,24 @@ function Shell({
               ) : (
                 <AgentPanel onAutomation={onAutomation} onClose={() => showAgent(false)} />
               )}
+            </div>
+          )}
+        </aside>
+        {/* The Appearance panel opens the same way, so each change shows on the real page. */}
+        <aside
+          id="appearance-panel"
+          aria-label="Appearance"
+          aria-hidden={!lookOpen}
+          data-state={lookOpen ? "open" : "closed"}
+          className={cn(
+            "bg-sidebar text-sidebar-foreground h-svh flex-col overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] md:flex md:shrink-0 md:py-2",
+            "motion-safe:md:transition-[width] motion-safe:md:duration-300 motion-safe:md:ease-[cubic-bezier(0.16,1,0.3,1)]",
+            lookOpen ? "flex min-w-0 flex-1 lg:w-[20rem] lg:flex-none" : "hidden md:w-0 md:py-0",
+          )}
+        >
+          {lookOpen && (
+            <div className="flex h-full min-h-0 flex-col lg:w-[20rem] lg:min-w-[20rem]">
+              <AppearancePanel onClose={closeLook} />
             </div>
           )}
         </aside>
