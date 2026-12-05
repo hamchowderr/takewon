@@ -4449,6 +4449,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      firstAccount: FunctionReference<
+        "query",
+        "internal",
+        {},
+        null | string,
+        Name
+      >;
       people: FunctionReference<
         "query",
         "internal",
