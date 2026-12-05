@@ -78,7 +78,7 @@ describe("checking a request with that workspace's own signing secret", () => {
       /Bad Slack signature/,
     );
     const old = Math.floor(Date.now() / 1000) - 10 * 60;
-    await expect(verifySlackRequest(signed(body, SECRET, old), body)).rejects.toThrow(/Stale/);
+    await expect(verifySlackRequest(signed(body, SECRET, old), body)).rejects.toThrow(/too old/);
     const other = JSON.stringify({ type: "event_callback", team_id: "T9" });
     await expect(verifySlackRequest(signed(other), other)).rejects.toThrow(/not connected/);
   });
@@ -104,8 +104,8 @@ describe("reaching the dashboard", () => {
     expect(convexSiteUrl()).toBe("https://api.example.test");
   });
 
-  it("signs a five-minute token the dashboard can check", () => {
-    const token = signForDashboard("s".repeat(32), 1_700_000_000_000);
+  it("signs a five-minute token the dashboard can check", async () => {
+    const token = await signForDashboard("s".repeat(32), 1_700_000_000_000);
     const [head, claims, signature] = token.split(".");
     expect(JSON.parse(Buffer.from(claims, "base64url").toString())).toEqual({
       sub: "agent-server",

@@ -115,7 +115,10 @@ export function AgentSettings() {
   );
 }
 
-/** How runs use the toolkit: jobs at once, and what happens when a step fails. */
+/**
+ * How runs use the toolkit: jobs at once, and what happens when a step fails. On the Toolkit
+ * page, only for whoever runs the toolkit (a team on its own, or the operator).
+ */
 export function RunsSettings() {
   const settings = useTeamSettings();
   if (!settings) return <SettingsLoading />;
@@ -211,7 +214,11 @@ function RunsForms({ settings }: { settings: Loaded }) {
   const onlyManagers = "Only a team owner or admin can change these.";
 
   return (
-    <SettingsSection>
+    <SettingsSection
+      title="Runs"
+      description="How runs use this toolkit, and what happens when a step fails."
+      data-testid="runs-settings"
+    >
       <form onSubmit={onSubmit}>
         <SettingRow
           label="Jobs at once"

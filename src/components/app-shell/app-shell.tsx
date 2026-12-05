@@ -19,6 +19,7 @@ import {
   useAccessRefusal,
 } from "@/components/trial/trial-notice";
 import { OfflineNotice } from "./offline-notice";
+import { AppearanceSync } from "@/components/appearance/appearance-sync";
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { showAgent, useAgentOpen } from "@/lib/agent-open";
 import { TeamContext } from "@/lib/team-context";
@@ -102,6 +103,7 @@ function Shell({
         <CloseMenuOnNavigate pathname={pathname} />
         <AlertNotices />
         <LocalFolders />
+        <AppearanceSync />
         <ComputerLink />
         <AppSidebar teamName={state.team.name} edition={edition} user={state.user} />
         {/* The page scrolls inside its own frame, so the bar along the top always stays put
@@ -138,7 +140,10 @@ function Shell({
           <div data-page-frame className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <PageTourSlot value={setPageTour}>
               <PageTransition key={pathname}>
-                <div className="flex flex-1 flex-col gap-4 p-4 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] md:gap-6">
+                <div
+                  data-page-body
+                  className="flex flex-1 flex-col gap-4 p-4 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] md:gap-6"
+                >
                   <TeamPaused organizationId={state.team.id} />
                   <TrialEnded organizationId={state.team.id} />
                   {watching && (

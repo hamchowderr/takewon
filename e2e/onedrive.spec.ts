@@ -63,6 +63,9 @@ test("finds OneDrive under Files, connects it, and brings in the folders ticked"
 
   await expect(page).toHaveURL(/\/settings\/integrations\/onedrive$/, { timeout: 30_000 });
   await expect(page.getByText("Your OneDrive is connected.")).toBeVisible();
+  // Connected, the page opens on the folders; the account is on the Connection tab.
+  await expect(page.getByRole("tab", { name: "Folders" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Connection" }).click();
   const mine = page.getByRole("region", { name: "Your OneDrive" });
   await expect(mine.getByText("Harbour Editor")).toBeVisible();
   await expect(mine.getByText(MICROSOFT_USER.mail)).toBeVisible();

@@ -52,6 +52,9 @@ export function slackManifest(origin: string) {
           "message.im",
           // Someone opened the upload page's card: Slack asks what to show in the panel.
           "entity_details_requested",
+          // The workspace removed the app or took back its token: the connection is deleted.
+          "app_uninstalled",
+          "tokens_revoked",
         ],
       },
       interactivity: { is_enabled: true, request_url: url },

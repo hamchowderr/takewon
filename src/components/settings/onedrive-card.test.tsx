@@ -82,6 +82,12 @@ describe("the OneDrive card", () => {
     const setAuto = mutationOf(api.oneDrive.setAutoImport);
     const disconnect = mutationOf(api.oneDrive.disconnect);
     renderInApp(<OneDriveCard />);
+    // Connected, the page opens on Folders; the account is on Connection.
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Folders",
+      "Connection",
+    ]);
+    await openTab("Connection");
     expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
     expect(screen.getByText(/Maya Ortiz \(Maya O\)/)).toBeInTheDocument();
     const user = userEvent.setup();
@@ -103,10 +109,6 @@ describe("the OneDrive card", () => {
     let finish: (value: unknown) => void = () => {};
     actionOf(api.oneDriveFiles.scan).mockReturnValue(new Promise((done) => (finish = done)));
     renderInApp(<OneDriveCard />);
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Connection",
-      "Folders",
-    ]);
     await openTab("Folders");
     expect(screen.getByText("Reading your OneDrive")).toBeInTheDocument();
     finish({

@@ -3,9 +3,10 @@
 import { api } from "@convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowLeft, CheckCircle2, RotateCcw } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, Copy, RotateCcw } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import {
   categoryTitle,
@@ -14,9 +15,11 @@ import {
 } from "@convex/lib/supportCategories";
 
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PickList } from "@/components/ui/pick-list";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 import { CategoryLabel, ViaLabel } from "./categories";
@@ -86,12 +89,17 @@ function Inbox() {
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      {/* Every track is minmax(0, …): a long value inside can never widen a column past the
+          page, which once made the whole page scroll sideways. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <section
           aria-label="Questions"
-          className={cn("grid content-start gap-3", selected && "max-lg:hidden")}
+          className={cn(
+            "grid min-w-0 grid-cols-1 content-start gap-3",
+            selected && "max-lg:hidden",
+          )}
         >
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Segmented
               aria-label="Show"
               className="w-fit"
@@ -143,7 +151,7 @@ function Inbox() {
                   : "No closed questions yet."}
             </p>
           ) : (
-            <ul className="grid gap-2">
+            <ul className="grid grid-cols-1 gap-2">
               {data.tickets.map((row) => (
                 <InboxRow
                   key={row.id}
@@ -156,7 +164,7 @@ function Inbox() {
           )}
         </section>
 
-        <section aria-label="Conversation" className="min-w-0">
+        <section aria-label="Conversation" className="@container min-w-0">
           {selected ? (
             <StaffConversation ticketId={selected} onBack={() => go({ ticket: null })} />
           ) : (
@@ -179,12 +187,12 @@ function InboxRow({ row, active, onOpen }: { row: Row; active: boolean; onOpen: 
         aria-current={active ? "true" : undefined}
         data-ticket={row.unread ? "new" : "seen"}
         className={cn(
-          "focus-visible:ring-ring/50 grid w-full gap-0.5 rounded-xl px-4 py-3 text-left outline-none transition-colors focus-visible:ring-3",
+          "focus-visible:ring-ring/50 grid w-full min-w-0 grid-cols-1 gap-0.5 rounded-xl px-4 py-3 text-left outline-none transition-colors focus-visible:ring-3",
           active ? "row-selected" : "bg-surface hover:bg-muted",
         )}
       >
-        <span className="flex items-baseline justify-between gap-3">
-          <span className={cn("truncate text-sm", row.unread && "font-semibold")}>
+        <span className="flex min-w-0 items-baseline justify-between gap-3">
+          <span className={cn("min-w-0 truncate text-sm", row.unread && "font-semibold")}>
             {row.requesterName}
             {row.team && <span className="text-muted-foreground font-normal"> · {row.team}</span>}
           </span>
@@ -198,7 +206,7 @@ function InboxRow({ row, active, onOpen }: { row: Row; active: boolean; onOpen: 
           {row.subject}
         </span>
         <span className="text-muted-foreground line-clamp-1 text-sm">{row.preview}</span>
-        <span className="mt-1 flex min-w-0 items-center gap-2 text-xs">
+        <span className="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-xs whitespace-nowrap">
           {row.unread && (
             <span className="bg-destructive size-1.5 shrink-0 rounded-full" aria-hidden="true" />
           )}
@@ -245,9 +253,11 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
   const { ticket, messages, context } = data;
   const facts = CONTEXT_LABELS.filter(([key]) => context[key]);
 
+  // Who asked sits beside the conversation when this column has room for both (48rem),
+  // measured on the column itself so an open menu or a narrow window never squeezes it.
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_16rem]">
-      <div className="grid min-w-0 content-start gap-5">
+    <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2">
             <Button
@@ -260,7 +270,7 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
               <span className="sr-only">All questions</span>
             </Button>
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold tracking-tight text-balance break-words">
+              <h2 className="text-lg font-semibold tracking-tight text-balance wrap-anywhere">
                 {ticket.subject}
               </h2>
               <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -300,17 +310,23 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
         />
       </div>
 
-      <aside aria-label="Who asked" className="grid content-start gap-4 text-sm">
-        <div className="grid gap-0.5">
-          <span className="font-medium">{ticket.requesterName}</span>
+      <aside
+        aria-label="Who asked"
+        className="grid min-w-0 grid-cols-1 content-start gap-4 text-sm @3xl:border-l @3xl:pl-6"
+      >
+        <div className="grid grid-cols-1 gap-0.5">
+          <span className="truncate font-medium" title={ticket.requesterName}>
+            {ticket.requesterName}
+          </span>
           <a
             href={`mailto:${ticket.requesterEmail}`}
-            className="text-muted-foreground hover:text-foreground break-all"
+            title={ticket.requesterEmail}
+            className="text-muted-foreground hover:text-foreground truncate"
           >
             {ticket.requesterEmail}
           </a>
         </div>
-        <div className="grid gap-1">
+        <div className="grid grid-cols-1 gap-1">
           <label htmlFor="support-category" className="text-muted-foreground text-xs">
             Category
           </label>
@@ -327,27 +343,92 @@ function StaffConversation({ ticketId, onBack }: { ticketId: string; onBack: () 
         </div>
         <FactoryPanel key={ticket.id} ticket={ticket} />
         {facts.length > 0 && (
-          <dl className="grid gap-3">
-            {facts.map(([key, label]) => (
-              <div key={key} className="grid gap-0.5">
-                <dt className="text-muted-foreground text-xs">{label}</dt>
-                <dd className="break-words">{context[key]}</dd>
-              </div>
-            ))}
-          </dl>
+          <Section title="Details" defaultOpen>
+            <TooltipProvider>
+              <dl className="grid grid-cols-1 gap-3">
+                {facts.map(([key, label]) => (
+                  <Fact key={key} label={label} value={context[key] ?? ""} />
+                ))}
+              </dl>
+            </TooltipProvider>
+          </Section>
         )}
         {context.stepLog && (
-          <div className="grid gap-1">
-            <span className="text-muted-foreground text-xs">Step log</span>
+          <Section title="Step Log">
             <pre
               aria-label="Step log"
-              className="bg-surface max-h-64 overflow-auto rounded-lg p-2 text-xs whitespace-pre-wrap break-words"
+              className="bg-surface max-h-64 overflow-x-hidden overflow-y-auto rounded-lg p-2 text-xs whitespace-pre-wrap wrap-anywhere"
             >
               {context.stepLog}
             </pre>
-          </div>
+          </Section>
         )}
       </aside>
+    </div>
+  );
+}
+
+/**
+ * A part of the details panel that folds away, the way Intercom's and Zendesk's
+ * side panels do, so a long step log never pushes the rest out of reach.
+ */
+function Section({
+  title,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="grid grid-cols-1 gap-2">
+      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -mx-1 flex items-center gap-1 rounded-md px-1 text-left text-xs font-medium outline-none focus-visible:ring-3">
+        <ChevronRight
+          aria-hidden="true"
+          className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
+        />
+        {title}
+      </CollapsibleTrigger>
+      <CollapsibleContent>{children}</CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/**
+ * One fact kept with the question, on one line: a long page address or file path is
+ * cut short, shown in full on hover, and copied whole with the button beside it.
+ */
+function Fact({ label, value }: { label: string; value: string }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied.`);
+    } catch {
+      toast.error(`${label} could not be copied.`);
+    }
+  }
+  return (
+    <div className="grid grid-cols-1 gap-0.5">
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd className="flex min-w-0 items-center gap-1">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="min-w-0 flex-1 truncate">{value}</span>
+          </TooltipTrigger>
+          <TooltipContent className="wrap-anywhere">{value}</TooltipContent>
+        </Tooltip>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground size-6 shrink-0"
+          aria-label={`Copy ${label}`}
+          onClick={() => void copy()}
+        >
+          <Copy className="size-3.5" />
+        </Button>
+      </dd>
     </div>
   );
 }

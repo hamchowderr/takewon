@@ -33,7 +33,7 @@ const askDashboard: Ask = async (owner) => {
     const response = await fetch(`${site}/agent/scheduled-turn`, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${signForDashboard(secret)}`,
+        authorization: `Bearer ${await signForDashboard(secret)}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify(owner),

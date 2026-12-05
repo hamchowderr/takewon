@@ -5,8 +5,9 @@ import type { BrandKit } from "@convex/lib/brandKits";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 
-import { SettingRow, SettingsSection } from "@/components/settings/settings-shell";
 import { PickList } from "@/components/ui/pick-list";
+
+import { KitField, KitSection } from "./kit-layout";
 
 type Pick = "captions" | "titles";
 
@@ -54,7 +55,7 @@ export function KitPicks({
   }
 
   return (
-    <SettingsSection
+    <KitSection
       title="Captions And Titles"
       description={
         <>
@@ -87,19 +88,19 @@ export function KitPicks({
             : "Titles from Settings";
         const id = `kit-kits-${pick}`;
         return (
-          <SettingRow key={pick} label={label} htmlFor={id} description={description}>
+          <KitField key={pick} label={label} htmlFor={id} description={description}>
             <PickList
               id={id}
               aria-label={label}
               value={value}
               onChange={(next) => set(pick, next)}
               options={[{ value: "", label: none }, ...options]}
-              className="w-72"
+              className="w-full"
               disabled={disabled}
             />
-          </SettingRow>
+          </KitField>
         );
       })}
-    </SettingsSection>
+    </KitSection>
   );
 }

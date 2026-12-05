@@ -65,6 +65,7 @@ import type * as lib_agentSignIn from "../lib/agentSignIn.js";
 import type * as lib_agentStep from "../lib/agentStep.js";
 import type * as lib_agentToken from "../lib/agentToken.js";
 import type * as lib_alerts from "../lib/alerts.js";
+import type * as lib_appearance from "../lib/appearance.js";
 import type * as lib_authz from "../lib/authz.js";
 import type * as lib_betaSignUp from "../lib/betaSignUp.js";
 import type * as lib_brand from "../lib/brand.js";
@@ -315,6 +316,7 @@ declare const fullApi: ApiFromModules<{
   "lib/agentStep": typeof lib_agentStep;
   "lib/agentToken": typeof lib_agentToken;
   "lib/alerts": typeof lib_alerts;
+  "lib/appearance": typeof lib_appearance;
   "lib/authz": typeof lib_authz;
   "lib/betaSignUp": typeof lib_betaSignUp;
   "lib/brand": typeof lib_brand;

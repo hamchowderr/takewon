@@ -6,6 +6,7 @@ import {
   isEntityDetails,
   isPageButton,
   isThreadReply,
+  isUninstall,
   sharesFiles,
   SLACK_WEBHOOK_PATH,
   urlCheckChallenge,
@@ -114,6 +115,38 @@ describe("passing Slack's requests to the agent server", () => {
     expect(isThreadReply(event({ thread_ts: "1.0", bot_id: "B1" }))).toBe(false);
     expect(isThreadReply(event({ thread_ts: "1.0", subtype: "message_changed" }))).toBe(false);
     expect(isThreadReply("payload=%7B%7D")).toBe(false);
+  });
+});
+
+describe("the workspace removing the app", () => {
+  test("knows an uninstall or a revoked token from everything else", () => {
+    const event = (type: string) => JSON.stringify({ type: "event_callback", event: { type } });
+    expect(isUninstall(event("app_uninstalled"))).toBe(true);
+    expect(isUninstall(event("tokens_revoked"))).toBe(true);
+    expect(isUninstall(event("app_mention"))).toBe(false);
+    expect(isUninstall("payload=%7B%7D")).toBe(false);
+  });
+
+  test("goes to the dashboard's backend too, with Slack's signature", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      seen.push(`${url} ${new Headers(init.headers).get("x-slack-signature")}`);
+      return new Response("", { status: 200 });
+    });
+    await forwardSlack(
+      new Request("https://dash.test/api/slack/events", {
+        method: "POST",
+        headers: { "x-slack-signature": "v0=abc" },
+        body: JSON.stringify({
+          type: "event_callback",
+          team_id: "T1",
+          event: { type: "app_uninstalled" },
+        }),
+      }),
+      "http://agent.test",
+      "http://convex.test/",
+    );
+    expect(seen).toContain("http://convex.test/slack/events v0=abc");
   });
 });
 

@@ -196,6 +196,24 @@ describe("support tickets in the app", () => {
     ).rejects.toThrow(/list/);
   });
 
+  test("a problem with how a page looks is filed and filtered under Screens and Design", async () => {
+    const { teamId, ana, staff } = await setUp();
+    await ana.as.mutation(api.support.open, {
+      organizationId: teamId,
+      category: "screens",
+      subject: "Support page scrolls sideways",
+      body: "B",
+    });
+    const screens = await staff.as.query(api.support.inbox, {
+      status: "open",
+      category: "screens",
+    });
+    expect(screens.tickets.map((each) => each.subject)).toEqual(["Support page scrolls sideways"]);
+    expect(screens.counts.byCategory).toEqual(
+      expect.arrayContaining([{ category: "screens", open: 1 }]),
+    );
+  });
+
   test("the assistant asks for help as the person, and the request says so", async () => {
     const { t, teamId, ana, staff } = await setUp();
     const opened = await ana.as.mutation(api.support.open, {
