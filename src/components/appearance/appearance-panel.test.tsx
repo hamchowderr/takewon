@@ -29,6 +29,8 @@ describe("the Appearance panel", () => {
   test("picking a color or a corner saves just that", async () => {
     const save = mutationOf(api.profiles.setAppearance);
     render(<AppearancePanel onClose={() => {}} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(save).toHaveBeenLastCalledWith({ mode: "dark" });
     await userEvent.click(screen.getByRole("radio", { name: "Rose" }));
     expect(save).toHaveBeenLastCalledWith({ color: "rose" });
     await userEvent.click(screen.getByRole("radio", { name: "Extra Large" }));

@@ -40,7 +40,9 @@ export function KitPreview({
   const heading = kit.fonts?.heading;
   return (
     <figure className="flex w-56 flex-col gap-3" aria-label={label}>
+      {/* A frame of video in the brand's own colors, the same in light and dark. */}
       <div
+        data-allow-bright
         className="relative flex aspect-[9/16] flex-col justify-between overflow-hidden rounded-2xl p-4 shadow-sm"
         style={{ backgroundColor: background }}
       >
