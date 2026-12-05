@@ -101,6 +101,7 @@ test("the owner sets the model and default platforms, and they are kept", async 
     "aria-checked",
     "true",
   );
+  await expect(platforms.getByRole("status")).toHaveText("Saved.");
 
   await jordan.goto("/settings/agent");
   await expect(card(jordan).getByRole("combobox", { name: "Model" })).toHaveText("Claude Opus 5.5");

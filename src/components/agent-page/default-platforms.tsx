@@ -3,6 +3,8 @@
 import { api } from "@convex/_generated/api";
 import { PLATFORMS } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
+import type { OptimisticLocalStore } from "convex/browser";
+import type { FunctionArgs } from "convex/server";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -19,14 +21,16 @@ import { cn } from "@/lib/utils";
 export function DefaultPlatforms() {
   const team = useActiveTeam();
   const settings = useQuery(api.teamSettings.get, { organizationId: team.id });
-  const setAgent = useMutation(api.teamSettings.setAgent);
-  // Shown while a change is on its way, so the tick moves straight away.
-  const [pending, setPending] = useState<string[] | null>(null);
+  const setAgent = useMutation(api.teamSettings.setAgent).withOptimisticUpdate(setAgentLocally);
+  // Ticks still on their way to the server, and whether any were made on this visit, so
+  // the page can say when they are all kept.
+  const [saving, setSaving] = useState(0);
+  const [changed, setChanged] = useState(false);
 
   if (!settings) return null;
   const agent = settings.agent;
   const canEdit = settings.canEdit;
-  const chosen = pending ?? agent.platforms;
+  const chosen = agent.platforms;
 
   async function toggle(name: string) {
     const on = chosen.includes(name);
@@ -34,13 +38,14 @@ export function DefaultPlatforms() {
     const platforms = PLATFORMS.map((platform) => platform.name as string).filter((other) =>
       other === name ? !on : chosen.includes(other),
     );
-    setPending(platforms);
+    setChanged(true);
+    setSaving((count) => count + 1);
     try {
       await setAgent({ organizationId: team.id, agent: { ...agent, platforms } });
     } catch (caught) {
       toast.error(errorMessage(caught, "The platforms could not be saved. Try again."));
     } finally {
-      setPending(null);
+      setSaving((count) => count - 1);
     }
   }
 
@@ -54,6 +59,9 @@ export function DefaultPlatforms() {
           When an automation makes clips and nobody says where they are going, the agent makes them
           for these instead of asking. With none ticked, it always asks.
           {!canEdit && " Only a team owner or admin can change this."}
+        </p>
+        <p role="status" className="text-muted-foreground text-xs">
+          {saving > 0 ? "Saving…" : changed ? "Saved." : ""}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -90,4 +98,18 @@ export function DefaultPlatforms() {
       </div>
     </section>
   );
+}
+
+/** Moves the ticks before the server answers; Convex puts them back if the save fails. */
+function setAgentLocally(
+  store: OptimisticLocalStore,
+  args: FunctionArgs<typeof api.teamSettings.setAgent>,
+) {
+  const query = { organizationId: args.organizationId };
+  const current = store.getQuery(api.teamSettings.get, query);
+  if (!current) return;
+  store.setQuery(api.teamSettings.get, query, {
+    ...current,
+    agent: { ...current.agent, platforms: args.agent.platforms },
+  });
 }

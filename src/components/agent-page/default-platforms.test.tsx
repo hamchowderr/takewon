@@ -26,6 +26,14 @@ describe("where clips go", () => {
     });
   });
 
+  test("says when the ticks are kept", async () => {
+    const user = userEvent.setup();
+    renderInApp(<DefaultPlatforms />);
+    expect(screen.getByRole("status")).toHaveTextContent("");
+    await user.click(screen.getByRole("checkbox", { name: "TikTok" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."));
+  });
+
   test("says why a tick could not be saved", async () => {
     const user = userEvent.setup();
     mutationOf(api.teamSettings.setAgent).mockRejectedValueOnce(new Error("offline"));
