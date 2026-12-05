@@ -62,6 +62,23 @@ function show(automations: unknown[], search = "") {
 }
 
 describe("the Automations page", () => {
+  test("a finished last run shows nothing on the row; a failed one still says so", () => {
+    show([
+      automation("a", {
+        name: "Weekly shorts",
+        lastRun: { _id: "r1", status: "done", startedAt: NOW },
+      }),
+      automation("b", {
+        name: "Podcast clips",
+        lastRun: { _id: "r2", status: "failed", startedAt: NOW },
+      }),
+    ]);
+    const done = screen.getByText("Weekly shorts").closest("li")!;
+    const failed = screen.getByText("Podcast clips").closest("li")!;
+    expect(within(done).queryByText("Done")).toBeNull();
+    expect(within(failed).getByText("Failed")).toBeInTheDocument();
+  });
+
   test("with nothing made yet, offers templates under one New Automation button", () => {
     place.pathname = "/automations";
     place.search = "";
