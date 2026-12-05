@@ -104,8 +104,8 @@ describe("reaching the dashboard", () => {
     expect(convexSiteUrl()).toBe("https://api.example.test");
   });
 
-  it("signs a five-minute token the dashboard can check", () => {
-    const token = signForDashboard("s".repeat(32), 1_700_000_000_000);
+  it("signs a five-minute token the dashboard can check", async () => {
+    const token = await signForDashboard("s".repeat(32), 1_700_000_000_000);
     const [head, claims, signature] = token.split(".");
     expect(JSON.parse(Buffer.from(claims, "base64url").toString())).toEqual({
       sub: "agent-server",
