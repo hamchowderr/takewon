@@ -17,6 +17,8 @@ import { ArrowRight, ChevronRight, Copy, Plus, Trash2, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
@@ -521,21 +523,22 @@ function StyleEditor({
           />
         </div>
         <LookField label="Position">
-          <div
-            role="radiogroup"
+          <RadioGroup
+            value={look.position ?? "bottom_center"}
+            onValueChange={(position) =>
+              set({ position: position as (typeof CAPTION_POSITIONS)[number] })
+            }
+            disabled={!canEdit}
+            orientation="horizontal"
             aria-label="Position"
             className="flex h-9 items-stretch gap-0.5 rounded-[11px] bg-foreground/[0.055] p-[3px]"
           >
             {CAPTION_POSITIONS.map((position) => {
               const on = (look.position ?? "bottom_center") === position;
               return (
-                <button
+                <RadioGroupPrimitive.Item
                   key={position}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  disabled={!canEdit}
-                  onClick={() => set({ position })}
+                  value={position}
                   onPointerEnter={() => onTry({ position })}
                   onPointerLeave={() => onTry(null)}
                   onFocus={() => onTry({ position })}
@@ -547,10 +550,10 @@ function StyleEditor({
                   )}
                 >
                   {POSITION_WORDS[position]}
-                </button>
+                </RadioGroupPrimitive.Item>
               );
             })}
-          </div>
+          </RadioGroup>
         </LookField>
         <label className="flex items-center gap-2 text-sm font-medium">
           <Switch

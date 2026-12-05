@@ -16,6 +16,8 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { CaptionPreview } from "@/components/settings/caption-preview";
 import { ExampleSources } from "@/components/settings/example-pane";
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { useActiveTeam } from "@/lib/team-context";
@@ -381,14 +383,16 @@ export function StyleBoard({
       </div>
       {logos.length > 0 && (
         <Tile title="Logo" aside={<Source proposal={proposal} field="logo" />}>
-          <div role="radiogroup" aria-label="Logo" className="flex flex-wrap gap-2">
+          <RadioGroup
+            value={proposal.logo ?? ""}
+            onValueChange={(logo) => onChange({ ...proposal, logo })}
+            aria-label="Logo"
+            className="flex flex-wrap gap-2"
+          >
             {logos.map((logo) => (
-              <button
+              <RadioGroupPrimitive.Item
                 key={logo}
-                type="button"
-                role="radio"
-                aria-checked={proposal.logo === logo}
-                onClick={() => onChange({ ...proposal, logo })}
+                value={logo}
                 className={cn(
                   "focus-visible:ring-ring/50 flex size-16 items-center justify-center rounded-xl bg-background p-2 outline-none focus-visible:ring-3",
                   proposal.logo === logo && "ring-foreground ring-2",
@@ -396,9 +400,9 @@ export function StyleBoard({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={logo} alt="" className="max-h-full max-w-full object-contain" />
-              </button>
+              </RadioGroupPrimitive.Item>
             ))}
-          </div>
+          </RadioGroup>
         </Tile>
       )}
     </div>
