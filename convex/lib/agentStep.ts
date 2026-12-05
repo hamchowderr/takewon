@@ -27,6 +27,7 @@ import { notify } from "./alerts";
 import { nodeOfStep, startPerFile } from "./agentFiles";
 import { runPlaceholders } from "./placeholders";
 import { fileNames } from "./fileNames";
+import { toolEntry, withEntry } from "./agentLog";
 import { collectUrls } from "./outputs";
 import { brandOfRun } from "./queue";
 import {
@@ -390,20 +391,30 @@ export async function finishAgentTool(
   const pause = step.agentPause;
   const last = jobs.at(-1);
   if (!pause || !last) return;
+  // This tool's jobs: the step keeps every tool's, and this one's were made after it paused.
+  const jobIds = jobs.filter((job) => job._creationTime >= pause.since).map((job) => job._id);
   if (last.status !== "done") {
-    await pickUpAgentStep(ctx, step._id, {
-      error: `${pause.tool} failed: ${last.error ?? "the toolkit gave no reason"}.`,
-    });
+    await pickUpAgentStep(
+      ctx,
+      step._id,
+      { error: `${pause.tool} failed: ${last.error ?? "the toolkit gave no reason"}.` },
+      jobIds,
+    );
     return;
   }
   const made = last.outputs.length ? last.outputs : collectUrls(last.result);
   const outputs = [...step.outputs, ...made.filter((url) => !step.outputs.includes(url))];
   await ctx.db.patch(step._id, { outputs });
   const named = fileNames(outputs);
-  await pickUpAgentStep(ctx, step._id, {
-    files: named.filter((one) => made.includes(one.url)).map((one) => one.name),
-    result: last.result ?? null,
-  });
+  await pickUpAgentStep(
+    ctx,
+    step._id,
+    {
+      files: named.filter((one) => made.includes(one.url)).map((one) => one.name),
+      result: last.result ?? null,
+    },
+    jobIds,
+  );
 }
 
 /**
@@ -414,12 +425,17 @@ export async function pickUpAgentStep(
   ctx: MutationCtx,
   runStepId: Id<"runSteps">,
   result: unknown,
+  /** The tool's jobs, when it ran. */
+  jobIds: Id<"jobs">[] = [],
 ): Promise<boolean> {
   const live = await liveStep(ctx, runStepId, "paused");
-  if (!live?.step.agentPause) return false;
+  const pause = live?.step.agentPause;
+  if (!live || !pause) return false;
+  const now = Date.now();
   await ctx.db.patch(runStepId, {
     stage: "think",
-    agentPause: { ...live.step.agentPause, result, pickedUpAt: Date.now() },
+    agentPause: { ...pause, result, pickedUpAt: now },
+    agentLog: withEntry(live.step, toolEntry(live.step, pause, result, jobIds, now)),
   });
   await startStageWork(ctx, internal.agentStep.run, { runStepId }, false);
   return true;
