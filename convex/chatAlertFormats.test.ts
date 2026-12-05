@@ -7,6 +7,7 @@ import {
   slackAlert,
   slackSettled,
   slackText,
+  slackToolAnswer,
 } from "./lib/chatAlerts/chatFormats";
 
 // How an alert reads in Slack and in Discord: the title, its lines, a link to the
@@ -41,6 +42,86 @@ describe("alerts in Slack", () => {
       ["takewon_alert_send_back", "step1", "Send back"],
     ]);
     expect(actions.elements[0].style).toBe("primary");
+  });
+
+  test("a tool the agent asks about has a field per setting it chose, and Why Not", () => {
+    const message = slackAlert({
+      ...approval,
+      actions: [
+        { id: "approve", label: "Approve" },
+        { id: "send_back", label: "Say No" },
+      ],
+      toolAsk: {
+        tool: "trim_video",
+        title: "Trim video",
+        files: ["cut.mp4"],
+        settings: [
+          {
+            name: "start",
+            label: "Start",
+            value: "0",
+            mayChange: false,
+            type: "text",
+            choices: [],
+          },
+          {
+            name: "end",
+            label: "End",
+            value: "00:00:30",
+            mayChange: true,
+            type: "text",
+            choices: [],
+          },
+          {
+            name: "fast",
+            label: "Fast",
+            value: true,
+            mayChange: true,
+            type: "yes-no",
+            choices: [],
+          },
+        ],
+      },
+    });
+    const blocks = message.blocks as {
+      type: string;
+      block_id?: string;
+      label?: { text: string };
+      element?: Record<string, unknown>;
+    }[];
+    expect(blocks.map((one) => one.type)).toEqual([
+      "section",
+      "input",
+      "input",
+      "input",
+      "actions",
+    ]);
+    // Fixed settings are only words; the agent's choices are filled in.
+    expect(blocks.slice(1, 4).map((one) => [one.block_id, one.label?.text])).toEqual([
+      ["takewon_tool_setting:end", "End"],
+      ["takewon_tool_setting:fast", "Fast"],
+      ["takewon_tool_reason", "Why Not"],
+    ]);
+    expect(blocks[1].element).toMatchObject({
+      type: "plain_text_input",
+      initial_value: "00:00:30",
+    });
+    expect(blocks[2].element).toMatchObject({
+      type: "static_select",
+      initial_option: { value: "Yes" },
+    });
+  });
+
+  test("a press reads the fields as the person left them", () => {
+    expect(
+      slackToolAnswer({
+        "takewon_tool_setting:end": { value: { value: "00:00:20" } },
+        "takewon_tool_setting:fast": { value: { selected_option: { value: "No" } } },
+        takewon_tool_reason: { value: { value: "  Too short.  " } },
+        other: { value: { value: "x" } },
+      }),
+    ).toEqual({ values: { end: "00:00:20", fast: "No" }, reason: "Too short." });
+    expect(slackToolAnswer(undefined)).toEqual({ values: {} });
   });
 
   test("a failed run has no buttons", () => {

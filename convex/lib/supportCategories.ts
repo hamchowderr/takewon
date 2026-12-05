@@ -21,6 +21,11 @@ export const SUPPORT_CATEGORIES = [
     hint: "Slack, Discord, Telegram, n8n or an AI app.",
   },
   { id: "account", title: "Account and Team", hint: "Signing in, members and invites." },
+  {
+    id: "screens",
+    title: "Screens and Design",
+    hint: "A page looks wrong, is hard to use or doesn't fit your screen.",
+  },
   { id: "billing", title: "Plan and Billing", hint: "Your trial, plan or a payment." },
   { id: "idea", title: "An Idea", hint: "Something you'd like takewon to do." },
   { id: "other", title: "Something Else", hint: "Anything that fits nowhere above." },

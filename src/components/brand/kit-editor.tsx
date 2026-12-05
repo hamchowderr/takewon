@@ -9,7 +9,6 @@ import Link from "next/link";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
-import { SettingRow, SettingsSection } from "@/components/settings/settings-shell";
 import { FileChoice } from "@/components/steps/step-fields";
 import { StartPageTour } from "@/components/tours/page-tour";
 import { Button } from "@/components/ui/button";
@@ -18,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
+import { KitField, KitSection } from "./kit-layout";
 import { KitPicks } from "./kit-picks";
 import { KitPreview } from "./kit-preview";
 import { MusicLibrary } from "./music-library";
@@ -76,8 +76,8 @@ function ColorField({
   const inherited = team ? valueAt(team, path) : "";
   const id = `kit-${path.replace(".", "-")}`;
   return (
-    <SettingRow label={label} htmlFor={id} description={description}>
-      <div className="flex flex-col items-end gap-1">
+    <KitField label={label} htmlFor={id} description={description}>
+      <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <input
             type="color"
@@ -92,7 +92,7 @@ function ColorField({
             value={value}
             onChange={(event) => onChange(setAt(kit, path, event.target.value))}
             placeholder={inherited || "#FFCC00"}
-            className="w-36"
+            className="min-w-0 flex-1"
             autoComplete="off"
             disabled={disabled}
           />
@@ -106,7 +106,7 @@ function ColorField({
           {inherited}
         </FromTeam>
       </div>
-    </SettingRow>
+    </KitField>
   );
 }
 
@@ -131,8 +131,8 @@ function FontField({
   const inherited = team ? valueAt(team, path) : "";
   const id = `kit-${path.replace(".", "-")}`;
   return (
-    <SettingRow label={label} htmlFor={id} description={description}>
-      <div className="flex flex-col items-end gap-1">
+    <KitField label={label} htmlFor={id} description={description}>
+      <div className="flex flex-col gap-1">
         <Input
           id={id}
           value={value}
@@ -140,11 +140,10 @@ function FontField({
           placeholder={inherited || "The Bold Font"}
           autoComplete="off"
           disabled={disabled}
-          className="w-72"
         />
         <FromTeam show={!value && Boolean(inherited)}>{inherited}</FromTeam>
       </div>
-    </SettingRow>
+    </KitField>
   );
 }
 
@@ -173,8 +172,8 @@ function FileField({
   const inherited = team ? valueAt(team, path) : "";
   const id = `kit-${path.replace(".", "-")}`;
   return (
-    <SettingRow label={label} description={description} data-tour-step-id={tourId}>
-      <div className="flex w-72 flex-col gap-1">
+    <KitField label={label} description={description} data-tour-step-id={tourId}>
+      <div className="flex flex-col gap-1">
         <FileChoice
           id={id}
           label={label}
@@ -188,7 +187,7 @@ function FileField({
           your team&apos;s {label.toLowerCase()}
         </FromTeam>
       </div>
-    </SettingRow>
+    </KitField>
   );
 }
 
@@ -208,11 +207,12 @@ function ExtraColors({
   const inherited = team?.colors?.extra ?? [];
   const set = (next: string[]) => onChange({ ...kit, colors: { ...kit.colors, extra: next } });
   return (
-    <SettingRow
+    <KitField
       label="More colours"
       description="Up to four more, for highlights, charts and slides."
+      className="sm:col-span-2"
     >
-      <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {extra.map((color, index) => (
           <div key={index} className="flex items-center gap-2">
             <input
@@ -270,7 +270,7 @@ function ExtraColors({
           {inherited.join(", ")}
         </FromTeam>
       </div>
-    </SettingRow>
+    </KitField>
   );
 }
 
@@ -293,11 +293,11 @@ function YouOnCamera({
   const set = (key: "name" | "title" | "headshot", value: string) =>
     onChange({ ...kit, person: { ...person, [key]: value } });
   return (
-    <SettingsSection
+    <KitSection
       title="You On Camera"
       description="Your name lower third in videos made with Brand: Me. Left empty, your account name and profile title are used."
     >
-      <SettingRow label="Name" htmlFor="kit-person-name" description="As it shows under you.">
+      <KitField label="Name" htmlFor="kit-person-name" description="As it shows under you.">
         <Input
           id="kit-person-name"
           value={person.name ?? ""}
@@ -305,10 +305,9 @@ function YouOnCamera({
           placeholder={onCamera.name || "Your name"}
           maxLength={60}
           autoComplete="off"
-          className="w-72"
         />
-      </SettingRow>
-      <SettingRow
+      </KitField>
+      <KitField
         label="Title"
         htmlFor="kit-person-title"
         description="The line under your name, such as Host or Founder."
@@ -320,14 +319,10 @@ function YouOnCamera({
           placeholder={onCamera.title || "Host"}
           maxLength={60}
           autoComplete="off"
-          className="w-72"
         />
-      </SettingRow>
-      <SettingRow
-        label="Headshot"
-        description="A photo of you, for cards that show who is talking."
-      >
-        <div className="flex w-72 flex-col gap-1">
+      </KitField>
+      <KitField label="Headshot" description="A photo of you, for cards that show who is talking.">
+        <div className="flex flex-col gap-1">
           <FileChoice
             id="kit-person-headshot"
             label="Headshot"
@@ -337,8 +332,8 @@ function YouOnCamera({
             preview
           />
         </div>
-      </SettingRow>
-    </SettingsSection>
+      </KitField>
+    </KitSection>
   );
 }
 
@@ -412,7 +407,7 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-10">
       {!layered && <StartPageTour tourId="brand" />}
-      <div className="flex flex-col gap-8 lg:flex-row-reverse lg:items-start lg:gap-12">
+      <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start lg:gap-8">
         <div className="lg:sticky lg:top-6" data-tour-step-id="tour-brand-welcome">
           <KitPreview
             kit={shown}
@@ -421,10 +416,11 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
             lowerThird={lowerThird}
           />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-10">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           {onCamera && <YouOnCamera kit={kit} onCamera={onCamera} onChange={setTyped} />}
-          <SettingsSection
+          <KitSection
             title="Logos"
+            columns={3}
             description="A PNG with a clear background works best. Each version is used where it fits."
           >
             <FileField
@@ -463,9 +459,9 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
               kind="image"
               {...field}
             />
-          </SettingsSection>
+          </KitSection>
 
-          <SettingsSection title="Colours" description="Text, cards and motion graphics use these.">
+          <KitSection title="Colours" description="Text, cards and motion graphics use these.">
             <ColorField
               path="colors.primary"
               label="Main colour"
@@ -491,9 +487,9 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
               {...field}
             />
             <ExtraColors {...field} />
-          </SettingsSection>
+          </KitSection>
 
-          <SettingsSection title="Fonts" description="Left empty, text uses The Bold Font.">
+          <KitSection title="Fonts" columns={3} description="Left empty, text uses The Bold Font.">
             <FontField
               path="fonts.heading"
               label="Heading font"
@@ -512,12 +508,13 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
               description="Captions, when a caption style doesn't name its own."
               {...field}
             />
-          </SettingsSection>
+          </KitSection>
 
           <KitPicks organizationId={organizationId} {...field} />
 
-          <SettingsSection
+          <KitSection
             title="Opening And Closing"
+            columns={3}
             description="What goes before and after your videos, and what end cards are written on."
           >
             <FileField
@@ -542,10 +539,11 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
               kind="image"
               {...field}
             />
-          </SettingsSection>
+          </KitSection>
 
-          <SettingsSection
+          <KitSection
             title="Music"
+            columns={1}
             description={
               loaded.mine
                 ? "Tracks set here replace your team's library for your own videos."
@@ -567,7 +565,7 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
                 </span>
               )}
             </div>
-          </SettingsSection>
+          </KitSection>
         </div>
       </div>
 
@@ -621,9 +619,9 @@ export function KitEditor({ clientId, mine }: { clientId?: Id<"clients">; mine?:
     <>
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant="ghost" size="icon" className="-ml-2">
-          <Link href="/brand" transitionTypes={["nav-back"]}>
+          <Link href={clientId ? `/clients/${clientId}` : "/brand"} transitionTypes={["nav-back"]}>
             <ArrowLeft />
-            <span className="sr-only">Back to brand kits</span>
+            <span className="sr-only">{clientId ? "Back to client" : "Back to brand kits"}</span>
           </Link>
         </Button>
         <div className="flex flex-col gap-0.5">
@@ -638,11 +636,6 @@ export function KitEditor({ clientId, mine }: { clientId?: Id<"clients">; mine?:
                 : "Set once. Every automation uses it by itself, and each client's kit fills in on top of it."}
           </p>
         </div>
-        {clientId && loaded && (
-          <Button asChild variant="ghost" size="sm" className="ml-auto">
-            <Link href={`/clients/${clientId}`}>Open client</Link>
-          </Button>
-        )}
         {!clientId && !mine && loaded?.canEdit && (
           <Button asChild variant="secondary" size="sm" className="ml-auto">
             <Link href="/brand/style-setup">Set up my style</Link>
@@ -658,8 +651,8 @@ export function KitEditor({ clientId, mine }: { clientId?: Id<"clients">; mine?:
       ) : loaded === null ? (
         <p className="text-muted-foreground rounded-xl bg-surface px-4 py-3 text-sm">
           This client is gone.{" "}
-          <Link href="/brand" className="underline underline-offset-4">
-            Back to brand kits
+          <Link href="/clients" className="underline underline-offset-4">
+            Back to clients
           </Link>
         </p>
       ) : (

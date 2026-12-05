@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { appearanceValidator } from "./lib/appearance";
 import { drawingValidator } from "./lib/drawing";
 import { reviewPostValidator } from "./lib/reviewPost";
 import { tourIdValidator } from "./lib/tours";
@@ -590,6 +591,10 @@ export default defineSchema({
     microsoftImportId: v.optional(v.id("microsoftImports")),
     // Set when the job brings a file from a watched Dropbox folder into the team's folder.
     dropboxImportId: v.optional(v.id("dropboxImports")),
+    // Set when the job brings a file from a watched Google Drive folder into the team's folder.
+    googleDriveImportId: v.optional(v.id("googleDriveImports")),
+    // Set when the job brings a file from a watched OneDrive folder into the team's folder.
+    oneDriveImportId: v.optional(v.id("oneDriveImports")),
     // Set when the job brings a video from a pasted link into the team's folder.
     linkImportId: v.optional(v.id("linkImports")),
     // A carousel drawn outside a run (Edit Slides, the agent, an MCP client): what its files
@@ -868,6 +873,24 @@ export default defineSchema({
         by: v.string(),
       }),
     ),
+    // Switched on: each finished run's files are also sent to this Google Drive, into a
+    // "takewon/<automation>" folder the dashboard made (`folderId` once made). Not part of
+    // versions.
+    googleDriveSend: v.optional(
+      v.object({
+        connectionId: v.id("googleDriveConnections"),
+        folderId: v.optional(v.string()),
+        by: v.string(),
+      }),
+    ),
+    // The same, to a member's OneDrive. Not part of versions.
+    oneDriveSend: v.optional(
+      v.object({
+        connectionId: v.id("oneDriveConnections"),
+        folder: v.optional(v.string()),
+        by: v.string(),
+      }),
+    ),
   })
     .index("by_organization", ["organizationId"])
     .index("by_client", ["clientId"])
@@ -1138,6 +1161,9 @@ export default defineSchema({
         pickedUpAt: v.optional(v.number()),
       }),
     ),
+    // How a person (or the time limit) last decided a tool the agent asked to use; kept
+    // after the pause ends, so chat messages about it can say how it went.
+    toolDecided: v.optional(v.union(v.literal("approved"), v.literal("declined"))),
     // An Agent step's tool calls so far in this run, by tool name, for its most uses.
     toolUses: v.optional(v.record(v.string(), v.number())),
     // An Agent step's answer, in the shape its settings ask for. Later steps read it as
@@ -2137,6 +2163,90 @@ export default defineSchema({
     .index("by_member", ["organizationId", "userId"])
     .index("by_account", ["accountId"]),
 
+  // A team member's own OneDrive, connected from Settings so footage in the folders they
+  // pick comes into the team's Library. It uses the dashboard's ONE Microsoft app
+  // (MICROSOFT_*), and is kept apart from microsoftConnections so recordings and files
+  // switch on and off on their own. One Microsoft account's OneDrive belongs to one team.
+  // Tokens are stored encrypted and never leave the server.
+  oneDriveConnections: defineTable({
+    organizationId: v.string(),
+    userId: v.string(),
+    msUserId: v.string(),
+    email: v.string(),
+    name: v.string(),
+    accessTokenCipher: v.string(),
+    refreshTokenCipher: v.string(),
+    // When the access token stops working.
+    expiresAt: v.number(),
+    connectedAt: v.number(),
+    // False: new files in watched folders wait to be brought in by hand from Settings.
+    autoImport: v.boolean(),
+    // Set when Microsoft stopped accepting the sign-in: the member connects again.
+    needsReconnect: v.optional(v.boolean()),
+    lastCheckedAt: v.optional(v.number()),
+    // Microsoft's watch on the whole OneDrive, which says when anything in it changes, and
+    // the secret its notices carry.
+    subscriptionId: v.optional(v.string()),
+    subscriptionExpiresAt: v.optional(v.number()),
+    clientState: v.optional(v.string()),
+    // Where to ask Microsoft for what changed since the last look.
+    deltaLink: v.optional(v.string()),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_member", ["organizationId", "userId"])
+    .index("by_ms_user", ["msUserId"])
+    .index("by_subscription", ["subscriptionId"]),
+
+  // A OneDrive sign-in someone started from Settings, matched when Microsoft sends them back.
+  oneDriveLinkStarts: defineTable({
+    nonce: v.string(),
+    organizationId: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_nonce", ["nonce"])
+    .index("by_organization", ["organizationId"]),
+
+  // A OneDrive folder a member watches: only the files right in it. Folders are told
+  // apart by OneDrive's id, which stays the same when a folder is renamed or moved.
+  oneDriveFolders: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("oneDriveConnections"),
+    folderId: v.string(),
+    // Where it was when it was picked, for showing.
+    path: v.string(),
+    addedAt: v.number(),
+  })
+    .index("by_connection", ["connectionId"])
+    .index("by_organization", ["organizationId"]),
+
+  // One OneDrive file being brought in, or brought in: the toolkit streams it from
+  // OneDrive straight into the team's folder, then it becomes an upload like any other.
+  oneDriveImports: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("oneDriveConnections"),
+    itemId: v.string(),
+    path: v.string(),
+    name: v.string(),
+    // Microsoft's hash of the file's contents: the same file in two watched folders, or
+    // watched by two members, comes in once.
+    contentHash: v.string(),
+    size: v.number(),
+    modifiedAt: v.number(),
+    status: v.union(
+      v.literal("importing"),
+      v.literal("done"),
+      v.literal("failed"),
+      v.literal("duplicate"),
+    ),
+    uploadId: v.optional(v.id("uploads")),
+    jobId: v.optional(v.id("jobs")),
+    error: v.optional(v.string()),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_item", ["organizationId", "itemId"])
+    .index("by_hash", ["organizationId", "contentHash"]),
+
   // A Dropbox sign-in someone started from Settings, matched when Dropbox sends them back.
   dropboxLinkStarts: defineTable({
     nonce: v.string(),
@@ -2236,6 +2346,133 @@ export default defineSchema({
     .index("by_organization", ["organizationId"])
     .index("by_run", ["runId"]),
 
+  // A finished file being sent to a member's OneDrive, for an automation switched to it.
+  oneDriveSends: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("oneDriveConnections"),
+    runId: v.id("runs"),
+    automationName: v.string(),
+    // The file in the team's folder.
+    key: v.string(),
+    name: v.string(),
+    size: v.number(),
+    // The OneDrive folder it goes to ("/takewon/Weekly shorts"), and where it landed.
+    folder: v.string(),
+    oneDrivePath: v.optional(v.string()),
+    webUrl: v.optional(v.string()),
+    status: v.union(v.literal("sending"), v.literal("done"), v.literal("failed")),
+    // Microsoft's address for sending a big file in pieces, encrypted: it lets anyone
+    // holding it write the file.
+    uploadUrlCipher: v.optional(v.string()),
+    offset: v.number(),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_run", ["runId"]),
+
+  // A member's Google Drive, connected from Settings through the same Google app as
+  // Google Meet. Each member connects their own.
+  googleDriveConnections: defineTable({
+    organizationId: v.string(),
+    userId: v.string(),
+    // Google's own id for the account ("sub").
+    googleUserId: v.string(),
+    googleEmail: v.string(),
+    googleName: v.string(),
+    accessTokenCipher: v.string(),
+    refreshTokenCipher: v.string(),
+    // When the access token stops working.
+    expiresAt: v.number(),
+    connectedAt: v.number(),
+    // False: new files in watched folders wait to be brought in by hand from Settings.
+    autoImport: v.boolean(),
+    // Where Drive's list of changes was read up to, for finding new files.
+    changesToken: v.optional(v.string()),
+    // Set when Google stopped accepting the sign-in (taken back, or run out).
+    signInLostAt: v.optional(v.number()),
+    lastCheckedAt: v.optional(v.number()),
+    // The "takewon" folder the dashboard made in this Drive for finished files.
+    sendRootId: v.optional(v.string()),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_member", ["organizationId", "userId"])
+    .index("by_google_user", ["googleUserId"]),
+
+  // A Google Drive sign-in someone started from Settings, matched when Google sends them
+  // back.
+  googleDriveLinkStarts: defineTable({
+    nonce: v.string(),
+    organizationId: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_nonce", ["nonce"])
+    .index("by_organization", ["organizationId"]),
+
+  // A Google Drive folder a member watches: the files right in it come in.
+  googleDriveFolders: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("googleDriveConnections"),
+    // Drive's id for the folder, which stays the same when it is moved or renamed.
+    folderId: v.string(),
+    name: v.string(),
+    addedAt: v.number(),
+  })
+    .index("by_connection", ["connectionId"])
+    .index("by_organization", ["organizationId"]),
+
+  // One Google Drive file being brought in, or brought in: the toolkit streams it from
+  // Drive straight into the team's folder, then it becomes an upload like any other.
+  googleDriveImports: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("googleDriveConnections"),
+    fileId: v.string(),
+    name: v.string(),
+    // Drive's MD5 of the contents: the same file in two watched folders, or watched by
+    // two members, comes in once.
+    contentHash: v.string(),
+    size: v.number(),
+    modifiedAt: v.number(),
+    status: v.union(
+      v.literal("importing"),
+      v.literal("done"),
+      v.literal("failed"),
+      v.literal("duplicate"),
+    ),
+    uploadId: v.optional(v.id("uploads")),
+    jobId: v.optional(v.id("jobs")),
+    error: v.optional(v.string()),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_file", ["organizationId", "fileId"])
+    .index("by_hash", ["organizationId", "contentHash"]),
+
+  // One finished file being sent to Google Drive, or sent, for an automation switched to
+  // send its files there. Files go up in pieces through one upload session, `offset` bytes
+  // so far.
+  googleDriveSends: defineTable({
+    organizationId: v.string(),
+    connectionId: v.id("googleDriveConnections"),
+    runId: v.id("runs"),
+    automationId: v.id("automations"),
+    automationName: v.string(),
+    // The file in the team's folder.
+    key: v.string(),
+    name: v.string(),
+    size: v.number(),
+    // Google's address for the upload under way.
+    sessionUrl: v.optional(v.string()),
+    offset: v.number(),
+    // Drive's id for the file once sent.
+    driveFileId: v.optional(v.string()),
+    status: v.union(v.literal("sending"), v.literal("done"), v.literal("failed")),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_organization", ["organizationId"])
+    .index("by_run", ["runId"]),
+
   // The toSend account this dashboard sends email through: failed-run alerts, sign-in
   // emails and team invitations. One for the whole deployment, set once in Settings by
   // the team named here. TOSEND_API_KEY and EMAIL_FROM on the deployment win over it.
@@ -2272,7 +2509,8 @@ export default defineSchema({
   })
     .index("by_alert", ["alertId"])
     .index("by_runStep", ["runStepId"])
-    .index("by_organization", ["organizationId"]),
+    .index("by_organization", ["organizationId"])
+    .index("by_app_ref", ["app", "ref"]),
 
   // Addresses toSend reported back: a bounce or a spam complaint (POST /email/events).
   // toSend already stops sending to them; this is so the app can say why someone hears
@@ -2455,6 +2693,9 @@ export default defineSchema({
     title: v.optional(v.string()),
     // Their uploaded photo, in Convex file storage. Better Auth's `image` holds its address.
     avatar: v.optional(v.id("_storage")),
+    // How they like the app to look (color, font, spacing, roundness, page width). Only
+    // what they changed; the rest is the app's own look. See convex/lib/appearance.ts.
+    appearance: v.optional(appearanceValidator),
   }).index("by_user", ["userId"]),
 
   tourEnds: defineTable({
@@ -2538,6 +2779,8 @@ export default defineSchema({
         v.literal("google_meet"),
         v.literal("microsoft"),
         v.literal("dropbox"),
+        v.literal("google_drive"),
+        v.literal("onedrive"),
         v.literal("link"),
         // Sent from a chat app, through the upload page the agent sent there.
         v.literal("slack"),
@@ -3003,6 +3246,8 @@ export default defineSchema({
         v.literal("google_meet"),
         v.literal("microsoft"),
         v.literal("dropbox"),
+        v.literal("google_drive"),
+        v.literal("onedrive"),
         v.literal("link"),
         // Sent from a chat app, through the upload page the agent sent there.
         v.literal("slack"),
