@@ -232,6 +232,11 @@ export const get = query({
                 : null,
             // For an Agent step waiting on a tool that asks first: what the agent wants to do.
             toolAsk: agentToolAskOf(step, run),
+            // For an Agent step: its answer, the tools it used, and in a test, what it would
+            // have sent out.
+            answer: step.answer ?? null,
+            toolUses: step.toolUses ?? null,
+            wouldSend: step.wouldSend ?? null,
           };
         }),
       ),

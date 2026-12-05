@@ -56,6 +56,14 @@ export function agentToolTypes(all: NodeType[]): NodeType[] {
   return all.filter((type) => type.role === "action" && type.type.startsWith("step:"));
 }
 
+/**
+ * Whether a tool's step sends files out of takewon, such as an upload to the team's cloud
+ * storage. A test of the step does not run these: it shows what they would have sent.
+ */
+export function toolSendsOut(type: string): boolean {
+  return type.startsWith("step:") && getStep(type.slice("step:".length))?.category === "storage";
+}
+
 /** A step name made into a tool name: "Trim Video" reads trim_video. */
 export function toolNameFor(title: string): string {
   const name = title
