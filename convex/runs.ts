@@ -1,7 +1,13 @@
 import { type AutomationNode, nodeTypeOf, triggersOf } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
+import {
+  internalMutation,
+  mutation,
+  type MutationCtx,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
 import { runEnded } from "./lib/chain";
 import { approvalView } from "./lib/approvals.paid";
 import { agentToolAskOf } from "./lib/agentStep";
@@ -176,7 +182,8 @@ export const get = query({
     const steps = all.filter((step) => step.parentStepId === undefined);
     const filesOf = new Map<Id<"runSteps">, Doc<"runSteps">[]>();
     for (const one of all) {
-      if (one.parentStepId) filesOf.set(one.parentStepId, [...(filesOf.get(one.parentStepId) ?? []), one]);
+      if (one.parentStepId)
+        filesOf.set(one.parentStepId, [...(filesOf.get(one.parentStepId) ?? []), one]);
     }
     const fileNamesOf = new Map(
       fileNames(all.flatMap((step) => (step.agentFile ? [step.agentFile] : []))).map((one) => [
@@ -192,7 +199,7 @@ export const get = query({
     );
     const members = approvalNodes.size > 0 ? await membersOf(ctx, run.organizationId) : [];
     /** One file of an Agent step set to once per file: how it went and what it answered. */
-    const fileView = (step: Doc<"runSteps">) => ({
+    const fileView = async (step: Doc<"runSteps">) => ({
       _id: step._id,
       file: fileNamesOf.get(step.agentFile ?? "") ?? "",
       url: step.agentFile ?? "",
@@ -206,6 +213,7 @@ export const get = query({
       answer: step.answer ?? null,
       toolUses: step.toolUses ?? null,
       wouldSend: step.wouldSend ?? null,
+      ...(await agentHistoryOf(ctx, step)),
       // Waiting on a person for a tool that asks first: who is asked.
       approval:
         step.status === "waiting_approval" ? approvalView(step, run, members, userId) : null,
@@ -310,14 +318,51 @@ export const get = query({
             answer: step.answer ?? null,
             toolUses: step.toolUses ?? null,
             wouldSend: step.wouldSend ?? null,
+            // For an Agent step: what it did, what it ran with, and its trace.
+            ...(await agentHistoryOf(ctx, step)),
             // For an Agent step set to once per file: each file, in order. Null otherwise.
-            files: filesOf.get(step._id)?.map(fileView) ?? null,
+            files: filesOf.has(step._id)
+              ? await Promise.all(filesOf.get(step._id)!.map(fileView))
+              : null,
           };
         }),
       ),
     };
   },
 });
+
+/**
+ * What an Agent step did, for the run page: each call to the agent and each tool it used,
+ * with the files each tool's jobs made; the versions it ran with; and its trace id.
+ */
+async function agentHistoryOf(ctx: QueryCtx, step: Doc<"runSteps">) {
+  const log = step.agentLog ?? [];
+  const made = new Map<string, { status: Doc<"jobs">["status"]; outputs: string[] }>();
+  for (const entry of log) {
+    if (entry.kind !== "tool") continue;
+    for (const jobId of entry.jobIds) {
+      const job = await ctx.db.get(jobId);
+      if (job) made.set(jobId, { status: job.status, outputs: job.outputs });
+    }
+  }
+  return {
+    agentLog: log.length
+      ? log.map((entry) =>
+          entry.kind === "tool"
+            ? {
+                ...entry,
+                jobs: entry.jobIds.flatMap((jobId) => {
+                  const job = made.get(jobId);
+                  return job ? [{ _id: jobId, ...job }] : [];
+                }),
+              }
+            : entry,
+        )
+      : null,
+    agentRan: step.agentRan ?? null,
+    agentTraceId: step.agentTraceId ?? null,
+  };
+}
 
 /** The most jobs a step's log lists. */
 const LOG_JOBS = 100;
@@ -563,7 +608,9 @@ export const runAgain = mutation({
           {
             test: run.test,
             // A test from a past run keeps that run's steps before the tested one.
-            ...(run.testFrom ? { from: { runId: run.testFrom, steps: await stepsBefore(ctx, run) } } : {}),
+            ...(run.testFrom
+              ? { from: { runId: run.testFrom, steps: await stepsBefore(ctx, run) } }
+              : {}),
           },
         )
       : await startRun(ctx, automation, run.triggerKind, run.trigger, userId, {
