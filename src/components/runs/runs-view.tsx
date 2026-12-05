@@ -12,6 +12,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { RunStatusBadge } from "@/components/automations/run-status";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,7 +22,6 @@ import { ItemBadge, ItemList, ItemRow, MetaLine, Pager, usePages } from "@/compo
 import { RUN_TRIGGER_LABELS } from "@/lib/automations";
 import { errorMessage, formatDuration } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
-import { cn } from "@/lib/utils";
 import { dayAndTime, exactly } from "@/lib/when";
 
 type Row = FunctionReturnType<typeof api.runs.listForTeam>["runs"][number];
@@ -108,39 +109,19 @@ export function RunsView() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Show" className="flex flex-wrap gap-1.5">
-          {(["all", "failed"] as const).map((each) => {
-            const active = show === each;
-            const count = each === "failed" ? (data?.failedCount ?? 0) : 0;
-            return (
-              <button
-                key={each}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => choose(each)}
-                className={cn(
-                  "focus-visible:ring-ring/50 inline-flex h-8 pointer-coarse:h-11 items-center gap-1.5 rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-3",
-                  active
-                    ? "bg-foreground text-background"
-                    : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                {each === "all" ? "All Runs" : "Failed"}
-                {count > 0 && (
-                  <span
-                    className={cn(
-                      "min-w-5 rounded-full px-1.5 text-xs leading-5 font-medium tabular-nums",
-                      active ? "bg-background/20" : "bg-destructive text-white",
-                    )}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs value={show} onValueChange={(next) => choose(next as typeof show)}>
+          <TabsList aria-label="Show">
+            <TabsTrigger value="all">All Runs</TabsTrigger>
+            <TabsTrigger value="failed">
+              Failed
+              {(data?.failedCount ?? 0) > 0 && (
+                <Badge variant="destructive" className="tabular-nums">
+                  {data?.failedCount}
+                </Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
         {show === "failed" && pickable.length > 0 && (
           <Button size="sm" disabled={busy} onClick={pickUpChosen}>
             <StepForward />

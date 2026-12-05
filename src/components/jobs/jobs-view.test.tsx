@@ -118,17 +118,17 @@ describe("the Jobs page", () => {
     expect(screen.getByText(/Steps you ran by hand/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("href", "/runs");
     expect(document.querySelector("[data-job='j2']")).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Everything" }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Everything" }));
     expect(replaced).toHaveBeenCalledWith("/jobs?show=all");
   });
 
-  test("the Run By Hand and Everything pills are a full finger tall on touch screens", () => {
+  test("the Run By Hand and Everything tabs are a full finger tall on touch screens", () => {
     place.pathname = "/jobs";
     answerQuery(api.jobs.list, [job("j1")]);
     renderInApp(<JobsView />);
-    for (const name of ["Run By Hand", "Everything"]) {
-      expect(screen.getByRole("tab", { name }).className).toContain("pointer-coarse:h-11");
-    }
+    expect(screen.getByRole("tablist", { name: "Show" }).className).toContain(
+      "pointer-coarse:group-data-horizontal/tabs:h-12",
+    );
   });
 
   test("in Everything, a step an automation ran links to its run", () => {
