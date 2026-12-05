@@ -101,6 +101,7 @@ import { STEP_ICONS } from "./step-icons";
 
 import { type ShownStepStatus, StatusIcon } from "./run-status";
 import { useTeamStepsVersion } from "@/lib/team-steps-sync";
+import { AgentParts } from "./agent-parts";
 
 export const TRIGGER_ID = "__trigger";
 
@@ -527,6 +528,7 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
               </button>
             ),
         )}
+      {node.kind === "agent" && <AgentParts nodeId={id} input={node.input} />}
       <div className={caption}>
         <span className="truncate text-sm font-medium">{nodeTitle(node)}</span>
         <span
