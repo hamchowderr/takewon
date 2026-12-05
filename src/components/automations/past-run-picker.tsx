@@ -14,7 +14,13 @@ import {
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export type PastRun = { runId: Id<"runs">; startedAt: number; startedWith: string | null };
+export type PastRun = {
+  runId: Id<"runs">;
+  startedAt: number;
+  startedWith: string | null;
+  /** For a test of one step: that step's name. */
+  testOf?: string | null;
+};
 
 /**
  * Picks one of the automation's past runs that got as far as a step, to test the step with
@@ -40,7 +46,7 @@ export function PastRunPicker({
         <DialogHeader>
           <DialogTitle>Test this step with a past run</DialogTitle>
           <DialogDescription>
-            This step reads what that run made before it. Nothing before it runs again, and
+            This step reads what that run, or a test of an earlier step, made before it. Nothing before it runs again, and
             nothing after it runs.
           </DialogDescription>
         </DialogHeader>
@@ -68,9 +74,12 @@ export function PastRunPicker({
               >
                 <History className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">{run.startedWith ?? "With no file"}</span>
-                  <span className="text-muted-foreground block text-xs">
+                  <span className="block truncate text-sm">
+                    {run.testOf ? `Test of ${run.testOf}` : (run.startedWith ?? "With no file")}
+                  </span>
+                  <span className="text-muted-foreground block truncate text-xs">
                     {when.format(run.startedAt)}
+                    {run.testOf && run.startedWith ? `, on ${run.startedWith}` : ""}
                   </span>
                 </span>
                 {starting === run.runId && (
