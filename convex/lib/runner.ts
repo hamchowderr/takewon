@@ -1260,14 +1260,16 @@ export async function advance(ctx: MutationCtx, runId: Id<"runs">): Promise<void
         );
         if (broken && !run.test) await alertTeam(ctx, run, broken, partly);
       } else {
-        // An Agent step working on its files is waiting when each of them is.
+        // An Agent step working on its files is waiting when none of them is going on.
         const working = open.some(
           (step) =>
             step.status === "running" &&
             !(
               step.stage === "files" &&
-              all.every(
-                (one) => one.parentStepId !== step._id || one.status === "waiting_approval",
+              !all.some(
+                (one) =>
+                  one.parentStepId === step._id &&
+                  (one.status === "running" || one.status === "pending"),
               )
             ),
         );
