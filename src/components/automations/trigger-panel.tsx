@@ -32,7 +32,7 @@ const TRIGGER_HINTS: Record<TriggerKind, string> = {
   manual: "Only when someone presses Run now",
   webhook: "When another app sends it a message",
   schedule: "Every so often, or each day at a set time",
-  upload: "When a file is added on the Uploads page",
+  upload: "When a file is added to the Library",
   folder: "When a file lands in one of your folders",
   finished: "Right after another automation runs",
   slot: "When a project slot moves to a new status",
@@ -348,8 +348,8 @@ export function TriggerPanel({
           <FieldDescription>
             {trigger.kind === "upload"
               ? trigger.ask
-                ? "Each matching file added on the Uploads page offers it on that file's page."
-                : "Each matching file added on the Uploads page starts a run on that file."
+                ? "Each matching file added to the Library offers it on that file's page."
+                : "Each matching file added to the Library starts a run on that file."
               : "Each matching file that lands in the folder starts a run on that file."}
           </FieldDescription>
         </Field>

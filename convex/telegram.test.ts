@@ -372,6 +372,81 @@ describe("alerts in Telegram", () => {
     expect(edited[0].body.reply_markup).toBeUndefined();
   });
 
+  test("a tool the agent asks about can be answered by replying to the alert", async () => {
+    const setup = await team();
+    await linkAs(setup, setup.ana, "5550001");
+    const runStepId = await waiting(setup);
+    // The approval is an Agent step waiting on a tool that asks first, before it is sent.
+    await setup.t.run(async (ctx) => {
+      const step = (await ctx.db.get(runStepId))!;
+      const run = (await ctx.db.get(step.runId))!;
+      await ctx.db.patch(run._id, {
+        nodes: run.nodes.map((node) => ({
+          ...node,
+          kind: "agent",
+          input: {
+            prompt: "Trim it.",
+            tools: [
+              {
+                type: "step:video-trim",
+                name: "trim_video",
+                whenToUse: "When the clip is too long.",
+                fixed: {},
+                decides: ["end"],
+                maxUses: 1,
+                askFirst: true,
+              },
+            ],
+          },
+        })),
+      });
+      await ctx.db.patch(runStepId, {
+        stage: "paused",
+        agentPause: {
+          runId: "run_1",
+          toolCallId: "toolu_1",
+          tool: "trim_video",
+          input: { end: "00:00:30" },
+          since: Date.now(),
+        },
+      });
+    });
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    const sent = calls.filter((call) => call.method === "sendMessage");
+    expect(sent).toHaveLength(1);
+    expect(String(sent[0].body.text)).toContain("End: 00:00:30");
+    expect(String(sent[0].body.text)).toMatch(
+      /Or reply to this message with "No" and why, or a new value, like "End: …"\.$/,
+    );
+    expect(sent[0].body.reply_markup).toMatchObject({
+      inline_keyboard: [[{ text: "Approve" }, { text: "Say No" }]],
+    });
+
+    const reply = (ref: string, text: string) =>
+      setup.t.fetch("/chat/alert-reply", {
+        method: "POST",
+        headers: { authorization: `Bearer ${agentToken()}`, "content-type": "application/json" },
+        body: JSON.stringify({ app: "telegram", ref, platformUserId: "5550001", text }),
+      });
+    // A reply to some other message is the agent's.
+    expect(await (await reply("5550001:7", "No")).json()).toEqual({
+      handled: false,
+      message: null,
+    });
+    expect(await (await reply("5550001:100", "No, the ending matters.")).json()).toEqual({
+      handled: true,
+      message: "Declined.",
+    });
+    const step = await setup.t.run(async (ctx) => await ctx.db.get(runStepId));
+    expect(step).toMatchObject({ toolDecided: "declined", decidedBy: setup.ana.id });
+    calls = [];
+    await setup.t.finishAllScheduledFunctions(vi.runAllTimers);
+    const edited = calls.filter((call) => call.method === "editMessageText");
+    expect(String(edited[0].body.text)).toMatch(/\n\nDeclined by Ana Reyes\.$/);
+    // Once decided, the line about replying is gone.
+    expect(String(edited[0].body.text)).not.toContain("Or reply");
+  });
+
   test("a press from a Telegram not linked to the team decides nothing", async () => {
     const setup = await team();
     const runStepId = await waiting(setup);

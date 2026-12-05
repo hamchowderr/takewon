@@ -39,7 +39,7 @@ const askDashboard: Ask = async (body) => {
     const response = await fetch(`${site}/discord/person`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${signForDashboard(secret)}`,
+        authorization: `Bearer ${await signForDashboard(secret)}`,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),

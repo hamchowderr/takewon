@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
 import { runEnded } from "./lib/chain";
 import { approvalView } from "./lib/approvals.paid";
+import { agentToolAskOf } from "./lib/agentStep";
 import { membersOf } from "./lib/members";
 import { isMember, requireMember } from "./lib/authz";
 import { factsOf } from "./lib/facts";
@@ -135,7 +136,8 @@ export const get = query({
       .take(200);
     const approvalNodes = new Set(
       (run.nodes as { id: string; kind: string }[])
-        .filter((node) => node.kind === "approval")
+        // An Agent step can wait on a person too, for a tool that asks first.
+        .filter((node) => node.kind === "approval" || node.kind === "agent")
         .map((node) => node.id),
     );
     const members = approvalNodes.size > 0 ? await membersOf(ctx, run.organizationId) : [];
@@ -222,9 +224,14 @@ export const get = query({
             retryAt: step.retryAt ?? null,
             retryError: step.retryError ?? null,
             // For an approval step: who is asked, by when, and who decided.
-            approval: approvalNodes.has(step.nodeId)
-              ? approvalView(step, run, members, userId)
-              : null,
+            // An Agent step shows it only while it waits on a person.
+            approval:
+              approvalNodes.has(step.nodeId) &&
+              (step.status === "waiting_approval" || !step.agentPause)
+                ? approvalView(step, run, members, userId)
+                : null,
+            // For an Agent step waiting on a tool that asks first: what the agent wants to do.
+            toolAsk: agentToolAskOf(step, run),
           };
         }),
       ),
@@ -322,6 +329,7 @@ export const waitingApprovals = query({
         automationName: run.automationName,
         waitingSince: step.startedAt,
         ...approvalView(step, run, members, userId),
+        toolAsk: agentToolAskOf(step, run),
       });
     }
     return found;
@@ -333,7 +341,14 @@ export const waitingApprovals = query({
  * team's owners and admins; with no reviewers named, anyone on the team.
  */
 export const decide = mutation({
-  args: { runStepId: v.id("runSteps"), approved: v.boolean() },
+  args: {
+    runStepId: v.id("runSteps"),
+    approved: v.boolean(),
+    // For an Agent step's tool that asks first: settings the person changed before saying
+    // yes, and why they said no.
+    edits: v.optional(v.record(v.string(), v.any())),
+    reason: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const step = await ctx.db.get(args.runStepId);
     if (!step) throw new ConvexError({ code: "not_found", message: "This step no longer exists." });
@@ -341,7 +356,7 @@ export const decide = mutation({
     if (step.status !== "waiting_approval") {
       throw new ConvexError({ code: "conflict", message: "Someone has already decided this." });
     }
-    await decideApproval(ctx, step, args.approved, userId);
+    await decideApproval(ctx, step, args.approved, userId, args.reason, args.edits);
   },
 });
 

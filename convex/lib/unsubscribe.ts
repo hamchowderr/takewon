@@ -1,3 +1,4 @@
+import { hmacBase64url, sameSecret } from "./hmac";
 import { NOTIFICATION_KINDS, type NotificationKind } from "./notifications";
 
 // One-click unsubscribe for the emails people can opt out of (alerts and the daily
@@ -34,19 +35,7 @@ function fromBase64url(value: string): Uint8Array {
 }
 
 async function sign(payload: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret()),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(`email-unsubscribe:${payload}`),
-  );
-  return base64url(new Uint8Array(signature));
+  return await hmacBase64url(secret(), `email-unsubscribe:${payload}`);
 }
 
 const SCOPES = new Set<string>(["all", ...NOTIFICATION_KINDS.map((entry) => entry.kind)]);
@@ -62,7 +51,7 @@ export async function unsubscribeToken(target: UnsubscribeTarget): Promise<strin
 export async function readUnsubscribeToken(token: string): Promise<UnsubscribeTarget | null> {
   const [payload, signature, extra] = token.split(".");
   if (!payload || !signature || extra !== undefined) return null;
-  if ((await sign(payload)) !== signature) return null;
+  if (!sameSecret(signature, await sign(payload))) return null;
   try {
     const value: unknown = JSON.parse(new TextDecoder().decode(fromBase64url(payload)));
     if (!Array.isArray(value) || value.length !== 3) return null;

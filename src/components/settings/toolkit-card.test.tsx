@@ -30,7 +30,19 @@ const own = {
 beforeEach(() => {
   answerQuery(api.toolkitConnections.list, [ours]);
   answerQuery(api.toolkitConnections.offersOurs, true);
-  answerQuery(api.teamSettings.get, { brand: null, music: null, canEdit: true });
+  answerQuery(api.teamSettings.get, {
+    canEdit: true,
+    maxParallelJobs: 2,
+    mostAllowed: 20,
+    stepRetries: 3,
+    mostRetries: 10,
+    aiLimit: null,
+    aiLimitRange: { min: 0.05, max: 100 },
+    clearInBetweenDays: null,
+    clearInBetweenRange: { min: 1, max: 365, usual: 30 },
+    brand: null,
+    music: null,
+  });
   answerQuery(api.operator.me, false);
 });
 
@@ -49,19 +61,17 @@ describe("Settings, Toolkit", () => {
   });
 
   // The platform owner's team is on the toolkit they lend everyone: they see that
-  // toolkit's details and a way to its load, and no offer to move to another.
+  // toolkit's details in the same status card, and no offer to move to another.
   test("whoever runs this copy sees the toolkit they run, and is not offered another", () => {
     answerQuery(api.operator.me, true);
     renderInApp(<ToolkitCard />);
-    expect(screen.getByText("Ours, run for you")).toBeInTheDocument();
     const run = screen.getByTestId("toolkit-you-run");
+    expect(within(run).getByText("Ours, run for you")).toBeInTheDocument();
     expect(within(run).getByText("https://media.example")).toBeInTheDocument();
     expect(within(run).getByText("219")).toBeInTheDocument();
     expect(within(run).getByText("The takewon bucket")).toBeInTheDocument();
-    expect(within(run).getByRole("link", { name: "See its load and jobs" })).toHaveAttribute(
-      "href",
-      "/toolkit",
-    );
+    expect(within(run).getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "See its load and jobs" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Use your own toolkit" })).toBeNull();
     expect(screen.queryByText(/Your own toolkit/)).toBeNull();
   });
@@ -69,6 +79,23 @@ describe("Settings, Toolkit", () => {
   test("a customer on ours sees none of that", () => {
     renderInApp(<ToolkitCard />);
     expect(screen.queryByTestId("toolkit-you-run")).toBeNull();
+    expect(screen.queryByText("The takewon bucket")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+  });
+
+  test("runs settings show to whoever runs the toolkit, not to a customer on ours", () => {
+    const { unmount } = renderInApp(<ToolkitCard />);
+    expect(screen.queryByTestId("runs-settings")).toBeNull();
+    unmount();
+    answerQuery(api.operator.me, true);
+    renderInApp(<ToolkitCard />);
+    expect(screen.getByTestId("runs-settings")).toBeInTheDocument();
+  });
+
+  test("on its own toolkit, the team sets its own runs", () => {
+    answerQuery(api.toolkitConnections.list, [own]);
+    renderInApp(<ToolkitCard />);
+    expect(screen.getByTestId("runs-settings")).toBeInTheDocument();
   });
 
   test("Use your own toolkit opens the steps, with the fork, then tests and switches", async () => {
@@ -179,7 +206,8 @@ describe("Settings, Toolkit", () => {
     renderInApp(<ToolkitCard />);
     expect(screen.getByText("Your own toolkit")).toBeInTheDocument();
     expect(screen.getByText("https://toolkit.studio.example")).toBeInTheDocument();
-    expect(screen.getByText(/key ending 9f2a/)).toBeInTheDocument();
+    expect(screen.getByText("Ends 9f2a")).toBeInTheDocument();
+    expect(screen.getByText("The studio-media bucket")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Use A Different Toolkit" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Check again" }));
     expect(recheck).toHaveBeenCalledWith({ connectionId: "c1" });
@@ -213,7 +241,19 @@ describe("Settings, Toolkit", () => {
   });
 
   test("people who can't change settings see what is in use, nothing more", () => {
-    answerQuery(api.teamSettings.get, { brand: null, music: null, canEdit: false });
+    answerQuery(api.teamSettings.get, {
+      canEdit: false,
+      maxParallelJobs: 2,
+      mostAllowed: 20,
+      stepRetries: 3,
+      mostRetries: 10,
+      aiLimit: null,
+      aiLimitRange: { min: 0.05, max: 100 },
+      clearInBetweenDays: null,
+      clearInBetweenRange: { min: 1, max: 365, usual: 30 },
+      brand: null,
+      music: null,
+    });
     renderInApp(<ToolkitCard />);
     expect(screen.getByText("Ours, run for you")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Use your own toolkit" })).toBeNull();

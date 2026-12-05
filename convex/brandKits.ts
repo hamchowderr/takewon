@@ -62,33 +62,13 @@ async function teamName(ctx: QueryCtx, organizationId: string): Promise<string> 
   return name ?? "Your team";
 }
 
-/** The team's kit and its clients' kits, for the Brand page. */
+/** The team's kit and yours, for the Brand page. Each client's kit is on its client page. */
 export const list = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
     const { role, userId } = await requireMember(ctx, args.organizationId);
     const team = await teamKit(ctx, args.organizationId);
     const solo = (await membersOf(ctx, args.organizationId)).length <= 1;
-    const clients = await ctx.db
-      .query("clients")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(200);
-    const rows = await Promise.all(
-      clients.map(async (client) => {
-        const own = await clientKit(ctx, client);
-        // What the row shows is what the client's videos get: its own over the team's.
-        const finished = await resolveBrandKit(ctx, {
-          organizationId: args.organizationId,
-          clientId: client._id,
-        });
-        return {
-          clientId: client._id,
-          name: client.name,
-          ...summary(finished.kit),
-          filled: filled(own),
-        };
-      }),
-    );
     // Your kit, as your "Brand: Me" work gets it: yours over the team's.
     const mine = solo
       ? null
@@ -102,7 +82,6 @@ export const list = query({
     return {
       team: { name: await teamName(ctx, args.organizationId), ...summary(team) },
       mine,
-      clients: rows.sort((a, b) => a.name.localeCompare(b.name)),
       canEditTeam: MANAGER_ROLES.includes(role),
     };
   },

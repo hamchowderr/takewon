@@ -5,58 +5,109 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { errorMessage } from "@/lib/catalog";
 
-import { SettingRow, SettingsSection } from "./settings-shell";
+import { SettingsSection } from "./settings-shell";
+
+const longDate = (at: number) =>
+  new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
 /**
- * Emails from Takewon itself rather than from a team's work: product news, which
- * nobody gets without switching it on here, at sign-up or on the website. Emails about
- * the account (password resets, invitations) always come; alerts are under Notifications.
+ * Emails from takewon itself rather than from a team's work. Product news is a real
+ * subscription: Subscribe sends a confirmation link, and it starts once that is clicked
+ * (the same double opt-in as the website). Emails about the account always come; alerts are
+ * under Notifications.
  */
 export function EmailPreferencesCard() {
   const mine = useQuery(api.news.mine, {});
-  const setMine = useMutation(api.news.setMine);
+  const subscribe = useMutation(api.news.subscribeMine);
+  const unsubscribe = useMutation(api.news.unsubscribeMine);
   const [saving, setSaving] = useState(false);
 
   if (!mine) return <Skeleton className="h-16 w-full" />;
 
-  const change = async (subscribed: boolean) => {
+  const run = async (work: () => Promise<void>) => {
     setSaving(true);
     try {
-      await setMine({ subscribed });
-      toast.success(subscribed ? "You'll get product news." : "No more product news.");
+      await work();
     } catch (error) {
       toast.error(errorMessage(error, "That didn't work. Try again."));
     } finally {
       setSaving(false);
     }
   };
+  const ask = () =>
+    run(async () => {
+      const answer = await subscribe({});
+      if (answer === "sent") toast.success(`We sent a confirmation link to ${mine.email}.`);
+      else if (answer === "busy")
+        toast.error("A link was sent a moment ago. Check your inbox, or try again tomorrow.");
+    });
+  const stop = (cancel: boolean) =>
+    run(async () => {
+      await unsubscribe({});
+      toast.success(cancel ? "Cancelled. No product news." : "Unsubscribed from product news.");
+    });
 
   return (
     <div className="flex flex-col gap-10">
       <SettingsSection
-        title="Email Preferences"
-        description={`Sent to ${mine.email}. Every email has a link to stop.`}
+        title="Product News"
+        description={`New features and tips from takewon, a few times a month at most, sent to ${mine.email}. Every email has a link to stop.`}
       >
-        <SettingRow
-          label="Product news"
-          htmlFor="product-news"
-          description={
-            mine.subscribed && mine.since
-              ? `New features and tips, a few times a month at most. On since ${new Date(mine.since).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}.`
-              : "New features and tips, a few times a month at most."
-          }
+        <div
+          data-news={mine.status}
+          className="bg-surface flex flex-col gap-3 rounded-xl px-4 py-3 sm:flex-row sm:items-center"
         >
-          <Switch
-            id="product-news"
-            checked={mine.subscribed}
-            disabled={saving}
-            onCheckedChange={(checked) => void change(checked)}
-          />
-        </SettingRow>
+          <p className="min-w-0 flex-1 text-sm">
+            {mine.status === "subscribed" ? (
+              <>
+                <span className="font-medium">Subscribed</span>
+                {mine.since && (
+                  <span className="text-muted-foreground"> since {longDate(mine.since)}</span>
+                )}
+              </>
+            ) : mine.status === "pending" ? (
+              <>
+                <span className="font-medium">Check your inbox.</span>{" "}
+                <span className="text-muted-foreground">
+                  Open the link we sent to {mine.email} to start.
+                </span>
+              </>
+            ) : (
+              <span className="text-muted-foreground">You&apos;re not subscribed.</span>
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {mine.status === "none" && (
+              <Button size="sm" disabled={saving} onClick={() => void ask()}>
+                Subscribe
+              </Button>
+            )}
+            {mine.status === "pending" && (
+              <>
+                <Button size="sm" variant="outline" disabled={saving} onClick={() => void ask()}>
+                  Send the link again
+                </Button>
+                <Button size="sm" variant="ghost" disabled={saving} onClick={() => void stop(true)}>
+                  Cancel
+                </Button>
+              </>
+            )}
+            {mine.status === "subscribed" && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={saving}
+                onClick={() => void stop(false)}
+              >
+                Unsubscribe
+              </Button>
+            )}
+          </div>
+        </div>
       </SettingsSection>
       <SettingsSection
         title="Always Sent"

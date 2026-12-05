@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
+import { hmacHex, sameSecret } from "./lib/hmac";
 import { settingsUrl } from "./discord";
 import { rolePageUrl } from "./discordLinkedRole";
 import { activityStorageHost, discordUserFromCode } from "./discordActivity";
@@ -14,8 +15,11 @@ import { getTicket, listTickets, ticketFixed } from "./factoryHttp";
 import { noStream, openaiAppsChallenge, serverCard } from "./mcp";
 import { authorizationServer, serve } from "./mcpHttp";
 import { settingsUrl as googleMeetSettingsUrl } from "./googleMeet";
+import { settingsUrl as googleDriveSettingsUrl } from "./googleDrive";
+import { DRIVE_STATE_PREFIX } from "./lib/googleDrive";
 import { settingsUrl as microsoftSettingsUrl } from "./microsoft";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "./microsoftTeams";
+import { logRefusal, ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
 import { DEFAULT_BOT_NAME, teamsAppPackage } from "./lib/teamsApp";
 import { settingsUrl as dropboxSettingsUrl } from "./dropbox";
 import { settingsUrl as zoomSettingsUrl } from "./zoom";
@@ -347,6 +351,50 @@ http.route({
   }),
 });
 
+// A reply in Discord or Telegram to an alert about a tool the agent wants to use, handed
+// over by the agent server. Only a caller holding MASTRA_JWT_SECRET is answered.
+http.route({
+  path: "/chat/alert-reply",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
+    let body: Record<string, unknown>;
+    try {
+      body = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return new Response("Body must be JSON", { status: 400 });
+    }
+    const text = (key: string, most: number) => {
+      const value = body[key];
+      return typeof value === "string" && value.trim() && value.length <= most ? value : "";
+    };
+    if (!text("platformUserId", 64) || !text("text", 2000)) {
+      return Response.json({ handled: false, message: null });
+    }
+    // Discord: the chat and the message, as what it replies to is looked up.
+    if (body.app === "discord" && text("channelId", 64) && text("messageId", 64)) {
+      const answer = await ctx.runAction(internal.chatAlerts.replyFromDiscord, {
+        channel: text("channelId", 64),
+        message: text("messageId", 64),
+        discordUserId: text("platformUserId", 64),
+        text: text("text", 2000),
+      });
+      return Response.json(answer);
+    }
+    // Telegram: the message it replies to, as "<chat>:<message>".
+    if (body.app !== "telegram" || !text("ref", 128)) {
+      return new Response("Missing app, ref or message", { status: 400 });
+    }
+    const answer = await ctx.runMutation(internal.chatAlerts.replyFromChat, {
+      app: "telegram",
+      ref: text("ref", 128),
+      platformUserId: text("platformUserId", 64),
+      text: text("text", 2000),
+    });
+    return Response.json(answer);
+  }),
+});
+
 // The agent server asks who a Discord user is on the team that owns the server they
 // wrote in. Only a caller holding MASTRA_JWT_SECRET is answered.
 http.route({
@@ -670,7 +718,7 @@ for (const [path, wholeAccount] of [
   });
 }
 
-// Google sends people back here after they connect their Google account for Meet.
+// Google sends people back here after they connect their Google account for Meet or Drive.
 http.route({
   path: "/google-meet/callback",
   method: "GET",
@@ -678,12 +726,20 @@ http.route({
     const url = new URL(request.url);
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
+    // A Google Drive sign-in uses the same Google app and comes back here too.
+    const forDrive = state?.startsWith(DRIVE_STATE_PREFIX) ?? false;
+    const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
     const location =
       code && state
-        ? await ctx.runAction(internal.googleMeet.finishLink, { code, state })
-        : googleMeetSettingsUrl(
-            url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
-          );
+        ? forDrive
+          ? await ctx.runAction(internal.googleDrive.finishLink, {
+              code,
+              nonce: state.slice(DRIVE_STATE_PREFIX.length),
+            })
+          : await ctx.runAction(internal.googleMeet.finishLink, { code, state })
+        : forDrive
+          ? googleDriveSettingsUrl(failed)
+          : googleMeetSettingsUrl(failed);
     return new Response(null, { status: 302, headers: { location } });
   }),
 });
@@ -696,9 +752,27 @@ http.route({
     const url = new URL(request.url);
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
-    // A sign-in started from the Teams settings page comes back here too.
+    // Sign-ins started from the Teams and OneDrive settings pages come back here too.
     const forTeams = state?.startsWith(TEAMS_STATE_PREFIX) ?? false;
+    const forOneDrive = state?.startsWith(ONEDRIVE_STATE_PREFIX) ?? false;
     const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
+    if (forOneDrive) {
+      if (!code) {
+        logRefusal(
+          "sign-in",
+          0,
+          url.searchParams.get("error") ?? undefined,
+          url.searchParams.get("error_description") ?? undefined,
+        );
+      }
+      const location = code
+        ? await ctx.runAction(internal.oneDrive.finishLink, {
+            code,
+            nonce: state!.slice(ONEDRIVE_STATE_PREFIX.length),
+          })
+        : oneDriveSettingsUrl(failed);
+      return new Response(null, { status: 302, headers: { location } });
+    }
     const location =
       code && state
         ? forTeams
@@ -781,11 +855,19 @@ http.route({
     if (decision !== "approve" && decision !== "send_back") {
       return new Response("Unknown decision", { status: 400 });
     }
+    // A tool the agent asks about: what the person left in the card's inputs.
+    const inputs = Object.fromEntries(
+      Object.entries(body.inputs && typeof body.inputs === "object" ? (body.inputs as object) : {})
+        .filter(([key, value]) => typeof value === "string" && key.length <= 128)
+        .slice(0, 50)
+        .map(([key, value]) => [key, (value as string).slice(0, 2000)]),
+    );
     const answer = await ctx.runMutation(internal.microsoftTeams.alertPress, {
       tenantId: text("tenantId"),
       aadObjectId: text("aadObjectId"),
       runStepId,
       decision,
+      inputs,
     });
     return Response.json(answer);
   }),
@@ -836,7 +918,12 @@ http.route({
     const botId = process.env.TEAMS_APP_ID;
     if (!botId) return new Response("Teams is not set up on this dashboard", { status: 404 });
     const name = process.env.TEAMS_APP_NAME || DEFAULT_BOT_NAME;
-    const zip = teamsAppPackage({ botId, name, siteUrl: process.env.SITE_URL ?? "" });
+    const zip = teamsAppPackage({
+      botId,
+      name,
+      siteUrl: process.env.SITE_URL ?? "",
+      productSiteUrl: process.env.PRODUCT_SITE_URL,
+    });
     return new Response(zip.buffer as ArrayBuffer, {
       headers: {
         "content-type": "application/zip",
@@ -862,6 +949,26 @@ http.route({
     const body = await request.text();
     if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
     const answer = await ctx.runAction(internal.microsoft.takeEvent, { body });
+    return new Response(null, { status: answer.status });
+  }),
+});
+
+// Microsoft's change notices for OneDrives whose folders are watched for new files. When
+// a watch is made, Microsoft first checks the address by sending a token to say back.
+http.route({
+  path: "/onedrive/events",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const validationToken = new URL(request.url).searchParams.get("validationToken");
+    if (validationToken !== null) {
+      return new Response(validationToken.slice(0, 1000), {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      });
+    }
+    const body = await request.text();
+    if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
+    const answer = await ctx.runAction(internal.oneDriveWatch.takeEvent, { body });
     return new Response(null, { status: answer.status });
   }),
 });
@@ -1182,7 +1289,7 @@ http.route({
         status,
         headers: { "Content-Type": "application/json" },
       });
-    if (!(await hasBetaSecret(request.headers.get("authorization")))) {
+    if (!hasBetaSecret(request.headers.get("authorization"))) {
       return json(401, { outcome: "unauthorized" });
     }
     let body: unknown = null;
@@ -1207,18 +1314,9 @@ http.route({
     const secret = process.env.TOSEND_WEBHOOK_SECRET?.trim();
     if (!secret) return new Response("Not set up", { status: 404 });
     const body = await request.text();
-    const key = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(secret),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"],
-    );
-    const signed = new Uint8Array(
-      await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)),
-    );
-    const expected = `sha256=${Array.from(signed, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-    if ((request.headers.get("x-tosend-signature") ?? "").trim().toLowerCase() !== expected) {
+    const expected = `sha256=${await hmacHex(secret, body)}`;
+    const given = (request.headers.get("x-tosend-signature") ?? "").trim().toLowerCase();
+    if (!sameSecret(given, expected)) {
       return new Response("Bad signature", { status: 401 });
     }
     let event: {

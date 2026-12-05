@@ -49,36 +49,29 @@ describe("the Brand page", () => {
     expect(titles.indexOf("Brand")).toBe(titles.indexOf("Effects") + 1);
   });
 
-  test("lists the team's kit, then each client's, each opening its own kit", () => {
+  test("lists only the team's kit and points to each client's page for theirs", () => {
     answerQuery(api.brandKits.list, {
       team: { name: "Salt House", ...summary() },
       mine: null,
-      clients: [
-        { clientId: "k1", name: "Example Studio", ...summary({ filled: 0 }) },
-        { clientId: "k2", name: "Bright Co", ...summary({ filled: 2, colors: ["#FF0000"] }) },
-      ],
       canEditTeam: true,
     });
     renderInApp(<BrandKitsView />);
     const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
     expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/brand/team");
     expect(within(rows[0]).getByText("4 settings set")).toBeInTheDocument();
-    expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/brand/clients/k1");
-    expect(within(rows[1]).getByText("Uses your team's kit")).toBeInTheDocument();
-    expect(within(rows[2]).getByText("2 settings of its own")).toBeInTheDocument();
-    expect(within(rows[2]).getByLabelText("Colours #FF0000")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Clients" })).toBeNull();
+    expect(screen.getByRole("link", { name: "client page" })).toHaveAttribute("href", "/clients");
   });
 
-  test("without clients, says each one gets a kit and links to adding one", () => {
+  test("a team kit with nothing in it says so", () => {
     answerQuery(api.brandKits.list, {
       team: { name: "Salt House", ...summary({ filled: 0, colors: [], heading: null }) },
       mine: null,
-      clients: [],
       canEditTeam: true,
     });
     renderInApp(<BrandKitsView />);
     expect(screen.getByText("Nothing set yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add a client" })).toHaveAttribute("href", "/clients");
   });
 });
 
@@ -87,7 +80,6 @@ describe("My Brand Kit", () => {
     answerQuery(api.brandKits.list, {
       team: { name: "Salt House", ...summary() },
       mine: summary({ filled: 0 }),
-      clients: [],
       canEditTeam: false,
     });
     renderInApp(<BrandKitsView />);
@@ -103,7 +95,6 @@ describe("My Brand Kit", () => {
     answerQuery(api.brandKits.list, {
       team: { name: "Salt House", ...summary() },
       mine: null,
-      clients: [],
       canEditTeam: true,
     });
     renderInApp(<BrandKitsView />);
@@ -209,7 +200,7 @@ describe("a brand kit", () => {
     const save = mutationOf(api.brandKits.save);
     renderInApp(<KitEditor clientId={"k1" as never} />);
     expect(screen.getByRole("heading", { name: "Example Studio Brand Kit" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open client" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Back to client" })).toHaveAttribute(
       "href",
       "/clients/k1",
     );
@@ -247,6 +238,10 @@ describe("a brand kit", () => {
     answerQuery(api.brandKits.get, null);
     renderInApp(<KitEditor clientId={"k9" as never} />);
     expect(screen.getByText(/This client is gone/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to clients" })).toHaveAttribute(
+      "href",
+      "/clients",
+    );
   });
 
   test("the team's kit has every part the brand tour points at", () => {

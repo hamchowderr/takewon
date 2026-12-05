@@ -559,7 +559,8 @@ const CAROUSEL: NodeType = {
         type: "string",
         enum: ["4:5", "1:1"],
         default: CAROUSEL_DEFAULTS.size,
-        description: "4:5 is Instagram's tall 1080 by 1350; 1:1 is square. LinkedIn takes the PDF of either.",
+        description:
+          "4:5 is Instagram's tall 1080 by 1350; 1:1 is square. LinkedIn takes the PDF of either.",
       },
       cta: {
         type: "string",
@@ -569,7 +570,8 @@ const CAROUSEL: NodeType = {
       handle: {
         type: "string",
         default: "",
-        description: 'Your handle, such as "@anaruiz", on the foot of each slide and the last slide.',
+        description:
+          'Your handle, such as "@anaruiz", on the foot of each slide and the last slide.',
       },
       name: {
         type: "string",
@@ -1077,6 +1079,46 @@ const AGENT: NodeType = {
         description:
           "A model to try when the team's model fails, such as anthropic/claude-haiku-5-5. Leave empty for none.",
       },
+      memory: {
+        type: "boolean",
+        default: AGENT_STEP_DEFAULTS.memory,
+        description:
+          "Whether the agent keeps notes and past answers for this automation, so later runs can use them. Test runs read them but add nothing.",
+      },
+      tools: {
+        type: "array",
+        // MAX_AGENT_TOOLS in agent-tools.ts, which reads this file.
+        maxItems: 10,
+        default: [],
+        description:
+          "Steps the agent may run while it works. Each names the step (type step:<id>), what the agent calls it (name), when to use it (whenToUse), the settings fixed by a person (fixed), the ones the agent decides (decides), most uses in one run (maxUses) and whether a person approves each use first (askFirst).",
+        items: {
+          type: "object",
+          properties: {
+            type: { type: "string", description: "The step the agent may run, as step:<id>." },
+            name: { type: "string", description: "What the agent calls this tool." },
+            whenToUse: {
+              type: "string",
+              description: "When the agent should use this tool, in plain words.",
+            },
+            fixed: {
+              type: "object",
+              description: "Settings a person set for this step, which the agent can't change.",
+            },
+            decides: {
+              type: "array",
+              items: { type: "string" },
+              description: "Names of the settings the agent fills in each time it uses the tool.",
+            },
+            maxUses: { type: "number", description: "Most times the agent may use it in one run." },
+            askFirst: {
+              type: "boolean",
+              description: "Whether a person approves each use before the step runs.",
+            },
+          },
+          required: ["type", "name", "whenToUse"],
+        },
+      },
     },
     required: ["prompt"],
   },
@@ -1304,8 +1346,7 @@ export function actionTypesByGroup(): { group: NodeGroup; label: string; types: 
     group,
     label: GROUP_LABELS[group],
     types: allNodeTypes().filter(
-      (nodeType) =>
-        nodeType.role === "action" && nodeType.group === group,
+      (nodeType) => nodeType.role === "action" && nodeType.group === group,
     ),
   })).filter((entry) => entry.types.length > 0);
 }
