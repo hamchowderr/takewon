@@ -30,8 +30,6 @@ const NO_DOCKER: Check = {
 const NOTHING: StackSaved = {
   saved: false,
   addresses: { dashboard: "", api: "", site: "", agent: "", toolkit: "" },
-  bucketEndpoint: "",
-  bucketName: "",
   hasAdminKey: false,
   lastBackup: null,
   backups: [],
@@ -78,19 +76,21 @@ async function render(api: RunApi, back = vi.fn()) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const $ = <T extends Element>(root: Element, selector: string) => root.querySelector<T>(selector)!;
 
-/** The bucket and keys, and (unless `cloudflare`) addresses of the person's own. */
+/** The model key, and (unless `cloudflare`) addresses of the person's own. */
 function fill(root: Element, { cloudflare = false } = {}) {
   if (!cloudflare) choose(root, "own");
-  const values: Record<string, string> = {
-    endpoint: "https://acct.r2.cloudflarestorage.com",
-    name: "videos",
-    accessKey: "access",
-    secretKey: "secret",
-    modelKey: "sk-or-key",
-  };
+  const values: Record<string, string> = { modelKey: "sk-or-key" };
   if (!cloudflare) Object.assign(values, OWN);
   for (const [name, value] of Object.entries(values)) {
     $<HTMLInputElement>(root, `[name=${name}]`).value = value;
+  }
+  goTo(root, "addresses");
+}
+
+/** Presses Next until a step shows, as a person would. */
+function goTo(root: Element, step: "check" | "model" | "addresses") {
+  for (let tries = 0; tries < 3 && $<HTMLElement>(root, `[data-step=${step}]`).hidden; tries++) {
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
   }
 }
 
@@ -105,11 +105,103 @@ const OWN: Record<string, string> = {
   api: "https://api.example.com",
   site: "https://site.example.com",
   agent: "https://agent.example.com",
-  toolkit: "https://toolkit.example.com",
 };
 
 afterEach(() => {
   document.body.innerHTML = "";
+});
+
+describe("the setup's layout", () => {
+  test("lists its steps beside the form, one on screen at a time", async () => {
+    const { root } = await render(fakeApi().api);
+    const parts = [...root.querySelectorAll<HTMLElement>(".parts [data-part]")];
+    expect(parts.map((part) => part.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      "1This computer",
+      "2AI model",
+      "3Addresses",
+    ]);
+    for (const part of parts) {
+      expect(root.querySelector(`#part-${part.dataset.part}`)).not.toBeNull();
+    }
+    const showing = () =>
+      [...root.querySelectorAll<HTMLElement>(".settings .step")]
+        .filter((step) => !step.hidden)
+        .map((step) => step.dataset.step);
+    const current = () => $<HTMLElement>(root, ".part[aria-current=step]").closest("li")!;
+    expect(showing()).toEqual(["check"]);
+    expect(current().dataset.part).toBe("check");
+    expect($<HTMLButtonElement>(root, ".step-back").hidden).toBe(true);
+    expect($(root, ".settings button[type=submit]").textContent).toBe("Next");
+    // Steps not reached yet can't be skipped to.
+    expect($<HTMLButtonElement>(root, "[data-part=addresses] button").disabled).toBe(true);
+
+    goTo(root, "model");
+    expect(showing()).toEqual(["model"]);
+    expect(current().dataset.part).toBe("model");
+    expect($<HTMLButtonElement>(root, ".step-back").hidden).toBe(false);
+
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "sk-or-key";
+    goTo(root, "addresses");
+    expect(showing()).toEqual(["addresses"]);
+    expect($<HTMLElement>(root, "[data-part=model]").dataset.state).toBe("done");
+    expect($(root, ".settings button[type=submit]").textContent).toBe("Save and start");
+
+    $<HTMLButtonElement>(root, ".step-back").click();
+    expect(showing()).toEqual(["model"]);
+    $<HTMLButtonElement>(root, "[data-part=addresses] button").click();
+    expect(showing()).toEqual(["addresses"]);
+    $<HTMLButtonElement>(root, "[data-part=check] button").click();
+    expect(showing()).toEqual(["check"]);
+  });
+
+  test("goes on from the model only with its key", async () => {
+    const { root } = await render(fakeApi().api);
+    goTo(root, "model");
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    expect($(root, ".settings .error").textContent).toBe("Enter the OpenRouter key.");
+    expect($<HTMLElement>(root, "[data-step=model]").hidden).toBe(false);
+    expect($<HTMLButtonElement>(root, "[data-part=addresses] button").disabled).toBe(true);
+  });
+
+  test("marks the computer check done, or blocked when something is missing", async () => {
+    const ready = await render(fakeApi().api);
+    expect($<HTMLElement>(ready.root, "[data-part=check]").dataset.state).toBe("done");
+    document.body.innerHTML = "";
+    const blocked = await render(fakeApi({ check: vi.fn(async () => NO_DOCKER) }).api);
+    expect($<HTMLElement>(blocked.root, "[data-part=check]").dataset.state).toBe("blocked");
+  });
+
+  test("asks nothing about the toolkit or its storage, which the dashboard connects", async () => {
+    const { api } = fakeApi();
+    const { root } = await render(api);
+    const form = $<HTMLFormElement>(root, ".settings");
+    for (const name of [
+      "toolkitWhere",
+      "toolkit",
+      "endpoint",
+      "name",
+      "region",
+      "accessKey",
+      "secretKey",
+      "publicUrl",
+    ]) {
+      expect(form.querySelector(`[name=${name}]`)).toBeNull();
+    }
+    expect(form.textContent).not.toMatch(/bucket|toolkit/i);
+    fill(root);
+    form.requestSubmit();
+    await vi.waitFor(() => expect(api.save).toHaveBeenCalled());
+    const sent = vi.mocked(api.save).mock.calls[0][0];
+    expect(sent).not.toHaveProperty("bucket");
+    expect(sent).not.toHaveProperty("toolkitHere");
+    expect(sent.addresses.toolkit).toBe("");
+  });
+
+  test("puts the save button after every section", async () => {
+    const { root } = await render(fakeApi().api);
+    const form = $<HTMLFormElement>(root, ".settings");
+    expect(form.lastElementChild?.querySelector("button[type=submit]")).not.toBeNull();
+  });
 });
 
 describe("running it on this computer", () => {
@@ -132,7 +224,23 @@ describe("running it on this computer", () => {
     const { root } = await render(fakeApi().api);
     expect($(root, "h1").textContent).toBe(`Run ${NAME} on this computer`);
     expect(root.textContent).toContain("only run while this computer is on");
+    // Docker is only named where the computer check needs it.
+    expect($(root, ".lead").textContent).not.toMatch(/docker/i);
     expect(root.textContent).not.toMatch(/no server required/i);
+  });
+
+  test("shows the computer check while it looks", async () => {
+    let answer: (check: Check) => void = () => {};
+    const check = vi.fn(() => new Promise<Check>((resolve) => (answer = resolve)));
+    const root = document.createElement("main");
+    document.body.append(root);
+    const started = startRun(root, fakeApi({ check }).api, { back: vi.fn() });
+    await vi.waitFor(() => expect(check).toHaveBeenCalled());
+    expect($<HTMLFormElement>(root, ".settings").hidden).toBe(false);
+    expect($(root, ".check .items").textContent).toContain("Looking");
+    answer(READY);
+    await started;
+    expect($(root, ".check .items").textContent).toContain("8 processor cores");
   });
 
   test("shows what is missing and holds the settings back until it's fixed", async () => {
@@ -140,23 +248,34 @@ describe("running it on this computer", () => {
     const { root } = await render(fakeApi({ check }).api);
     expect($(root, "[data-id=docker]").textContent).toContain("Open Docker Desktop.");
     expect($(root, "[data-id=docker]").className).toContain("fail");
-    expect($<HTMLFormElement>(root, ".settings").hidden).toBe(true);
+    const next = $<HTMLButtonElement>(root, ".settings button[type=submit]");
+    expect(next.disabled).toBe(true);
+    expect($<HTMLButtonElement>(root, "[data-part=model] button").disabled).toBe(true);
 
     check.mockResolvedValue(READY);
     $<HTMLButtonElement>(root, ".check-again").click();
     await flush();
-    expect($<HTMLFormElement>(root, ".settings").hidden).toBe(false);
+    expect(next.disabled).toBe(false);
+    next.click();
+    expect($<HTMLElement>(root, "[data-step=model]").hidden).toBe(false);
   });
 
   test("asks for each setting it lacks", async () => {
     const { api } = fakeApi();
     const { root } = await render(api);
     fill(root);
-    $<HTMLInputElement>(root, "[name=secretKey]").value = " ";
+    $<HTMLInputElement>(root, "[name=modelKey]").value = " ";
     $<HTMLFormElement>(root, ".settings").requestSubmit();
     await flush();
-    expect($(root, ".settings .error").textContent).toBe("Enter the secret key.");
-    expect(document.activeElement).toBe($(root, "[name=secretKey]"));
+    expect($(root, ".settings .error").textContent).toBe("Enter the OpenRouter key.");
+    expect($<HTMLElement>(root, "[data-step=model]").hidden).toBe(false);
+    expect(document.activeElement).toBe($(root, "[name=modelKey]"));
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "sk-or-key";
+    $<HTMLInputElement>(root, "[name=agent]").value = "";
+    goTo(root, "addresses");
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await flush();
+    expect($(root, ".settings .error").textContent).toBe("Enter the agent server's address.");
     expect(api.save).not.toHaveBeenCalled();
   });
 
@@ -188,6 +307,7 @@ describe("running it on this computer", () => {
     expect($(root, ".settings .error").textContent).toBe("Enter the Vercel AI Gateway key.");
 
     $<HTMLInputElement>(root, "[name=modelKey]").value = "vck-key";
+    goTo(root, "addresses");
     $<HTMLFormElement>(root, ".settings").requestSubmit();
     await vi.waitFor(() =>
       expect(api.save).toHaveBeenCalledWith(
@@ -215,8 +335,6 @@ describe("running it on this computer", () => {
       saved: vi.fn(async () => ({
         ...NOTHING,
         saved: true,
-        bucketEndpoint: "https://acct.r2.cloudflarestorage.com",
-        bucketName: "videos",
         gateway: "requesty" as const,
       })),
     });
@@ -233,10 +351,9 @@ describe("running it on this computer", () => {
     await vi.waitFor(() => expect(api.open).toHaveBeenCalledWith("https://app.example.com"));
     expect(api.save).toHaveBeenCalledWith(
       expect.objectContaining({
-        bucket: expect.objectContaining({ name: "videos", region: "" }),
         gateway: "openrouter",
         modelKey: "sk-or-key",
-        addresses: expect.objectContaining({ toolkit: "https://toolkit.example.com" }),
+        addresses: expect.objectContaining({ agent: "https://agent.example.com" }),
         tunnel: false,
       }),
     );
@@ -278,8 +395,6 @@ describe("running it on this computer", () => {
         agent: "https://agent.example.com",
         toolkit: "https://toolkit.example.com",
       },
-      bucketEndpoint: "https://acct.r2.cloudflarestorage.com",
-      bucketName: "videos",
       hasAdminKey: false,
       lastBackup: null,
       backups: [],
@@ -291,9 +406,8 @@ describe("running it on this computer", () => {
     const { root } = await render(fakeApi({ saved: async () => saved }).api);
     expect($<HTMLInputElement>(root, "[name=way][value=own]").checked).toBe(true);
     expect($<HTMLElement>(root, ".own").hidden).toBe(false);
-    expect($<HTMLInputElement>(root, "[name=name]").value).toBe("videos");
     expect($<HTMLInputElement>(root, "[name=agent]").value).toBe("https://agent.example.com");
-    expect($<HTMLInputElement>(root, "[name=secretKey]").value).toBe("");
+    expect($<HTMLInputElement>(root, "[name=modelKey]").value).toBe("");
   });
 
   test("makes the addresses with Cloudflare unless told otherwise", async () => {
@@ -306,7 +420,6 @@ describe("running it on this computer", () => {
     expect(link.href).toBe("https://dash.cloudflare.com/profile/api-tokens");
     expect(link.target).toBe("_blank");
     expect(root.textContent).toContain("doesn't keep it");
-    expect(root.textContent).toContain("https://<account id>.r2.cloudflarestorage.com");
 
     choose(root, "own");
     expect($<HTMLElement>(root, ".cloudflare").hidden).toBe(true);
@@ -397,8 +510,6 @@ describe("running it on this computer", () => {
       ...NOTHING,
       saved: true,
       addresses: MADE,
-      bucketEndpoint: "https://acct.r2.cloudflarestorage.com",
-      bucketName: "videos",
       tunnel: { domain: DOMAIN, name: "studio", tunnel: "t1" },
       usesTunnel: true,
     };
@@ -495,7 +606,7 @@ describe("running it on this computer", () => {
     const what = $(root, ".restore-what").textContent!;
     expect(what).toContain(whenBackedUp("2026-11-20 0300"));
     expect(what).toContain("backed up first");
-    expect(what).toContain("Videos in the bucket stay as they are");
+    expect(what).toContain("Videos in your storage stay as they are");
 
     $<HTMLButtonElement>(root, ".restore-cancel").click();
     expect($<HTMLElement>(root, ".restore-confirm").hidden).toBe(true);
