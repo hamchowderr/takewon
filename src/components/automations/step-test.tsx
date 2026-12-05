@@ -4,7 +4,7 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { AutomationNode } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight, History, Play } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/catalog";
 
 import { AgentTestResult } from "./agent-test-result";
+import { PastRunPicker } from "./past-run-picker";
 import { RunDialog } from "./run-dialog";
 import { RunStatusBadge, shownStatus } from "./run-status";
 import { StepFacts, StepFiles } from "./run-steps";
@@ -35,32 +36,40 @@ export function StepTest({
   onStarted: (runId: Id<"runs">) => void;
 }) {
   const testStep = useMutation(api.automations.testStep);
+  const testFromRun = useMutation(api.automations.testStepFromRun);
   const [choosing, setChoosing] = useState(false);
+  const [pickingRun, setPickingRun] = useState(false);
   const run = useQuery(api.runs.get, runId ? { runId } : "skip");
-  const step = run?.steps[0];
+  // Past runs that got as far as this step, to test it with what they made before it.
+  const pastRuns = useQuery(api.runs.reachedStep, { automationId, nodeId: node.id }) ?? [];
+  const step = run?.steps.find((one) => one.nodeId === run.testNode) ?? run?.steps[0];
   const going = step !== undefined && (step.status === "running" || step.status === "pending");
   const agent = node.kind === "agent";
 
   return (
     <section aria-label="Test this step" className="flex flex-col gap-3 pt-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="grid">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="grid min-w-56 flex-1">
           <h3 className="text-sm font-medium">Test this step</h3>
           <p className="text-muted-foreground text-xs">
-            Runs just this step on one file. Nothing after it runs.
+            {pastRuns.length > 0
+              ? "Runs just this step, on one file or with what a past run made before it. Nothing after it runs."
+              : "Runs just this step on one file. Nothing after it runs."}
             {agent && " Nothing is sent out of takewon and nobody is asked."}
           </p>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          className="shrink-0"
-          disabled={going}
-          onClick={() => setChoosing(true)}
-        >
-          <Play />
-          {run ? "Test again" : "Test"}
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {pastRuns.length > 0 && (
+            <Button size="sm" variant="ghost" disabled={going} onClick={() => setPickingRun(true)}>
+              <History />
+              Use a Past Run
+            </Button>
+          )}
+          <Button size="sm" variant="outline" disabled={going} onClick={() => setChoosing(true)}>
+            <Play />
+            {run ? "Test again" : "Test"}
+          </Button>
+        </div>
       </div>
 
       {run && step && (
@@ -69,6 +78,7 @@ export function StepTest({
             <RunStatusBadge status={shownStatus(step)} />
             <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
               {run.startedWith ? `On ${run.startedWith}` : "With no file"}
+              {run.testFrom ? ", with what a past run made before it" : ""}
               {step.startedAt && step.finishedAt && step.finishedAt - step.startedAt >= 1000
                 ? `, took ${formatDuration(step.finishedAt - step.startedAt)}`
                 : ""}
@@ -106,6 +116,21 @@ export function StepTest({
           </Link>
         </div>
       )}
+
+      <PastRunPicker
+        open={pickingRun}
+        onOpenChange={setPickingRun}
+        runs={pastRuns}
+        start={async (pastRunId) => {
+          const started = await testFromRun({
+            automationId,
+            node: { ...node, position: { x: 0, y: 0 } },
+            runId: pastRunId,
+          });
+          onStarted(started);
+          setPickingRun(false);
+        }}
+      />
 
       <RunDialog
         open={choosing}

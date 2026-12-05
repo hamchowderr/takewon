@@ -165,3 +165,65 @@ describe("testing an Agent step", () => {
     expect(screen.queryByText("Finished, with nothing to show.")).toBeNull();
   });
 });
+
+describe("testing a step with a past run", () => {
+  const PAST = [
+    { runId: "run_4", startedAt: Date.UTC(2026, 11, 4, 18, 0), startedWith: "episode-12.mp4" },
+  ];
+
+  test("with no past run that reached the step, only the file test is offered", () => {
+    answerQuery(api.runs.reachedStep, []);
+    show();
+    expect(screen.queryByRole("button", { name: "Use a Past Run" })).toBeNull();
+    expect(screen.getByText("Runs just this step on one file. Nothing after it runs.")).toBeTruthy();
+  });
+
+  test("picking a past run tests the step as it is in the editor with that run's steps", async () => {
+    answerQuery(api.runs.reachedStep, PAST);
+    mutationOf(api.automations.testStepFromRun).mockResolvedValue("run_10");
+    const onStarted = vi.fn();
+    show(undefined, onStarted);
+
+    fireEvent.click(screen.getByRole("button", { name: "Use a Past Run" }));
+    const dialog = screen.getByRole("dialog", { name: "Test this step with a past run" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /episode-12\.mp4/ }));
+
+    await waitFor(() => expect(onStarted).toHaveBeenCalledWith("run_10"));
+    expect(mutationOf(api.automations.testStepFromRun)).toHaveBeenCalledWith({
+      automationId: AUTOMATION,
+      node: { ...NODE, position: { x: 0, y: 0 } },
+      runId: "run_4",
+    });
+  });
+
+  test("a run that cannot be used says why", async () => {
+    answerQuery(api.runs.reachedStep, PAST);
+    mutationOf(api.automations.testStepFromRun).mockRejectedValue({
+      data: { message: "That run did not finish the steps before this one." },
+    });
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Use a Past Run" }));
+    fireEvent.click(screen.getByRole("button", { name: /episode-12\.mp4/ }));
+    expect(
+      await screen.findByText("That run did not finish the steps before this one."),
+    ).toBeTruthy();
+  });
+
+  test("the result is the tested step's, and says it used a past run", () => {
+    answerQuery(api.runs.get, {
+      ...testRun({ outputs: [CLIP] }),
+      testNode: "caption",
+      testFrom: "run_4",
+      steps: [
+        { ...testRun({}).steps[0], _id: "s0", nodeId: "trim", outputs: ["https://files.example/t.mp4"] },
+        { ...testRun({}).steps[0], outputs: [CLIP] },
+      ],
+    });
+    show("run_9");
+    const region = screen.getByRole("region", { name: "Test this step" });
+    expect(region.textContent).toContain("with what a past run made before it");
+    const files = screen.getByRole("list", { name: "Files from the test" });
+    expect(within(files).getByText("caption-1.mp4")).toBeTruthy();
+    expect(within(files).queryByText("t.mp4")).toBeNull();
+  });
+});

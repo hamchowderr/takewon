@@ -45,6 +45,7 @@ import {
   triggerWithId,
 } from "@takewon/automation-core";
 import { RUNS_AT_ONCE, startWaitingRuns } from "./lib/runLimit";
+import { reachedBefore } from "./lib/testFrom";
 import { getStep } from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -1399,25 +1400,7 @@ export const testStep = mutation({
   returns: v.id("runs"),
   handler: async (ctx, args) => {
     const { automation, userId } = await loadForMember(ctx, args.automationId);
-    const testable = [
-      "step",
-      "clips",
-      "moments",
-      "chapters",
-      "broll",
-      "broll-plan",
-      "motion-plan",
-      "carousel",
-      "motion",
-      "sound-effects",
-      "cleanup",
-      "footage-check",
-      "subtitles",
-      "agent",
-    ];
-    if (!testable.includes(args.node.kind)) {
-      fail("invalid_input", "Only steps that do work on a file can be tested on their own.");
-    }
+    mustBeTestable(args.node.kind);
     const fileUrl = args.fileUrl?.trim();
     if (fileUrl && !/^https?:\/\//.test(fileUrl)) {
       fail("invalid_input", "The file address must start with http:// or https://.");
@@ -1432,6 +1415,80 @@ export const testStep = mutation({
       fileUrl ? { file_url: fileUrl } : {},
       userId,
       { test: node.id },
+    );
+    if (!started.ok) fail("invalid_input", started.message);
+    return started.runId;
+  },
+});
+
+/** The kinds of step that can be tested on their own. */
+const TESTABLE = [
+  "step",
+  "clips",
+  "moments",
+  "chapters",
+  "broll",
+  "broll-plan",
+  "motion-plan",
+  "carousel",
+  "motion",
+  "sound-effects",
+  "cleanup",
+  "footage-check",
+  "subtitles",
+  "agent",
+];
+
+function mustBeTestable(kind: string) {
+  if (!TESTABLE.includes(kind)) {
+    fail("invalid_input", "Only steps that do work on a file can be tested on their own.");
+  }
+}
+
+/**
+ * Tests one step with what a past run of the automation made before it: that run's steps
+ * before this one go into the test as they were, so this step reads their files and
+ * answers. Nothing before it runs again, and nothing after it runs.
+ */
+export const testStepFromRun = mutation({
+  args: {
+    automationId: v.id("automations"),
+    node: nodeValidator,
+    runId: v.id("runs"),
+  },
+  returns: v.id("runs"),
+  handler: async (ctx, args) => {
+    const { automation, userId } = await loadForMember(ctx, args.automationId);
+    mustBeTestable(args.node.kind);
+    const past = await ctx.db.get(args.runId);
+    if (!past || past.automationId !== automation._id || past.test !== undefined) {
+      fail("not_found", "That run is not a run of this automation.");
+    }
+    const steps = await ctx.db
+      .query("runSteps")
+      .withIndex("by_run", (q) => q.eq("runId", past._id))
+      .take(200);
+    const before = reachedBefore(automation, args.node.id, steps);
+    if (!before.ok) fail("invalid_input", before.message);
+    const { off: _off, ...node } = args.node;
+    const kept = new Set(before.ids);
+    const started = await startRun(
+      ctx,
+      {
+        ...automation,
+        nodes: [...automation.nodes.filter((each) => kept.has(each.id)), node],
+        edges: automation.edges.filter(
+          (edge) =>
+            kept.has(edge.source) && (kept.has(edge.target) || edge.target === node.id),
+        ),
+      },
+      "manual",
+      past.trigger as Record<string, unknown>,
+      userId,
+      {
+        test: node.id,
+        from: { runId: past._id, steps: steps.filter((step) => kept.has(step.nodeId)) },
+      },
     );
     if (!started.ok) fail("invalid_input", started.message);
     return started.runId;

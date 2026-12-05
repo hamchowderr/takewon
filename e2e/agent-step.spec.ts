@@ -200,3 +200,57 @@ test("tests an Agent step on a Library file", async ({ page }) => {
   await testing.scrollIntoViewIfNeeded();
   await shot(page, "agent-step-test");
 });
+
+test("tests an Agent step with what a past run made before it", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Tomas Berg");
+  await page.locator("#email").fill(`tomas.agent-past.${stamp}@example.test`);
+  await page.locator("#password").fill("agent-past-e2e-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Berg Audio");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // A step that is off finishes at once, so the run reaches the Agent step without a toolkit.
+  await page.goto("/automations/new");
+  await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
+  const editorUrl = page.url();
+  const steps = page.getByRole("complementary", { name: "Steps you can add" });
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page.getByLabel("Search steps").fill("Caption video");
+  await steps.getByRole("button", { name: "Caption video", exact: true }).click();
+  await page.getByRole("switch", { name: "Turn this step off" }).click();
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page.getByLabel("Search steps").fill("Agent");
+  await steps.getByRole("button", { name: "Agent", exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "Settings for this step" });
+  await panel.getByRole("textbox", { name: "Prompt" }).fill("Write a post for the captioned clip.");
+  await page.getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Run now" }).click();
+  await page.getByRole("button", { name: "Run without a file" }).click();
+  await expect(page).toHaveURL(/\/runs\/[a-z0-9]+$/, { timeout: 30_000 });
+  await expect(page.getByText(/^(Done|Failed)$/).first()).toBeVisible({ timeout: 30_000 });
+
+  await page.goto(editorUrl);
+  await page.locator(".react-flow__node").filter({ hasText: "Agent" }).click();
+  const testing = panel.getByRole("region", { name: "Test this step" });
+  await expect(testing).toContainText("with what a past run made before it");
+  await testing.getByRole("button", { name: "Use a Past Run" }).click();
+  const dialog = page.getByRole("dialog", { name: "Test this step with a past run" });
+  await expect(dialog.getByRole("list", { name: "Past runs" })).toContainText("With no file");
+  await shot(page, "agent-step-past-run");
+  await dialog.getByRole("button", { name: /With no file/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(testing).toContainText("With no file, with what a past run made before it", {
+    timeout: 30_000,
+  });
+  await expect(testing.getByRole("link", { name: "Open the test run" })).toBeVisible();
+  await testing.scrollIntoViewIfNeeded();
+  await shot(page, "agent-step-past-run-result");
+});
