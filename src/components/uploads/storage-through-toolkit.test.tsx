@@ -130,7 +130,19 @@ describe("once connected", () => {
 
   test("Settings, not Home, shows where files are kept", () => {
     answerQuery(api.toolkitConnections.offersOurs, true);
-    answerQuery(api.teamSettings.get, { brand: null, music: null, canEdit: true });
+    answerQuery(api.teamSettings.get, {
+      canEdit: true,
+      maxParallelJobs: 2,
+      mostAllowed: 20,
+      stepRetries: 3,
+      mostRetries: 10,
+      aiLimit: null,
+      aiLimitRange: { min: 0.05, max: 100 },
+      clearInBetweenDays: null,
+      clearInBetweenRange: { min: 1, max: 365, usual: 30 },
+      brand: null,
+      music: null,
+    });
     answerQuery(api.toolkitConnections.list, [
       {
         _id: "c1",
