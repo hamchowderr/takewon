@@ -14,7 +14,6 @@ import {
   EmailSettings,
   MotionSettings,
   NotificationsSettings,
-  RunsSettings,
   SlackSettings,
   TeamSettings,
 } from "./settings-view";
@@ -34,7 +33,6 @@ const SECTIONS: Record<SettingsSlug, () => React.ReactNode> = {
   motion: MotionSettings,
   editors: EditorsSettings,
   agent: AgentSettings,
-  runs: RunsSettings,
   toolkit: ToolkitCard,
   notifications: NotificationsSettings,
   team: TeamSettings,

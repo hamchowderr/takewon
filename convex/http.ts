@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
+import { hmacHex, sameSecret } from "./lib/hmac";
 import { settingsUrl } from "./discord";
 import { rolePageUrl } from "./discordLinkedRole";
 import { activityStorageHost, discordUserFromCode } from "./discordActivity";
@@ -18,7 +19,7 @@ import { settingsUrl as googleDriveSettingsUrl } from "./googleDrive";
 import { DRIVE_STATE_PREFIX } from "./lib/googleDrive";
 import { settingsUrl as microsoftSettingsUrl } from "./microsoft";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "./microsoftTeams";
-import { ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
+import { logRefusal, ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
 import { DEFAULT_BOT_NAME, teamsAppPackage } from "./lib/teamsApp";
 import { settingsUrl as dropboxSettingsUrl } from "./dropbox";
 import { settingsUrl as zoomSettingsUrl } from "./zoom";
@@ -756,6 +757,14 @@ http.route({
     const forOneDrive = state?.startsWith(ONEDRIVE_STATE_PREFIX) ?? false;
     const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
     if (forOneDrive) {
+      if (!code) {
+        logRefusal(
+          "sign-in",
+          0,
+          url.searchParams.get("error") ?? undefined,
+          url.searchParams.get("error_description") ?? undefined,
+        );
+      }
       const location = code
         ? await ctx.runAction(internal.oneDrive.finishLink, {
             code,
@@ -1280,7 +1289,7 @@ http.route({
         status,
         headers: { "Content-Type": "application/json" },
       });
-    if (!(await hasBetaSecret(request.headers.get("authorization")))) {
+    if (!hasBetaSecret(request.headers.get("authorization"))) {
       return json(401, { outcome: "unauthorized" });
     }
     let body: unknown = null;
@@ -1305,18 +1314,9 @@ http.route({
     const secret = process.env.TOSEND_WEBHOOK_SECRET?.trim();
     if (!secret) return new Response("Not set up", { status: 404 });
     const body = await request.text();
-    const key = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(secret),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"],
-    );
-    const signed = new Uint8Array(
-      await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)),
-    );
-    const expected = `sha256=${Array.from(signed, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-    if ((request.headers.get("x-tosend-signature") ?? "").trim().toLowerCase() !== expected) {
+    const expected = `sha256=${await hmacHex(secret, body)}`;
+    const given = (request.headers.get("x-tosend-signature") ?? "").trim().toLowerCase();
+    if (!sameSecret(given, expected)) {
       return new Response("Bad signature", { status: 401 });
     }
     let event: {

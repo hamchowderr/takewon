@@ -67,9 +67,10 @@ beforeEach(() => {
       const all = Object.values(items).filter((one) => {
         if (one.trashed) return false;
         if (parent && !one.parents?.includes(parent)) return false;
-        return q.includes(`mimeType = '${FOLDER}'`)
-          ? one.mimeType === FOLDER
-          : /^(video|audio|image)\//.test(one.mimeType ?? "");
+        if (q.includes(`mimeType = '${FOLDER}'`)) return one.mimeType === FOLDER;
+        // Drive answers only the kinds the query names.
+        const kinds = [...q.matchAll(/mimeType contains '(\w+)\/'/g)].map((m) => m[1]);
+        return kinds.includes((one.mimeType ?? "").split("/")[0]);
       });
       return Response.json({ files: all });
     }
@@ -147,6 +148,37 @@ describe("ticking Drive folders", () => {
     expect(scan.folders).toEqual([
       { folderId: "shoots", name: "Shoots", files: 2, fresh: 2, watched: false },
       { folderId: "root-id", name: "My Drive", files: 1, fresh: 1, watched: false },
+    ]);
+  });
+
+  test("the scan reads each kind of file as its own list and keeps the result", async () => {
+    const { owner, team } = await setUp();
+    folder("shoots", "Shoots");
+    file("a", "shoots");
+    file("b", "shoots", { type: "image/png" });
+    file("c", "shoots", { type: "audio/mpeg" });
+    lists = [];
+    await owner.as.action(api.googleDrive.scan, { organizationId: team });
+    expect([...new Set(lists.filter((q) => q.includes("mimeType contains")))].sort()).toEqual([
+      "trashed = false and mimeType contains 'audio/'",
+      "trashed = false and mimeType contains 'image/'",
+      "trashed = false and mimeType contains 'video/'",
+    ]);
+    const view = await owner.as.query(api.googleDrive.forTeam, { organizationId: team });
+    expect(view?.me?.lastScan).toEqual({
+      partial: false,
+      folders: [{ folderId: "shoots", name: "Shoots", files: 3, fresh: 3 }],
+    });
+  });
+
+  test("connecting reads the Drive straight away, so the folder list is ready", async () => {
+    folder("shoots", "Shoots");
+    file("a", "shoots");
+    const { t, owner, team } = await setUp();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const view = await owner.as.query(api.googleDrive.forTeam, { organizationId: team });
+    expect(view?.me?.lastScan?.folders).toEqual([
+      { folderId: "shoots", name: "Shoots", files: 1, fresh: 1 },
     ]);
   });
 

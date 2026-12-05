@@ -4,7 +4,7 @@ import { type Browser, expect, type Page, test } from "./test";
 
 // Product news and announcements in a real browser against a real backend, with toSend
 // played by e2e/tosend-stand-in.mjs: sign-up never asks about product news; a customer
-// turns it on in Settings; the operator (OPERATOR_EMAILS) finds them on Subscribers with
+// subscribes in Settings and confirms by email; the operator (OPERATOR_EMAILS) finds them on Subscribers with
 // the words they agreed to, writes an email, sends a test, sends it, and sees it on Sent
 // Emails; the customer's one-click unsubscribe is counted there.
 
@@ -31,12 +31,7 @@ async function sent(): Promise<Email[]> {
   return (await (await fetch(`${TOSEND}/stand-in/sent`)).json()) as Email[];
 }
 
-async function signUp(
-  browser: Browser,
-  name: string,
-  email: string,
-  team: string,
-): Promise<Page> {
+async function signUp(browser: Browser, name: string, email: string, team: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/sign-up");
   await page.locator("#name").fill(name);
@@ -75,13 +70,33 @@ test.afterAll(async () => {
     env(name);
 });
 
-test("product news starts off, the customer turns it on in Settings, and only the operator sees Admin", async () => {
+test("product news starts off, the customer subscribes and confirms by email, and only the operator sees Admin", async () => {
   await customer.goto("/settings/notifications");
-  const toggle = customer.getByRole("switch", { name: "Product news" });
-  await expect(toggle).not.toBeChecked();
-  await toggle.click();
-  await expect(toggle).toBeChecked();
-  await expect(customer.getByText(/On since/)).toBeVisible();
+  await expect(customer.getByRole("switch", { name: "Product news" })).toHaveCount(0);
+  await expect(customer.getByText("You're not subscribed.")).toBeVisible();
+  await customer.getByRole("button", { name: "Subscribe" }).click();
+  await expect(customer.getByText("Check your inbox.")).toBeVisible();
+
+  // The confirmation email's link starts it, like the website's newsletter box.
+  let confirm: Email | undefined;
+  await expect
+    .poll(async () => {
+      confirm = (await sent()).find(
+        (email) => email.to[0].email === CUSTOMER && /product news/.test(email.subject),
+      );
+      return Boolean(confirm);
+    })
+    .toBe(true);
+  const link = confirm!.text.match(/https?:\/\/\S+\/email\/news\/confirm\?token=\S+/)![0];
+  const page = await customer.context().newPage();
+  await page.goto(link);
+  await page.getByRole("button", { name: "Yes, send me product news" }).click();
+  await expect(page.getByText("You're in")).toBeVisible();
+  await page.close();
+
+  await customer.goto("/settings/notifications");
+  await expect(customer.getByText("Subscribed", { exact: true })).toBeVisible();
+  await expect(customer.getByRole("button", { name: "Unsubscribe" })).toBeVisible();
   await customer.goto("/");
   await expect(customer.getByRole("link", { name: "Sent Emails" })).toHaveCount(0);
   await customer.goto("/admin/subscribers");
@@ -100,9 +115,10 @@ test("Subscribers finds the customer, with when and where they agreed", async ()
   await expect(row.first()).toBeVisible();
   await row.first().click();
   await expect(operator.getByText("Agreed · Settings")).toBeVisible();
+  // The wording they saw, quoted once for the request and once for the confirmed link.
   await expect(
     operator.getByText(/Product news: new features and tips, a few times a month at most\./),
-  ).toBeVisible();
+  ).toHaveCount(2);
 });
 
 test("the operator writes, previews, tests and sends an email", async () => {
@@ -156,7 +172,7 @@ test("the customer's one-click unsubscribe is counted on Sent Emails", async () 
   await expect(operator.getByText(/Sent to \d+.*1 unsubscribed/).first()).toBeVisible();
 
   await customer.goto("/settings/notifications");
-  await expect(customer.getByRole("switch", { name: "Product news" })).not.toBeChecked();
+  await expect(customer.getByRole("button", { name: "Subscribe" })).toBeVisible();
 });
 
 test("the Admin pages fit a phone", async ({ browser }) => {

@@ -106,6 +106,9 @@ export const forTeam = query({
               folderId: one.folderId,
               name: one.name,
             })),
+            lastScan: mine.lastScan
+              ? { folders: mine.lastScan.folders, partial: mine.lastScan.partial }
+              : null,
           }
         : null,
       others,
@@ -253,9 +256,11 @@ export const saveConnection = internalMutation({
         for (const folder of await foldersOf(ctx, mine._id)) await ctx.db.delete(folder._id);
       }
       await ctx.db.replace(mine._id, fields);
-    } else {
-      await ctx.db.insert("googleDriveConnections", fields);
     }
+    const connectionId = mine
+      ? mine._id
+      : await ctx.db.insert("googleDriveConnections", fields);
+    await ctx.scheduler.runAfter(0, internal.googleDrive.scanLater, { connectionId });
     return "connected";
   },
 });
@@ -431,6 +436,16 @@ const DOWNLOAD_FRESH_MS = 50 * 60 * 1000;
 const MEDIA_QUERY =
   "trashed = false and (mimeType contains 'video/' or mimeType contains 'audio/' or mimeType contains 'image/')";
 
+/**
+ * A scan reads videos, sounds and pictures as three lists side by side, since Drive pages
+ * one list at a time and a big Drive takes many pages.
+ */
+const MEDIA_KINDS = ["video", "audio", "image"] as const;
+
+function kindQuery(kind: (typeof MEDIA_KINDS)[number]): string {
+  return `trashed = false and mimeType contains '${kind}/'`;
+}
+
 /** Files on shared drives the member can reach count too. */
 const ALL_DRIVES = { supportsAllDrives: "true", includeItemsFromAllDrives: "true" };
 
@@ -522,64 +537,118 @@ export interface DriveMediaFolder {
   watched: boolean;
 }
 
+type ScannedFolder = Omit<DriveMediaFolder, "watched">;
+
 /**
- * Reads the caller's whole Drive (shared drives too) and lists every folder that has
+ * Reads the member's whole Drive (shared drives too) and lists every folder that has
  * videos, sounds or pictures right in it, with how many and how many are new to Uploads.
  */
+async function readDrive(
+  ctx: ActionCtx,
+  row: Doc<"googleDriveConnections">,
+): Promise<{ folders: ScannedFolder[]; partial: boolean }> {
+  const done = await ctx.runQuery(internal.googleDrive.brought, {
+    organizationId: row.organizationId,
+  });
+  const files = new Set(done.files);
+  const hashes = new Set(done.hashes);
+  const token = await signedIn(ctx, row);
+  let lists: { items: DriveItem[]; partial: boolean }[];
+  let folders: DriveItem[];
+  try {
+    const [folderList, ...mediaLists] = await Promise.all([
+      listAll(token, `mimeType = '${FOLDER_MIME}' and trashed = false`, "id,name", 10),
+      ...MEDIA_KINDS.map((kind) => listAll(token, kindQuery(kind), DRIVE_ITEM_FIELDS, SCAN_PAGES)),
+    ]);
+    folders = folderList.items;
+    lists = mediaLists;
+  } catch (error) {
+    throw new ConvexError({
+      code: "drive_refused",
+      message: refusedMessage(error, "your files"),
+    });
+  }
+  const names = new Map(folders.map((one) => [one.id ?? "", one.name ?? ""]));
+  const counts = new Map<string, ScannedFolder>();
+  for (const item of lists.flatMap((list) => list.items)) {
+    const picked = pickDriveFile(item);
+    // A file shared with the member but not in any of their folders has no folder here.
+    const folderId = picked?.parents[0];
+    if (!picked || !folderId) continue;
+    const row = counts.get(folderId) ?? {
+      folderId,
+      name: names.get(folderId) || "My Drive",
+      files: 0,
+      fresh: 0,
+    };
+    row.files++;
+    const isIn =
+      files.has(`${picked.fileId}:${picked.contentHash}`) ||
+      (picked.contentHash !== "" && hashes.has(picked.contentHash));
+    if (!isIn) row.fresh++;
+    counts.set(folderId, row);
+  }
+  return {
+    folders: [...counts.values()]
+      .sort((a, b) => b.files - a.files || a.name.localeCompare(b.name))
+      .slice(0, MAX_SCAN_FOLDERS),
+    partial: lists.some((list) => list.partial),
+  };
+}
+
+const scannedFolder = v.object({
+  folderId: v.string(),
+  name: v.string(),
+  files: v.number(),
+  fresh: v.number(),
+});
+
+/** Keeps the last scan, so the folder list shows straight away next time. */
+export const saveScan = internalMutation({
+  args: {
+    connectionId: v.id("googleDriveConnections"),
+    folders: v.array(scannedFolder),
+    partial: v.boolean(),
+  },
+  handler: async (ctx, { connectionId, folders, partial }) => {
+    if (!(await ctx.db.get(connectionId))) return;
+    await ctx.db.patch(connectionId, { lastScan: { at: Date.now(), folders, partial } });
+  },
+});
+
+/** Reads the caller's Drive again, keeps the result and returns it. */
 export const scan = action({
   args: { organizationId: v.string() },
   handler: async (ctx, args): Promise<{ folders: DriveMediaFolder[]; partial: boolean }> => {
     const found: Mine = await ctx.runQuery(internal.googleDrive.mine, {
       organizationId: args.organizationId,
     });
-    const done = await ctx.runQuery(internal.googleDrive.brought, {
-      organizationId: args.organizationId,
+    const result = await readDrive(ctx, found.row);
+    await ctx.runMutation(internal.googleDrive.saveScan, {
+      connectionId: found.row._id,
+      ...result,
     });
-    const files = new Set(done.files);
-    const hashes = new Set(done.hashes);
-    const token = await signedIn(ctx, found.row);
-    let media: { items: DriveItem[]; partial: boolean };
-    let folders: DriveItem[];
-    try {
-      media = await listAll(token, MEDIA_QUERY, DRIVE_ITEM_FIELDS, SCAN_PAGES);
-      folders = (
-        await listAll(token, `mimeType = '${FOLDER_MIME}' and trashed = false`, "id,name", 10)
-      ).items;
-    } catch (error) {
-      throw new ConvexError({
-        code: "drive_refused",
-        message: refusedMessage(error, "your files"),
-      });
-    }
-    const names = new Map(folders.map((one) => [one.id ?? "", one.name ?? ""]));
-    const counts = new Map<string, DriveMediaFolder>();
-    for (const item of media.items) {
-      const picked = pickDriveFile(item);
-      // A file shared with the member but not in any of their folders has no folder here.
-      const folderId = picked?.parents[0];
-      if (!picked || !folderId) continue;
-      const row = counts.get(folderId) ?? {
-        folderId,
-        name: names.get(folderId) || "My Drive",
-        files: 0,
-        fresh: 0,
-        watched: false,
-      };
-      row.files++;
-      const isIn =
-        files.has(`${picked.fileId}:${picked.contentHash}`) ||
-        (picked.contentHash !== "" && hashes.has(picked.contentHash));
-      if (!isIn) row.fresh++;
-      counts.set(folderId, row);
-    }
     const watched = new Set(found.folders.map((one) => one.folderId));
-    for (const row of counts.values()) row.watched = watched.has(row.folderId);
     return {
-      folders: [...counts.values()]
-        .sort((a, b) => b.files - a.files || a.name.localeCompare(b.name))
-        .slice(0, MAX_SCAN_FOLDERS),
-      partial: media.partial,
+      folders: result.folders.map((one) => ({ ...one, watched: watched.has(one.folderId) })),
+      partial: result.partial,
     };
+  },
+});
+
+/** Scans a Drive that has just been connected, so the folder list is ready when opened. */
+export const scanLater = internalAction({
+  args: { connectionId: v.id("googleDriveConnections") },
+  handler: async (ctx, args) => {
+    const row = await ctx.runQuery(internal.googleDrive.connection, args);
+    if (!row) return;
+    try {
+      const result = await readDrive(ctx, row);
+      await ctx.runMutation(internal.googleDrive.saveScan, { connectionId: row._id, ...result });
+    } catch (error) {
+      // Opening the Folders tab scans again and shows the reason.
+      console.warn("Google Drive scan after connecting failed", (error as Error).message);
+    }
   },
 });
 

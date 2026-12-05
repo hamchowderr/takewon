@@ -1,9 +1,9 @@
 import { type Browser, expect, type Page, test } from "./test";
 
 // The team's agent in a real browser against a real backend: in Settings the owner picks a
-// model and default platforms; on the Agent page the owner gives the team's agent
-// instructions as published versions and puts an old one back, and a member of the team
-// sees it all without being able to change it.
+// model, and in the Agent page's Knowledge the platforms clips are made for; on the Agent
+// page the owner gives the team's agent instructions as published versions and puts an old
+// one back, and a member of the team sees it all without being able to change it.
 
 const TOOLKIT = "http://127.0.0.1:8767";
 const PASSWORD = "agent-settings-e2e-1";
@@ -83,21 +83,34 @@ test("the owner sets the model and default platforms, and they are kept", async 
   await card(jordan).getByRole("combobox", { name: "Model" }).click();
   await jordan.getByRole("option", { name: "Claude Opus 5.5" }).click();
   await expect(card(jordan).getByText(/most careful with long automations/)).toBeVisible();
-  await card(jordan).getByRole("checkbox", { name: "YouTube Shorts" }).click();
-  await card(jordan).getByRole("checkbox", { name: "TikTok" }).click();
   await save.click();
   await expect(jordan.getByText("Agent settings saved.")).toBeVisible();
   await expect(save).toBeDisabled();
 
-  await jordan.reload();
+  // Where clips go is part of what the agent knows, on the Agent page.
+  await jordan.goto("/agent");
+  await jordan.getByRole("tab", { name: "Knowledge" }).click();
+  const platforms = jordan.getByRole("region", { name: "Where clips go" });
+  await platforms.getByRole("checkbox", { name: "YouTube Shorts" }).click();
+  await expect(platforms.getByRole("checkbox", { name: "YouTube Shorts" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await platforms.getByRole("checkbox", { name: "TikTok" }).click();
+  await expect(platforms.getByRole("checkbox", { name: "TikTok" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(platforms.getByRole("status")).toHaveText("Saved.");
+
+  await jordan.goto("/settings/agent");
   await expect(card(jordan).getByRole("combobox", { name: "Model" })).toHaveText("Claude Opus 5.5");
+  await jordan.goto("/agent");
+  await jordan.getByRole("tab", { name: "Knowledge" }).click();
   for (const name of ["TikTok", "YouTube Shorts"]) {
-    await expect(card(jordan).getByRole("checkbox", { name })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    await expect(platforms.getByRole("checkbox", { name })).toHaveAttribute("aria-checked", "true");
   }
-  await expect(card(jordan).getByRole("checkbox", { name: "LinkedIn" })).toHaveAttribute(
+  await expect(platforms.getByRole("checkbox", { name: "LinkedIn" })).toHaveAttribute(
     "aria-checked",
     "false",
   );
@@ -153,7 +166,7 @@ test("Skills lists takewon's own skills and asks takewon to make the team's", as
 
 test("a member sees the team's settings and agent but cannot change them", async () => {
   await maya.goto("/settings/agent");
-  await expect(card(maya).getByRole("checkbox", { name: "TikTok" })).toBeDisabled();
+  await expect(card(maya).getByRole("combobox", { name: "Model" })).toBeDisabled();
   await expect(card(maya).getByRole("button", { name: "Save" })).toHaveCount(0);
   await expect(card(maya).getByText("Only a team owner or admin can change this.")).toBeVisible();
   await maya.goto("/agent");
@@ -164,6 +177,10 @@ test("a member sees the team's settings and agent but cannot change them", async
   await expect(maya.getByRole("button", { name: "Publish" })).toHaveCount(0);
   await maya.getByRole("tab", { name: "Skills" }).click();
   await expect(maya.getByRole("button", { name: /Add From Library/ })).toHaveCount(0);
+  await maya.getByRole("tab", { name: "Knowledge" }).click();
+  await expect(
+    maya.getByRole("region", { name: "Where clips go" }).getByRole("checkbox", { name: "TikTok" }),
+  ).toBeDisabled();
 });
 
 test("What It Can Do lists what this agent server has, grouped, and says what asks first", async () => {

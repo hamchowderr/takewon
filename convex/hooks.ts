@@ -12,7 +12,8 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { finishedFilesOf } from "./lib/chain";
-import { HOOK_KEY_MS, sameSecret, signCallback } from "./lib/hooks";
+import { sameSecret } from "./lib/hmac";
+import { HOOK_KEY_MS, signCallback } from "./lib/hooks";
 
 /** What a caller is told about a run: its state, and its finished files once done. */
 export interface RunReport {

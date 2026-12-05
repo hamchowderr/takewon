@@ -31,7 +31,7 @@ const readFromDashboard: Read = async (organizationId) => {
     const response = await fetch(`${site}/agent/team-key`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${signForDashboard(secret)}`,
+        authorization: `Bearer ${await signForDashboard(secret)}`,
         "content-type": "application/json",
       },
       body: JSON.stringify({ organizationId }),

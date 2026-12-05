@@ -2394,6 +2394,16 @@ export default defineSchema({
     lastCheckedAt: v.optional(v.number()),
     // The "takewon" folder the dashboard made in this Drive for finished files.
     sendRootId: v.optional(v.string()),
+    // The last list of folders holding media, shown while the Drive is read again.
+    lastScan: v.optional(
+      v.object({
+        at: v.number(),
+        partial: v.boolean(),
+        folders: v.array(
+          v.object({ folderId: v.string(), name: v.string(), files: v.number(), fresh: v.number() }),
+        ),
+      }),
+    ),
   })
     .index("by_organization", ["organizationId"])
     .index("by_member", ["organizationId", "userId"])
