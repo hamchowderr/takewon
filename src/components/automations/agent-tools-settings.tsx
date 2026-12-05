@@ -18,7 +18,7 @@ import {
 } from "@takewon/automation-core";
 import { getStep } from "@takewon/step-catalog";
 import { ChevronRight, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { fromInput, StepFields, toInput } from "@/components/steps/step-fields";
 import { Button } from "@/components/ui/button";
@@ -83,12 +83,18 @@ function newTool(type: string, taken: string[]): AgentTool {
 export function AgentTools({
   node,
   onChange,
+  openTool,
 }: {
   node: NodeContent;
   onChange: (input: Record<string, unknown>) => void;
+  /** A tool clicked on the canvas, to open here. `at` changes with each click. */
+  openTool?: { tool?: number; at: number };
 }) {
   const tools = agentToolsOf(node.input.tools);
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(openTool?.tool ?? null);
+  useEffect(() => {
+    if (openTool?.tool !== undefined) setOpen(openTool.tool);
+  }, [openTool]);
   const [picking, setPicking] = useState(false);
   const problem = agentToolsProblem(tools);
   const save = (next: AgentTool[]) => {
@@ -110,6 +116,7 @@ export function AgentTools({
           {tools.map((tool, index) => (
             <li key={`${tool.type}-${index}`} className="bg-background rounded-lg">
               <button
+                id={id(`tool-${index}-item`)}
                 type="button"
                 aria-expanded={open === index}
                 className="focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg p-3 text-left outline-none focus-visible:ring-3"
