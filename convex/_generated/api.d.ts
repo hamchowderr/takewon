@@ -171,6 +171,7 @@ import type * as lib_teamSteps from "../lib/teamSteps.js";
 import type * as lib_teamsApp from "../lib/teamsApp.js";
 import type * as lib_teamsPosts from "../lib/teamsPosts.js";
 import type * as lib_telegramPosts from "../lib/telegramPosts.js";
+import type * as lib_testFrom from "../lib/testFrom.js";
 import type * as lib_toolkitMessage from "../lib/toolkitMessage.js";
 import type * as lib_tours from "../lib/tours.js";
 import type * as lib_trial from "../lib/trial.js";
@@ -422,6 +423,7 @@ declare const fullApi: ApiFromModules<{
   "lib/teamsApp": typeof lib_teamsApp;
   "lib/teamsPosts": typeof lib_teamsPosts;
   "lib/telegramPosts": typeof lib_telegramPosts;
+  "lib/testFrom": typeof lib_testFrom;
   "lib/toolkitMessage": typeof lib_toolkitMessage;
   "lib/tours": typeof lib_tours;
   "lib/trial": typeof lib_trial;

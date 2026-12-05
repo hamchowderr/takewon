@@ -1007,6 +1007,8 @@ export default defineSchema({
     // Set when someone tested one step on its own: that step's node id. Nobody is
     // alerted when a test fails, since the person testing is watching it.
     test: v.optional(v.string()),
+    // A test from a past run: that run, whose steps before the tested one it reused.
+    testFrom: v.optional(v.id("runs")),
     // For a run another run started, by a "Run an automation" step or by following it:
     // that run, and the step when a step started it. When the step waits, this run's end
     // moves that step on.

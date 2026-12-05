@@ -10,6 +10,7 @@ import { isMember, requireMember } from "./lib/authz";
 import { factsOf } from "./lib/facts";
 import { loggedJob } from "./lib/stepLog";
 import { finishWait } from "./lib/logic";
+import { reachedBefore } from "./lib/testFrom";
 import { pickUp as pickUpRun, pickUpCheck, stepsOf } from "./lib/pickUp";
 import { pump } from "./lib/queue";
 import {
@@ -88,6 +89,40 @@ export const listForAutomation = query({
 });
 
 /**
+ * The automation's recent runs that finished every step before `nodeId`, newest first,
+ * to test that step with what they made. Tests are left out.
+ */
+export const reachedStep = query({
+  args: { automationId: v.id("automations"), nodeId: v.string() },
+  handler: async (ctx, args) => {
+    const automation = await ctx.db.get(args.automationId);
+    if (!automation) return [];
+    if (!(await isMember(ctx, automation.organizationId))) return [];
+    const runs = await ctx.db
+      .query("runs")
+      .withIndex("by_automation", (q) => q.eq("automationId", args.automationId))
+      .order("desc")
+      .take(30);
+    const found = [];
+    for (const run of runs) {
+      if (run.test !== undefined) continue;
+      const steps = await ctx.db
+        .query("runSteps")
+        .withIndex("by_run", (q) => q.eq("runId", run._id))
+        .take(200);
+      if (!reachedBefore(automation, args.nodeId, steps).ok) continue;
+      found.push({
+        runId: run._id,
+        startedAt: run._creationTime,
+        startedWith: startingFileName(run.trigger),
+      });
+      if (found.length === 10) break;
+    }
+    return found;
+  },
+});
+
+/**
  * The automation's newest run, with just enough of each step to light up the editor's
  * canvas while it goes. Null when it has never run.
  */
@@ -148,6 +183,9 @@ export const get = query({
       .take(50);
     return {
       ...summary(run),
+      // For a test of one step: the step it tested, and the past run it reused, if any.
+      testNode: run.test ?? null,
+      testFrom: run.testFrom ?? null,
       // Whether the run's cuts can be opened in a video editor.
       hasCuts: (await cutListOf(ctx, run, steps)) !== null,
       trigger: run.trigger,
@@ -485,7 +523,11 @@ export const runAgain = mutation({
           run.triggerKind,
           run.trigger,
           userId,
-          { test: run.test },
+          {
+            test: run.test,
+            // A test from a past run keeps that run's steps before the tested one.
+            ...(run.testFrom ? { from: { runId: run.testFrom, steps: await stepsBefore(ctx, run) } } : {}),
+          },
         )
       : await startRun(ctx, automation, run.triggerKind, run.trigger, userId, {
           // The same trigger's steps again, when that trigger is still there.
@@ -500,6 +542,15 @@ export const runAgain = mutation({
     return started.runId;
   },
 });
+
+/** A test's finished steps other than the one it tested, to copy into a test again. */
+async function stepsBefore(ctx: MutationCtx, run: Doc<"runs">) {
+  const steps = await ctx.db
+    .query("runSteps")
+    .withIndex("by_run", (q) => q.eq("runId", run._id))
+    .take(200);
+  return steps.filter((step) => step.nodeId !== run.test);
+}
 
 // How many runs the team-wide list reads, newest first.
 const TEAM_RUNS = 100;

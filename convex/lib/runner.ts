@@ -187,6 +187,11 @@ export async function startRun(
     };
     /** Where the run's end is reported, for a webhook call that asked. */
     callbackUrl?: string;
+    /**
+     * For a test from a past run: that run, and its finished steps before the tested one.
+     * They go into the test as they were, so the tested step reads their files and answers.
+     */
+    from?: { runId: Id<"runs">; steps: Doc<"runSteps">[] };
   } = {},
 ): Promise<{ ok: true; runId: Id<"runs"> } | { ok: false; message: string }> {
   const problem = graphProblem(automation.nodes, automation.edges);
@@ -245,6 +250,7 @@ export async function startRun(
     startedBy,
     finishedAt: null,
     ...(options.test ? { test: options.test } : {}),
+    ...(options.from ? { testFrom: options.from.runId } : {}),
     ...(clientId ? { clientId } : {}),
     ...(brandUserId ? { brandUserId } : {}),
     ...(graph.workflowId ? { workflowId: graph.workflowId } : {}),
@@ -265,7 +271,13 @@ export async function startRun(
         }
       : {}),
   });
+  const copied = new Map((options.from?.steps ?? []).map((step) => [step.nodeId, step]));
   for (const node of graph.nodes) {
+    const done = copied.get(node.id);
+    if (done) {
+      await ctx.db.insert("runSteps", copiedStep(done, runId));
+      continue;
+    }
     await ctx.db.insert("runSteps", {
       runId,
       organizationId: automation.organizationId,
@@ -286,6 +298,27 @@ export async function startRun(
   await advance(ctx, runId);
   return { ok: true, runId };
 }
+
+/**
+ * A finished step of a past run, as a step of a test from it: what it made and answered,
+ * without what belongs to its own run (its spend, its waits and the run it started).
+ */
+function copiedStep(step: Doc<"runSteps">, runId: Id<"runs">) {
+  const kept = { ...step, runId } as Partial<Doc<"runSteps">>;
+  for (const key of LEFT_BEHIND) delete kept[key];
+  return kept as Omit<Doc<"runSteps">, "_id" | "_creationTime">;
+}
+
+const LEFT_BEHIND = [
+  "_id",
+  "_creationTime",
+  "aiSpent",
+  "aiHeld",
+  "agentPause",
+  "resumeAt",
+  "retryAt",
+  "childRunId",
+] as const;
 
 /** The files that started the run: the trigger's file, or all of those another run handed it. */
 const triggerFiles = startingFiles;

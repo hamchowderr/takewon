@@ -157,6 +157,19 @@ export function upstreamOf(nodeId: string, edges: AutomationEdge[]): string[] {
   return edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source);
 }
 
+/** Ids of every node with a path to `nodeId`: the steps that run before it. */
+export function everythingBefore(nodeId: string, edges: AutomationEdge[]): string[] {
+  const found: string[] = [];
+  const queue = upstreamOf(nodeId, edges);
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    if (id === nodeId || found.includes(id)) continue;
+    found.push(id);
+    queue.push(...upstreamOf(id, edges));
+  }
+  return found;
+}
+
 /** Whether something hangs off the way for when this step fails. */
 export function failsOver(nodeId: string, edges: AutomationEdge[]): boolean {
   return edges.some((edge) => edge.source === nodeId && edge.branch === FAILURE_WAY);

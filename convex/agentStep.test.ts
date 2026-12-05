@@ -927,3 +927,128 @@ describe("testing an Agent step", () => {
     ]);
   });
 });
+
+describe("testing a step from a past run", () => {
+  const edited: Node = {
+    id: "after",
+    kind: "agent",
+    label: "Shorten it",
+    input: { prompt: "Make it tighter: {{steps.agent.result.text}}" },
+    position: { x: 220, y: 0 },
+  };
+
+  test("the step reads what the past run made before it, and nothing before it runs again", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "A long post about pricing." });
+    const { t, start, state, maya, automationId } = await setUp({ prompt: "Write a post." }, true, {
+      prompt: "Shorten this: {{steps.agent.result.text}}",
+    });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const past = (await state()).run;
+
+    const offered = await maya.as.query(api.runs.reachedStep, { automationId, nodeId: "after" });
+    expect(offered.map((one) => [one.runId, one.startedWith])).toEqual([
+      [past._id, "interview cut.mp4"],
+    ]);
+
+    const runId = await maya.as.mutation(api.automations.testStepFromRun, {
+      automationId,
+      node: edited,
+      runId: past._id,
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    // Only the tested step asked the agent, with the past run's answer filled in.
+    expect(asked).toHaveLength(3);
+    expect(asked[2].body.prompt).toBe("Make it tighter: A long post about pricing.");
+    const shown = await maya.as.query(api.runs.get, { runId });
+    expect(shown?.testNode).toBe("after");
+    expect(shown?.testFrom).toBe(past._id);
+    expect(shown?.status).toBe("done");
+    const byNode = Object.fromEntries(shown!.steps.map((step) => [step.nodeId, step]));
+    expect(byNode.agent.answer).toEqual({ text: "A long post about pricing." });
+    expect(byNode.after.status).toBe("done");
+    // The copied step's spend stays with the run that spent it.
+    const copied = await t.run(async (ctx) =>
+      (await ctx.db.query("runSteps").withIndex("by_run", (q) => q.eq("runId", runId)).collect()).find(
+        (step) => step.nodeId === "agent",
+      ),
+    );
+    expect(copied?.aiSpent).toBeUndefined();
+    // A test of one step is not offered as a past run to test from.
+    const again = await maya.as.query(api.runs.reachedStep, { automationId, nodeId: "after" });
+    expect(again.map((one) => one.runId)).toEqual([past._id]);
+  });
+
+  test("testing it again keeps the past run's steps and asks only the tested step", async () => {
+    vi.useFakeTimers();
+    const asked = agentAnswers({ text: "A long post about pricing." });
+    const { t, start, state, maya, automationId } = await setUp({ prompt: "Write a post." }, true, {
+      prompt: "Shorten this: {{steps.agent.result.text}}",
+    });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const runId = await maya.as.mutation(api.automations.testStepFromRun, {
+      automationId,
+      node: edited,
+      runId: (await state()).run._id,
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const againId = await maya.as.mutation(api.runs.runAgain, { runId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(4);
+    expect(asked[3].body.prompt).toBe("Make it tighter: A long post about pricing.");
+    const shown = await maya.as.query(api.runs.get, { runId: againId });
+    expect(shown?.status).toBe("done");
+    expect(shown?.testFrom).not.toBeNull();
+  });
+
+  test("refuses a run that did not finish the steps before it, and a step with none", async () => {
+    vi.useFakeTimers();
+    agentAnswers({ error: "no" }, 500);
+    const { t, start, state, maya, automationId } = await setUp({ prompt: "Write a post." }, true, {
+      prompt: "Shorten this: {{steps.agent.result.text}}",
+    });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const past = (await state()).run;
+    expect(past.status).toBe("failed");
+    expect(await maya.as.query(api.runs.reachedStep, { automationId, nodeId: "after" })).toEqual([]);
+    await expect(
+      maya.as.mutation(api.automations.testStepFromRun, {
+        automationId,
+        node: edited,
+        runId: past._id,
+      }),
+    ).rejects.toThrow("That run did not finish the steps before this one.");
+    await expect(
+      maya.as.mutation(api.automations.testStepFromRun, {
+        automationId,
+        node: { id: "agent", kind: "agent", input: { prompt: "x" }, position: { x: 0, y: 0 } },
+        runId: past._id,
+      }),
+    ).rejects.toThrow("No step comes before this one.");
+  });
+
+  test("only someone on the team can test from the team's runs", async () => {
+    vi.useFakeTimers();
+    agentAnswers({ text: "A post." });
+    const { t, start, state, automationId } = await setUp({ prompt: "Write a post." }, true, {
+      prompt: "Shorten this: {{steps.agent.result.text}}",
+    });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const other = await addPerson(t, "Lee Park", [await addTeam(t, "Other Team")]);
+    await expect(
+      other.as.mutation(api.automations.testStepFromRun, {
+        automationId,
+        node: edited,
+        runId: (await state()).run._id,
+      }),
+    ).rejects.toThrow();
+    expect(await other.as.query(api.runs.reachedStep, { automationId, nodeId: "after" })).toEqual(
+      [],
+    );
+  });
+});
