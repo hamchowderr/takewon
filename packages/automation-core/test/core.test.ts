@@ -133,6 +133,31 @@ describe("templates", () => {
     expect(readsPlaceholder(settings, "project")).toBe(false);
     expect(readsPlaceholder("{{clients}}", "client")).toBe(false);
   });
+  it("reads an Agent step's answer for the file each job works on", () => {
+    const perFile = {
+      ...context,
+      steps: {
+        a1: {
+          urls: [],
+          answers: {
+            "https://x/clip1.mp4": { title: "First" },
+            "https://x/clip2.mp4": { title: "Second" },
+          },
+        },
+        a2: { urls: [], answer: { title: "Both" } },
+      },
+    };
+    expect(
+      planJobs({ primaryInput: "video_url" }, { text: "{{steps.a1.answer.title}}" }, perFile).map(
+        (job) => job.text,
+      ),
+    ).toEqual(["First", "Second"]);
+    expect(fillTemplates("{{steps.a2.answer.title}}", perFile)).toBe("Both");
+    expect(() =>
+      fillTemplates("{{steps.a1.answer.title}}", { ...perFile, input: "https://x/other.mp4" }),
+    ).toThrow("Nothing to fill in for {{steps.a1.answer.title}}.");
+    expect(() => fillTemplates("{{steps.t1.answer}}", perFile)).toThrow(TemplateError);
+  });
   it("fails clearly when no file arrives", () => {
     expect(() => planJobs({ primaryInput: "video_url" }, {}, { ...context, inputs: [] })).toThrow(
       /No file reached/,
