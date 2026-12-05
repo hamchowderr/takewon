@@ -7,6 +7,7 @@ import {
   translatedCues,
   wrapCue,
 } from "@takewon/automation-core";
+import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -16,11 +17,14 @@ import {
   internalQuery,
   mutation,
   query,
+  type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { requireMember } from "./lib/authz";
+import { backgroundPool } from "./lib/pools";
 import { usageOf } from "./moments";
 import { signAgentToken } from "./reviewAgent";
+import { plainError } from "./send";
 
 /**
  * What was said in a library file, in other languages: subtitles and captions for viewers
@@ -38,6 +42,24 @@ import { signAgentToken } from "./reviewAgent";
 const AGENT_TIMEOUT_MS = 120_000;
 // A batch whose answer cannot be read is asked again this many times before it fails.
 const TRIES = 3;
+
+/**
+ * Starts the next batch on backgroundPool. A batch the agent did not answer is tried
+ * again by the pool, about 5 and then 10 seconds later; batchEnded fails the
+ * translation once the last try did not come back.
+ */
+async function translateNextBatch(ctx: MutationCtx, translationId: Id<"translations">) {
+  await backgroundPool.enqueueAction(
+    ctx,
+    internal.translations.translateNext,
+    { translationId },
+    {
+      retry: { maxAttempts: TRIES, initialBackoffMs: 5_000, base: 2 },
+      onComplete: internal.translations.batchEnded,
+      context: { translationId },
+    },
+  );
+}
 // A Convex list holds 8,192 items: far more cues than the longest recording has.
 const MAX_CUES = 8000;
 // Lines said just before a batch, sent along so it reads on from them.
@@ -141,7 +163,7 @@ export const start = mutation({
       await ctx.db.patch(existing._id, row);
       id = existing._id;
     } else id = await ctx.db.insert("translations", row);
-    await ctx.scheduler.runAfter(0, internal.translations.translateNext, { translationId: id });
+    await translateNextBatch(ctx, id);
     return id;
   },
 });
@@ -252,9 +274,9 @@ async function askModel(
   return { ok: true, lines, cost };
 }
 
-/** Translates the next batch of a translation's lines, then schedules the one after. */
+/** Translates the next batch of a translation's lines; saveBatch starts the one after. */
 export const translateNext = internalAction({
-  args: { translationId: v.id("translations"), tries: v.optional(v.number()) },
+  args: { translationId: v.id("translations") },
   handler: async (ctx, args) => {
     const batch = await ctx.runQuery(internal.translations.nextBatch, {
       translationId: args.translationId,
@@ -281,18 +303,13 @@ export const translateNext = internalAction({
       batch.requestedBy,
     );
     if (!asked.ok) {
-      const tries = (args.tries ?? 0) + 1;
       await ctx.runMutation(internal.translations.batchFailed, {
         translationId: args.translationId,
         cost: asked.cost,
-        error: asked.tryAgain && tries < TRIES ? null : `${asked.error} Try again in a moment.`,
+        error: asked.tryAgain ? null : `${asked.error} Try again in a moment.`,
       });
-      if (asked.tryAgain && tries < TRIES) {
-        await ctx.scheduler.runAfter(tries * 5_000, internal.translations.translateNext, {
-          translationId: args.translationId,
-          tries,
-        });
-      }
+      // Thrown, so the pool tries the batch again; batchEnded hears the last try.
+      if (asked.tryAgain) throw new Error(asked.error);
       return;
     }
     const cues = translatedCues(batch.cues, asked.lines).map((cue) => ({
@@ -330,9 +347,7 @@ export const saveBatch = internalMutation({
       ...(done ? { status: "ready" as const, at: Date.now() } : {}),
     });
     if (!done) {
-      await ctx.scheduler.runAfter(0, internal.translations.translateNext, {
-        translationId: translation._id,
-      });
+      await translateNextBatch(ctx, translation._id);
     }
   },
 });
@@ -350,6 +365,23 @@ export const batchFailed = internalMutation({
     await ctx.db.patch(translation._id, {
       aiSpent: translation.aiSpent + Math.max(0, Math.ceil(args.cost)),
       ...(args.error ? { status: "failed" as const, error: args.error, at: Date.now() } : {}),
+    });
+  },
+});
+
+/** backgroundPool's onComplete for a batch: fails the translation when no try came back. */
+export const batchEnded = internalMutation({
+  args: vOnCompleteArgs(v.object({ translationId: v.id("translations") })),
+  handler: async (ctx, { context, result }) => {
+    if (result.kind === "success") return;
+    const translation = await ctx.db.get(context.translationId);
+    if (!translation || translation.status !== "working") return;
+    const why =
+      result.kind === "failed" ? plainError(result.error) : "The translation was stopped.";
+    await ctx.db.patch(translation._id, {
+      status: "failed",
+      error: `${why} Try again in a moment.`,
+      at: Date.now(),
     });
   },
 });

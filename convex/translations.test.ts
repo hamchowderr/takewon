@@ -150,6 +150,20 @@ describe("translating a file", () => {
     expect(sent).toHaveLength(3);
   });
 
+  test("finishes when a batch fails once and its next try is answered", async () => {
+    const sent = fakeAgent((body, call) =>
+      call === 1
+        ? new Response("down", { status: 502 })
+        : Response.json({ answer: JSON.stringify(body.lines.map((line) => `ok ${line}`)) }),
+    );
+    const { t, maya, itemId } = await setUp(2);
+    await maya.as.mutation(api.translations.start, { itemId, language: "fr" });
+    await settled(t, 60);
+    const [french] = await maya.as.query(api.translations.list, { itemId });
+    expect(french).toMatchObject({ status: "ready", done: 2 });
+    expect(sent).toHaveLength(2);
+  });
+
   test("carries on from the last finished batch when tried again", async () => {
     let fail = false;
     const sent = fakeAgent((body) =>
@@ -160,9 +174,12 @@ describe("translating a file", () => {
     const { t, maya, itemId } = await setUp(250);
     await maya.as.mutation(api.translations.start, { itemId, language: "it" });
     // The first batch is answered, then the agent goes down.
-    await t.finishInProgressScheduledFunctions();
-    vi.advanceTimersByTime(10);
-    await t.finishInProgressScheduledFunctions();
+    for (let step = 0; step < 30; step++) {
+      vi.advanceTimersByTime(10);
+      await t.finishInProgressScheduledFunctions();
+      const [working] = await maya.as.query(api.translations.list, { itemId });
+      if (working!.done > 0) break;
+    }
     fail = true;
     await settled(t, 60);
     const [failed] = await maya.as.query(api.translations.list, { itemId });
