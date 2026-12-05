@@ -5,7 +5,7 @@ import { forgetNews, SIGN_UP_WORDING, SETTINGS_WORDING, WEBSITE_WORDING } from "
 import { newsToken } from "./lib/newsToken";
 import { addPerson, backend } from "./test.setup";
 
-// Product news consent: an unticked box at sign-up, a switch in Settings, a website box
+// Product news consent: an unticked box at sign-up, a Subscribe button in Settings that confirms by email, a website box
 // that confirms by email, one-click unsubscribe, and a record of every change.
 
 afterEach(() => {
@@ -24,22 +24,59 @@ const subscriber = (t: ReturnType<typeof backend>, email: string) =>
   );
 
 describe("my product news", () => {
-  test("is off until I switch it on, and each change is kept with its words", async () => {
+  test("Subscribe sends a confirmation link; it starts only once that is clicked", async () => {
     const t = backend();
     const maya = await addPerson(t, "Maya Ortiz");
-    expect((await maya.as.query(api.news.mine, {})).subscribed).toBe(false);
+    expect((await maya.as.query(api.news.mine, {})).status).toBe("none");
 
-    await maya.as.mutation(api.news.setMine, { subscribed: true });
+    expect(await maya.as.mutation(api.news.subscribeMine, {})).toBe("sent");
+    const waiting = await maya.as.query(api.news.mine, {});
+    expect(waiting.status).toBe("pending");
+    expect(waiting.since).toBeNull();
+    const booked = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    expect(booked.map((job) => job.name)).toContain("broadcasts:sendConfirmation");
+
+    const token = await newsToken({
+      purpose: "confirm",
+      email: "maya.ortiz@example.test",
+      issuedAt: Date.now() + 2000,
+    });
+    expect(await t.mutation(internal.news.confirm, { token })).toBe("maya.ortiz@example.test");
     const on = await maya.as.query(api.news.mine, {});
-    expect(on.subscribed).toBe(true);
+    expect(on.status).toBe("subscribed");
     expect(on.since).toBeTypeOf("number");
+    expect(await maya.as.mutation(api.news.subscribeMine, {})).toBe("subscribed");
 
-    await maya.as.mutation(api.news.setMine, { subscribed: false });
-    expect((await maya.as.query(api.news.mine, {})).subscribed).toBe(false);
+    await maya.as.mutation(api.news.unsubscribeMine, {});
+    expect((await maya.as.query(api.news.mine, {})).status).toBe("none");
     expect((await records(t)).map((row) => [row.action, row.source, row.wording])).toEqual([
+      ["requested", "settings", SETTINGS_WORDING],
       ["given", "settings", SETTINGS_WORDING],
       ["withdrawn", "settings", SETTINGS_WORDING],
     ]);
+  });
+
+  test("a subscription still waiting for its link can be cancelled", async () => {
+    const t = backend();
+    const maya = await addPerson(t, "Maya Ortiz");
+    await maya.as.mutation(api.news.subscribeMine, {});
+    await maya.as.mutation(api.news.unsubscribeMine, {});
+    expect((await maya.as.query(api.news.mine, {})).status).toBe("none");
+    // The link in the email no longer starts it.
+    const token = await newsToken({
+      purpose: "confirm",
+      email: "maya.ortiz@example.test",
+      issuedAt: Date.now() + 2000,
+    });
+    expect(await t.mutation(internal.news.confirm, { token })).toBeNull();
+  });
+
+  test("asking for the link over and over is limited per address", async () => {
+    const t = backend();
+    const maya = await addPerson(t, "Maya Ortiz");
+    const answers = [];
+    for (let at = 0; at < 4; at++) answers.push(await maya.as.mutation(api.news.subscribeMine, {}));
+    expect(answers).toContain("busy");
   });
 
   test("a ticked box at sign-up subscribes, with the words beside it", async () => {
@@ -51,7 +88,7 @@ describe("my product news", () => {
       networkKey: "net_abc",
       userAgent: "Firefox",
     });
-    expect((await maya.as.query(api.news.mine, {})).subscribed).toBe(true);
+    expect((await maya.as.query(api.news.mine, {})).status).toBe("subscribed");
     const [row] = await records(t);
     expect(row).toMatchObject({
       email: "maya.ortiz@example.test",
@@ -116,7 +153,10 @@ describe("the website's newsletter box", () => {
   test("an address that already gets news gets no second confirmation", async () => {
     const t = backend();
     const maya = await addPerson(t, "Maya Ortiz");
-    await maya.as.mutation(api.news.setMine, { subscribed: true });
+    await t.mutation(internal.news.fromSignUp, {
+      userId: maya.id,
+      email: "maya.ortiz@example.test",
+    });
     await t.mutation(internal.news.requestFromWebsite, { email: "maya.ortiz@example.test" });
     const booked = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
     expect(booked.map((job) => job.name)).not.toContain("broadcasts:sendConfirmation");
@@ -163,11 +203,14 @@ describe("unsubscribing from product news", () => {
   test("opening the link changes nothing; the button and one-click do", async () => {
     const t = backend();
     const maya = await addPerson(t, "Maya Ortiz");
-    await maya.as.mutation(api.news.setMine, { subscribed: true });
+    await t.mutation(internal.news.fromSignUp, {
+      userId: maya.id,
+      email: "maya.ortiz@example.test",
+    });
     const token = await newsToken({ purpose: "unsubscribe", email: "maya.ortiz@example.test" });
     const page = await t.fetch(`/email/news/unsubscribe?token=${encodeURIComponent(token)}`);
     expect(await page.text()).toContain("Unsubscribe");
-    expect((await maya.as.query(api.news.mine, {})).subscribed).toBe(true);
+    expect((await maya.as.query(api.news.mine, {})).status).toBe("subscribed");
 
     const oneClick = await t.fetch(`/email/news/unsubscribe?token=${encodeURIComponent(token)}`, {
       method: "POST",
@@ -175,7 +218,7 @@ describe("unsubscribing from product news", () => {
       body: "List-Unsubscribe=One-Click",
     });
     expect(oneClick.status).toBe(200);
-    expect((await maya.as.query(api.news.mine, {})).subscribed).toBe(false);
+    expect((await maya.as.query(api.news.mine, {})).status).toBe("none");
     expect((await records(t)).at(-1)).toMatchObject({
       action: "withdrawn",
       source: "unsubscribe_link",
@@ -185,7 +228,10 @@ describe("unsubscribing from product news", () => {
   test("a spam complaint stops product news", async () => {
     const t = backend();
     const maya = await addPerson(t, "Maya Ortiz");
-    await maya.as.mutation(api.news.setMine, { subscribed: true });
+    await t.mutation(internal.news.fromSignUp, {
+      userId: maya.id,
+      email: "maya.ortiz@example.test",
+    });
     await t.mutation(internal.email.recordProblem, {
       email: "maya.ortiz@example.test",
       kind: "complaint",
@@ -193,14 +239,17 @@ describe("unsubscribing from product news", () => {
       reason: "abuse",
       at: Date.now(),
     });
-    expect((await maya.as.query(api.news.mine, {})).subscribed).toBe(false);
+    expect((await maya.as.query(api.news.mine, {})).status).toBe("none");
     expect((await records(t)).at(-1)).toMatchObject({ action: "withdrawn", source: "complaint" });
   });
 
   test("deleting an account removes its subscription and records", async () => {
     const t = backend();
     const maya = await addPerson(t, "Maya Ortiz");
-    await maya.as.mutation(api.news.setMine, { subscribed: true });
+    await t.mutation(internal.news.fromSignUp, {
+      userId: maya.id,
+      email: "maya.ortiz@example.test",
+    });
     await t.run((ctx) => forgetNews(ctx, { userId: maya.id, email: "maya.ortiz@example.test" }));
     expect(await subscriber(t, "maya.ortiz@example.test")).toBeNull();
     expect(await records(t)).toEqual([]);
@@ -213,7 +262,10 @@ describe("the Subscribers page", () => {
     const t = backend();
     const owner = await addPerson(t, "Owner");
     const customer = await addPerson(t, "Customer");
-    await customer.as.mutation(api.news.setMine, { subscribed: true });
+    await t.mutation(internal.news.fromSignUp, {
+      userId: customer.id,
+      email: "customer@example.test",
+    });
     await t.mutation(internal.news.requestFromWebsite, { email: "ana@example.com" });
 
     await expect(customer.as.query(api.news.counts, {})).rejects.toThrow(/operator/);
@@ -239,7 +291,7 @@ describe("the Subscribers page", () => {
     const history = await owner.as.query(api.news.history, { email: "customer@example.test" });
     expect(history.map((row) => [row.action, row.source])).toEqual([
       ["withdrawn", "operator"],
-      ["given", "settings"],
+      ["given", "signup"],
     ]);
   });
 });
