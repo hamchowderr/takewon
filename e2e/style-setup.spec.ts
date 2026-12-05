@@ -94,6 +94,16 @@ test("a pasted guide and the four questions reach the same board", async ({ page
 
   await page.getByRole("button", { name: "Start again" }).click();
   await page.getByRole("radio", { name: "Four questions" }).click();
+  // Pointing at an answer plays what it looks like beside the questions.
+  await page.getByRole("radio", { name: /Playful/ }).hover();
+  await expect(page.getByRole("figure")).toHaveAttribute(
+    "data-example",
+    "/examples/motion/preset-hand-drawn.mp4",
+  );
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Four Questions Pointing At Playful.png` });
+  await page.getByRole("radio", { name: /One word at a time/ }).hover();
+  await expect(page.getByRole("figure")).toHaveAttribute("data-example", "live");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/Four Questions Pointing At One Word.png` });
   await page.getByRole("radio", { name: /Bold and loud/ }).click();
   await page.getByRole("radio", { name: /^Fast/ }).click();
   await page.getByRole("textbox", { name: "What is your main colour?" }).fill("#E4572E");
