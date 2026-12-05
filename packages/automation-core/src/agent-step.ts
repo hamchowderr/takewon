@@ -13,6 +13,16 @@ export type AgentAnswer = (typeof AGENT_ANSWERS)[number];
 export const AGENT_FIELD_TYPES = ["text", "number", "yes-no", "list"] as const;
 export type AgentFieldType = (typeof AGENT_FIELD_TYPES)[number];
 
+/**
+ * How the step works through several files: once per file, each with its own answer, or
+ * once for all of them together.
+ */
+export const AGENT_FILES = ["each", "all"] as const;
+export type AgentFiles = (typeof AGENT_FILES)[number];
+
+/** How many files a step set to once per file works on at a time. */
+export const AGENT_FILES_AT_ONCE = 3;
+
 export interface AgentField {
   /** How later steps read it: steps.<id>.result.<name>. Lowercase words joined by _. */
   name: string;
@@ -27,6 +37,11 @@ export interface AgentStepSettings {
   /** Extra rules for this step only, like n8n's system message. */
   instructions: string;
   answer: AgentAnswer;
+  /**
+   * "each": every file gets its own run of the job, its own answer, and goes on with it;
+   * one failing leaves the others going. "all": one answer for all the files.
+   */
+  files: AgentFiles;
   /** The answer's fields, when `answer` is "fields". */
   fields: AgentField[];
   /** Most model calls in one run of the step, tools included. */
@@ -50,6 +65,7 @@ export const AGENT_STEP_DEFAULTS: AgentStepSettings = {
   prompt: "",
   instructions: "",
   answer: "text",
+  files: "each",
   fields: [],
   maxRounds: 10,
   fallbackModel: null,
@@ -81,6 +97,9 @@ export function agentStepSettings(input: Record<string, unknown>): AgentStepSett
     prompt: text(input.prompt, MAX_AGENT_PROMPT),
     instructions: text(input.instructions, MAX_AGENT_INSTRUCTIONS),
     answer,
+    files: AGENT_FILES.includes(input.files as AgentFiles)
+      ? (input.files as AgentFiles)
+      : AGENT_STEP_DEFAULTS.files,
     fields: Array.isArray(input.fields)
       ? input.fields
           .slice(0, MAX_AGENT_FIELDS)

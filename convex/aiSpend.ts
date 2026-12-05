@@ -67,6 +67,11 @@ export async function settleSpend(
   const run = await ctx.db.get(step.runId);
   const spent = Math.max(0, Math.ceil(micros));
   await ctx.db.patch(step._id, { aiHeld: 0, aiSpent: (step.aiSpent ?? 0) + spent });
+  // One file of an Agent step set to once per file: that step spent it too.
+  const parent = step.parentStepId ? await ctx.db.get(step.parentStepId) : null;
+  if (parent && spent > 0) {
+    await ctx.db.patch(parent._id, { aiSpent: (parent.aiSpent ?? 0) + spent });
+  }
   if (run) {
     await ctx.db.patch(run._id, {
       aiHeld: Math.max(0, (run.aiHeld ?? 0) - (step.aiHeld ?? 0)),

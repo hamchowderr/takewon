@@ -21,7 +21,13 @@ export type PickUpCheck =
 /** The step that ended a failed run: one that failed with no way for when it fails. */
 export function brokenSteps(run: Doc<"runs">, steps: Doc<"runSteps">[]): Doc<"runSteps">[] {
   const edges = run.edges as AutomationEdge[];
-  return steps.filter((step) => step.status === "failed" && !failsOver(step.nodeId, edges));
+  // A failed file of an Agent step set to once per file is that step's to deal with.
+  return steps.filter(
+    (step) =>
+      step.status === "failed" &&
+      step.parentStepId === undefined &&
+      !failsOver(step.nodeId, edges),
+  );
 }
 
 function stepName(run: Doc<"runs">, nodeId: string): string | null {

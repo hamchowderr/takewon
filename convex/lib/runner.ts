@@ -72,6 +72,7 @@ import {
 } from "@takewon/automation-core";
 import { startSend } from "./send";
 import { decideAgentTool, finishAgentTool, startAgentStep } from "./agentStep";
+import { isFileStep, tendFileSteps } from "./agentFiles";
 import { type Item, recordItems } from "./items";
 import { mustWaitForSlot } from "./runLimit";
 import { getStep, pictureGivenForVideo } from "@takewon/step-catalog";
@@ -1186,10 +1187,14 @@ export async function advance(ctx: MutationCtx, runId: Id<"runs">): Promise<void
   // Starting a step can fail it at once (a missing file, a bad setting), which changes
   // what else is ready, so re-read until a pass starts nothing.
   for (let pass = 0; pass <= nodes.length * 2; pass++) {
-    const steps = await ctx.db
+    const all = await ctx.db
       .query("runSteps")
       .withIndex("by_run", (q) => q.eq("runId", runId))
-      .take(200);
+      .take(400);
+    // An Agent step working once per file starts its files a few at a time and ends once
+    // they all have; the rest of the run sees only the Agent step itself.
+    if (await tendFileSteps(ctx, run, all)) continue;
+    const steps = all.filter((step) => !isFileStep(step));
     const byNode = new Map(steps.map((step) => [step.nodeId, step]));
     // Finished steps write down where their files came from before anything reads them.
     await recordItems(ctx, run, byNode);
@@ -1255,7 +1260,17 @@ export async function advance(ctx: MutationCtx, runId: Id<"runs">): Promise<void
         );
         if (broken && !run.test) await alertTeam(ctx, run, broken, partly);
       } else {
-        const working = open.some((step) => step.status === "running");
+        // An Agent step working on its files is waiting when each of them is.
+        const working = open.some(
+          (step) =>
+            step.status === "running" &&
+            !(
+              step.stage === "files" &&
+              all.every(
+                (one) => one.parentStepId !== step._id || one.status === "waiting_approval",
+              )
+            ),
+        );
         const next = working ? "running" : "waiting";
         if (run.status !== next) await ctx.db.patch(runId, { status: next });
       }

@@ -22,6 +22,7 @@ import {
   pauseAgentStep,
   pickUpAgentStep,
 } from "./lib/agentStep";
+import { isFileStep, nodeOfStep } from "./lib/agentFiles";
 import { fileNames } from "./lib/fileNames";
 import { briefOf, startingItemOf } from "./lib/library";
 
@@ -47,14 +48,14 @@ export const load = internalQuery({
     if (!step || step.status !== "running" || step.stage !== "think") return null;
     const run = await ctx.db.get(step.runId);
     if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
-    const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
+    const node = nodeOfStep(run, step);
     if (node?.kind !== "agent") return null;
     const steps = await ctx.db
       .query("runSteps")
       .withIndex("by_run", (q) => q.eq("runId", run._id))
       .take(200);
     const byNode = new Map(steps.map((other) => [other.nodeId, other]));
-    const filled = await filledPrompt(ctx, run, node, byNode);
+    const filled = await filledPrompt(ctx, run, node, byNode, step.agentFile);
     if ("problem" in filled) return { problem: filled.problem };
 
     const settings = agentStepSettings(node.input);
@@ -89,7 +90,7 @@ export const load = internalQuery({
     }
     const earlier = [];
     for (const other of steps) {
-      if (other.status !== "done" || other.nodeId === node.id) continue;
+      if (other.status !== "done" || other.nodeId === node.id || isFileStep(other)) continue;
       const only =
         other.answer === undefined && other.jobIds.length === 1
           ? await ctx.db.get(other.jobIds[0])
