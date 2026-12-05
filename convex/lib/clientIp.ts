@@ -3,28 +3,15 @@
 // can't be made up by calling the Convex site directly. A request without a good
 // signature counts as "unknown", which shares one small allowance.
 
+import { hmacHex, sameSecret } from "./hmac";
+
 export const CLIENT_IP_HEADER = "x-takewon-client-ip";
 export const CLIENT_IP_SIGNATURE_HEADER = "x-takewon-client-ip-signature";
 export const UNKNOWN_NETWORK = "unknown";
 
-function hex(bytes: ArrayBuffer): string {
-  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function hmac(secret: string, text: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text)));
-}
-
 /** The signature the dashboard puts beside an address. */
 export async function signClientIp(secret: string, ip: string): Promise<string> {
-  return await hmac(secret, `client-ip:${ip}`);
+  return await hmacHex(secret, `client-ip:${ip}`);
 }
 
 /**
@@ -57,6 +44,6 @@ export async function networkKey(
   const ip = headers?.get(CLIENT_IP_HEADER)?.trim();
   const signature = headers?.get(CLIENT_IP_SIGNATURE_HEADER)?.trim();
   if (!secret || !ip || !signature || ip.length > 64) return UNKNOWN_NETWORK;
-  if ((await signClientIp(secret, ip)) !== signature) return UNKNOWN_NETWORK;
-  return `net_${(await hmac(secret, `network:${networkOf(ip)}`)).slice(0, 32)}`;
+  if (!sameSecret(signature, await signClientIp(secret, ip))) return UNKNOWN_NETWORK;
+  return `net_${(await hmacHex(secret, `network:${networkOf(ip)}`)).slice(0, 32)}`;
 }

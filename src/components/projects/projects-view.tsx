@@ -100,17 +100,11 @@ export function ProjectsList({ clientId }: { clientId?: Id<"clients"> }) {
   }
   if (projects.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-3 rounded-xl bg-surface p-6">
+      <div className="rounded-xl bg-surface p-6">
         <p className="text-muted-foreground max-w-prose text-sm">
           No projects yet. A project lays out everything one job delivers, such as an episode, its
           thumbnail and its shorts, so you can see what is done and what is missing.
         </p>
-        <Button asChild size="sm">
-          <Link href="/projects/new">
-            <Plus />
-            New project
-          </Link>
-        </Button>
       </div>
     );
   }

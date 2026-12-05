@@ -109,6 +109,8 @@ import { isNoteId, notePlace, useCanvasNotes } from "./canvas-notes";
 import { ChainView, useChainView } from "./chain-view";
 import { ClientPicker } from "./client-picker";
 import { DropboxSend } from "./dropbox-send";
+import { GoogleDriveSend } from "./google-drive-send";
+import { OneDriveSend } from "./onedrive-send";
 import { DraftBar } from "./draft-bar";
 import { CanvasBar, CanvasZoom, FitOnResize } from "./canvas-bar";
 import { LiveRunBadge, useLiveRun } from "./live-run";
@@ -122,6 +124,7 @@ import { VersionsPanel } from "./versions-panel";
 import { newTriggerKind, TriggerPanel } from "./trigger-panel";
 import { pickerGroups } from "@/lib/step-picker";
 import { useTeamStepsVersion } from "@/lib/team-steps-sync";
+import { type AgentPart, AgentPartsContext } from "./agent-parts";
 
 const EMPTY_BRAND: Brand = {};
 const EMPTY_MUSIC: { name: string; file: string }[] = [];
@@ -432,6 +435,21 @@ function Editor({ automation }: { automation: Loaded }) {
     setNodes((current) => current.map((node) => ({ ...node, selected: node.id === nodeId })));
     openPalette();
     setOnWay(way);
+  }
+
+  // A model, memory or tool circle under an Agent step: open the step at that setting.
+  const [agentShow, setAgentShow] = useState<
+    (AgentPart & { at: number; nodeId: string }) | undefined
+  >();
+  function showAgentPart(nodeId: string, part: AgentPart) {
+    setNodes((current) => current.map((node) => ({ ...node, selected: node.id === nodeId })));
+    setAgentShow({ ...part, at: Date.now(), nodeId });
+  }
+  // Once the step is closed or another is opened, the clicked part no longer applies.
+  const [shownFor, setShownFor] = useState(selected?.id);
+  if (shownFor !== selected?.id) {
+    setShownFor(selected?.id);
+    if (agentShow && agentShow.nodeId !== selected?.id) setAgentShow(undefined);
   }
 
   function insertOnEdge(source: string, target: string) {
@@ -1005,6 +1023,8 @@ function Editor({ automation }: { automation: Loaded }) {
                   brandUserId={automation.brandUserId ?? null}
                 />
                 <DropboxSend automationId={automation._id} />
+                <GoogleDriveSend automationId={automation._id} />
+                <OneDriveSend automationId={automation._id} />
                 <div role="group" aria-label="History" className="flex items-center">
                   <Button
                     variant="ghost"
@@ -1052,6 +1072,7 @@ function Editor({ automation }: { automation: Loaded }) {
               >
                 <BrandContext value={brand}>
                   <AddAfterContext value={addAfter}>
+                    <AgentPartsContext value={showAgentPart}>
                     <InsertOnEdgeContext value={insertOnEdge}>
                       <ReactFlow
                         nodes={[...notes.noteNodes, ...shownNodes]}
@@ -1161,6 +1182,7 @@ function Editor({ automation }: { automation: Loaded }) {
                         )}
                       </ReactFlow>
                     </InsertOnEdgeContext>
+                    </AgentPartsContext>
                   </AddAfterContext>
                 </BrandContext>
               </div>
@@ -1192,6 +1214,7 @@ function Editor({ automation }: { automation: Loaded }) {
                         brand={brand}
                         music={music}
                         captions={captions}
+                        show={agentShow?.nodeId === selected.id ? agentShow : undefined}
                         key={`${selected.id}:${revision}`}
                         node={selected.data.node}
                         before={stepsBefore(selected.id, draft.edges)

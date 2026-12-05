@@ -6,35 +6,49 @@ import { answerQuery, mutationOf } from "@/test/convex";
 
 import { EmailPreferencesCard } from "./email-preferences-card";
 
-describe("Email Preferences", () => {
-  test("product news starts off, and the switch turns it on", async () => {
-    answerQuery(api.news.mine, {
-      subscribed: false,
-      since: null,
-      email: "maya@example.test",
-      wording: "",
-    });
-    const setMine = mutationOf(api.news.setMine);
+const mine = (status: "none" | "pending" | "subscribed", since: number | null = null) => ({
+  status,
+  since,
+  email: "maya@example.test",
+  wording: "",
+});
+
+describe("Product news in Email Preferences", () => {
+  test("starts unsubscribed, with a Subscribe button instead of a switch", async () => {
+    answerQuery(api.news.mine, mine("none"));
+    const subscribe = mutationOf(api.news.subscribeMine);
+    subscribe.mockResolvedValue("sent");
     render(<EmailPreferencesCard />);
-    expect(screen.getByText(/Sent to maya@example.test/)).toBeTruthy();
-    const toggle = screen.getByRole("switch", { name: "Product news" });
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(toggle);
-    await waitFor(() => expect(setMine).toHaveBeenCalledWith({ subscribed: true }));
+    expect(screen.getByText(/sent to maya@example.test/)).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByText("You're not subscribed.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Subscribe" }));
+    await waitFor(() => expect(subscribe).toHaveBeenCalledWith({}));
   });
 
-  test("says since when it has been on, and that account emails always come", () => {
-    answerQuery(api.news.mine, {
-      subscribed: true,
-      since: Date.UTC(2026, 10, 20, 12),
-      email: "maya@example.test",
-      wording: "",
-    });
+  test("while waiting for the link, says to check the inbox, and can resend or cancel", async () => {
+    answerQuery(api.news.mine, mine("pending"));
+    const subscribe = mutationOf(api.news.subscribeMine);
+    subscribe.mockResolvedValue("sent");
+    const unsubscribe = mutationOf(api.news.unsubscribeMine);
     render(<EmailPreferencesCard />);
-    expect(screen.getByRole("switch", { name: "Product news" }).getAttribute("aria-checked")).toBe(
-      "true",
-    );
-    expect(screen.getByText(/On since/)).toBeTruthy();
+    expect(screen.getByText("Check your inbox.")).toBeTruthy();
+    expect(screen.getByText(/Open the link we sent to maya@example.test/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Subscribe" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Send the link again" }));
+    await waitFor(() => expect(subscribe).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(unsubscribe).toHaveBeenCalledWith({}));
+  });
+
+  test("once confirmed, says since when, and Unsubscribe stops it", async () => {
+    answerQuery(api.news.mine, mine("subscribed", Date.UTC(2026, 10, 20, 12)));
+    const unsubscribe = mutationOf(api.news.unsubscribeMine);
+    render(<EmailPreferencesCard />);
+    expect(screen.getByText("Subscribed")).toBeTruthy();
+    expect(screen.getByText(/since .*2026/)).toBeTruthy();
     expect(screen.getByText(/can't be switched off/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Unsubscribe" }));
+    await waitFor(() => expect(unsubscribe).toHaveBeenCalledWith({}));
   });
 });

@@ -87,6 +87,24 @@ describe("the Agent step's panel", () => {
     expect(onChange.mock.lastCall?.[0].input.fields).toEqual([]);
   });
 
+  test("remembering between runs is off until it is switched on", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({ prompt: "Write a post." });
+    const memory = screen.getByRole("switch", { name: "Remember Between Runs" });
+    expect(memory).not.toBeChecked();
+    await user.click(memory);
+    expect(onChange).toHaveBeenLastCalledWith({ input: { prompt: "Write a post.", memory: true } });
+  });
+
+  test("switching memory off leaves no setting behind", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({ prompt: "Write a post.", memory: true });
+    const memory = screen.getByRole("switch", { name: "Remember Between Runs" });
+    expect(memory).toBeChecked();
+    await user.click(memory);
+    expect(onChange).toHaveBeenLastCalledWith({ input: { prompt: "Write a post." } });
+  });
+
   test("keeps the fallback model and the turn limit under More options", async () => {
     const user = userEvent.setup();
     const onChange = panel({ prompt: "Write a post." });

@@ -318,7 +318,7 @@ export function TeamJobs({ activity, now }: { activity: Activity | undefined; no
           <h2 className="text-base font-semibold">Your team&apos;s jobs now</h2>
           <p className="text-muted-foreground text-sm">
             Up to {activity.limit} go to the toolkit at once. Change it in{" "}
-            <Link href="/settings/runs" className="underline underline-offset-2">
+            <Link href="/settings/toolkit" className="underline underline-offset-2">
               Settings, under Runs
             </Link>
             .

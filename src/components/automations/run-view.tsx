@@ -314,9 +314,9 @@ export function RunView({
             run={run}
             highlighted={highlighted}
             busy={busy}
-            onDecide={(runStepId, approved) =>
+            onDecide={(runStepId, approved, decision) =>
               act(
-                () => decide({ runStepId, approved }),
+                () => decide({ runStepId, approved, ...decision }),
                 approved ? "The approval could not be saved." : "The decision could not be saved.",
               )
             }

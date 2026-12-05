@@ -33,6 +33,11 @@ export interface AgentStepSettings {
   maxRounds: number;
   /** A model to try when the team's model fails, or null for none. */
   fallbackModel: string | null;
+  /**
+   * Whether the step keeps notes and past answers for its automation, so a later run can
+   * use what an earlier one learned. Off unless someone turns it on.
+   */
+  memory: boolean;
 }
 
 export const MIN_AGENT_ROUNDS = 1;
@@ -48,6 +53,7 @@ export const AGENT_STEP_DEFAULTS: AgentStepSettings = {
   fields: [],
   maxRounds: 10,
   fallbackModel: null,
+  memory: false,
 };
 
 const FIELD_NAME = /^[a-z][a-z0-9_]{0,39}$/;
@@ -88,6 +94,7 @@ export function agentStepSettings(input: Record<string, unknown>): AgentStepSett
       typeof input.fallbackModel === "string" && input.fallbackModel.trim()
         ? input.fallbackModel.trim()
         : null,
+    memory: input.memory === true,
   };
 }
 

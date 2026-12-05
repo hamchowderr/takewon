@@ -1,7 +1,8 @@
 // A stand-in for Microsoft, for the browser tests and local runs: its sign-in page (which
 // signs in at once and sends the person back), its token requests, and the parts of
-// Microsoft Graph the dashboard uses: who you are, the OneDrive Recordings folder, watches
-// on the OneDrive, and the search that finds recordings other people shared with you.
+// Microsoft Graph the dashboard uses: who you are, the OneDrive Recordings folder, the
+// whole OneDrive and its folders (for the files page), watches on the OneDrive, and the
+// search that finds recordings other people shared with you.
 // Nothing here is used by the product.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -10,6 +11,8 @@ import {
   MICROSOFT,
   MICROSOFT_PORT,
   MICROSOFT_USER,
+  ONEDRIVE_TREE,
+  oneDriveFile,
   recording,
   TEAMS_TEAM,
 } from "./microsoft-data.mjs";
@@ -37,9 +40,27 @@ let shared = [];
 // Recordings of meetings held in a Teams channel, in the channel's files (SharePoint).
 let channelFiles = [];
 const watches = new Map();
+// The OneDrive the files page reads, and the files added to it since each place in its
+// changes (POST /stand-in/onedrive-file).
+let tree = [...ONEDRIVE_TREE];
+let added = [];
 // What the Teams bot posted.
 const posts = [];
 const STARTED = Date.now().toString(36);
+
+// Where an item of the OneDrive is, as Graph gives it on a single item or a folder's files
+// (delta leaves it out): "/drive/root:/Raw footage" for something in Raw footage.
+function withPath(item) {
+  const names = [];
+  let at = tree.find((one) => one.id === item.parentReference?.id);
+  while (at && !at.root) {
+    names.unshift(encodeURIComponent(at.name));
+    at = tree.find((one) => one.id === at.parentReference?.id);
+  }
+  if (!item.parentReference) return item;
+  const path = `/drive/root:${names.length ? `/${names.join("/")}` : ""}`;
+  return { ...item, parentReference: { ...item.parentReference, path } };
+}
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", MICROSOFT);
@@ -99,6 +120,8 @@ const server = createServer(async (request, response) => {
     files = [recording("past-1", "Client Kickoff", 2 * 24 * 60)];
     shared = [];
     channelFiles = [];
+    tree = [...ONEDRIVE_TREE];
+    added = [];
     return send(response, 200, user);
   }
   if (path === "/stand-in/recording" && request.method === "POST") {
@@ -115,6 +138,32 @@ const server = createServer(async (request, response) => {
       });
     }
     return send(response, 200, { watches: watches.size });
+  }
+  if (path === "/stand-in/onedrive-watches") {
+    const count = [...watches.values()].filter((one) =>
+      String(one.notificationUrl).endsWith("/onedrive/events"),
+    ).length;
+    return send(response, 200, { count });
+  }
+  // Someone adds a file to a OneDrive folder; Microsoft tells the OneDrive files watches.
+  if (path === "/stand-in/onedrive-file" && request.method === "POST") {
+    const { id, name, folderId } = JSON.parse(await read(request));
+    const item = oneDriveFile(id, name, folderId, "video/mp4");
+    tree.push(item);
+    added.push(item);
+    let told = 0;
+    for (const [subscriptionId, watch] of watches) {
+      if (!String(watch.notificationUrl).endsWith("/onedrive/events")) continue;
+      const answer = await fetch(watch.notificationUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          value: [{ subscriptionId, clientState: watch.clientState, changeType: "updated" }],
+        }),
+      });
+      if (answer.status === 202) told++;
+    }
+    return send(response, 200, { told });
   }
   if (path === "/stand-in/shared" && request.method === "POST") {
     const { id, topic, size } = JSON.parse(await read(request));
@@ -193,12 +242,29 @@ const server = createServer(async (request, response) => {
   if (path === "/v1.0/me/drive/items/folder-rec/children") {
     return send(response, 200, { value: files });
   }
+  // The whole OneDrive in one page, and one folder's files.
+  if (path === "/v1.0/me/drive/root/delta") {
+    const token = url.searchParams.get("token");
+    // No token: everything. "latest": nothing, just where changes start. A number: what
+    // was added since then.
+    const value = token === null ? tree : token === "latest" ? [] : added.slice(Number(token) || 0);
+    return send(response, 200, {
+      value,
+      "@odata.deltaLink": `${MICROSOFT}/v1.0/me/drive/root/delta?token=${added.length}`,
+    });
+  }
+  if (path.startsWith("/v1.0/me/drive/items/") && path.endsWith("/children")) {
+    const id = decodeURIComponent(path.slice("/v1.0/me/drive/items/".length, -"/children".length));
+    return send(response, 200, {
+      value: tree.filter((one) => one.parentReference?.id === id).map(withPath),
+    });
+  }
   if (path.startsWith("/v1.0/me/drive/items/")) {
     const id = decodeURIComponent(path.slice("/v1.0/me/drive/items/".length));
-    const file = files.find((one) => one.id === id);
+    const file = files.find((one) => one.id === id) ?? tree.find((one) => one.id === id);
     if (!file) return send(response, 404, { error: { code: "itemNotFound" } });
     return send(response, 200, {
-      ...file,
+      ...withPath(file),
       "@microsoft.graph.downloadUrl": "http://127.0.0.1:8766/clip.webm",
     });
   }
