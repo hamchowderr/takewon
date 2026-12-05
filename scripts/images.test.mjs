@@ -161,3 +161,25 @@ esac`,
     assert.throws(() => setup.log(), /ENOENT/);
   });
 });
+
+test("deploy/compose.yml gives the agent every model key a self-hoster may pick", () => {
+  const compose = read("deploy/compose.yml");
+  const agent = compose.slice(compose.indexOf("\n  agent:"), compose.indexOf("\n  web:"));
+  for (const key of [
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "GOOGLE_GENERATIVE_AI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "AI_GATEWAY_API_KEY",
+    "MASTRA_GATEWAY_API_KEY",
+    "REQUESTY_API_KEY",
+    "MERGE_GATEWAY_API_KEY",
+    "NETLIFY_TOKEN",
+    "NETLIFY_SITE_ID",
+    "NEON_AI_GATEWAY_TOKEN",
+  ]) {
+    assert.match(agent, new RegExp(`\\b${key}: \\$\\{${key}:-\\}`), key);
+  }
+  // An empty SIMPLE_CHAT_MODEL turns the cheaper model off, so compose never passes one unset.
+  assert.doesNotMatch(agent, /SIMPLE_CHAT_MODEL: \$\{SIMPLE_CHAT_MODEL:-\}/);
+});

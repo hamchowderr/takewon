@@ -98,14 +98,7 @@ export const MESSAGE_VECTOR_INDEX = 'memory_messages_384';
  * to have a working key). Pure for testability.
  */
 export function deriveTitleModelId(chatModelId: string): string {
-  if (chatModelId.startsWith('openai/')) {
-    return 'openai/gpt-4.1-nano';
-  }
-  if (chatModelId.startsWith('anthropic/')) {
-    return 'anthropic/claude-haiku-5-5';
-  }
-  // Unknown/other provider (or AIMock): reuse the chat model — it definitely resolves.
-  return chatModelId;
+  return cheapModelFor(chatModelId);
 }
 
 /** The auto-title model id, derived from CHAT_MODEL's provider. */

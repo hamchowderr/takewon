@@ -65,7 +65,7 @@ export function MessageList({
             </span>
             <div
               className={cn(
-                "max-w-[min(36rem,100%)] rounded-2xl px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap",
+                "max-w-[min(36rem,100%)] rounded-2xl px-4 py-2.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap",
                 message.private ? "bg-amber-50 text-amber-950" : own ? "bg-selected" : "bg-surface",
               )}
             >

@@ -4,7 +4,6 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useQuery } from "convex/react";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
-import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { siCloudflare, siCoolify, siHostinger } from "simple-icons";
 import { toast } from "sonner";
@@ -29,6 +28,7 @@ import {
 } from "@/lib/toolkit-agent-prompt";
 
 import { OpenInAiApps } from "./ai-apps";
+import { RunsSettings } from "./settings-view";
 import { SettingRow, SettingsSection } from "./settings-shell";
 
 const COMPOSE_GUIDE = `${FORK_REPO}/blob/main/docker-compose.md`;
@@ -67,23 +67,32 @@ export function ToolkitCard() {
   // Whoever runs this copy is on the toolkit they lend everyone: they look after that one,
   // and their team has no reason to move to another.
   const runsIt = operator === true && connection?.ours === true;
+  // Runs settings belong to whoever runs the toolkit. A team on ours uses the platform's.
+  const ownsRuns = connection ? !connection.ours || runsIt : !offersOurs;
 
   return (
     <div className="flex flex-col gap-10">
-      <SettingsSection title="In Use">
-        {connection ? (
-          <Current connection={connection} offersOurs={offersOurs} manager={manager} />
-        ) : offersOurs ? (
+      {connection ? (
+        <Status
+          connection={connection}
+          offersOurs={offersOurs}
+          manager={manager}
+          details={runsIt || !connection.ours}
+        />
+      ) : offersOurs ? (
+        <SettingsSection title="In Use">
           <UseOurs label="Not connected yet" manager={manager} />
-        ) : (
+        </SettingsSection>
+      ) : (
+        <SettingsSection title="In Use">
           <SettingRow
             label="No toolkit yet"
             description="Automations start once a toolkit is connected below."
           />
-        )}
-      </SettingsSection>
+        </SettingsSection>
+      )}
 
-      {runsIt && <RunForEveryone connection={connection} />}
+      {ownsRuns && <RunsSettings />}
 
       {manager && !runsIt && (
         <SettingsSection
@@ -114,115 +123,112 @@ export function ToolkitCard() {
   );
 }
 
-/** The toolkit in use: ours, or the team's own with its address, key and last check. */
-function Current({
+const checkedAt = (at: number) =>
+  at
+    ? new Date(at).toLocaleString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "Not yet";
+
+/**
+ * The toolkit in use, as one status card: whether it is working, when it was last checked,
+ * and (for a team's own toolkit, or for whoever runs ours) its address, key, build and
+ * bucket. A customer on ours sees no address or key: there is nothing for them to set.
+ */
+function Status({
   connection,
   offersOurs,
   manager,
+  details,
 }: {
   connection: Connection;
   offersOurs: boolean;
   manager: boolean;
+  details: boolean;
 }) {
-  const { checking, onRecheck } = useRecheck(connection._id, "Your toolkit is working.");
-  const ok = connection.status === "ok";
-
-  const state = (
-    <span className="flex items-center gap-2 text-sm">
-      <span
-        aria-hidden="true"
-        className={ok ? "size-2 rounded-full bg-emerald-500" : "bg-destructive size-2 rounded-full"}
-      />
-      {ok ? "Working" : "Not answering"}
-    </span>
+  const { checking, onRecheck } = useRecheck(
+    connection._id,
+    connection.ours ? "The toolkit you run is working." : "Your toolkit is working.",
   );
-
-  if (connection.ours) {
-    return (
-      <SettingRow
-        label="Ours, run for you"
-        description="We run the toolkit, keep it updated and store your files. Nothing to set up."
-      >
-        {state}
-      </SettingRow>
-    );
-  }
+  const ok = connection.status === "ok";
+  const facts: [string, React.ReactNode][] = [
+    ["Last checked", checkedAt(connection.lastCheckedAt)],
+    ...(details
+      ? ([
+          [
+            "Address",
+            <span key="address" className="font-mono break-all">
+              {connection.baseUrl}
+            </span>,
+          ],
+          ...(connection.ours ? [] : [["Key", `Ends ${connection.apiKeyHint}`]]),
+          ["Build", connection.buildNumber ?? "Not known yet"],
+          ["Files go to", connection.bucket ? `The ${connection.bucket} bucket` : "Not known yet"],
+        ] as [string, React.ReactNode][])
+      : []),
+  ];
   return (
-    <>
-      <SettingRow
-        label="Your own toolkit"
-        description={
-          <>
-            <span className="font-mono">{connection.baseUrl}</span>, key ending{" "}
-            {connection.apiKeyHint}
-            {connection.buildNumber ? `, build ${connection.buildNumber}` : ""}
-            {connection.bucket ? `. Files go to the ${connection.bucket} bucket.` : "."}
-          </>
-        }
-      >
-        <div className="flex items-center gap-3">
-          {state}
-          <Button size="sm" variant="ghost" disabled={checking} onClick={() => void onRecheck()}>
-            {checking ? "Checking" : "Check again"}
-          </Button>
+    <section
+      aria-label="Toolkit in use"
+      className="bg-surface flex flex-col gap-5 rounded-xl p-5"
+      data-testid={connection.ours && details ? "toolkit-you-run" : undefined}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-base font-medium">
+            {connection.ours ? "Ours, run for you" : "Your own toolkit"}
+          </h2>
+          <p className="text-muted-foreground text-sm text-pretty">
+            {connection.ours
+              ? details
+                ? "Lent to every team on this copy of takewon. Only you see its details."
+                : "We run the toolkit, keep it updated and store your files. Nothing to set up."
+              : "Run by your team. The media work and your files stay on it."}
+          </p>
         </div>
-      </SettingRow>
+        <div className="flex items-center gap-3">
+          <span className="flex items-center gap-2 text-sm">
+            <span
+              aria-hidden="true"
+              className={
+                ok ? "size-2 rounded-full bg-emerald-500" : "bg-destructive size-2 rounded-full"
+              }
+            />
+            {ok ? "Working" : "Not answering"}
+          </span>
+          {details && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={checking}
+              onClick={() => void onRecheck()}
+            >
+              {checking ? "Checking" : "Check again"}
+            </Button>
+          )}
+        </div>
+      </div>
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex min-w-0 flex-col gap-0.5">
+            <dt className="text-muted-foreground text-xs">{label}</dt>
+            <dd className="min-w-0">{value}</dd>
+          </div>
+        ))}
+      </dl>
       {!ok && connection.lastError && (
         <p role="alert" className="text-destructive text-sm">
           {connection.lastError}
         </p>
       )}
-      {offersOurs && manager && <UseOurs label="Or go back to ours" manager={manager} />}
-    </>
-  );
-}
-
-/**
- * For whoever runs this copy: the toolkit lent to every team, its address, build and
- * bucket, a fresh check, and its load and jobs on the Toolkit page.
- */
-function RunForEveryone({ connection }: { connection: Connection }) {
-  const { checking, onRecheck } = useRecheck(connection._id, "The toolkit you run is working.");
-  return (
-    <SettingsSection
-      title="The Toolkit You Run"
-      description="Lent to every team on this copy of takewon. Only you see this."
-      data-testid="toolkit-you-run"
-    >
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="text-muted-foreground">Address</dt>
-        <dd className="font-mono break-all">{connection.baseUrl}</dd>
-        <dt className="text-muted-foreground">Build</dt>
-        <dd>{connection.buildNumber ?? "Not known yet"}</dd>
-        <dt className="text-muted-foreground">Files go to</dt>
-        <dd>{connection.bucket ? `The ${connection.bucket} bucket` : "Not known yet"}</dd>
-        <dt className="text-muted-foreground">Last checked</dt>
-        <dd>
-          {connection.lastCheckedAt
-            ? new Date(connection.lastCheckedAt).toLocaleString(undefined, {
-                weekday: "short",
-                month: "short",
-                day: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-              })
-            : "Not yet"}
-        </dd>
-      </dl>
-      {connection.status !== "ok" && connection.lastError && (
-        <p role="alert" className="text-destructive text-sm">
-          {connection.lastError}
-        </p>
+      {!connection.ours && offersOurs && manager && (
+        <UseOurs label="Or go back to ours" manager={manager} />
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline">
-          <Link href="/toolkit">See its load and jobs</Link>
-        </Button>
-        <Button variant="ghost" disabled={checking} onClick={() => void onRecheck()}>
-          {checking ? "Checking" : "Check again"}
-        </Button>
-      </div>
-    </SettingsSection>
+    </section>
   );
 }
 

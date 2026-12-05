@@ -14,9 +14,7 @@ export const AGENT_AUDIENCE = "takewon-agent";
 
 class AgentJwtAuth extends MastraJwtAuth {
   override async authorizeUser(user: Parameters<MastraJwtAuth["authorizeUser"]>[0]) {
-    const aud = user?.aud;
-    const forUs = aud === AGENT_AUDIENCE || (Array.isArray(aud) && aud.includes(AGENT_AUDIENCE));
-    return forUs && (await super.authorizeUser(user));
+    return !!user && this.verifyAudience(user, AGENT_AUDIENCE) && (await super.authorizeUser(user));
   }
 }
 

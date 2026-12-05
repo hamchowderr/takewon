@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { FileVideo, LoaderCircle, Play, Upload } from "lucide-react";
+import { FileVideo, Play, Upload } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -29,6 +29,8 @@ import { useActiveTeam } from "@/lib/team-context";
 import { useSendFile } from "@/lib/send-file";
 import { cn } from "@/lib/utils";
 import { useTouch } from "@/hooks/use-narrow";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 
 /**
  * Hands an automation one file to run on now: drop one, or pick one already uploaded.
@@ -164,7 +166,7 @@ export function RunDialog({
         )}
 
         {storage === undefined ? (
-          <div className="bg-muted h-36 animate-pulse rounded-xl" />
+          <Skeleton className="h-36 rounded-xl" />
         ) : storage === null ? (
           <NeedsToolkit />
         ) : (
@@ -184,7 +186,7 @@ export function RunDialog({
               {progress || starting ? (
                 <div className="grid gap-3 px-5 py-8" aria-live="polite">
                   <p className="flex items-center gap-2 text-sm font-medium">
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                    <Spinner aria-hidden="true" />
                     {progress ? `Uploading ${progress.name}` : "Starting the run"}
                     {progress && (
                       <span className="text-muted-foreground ml-auto font-mono tabular-nums">

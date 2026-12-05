@@ -53,6 +53,17 @@ That key is the app's own update key, separate from Apple's and Microsoft's sign
 
 For your own copy of the code: make a key with `pnpm tauri signer generate -w takewon.key` in `apps/desktop`, put the public key and your repository's address in `plugins.updater`, and the private key in your repository's `TAURI_SIGNING_PRIVATE_KEY` secret.
 
+If one build fails or never gets a machine (GitHub's Mac runners are sometimes full), the release still goes out with the systems that built, and `latest.json` lists only those. Copies on the missing system update with the next release.
+
+### Signing for Windows
+
+Windows installers are signed with [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) once it is set up; until then they are unsigned and Windows shows "Windows protected your PC" (More info, Run anyway). The Microsoft Store only takes a signed `.exe` or `.msi`. To turn signing on, set these in the repository's Actions settings:
+
+- Variables: `ARTIFACT_SIGNING_ENDPOINT` (the account's region address, such as `https://eus.codesigning.azure.net`), `ARTIFACT_SIGNING_ACCOUNT` (the Artifact Signing account name) and `ARTIFACT_SIGNING_PROFILE` (its certificate profile).
+- Secrets: `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` and `AZURE_TENANT_ID`, for an app registration that has the Artifact Signing Certificate Profile Signer role on that account.
+
+The Windows build then signs every program and installer through `trusted-signing-cli` (`bundle.windows.signCommand`). Signing doesn't skip SmartScreen at once: the warning fades as signed downloads build a reputation.
+
 ## Working on it
 
 Needs Node 22, pnpm, and Rust. On Linux also `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev`.

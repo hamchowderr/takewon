@@ -4,12 +4,12 @@ import {
   CircleDashed,
   CircleSlash,
   Hourglass,
-  Loader2,
   type LucideIcon,
   RotateCw,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 export type RunStatus = "running" | "waiting" | "done" | "failed" | "cancelled";
@@ -29,7 +29,7 @@ const LOOK: Record<
   RunStatus | ShownStepStatus,
   {
     label: string;
-    icon: LucideIcon;
+    icon: LucideIcon | typeof Spinner;
     tone: string;
     variant: "outline" | "secondary" | "destructive";
   }
@@ -40,7 +40,7 @@ const LOOK: Record<
     tone: "text-muted-foreground",
     variant: "outline",
   },
-  running: { label: "Running", icon: Loader2, tone: "animate-spin", variant: "secondary" },
+  running: { label: "Running", icon: Spinner, tone: "", variant: "secondary" },
   waiting: {
     label: "Needs approval",
     icon: Hourglass,
@@ -100,7 +100,7 @@ export function RunStatusBadge({
   const { label, icon: Icon, tone, variant } = shown ? PARTLY : LOOK[status];
   return (
     <Badge variant={variant} data-status={shown ? "partly" : status}>
-      <Icon className={tone} />
+      <Icon className={tone} aria-hidden="true" />
       {label}
     </Badge>
   );

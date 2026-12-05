@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { cheapModelFor, GATEWAY_KEYS, throughGateway } from './model-provider';
 
 /**
  * Resolve a relative `file:` libSQL URL to an ABSOLUTE path at load time. Under
@@ -37,6 +38,12 @@ const boolish = z
 
 /** `*_API_KEY` vars that unlock a tool, not a model, so they don't satisfy the model-key check. */
 const NON_MODEL_KEYS = new Set(['FIRECRAWL_API_KEY']);
+
+/** A gateway setting: blank counts as unset. */
+const gatewayKey = z
+  .string()
+  .optional()
+  .transform((v) => v?.trim() || undefined);
 
 const envSchema = z
   .object({
@@ -142,8 +149,9 @@ const envSchema = z
     // medium suits multistep tool use on Claude Sonnet 5.5 and costs far less than high.
     CHAT_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
     // The model for a turn that only asks something or says thanks, when neither the team
-    // nor the composer picked one. Empty turns this off (every turn on CHAT_MODEL).
-    SIMPLE_CHAT_MODEL: z.string().default('anthropic/claude-haiku-5-5'),
+    // nor the composer picked one. Unset: a small model from CHAT_MODEL's provider (Claude
+    // Haiku 5.5 for Anthropic). Empty turns this off (every turn on CHAT_MODEL).
+    SIMPLE_CHAT_MODEL: z.string().optional(),
     // Observational memory: how many tokens of conversation it waits for before it writes
     // notes. Each time it does, the conversation's start changes and the prompt cache is
     // written again, so a low number costs a lot. 30,000 is Mastra's own default.
@@ -190,6 +198,20 @@ const envSchema = z
     ANTHROPIC_API_KEY: z.string().optional(),
     OPENAI_API_KEY: z.string().optional(),
     GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
+    // A gateway's key, one of Mastra's built-in gateways (lib/model-provider.ts GATEWAYS):
+    // OPENROUTER_API_KEY, AI_GATEWAY_API_KEY (Vercel), MASTRA_GATEWAY_API_KEY,
+    // REQUESTY_API_KEY, MERGE_GATEWAY_API_KEY, NETLIFY_TOKEN with NETLIFY_SITE_ID, or
+    // NEON_AI_GATEWAY_TOKEN. With one and no key of a model's own provider, the
+    // `anthropic/…` and `openai/…` models (the defaults and the dashboard's picks) are
+    // called through that gateway. CHAT_MODEL may also name a gateway model directly.
+    OPENROUTER_API_KEY: gatewayKey,
+    AI_GATEWAY_API_KEY: gatewayKey,
+    MASTRA_GATEWAY_API_KEY: gatewayKey,
+    REQUESTY_API_KEY: gatewayKey,
+    MERGE_GATEWAY_API_KEY: gatewayKey,
+    NETLIFY_TOKEN: gatewayKey,
+    NETLIFY_SITE_ID: gatewayKey,
+    NEON_AI_GATEWAY_TOKEN: gatewayKey,
 
     // The model the chat agent uses (the Agent Controller wraps it).
     // `provider/model` form, resolved by Mastra's model router — set it to any provider
@@ -200,7 +222,6 @@ const envSchema = z
     // `vercel/google/gemini-3.8-flash` with AI_GATEWAY_API_KEY. It watches a small copy of
     // the sample instead of reading six frames. Unset: CHAT_MODEL reads the frames.
     LOOK_MODEL: z.string().optional(),
-    AI_GATEWAY_API_KEY: z.string().optional(),
 
     // Observational memory is ALWAYS on (core to the kit) — no env toggle; what the
     // workspace carries has its own switches below. OM and the agent's workspace are gated OFF when NODE_ENV is 'test'
@@ -269,13 +290,24 @@ const envSchema = z
         ([k, v]) =>
           Boolean(v) &&
           !NON_MODEL_KEYS.has(k) &&
-          (k.endsWith('_API_KEY') || k === 'MASTRA_CLOUD_ACCESS_TOKEN'),
+          (k.endsWith('_API_KEY') ||
+            k === 'MASTRA_CLOUD_ACCESS_TOKEN' ||
+            GATEWAY_KEYS.includes(k)),
       ),
     {
       message:
-        'Set the API key for your CHAT_MODEL provider (e.g. OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, GROQ_API_KEY, …). See https://mastra.ai/models/environment-variables.',
+        'Set a key for your CHAT_MODEL provider or a gateway (e.g. OPENROUTER_API_KEY, AI_GATEWAY_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, …). See https://mastra.ai/models/gateways.',
     },
-  );
+  )
+  .transform((e) => {
+    const chat = throughGateway(e.CHAT_MODEL, e);
+    const simple = e.SIMPLE_CHAT_MODEL ?? cheapModelFor(e.CHAT_MODEL);
+    return {
+      ...e,
+      CHAT_MODEL: chat,
+      SIMPLE_CHAT_MODEL: simple && throughGateway(simple, e),
+    };
+  });
 
 const parsed = envSchema.safeParse(process.env);
 

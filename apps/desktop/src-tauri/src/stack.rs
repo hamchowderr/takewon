@@ -52,12 +52,66 @@ pub struct Addresses {
     pub toolkit: String,
 }
 
+/// The AI gateway the agent's model runs through: the gateways Mastra has built in
+/// (packages/agent/src/lib/model-provider.ts, docs/self-hosting.md Model provider).
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Gateway {
+    #[default]
+    OpenRouter,
+    Vercel,
+    Mastra,
+    Requesty,
+    MergeGateway,
+    Netlify,
+    Neon,
+}
+
+impl Gateway {
+    pub const ALL: [Gateway; 7] = [
+        Gateway::OpenRouter,
+        Gateway::Vercel,
+        Gateway::Mastra,
+        Gateway::Requesty,
+        Gateway::MergeGateway,
+        Gateway::Netlify,
+        Gateway::Neon,
+    ];
+
+    /// The setting the agent reads the key from, and what the person calls it.
+    pub fn key(self) -> (&'static str, &'static str) {
+        match self {
+            Gateway::OpenRouter => ("OPENROUTER_API_KEY", "OpenRouter key"),
+            Gateway::Vercel => ("AI_GATEWAY_API_KEY", "Vercel AI Gateway key"),
+            Gateway::Mastra => ("MASTRA_GATEWAY_API_KEY", "Mastra Gateway key"),
+            Gateway::Requesty => ("REQUESTY_API_KEY", "Requesty key"),
+            Gateway::MergeGateway => ("MERGE_GATEWAY_API_KEY", "Merge Gateway key"),
+            Gateway::Netlify => ("NETLIFY_TOKEN", "Netlify token"),
+            Gateway::Neon => ("NEON_AI_GATEWAY_TOKEN", "Neon AI Gateway token"),
+        }
+    }
+
+    /// The gateway a saved settings file holds a key for.
+    pub fn saved(values: &BTreeMap<String, String>) -> Option<Gateway> {
+        Gateway::ALL.into_iter().find(|gateway| {
+            values
+                .get(gateway.key().0)
+                .is_some_and(|key| !key.is_empty())
+        })
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub bucket: Bucket,
-    /// The Anthropic key the agent uses.
+    /// The AI gateway the agent's model runs through, and its key.
+    #[serde(default)]
+    pub gateway: Gateway,
     pub model_key: String,
+    /// Netlify's site, which its gateway needs beside the token.
+    #[serde(default)]
+    pub site_id: String,
     pub addresses: Addresses,
     /// Reached through the Cloudflare Tunnel the app made (tunnel.rs), rather than the
     /// person's own reverse proxy.
@@ -169,11 +223,19 @@ pub fn render(
         ("TOOLKIT_CPUS", share.cpus.to_string()),
         ("TOOLKIT_MEMORY", format!("{}g", share.memory_gb)),
         (
-            "ANTHROPIC_API_KEY",
-            needed("Anthropic key", &settings.model_key)?,
+            settings.gateway.key().0,
+            needed(settings.gateway.key().1, &settings.model_key)?,
         ),
+        // Claude Sonnet, reached through the gateway, like the dashboard's own model picks.
+        ("CHAT_MODEL", "anthropic/claude-sonnet-5-5".into()),
         ("SIGN_UPS", "invite-only".into()),
     ];
+    if settings.gateway == Gateway::Netlify {
+        values.push((
+            "NETLIFY_SITE_ID",
+            needed("Netlify site ID", &settings.site_id)?,
+        ));
+    }
     for name in SECRETS {
         let kept = existing
             .get(name)
@@ -344,7 +406,9 @@ mod tests {
                 region: String::new(),
                 public_url: String::new(),
             },
-            model_key: "sk-ant-key".into(),
+            gateway: Gateway::OpenRouter,
+            model_key: "sk-or-key".into(),
+            site_id: String::new(),
             addresses: Addresses {
                 dashboard: "https://app.example.com/".into(),
                 api: "https://api.example.com".into(),
@@ -427,8 +491,52 @@ mod tests {
         bad.model_key = " ".into();
         assert_eq!(
             render(&bad, SHARE, &BTreeMap::new(), secret).unwrap_err(),
-            "Enter the Anthropic key."
+            "Enter the OpenRouter key."
         );
+    }
+
+    #[test]
+    fn runs_the_agent_on_the_chosen_gateways_key() {
+        for gateway in Gateway::ALL {
+            let mut picked = settings();
+            picked.gateway = gateway;
+            picked.site_id = "site-1".into();
+            let values = parse(&render(&picked, SHARE, &BTreeMap::new(), counter()).unwrap());
+            let (key, _) = gateway.key();
+            assert_eq!(values[key], "sk-or-key");
+            assert_eq!(values["CHAT_MODEL"], "anthropic/claude-sonnet-5-5");
+            assert!(!values.contains_key("ANTHROPIC_API_KEY"));
+            // Only the one gateway's key, so the agent never picks another.
+            for other in Gateway::ALL.into_iter().filter(|other| *other != gateway) {
+                assert!(
+                    !values.contains_key(other.key().0),
+                    "{key} and {}",
+                    other.key().0
+                );
+            }
+            assert_eq!(Gateway::saved(&values), Some(gateway));
+            // compose.yml hands the agent the key.
+            assert!(COMPOSE.contains(&format!("{key}: ${{{key}:-}}")), "{key}");
+        }
+        let mut netlify = settings();
+        netlify.gateway = Gateway::Netlify;
+        assert_eq!(
+            render(&netlify, SHARE, &BTreeMap::new(), secret).unwrap_err(),
+            "Enter the Netlify site ID."
+        );
+        netlify.site_id = "site-1".into();
+        let values = parse(&render(&netlify, SHARE, &BTreeMap::new(), counter()).unwrap());
+        assert_eq!(values["NETLIFY_SITE_ID"], "site-1");
+        assert!(COMPOSE.contains("NETLIFY_SITE_ID: ${NETLIFY_SITE_ID:-}"));
+    }
+
+    #[test]
+    fn reads_the_gateway_the_installer_sends() {
+        let sent = r#"{"bucket":{"endpoint":"e","accessKey":"a","secretKey":"s","name":"n"},
+            "gateway":"merge-gateway","modelKey":"k","addresses":{"dashboard":"d","api":"a",
+            "site":"s","agent":"g","toolkit":"t"}}"#;
+        let settings: Settings = serde_json::from_str(sent).unwrap();
+        assert_eq!(settings.gateway, Gateway::MergeGateway);
     }
 
     #[test]

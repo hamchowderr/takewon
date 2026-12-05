@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /** A short clip with no captions or graphics, for a team with no video of its own yet. */
 export const EXAMPLE_FRAME = "/examples/captions/plain.mp4";
@@ -268,7 +269,7 @@ export function StyleBoard({
                 </div>
               </Still>
             ) : (
-              <div className="bg-muted h-[384px] w-[216px] shrink-0 animate-pulse rounded-xl" />
+              <Skeleton className="h-[384px] w-[216px] shrink-0 rounded-xl" />
             )}
             <div className="flex min-w-0 flex-col gap-4">
               <div className="flex flex-col gap-2">

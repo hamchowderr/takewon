@@ -38,6 +38,7 @@ const NOTHING: StackSaved = {
   backupsFolder: "/Users/me/Documents/Backups",
   tunnel: null,
   usesTunnel: false,
+  gateway: null,
 };
 const DOMAIN: Domain = { id: "zone1", name: "example.com", account: "acct1" };
 const MADE = {
@@ -85,7 +86,7 @@ function fill(root: Element, { cloudflare = false } = {}) {
     name: "videos",
     accessKey: "access",
     secretKey: "secret",
-    modelKey: "sk-ant-key",
+    modelKey: "sk-or-key",
   };
   if (!cloudflare) Object.assign(values, OWN);
   for (const [name, value] of Object.entries(values)) {
@@ -159,6 +160,71 @@ describe("running it on this computer", () => {
     expect(api.save).not.toHaveBeenCalled();
   });
 
+  test("asks which AI gateway, and names the key it needs", async () => {
+    const { api } = fakeApi();
+    const { root } = await render(api);
+    const select = $<HTMLSelectElement>(root, "[name=gateway]");
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      "OpenRouter",
+      "Vercel AI Gateway",
+      "Mastra Gateway",
+      "Requesty",
+      "Merge Gateway",
+      "Netlify AI Gateway",
+      "Neon AI Gateway",
+    ]);
+    expect(select.value).toBe("openrouter");
+    expect($(root, ".model-key span").textContent).toBe("OpenRouter key");
+    expect($<HTMLAnchorElement>(root, ".model-key a").href).toBe("https://openrouter.ai/keys");
+    expect($<HTMLElement>(root, ".netlify-site").hidden).toBe(true);
+
+    select.value = "vercel";
+    select.dispatchEvent(new Event("change"));
+    expect($(root, ".model-key span").textContent).toBe("Vercel AI Gateway key");
+    fill(root);
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "";
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await flush();
+    expect($(root, ".settings .error").textContent).toBe("Enter the Vercel AI Gateway key.");
+
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "vck-key";
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await vi.waitFor(() =>
+      expect(api.save).toHaveBeenCalledWith(
+        expect.objectContaining({ gateway: "vercel", modelKey: "vck-key" }),
+      ),
+    );
+  });
+
+  test("asks for Netlify's site as well as its token", async () => {
+    const { api } = fakeApi();
+    const { root } = await render(api);
+    const select = $<HTMLSelectElement>(root, "[name=gateway]");
+    select.value = "netlify";
+    select.dispatchEvent(new Event("change"));
+    expect($<HTMLElement>(root, ".netlify-site").hidden).toBe(false);
+    fill(root);
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await flush();
+    expect($(root, ".settings .error").textContent).toBe("Enter the Netlify site ID.");
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  test("shows the gateway a saved copy uses", async () => {
+    const { api } = fakeApi({
+      saved: vi.fn(async () => ({
+        ...NOTHING,
+        saved: true,
+        bucketEndpoint: "https://acct.r2.cloudflarestorage.com",
+        bucketName: "videos",
+        gateway: "requesty" as const,
+      })),
+    });
+    const { root } = await render(api);
+    expect($<HTMLSelectElement>(root, "[name=gateway]").value).toBe("requesty");
+    expect($(root, ".model-key span").textContent).toBe("Requesty key");
+  });
+
   test("saves, starts each piece in order, then opens the dashboard", async () => {
     const { api, ran } = fakeApi();
     const { root } = await render(api);
@@ -168,7 +234,8 @@ describe("running it on this computer", () => {
     expect(api.save).toHaveBeenCalledWith(
       expect.objectContaining({
         bucket: expect.objectContaining({ name: "videos", region: "" }),
-        modelKey: "sk-ant-key",
+        gateway: "openrouter",
+        modelKey: "sk-or-key",
         addresses: expect.objectContaining({ toolkit: "https://toolkit.example.com" }),
         tunnel: false,
       }),
@@ -219,6 +286,7 @@ describe("running it on this computer", () => {
       backupsFolder: "",
       tunnel: null,
       usesTunnel: false,
+      gateway: "openrouter",
     };
     const { root } = await render(fakeApi({ saved: async () => saved }).api);
     expect($<HTMLInputElement>(root, "[name=way][value=own]").checked).toBe(true);

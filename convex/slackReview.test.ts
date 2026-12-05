@@ -22,8 +22,6 @@ type Posted = {
   username: string | null;
 };
 let posted: Posted[] = [];
-// Whether the stand-in app has chat:write.customize (made from the newer manifest).
-let customize = false;
 let joined: string[] = [];
 let calls: string[] = [];
 let slackUsers: Record<string, { email?: string; name: string }> = {};
@@ -42,7 +40,6 @@ beforeEach(() => {
   joined = [];
   calls = [];
   slackUsers = {};
-  customize = false;
   slowFor = [];
   downFor = [];
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
@@ -51,14 +48,7 @@ beforeEach(() => {
     calls.push(method);
     switch (method) {
       case "auth.test":
-        return Response.json(
-          { ok: true, team_id: "T0SALT", team: "Salt House", user_id: "U0BOT" },
-          {
-            headers: {
-              "x-oauth-scopes": `chat:write,users:read${customize ? ",chat:write.customize" : ""}`,
-            },
-          },
-        );
+        return Response.json({ ok: true, team_id: "T0SALT", team: "Salt House", user_id: "U0BOT" });
       case "conversations.list":
         return Response.json({
           ok: true,
@@ -410,14 +400,12 @@ describe("what the channel hears", () => {
     expect(await t.run((ctx) => ctx.db.query("reviewChatPosts").collect())).toEqual([]);
   });
 
-  test("with chat:write.customize, replies go under the writer's own name", async () => {
-    customize = true;
+  test("everything is posted as takewon, with the writer's name in the words", async () => {
     const setup = await setUp();
     const { t, jordan } = setup;
     const { reviewId, clipId } = await openRoom(setup);
     await settled(t);
-    // A new review is the dashboard's own news.
-    expect(posted[0].username).toBeNull();
+
     const token = await jordan.as.mutation(api.paid.reviewShares.set, {
       reviewId,
       allowVerdict: true,
@@ -441,12 +429,11 @@ describe("what the channel hears", () => {
       parentId: rootId,
     });
     await settled(t);
-    expect(posted.slice(1).map((one) => [one.username, one.text.split("\n")[0]])).toEqual([
-      [
-        "Riley (client)",
-        `Commented on <http://localhost:3000/review/${reviewId}?clip=${clipId}&comment=${rootId}|Weekly clips>, Opening hello at 0:03:`,
-      ],
-      ["Jordan Lee", "On it."],
+    // Slack does not let an app post under a person's own name and picture.
+    expect(posted.map((one) => one.username)).toEqual([null, null, null]);
+    expect(posted.slice(1).map((one) => one.text.split("\n")[0])).toEqual([
+      `*Riley* (client) commented on <http://localhost:3000/review/${reviewId}?clip=${clipId}&comment=${rootId}|Weekly clips>, Opening hello at 0:03:`,
+      "*Jordan Lee*: On it.",
     ]);
   });
 
@@ -622,5 +609,46 @@ describe("replies written in Slack", () => {
     });
     const comments = await jordan.as.query(api.reviews.comments, { clipId });
     expect(comments.filter((one) => one.parentId === rootId)).toEqual([]);
+  });
+});
+
+describe("when the workspace removes the app", () => {
+  test("app_uninstalled deletes the connection, its people and its review threads", async () => {
+    const setup = await setUp();
+    const { t, team, jordan } = setup;
+    await openRoom(setup);
+    await settled(t);
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: true,
+    });
+    expect((await slackEvent(t, { type: "app_uninstalled" })).status).toBe(200);
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: false,
+    });
+    const left = await t.run(async (ctx) => ({
+      connections: await ctx.db.query("slackConnections").collect(),
+      threads: await ctx.db.query("slackThreads").collect(),
+    }));
+    expect(left).toEqual({ connections: [], threads: [] });
+  });
+
+  test("a revoked bot token deletes it; a revoked user token alone does not", async () => {
+    const { t, team, jordan } = await setUp();
+    await slackEvent(t, { type: "tokens_revoked", tokens: { oauth: ["U0JORDAN"] } });
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: true,
+    });
+    await slackEvent(t, { type: "tokens_revoked", tokens: { bot: ["U0BOT"] } });
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: false,
+    });
+  });
+
+  test("an unsigned uninstall changes nothing", async () => {
+    const { t, team, jordan } = await setUp();
+    expect((await slackEvent(t, { type: "app_uninstalled" }, "not-the-secret")).status).toBe(401);
+    expect(await jordan.as.query(api.slack.forTeam, { organizationId: team })).toMatchObject({
+      connected: true,
+    });
   });
 });
