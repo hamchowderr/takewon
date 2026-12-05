@@ -49,19 +49,17 @@ describe("Settings, Toolkit", () => {
   });
 
   // The platform owner's team is on the toolkit they lend everyone: they see that
-  // toolkit's details and a way to its load, and no offer to move to another.
+  // toolkit's details in the same status card, and no offer to move to another.
   test("whoever runs this copy sees the toolkit they run, and is not offered another", () => {
     answerQuery(api.operator.me, true);
     renderInApp(<ToolkitCard />);
-    expect(screen.getByText("Ours, run for you")).toBeInTheDocument();
     const run = screen.getByTestId("toolkit-you-run");
+    expect(within(run).getByText("Ours, run for you")).toBeInTheDocument();
     expect(within(run).getByText("https://media.example")).toBeInTheDocument();
     expect(within(run).getByText("219")).toBeInTheDocument();
     expect(within(run).getByText("The takewon bucket")).toBeInTheDocument();
-    expect(within(run).getByRole("link", { name: "See its load and jobs" })).toHaveAttribute(
-      "href",
-      "/toolkit",
-    );
+    expect(within(run).getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "See its load and jobs" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Use your own toolkit" })).toBeNull();
     expect(screen.queryByText(/Your own toolkit/)).toBeNull();
   });
@@ -69,6 +67,8 @@ describe("Settings, Toolkit", () => {
   test("a customer on ours sees none of that", () => {
     renderInApp(<ToolkitCard />);
     expect(screen.queryByTestId("toolkit-you-run")).toBeNull();
+    expect(screen.queryByText("The takewon bucket")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   });
 
   test("Use your own toolkit opens the steps, with the fork, then tests and switches", async () => {
@@ -179,7 +179,8 @@ describe("Settings, Toolkit", () => {
     renderInApp(<ToolkitCard />);
     expect(screen.getByText("Your own toolkit")).toBeInTheDocument();
     expect(screen.getByText("https://toolkit.studio.example")).toBeInTheDocument();
-    expect(screen.getByText(/key ending 9f2a/)).toBeInTheDocument();
+    expect(screen.getByText("Ends 9f2a")).toBeInTheDocument();
+    expect(screen.getByText("The studio-media bucket")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Use A Different Toolkit" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Check again" }));
     expect(recheck).toHaveBeenCalledWith({ connectionId: "c1" });
