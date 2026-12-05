@@ -45,7 +45,6 @@ test("the settings menu is short, and every app lives under Integrations", async
     "Motion",
     "Toolkit",
     "Agent",
-    "Runs",
     "B-Roll",
     "Video Editors",
   ]);
