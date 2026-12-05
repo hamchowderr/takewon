@@ -11,6 +11,7 @@ import { factsOf } from "./lib/facts";
 import { loggedJob } from "./lib/stepLog";
 import { finishWait } from "./lib/logic";
 import { reachedBefore } from "./lib/testFrom";
+import { fileNames } from "./lib/fileNames";
 import { pickUp as pickUpRun, pickUpCheck, stepsOf } from "./lib/pickUp";
 import { pump } from "./lib/queue";
 import {
@@ -167,12 +168,22 @@ export const get = query({
     if (!run) return null;
     if (!(await isMember(ctx, run.organizationId))) return null;
     const { userId } = await requireMember(ctx, run.organizationId);
-    const steps = await ctx.db
+    const all = await ctx.db
       .query("runSteps")
       .withIndex("by_run", (q) => q.eq("runId", args.runId))
-      .take(400)
-      // The files of an Agent step set to once per file show under that step.
-      .then((all) => all.filter((step) => step.parentStepId === undefined));
+      .take(400);
+    // The files of an Agent step set to once per file show under that step.
+    const steps = all.filter((step) => step.parentStepId === undefined);
+    const filesOf = new Map<Id<"runSteps">, Doc<"runSteps">[]>();
+    for (const one of all) {
+      if (one.parentStepId) filesOf.set(one.parentStepId, [...(filesOf.get(one.parentStepId) ?? []), one]);
+    }
+    const fileNamesOf = new Map(
+      fileNames(all.flatMap((step) => (step.agentFile ? [step.agentFile] : []))).map((one) => [
+        one.url,
+        one.name,
+      ]),
+    );
     const approvalNodes = new Set(
       (run.nodes as { id: string; kind: string }[])
         // An Agent step can wait on a person too, for a tool that asks first.
@@ -180,6 +191,26 @@ export const get = query({
         .map((node) => node.id),
     );
     const members = approvalNodes.size > 0 ? await membersOf(ctx, run.organizationId) : [];
+    /** One file of an Agent step set to once per file: how it went and what it answered. */
+    const fileView = (step: Doc<"runSteps">) => ({
+      _id: step._id,
+      file: fileNamesOf.get(step.agentFile ?? "") ?? "",
+      url: step.agentFile ?? "",
+      status: step.status,
+      error: step.error,
+      startedAt: step.startedAt,
+      finishedAt: step.finishedAt,
+      retries: step.retries ?? 0,
+      retryAt: step.retryAt ?? null,
+      aiSpent: step.aiSpent ?? null,
+      answer: step.answer ?? null,
+      toolUses: step.toolUses ?? null,
+      wouldSend: step.wouldSend ?? null,
+      // Waiting on a person for a tool that asks first: who is asked.
+      approval:
+        step.status === "waiting_approval" ? approvalView(step, run, members, userId) : null,
+      toolAsk: agentToolAskOf(step, run),
+    });
     const parent = run.parentRunId ? await ctx.db.get(run.parentRunId) : null;
     const started = await ctx.db
       .query("runs")
@@ -279,6 +310,8 @@ export const get = query({
             answer: step.answer ?? null,
             toolUses: step.toolUses ?? null,
             wouldSend: step.wouldSend ?? null,
+            // For an Agent step set to once per file: each file, in order. Null otherwise.
+            files: filesOf.get(step._id)?.map(fileView) ?? null,
           };
         }),
       ),
