@@ -1,5 +1,6 @@
 import type { RequestContext } from "@mastra/core/request-context";
 import { env } from "../../lib/env";
+import { throughGateway } from "../../lib/model-provider";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { sessionOf } from "./session-store";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
@@ -73,11 +74,16 @@ export async function teamKeyForTurn(
   return await teamKey(session?.organizationId ?? undefined);
 }
 
-/** `modelId` on the team's key when it is an Anthropic model and there is one. */
+/**
+ * `modelId` on the team's key when it is an Anthropic model and there is one; otherwise
+ * as the server can call it (through OpenRouter when that is its only key).
+ */
 export function onTeamKey(
   modelId: string,
   key: string | null,
 ): `${string}/${string}` | { id: `${string}/${string}`; apiKey: string } {
-  const id = modelId as `${string}/${string}`;
-  return key && modelId.startsWith("anthropic/") ? { id, apiKey: key } : id;
+  if (key && modelId.startsWith("anthropic/")) {
+    return { id: modelId as `${string}/${string}`, apiKey: key };
+  }
+  return throughGateway(modelId, env) as `${string}/${string}`;
 }
