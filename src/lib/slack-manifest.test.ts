@@ -15,12 +15,14 @@ describe("the Slack app manifest", () => {
       expect.arrayContaining([
         "app_mentions:read",
         "chat:write",
-        "chat:write.customize",
+        "team.billing:read",
         "users:read.email",
         "channels:read",
         "channels:join",
       ]),
     );
+    // Slack does not allow an app to post under a person's own name and picture.
+    expect(manifest.oauth_config.scopes.bot).not.toContain("chat:write.customize");
     expect(manifest.settings.event_subscriptions.bot_events).toContain("app_mention");
   });
 
@@ -32,6 +34,9 @@ describe("the Slack app manifest", () => {
       domain_allowlist: ["app.example.test"],
     });
     expect(manifest.settings.event_subscriptions.bot_events).toContain("entity_details_requested");
+    expect(manifest.settings.event_subscriptions.bot_events).toEqual(
+      expect.arrayContaining(["app_uninstalled", "tokens_revoked"]),
+    );
     expect(manifest.oauth_config.scopes.bot).toContain("files:read");
     expect(manifest.oauth_config.scopes.bot).toContain("files:write");
   });
