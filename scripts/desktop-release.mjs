@@ -6,7 +6,8 @@
 //
 //   node scripts/desktop-release.mjs <folder> <version> <release download address>
 //
-// .github/workflows/desktop.yml runs it once every build has added its files to the release.
+// .github/workflows/desktop.yml runs it once the builds have added their files to the release
+// (a build that failed is left out of the feed).
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

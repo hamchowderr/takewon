@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
+import { DefaultPlatforms } from "./default-platforms";
 import { day } from "./types";
 
 /** What the agent server lists (packages/agent takewon/agent-knowledge.ts). */
@@ -147,6 +148,7 @@ export function KnowledgeTab() {
           )}
         </>
       )}
+      <DefaultPlatforms />
     </div>
   );
 }

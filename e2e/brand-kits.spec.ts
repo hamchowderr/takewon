@@ -21,7 +21,9 @@ test.use({
   video: recording ? { mode: "on", size: recording.size } : "off",
 });
 
-test("the team's kit and a client's kit, each from the Brand page", async ({ page }) => {
+test("the team's kit from the Brand page, and a client's from its client page", async ({
+  page,
+}) => {
   await page.goto("/sign-up");
   await page.locator("#name").fill("Ida Brandt");
   await page.locator("#email").fill(`ida.${stamp}@example.test`);
@@ -38,11 +40,11 @@ test("the team's kit and a client's kit, each from the Brand page", async ({ pag
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page.getByRole("heading", { name: "Add your brand" })).toBeHidden();
 
-  // Brand sits in the sidebar, and opens a list with the team's kit first.
+  // Brand sits in the sidebar and holds the team's own kits; clients' are on their pages.
   await page.goto("/");
   await page.getByRole("link", { name: "Brand", exact: true }).first().click();
   await expect(page).toHaveURL(/\/brand$/);
-  await expect(page.getByRole("link", { name: "Add a client" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "client page" })).toHaveAttribute("href", "/clients");
   await page.getByRole("link", { name: /Brandt Studio/ }).click();
   await expect(page).toHaveURL(/\/brand\/team$/);
   await expect(page.getByRole("heading", { name: "Brandt Studio Brand Kit" })).toBeVisible();
@@ -68,11 +70,10 @@ test("the team's kit and a client's kit, each from the Brand page", async ({ pag
   await page.getByLabel("Client name", { exact: true }).fill("Example Studio");
   await page.getByRole("button", { name: "Add client" }).click();
   await expect(page).toHaveURL(/\/clients\/[a-z0-9]+$/);
-  await page.goto("/brand");
-  const client = page.getByRole("listitem").filter({ hasText: "Example Studio" });
-  await expect(client.getByText("Uses your team's kit")).toBeVisible();
-  if (SHOTS) await shoot(page, { path: `${SHOTS}/brand-page.png`, fullPage: true });
-  await client.getByRole("link").click();
+  await expect(
+    page.getByText("Nothing of its own yet, so its videos use your team's kit."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Open brand kit" }).click();
   await expect(page.getByRole("heading", { name: "Example Studio Brand Kit" })).toBeVisible();
   const accent = page.locator("[data-setting-row]").filter({
     has: page.getByLabel("Accent colour", { exact: true }),
@@ -94,11 +95,6 @@ test("the team's kit and a client's kit, each from the Brand page", async ({ pag
   await expect(clientPreview.getByTitle("#FACC15")).toBeVisible();
   if (SHOTS) await shoot(page, { path: `${SHOTS}/client-kit.png`, fullPage: true });
 
-  await page.goto("/brand");
-  await expect(
-    page
-      .getByRole("listitem")
-      .filter({ hasText: "Example Studio" })
-      .getByText("1 setting of its own"),
-  ).toBeVisible();
+  await page.getByRole("link", { name: "Back to client" }).click();
+  await expect(page.getByText(/Its own colour #DC2626/i)).toBeVisible();
 });

@@ -1,6 +1,8 @@
 // Zoom: what the dashboard reads from Zoom's events and recording lists, and how it
 // checks that an event really came from Zoom. No database or network here.
 
+import { hmacHex, sameSecret } from "./hmac";
+
 /** One file of a Zoom cloud recording, as Zoom lists it. */
 export interface ZoomRecordingFile {
   id?: string;
@@ -110,21 +112,7 @@ export function startOf(meeting: ZoomMeeting, now: number): number {
   return Number.isFinite(at) ? at : now;
 }
 
-function hex(bytes: ArrayBuffer): string {
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** HMAC-SHA256 of the message under the key, as hex: Zoom's way of signing. */
-export async function hmacHex(key: string, message: string): Promise<string> {
-  const cryptoKey = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(key),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  return hex(await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(message)));
-}
+export { hmacHex };
 
 /** An event older than this is refused, so a copied one cannot be sent again later. */
 export const EVENT_MAX_AGE_MS = 5 * 60 * 1000;
@@ -147,9 +135,5 @@ export async function isFromZoom(
   const at = stamp > 1e12 ? stamp : stamp * 1000;
   if (Math.abs(now - at) > EVENT_MAX_AGE_MS) return false;
   const expected = `v0=${await hmacHex(secret, `v0:${timestamp}:${body}`)}`;
-  if (expected.length !== signature.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++)
-    diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
-  return diff === 0;
+  return sameSecret(signature, expected);
 }

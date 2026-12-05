@@ -118,13 +118,13 @@ describe("the Review list", () => {
     expect(screen.queryByRole("region", { name: "Decided" })).not.toBeInTheDocument();
   });
 
-  test("shows a picture of every listed clip, and how many more there are", () => {
+  test("shows the first three clips' pictures, and how many more there are", () => {
     const covers = [1, 2, 3, 4, 5, 6].map((n) => `https://files.example/clip-${n}.mp4`);
     answerQuery(api.reviews.list, [review({ clips: 9, covers })]);
     renderInApp(<ReviewsView />);
-    const row = screen.getByRole("link");
-    expect(row.querySelectorAll("[data-strip] video")).toHaveLength(6);
-    expect(within(row).getByText("+3")).toBeInTheDocument();
+    const card = screen.getByRole("link");
+    expect(card.querySelectorAll("[data-strip] video")).toHaveLength(3);
+    expect(within(card).getByText("+6")).toBeInTheDocument();
   });
 
   test("still shows the first clip's picture from a backend that sends only that", () => {
@@ -133,14 +133,5 @@ describe("the Review list", () => {
     const row = screen.getByRole("link");
     expect(row.querySelectorAll("[data-strip] video")).toHaveLength(1);
     expect(within(row).getByText("+2")).toBeInTheDocument();
-  });
-
-  test("gives the facts their own columns on a wide screen", () => {
-    answerQuery(api.reviews.list, [review({ clips: 4, comments: 5, open: 2 })]);
-    renderInApp(<ReviewsView />);
-    const row = screen.getByRole("link");
-    expect(row.querySelector('[data-fact="Clips"]')).toHaveTextContent("Clips4");
-    expect(row.querySelector('[data-fact="Comments"]')).toHaveTextContent("2 to resolve");
-    expect(row.querySelector('[data-fact="Opened"]')).toHaveTextContent(/Opened.*2023/);
   });
 });

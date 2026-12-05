@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
-import { actionOf, answerQuery, mutationOf, toastSuccess } from "@/test/convex";
+import { actionOf, answerQuery, mutationOf, toastError, toastSuccess } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { SlackCard } from "./slack-card";
@@ -160,6 +160,7 @@ describe("the Slack card", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign, href: window.location.href });
     renderInApp(<SlackCard />);
+    expect(screen.getByText(/paid Slack workspaces, not Slack's free plan/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Bot User OAuth Token")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Signing Secret")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Create the Slack app" })).not.toBeInTheDocument();
@@ -182,11 +183,21 @@ describe("the Slack card", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Connect my Slack" }));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "person" });
     await waitFor(() =>
-      expect(assign).toHaveBeenCalledWith(
-        "https://slack.com/openid/connect/authorize?team=T0SALT",
-      ),
+      expect(assign).toHaveBeenCalledWith("https://slack.com/openid/connect/authorize?team=T0SALT"),
     );
     expect(mutationOf(api.slack.startLink)).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  test("says so when Slack sends back a workspace on its free plan", async () => {
+    answerQuery(api.slack.forTeam, { connected: false, canEdit: true, oneClick: true });
+    window.history.replaceState(null, "", "/settings/integrations/slack?slack=free_plan");
+    renderInApp(<SlackCard />);
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "takewon works with paid Slack workspaces only. Your workspace is on Slack's free plan.",
+      ),
+    );
+    expect(window.location.search).toBe("");
   });
 });

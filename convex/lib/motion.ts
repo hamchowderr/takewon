@@ -35,6 +35,7 @@ import { heardFrom, wordsFor } from "./moments";
 import { startingFileName } from "./outputs";
 import { brandOfRun } from "./queue";
 import { advance, enqueueAll, failStep } from "./runner";
+import { startStageWork } from "../stages";
 
 /**
  * The Add Motion Graphics and Add Sound Effects steps in a run. Both start like Best
@@ -145,7 +146,7 @@ export async function finishMotionListening(
     return;
   }
   await ctx.db.patch(step._id, { stage: "place" });
-  await ctx.scheduler.runAfter(0, internal.motion.place, { runStepId: step._id });
+  await startStageWork(ctx, internal.motion.place, { runStepId: step._id }, true);
 }
 
 /** The chapters an earlier Chapters step in this run found in a video. */

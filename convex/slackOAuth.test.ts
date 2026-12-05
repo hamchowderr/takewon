@@ -11,6 +11,9 @@ const APP_SIGNING = "fedcba9876543210fedcba9876543210";
 
 let slackUsers: Record<string, { email?: string }> = {};
 let openIdUser = { user: "U0MAYA", team: "T0SALT" };
+// The workspace's Slack plan, as team.billing.info says it; null answers with an error.
+let plan: string | null = "std";
+let revoked: string[] = [];
 
 beforeEach(() => {
   process.env.CONNECTIONS_SECRET = "a-connections-secret-of-at-least-32-chars";
@@ -20,6 +23,8 @@ beforeEach(() => {
   process.env.SLACK_SIGNING_SECRET = APP_SIGNING;
   slackUsers = {};
   openIdUser = { user: "U0MAYA", team: "T0SALT" };
+  plan = "std";
+  revoked = [];
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const method = String(input).replace("https://slack.test/api/", "");
     const params = new URLSearchParams(String(init?.body ?? ""));
@@ -34,6 +39,15 @@ beforeEach(() => {
         team: { id: "T0SALT", name: "Salt House" },
         authed_user: { id: "U0JORDAN" },
       });
+    }
+    if (method === "team.billing.info") {
+      return Response.json(
+        plan ? { ok: true, plan } : { ok: false, error: "enterprise_is_restricted" },
+      );
+    }
+    if (method === "auth.revoke") {
+      revoked.push(new Headers(init?.headers).get("authorization") ?? "");
+      return Response.json({ ok: true, revoked: true });
     }
     if (method === "openid.connect.token") {
       return Response.json(
@@ -163,6 +177,37 @@ describe("adding the dashboard's Slack app", () => {
     expect(bad.headers.get("location")).toContain("slack=refused");
     const cancelled = await setup.t.fetch(`/slack/callback?error=access_denied`);
     expect(cancelled.headers.get("location")).toContain("slack=cancelled");
+  });
+
+  test("a workspace on Slack's free plan is turned away, and the app is taken back out", async () => {
+    const setup = await setUp();
+    plan = "free";
+    const { url, back } = await addSlack(setup);
+    expect(new URL(url).searchParams.get("scope")).toContain("team.billing:read");
+    expect(back.headers.get("location")).toBe(
+      "http://localhost:3000/settings/integrations/slack?slack=free_plan",
+    );
+    expect(revoked).toEqual([`Bearer ${BOT}`]);
+    expect(
+      await setup.owner.as.query(api.slack.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({ connected: false });
+    expect(
+      await setup.t.query(internal.slack.linkedUserOf, {
+        organizationId: setup.team,
+        slackTeamId: "T0SALT",
+        slackUserId: "U0JORDAN",
+      }),
+    ).toBeNull();
+  });
+
+  test("paid plans, and Enterprise organizations that don't share their plan, are added", async () => {
+    for (const paid of ["std", "plus", "enterprise", null]) {
+      const setup = await setUp();
+      plan = paid;
+      const { back } = await addSlack(setup);
+      expect(back.headers.get("location")).toContain("slack=added");
+    }
+    expect(revoked).toEqual([]);
   });
 
   test("without the app set up, it can't be started", async () => {

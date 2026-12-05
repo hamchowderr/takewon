@@ -35,6 +35,7 @@ const trim = {
   fixed: {},
   decides: [],
   maxUses: 3,
+  askFirst: false,
 };
 
 describe("the Agent step's tools", () => {
@@ -53,6 +54,7 @@ describe("the Agent step's tools", () => {
       fixed: {},
       decides: [],
       maxUses: 3,
+      askFirst: false,
     });
     expect(added[0].whenToUse).not.toBe("");
     expect(screen.getByRole("textbox", { name: "Name the Agent Sees" })).toHaveValue("trim_video");
@@ -103,6 +105,17 @@ describe("the Agent step's tools", () => {
     expect(screen.getByText(/Up to 5 times a run/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Remove Tool" }));
     expect(saved).toHaveBeenLastCalledWith({});
+  });
+
+  test("turns on Ask a Person First", async () => {
+    const user = userEvent.setup();
+    const saved = tools({ tools: [trim] });
+    await user.click(screen.getByRole("button", { name: /Trim video/ }));
+    const ask = screen.getByRole("switch", { name: "Ask a Person First" });
+    expect(ask).not.toBeChecked();
+    await user.click(ask);
+    expect((saved.mock.lastCall?.[0] as { tools: (typeof trim)[] }).tools[0].askFirst).toBe(true);
+    expect(screen.getByRole("switch", { name: "Ask a Person First" })).toBeChecked();
   });
 
   test("a setting already set shows without opening More Settings", async () => {

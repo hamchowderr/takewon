@@ -10,7 +10,7 @@ export type StudioProblem = "not-allowed" | "no-address" | "no-secret";
  * Studio's `auth_header` parameter, which it sends as the Authorization header on every
  * call and never stores.
  */
-export function studioLink({
+export async function studioLink({
   canOpen,
   address,
   secret,
@@ -22,11 +22,11 @@ export function studioLink({
   secret: string | undefined;
   userId: string;
   now?: number;
-}): { url: string } | { problem: StudioProblem } {
+}): Promise<{ url: string } | { problem: StudioProblem }> {
   if (!canOpen) return { problem: "not-allowed" };
   if (!address) return { problem: "no-address" };
   if (!secret) return { problem: "no-secret" };
-  const token = signServerToken(secret, userId, now, STUDIO_TOKEN_SECONDS);
+  const token = await signServerToken(secret, userId, now, STUDIO_TOKEN_SECONDS);
   const url = new URL(address.endsWith("/") ? address : `${address}/`);
   url.searchParams.set("auth_header", `Bearer ${token}`);
   return { url: url.toString() };

@@ -12,7 +12,7 @@ vi.mock("convex/react", async () => (await import("@/test/convex")).convexReact)
 vi.mock("sonner", async () => (await import("@/test/convex")).sonner);
 vi.mock("next/navigation", async () => ({
   ...(await import("@/test/convex")).nextNavigation,
-  usePathname: () => "/settings/runs",
+  usePathname: () => "/settings/toolkit",
 }));
 
 const SETTINGS = {

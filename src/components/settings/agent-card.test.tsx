@@ -27,33 +27,23 @@ describe("the agent card", () => {
     show();
     expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("Default");
     expect(screen.getByText("The model takewon uses unless you pick one.")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "TikTok" })).toHaveAttribute(
-      "aria-checked",
-      "false",
-    );
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    // Default platforms are in the Agent page's Knowledge.
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  test("saves default platforms for the team, keeping the house rules it had", async () => {
+  test("saves the model, keeping the house rules and platforms it had", async () => {
     const user = userEvent.setup();
-    show({ model: null, houseRules: "Never all capitals.", platforms: [] });
-    // House rules moved to the Agent page's Instructions.
-    expect(screen.queryByRole("textbox", { name: "House rules" })).toBeNull();
-    await user.click(screen.getByRole("checkbox", { name: "YouTube Shorts" }));
-    await user.click(screen.getByRole("checkbox", { name: "TikTok" }));
-    expect(screen.getByRole("checkbox", { name: "TikTok" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    show({ model: null, houseRules: "Never all capitals.", platforms: ["TikTok"] });
+    await user.click(screen.getByRole("combobox", { name: "Model" }));
+    await user.click(screen.getByRole("option", { name: "Claude Opus 5.5" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
-
-    // Platforms keep the order they are listed in, whatever order they were ticked.
     expect(mutationOf(api.teamSettings.setAgent)).toHaveBeenCalledWith({
       organizationId: "team_1",
       agent: {
-        model: null,
+        model: "anthropic/claude-opus-5-5",
         houseRules: "Never all capitals.",
-        platforms: ["TikTok", "YouTube Shorts"],
+        platforms: ["TikTok"],
       },
     });
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Agent settings saved."));
@@ -65,10 +55,10 @@ describe("the agent card", () => {
     expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("Claude Opus 5.5");
     expect(screen.getByText(/most careful with long automations/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("checkbox", { name: "X" }));
-    expect(screen.getByRole("checkbox", { name: "X" })).toHaveAttribute("aria-checked", "false");
+    await user.click(screen.getByRole("combobox", { name: "Model" }));
+    await user.click(screen.getByRole("option", { name: "Default" }));
     await user.click(screen.getByRole("button", { name: "Undo changes" }));
-    expect(screen.getByRole("checkbox", { name: "X" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("Claude Opus 5.5");
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
@@ -76,19 +66,17 @@ describe("the agent card", () => {
     const user = userEvent.setup();
     mutationOf(api.teamSettings.setAgent).mockRejectedValueOnce(new Error("offline"));
     show();
-    await user.click(screen.getByRole("checkbox", { name: "LinkedIn" }));
+    await user.click(screen.getByRole("combobox", { name: "Model" }));
+    await user.click(screen.getByRole("option", { name: "Claude Opus 5.5" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     // What they chose is kept, so they can try again.
-    expect(screen.getByRole("checkbox", { name: "LinkedIn" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("Claude Opus 5.5");
   });
 
   test("is read-only for members who are not owners or admins", () => {
     show({ model: null, houseRules: "Be brief.", platforms: ["TikTok"] }, false);
-    expect(screen.getByRole("checkbox", { name: "TikTok" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Model" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(screen.getByText("Only a team owner or admin can change this.")).toBeInTheDocument();
   });
