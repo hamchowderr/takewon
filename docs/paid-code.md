@@ -15,9 +15,9 @@ The list of features and editions is one package, `@takewon/license` (`packages/
 
 ## The gate
 
-`convex/lib/plan.ts` decides what a copy may use. `requireFeature("client_review")` refuses a paid feature the copy's edition does not include, with the message "Client Review needs a Takewon licence key."
+`convex/lib/plan.ts` decides what a copy may use, on every call (`planFor(ctx)`). `requireFeature(ctx, "client_review")` refuses a paid feature the copy's edition does not include, with the message "Client Review needs a Takewon licence key."
 
-During the beta nothing is locked: while the Convex setting `LICENSE_GATES` is unset, every feature is on, and the hosted edition keeps every feature on until hosted plans ship. With `LICENSE_GATES=on`, a self-hosted copy runs as what its licence key in `TAKEWON_LICENSE_KEY` says, or as Community without a valid key. The limits on people per team and teams per person come from the edition list, with any numbers the key sets on top (`licenseQuotas()`).
+During the beta nothing is locked: while the Convex setting `LICENSE_GATES` is unset, every feature is on, and the hosted edition keeps every feature on until hosted plans ship. With `LICENSE_GATES=on`, a self-hosted copy runs as what its licence key says, or as Community without a valid key. The key pasted in the app (`convex/licence.ts`, one row in `licenceKey`) wins over the Convex setting `TAKEWON_LICENSE_KEY`. Only the person who runs the copy may change it: the `OPERATOR_EMAILS` people when that is set, otherwise the first account on the copy. The limits on people per team and teams per person come from the edition list, with any numbers the key sets on top (`Plan.quotas`).
 
 ## Licence keys
 

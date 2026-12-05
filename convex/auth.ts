@@ -24,7 +24,13 @@ import { getEdition } from "./lib/edition";
 import { requireEmailVerification, socialProviders } from "./lib/signInOptions";
 import { isThrowawayEmail } from "./lib/emailKey";
 import { emailBranding } from "./lib/emailBranding";
-import { hasFeature, membersPerTeamLimit, needsLicence, teamsPerUserLimit } from "./lib/plan";
+import {
+  membersPerTeamLimit,
+  needsLicence,
+  type Plan,
+  planFor,
+  teamsPerUserReached,
+} from "./lib/plan";
 import {
   ACCESS_TOKEN_SECONDS,
   AGENT_SCOPES,
@@ -153,6 +159,11 @@ type Runner = Pick<
 >;
 
 /** The Convex functions a sign-in hook can call, or null where it has none (a query). */
+/** The copy's plan, from a query, mutation or action (convex/lib/plan.ts). */
+async function planOf(ctx: GenericCtx<DataModel>): Promise<Plan> {
+  return "db" in ctx ? await planFor(ctx) : await ctx.runQuery(internal.licence.planForGates, {});
+}
+
 function runner(ctx: GenericCtx<DataModel>): Runner | null {
   return isMutationCtx(ctx) || isActionCtx(ctx) ? ctx : null;
 }
@@ -319,12 +330,18 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       // Teams: organizations, members, invitations and roles (owner, admin, member).
       organization({
         // Community copies: one person per team and one team per person (LICENSE_GATES).
-        membershipLimit: membersPerTeamLimit(),
-        organizationLimit: teamsPerUserLimit(),
+        membershipLimit: async () => membersPerTeamLimit((await planOf(ctx)).quotas),
+        organizationLimit: async (user) => {
+          const { quotas } = await planOf(ctx);
+          const teams = await ctx.runQuery(components.betterAuth.members.teamsFor, {
+            userId: user.id,
+          });
+          return teamsPerUserReached(quotas, teams.length);
+        },
         organizationHooks: {
           // Inviting people is the paid Team Members And Sharing feature.
           beforeCreateInvitation: async () => {
-            if (!hasFeature("sharing")) {
+            if (!(await planOf(ctx)).features.includes("sharing")) {
               throw new APIError("FORBIDDEN", { message: needsLicence("sharing") });
             }
           },
