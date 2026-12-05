@@ -10,6 +10,7 @@ import {
   applyAppearance,
   DEFAULT_APPEARANCE,
   LOOK_HEAD_SCRIPT,
+  RADIUS_OPTIONS,
   LOOK_STORAGE_KEY,
   randomAppearance,
   rememberAppearance,
@@ -90,6 +91,16 @@ describe("the styles", () => {
         if (value === DEFAULT_APPEARANCE[setting]) continue;
         expect(css, `${setting} ${value}`).toContain(`[data-look-${setting}="${value}"]`);
       }
+    }
+  });
+
+  test("each corner choice previews the radius its rule sets", () => {
+    for (const option of RADIUS_OPTIONS) {
+      if (option.value === "default") continue;
+      const rule = css.match(
+        new RegExp(`\\[data-look-radius="${option.value}"\\]\\s*\\{\\s*--radius:\\s*([^;]+);`),
+      );
+      expect(rule?.[1], option.value).toBe(option.corner);
     }
   });
 
