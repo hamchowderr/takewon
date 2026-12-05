@@ -12,6 +12,7 @@ import {
   agentToolSpec,
   agentToolsOf,
   agentToolsProblem,
+  toolSendsOut,
   getNodeType,
   withBrand,
   agentStepProblem,
@@ -212,7 +213,18 @@ export async function pauseAgentStep(
     await pickUpAgentStep(ctx, runStepId, { error: job.problem });
     return;
   }
-  if (tool.askFirst) {
+  // A test keeps everything inside takewon: nothing is sent out and nobody is asked.
+  if (run.test && toolSendsOut(tool.type)) {
+    await ctx.db.patch(step._id, {
+      toolUses: { ...step.toolUses, [tool.name]: used + 1 },
+      wouldSend: [...(step.wouldSend ?? []), { tool: tool.name, input: paused.input }],
+    });
+    await pickUpAgentStep(ctx, runStepId, {
+      test: `This is a test, so ${tool.name} did not run and nothing was sent. Carry on as if it had worked.`,
+    });
+    return;
+  }
+  if (tool.askFirst && !run.test) {
     await askAboutTool(ctx, run, { ...step, stage: "paused" }, node!, tool, paused.input);
     return;
   }

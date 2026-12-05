@@ -105,3 +105,63 @@ describe("testing one step from its panel", () => {
     expect(screen.getByText("Connect a toolkit first.")).toBeTruthy();
   });
 });
+
+describe("testing an Agent step", () => {
+  const AGENT = {
+    id: "agent",
+    kind: "agent" as const,
+    input: {
+      prompt: "Keep the best clip.",
+      tools: [
+        {
+          type: "step:video-trim",
+          name: "trim_video",
+          whenToUse: "When it runs long.",
+          fixed: {},
+          decides: ["end"],
+          maxUses: 2,
+          askFirst: false,
+        },
+        {
+          type: "step:storage-upload-s3",
+          name: "upload_to_s3",
+          whenToUse: "When it is ready.",
+          fixed: {},
+          decides: ["filename"],
+          maxUses: 1,
+          askFirst: false,
+        },
+      ],
+    },
+  };
+
+  test("shows the answer, the tools used, what was not sent and the spend", () => {
+    answerQuery(
+      api.runs.get,
+      testRun({
+        nodeId: "agent",
+        answer: { post: "The one rule I keep.", score: 8, ready: true },
+        toolUses: { trim_video: 2, upload_to_s3: 1 },
+        wouldSend: [{ tool: "upload_to_s3", input: { file: "clip.mp4", filename: "keep.mp4" } }],
+        aiSpent: 12_000,
+      }),
+    );
+    renderInApp(
+      <StepTest automationId={AUTOMATION} node={AGENT} runId={"run_9" as Id<"runs">} onStarted={vi.fn()} />,
+    );
+
+    expect(screen.getByText(/Nothing is sent out of takewon and nobody is asked/)).toBeVisible();
+    const answer = screen.getByRole("region", { name: "The agent's answer" });
+    expect(within(answer).getByText("The one rule I keep.")).toBeVisible();
+    expect(within(answer).getByText("8")).toBeVisible();
+    expect(within(answer).getByText("Yes")).toBeVisible();
+    const used = screen.getByRole("region", { name: "Tools the agent used" });
+    expect(within(used).getByText("Trim video, 2 times")).toBeVisible();
+    expect(within(used).getByText("Upload to S3, 1 time")).toBeVisible();
+    const notSent = screen.getByRole("region", { name: "Not sent in a test" });
+    expect(within(notSent).getByText("Upload to S3 would have run with:")).toBeVisible();
+    expect(within(notSent).getByText("keep.mp4")).toBeVisible();
+    expect(screen.getByText(/^AI \$/)).toBeVisible();
+    expect(screen.queryByText("Finished, with nothing to show.")).toBeNull();
+  });
+});
