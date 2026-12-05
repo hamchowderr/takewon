@@ -96,7 +96,7 @@ describe("Settings, Plan & Usage", () => {
         /Licensed to Rosa Diaz \(rosa@saltwater\.test\)\. Updates until Dec 5, 2026\./,
       ),
     ).toBeInTheDocument();
-    for (const name of ["Client Review", "Team Members And Sharing", "Run History Search"]) {
+    for (const name of ["Client Review", "Team Members and Sharing", "Run History Search"]) {
       expect(featureState(name)).toBe("on");
     }
     expect(screen.getAllByText("No limit")).toHaveLength(2);

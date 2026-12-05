@@ -339,7 +339,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           return teamsPerUserReached(quotas, teams.length);
         },
         organizationHooks: {
-          // Inviting people is the paid Team Members And Sharing feature.
+          // Inviting people is the paid Team Members and Sharing feature.
           beforeCreateInvitation: async () => {
             if (!(await planOf(ctx)).features.includes("sharing")) {
               throw new APIError("FORBIDDEN", { message: needsLicence("sharing") });
