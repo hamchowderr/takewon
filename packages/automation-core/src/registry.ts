@@ -22,6 +22,7 @@ import { CLEANUP_DEFAULTS, HOOK_MODES, MAX_HOOKS, MAX_JCUT } from "./cleanup";
 import { FOOTAGE_ACTIONS, FOOTAGE_DEFAULTS, FOOTAGE_SHAPES } from "./footage";
 import {
   AGENT_ANSWERS,
+  AGENT_FILES,
   AGENT_FIELD_TYPES,
   AGENT_STEP_DEFAULTS,
   MAX_AGENT_FIELDS,
@@ -1017,7 +1018,7 @@ const AGENT: NodeType = {
   group: "logic",
   title: "Agent",
   description:
-    "Your team's agent does one job you describe: it picks, writes or decides from the files that reach it, their transcripts and what earlier steps made, following your team's instructions and skills. Its answer goes to the steps after it.",
+    "Your team's agent does one job you describe: it picks, writes or decides from the files that reach it, their transcripts and what earlier steps made, following your team's instructions and skills. Its answer goes to the steps after it. It uses AI on every run, so add it only when the job needs judgment that no other step does.",
   takes: "files",
   gives: "files",
   settings: {
@@ -1027,7 +1028,7 @@ const AGENT: NodeType = {
         type: "string",
         maxLength: MAX_AGENT_PROMPT,
         description:
-          "The job for the agent, in plain words. Placeholders such as {{trigger.file_name}} or {{steps.<id>.result.text}} are filled in when the step runs.",
+          "The job for the agent, in plain words. Placeholders such as {{trigger.file_name}} or {{steps.<id>.answer.<name>}} are filled in when the step runs.",
       },
       instructions: {
         type: "string",
@@ -1067,6 +1068,13 @@ const AGENT: NodeType = {
           required: ["name", "description"],
         },
       },
+      files: {
+        type: "string",
+        enum: [...AGENT_FILES],
+        default: AGENT_STEP_DEFAULTS.files,
+        description:
+          "How it works through several files: each (once per file, each with its own answer; later steps read the answer for their own file) or all (one answer for all the files together).",
+      },
       maxRounds: {
         type: "number",
         minimum: MIN_AGENT_ROUNDS,
@@ -1095,8 +1103,16 @@ const AGENT: NodeType = {
         items: {
           type: "object",
           properties: {
-            type: { type: "string", description: "The step the agent may run, as step:<id>." },
-            name: { type: "string", description: "What the agent calls this tool." },
+            type: {
+              type: "string",
+              description:
+                "The step the agent may run, as step:<id>: any step from the list whose type starts with step:.",
+            },
+            name: {
+              type: "string",
+              description:
+                "What the agent calls this tool: lowercase letters, numbers and _, starting with a letter, such as trim_video.",
+            },
             whenToUse: {
               type: "string",
               description: "When the agent should use this tool, in plain words.",
@@ -1108,7 +1124,8 @@ const AGENT: NodeType = {
             decides: {
               type: "array",
               items: { type: "string" },
-              description: "Names of the settings the agent fills in each time it uses the tool.",
+              description:
+                "Names of the settings the agent fills in each time it uses the tool. Settings only a person picks (platform, where files go, which automation, edit style) go in fixed.",
             },
             maxUses: { type: "number", description: "Most times the agent may use it in one run." },
             askFirst: {
@@ -1335,12 +1352,6 @@ export function getNodeType(type: string): NodeType | undefined {
 }
 
 /** The types that can be added as steps, grouped for the step list. */
-/**
- * Kinds left out of the agent's index of steps until the chat agent and MCP can set them
- * up properly: the Agent step's prompt and answer fields.
- */
-export const NOT_IN_AGENT_INDEX: ReadonlySet<string> = new Set(["agent"]);
-
 export function actionTypesByGroup(): { group: NodeGroup; label: string; types: NodeType[] }[] {
   return GROUP_ORDER.map((group) => ({
     group,
@@ -1504,7 +1515,6 @@ export function withStart(
  */
 export function nodeTypeIndex(): string {
   return allNodeTypes()
-    .filter((nodeType) => !NOT_IN_AGENT_INDEX.has(nodeType.type))
     .map(
       (nodeType) =>
         `${nodeType.type} (${GROUP_LABELS[nodeType.group]}; takes ${nodeType.takes}, gives ${nodeType.gives}${

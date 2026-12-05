@@ -5,6 +5,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { standInDashboard } from '../../evals/stand-in-dashboard';
 import { useDashClientForTests } from '../../src/mastra/takewon/convex';
 import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
+import {
+  AGENT_STEP_INSTRUCTIONS,
+  TAKEWON_INSTRUCTIONS,
+} from '../../src/mastra/takewon/tools';
 
 /**
  * The dashboard's own tools, driven end to end through the stand-in model (AIMock):
@@ -151,6 +155,30 @@ describe("the dashboard's tools through the stand-in model", () => {
     expect(calls[0]?.args.automationId).toBe('auto_open');
   });
 
+  it('adds an Agent step with a tool to the automation on screen', async () => {
+    rememberSession(USER, {
+      convexToken: 'a-token',
+      organizationId: 'team_1',
+      automationId: 'auto_open',
+    });
+    const { journal, asked } = await runFlow(
+      'Add an Agent step that picks the best moment and trims the clip to it.',
+    );
+    expectOwnFixtures(journal, ['toolu_takewon_add_agent']);
+    expect(asked).toEqual(['change_automation']);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.args.automationId).toBe('auto_open');
+    expect(calls[0]?.args.operations).toContainEqual(
+      expect.objectContaining({
+        op: 'add',
+        type: 'agent',
+        settings: expect.objectContaining({
+          tools: [expect.objectContaining({ type: 'step:video-trim', name: 'trim_video' })],
+        }),
+      }),
+    );
+  });
+
   it('makes nothing when the person declines', async () => {
     const { journal, asked, events } = await runFlow(BUILD, 'decline');
     expectOwnFixtures(journal, ['toolu_takewon_create']);
@@ -164,5 +192,14 @@ describe("the dashboard's tools through the stand-in model", () => {
     const { events } = await runFlow('List my automations and say which are switched on.');
     expect(calls).toEqual([]);
     expect(JSON.stringify(events)).toContain('takewon has not said who is asking yet');
+  });
+});
+
+describe('what the builder knows about Agent steps', () => {
+  it('is part of its instructions, and keeps AI to jobs that need it', () => {
+    expect(TAKEWON_INSTRUCTIONS).toContain(AGENT_STEP_INSTRUCTIONS);
+    expect(AGENT_STEP_INSTRUCTIONS).toMatch(/uses AI on every run/);
+    expect(AGENT_STEP_INSTRUCTIONS).toMatch(/never for cutting, captions, reframing/);
+    expect(AGENT_STEP_INSTRUCTIONS).toContain('{{steps.<id>.answer.<name>}}');
   });
 });
