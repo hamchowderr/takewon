@@ -28,6 +28,7 @@ import { errorMessage, formatDuration } from "@/lib/catalog";
 
 import {
   canvasEdge,
+  CANVAS_LINES,
   edgeTypes,
   FIT_VIEW,
   flowEdge,
@@ -295,6 +296,7 @@ export function RunView({
                   edges={flow.edges}
                   nodeTypes={nodeTypes}
                   edgeTypes={edgeTypes}
+                  style={CANVAS_LINES}
                   minZoom={0.25}
                   nodesDraggable={false}
                   nodesConnectable={false}

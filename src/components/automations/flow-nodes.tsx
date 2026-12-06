@@ -35,12 +35,15 @@ import {
   type Edge,
   EdgeLabelRenderer,
   type EdgeProps,
+  EdgeToolbar,
   getBezierPath,
+  getSmoothStepPath,
   Handle,
   MarkerType,
   type Node,
   type NodeProps,
   Position,
+  useReactFlow,
 } from "@xyflow/react";
 import {
   CalendarClock,
@@ -74,6 +77,7 @@ import {
   GalleryHorizontal,
   PanelsTopLeft,
   Terminal,
+  Trash2,
   TriangleAlert,
   Upload,
   UserCheck,
@@ -83,7 +87,7 @@ import {
   CircleCheckBig,
   Workflow,
 } from "lucide-react";
-import { createContext, useContext } from "react";
+import { type CSSProperties, createContext, useContext, useEffect, useRef, useState } from "react";
 
 import {
   nodeTitle,
@@ -380,7 +384,7 @@ const caption =
   "pointer-events-none absolute top-full left-1/2 mt-2 grid w-44 -translate-x-1/2 text-center leading-tight";
 const handle = "!size-2.5 !border-2 !border-background !bg-muted-foreground";
 const plus =
-  "nodrag bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute left-full ml-10 flex -translate-y-1/2 items-center justify-center rounded-md shadow-xs outline-none before:absolute before:right-full before:h-px before:w-10 before:bg-[var(--xy-edge-stroke-default,#b1b1b7)] focus-visible:ring-3 pointer-coarse:after:absolute pointer-coarse:after:-inset-3";
+  "nodrag bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute left-full ml-10 flex -translate-y-1/2 items-center justify-center rounded-md shadow-xs outline-none before:pointer-events-none before:absolute before:right-full before:h-0.5 before:w-10 before:bg-[var(--xy-edge-stroke-default)] focus-visible:ring-3 pointer-coarse:after:absolute pointer-coarse:after:-inset-3";
 /** How far down the tile each way out of an If sits, in percent: Yes above, No below. */
 const WAY_TOP = [28, 72];
 /** How far down the tile the way out for when a step fails sits, in percent. */
@@ -585,8 +589,79 @@ export const InsertOnEdgeContext = createContext<((source: string, target: strin
   null,
 );
 
-/** A line between two steps, with a plus in the middle to put a step between them. */
+/**
+ * How lines are drawn on every automation canvas: 2px in a muted tone, as on n8n's canvas.
+ * The tone is strong enough to stand out from the canvas dots (WCAG's 3:1 for graphics). Given to React Flow's own edge colour settings.
+ */
+export const CANVAS_LINES = {
+  "--xy-edge-stroke-default": "color-mix(in oklab, var(--muted-foreground) 80%, transparent)",
+  "--xy-edge-stroke-width-default": "2",
+  "--xy-edge-stroke-selected-default": "var(--foreground)",
+  "--xy-connectionline-stroke-default": "var(--muted-foreground)",
+  "--xy-connectionline-stroke-width-default": "2",
+} as CSSProperties;
+
+/** A line's colour while the pointer is on it. */
+const LINE_HOVER = "color-mix(in oklab, var(--foreground) 70%, var(--muted-foreground))";
+/** How long a line's buttons stay once the pointer leaves it, so the pointer can reach them. */
+const LEAVE_DELAY = 300;
+/** How far below the step a line that turns back dips, and how its corners round (n8n's). */
+const BACK_DROP = 130;
+const BACK_OFFSET = 40;
+const BACK_RADIUS = 16;
+/** React Flow lifts a chosen step to 1000; a line's buttons sit above even that. */
+const TOOLS_LAYER = 1001;
+/** A handle's width: a target closer than this to the left is not behind the step. */
+const HANDLE_ROOM = 20;
+
+type LineEnds = Pick<
+  EdgeProps,
+  "sourceX" | "sourceY" | "targetX" | "targetY" | "sourcePosition" | "targetPosition"
+>;
+
+/**
+ * The path a line takes. A line that leaves a step's right side for a step further left
+ * would curve back through the steps, so it dips below the step it leaves and comes back
+ * along the bottom, in two rounded runs (the way n8n's canvas draws it). Its middle,
+ * where its buttons and label go, is on the bottom run.
+ */
+export function linePath(ends: LineEnds): { segments: string[]; labelX: number; labelY: number } {
+  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = ends;
+  if (sourcePosition !== Position.Right || sourceX - HANDLE_ROOM <= targetX) {
+    const [path, labelX, labelY] = getBezierPath(ends);
+    return { segments: [path], labelX, labelY };
+  }
+  const labelX = (sourceX + targetX) / 2;
+  const labelY = Math.max(sourceY, targetY) + BACK_DROP;
+  const [out] = getSmoothStepPath({
+    sourceX,
+    sourceY,
+    targetX: labelX,
+    targetY: labelY,
+    sourcePosition,
+    targetPosition: Position.Right,
+    borderRadius: BACK_RADIUS,
+    offset: BACK_OFFSET,
+  });
+  const [back] = getSmoothStepPath({
+    sourceX: labelX,
+    sourceY: labelY,
+    targetX,
+    targetY,
+    sourcePosition: Position.Left,
+    targetPosition,
+    borderRadius: BACK_RADIUS,
+    offset: BACK_OFFSET,
+  });
+  return { segments: [out, back], labelX, labelY };
+}
+
+/**
+ * A line between two steps. In the editor, pointing at it (or choosing it) shows buttons
+ * to put a step between the two or to remove the line, as on n8n's canvas.
+ */
 function FlowEdge({
+  id,
   source,
   target,
   sourceX,
@@ -599,13 +674,35 @@ function FlowEdge({
   markerEnd,
   style,
   data,
+  selected,
+  deletable,
 }: EdgeProps) {
   // The way for when a step fails is dashed, in the colour of an error.
   const failing = sourceHandleId === FAILURE_WAY;
   const insert = useContext(InsertOnEdgeContext);
+  const { deleteElements, getNode } = useReactFlow<FlowNode>();
+  const [hovered, setHovered] = useState(false);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(leaving.current), []);
+  const stay = () => {
+    clearTimeout(leaving.current);
+    setHovered(true);
+  };
+  const lineRef = useRef<SVGGElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  // Hidden only if, once the delay is over, the pointer is on neither the line nor its
+  // buttons: the buttons appear under the pointer, and the browser can report leaving
+  // one for the other in either order.
+  const leave = () => {
+    clearTimeout(leaving.current);
+    leaving.current = setTimeout(() => {
+      const on = (element: Element | null) => element?.matches(":hover") ?? false;
+      if (!on(lineRef.current) && !on(toolsRef.current)) setHovered(false);
+    }, LEAVE_DELAY);
+  };
   // On a run: how many files went along this line, once the step before has finished.
   const passed = (data as { passed?: number } | undefined)?.passed;
-  const [path, labelX, labelY] = getBezierPath({
+  const { segments, labelX, labelY } = linePath({
     sourceX,
     sourceY,
     targetX,
@@ -613,25 +710,75 @@ function FlowEdge({
     sourcePosition,
     targetPosition,
   });
+  const lineStyle: CSSProperties = {
+    ...style,
+    // The same width on screen at every zoom, so lines do not thin out when zoomed out.
+    vectorEffect: "non-scaling-stroke",
+    ...(failing
+      ? { stroke: "var(--destructive)", strokeDasharray: "6 5" }
+      : hovered && insert && !selected
+        ? { stroke: LINE_HOVER }
+        : {}),
+  };
+  const showTools = Boolean(insert) && (hovered || Boolean(selected));
   return (
     <>
-      <BaseEdge
-        path={path}
-        markerEnd={markerEnd}
-        style={failing ? { ...style, stroke: "var(--destructive)", strokeDasharray: "5 4" } : style}
-      />
-      {insert && (
-        <EdgeLabelRenderer>
-          <button
-            type="button"
-            aria-label="Add a step here"
-            onClick={() => insert(source, target)}
-            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
-            className="nodrag nopan bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 pointer-events-auto absolute flex size-5 items-center justify-center rounded-md shadow-xs opacity-70 outline-none pointer-coarse:opacity-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-4 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-3"
+      <g
+        ref={lineRef}
+        data-line={id}
+        onPointerEnter={insert ? stay : undefined}
+        onPointerLeave={insert ? leave : undefined}
+      >
+        {segments.map((path, index) => (
+          <BaseEdge
+            key={index}
+            id={index === 0 ? id : `${id}-${index}`}
+            path={path}
+            interactionWidth={40}
+            markerEnd={index === segments.length - 1 ? markerEnd : undefined}
+            style={lineStyle}
+          />
+        ))}
+      </g>
+      {insert && showTools && (
+        <EdgeToolbar
+          edgeId={id}
+          x={labelX}
+          y={labelY}
+          isVisible
+          // Above every line's wide grab area and every step, so its buttons can be pressed.
+          style={{ zIndex: TOOLS_LAYER }}
+        >
+          <div
+            ref={toolsRef}
+            role="group"
+            aria-label={`Line from ${endTitle(getNode(source))} to ${endTitle(getNode(target))}`}
+            onPointerEnter={stay}
+            onPointerLeave={leave}
+            className="nodrag nopan bg-card flex items-center gap-1.5 rounded-lg p-0.5 shadow-md"
           >
-            <Plus className="size-3" aria-hidden="true" />
-          </button>
-        </EdgeLabelRenderer>
+            <button
+              type="button"
+              aria-label="Add a step here"
+              title="Add a step here"
+              onClick={() => insert(source, target)}
+              className={lineButton}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+            </button>
+            {deletable !== false && (
+              <button
+                type="button"
+                aria-label="Remove this line"
+                title="Remove this line"
+                onClick={() => void deleteElements({ edges: [{ id }] })}
+                className={cn(lineButton, "hover:text-destructive")}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </EdgeToolbar>
       )}
       {!insert && passed !== undefined && (
         <EdgeLabelRenderer>
@@ -649,6 +796,15 @@ function FlowEdge({
       )}
     </>
   );
+}
+
+const lineButton =
+  "text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 flex size-7 items-center justify-center rounded-md outline-none focus-visible:ring-3 pointer-coarse:size-11";
+
+/** What a line's end is called, for people using a screen reader. */
+function endTitle(node: FlowNode | undefined): string {
+  if (node?.type === "step") return nodeTitle(node.data.node);
+  return node?.type === "trigger" ? "the trigger" : "a step";
 }
 
 /**

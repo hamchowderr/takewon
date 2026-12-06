@@ -30,6 +30,7 @@ import { CanvasBar, CanvasZoom, FitOnResize } from "./canvas-bar";
 
 import {
   BrandContext,
+  CANVAS_LINES,
   canvasEdge,
   edgeTypes,
   FIT_VIEW,
@@ -121,6 +122,7 @@ function VersionCanvas({ version }: { version: AutomationDraft }) {
               edges={flow.edges}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
+              style={CANVAS_LINES}
               minZoom={0.25}
               nodesDraggable={false}
               nodesConnectable={false}
