@@ -1156,8 +1156,15 @@ export default defineSchema({
         // An Agent step whose agent called a tool the dashboard carries out, waiting for
         // it (agentPause). Paused on purpose: stuck.ts leaves it alone.
         v.literal("paused"),
+        // An Agent step working once per file, waiting for its file steps (lib/agentFiles.ts).
+        v.literal("files"),
       ),
     ),
+    // One file of an Agent step that works once per file (lib/agentFiles.ts): the Agent
+    // step it belongs to, that step's node, and its file.
+    parentStepId: v.optional(v.id("runSteps")),
+    forNode: v.optional(v.string()),
+    agentFile: v.optional(v.string()),
     // An Agent step's paused agent run: the run and tool call on the agent server, the tool
     // and what the agent gave it, and once the work is done, its result (pickedUpAt).
     agentPause: v.optional(

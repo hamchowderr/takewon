@@ -3,11 +3,11 @@
 // broke without reporting, the step would say "Running" forever and the run never end.
 // This check ends such a step as failed, so the team hears about it and can pick the run
 // up where it stopped.
-import type { AutomationNode } from "@takewon/automation-core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { nodeOfStep } from "./lib/agentFiles";
 import { advance, failStep } from "./lib/runner";
 
 /** A step with nothing in flight and no news for this long has stopped moving. */
@@ -33,13 +33,15 @@ export async function isStuck(
     step.status !== "running" ||
     step.retryAt !== undefined ||
     step.stage === "wait" ||
-    step.stage === "paused"
+    step.stage === "paused" ||
+    // An Agent step working on its files waits for them; each file step is checked itself.
+    step.stage === "files"
   ) {
     return false;
   }
   const run = await ctx.db.get(step.runId);
   if (!run || (run.status !== "running" && run.status !== "waiting")) return false;
-  const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
+  const node = nodeOfStep(run, step);
   if (!node || node.kind === "automation") return false;
   const batch = await ctx.db
     .query("pickBatches")
