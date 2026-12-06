@@ -508,7 +508,7 @@ describe("alerts in a Teams channel", () => {
     ]);
     // A failure has no buttons, only the link to the run.
     expect(card.actions).toEqual([
-      { type: "Action.OpenUrl", title: "Open the run", url: "http://localhost:3000/" },
+      { type: "Action.OpenUrl", title: "Open the run in takewon", url: "http://localhost:3000/" },
     ]);
   });
 });
@@ -742,7 +742,7 @@ describe("an approval in Teams", () => {
         title: "Send back",
         data: { actionId: "takewon_alert_send_back", value: step._id },
       },
-      expect.objectContaining({ type: "Action.OpenUrl", title: "Open the run" }),
+      expect.objectContaining({ type: "Action.OpenUrl", title: "Open the run in takewon" }),
     ]);
   });
 
@@ -962,7 +962,7 @@ describe("the look of a Teams alert", () => {
     const { content } = teamsCard(alert, "Sent back by Maya Ortiz.");
     expect(content.body.at(-1)).toMatchObject({ text: "Sent back by Maya Ortiz." });
     expect(content.actions).toEqual([
-      { type: "Action.OpenUrl", title: "Open the run", url: "https://dash.test/runs/1" },
+      { type: "Action.OpenUrl", title: "Open the run in takewon", url: "https://dash.test/runs/1" },
     ]);
   });
 });
