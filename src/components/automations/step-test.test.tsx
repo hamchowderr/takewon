@@ -227,3 +227,21 @@ describe("testing a step with a past run", () => {
     expect(within(files).queryByText("t.mp4")).toBeNull();
   });
 });
+
+describe("testing with an earlier step's test", () => {
+  test("a test of an earlier step is offered by the step's name", () => {
+    answerQuery(api.runs.reachedStep, [
+      {
+        runId: "run_5",
+        startedAt: Date.UTC(2026, 11, 5, 18, 0),
+        startedWith: "episode-12.mp4",
+        testOf: "Write the post",
+      },
+    ]);
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Use a Past Run" }));
+    const list = screen.getByRole("list", { name: "Past runs" });
+    expect(within(list).getByText("Test of Write the post")).toBeTruthy();
+    expect(within(list).getByText(/, on episode-12\.mp4$/)).toBeTruthy();
+  });
+});

@@ -10,7 +10,7 @@ import { nodeTitle } from "@/lib/automations";
 type NodeContent = Omit<AutomationNode, "position">;
 
 export interface InsertSource {
-  /** The automation being edited; its last run gives the values. Absent before it is saved. */
+  /** The automation being edited; its latest runs and tests give the values. Absent before it is saved. */
   automationId?: string;
   /** The steps that run before this one, nearest first. */
   before: NodeContent[];
@@ -52,7 +52,7 @@ export function InsertData({
     <div id={id} className="bg-muted/50 flex flex-col gap-3 rounded-lg p-3">
       <p className="text-muted-foreground text-xs text-pretty">
         {last
-          ? "Values from the last run. Click one to put it in the prompt."
+          ? "Values from the latest runs and tests. Click one to put it in the prompt."
           : "Click one to put it in the prompt. Values show here once the automation has run."}
       </p>
       {groups.map((group) => (

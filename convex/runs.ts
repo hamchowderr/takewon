@@ -90,7 +90,8 @@ export const listForAutomation = query({
 
 /**
  * The automation's recent runs that finished every step before `nodeId`, newest first,
- * to test that step with what they made. Tests are left out.
+ * to test that step with what they made. A test counts, so a step can be tried with the
+ * answer an earlier step gave in its own test.
  */
 export const reachedStep = query({
   args: { automationId: v.id("automations"), nodeId: v.string() },
@@ -105,7 +106,6 @@ export const reachedStep = query({
       .take(30);
     const found = [];
     for (const run of runs) {
-      if (run.test !== undefined) continue;
       const steps = await ctx.db
         .query("runSteps")
         .withIndex("by_run", (q) => q.eq("runId", run._id))
@@ -115,6 +115,8 @@ export const reachedStep = query({
         runId: run._id,
         startedAt: run._creationTime,
         startedWith: startingFileName(run.trigger),
+        // For a test of one step: that step's name, as it was when tested.
+        testOf: run.test ? testName(run) : null,
       });
       if (found.length === 10) break;
     }
