@@ -87,6 +87,7 @@ import {
   CircleCheckBig,
   Workflow,
 } from "lucide-react";
+import { useReducedMotion } from "motion/react";
 import { type CSSProperties, createContext, useContext, useEffect, useRef, useState } from "react";
 
 import {
@@ -99,6 +100,7 @@ import {
   triggerSummary,
 } from "@/lib/automations";
 import { CATEGORY_LABELS } from "@/lib/catalog";
+import { useDark } from "@/lib/use-dark";
 import { cn } from "@/lib/utils";
 
 import { STEP_ICONS } from "./step-icons";
@@ -601,6 +603,26 @@ export const CANVAS_LINES = {
   "--xy-connectionline-stroke-width-default": "2",
 } as CSSProperties;
 
+/** On a run, a line files went along: the colour of a finished step (its tile's border). */
+const LINE_DONE = {
+  light: "var(--color-emerald-600, oklch(0.596 0.145 163.225))",
+  dark: "var(--color-emerald-400, oklch(0.765 0.177 163.223))",
+};
+/**
+ * A line's colour on a run: the running colour into a step working now, the finished
+ * colour where files went, otherwise the plain line colour (undefined).
+ */
+export function runLineColour(
+  data: { passed?: number; running?: boolean } | undefined,
+  dark: boolean,
+): string | undefined {
+  if (data?.running) return "var(--primary)";
+  if (data?.passed) return dark ? LINE_DONE.dark : LINE_DONE.light;
+  return undefined;
+}
+
+/** How long the dot on a line into a running step takes to go along it. */
+const DOT_SECONDS = 1.6;
 /** A line's colour while the pointer is on it. */
 const LINE_HOVER = "color-mix(in oklab, var(--foreground) 70%, var(--muted-foreground))";
 /** How long a line's buttons stay once the pointer leaves it, so the pointer can reach them. */
@@ -700,8 +722,11 @@ function FlowEdge({
       if (!on(lineRef.current) && !on(toolsRef.current)) setHovered(false);
     }, LEAVE_DELAY);
   };
-  // On a run: how many files went along this line, once the step before has finished.
-  const passed = (data as { passed?: number } | undefined)?.passed;
+  // On a run: how many files went along this line, once the step before has finished,
+  // and whether the step it leads to is working now.
+  const { passed, running } = (data ?? {}) as { passed?: number; running?: boolean };
+  const dark = useDark();
+  const still = useReducedMotion();
   const { segments, labelX, labelY } = linePath({
     sourceX,
     sourceY,
@@ -716,9 +741,11 @@ function FlowEdge({
     vectorEffect: "non-scaling-stroke",
     ...(failing
       ? { stroke: "var(--destructive)", strokeDasharray: "6 5" }
-      : hovered && insert && !selected
-        ? { stroke: LINE_HOVER }
-        : {}),
+      : running || passed
+        ? { stroke: runLineColour({ passed, running }, dark) }
+        : hovered && insert && !selected
+          ? { stroke: LINE_HOVER }
+          : {}),
   };
   const showTools = Boolean(insert) && (hovered || Boolean(selected));
   return (
@@ -739,6 +766,23 @@ function FlowEdge({
             style={lineStyle}
           />
         ))}
+        {running && !still && (
+          // A dot going along the line, as in React Flow UI's animated SVG edge.
+          <circle
+            r={5}
+            fill="var(--primary)"
+            stroke="var(--background)"
+            strokeWidth={2}
+            data-dot={id}
+            aria-hidden="true"
+          >
+            <animateMotion
+              dur={`${DOT_SECONDS}s`}
+              repeatCount="indefinite"
+              path={segments.join(" ")}
+            />
+          </circle>
+        )}
       </g>
       {insert && showTools && (
         <EdgeToolbar

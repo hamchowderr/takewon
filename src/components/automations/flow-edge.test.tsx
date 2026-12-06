@@ -4,7 +4,14 @@ import { describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/test/render";
 
-import { edgeTypes, flowEdge, InsertOnEdgeContext, linePath } from "./flow-nodes";
+// Whether the person asked their system for less motion; motion/react reads it.
+const motion = vi.hoisted(() => ({ still: false }));
+vi.mock("motion/react", async (original) => ({
+  ...(await original<typeof import("motion/react")>()),
+  useReducedMotion: () => motion.still,
+}));
+
+import { edgeTypes, flowEdge, InsertOnEdgeContext, linePath, runLineColour } from "./flow-nodes";
 
 // Two plain boxes with their handles already measured, so React Flow draws the line
 // between them without a browser laying the page out.
@@ -127,6 +134,46 @@ describe("a line in the editor", () => {
     fireEvent.pointerEnter(line);
     expect(screen.getByRole("button", { name: "Add a step here" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove this line" })).toBeNull();
+  });
+});
+
+describe("lines on a run", () => {
+  const stroke = (line: Element) =>
+    (line.querySelector("path.react-flow__edge-path") as SVGPathElement).style.stroke;
+
+  test("a line files went along is the colour of a finished step, with its count", () => {
+    const line = showLine({ edge: { data: { passed: 3 } } });
+    expect(stroke(line)).toContain("emerald-600");
+    expect(screen.getByText("3 files")).toBeTruthy();
+  });
+
+  test("its arrow takes the same colour, lighter in dark mode", () => {
+    expect(runLineColour({ running: true, passed: 2 }, false)).toBe("var(--primary)");
+    expect(runLineColour({ passed: 2 }, false)).toContain("emerald-600");
+    expect(runLineColour({ passed: 2 }, true)).toContain("emerald-400");
+    expect(runLineColour({ passed: 0 }, false)).toBeUndefined();
+  });
+
+  test("a line nothing has gone along yet keeps the plain colour", () => {
+    const line = showLine({});
+    expect(stroke(line)).toBe("");
+  });
+
+  test("the line into a working step has a dot going along it", () => {
+    const line = showLine({ edge: { data: { running: true } } });
+    expect(stroke(line)).toBe("var(--primary)");
+    expect(line.querySelector("circle[data-dot] animateMotion")).not.toBeNull();
+  });
+
+  test("with less motion asked for, the line keeps its colour but no dot moves", () => {
+    motion.still = true;
+    try {
+      const line = showLine({ edge: { data: { running: true } } });
+      expect(stroke(line)).toBe("var(--primary)");
+      expect(line.querySelector("circle[data-dot]")).toBeNull();
+    } finally {
+      motion.still = false;
+    }
   });
 });
 
