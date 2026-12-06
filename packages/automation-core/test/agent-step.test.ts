@@ -96,3 +96,11 @@ describe("Agent node type", () => {
     expect(canFailOver("agent")).toBe(true);
   });
 });
+
+describe("once per file or once for all", () => {
+  it("works through files one at a time by default, and reads the setting", () => {
+    expect(agentStepSettings({}).files).toBe("each");
+    expect(agentStepSettings({ files: "all" }).files).toBe("all");
+    expect(agentStepSettings({ files: "sometimes" }).files).toBe("each");
+  });
+});

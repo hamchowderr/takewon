@@ -61,6 +61,7 @@ import type * as leftBehind from "../leftBehind.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_adFiles from "../lib/adFiles.js";
 import type * as lib_agentBrief from "../lib/agentBrief.js";
+import type * as lib_agentFiles from "../lib/agentFiles.js";
 import type * as lib_agentSignIn from "../lib/agentSignIn.js";
 import type * as lib_agentStep from "../lib/agentStep.js";
 import type * as lib_agentToken from "../lib/agentToken.js";
@@ -316,6 +317,7 @@ declare const fullApi: ApiFromModules<{
   "lib/access": typeof lib_access;
   "lib/adFiles": typeof lib_adFiles;
   "lib/agentBrief": typeof lib_agentBrief;
+  "lib/agentFiles": typeof lib_agentFiles;
   "lib/agentSignIn": typeof lib_agentSignIn;
   "lib/agentStep": typeof lib_agentStep;
   "lib/agentToken": typeof lib_agentToken;

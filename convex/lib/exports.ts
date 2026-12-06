@@ -109,7 +109,11 @@ export function finishedFiles(run: Doc<"runs">, steps: Doc<"runSteps">[]): strin
   const edges = run.edges as { source: string }[];
   const feeds = new Set(edges.map((edge) => edge.source));
   const files = steps
-    .filter((step) => step.status === "done" && !feeds.has(step.nodeId))
+    // A file step of an Agent step set to once per file hands its file to that step.
+    .filter(
+      (step) =>
+        step.status === "done" && step.parentStepId === undefined && !feeds.has(step.nodeId),
+    )
     .flatMap((step) => step.outputs);
   return [...new Set(files)];
 }
