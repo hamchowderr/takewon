@@ -384,7 +384,10 @@ const tile =
   "bg-card relative flex size-20 items-center justify-center border border-transparent shadow-[0_1px_2px_rgb(0_0_0/0.05),0_6px_16px_-4px_rgb(0_0_0/0.10)] transition-[box-shadow,border-color]";
 const caption =
   "pointer-events-none absolute top-full left-1/2 mt-2 grid w-44 -translate-x-1/2 text-center leading-tight";
-const handle = "!size-2.5 !border-2 !border-background !bg-muted-foreground";
+// A point grows when pointed at, as n8n's do, and the one a dragged line would join turns
+// the main colour (React Flow marks it .valid once the line could be kept).
+const handle =
+  "!size-2.5 !border-2 !border-background !bg-muted-foreground transition-[scale,background-color] duration-150 ease-out hover:scale-150 [&.valid]:!bg-primary [&.valid]:scale-150 motion-reduce:transition-none";
 const plus =
   "nodrag bg-card text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring/50 absolute left-full ml-10 flex -translate-y-1/2 items-center justify-center rounded-md shadow-xs outline-none before:pointer-events-none before:absolute before:right-full before:h-0.5 before:w-10 before:bg-[var(--xy-edge-stroke-default)] focus-visible:ring-3 pointer-coarse:after:absolute pointer-coarse:after:-inset-3";
 /** How far down the tile each way out of an If sits, in percent: Yes above, No below. */
