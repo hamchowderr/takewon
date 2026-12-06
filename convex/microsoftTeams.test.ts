@@ -78,6 +78,10 @@ beforeEach(() => {
         ? Response.json({ access_token: "bot-token" })
         : Response.json({ error: "invalid_client" }, { status: 401 });
     }
+    if (url === `${SERVICE}/v3/teams/${encodeURIComponent(TEAM_ID)}`) {
+      if (auth !== "Bearer bot-token") return new Response("no", { status: 401 });
+      return Response.json({ id: TEAM_ID, name: "Video team" });
+    }
     if (url === `${SERVICE}/v3/teams/${encodeURIComponent(TEAM_ID)}/conversations`) {
       if (auth !== "Bearer bot-token") return new Response("no", { status: 401 });
       return Response.json({
@@ -429,6 +433,40 @@ describe("alerts in a Teams channel", () => {
       await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
     ).toMatchObject({
       organization: { alertChannel: { id: "19:edits@thread.tacv2", name: "Video team › Edits" } },
+    });
+  });
+
+  test("when Teams left the team's name out, it is asked for and kept", async () => {
+    const setup = await setUp();
+    await linkOrganization(setup);
+    await askPerson(setup.t, {
+      tenantId: TENANT,
+      aadObjectId: JORDAN.id,
+      teamId: TEAM_ID,
+      serviceUrl: SERVICE,
+    });
+    expect(
+      await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({ teamsSeen: [""] });
+    expect(
+      await setup.owner.as.action(api.microsoftTeams.channels, { organizationId: setup.team }),
+    ).toEqual([
+      { id: TEAM_ID, name: "General", teamName: "Video team" },
+      { id: "19:edits@thread.tacv2", name: "Edits", teamName: "Video team" },
+    ]);
+    expect(
+      await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({ teamsSeen: ["Video team"] });
+    expect(
+      await setup.owner.as.action(api.microsoftTeams.setAlertChannel, {
+        organizationId: setup.team,
+        channelId: TEAM_ID,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({
+      organization: { alertChannel: { id: TEAM_ID, name: "Video team › General" } },
     });
   });
 
