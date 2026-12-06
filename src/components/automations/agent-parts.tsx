@@ -6,7 +6,7 @@ import {
   agentToolsOf,
   getNodeType,
 } from "@takewon/automation-core";
-import { BrainCircuit, Cpu, type LucideIcon, Plus, Wrench } from "lucide-react";
+import { Brain, History, type LucideIcon, Plus, Wrench } from "lucide-react";
 import { createContext, useContext, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -30,13 +30,18 @@ type Circle = {
   label: string;
   title: string;
   icon: LucideIcon;
+  /** The icon's colour; a tool takes its step's own. */
+  tint?: string;
   part: AgentPart;
   /** A part not set yet: drawn faint, with a plus. */
   empty?: boolean;
 };
 
 /** The circles under an Agent step, in n8n's order: model, memory, then tools. */
-export function agentCircles(input: Record<string, unknown>): Circle[] {
+/** How a step looks on the canvas, so a tool shows the same icon as the step it runs. */
+export type ToolLook = (type: string) => { icon: LucideIcon; tint: string } | undefined;
+
+export function agentCircles(input: Record<string, unknown>, toolLook?: ToolLook): Circle[] {
   const settings = agentStepSettings(input);
   const tools = agentToolsOf(input.tools);
   const fallback = AGENT_MODELS.find((model) => model.id === settings.fallbackModel);
@@ -47,7 +52,7 @@ export function agentCircles(input: Record<string, unknown>): Circle[] {
       title: fallback
         ? `Your team's model, then ${fallback.name} if it fails`
         : "Your team's model",
-      icon: Cpu,
+      icon: Brain,
       part: { part: "model" },
     },
     settings.memory
@@ -55,25 +60,27 @@ export function agentCircles(input: Record<string, unknown>): Circle[] {
           key: "memory",
           label: "Memory",
           title: "Remembers between runs of this automation",
-          icon: BrainCircuit,
+          icon: History,
           part: { part: "memory" },
         }
       : {
           key: "memory",
           label: "Memory",
           title: "Remembers nothing between runs. Click to turn it on.",
-          icon: BrainCircuit,
+          icon: History,
           part: { part: "memory" },
           empty: true,
         },
   ];
   tools.slice(0, SHOWN_TOOLS).forEach((tool, index) => {
     const title = getNodeType(tool.type)?.title ?? tool.name;
+    const look = toolLook?.(tool.type);
     circles.push({
       key: `tool-${index}`,
       label: title,
       title: `Tool: ${title}`,
-      icon: Wrench,
+      icon: look?.icon ?? Wrench,
+      tint: look?.tint,
       part: { part: "tools", tool: index },
     });
   });
@@ -143,10 +150,18 @@ const diamond =
  * each part. They belong to the step: they are not steps of their own and are not saved apart,
  * so they move with the box and cannot be joined to anything else.
  */
-export function AgentParts({ nodeId, input }: { nodeId: string; input: Record<string, unknown> }) {
+export function AgentParts({
+  nodeId,
+  input,
+  toolLook,
+}: {
+  nodeId: string;
+  input: Record<string, unknown>;
+  toolLook?: ToolLook;
+}) {
   const pick = useContext(AgentPartsContext);
   const [pointed, setPointed] = useState<string | null>(null);
-  const circles = agentCircles(input);
+  const circles = agentCircles(input, toolLook);
   const centres = partCentres(circles.length);
   const left = Math.min(0, centres[0] - 40);
   const right = Math.max(AGENT_WIDTH, centres[centres.length - 1] + 40);
@@ -202,7 +217,7 @@ export function AgentParts({ nodeId, input }: { nodeId: string; input: Record<st
                   <Plus className="text-muted-foreground size-4" aria-hidden="true" />
                 ) : (
                   <circle.icon
-                    className="size-4 text-teal-700 dark:text-teal-400"
+                    className={cn("size-5", circle.tint ?? "text-teal-700 dark:text-teal-400")}
                     strokeWidth={1.8}
                     aria-hidden="true"
                   />
