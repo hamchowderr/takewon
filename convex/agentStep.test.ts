@@ -510,16 +510,16 @@ async function connectToolkit(t: ReturnType<typeof backend>) {
   });
 }
 
-describe("Agent step tools", () => {
-  const TRIM = {
-    type: "step:video-trim",
-    name: "trim_video",
-    whenToUse: "When the clip is too long.",
-    fixed: { start: "00:00:00" },
-    decides: ["end"],
-    maxUses: 1,
-  };
+const TRIM = {
+  type: "step:video-trim",
+  name: "trim_video",
+  whenToUse: "When the clip is too long.",
+  fixed: { start: "00:00:00" },
+  decides: ["end"],
+  maxUses: 1,
+};
 
+describe("Agent step tools", () => {
   test("the agent is told its tools, and a tool call runs as a job and picks the agent up", async () => {
     vi.useFakeTimers();
     const asked = agentReplies([
@@ -1236,5 +1236,69 @@ describe("an Agent step once per file or once for all", () => {
     const { agent } = await state();
     const later = Date.now() + 3 * STUCK_AFTER_MS;
     expect(await t.run((ctx) => isStuck(ctx, agent, later))).toBe(false);
+  });
+});
+
+describe("the run page for an Agent step once per file", () => {
+  test("shows each file with its answer, and a file waiting on a person", async () => {
+    vi.useFakeTimers();
+    agentReplies([
+      { body: { paused: { ...PAUSED, input: { file: "part 1.mp4", end: "00:00:30" } } } },
+      { body: { answer: { text: "Fine as it is." } } },
+      { body: { answer: { text: "Left it whole." } } },
+    ]);
+    const { t, start, state, maya } = await setUp({
+      prompt: "Trim it.",
+      tools: [{ ...TRIM, askFirst: true }],
+    });
+    await connectToolkit(t);
+    await start({ files: CLIPS.slice(0, 2) });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const { run, agent } = await state();
+    expect(run.status).toBe("waiting");
+    const page = await maya.as.query(api.runs.get, { runId: run._id });
+    // The run page lists the Agent step once, with its files under it.
+    expect(page!.steps.map((one) => one.nodeId)).toEqual(["agent", "after"]);
+    const files = page!.steps.find((one) => one._id === agent._id)!.files!;
+    expect(files.map((one) => [one.file, one.status])).toEqual([
+      ["part 1.mp4", "waiting_approval"],
+      ["part 2.mp4", "done"],
+    ]);
+    expect(files[0].toolAsk).toMatchObject({ tool: "trim_video" });
+    expect(files[0].approval).toMatchObject({ mayDecide: true });
+    expect(files[1].answer).toEqual({ text: "Fine as it is." });
+    expect(files[1].approval).toBeNull();
+    const waiting = await maya.as.query(api.runs.waitingApprovals, {
+      organizationId: run.organizationId,
+    });
+    expect(waiting.map((one) => one.runStepId)).toEqual([files[0]._id]);
+
+    // Saying no from the run page lets that file's agent carry on.
+    await maya.as.mutation(api.runs.decide, {
+      runStepId: files[0]._id,
+      approved: false,
+      reason: "Keep it whole.",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const done = await maya.as.query(api.runs.get, { runId: run._id });
+    const after = done!.steps.find((one) => one._id === agent._id)!;
+    expect(after.status).toBe("done");
+    expect(after.files!.map((one) => one.answer)).toEqual([
+      { text: "Left it whole." },
+      { text: "Fine as it is." },
+    ]);
+    expect(done!.status).toBe("done");
+  });
+
+  test("a step set to once for all has no files list", async () => {
+    vi.useFakeTimers();
+    answersPerFile();
+    const { t, start, state, maya } = await setUp({ prompt: "Describe them.", files: "all" });
+    await start({ files: CLIPS.slice(0, 2) });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { run } = await state();
+    const page = await maya.as.query(api.runs.get, { runId: run._id });
+    expect(page!.steps.find((one) => one.nodeId === "agent")!.files).toBeNull();
   });
 });
