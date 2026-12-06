@@ -21,6 +21,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -226,12 +227,11 @@ function SendEmailForm() {
               className="max-w-xs"
             />
             {timing === "later" && (
-              <Input
-                type="datetime-local"
-                aria-label="Send at"
+              <DateTimePicker
+                label="Send at"
                 value={sendAt}
-                onChange={(event) => setSendAt(event.target.value)}
-                className="max-w-xs"
+                onChange={setSendAt}
+                className="max-w-sm"
               />
             )}
           </Field>
