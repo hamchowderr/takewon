@@ -15,7 +15,7 @@ The list of features and editions is one package, `@takewon/license` (`packages/
 
 ## The gate
 
-`convex/lib/plan.ts` decides what a copy may use, on every call (`planFor(ctx)`). `requireFeature(ctx, "client_review")` refuses a paid feature the copy's edition does not include, with the message "Client Review needs a Takewon licence key."
+`convex/lib/plan.ts` decides what a copy may use, on every call (`planFor(ctx)`). `requireFeature(ctx, "client_review")` refuses a paid feature the copy's edition does not include, with the message "Client Review needs a takewon licence key." The agent and MCP pass that message on as it is. A second team is refused the same way ("More Than One Team needs a takewon licence key."), not with Better Auth's own words.
 
 During the beta nothing is locked: while the Convex setting `LICENSE_GATES` is unset, every feature is on, and the hosted edition keeps every feature on until hosted plans ship. With `LICENSE_GATES=on`, a self-hosted copy runs as what its licence key says, or as Community without a valid key. The key pasted in the app (`convex/licence.ts`, one row in `licenceKey`) wins over the Convex setting `TAKEWON_LICENSE_KEY`. Only the person who runs the copy may change it: the `OPERATOR_EMAILS` people when that is set, otherwise the first account on the copy. The limits on people per team and teams per person come from the edition list, with any numbers the key sets on top (`Plan.quotas`).
 
@@ -56,5 +56,6 @@ Core code reaches paid code only at these places. ESLint (`no-restricted-imports
 
 - Name the file `name.paid.ts(x)`, or put it in a `.paid` folder. Convex function files can have only one dot, so paid Convex functions go in `convex/paid/` and are called as `api.paid.<file>.<name>`.
 - Call `requireFeature(...)` in the mutations and actions that turn the feature on.
+- In the app, keep the control in view: `useFeatureLock(feature)` (`src/components/plan/locked-feature.tsx`) says whether the copy leaves it out; disable the control and show `<LockedFeature lock={lock} />` under it, which names the feature and links to the pricing page and Plan & Usage for the copy's owner.
 - Keep the core working without it: reach it through a seam that hides the paid part, and list the seam above.
 - No licence header in paid files; the folder or file name is what puts them under the Takewon License.

@@ -62,7 +62,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { membersOf } from "./lib/members";
-import type { Feature } from "@takewon/license";
+import { FEATURE_LABELS, type Feature } from "@takewon/license";
 import { planFor } from "./lib/plan";
 import { isMember, requireMember } from "./lib/authz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
@@ -205,7 +205,7 @@ export function automationProblem(
       approvalSettings(node.input).reviewers.length > 0 &&
       !features.includes("approvals")
     ) {
-      return `${title}: asking named reviewers needs a takewon licence key.`;
+      return `${title}: asking named reviewers is part of ${FEATURE_LABELS.approvals}, which needs a takewon licence key.`;
     }
   }
   const all = { trigger, ...more, nodes, edges } as AutomationDraft;
@@ -1478,8 +1478,7 @@ export const testStepFromRun = mutation({
         ...automation,
         nodes: [...automation.nodes.filter((each) => kept.has(each.id)), node],
         edges: automation.edges.filter(
-          (edge) =>
-            kept.has(edge.source) && (kept.has(edge.target) || edge.target === node.id),
+          (edge) => kept.has(edge.source) && (kept.has(edge.target) || edge.target === node.id),
         ),
       },
       "manual",
