@@ -31,7 +31,7 @@ describe("Settings, B-Roll", () => {
     renderInApp(<BrollCard />);
     expect(screen.getByText("4 videos ready as B-Roll")).toBeInTheDocument();
     expect(screen.getByText(/9 of 12 videos looked at, 1 being looked at now/)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Look at 2 videos" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Look at 2 Videos" }));
     expect(look).toHaveBeenCalledWith({ organizationId: TEAM.id });
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Looking at 2 videos"));
   });

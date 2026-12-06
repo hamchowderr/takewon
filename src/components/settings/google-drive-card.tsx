@@ -42,9 +42,9 @@ export const GOOGLE_DRIVE_RESULTS: Record<string, { ok: boolean; text: string }>
 };
 
 const IMPORT_TEXT = {
-  importing: "Coming in",
+  importing: "Coming In",
   done: "In the Library",
-  failed: "Did not come in",
+  failed: "Did Not Come In",
   duplicate: "Already in the Library",
 } as const;
 
@@ -139,7 +139,11 @@ export function GoogleDriveCard() {
     <SettingsSection data-google-drive-card>
       <SettingsTabs
         label="Google Drive"
-        tabs={filesTabs({ connected: me !== null, needsSignIn: me?.signInLost === true, history: drive.imports.length > 0 || sent.length > 0 })}
+        tabs={filesTabs({
+          connected: me !== null,
+          needsSignIn: me?.signInLost === true,
+          history: drive.imports.length > 0 || sent.length > 0,
+        })}
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
           <section className="flex flex-col gap-3" aria-label="Your Google Drive">
@@ -332,7 +336,13 @@ type LastScan = { folders: ScannedDriveFolder[]; partial: boolean } | null;
  * boxes. One press watches the ticked folders, brings in what is in them, and stops
  * watching the ones unticked.
  */
-function DriveFolders({ watched, lastScan }: { watched: WatchedDriveFolder[]; lastScan: LastScan }) {
+function DriveFolders({
+  watched,
+  lastScan,
+}: {
+  watched: WatchedDriveFolder[];
+  lastScan: LastScan;
+}) {
   const team = useActiveTeam();
   const scan = useAction(api.googleDrive.scan);
   const pullIn = useAction(api.googleDrive.pullIn);
@@ -445,7 +455,7 @@ function DriveFolders({ watched, lastScan }: { watched: WatchedDriveFolder[]; la
         : "Bring In";
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Folders with media">
+    <section className="flex flex-col gap-3" aria-label="Folders With Media">
       <div className="flex flex-col gap-0.5">
         <p className="text-sm font-medium">Folders With Videos, Sounds or Pictures</p>
         <p className="text-muted-foreground text-sm">
@@ -487,7 +497,7 @@ function DriveFolders({ watched, lastScan }: { watched: WatchedDriveFolder[]; la
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search folders"
-                aria-label="Search folders"
+                aria-label="Search Folders"
                 className="pl-8"
               />
             </div>

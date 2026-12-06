@@ -13,7 +13,7 @@ describe("the MCP settings", () => {
     renderInApp(<McpSettings />);
     expect(screen.getByRole("button", { name: "Copy the MCP server address" })).toBeTruthy();
     const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-    expect(tabs).toEqual(["Claude", "ChatGPT", "Cursor", "Claude Code", "n8n", "Other apps"]);
+    expect(tabs).toEqual(["Claude", "ChatGPT", "Cursor", "Claude Code", "n8n", "Other Apps"]);
     expect(screen.getByRole("tabpanel").textContent).toContain("Add custom connector");
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText("Nothing is connected yet.")).toBeTruthy();
@@ -37,7 +37,7 @@ describe("the MCP settings", () => {
     expect(n8n).toContain("Register Client Automatically");
     expect(n8n).toContain("Server URL");
     expect(n8n).toContain("sign in and pick the team");
-    fireEvent.click(screen.getByRole("tab", { name: /Other apps/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Other Apps/ }));
     expect(screen.getByRole("tabpanel").textContent).toContain("sign in and pick the team");
     for (const tab of screen.getAllByRole("tab")) {
       fireEvent.click(tab);
@@ -60,7 +60,7 @@ describe("the MCP settings", () => {
     ]);
     const disconnect = mutationOf(api.oauth.disconnect);
     renderInApp(<McpSettings />);
-    const row = within(screen.getByRole("list", { name: "Connected apps" })).getByRole("listitem");
+    const row = within(screen.getByRole("list", { name: "Connected Apps" })).getByRole("listitem");
     expect(row.textContent).toMatch(/Claude.*you.*not used yet/);
     fireEvent.click(within(row).getByRole("button", { name: "Disconnect" }));
     await waitFor(() =>

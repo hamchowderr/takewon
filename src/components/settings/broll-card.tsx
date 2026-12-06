@@ -116,7 +116,7 @@ function StockKey({
           </Button>
         </form>
       ) : (
-        <span className="text-muted-foreground text-sm">Not set up</span>
+        <span className="text-muted-foreground text-sm">Not Set Up</span>
       )}
     </SettingRow>
   );
@@ -154,7 +154,7 @@ export function BrollCard() {
   return (
     <div className="flex flex-col gap-10" data-broll-settings>
       <SettingsSection
-        title="Your library"
+        title="Your Library"
         description={
           <>
             Add B-Roll looks for footage in your{" "}
@@ -178,7 +178,7 @@ export function BrollCard() {
         >
           {status.manager && waiting > 0 && (
             <Button size="sm" variant="outline" disabled={busy} onClick={look}>
-              {busy ? "Starting" : `Look at ${plural(waiting, "video")}`}
+              {busy ? "Starting" : `Look at ${plural(waiting, "Video")}`}
             </Button>
           )}
         </SettingRow>
@@ -186,7 +186,7 @@ export function BrollCard() {
 
       {sites.length > 0 && (
         <SettingsSection
-          title="Free stock"
+          title="Free Stock"
           description="When your library has nothing that fits, runs can use free stock footage. It is free to use in your videos, and each run shows where every clip came from."
         >
           <div className="flex flex-col gap-4">

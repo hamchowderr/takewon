@@ -39,9 +39,9 @@ export const MEET_RESULTS: Record<string, { ok: boolean; text: string }> = {
 };
 
 const STATUS_TEXT = {
-  importing: "Coming in",
+  importing: "Coming In",
   done: "In the Library",
-  failed: "Did not come in",
+  failed: "Did Not Come In",
   duplicate: "Already in the Library",
 } as const;
 
@@ -127,7 +127,7 @@ export function GoogleMeetCard() {
         ]}
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
-          <section className="flex flex-col gap-3" aria-label="Your Google account">
+          <section className="flex flex-col gap-3" aria-label="Your Google Account">
             {meet.me ? (
               <>
                 <div className="flex items-center justify-between gap-3 text-sm">
@@ -173,7 +173,7 @@ export function GoogleMeetCard() {
                     }
                   />
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="meet-auto">Bring in new recordings by themselves</Label>
+                    <Label htmlFor="meet-auto">Bring In New Recordings by Themselves</Label>
                     <p className="text-muted-foreground text-sm">
                       When Meet finishes saving a recording of a meeting you organize, its video
                       goes to the Library within a few minutes and starts any automation set to run

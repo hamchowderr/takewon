@@ -292,7 +292,7 @@ export function CaptionsCard({
         <TabsContent value="shapes">
           <SettingsSection
             description="Used by a caption step that does not pick its own style."
-            aria-label="Style for each shape"
+            aria-label="Style for Each Shape"
           >
             <div className="flex flex-col gap-4">
               {CAPTION_SHAPES.map(({ shape, label, example }) => (
@@ -341,7 +341,7 @@ export function CaptionsCard({
         <TabsContent value="words">
           <SettingsSection
             description="Words the transcript gets wrong, and how to write them. One word each."
-            aria-label="Word fixes"
+            aria-label="Word Fixes"
           >
             {shown.fixes.length > 0 ? (
               <ul className="flex flex-col gap-2">
@@ -487,7 +487,7 @@ function StyleEditor({
           />
         </LookField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <LookField label="Word effect" htmlFor={id("effect")}>
+          <LookField label="Word Effect" htmlFor={id("effect")}>
             <Select
               value={effect}
               disabled={!canEdit}
@@ -509,7 +509,7 @@ function StyleEditor({
             </Select>
           </LookField>
           <ColourField
-            label="Highlight colour"
+            label="Highlight Colour"
             id={id("word")}
             value={look.word_color}
             fallback="#FFFF00"
@@ -561,7 +561,7 @@ function StyleEditor({
             disabled={!canEdit}
             onCheckedChange={(all_caps) => set({ all_caps })}
           />
-          All capitals
+          All Capitals
         </label>
         <label className="flex items-center gap-2 text-sm font-medium">
           <Switch
@@ -569,7 +569,7 @@ function StyleEditor({
             disabled={!canEdit}
             onCheckedChange={(box) => set({ box })}
           />
-          On a box
+          On a Box
         </label>
         <label className="flex items-center gap-2 text-sm font-medium">
           <Switch
@@ -605,7 +605,7 @@ function StyleEditor({
                   onChange={(event) => set({ font_family: event.target.value || undefined })}
                 />
               </LookField>
-              <LookField label="Text size" htmlFor={id("size")} hint="Pixels on a 1080p video.">
+              <LookField label="Text Size" htmlFor={id("size")} hint="Pixels on a 1080p video.">
                 <Input
                   id={id("size")}
                   type="number"
@@ -616,7 +616,7 @@ function StyleEditor({
                   onChange={(event) => number("font_size", event.target.value)}
                 />
               </LookField>
-              <LookField label="Words per line" htmlFor={id("words")}>
+              <LookField label="Words per Line" htmlFor={id("words")}>
                 <Input
                   id={id("words")}
                   type="number"
@@ -628,7 +628,7 @@ function StyleEditor({
                 />
               </LookField>
               <ColourField
-                label="Text colour"
+                label="Text Colour"
                 id={id("line")}
                 value={look.line_color}
                 fallback="#FFFFFF"
@@ -637,7 +637,7 @@ function StyleEditor({
               />
               {look.box && (
                 <ColourField
-                  label="Box colour"
+                  label="Box Colour"
                   id={id("box-colour")}
                   value={look.box_color}
                   fallback="#000000"
@@ -646,7 +646,7 @@ function StyleEditor({
                 />
               )}
               <ColourField
-                label="Outline colour"
+                label="Outline Colour"
                 id={id("outline-colour")}
                 value={look.outline_color}
                 fallback="#000000"

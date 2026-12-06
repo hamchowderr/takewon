@@ -220,7 +220,7 @@ export function DiscordCard() {
         </p>
       ) : (
         <>
-          <section className="flex flex-col gap-3" aria-label="Your Discord servers">
+          <section className="flex flex-col gap-3" aria-label="Your Discord Servers">
             {discord.servers.length > 0 ? (
               <ul className="flex flex-col gap-2 text-sm">
                 {discord.servers.map((server) => (
@@ -271,7 +271,7 @@ export function DiscordCard() {
                   {busy === "server"
                     ? "Opening Discord"
                     : discord.servers.length
-                      ? "Add to another server"
+                      ? "Add to Another Server"
                       : "Add to Discord"}
                 </Button>
               </div>
@@ -283,8 +283,8 @@ export function DiscordCard() {
           )}
 
           {discord.servers.length > 0 && (
-            <section className="flex flex-col gap-2" aria-label="Your Discord account">
-              <p className="text-sm font-medium">Your Discord account</p>
+            <section className="flex flex-col gap-2" aria-label="Your Discord Account">
+              <p className="text-sm font-medium">Your Discord Account</p>
               {discord.me ? (
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <span>
@@ -319,7 +319,7 @@ export function DiscordCard() {
                       disabled={busy !== null}
                       onClick={() => go("person")}
                     >
-                      {busy === "person" ? "Opening Discord" : "Connect my Discord"}
+                      {busy === "person" ? "Opening Discord" : "Connect My Discord"}
                     </Button>
                   </div>
                 </>

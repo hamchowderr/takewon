@@ -85,12 +85,12 @@ describe("the Google Meet card", () => {
       "href",
       "/library",
     );
-    expect(screen.getByText("Did not come in")).toBeInTheDocument();
+    expect(screen.getByText("Did Not Come In")).toBeInTheDocument();
     expect(screen.getByText(/Connect your toolkit first/)).toBeInTheDocument();
     await openTab("Connection");
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("switch", { name: /Bring in new recordings/ }));
+    await user.click(screen.getByRole("switch", { name: /Bring In New Recordings/ }));
     expect(setAuto).toHaveBeenCalledWith({ organizationId: TEAM.id, autoImport: false });
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(disconnect).toHaveBeenCalledWith({ organizationId: TEAM.id });
@@ -138,7 +138,7 @@ describe("the Google Meet card", () => {
     const user = userEvent.setup();
     await openTab("Past Recordings");
     expect(screen.getByText(/however old/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Find recordings" }));
+    await user.click(screen.getByRole("button", { name: "Find Recordings" }));
     expect(
       await screen.findByText("5 recordings in your Drive. 3 not in the Library yet."),
     ).toBeInTheDocument();
@@ -200,7 +200,7 @@ describe("the Google Meet card", () => {
     renderInApp(<GoogleMeetCard />);
     const user = userEvent.setup();
     await openTab("Past Recordings");
-    await user.click(screen.getByRole("button", { name: "Find recordings" }));
+    await user.click(screen.getByRole("button", { name: "Find Recordings" }));
     expect(await screen.findByText(/Showing the newest 2,000/)).toBeInTheDocument();
     await user.click(
       screen.getByRole("checkbox", {
@@ -243,13 +243,13 @@ describe("the Google Meet card", () => {
     await user.click(shared);
     expect(setShared).toHaveBeenCalledWith({ organizationId: TEAM.id, includeShared: true });
     await openTab("Past Recordings");
-    await user.click(screen.getByRole("button", { name: "Find recordings" }));
+    await user.click(screen.getByRole("button", { name: "Find Recordings" }));
     expect(
       await screen.findByText(
         "1 recording in your Drive, 1 shared with you. 1 not in the Library yet.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("Shared with you", { selector: "[data-slot=badge]" })).toBeVisible();
+    expect(screen.getByText("Shared With You", { selector: "[data-slot=badge]" })).toBeVisible();
     expect(screen.getByText(/from Andrew Fink/)).toBeInTheDocument();
   });
 

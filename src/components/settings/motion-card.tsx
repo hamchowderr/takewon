@@ -315,7 +315,7 @@ export function MotionCard({
                       />
                       <Choice
                         id="motion-busy"
-                        label="How busy"
+                        label="How Busy"
                         description="How often pieces come in. Light leaves long stretches clear."
                         value={shown.style.busy}
                         options={MOTION_BUSY}
@@ -349,7 +349,7 @@ export function MotionCard({
                       />
                       <Choice
                         id="motion-sound"
-                        label="Sound effects"
+                        label="Sound Effects"
                         description="How loud each piece's sound is, and how many an Add Sound Effects step adds."
                         value={shown.style.sound}
                         options={SOUND_LEVELS}
