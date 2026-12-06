@@ -40,7 +40,10 @@ describe("team limits by edition", () => {
     await t.run(async (ctx) => {
       const org = organizationOptions(ctx);
       expect(await org.membershipLimit()).toBe(1);
-      expect(await org.organizationLimit({ id: maya.id })).toBe(true);
+      // A second team is refused with the feature's name, not Better Auth's own words.
+      await expect(org.organizationLimit({ id: maya.id })).rejects.toThrow(
+        /More Than One Team needs a takewon licence key/,
+      );
       expect(await org.organizationLimit({ id: ana.id })).toBe(false);
       await expect(org.organizationHooks.beforeCreateInvitation()).rejects.toThrow(
         /Team Members and Sharing needs a takewon licence key/,

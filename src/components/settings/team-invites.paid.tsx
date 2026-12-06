@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
+import { LockedFeature, useFeatureLock } from "@/components/plan/locked-feature";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -41,6 +42,7 @@ export function InviteForm() {
   const [role, setRole] = useState<"member" | "admin">("member");
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const lock = useFeatureLock("sharing");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,11 +81,17 @@ export function InviteForm() {
               autoComplete="off"
               placeholder="name@example.com"
               required
+              disabled={lock !== null}
+              aria-describedby={lock ? "invite-locked" : undefined}
             />
           </Field>
           <Field className="w-32">
             <FieldLabel htmlFor="invite-role">Role</FieldLabel>
-            <Select value={role} onValueChange={(value) => setRole(value as typeof role)}>
+            <Select
+              value={role}
+              onValueChange={(value) => setRole(value as typeof role)}
+              disabled={lock !== null}
+            >
               <SelectTrigger id="invite-role">
                 <SelectValue />
               </SelectTrigger>
@@ -93,11 +101,12 @@ export function InviteForm() {
               </SelectContent>
             </Select>
           </Field>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || lock !== null}>
             {pending ? "Inviting" : "Invite"}
           </Button>
         </div>
-        {email && !email.configured && (
+        {lock && <LockedFeature lock={lock} id="invite-locked" />}
+        {!lock && email && !email.configured && (
           <FieldDescription>
             Email is not set up yet, so nothing is sent. Make the invitation, then copy its link and
             send it yourself.
