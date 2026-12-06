@@ -60,7 +60,7 @@ test("a creator's deals are kept on their page, and the team hears a week before
   await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // A client to make a deal with.
   await page.goto("/clients");

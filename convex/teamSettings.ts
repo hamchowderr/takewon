@@ -75,7 +75,9 @@ export const get = query({
       ...(await brandAndMusicOf(ctx, args.organizationId)),
       editors: await editorsOf(ctx, args.organizationId),
       agent: settings?.agent ?? NO_AGENT_SETTINGS,
-      // The team's own Anthropic key, by its last characters only (anthropicKey.ts).
+      // Whether this copy lets a team add its own Anthropic key (self-hosted only), and the
+      // team's key by its last characters only (anthropicKey.ts).
+      anthropicKeyOffered: getEdition() !== "hosted",
       anthropicKey: settings?.anthropicKey
         ? { hint: settings.anthropicKey.hint, setAt: settings.anthropicKey.setAt }
         : null,

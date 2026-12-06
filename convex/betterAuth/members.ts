@@ -180,6 +180,19 @@ export const caller = query({
 });
 
 /**
+ * The first account made on this copy: the person who set it up, who owns copy-wide
+ * settings such as the licence key when OPERATOR_EMAILS is not set.
+ */
+export const firstAccount = query({
+  args: {},
+  returns: v.union(v.null(), v.string()),
+  handler: async (ctx) => {
+    const first = await ctx.db.query("user").order("asc").first();
+    return first?._id ?? null;
+  },
+});
+
+/**
  * What an invite-only copy needs to know before someone signs up: whether anyone has an
  * account yet (the first person, the owner, always may), and whether this address has an
  * invitation to a team that is still open.

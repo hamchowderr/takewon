@@ -825,6 +825,44 @@ describe("publishing and switching on over MCP", () => {
   });
 });
 
+describe("a paid feature the copy's edition leaves out, over MCP", () => {
+  test("switching on names the feature and the key, like the app does", async () => {
+    const { t, team, owner, member, key } = await setUp();
+    const automationId = await t.run((ctx) =>
+      ctx.db.insert("automations", {
+        organizationId: team,
+        name: "Client ads",
+        enabled: false,
+        trigger: { kind: "webhook" },
+        nodes: [
+          {
+            id: "approval",
+            kind: "approval",
+            input: { reviewers: [member.id] },
+            position: { x: 0, y: 0 },
+          },
+        ],
+        edges: [],
+        hookToken: "token-3",
+        nextRunAt: null,
+        createdBy: owner.id,
+        updatedAt: Date.now(),
+      }),
+    );
+    process.env.LICENSE_GATES = "on";
+    try {
+      const on = await call(t, key, "switch_automation", { automation_id: automationId, on: true });
+      expect(on).toMatchObject({
+        isError: true,
+        text: expect.stringMatching(/Approvals, which needs a takewon licence key/),
+      });
+    } finally {
+      delete process.env.LICENSE_GATES;
+    }
+    expect((await t.run((ctx) => ctx.db.get(automationId)))?.enabled).toBe(false);
+  });
+});
+
 describe("approvals over MCP", () => {
   const FILE = "https://files.example/station_interview.mp4";
 

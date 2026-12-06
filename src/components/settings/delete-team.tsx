@@ -37,11 +37,11 @@ export function DeleteTeam() {
   return (
     <section aria-labelledby="delete-team" className="flex flex-col gap-3 pt-6">
       <h2 id="delete-team" className="text-destructive text-sm font-semibold">
-        Danger zone
+        Danger Zone
       </h2>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm/tight font-medium">Delete team</p>
+          <p className="text-sm/tight font-medium">Delete Team</p>
           <p className="text-muted-foreground mt-0.5 text-xs">
             Deletes {team.name} and everything in it, for everyone on it. This can&apos;t be undone.
           </p>
@@ -52,7 +52,7 @@ export function DeleteTeam() {
           className="text-destructive"
           onClick={() => setOpen(true)}
         >
-          Delete team
+          Delete Team
         </Button>
       </div>
       <DeleteTeamDialog open={open} onOpenChange={setOpen} team={team} />
@@ -135,7 +135,7 @@ export function DeleteTeamDialog({
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
             <Button type="submit" variant="destructive" disabled={!matches || pending}>
-              {pending ? "Deleting" : "Delete team"}
+              {pending ? "Deleting" : "Delete Team"}
             </Button>
           </AlertDialogFooter>
         </form>

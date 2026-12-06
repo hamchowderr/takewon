@@ -12,6 +12,7 @@ import { api } from "@convex/_generated/api";
 import { useQuery } from "convex/react";
 import { useState } from "react";
 
+import { LockedFeature, useFeatureLock } from "@/components/plan/locked-feature";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
@@ -67,6 +68,9 @@ export function ApprovalSettings({
   const change = (patch: Settings) => onChange({ input: { ...node.input, ...patch } });
   const problem = approvalProblem(node.input);
   const unit: TimeLimitUnit = settings.limit?.unit ?? "hours";
+  // Anyone can approve their own runs; naming reviewers is the paid Approvals feature. A
+  // reviewer picked before can still be taken off.
+  const lock = useFeatureLock("approvals");
 
   function toggleReviewer(userId: string, on: boolean) {
     const next = on
@@ -87,6 +91,7 @@ export function ApprovalSettings({
             : `Only ${named.map((member) => member.name).join(" and ")} can approve, plus team owners and admins.`}{" "}
           They are told in their Inbox and by email.
         </FieldDescription>
+        {lock && <LockedFeature lock={lock} />}
         {members === undefined ? (
           <p className="text-muted-foreground text-sm">Loading the team…</p>
         ) : (
@@ -101,6 +106,7 @@ export function ApprovalSettings({
                   <Checkbox
                     id={id}
                     checked={settings.reviewers.includes(member.userId)}
+                    disabled={lock !== null && !settings.reviewers.includes(member.userId)}
                     onCheckedChange={(checked) => toggleReviewer(member.userId, checked === true)}
                   />
                   <label htmlFor={id} className="flex min-w-0 flex-1 items-baseline gap-2 text-sm">

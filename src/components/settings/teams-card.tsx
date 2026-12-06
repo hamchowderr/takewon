@@ -220,8 +220,8 @@ export function TeamsCard() {
 
   return (
     <SettingsSection data-teams-card className="gap-8">
-      <section className="flex flex-col gap-3" aria-label="Your Microsoft organization">
-        <p className="text-sm font-medium">Your Microsoft organization</p>
+      <section className="flex flex-col gap-3" aria-label="Your Microsoft Organization">
+        <p className="text-sm font-medium">Your Microsoft Organization</p>
         {organization ? (
           <div className="flex items-center justify-between gap-3 text-sm">
             <span>
@@ -259,7 +259,7 @@ export function TeamsCard() {
             {teams.canEdit && (
               <div>
                 <Button size="sm" disabled={busy !== null} onClick={() => go("organization")}>
-                  {busy === "organization" ? "Opening Microsoft" : "Link Microsoft organization"}
+                  {busy === "organization" ? "Opening Microsoft" : "Link Microsoft Organization"}
                 </Button>
               </div>
             )}
@@ -268,8 +268,8 @@ export function TeamsCard() {
       </section>
 
       {organization && (
-        <section className="flex flex-col gap-3" aria-label="Add the app to Teams">
-          <p className="text-sm font-medium">Add the app to Teams</p>
+        <section className="flex flex-col gap-3" aria-label="Add the App to Teams">
+          <p className="text-sm font-medium">Add the App to Teams</p>
           <ol className="text-muted-foreground flex list-decimal flex-col gap-1 pl-5 text-sm">
             <li>Download the app below.</li>
             <li>
@@ -299,8 +299,8 @@ export function TeamsCard() {
         </section>
       )}
 
-      <section className="flex flex-col gap-2" aria-label="Your Microsoft account">
-        <p className="text-sm font-medium">Your Microsoft account</p>
+      <section className="flex flex-col gap-2" aria-label="Your Microsoft Account">
+        <p className="text-sm font-medium">Your Microsoft Account</p>
         {teams.me ? (
           <div className="flex items-center justify-between gap-3 text-sm">
             <span>
@@ -345,7 +345,7 @@ export function TeamsCard() {
                 disabled={busy !== null}
                 onClick={() => go("person")}
               >
-                {busy === "person" ? "Opening Microsoft" : "Link my Microsoft account"}
+                {busy === "person" ? "Opening Microsoft" : "Link My Microsoft Account"}
               </Button>
             </div>
           </>

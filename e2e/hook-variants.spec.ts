@@ -34,7 +34,7 @@ test("UGC Ad Variants opens as variants, cuts, shapes and captions, with its tak
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // One category in the one list, for every kind of video.
   await page.goto("/automations/new");
@@ -112,7 +112,7 @@ test("UGC Ad Variants From Creator Folders starts by itself from each creator's 
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/automations/new");
   await page.getByRole("button", { name: /^Hooks, lengths and ad variants \d+$/ }).click();

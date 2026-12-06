@@ -665,6 +665,14 @@ export default defineSchema({
   })
     .index("by_state", ["state"])
     .index("by_organization", ["organizationId"]),
+  // The licence key pasted on the Plan page: at most one row for the whole copy. It wins
+  // over the Convex setting TAKEWON_LICENSE_KEY (convex/lib/plan.ts).
+  licenceKey: defineTable({
+    key: v.string(),
+    // Who pasted it (a Better Auth user id), and when.
+    setBy: v.string(),
+    setAt: v.number(),
+  }),
   teamSettings: defineTable({
     organizationId: v.string(),
     // How many jobs this team may have on the toolkit at the same time.

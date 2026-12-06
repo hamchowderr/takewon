@@ -40,7 +40,7 @@ test("finds OneDrive under Files, connects it, and brings in the folders ticked"
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Each run signs in as its own Microsoft account: one OneDrive belongs to one team.
   await fetch(`${MICROSOFT}/stand-in/user`, {
@@ -82,7 +82,7 @@ test("finds OneDrive under Files, connects it, and brings in the folders ticked"
   // The folders with footage are a tab beside the connection, read from the whole
   // OneDrive. The folder of documents is not listed.
   await page.goto("/settings/integrations/onedrive?tab=folders");
-  const folders = page.getByRole("region", { name: "Folders with media" });
+  const folders = page.getByRole("region", { name: "Folders With Media" });
   await expect(
     folders.getByRole("checkbox", { name: "Bring in /Raw footage", exact: true }),
   ).toBeVisible({ timeout: 30_000 });

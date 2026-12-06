@@ -51,7 +51,7 @@ test("links the organization; alerts with Approve and review activity go both wa
   await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Each run signs in as its own account and organization, since one Microsoft
   // organization can be linked to only one team.
@@ -65,13 +65,13 @@ test("links the organization; alerts with Approve and review activity go both wa
   await page.goto("/settings/integrations/teams");
   await expect(page.getByRole("heading", { level: 1, name: "Microsoft Teams" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Microsoft Teams logo" })).toBeVisible();
-  await page.getByRole("button", { name: "Link Microsoft organization" }).click();
+  await page.getByRole("button", { name: "Link Microsoft Organization" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations\/teams$/, { timeout: 30_000 });
   await expect(page.getByText("Your Microsoft organization is linked")).toBeVisible();
   await expect(page.getByText("Harbour Films Ltd")).toBeVisible();
   await expect(
     page
-      .getByRole("region", { name: "Your Microsoft account" })
+      .getByRole("region", { name: "Your Microsoft Account" })
       .getByText(MICROSOFT_USER.displayName),
   ).toBeVisible();
 

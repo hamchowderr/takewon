@@ -89,7 +89,9 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   // The canvas shows what the agent uses under its box, like n8n; each opens its setting.
   const parts = page.getByRole("list", { name: "What this agent uses" });
   await expect(parts.getByRole("button", { name: /^Model:/ })).toBeVisible();
-  await expect(parts.getByRole("button", { name: /^Memory: Remembers between runs/ })).toBeVisible();
+  await expect(
+    parts.getByRole("button", { name: /^Memory: Remembers between runs/ }),
+  ).toBeVisible();
   await expect(parts.getByRole("button", { name: /^Tool: No tools yet/ })).toBeVisible();
   await parts.getByRole("button", { name: /^Model:/ }).click();
   await expect(panel.getByRole("combobox", { name: "Fallback Model" })).toBeFocused();
@@ -113,7 +115,23 @@ test("sets up an Agent step that answers in fields", async ({ page }) => {
   await panel.getByRole("textbox", { name: "Name the Agent Sees" }).scrollIntoViewIfNeeded();
   await shot(page, "agent-step-tool");
   await expect(parts.getByRole("button", { name: /^Trim video:/ })).toBeVisible();
+  // Each part hangs from its labelled point on the Agent box by a dashed curve, as in n8n.
+  const agentBox = page.locator("[data-node]").filter({ has: parts });
+  await expect(agentBox.locator("path[data-part-line]")).toHaveCount(3);
+  await expect(agentBox.getByText("Tools", { exact: true })).toBeVisible();
   await shot(page, "agent-step-parts");
+  // Pointing at a part darkens its line.
+  const trimLine = agentBox.locator('[data-part-line="tool-0"]');
+  const resting = await trimLine.getAttribute("stroke");
+  await parts.getByRole("button", { name: /^Trim video:/ }).hover();
+  await expect(trimLine).not.toHaveAttribute("stroke", resting ?? "");
+  await shot(page, "agent-step-part-pointed");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.mouse.move(0, 0);
+  // Let the change of look finish fading before the picture.
+  if (SHOTS) await page.waitForTimeout(800);
+  await shot(page, "agent-step-parts-dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await panel.getByRole("switch", { name: "Ask a Person First" }).scrollIntoViewIfNeeded();
   await shot(page, "agent-step-ask-first");
 
@@ -158,7 +176,7 @@ test("tests an Agent step on a Library file", async ({ page }) => {
   await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/library");
   await page.getByLabel("Choose files to upload").setInputFiles("e2e/fixtures/clip.webm");

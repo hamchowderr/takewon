@@ -89,6 +89,7 @@ import {
   AddAfterContext,
   BrandContext,
   canvasEdge,
+  CANVAS_LINES,
   edgeTypes,
   FIT_VIEW,
   flowEdge,
@@ -125,6 +126,7 @@ import { newTriggerKind, TriggerPanel } from "./trigger-panel";
 import { pickerGroups } from "@/lib/step-picker";
 import { useTeamStepsVersion } from "@/lib/team-steps-sync";
 import { type AgentPart, AgentPartsContext } from "./agent-parts";
+import { CONNECT_RADIUS, canApply, GRID, joinOps, unjoinOps } from "./canvas-joins";
 
 const EMPTY_BRAND: Brand = {};
 const EMPTY_MUSIC: { name: string; file: string }[] = [];
@@ -459,7 +461,8 @@ function Editor({ automation }: { automation: Loaded }) {
 
   // Letting go of a connection over empty canvas offers a step to put there.
   const onConnectEnd: OnConnectEnd = (_event, connection) => {
-    if (connection.isValid || connection.fromHandle?.type !== "source") return;
+    // Only over empty canvas: let go on (or near) a step a line may not join, nothing opens.
+    if (connection.toHandle || connection.fromHandle?.type !== "source") return;
     const from = connection.fromNode?.id;
     // From a trigger, only when there are several: with one, a step joined to nothing
     // already runs from it.
@@ -591,7 +594,10 @@ function Editor({ automation }: { automation: Loaded }) {
         stepNodes.map((node) => node.id),
         edges,
         starts.size > 1 ? starts : undefined,
-      ).map((edge) => (chosenStarts.has(edge.id) ? { ...edge, selected: true } : edge)),
+      )
+        // A trigger's line follows what it starts: it is not dragged to another step.
+        .map((edge) => ({ ...edge, reconnectable: false }))
+        .map((edge) => (chosenStarts.has(edge.id) ? { ...edge, selected: true } : edge)),
       ...edges.map((edge) => ({
         ...flowEdge(edge),
         // The line into the step a run is on moves.
@@ -670,21 +676,27 @@ function Editor({ automation }: { automation: Loaded }) {
   // Drawing a line goes the same way as the agent's "connect", so a line out of an If
   // carries the way it left by.
   function onConnect(connection: Connection) {
-    if (isTriggerId(connection.target)) return;
-    if (isTriggerId(connection.source)) {
-      // With one trigger, every step nothing feeds already runs from it.
-      if (several)
-        change([{ op: "connect", source: connection.source, target: connection.target }]);
-      return;
-    }
-    change([
-      {
-        op: "connect",
-        source: connection.source,
-        target: connection.target,
-        ...(connection.sourceHandle ? { branch: connection.sourceHandle } : {}),
-      },
-    ]);
+    const ops = joinOps(connection, several);
+    if (ops.length > 0) change(ops);
+  }
+
+  // A line that is being dragged to another step, while it is: the old line is left out
+  // when checking whether the new one may be drawn.
+  const moving = useRef<Edge | null>(null);
+
+  // Only a line the automation could keep lights up a step as it is dragged over: not into a
+  // step's own start, not round in a loop, not a second line between the same two steps.
+  function isValidConnection(connection: Connection | Edge) {
+    const ops = joinOps(connection, several);
+    if (ops.length === 0) return false;
+    const old = moving.current;
+    return canApply(draft, old ? [...unjoinOps(old), ...ops] : ops);
+  }
+
+  // Dragging the end of a line onto another step moves the line there.
+  function onReconnect(old: Edge, connection: Connection) {
+    const ops = joinOps(connection, several);
+    if (ops.length > 0) change([...unjoinOps(old), ...ops]);
   }
 
   /** Saves the automation on the canvas to the person's computer as a file. */
@@ -1079,6 +1091,7 @@ function Editor({ automation }: { automation: Loaded }) {
                         edges={shownEdges}
                         nodeTypes={canvasNodeTypes}
                         edgeTypes={edgeTypes}
+                        style={CANVAS_LINES}
                         minZoom={0.25}
                         onNodesChange={(changes) => {
                           // Notes are kept apart from the steps: they are saved as they change.
@@ -1122,6 +1135,21 @@ function Editor({ automation }: { automation: Loaded }) {
                         }}
                         onConnect={onConnect}
                         onConnectEnd={onConnectEnd}
+                        isValidConnection={isValidConnection}
+                        onReconnectStart={(_event, edge) => {
+                          moving.current = edge;
+                        }}
+                        onReconnect={onReconnect}
+                        onReconnectEnd={() => {
+                          moving.current = null;
+                        }}
+                        // Felt like n8n's canvas: a line snaps to a step let go of near it,
+                        // steps land on the dots, and scrolling moves around (pinch or
+                        // Ctrl+scroll zooms).
+                        connectionRadius={CONNECT_RADIUS}
+                        snapToGrid
+                        snapGrid={GRID}
+                        panOnScroll
                         onBeforeDelete={async ({ nodes: picked, edges: picks }) => {
                           let doomed = picked;
                           let cut = picks;
@@ -1167,7 +1195,7 @@ function Editor({ automation }: { automation: Loaded }) {
                         fitView
                         fitViewOptions={FIT_VIEW}
                       >
-                        <Background gap={20} />
+                        <Background gap={GRID[0]} />
                         {stepNodes.length > 5 && (
                           <MiniMap
                             pannable

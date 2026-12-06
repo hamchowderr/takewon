@@ -23,7 +23,8 @@ const SETTINGS = {
   agentModels: AGENT_MODELS.map(({ id, name, note }) => ({ id, name, note })),
   mostHouseRules: MAX_HOUSE_RULES_CHARS,
   anthropicKey: null,
-  // As on the hosted edition: no signing in with ChatGPT.
+  // As on the hosted edition: no key of the team's own, and no signing in with ChatGPT.
+  anthropicKeyOffered: false,
   chatgptPlanOffered: false,
   chatgptPlan: null,
 };
@@ -59,19 +60,17 @@ describe("Settings → Agent", () => {
   test("a team sets the model here, and is told the server's own model", async () => {
     serveProfile(HOSTED_PROFILE);
     renderInApp(<AgentSettings />);
-    const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-    // Instructions, skills and what it can do live on the Agent page now.
-    expect(tabs).toEqual(["Setup", "Your Anthropic Key"]);
-    expect(
-      await screen.findByText(
-        "Default is Claude Sonnet 5.5.",
-      ),
-    ).toBeInTheDocument();
+    // Instructions, skills and what it can do live on the Agent page now. On hosted nobody
+    // enters a key, so there is no key tab, and a page of one tab shows no tab bar.
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    expect(screen.queryByLabelText("API Key")).toBeNull();
+    expect(await screen.findByText("Default is Claude Sonnet 5.5.")).toBeInTheDocument();
   });
 
   test("a self-hosted copy signs in with ChatGPT, and the plan's models are picked under Setup", async () => {
     answerQuery(api.teamSettings.get, {
       ...SETTINGS,
+      anthropicKeyOffered: true,
       chatgptPlanOffered: true,
       chatgptPlan: {
         email: "jordan@example.com",

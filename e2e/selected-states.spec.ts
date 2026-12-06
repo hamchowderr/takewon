@@ -115,7 +115,7 @@ test("picked things look the same across the app", async ({ page }) => {
   await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // A picked tile lifts to white and wears the selection ring.
   await page.goto("/settings/motion");
