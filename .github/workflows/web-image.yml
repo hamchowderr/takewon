@@ -77,12 +77,17 @@ jobs:
           tags: takewon-web:check
           cache-from: type=gha,scope=web-${{ matrix.arch }}
           cache-to: type=gha,scope=web-${{ matrix.arch }},mode=max
+      # When this version was released, so a licence key's update period applies to it.
+      - name: Release date
+        id: release
+        run: echo "date=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
       - name: Build the setup image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           target: setup
           platforms: linux/${{ matrix.arch }}
+          build-args: TAKEWON_BUILD_DATE=${{ steps.release.outputs.date }}
           load: true
           tags: takewon-setup:check
           cache-from: type=gha,scope=web-${{ matrix.arch }}
@@ -122,6 +127,7 @@ jobs:
           context: .
           target: setup
           platforms: linux/${{ matrix.arch }}
+          build-args: TAKEWON_BUILD_DATE=${{ steps.release.outputs.date }}
           outputs: type=image,name=${{ env.SETUP }},push-by-digest=true,name-canonical=true,push=true
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=web-${{ matrix.arch }}

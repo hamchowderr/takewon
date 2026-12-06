@@ -1,0 +1,16 @@
+{
+  "format": "takewon-automation",
+  "version": 1,
+  "name": "Describe each clip",
+  "trigger": { "kind": "webhook" },
+  "nodes": [
+    {
+      "id": "agent_1",
+      "kind": "agent",
+      "label": "Describe each clip",
+      "input": { "prompt": "AGENT PER FILE TEST: describe this clip in one sentence." },
+      "position": { "x": 0, "y": 0 }
+    }
+  ],
+  "edges": []
+}

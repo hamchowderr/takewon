@@ -24,7 +24,7 @@ export type AgentFiles = (typeof AGENT_FILES)[number];
 export const AGENT_FILES_AT_ONCE = 3;
 
 export interface AgentField {
-  /** How later steps read it: steps.<id>.result.<name>. Lowercase words joined by _. */
+  /** How later steps read it: steps.<id>.answer.<name>. Lowercase words joined by _. */
   name: string;
   /** What goes in it. The agent reads this. */
   description: string;

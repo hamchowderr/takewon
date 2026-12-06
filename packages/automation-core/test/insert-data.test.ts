@@ -40,8 +40,8 @@ describe("insert data", () => {
     ]);
     expect(groups[1].rows.map((row) => row.read)).toEqual([
       "steps.agent_1.urls",
-      "steps.agent_1.result.picked",
-      "steps.agent_1.result.why",
+      "steps.agent_1.answer.picked",
+      "steps.agent_1.answer.why",
     ]);
     expect(groups[3].rows.map((row) => row.read)).toEqual([
       "client.name",
@@ -79,6 +79,21 @@ describe("insert data", () => {
     for (const row of rows.filter((one) => !one.read.startsWith("steps.agent_1"))) {
       expect(() => fillTemplates(`{{${row.read}}}`, context)).not.toThrow();
     }
+  });
+
+  it("offers an Agent step's answer for each file, with the last run's first file", () => {
+    const last: LastRunData = {
+      trigger: {},
+      run: {},
+      steps: { agent_1: { "result.files": "2 items", "answer.picked": "part 1.mp4" } },
+    };
+    const rows = insertGroups({ before, startGivesFile: false, last })[0].rows;
+    expect(rows.map((row) => [row.label, row.read, row.value])).toEqual([
+      ["Every File", "steps.agent_1.urls", null],
+      ["Picked", "steps.agent_1.answer.picked", "part 1.mp4"],
+      ["Why", "steps.agent_1.answer.why", null],
+    ]);
+    expect(promptPreview("Use {{steps.agent_1.answer.picked}}", last)).toBe("Use part 1.mp4");
   });
 
   it("reads a prompt back in plain words", () => {

@@ -13,6 +13,7 @@ import {
 } from "@takewon/license";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { BUILD_DATE } from "./buildDate";
 import { getEdition } from "./edition";
 
 /**
@@ -34,6 +35,13 @@ export type Plan = {
   holder: { name: string; email: string } | null;
   /** Builds released after this time (Unix seconds) are not covered; null is for good. */
   updatesUntil: number | null;
+  /**
+   * When this version came out after the key's updates ended: the day they ended (Unix
+   * seconds). The key's paid features are then off in this version only.
+   */
+  updatesEnded: number | null;
+  /** The features the key gives that this version may not use, because its updates ended. */
+  lockedByUpdates: readonly Feature[];
   /** Why the key in use was refused, when it was. */
   keyProblem: string | null;
   /** Where the key in use came from: pasted in the app, the Convex setting, or none. */
@@ -53,6 +61,8 @@ const ALL_ON: Plan = {
   quotas: EDITION_QUOTAS.paid,
   holder: null,
   updatesUntil: null,
+  updatesEnded: null,
+  lockedByUpdates: [],
   keyProblem: null,
   keySource: null,
 };
@@ -66,14 +76,24 @@ export function checkKey(text: string): KeyCheck {
   return checked.result;
 }
 
-/** The plan a key gives, with the gates on. No key, or a refused one, is Community. */
-export function planFromKey(text: string | undefined, keySource: KeySource): Plan {
+/**
+ * The plan a key gives, with the gates on. No key, or a refused one, is Community. A
+ * version released after the key's updates ended keeps every bit of data but runs with
+ * Community's features and limits, while every version from before then keeps the key's.
+ */
+export function planFromKey(
+  text: string | undefined,
+  keySource: KeySource,
+  buildDate: number | null = BUILD_DATE,
+): Plan {
   const community: Plan = {
     edition: "community",
     features: [],
     quotas: EDITION_QUOTAS.community,
     holder: null,
     updatesUntil: null,
+    updatesEnded: null,
+    lockedByUpdates: [],
     keyProblem: null,
     keySource: null,
   };
@@ -81,12 +101,16 @@ export function planFromKey(text: string | undefined, keySource: KeySource): Pla
   const check = checkKey(text);
   if (!check.ok) return { ...community, keyProblem: check.message, keySource };
   const { licence } = check;
+  const ended =
+    licence.updatesUntil !== null && buildDate !== null && buildDate > licence.updatesUntil;
   return {
     edition: licence.edition,
-    features: licence.features,
-    quotas: { ...EDITION_QUOTAS[licence.edition], ...licence.quotas },
+    features: ended ? community.features : licence.features,
+    quotas: ended ? community.quotas : { ...EDITION_QUOTAS[licence.edition], ...licence.quotas },
     holder: { name: licence.name, email: licence.email },
     updatesUntil: licence.updatesUntil,
+    updatesEnded: ended ? licence.updatesUntil : null,
+    lockedByUpdates: ended ? licence.features : [],
     keyProblem: null,
     keySource,
   };
@@ -117,12 +141,20 @@ export async function hasFeature(ctx: QueryCtx | MutationCtx, feature: Feature):
 
 /** Refuses a paid or registered feature the copy's edition does not include. */
 export async function requireFeature(ctx: QueryCtx | MutationCtx, feature: Feature): Promise<void> {
-  if (await hasFeature(ctx, feature)) return;
-  throw new ConvexError({
-    code: "needs_licence",
-    feature,
-    message: needsLicence(feature),
-  });
+  const plan = await planFor(ctx);
+  if (plan.features.includes(feature)) return;
+  throw new ConvexError({ ...refusal(plan, feature), feature });
+}
+
+/** Why a plan leaves a feature out: no key that covers it, or a version too new for the key. */
+export function refusal(
+  plan: Plan,
+  feature: Feature,
+): { code: "needs_licence" | "updates_ended"; message: string } {
+  if (plan.updatesEnded !== null && plan.lockedByUpdates.includes(feature)) {
+    return { code: "updates_ended", message: updatesEnded(feature, plan.updatesEnded) };
+  }
+  return { code: "needs_licence", message: needsLicence(feature) };
 }
 
 /** Better Auth's limit on people in one team: its own default of 100 when there is no limit. */
@@ -138,4 +170,15 @@ export function teamsPerUserReached({ teamsPerUser }: Quotas, teams: number): bo
 /** The message for a paid feature the copy's edition does not include. */
 export function needsLicence(feature: Feature): string {
   return `${FEATURE_LABELS[feature]} needs a takewon licence key.`;
+}
+
+/** The message for a paid feature this version may not use, because the key's updates ended. */
+export function updatesEnded(feature: Feature, until: number): string {
+  const day = new Date(until * 1000).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return `${FEATURE_LABELS[feature]} is off in this version of takewon: it came out after your licence key's updates ended on ${day}. Install a version released on or before ${day}, or renew updates.`;
 }

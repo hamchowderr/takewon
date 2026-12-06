@@ -46,6 +46,7 @@ import { nodeTitle, RUN_TRIGGER_LABELS } from "@/lib/automations";
 import { formatDuration } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
+import { AgentFiles, agentFilesSentence } from "./agent-files";
 import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 import { nodeLook, RUN_TRIGGER_ICONS, TRIGGER_ID, TRIGGER_TINT } from "./flow-nodes";
@@ -145,6 +146,8 @@ function stepSentence(
   }
   const note = logicNote(step);
   if (note) return `${note}.`;
+  // An Agent step set to once per file: how many files have their answer.
+  if (step.files && step.status !== "failed") return agentFilesSentence(step.files, step.status);
   if (step.status === "waiting_approval") {
     return step.toolAsk
       ? "Waiting for someone to approve a tool the agent wants to use."
@@ -361,11 +364,20 @@ export function passedAlong(run: {
       : from.outputs;
     passed.set(`${edge.source}>${edge.target}`, files);
   }
-  const fileUrl = (run.trigger as { file_url?: unknown } | null)?.file_url;
+  // A run started with several files (a webhook's `files`) hands on all of them.
+  const { file_url: fileUrl, files } = (run.trigger ?? {}) as {
+    file_url?: unknown;
+    files?: unknown;
+  };
+  const listed = Array.isArray(files)
+    ? files.filter((url): url is string => typeof url === "string" && url !== "")
+    : [];
+  const starting =
+    listed.length > 0 ? listed : typeof fileUrl === "string" && fileUrl ? [fileUrl] : [];
   const fed = new Set(run.edges.map((edge) => edge.target));
   for (const node of run.nodes) {
     if (fed.has(node.id)) continue;
-    passed.set(`${TRIGGER_ID}>${node.id}`, typeof fileUrl === "string" && fileUrl ? [fileUrl] : []);
+    passed.set(`${TRIGGER_ID}>${node.id}`, starting);
   }
   return passed;
 }
@@ -608,6 +620,15 @@ export function RunSteps({
                     </Button>
                     <ReviewLink runStepId={step._id} />
                   </div>
+                )}
+                {step.files && (
+                  <AgentFiles
+                    files={step.files}
+                    toolsInput={node.input.tools}
+                    busy={busy}
+                    onDecide={onDecide}
+                    waitingNote={(view) => <ApprovalWaitingNote view={view} />}
+                  />
                 )}
                 {child && <StartedRunLink run={child} />}
                 {/* A logic step reads its files only to decide; that is not news to anyone. */}
