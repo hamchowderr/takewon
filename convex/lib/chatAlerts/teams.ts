@@ -11,6 +11,7 @@ import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import type { ActionCtx } from "../../_generated/server";
 import { botToken } from "../../microsoftTeams";
+import { DEFAULT_BOT_NAME } from "../teamsApp";
 import type { AgentToolAskSetting } from "@takewon/automation-core";
 import { actionIdFor } from "./chatFormats";
 import type { ChatAlert, ChatSender, ChatTarget } from "./index";
@@ -105,7 +106,12 @@ export function teamsCard(
       });
     }
   }
-  actions.push({ type: "Action.OpenUrl", title: alert.linkLabel, url: alert.link });
+  // The Teams Store wants a button that leaves Teams to say where it goes.
+  actions.push({
+    type: "Action.OpenUrl",
+    title: `${alert.linkLabel} in ${process.env.TEAMS_APP_NAME || DEFAULT_BOT_NAME}`,
+    url: alert.link,
+  });
   const entities = mentions(alert.who);
   return {
     contentType: "application/vnd.microsoft.card.adaptive",
