@@ -65,19 +65,20 @@ test.afterAll(async () => {
   await page?.context().close();
 });
 
-test("inviting a teammate is in view but locked, with where to get and enter a key", async () => {
+test("inviting a teammate is in view but locked, with plans and where to enter a key", async () => {
   await page.goto("/settings/members");
   const field = page.getByLabel("Invite by email");
   await expect(field).toBeDisabled();
   await expect(page.getByRole("button", { name: "Invite", exact: true })).toBeDisabled();
   const line = page.locator("[data-locked-feature]");
-  await expect(line).toContainText("Team Members and Sharing needs a takewon licence key.");
-  await expect(line.getByRole("link", { name: "Get a Key" })).toHaveAttribute(
+  await expect(line).toContainText("Upgrade to Work as a Team");
+  await expect(field).toHaveAccessibleDescription("Upgrade to Work as a Team");
+  await expect(line.getByRole("link", { name: "View Plans" })).toHaveAttribute(
     "href",
     "https://takewon.com/pricing",
   );
   await shot(page, "1 Members Locked");
-  await line.getByRole("link", { name: "Enter It" }).click();
+  await line.getByRole("link", { name: "Enter Licence Key" }).click();
   await expect(page).toHaveURL(/\/settings\/plan$/);
   await expect(page.getByText("Community", { exact: true })).toBeVisible();
   await expect(page.getByText("No licence key. Paid features are off.")).toBeVisible();

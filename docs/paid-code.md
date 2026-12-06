@@ -58,6 +58,6 @@ Core code reaches paid code only at these places. ESLint (`no-restricted-imports
 
 - Name the file `name.paid.ts(x)`, or put it in a `.paid` folder. Convex function files can have only one dot, so paid Convex functions go in `convex/paid/` and are called as `api.paid.<file>.<name>`.
 - Call `requireFeature(...)` in the mutations and actions that turn the feature on.
-- In the app, keep the control in view: `useFeatureLock(feature)` (`src/components/plan/locked-feature.tsx`) says whether the copy leaves it out; disable the control and show `<LockedFeature lock={lock} />` under it, which names the feature and links to the pricing page and Plan & Usage for the copy's owner.
+- In the app, keep the control in view: `useFeatureLock(feature)` (`src/components/plan/locked-feature.tsx`) says whether the copy leaves it out; disable the control and show `<LockedFeature lock={lock} />` beside it. It leads with what upgrading lets you do ("Upgrade to Work as a Team"), then one line on what that gives, then a View Plans button (Get a Free Key for a registration feature) and an Enter Licence Key link to Plan & Usage for the copy's owner; anyone else is told to ask that person. A new paid feature adds its title and line to `FEATURE_PITCH` in that file; neither says "licence key".
 - Keep the core working without it: reach it through a seam that hides the paid part, and list the seam above.
 - No licence header in paid files; the folder or file name is what puts them under the Takewon License.
