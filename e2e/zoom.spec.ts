@@ -60,7 +60,7 @@ test("connects Zoom, brings a past meeting in, and a finished one arrives by its
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Settings > Zoom: connect, and Zoom sends us back here. Each run signs in to Zoom as
   // its own account, since one Zoom account can be connected to only one team.
@@ -75,12 +75,12 @@ test("connects Zoom, brings a past meeting in, and a finished one arrives by its
   await expect(
     page.getByRole("region", { name: "Your Zoom" }).getByText(ZOOM_USER.display_name),
   ).toBeVisible();
-  await expect(page.getByRole("switch", { name: /Bring in new recordings/ })).toBeChecked();
+  await expect(page.getByRole("switch", { name: /Bring In New Recordings/ })).toBeChecked();
 
   // A past recording, brought in by hand, on the tab beside the connection.
   await page.getByRole("tab", { name: "Past Recordings" }).click();
-  await page.getByRole("button", { name: "Show the last 30 days" }).click();
-  const past = page.getByRole("region", { name: "Past recordings" });
+  await page.getByRole("button", { name: "Show the Last 30 Days" }).click();
+  const past = page.getByRole("region", { name: "Past Recordings" });
   await expect(past.getByText("Client Kickoff")).toBeVisible();
   await expect(past.getByText(/37 min/)).toBeVisible();
   await past.getByRole("button", { name: "Bring in" }).click();
@@ -132,7 +132,7 @@ test("an owner connects the whole Zoom account and every host's meetings come in
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // The Zoom account admin signs in to the admin-managed app; no Zoom of their own.
   const admin = {
@@ -143,8 +143,8 @@ test("an owner connects the whole Zoom account and every host's meetings come in
   };
   await fetch(`${ZOOM}/stand-in/user`, { method: "POST", body: JSON.stringify(admin) });
   await page.goto("/settings/integrations/zoom");
-  const whole = page.getByRole("region", { name: "Whole Zoom account" });
-  await whole.getByRole("button", { name: "Connect whole Zoom account" }).click();
+  const whole = page.getByRole("region", { name: "Whole Zoom Account" });
+  await whole.getByRole("button", { name: "Connect Whole Zoom Account" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations\/zoom$/, { timeout: 30_000 });
   await expect(page.getByText(/The whole Zoom account is connected/)).toBeVisible();
   await expect(whole.getByText(/connected by/)).toBeVisible();
@@ -153,8 +153,8 @@ test("an owner connects the whole Zoom account and every host's meetings come in
 
   // Past recordings list every host's, from the whole account.
   await page.getByRole("tab", { name: "Past Recordings" }).click();
-  await page.getByRole("button", { name: "Show the last 30 days" }).click();
-  const past = page.getByRole("region", { name: "Past recordings" });
+  await page.getByRole("button", { name: "Show the Last 30 Days" }).click();
+  const past = page.getByRole("region", { name: "Past Recordings" });
   await expect(past.getByText("Team Standup")).toBeVisible();
   await expect(past.getByText("Client Kickoff")).toBeVisible();
 

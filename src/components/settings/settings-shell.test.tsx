@@ -112,11 +112,11 @@ describe("a settings page", () => {
 
   test("shows a setting as a row: its name and a short line, then its control", () => {
     renderInApp(
-      <SettingRow label="Jobs at once" htmlFor="jobs" description="How many at the same time.">
+      <SettingRow label="Jobs at Once" htmlFor="jobs" description="How many at the same time.">
         <input id="jobs" />
       </SettingRow>,
     );
-    expect(screen.getByLabelText("Jobs at once")).toHaveAttribute("id", "jobs");
+    expect(screen.getByLabelText("Jobs at Once")).toHaveAttribute("id", "jobs");
     expect(screen.getByText("How many at the same time.")).toBeInTheDocument();
   });
 });

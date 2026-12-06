@@ -87,6 +87,23 @@ describe("the Agent step's panel", () => {
     expect(onChange.mock.lastCall?.[0].input.fields).toEqual([]);
   });
 
+  test("works once per file until it is set to once for all", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({ prompt: "Write a post." });
+    expect(screen.getByRole("radio", { name: "Once per File" })).toBeChecked();
+    expect(screen.getByText(/each gets its own answer and goes on with it, 3 at a time/)).toBeVisible();
+    await user.click(screen.getByRole("radio", { name: "Once for All" }));
+    expect(onChange).toHaveBeenLastCalledWith({ input: { prompt: "Write a post.", files: "all" } });
+  });
+
+  test("going back to once per file leaves no setting behind", async () => {
+    const user = userEvent.setup();
+    const onChange = panel({ prompt: "Write a post.", files: "all" });
+    expect(screen.getByText(/one answer for all of them together/)).toBeVisible();
+    await user.click(screen.getByRole("radio", { name: "Once per File" }));
+    expect(onChange).toHaveBeenLastCalledWith({ input: { prompt: "Write a post." } });
+  });
+
   test("remembering between runs is off until it is switched on", async () => {
     const user = userEvent.setup();
     const onChange = panel({ prompt: "Write a post." });

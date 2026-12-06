@@ -31,7 +31,7 @@ test("the settings menu is short, and every app lives under Integrations", async
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // The menu: five short groups, no app listed in it.
   await page.goto("/settings/account");
@@ -82,11 +82,15 @@ test("the settings menu is short, and every app lives under Integrations", async
   await groups.getByRole("tab", { name: "Files" }).click();
   const size = page.viewportSize();
   await page.setViewportSize({ width: 700, height: 900 });
-  const cut = await page.locator("[data-integration] [data-description]").evaluateAll((all) =>
-    all
-      .filter((one) => one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 1)
-      .map((one) => one.textContent),
-  );
+  const cut = await page
+    .locator("[data-integration] [data-description]")
+    .evaluateAll((all) =>
+      all
+        .filter(
+          (one) => one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 1,
+        )
+        .map((one) => one.textContent),
+    );
   expect(cut).toEqual([]);
   if (size) await page.setViewportSize(size);
   await groups.getByRole("tab", { name: "Meeting Recordings" }).click();

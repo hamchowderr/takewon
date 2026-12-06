@@ -116,7 +116,7 @@ function StockKey({
           </Button>
         </form>
       ) : (
-        <span className="text-muted-foreground text-sm">Not set up</span>
+        <span className="text-muted-foreground text-sm">Not Set Up</span>
       )}
     </SettingRow>
   );
@@ -133,6 +133,8 @@ export function BrollCard() {
   const [busy, setBusy] = useState(false);
 
   if (status === undefined) return <Skeleton className="h-40 rounded-xl" />;
+  // On the hosted app nobody adds a key: only the stock sites takewon has keys for show.
+  const sites = status.hosted ? SITES.filter((one) => status.keys[one.site] !== "none") : SITES;
   const waiting = status.videos - status.looked - status.looking;
 
   async function look() {
@@ -152,7 +154,7 @@ export function BrollCard() {
   return (
     <div className="flex flex-col gap-10" data-broll-settings>
       <SettingsSection
-        title="Your library"
+        title="Your Library"
         description={
           <>
             Add B-Roll looks for footage in your{" "}
@@ -176,30 +178,35 @@ export function BrollCard() {
         >
           {status.manager && waiting > 0 && (
             <Button size="sm" variant="outline" disabled={busy} onClick={look}>
-              {busy ? "Starting" : `Look at ${plural(waiting, "video")}`}
+              {busy ? "Starting" : `Look at ${plural(waiting, "Video")}`}
             </Button>
           )}
         </SettingRow>
       </SettingsSection>
 
-      <SettingsSection
-        title="Free stock"
-        description="When your library has nothing that fits, runs can use free stock footage. It is free to use in your videos, and each run shows where every clip came from."
-      >
-        <div className="flex flex-col gap-4">
-          {SITES.map((one) => (
-            <StockKey
-              key={one.site}
-              {...one}
-              state={status.keys[one.site]}
-              manager={status.manager}
-            />
-          ))}
-        </div>
-        {!status.manager && status.keys.pixabay === "none" && status.keys.pexels === "none" && (
-          <p className="text-muted-foreground text-sm">Only an owner or admin can add a key.</p>
-        )}
-      </SettingsSection>
+      {sites.length > 0 && (
+        <SettingsSection
+          title="Free Stock"
+          description="When your library has nothing that fits, runs can use free stock footage. It is free to use in your videos, and each run shows where every clip came from."
+        >
+          <div className="flex flex-col gap-4">
+            {sites.map((one) => (
+              <StockKey
+                key={one.site}
+                {...one}
+                state={status.keys[one.site]}
+                manager={status.manager}
+              />
+            ))}
+          </div>
+          {!status.hosted &&
+            !status.manager &&
+            status.keys.pixabay === "none" &&
+            status.keys.pexels === "none" && (
+              <p className="text-muted-foreground text-sm">Only an owner or admin can add a key.</p>
+            )}
+        </SettingsSection>
+      )}
     </div>
   );
 }

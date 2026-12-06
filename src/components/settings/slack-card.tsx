@@ -252,12 +252,12 @@ function MySlackLink({ linkedAt, oneClick }: { linkedAt: number | null; oneClick
   }
 
   return (
-    <section className="flex flex-col gap-2" aria-label="Your Slack account">
-      <p className="text-sm font-medium">Your Slack account</p>
+    <section className="flex flex-col gap-2" aria-label="Your Slack Account">
+      <p className="text-sm font-medium">Your Slack Account</p>
       {linkedAt ? (
         <div className="flex items-center justify-between gap-3 text-sm">
           <span>
-            {oneClick ? "Connected" : "Linked by hand"}
+            {oneClick ? "Connected" : "Linked by Hand"}
             <span className="text-muted-foreground">
               {" "}
               ·{" "}
@@ -286,7 +286,7 @@ function MySlackLink({ linkedAt, oneClick }: { linkedAt: number | null; oneClick
           </p>
           <div>
             <Button size="sm" variant="outline" disabled={busy} onClick={onStart}>
-              {oneClick ? "Connect my Slack" : "Link my Slack"}
+              {oneClick ? "Connect My Slack" : "Link My Slack"}
             </Button>
           </div>
         </>
@@ -401,7 +401,7 @@ export function SlackCard() {
                 onClick={() => (slack.oneClick ? void onAdd() : setEditing(true))}
                 disabled={busy !== null}
               >
-                {slack.oneClick ? "Add to another workspace" : "Change"}
+                {slack.oneClick ? "Add to Another Workspace" : "Change"}
               </Button>
               <Button variant="ghost" onClick={onRemove} disabled={busy !== null}>
                 {busy === "remove" ? "Disconnecting" : "Disconnect"}
@@ -442,7 +442,7 @@ export function SlackCard() {
             </Alert>
           )}
           <ol className="flex flex-col gap-4">
-            <Step n={1} title="Make the app">
+            <Step n={1} title="Make the App">
               <p className="text-muted-foreground">
                 Slack opens with everything filled in. Pick your workspace and press Create.
               </p>
@@ -455,16 +455,16 @@ export function SlackCard() {
                 </Button>
                 <Button size="sm" variant="ghost" type="button" onClick={copyManifest}>
                   {copied ? <Check /> : <Copy />}
-                  {copied ? "Copied" : "Copy the manifest"}
+                  {copied ? "Copied" : "Copy the Manifest"}
                 </Button>
               </div>
             </Step>
-            <Step n={2} title="Install it to your workspace">
+            <Step n={2} title="Install It to Your Workspace">
               <p className="text-muted-foreground">
                 In the app, open Install App and press Install to Workspace.
               </p>
             </Step>
-            <Step n={3} title="Paste two values here">
+            <Step n={3} title="Paste Two Values Here">
               <form onSubmit={onSubmit} aria-label="Connect Slack">
                 <FieldGroup>
                   <Field>

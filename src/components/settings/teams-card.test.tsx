@@ -61,7 +61,7 @@ describe("the Microsoft Teams card", () => {
     // Nothing to download until the organization is linked.
     expect(screen.queryByRole("link", { name: /Download the Teams app/ })).toBeNull();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Link Microsoft organization" }));
+    await user.click(screen.getByRole("button", { name: "Link Microsoft Organization" }));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "organization" });
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith("https://login.test/authorize?state=teams.abc"),
@@ -78,9 +78,9 @@ describe("the Microsoft Teams card", () => {
     } as Location);
     renderInApp(<TeamsCard />);
     expect(screen.getByText(/A team owner or admin can link/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Link Microsoft organization" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Link Microsoft Organization" })).toBeNull();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Link my Microsoft account" }));
+    await user.click(screen.getByRole("button", { name: "Link My Microsoft Account" }));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "person" });
   });
 

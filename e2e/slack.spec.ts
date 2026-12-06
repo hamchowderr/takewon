@@ -117,7 +117,7 @@ test.beforeAll(async ({ browser }) => {
   await jordan.locator("#baseUrl").fill(TOOLKIT);
   await jordan.locator("#apiKey").fill("stand-in-key-1234");
   await jordan.getByRole("button", { name: "Test and connect" }).click();
-  await expect(jordan.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(jordan.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // One automation, which only someone on the team can see.
   await jordan.goto("/automations");
@@ -363,8 +363,8 @@ test("someone whose Slack email differs links their Slack account by hand with a
   await slackUser("U0JORDANWORK", `jordan.work.${stamp}@example.test`, "Jordan Lee");
 
   await jordan.goto("/settings/integrations/slack");
-  const mine = card(jordan).getByRole("region", { name: "Your Slack account" });
-  await mine.getByRole("button", { name: "Link my Slack" }).click();
+  const mine = card(jordan).getByRole("region", { name: "Your Slack Account" });
+  await mine.getByRole("button", { name: "Link My Slack" }).click();
   const shown = mine.locator("[data-slack-link-code]");
   await expect(shown).toContainText(/link [A-F0-9]{10}/);
   const code = /link ([A-F0-9]{10})/.exec((await shown.textContent()) ?? "")![1];
@@ -402,10 +402,10 @@ test("someone whose Slack email differs links their Slack account by hand with a
     .toContain("Linked. I know you as Jordan Lee on the team now");
 
   // Settings shows the link, and it can be undone.
-  await expect(mine.getByText("Linked by hand")).toBeVisible({ timeout: 30_000 });
+  await expect(mine.getByText("Linked by Hand")).toBeVisible({ timeout: 30_000 });
   await jordan.screenshot({ path: test.info().outputPath("slack-linked.png") });
   await mine.getByRole("button", { name: "Unlink" }).click();
-  await expect(mine.getByRole("button", { name: "Link my Slack" })).toBeVisible();
+  await expect(mine.getByRole("button", { name: "Link My Slack" })).toBeVisible();
 });
 
 test("a request not signed with the team's secret is refused", async () => {

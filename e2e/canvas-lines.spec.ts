@@ -155,6 +155,119 @@ test("a line offers to add a step on it or to remove it, and goes around steps",
   }
 });
 
+/** Drags with the mouse in small moves, as a person does, so React Flow sees a drag. */
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 15 });
+  await page.mouse.up();
+}
+
+function middle(box: { x: number; y: number; width: number; height: number }) {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test("the canvas moves like n8n's: snapping lines, line ends that move, no loops", async ({
+  page,
+}) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Ines Varga");
+  await page.locator("#email").fill(`ines.canvas-feel.${stamp}@example.test`);
+  await page.locator("#password").fill("canvas-feel-e2e-1");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Varga Edits");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible();
+
+  await page.goto("/automations");
+  await page.getByRole("link", { name: "New automation", exact: true }).click();
+  await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Add step" }).click();
+  await pickStep(page, "Caption video");
+  await page.getByRole("button", { name: "Add a step after Caption video" }).click();
+  await pickStep(page, "Trim video");
+  await page.getByRole("button", { name: "Add a step after Trim video" }).click();
+  await pickStep(page, "Crop to vertical");
+  await expect(page.locator(".react-flow__node-step")).toHaveCount(3);
+  const [a, b, c] = await stepIds(page);
+  await page.mouse.click(5, 5);
+  const line = (from: string, to: string) => page.locator(`[data-line="${from}>${to}"]`);
+  const handle = (id: string, kind: "source" | "target") =>
+    page.locator(`[data-node="${id}"] .react-flow__handle.${kind}`).first();
+  await steady(page.locator(`[data-node="${c}"]`));
+
+  // Scrolling moves around the canvas without zooming.
+  const viewport = page.locator(".react-flow__viewport");
+  const before = await viewport.evaluate((el) => getComputedStyle(el).transform);
+  const pane = (await page.locator(".react-flow__pane").boundingBox())!;
+  await page.mouse.move(pane.x + 40, pane.y + 40);
+  await page.mouse.wheel(0, 120);
+  await expect
+    .poll(() => viewport.evaluate((el) => getComputedStyle(el).transform))
+    .not.toBe(before);
+  const scale = (transform: string) => transform.split(/[(,]/)[1];
+  expect(scale(await viewport.evaluate((el) => getComputedStyle(el).transform))).toBe(
+    scale(before),
+  );
+
+  // A line's end dragged onto another step moves the line there.
+  await page.mouse.move(5, 5);
+  await steady(page.locator(`[data-node="${c}"]`));
+  const end = page
+    .locator(".react-flow__edge", { has: line(a, b) })
+    .locator(".react-flow__edgeupdater-target");
+  await drag(page, middle((await end.boundingBox())!), middle(await steady(handle(c, "target"))));
+  await expect(line(a, c)).toHaveCount(1);
+  await expect(line(a, b)).toHaveCount(0);
+  await expect(line(b, c)).toHaveCount(1);
+
+  // A line let go of near a step, not right on its point, still joins it.
+  await page.mouse.click(5, 5);
+  const into = await steady(handle(b, "target"));
+  await drag(page, middle(await steady(handle(a, "source"))), {
+    x: into.x + into.width / 2 - 40,
+    y: into.y + into.height / 2 + 20,
+  });
+  await expect(line(a, b)).toHaveCount(1);
+  await expect(page.getByRole("complementary", { name: "Steps you can add" })).toHaveCount(0);
+
+  // A line back round in a loop is not drawn, and nothing opens.
+  await page.mouse.click(5, 5);
+  await drag(
+    page,
+    middle(await steady(handle(c, "source"))),
+    middle(await steady(handle(a, "target"))),
+  );
+  await expect(line(c, a)).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Steps you can add" })).toHaveCount(0);
+
+  // A dragged step lands on the dots.
+  const tile = page.locator(`[data-node="${b}"]`);
+  const where = () =>
+    page.locator(".react-flow__node-step", { has: tile }).evaluate((el) => {
+      const m = new DOMMatrix(getComputedStyle(el).transform);
+      return { x: m.e, y: m.f };
+    });
+  const was = await where();
+  // The canvas glides into place after a change, so the drag is tried again until it lands.
+  for (let tries = 0; tries < 3; tries += 1) {
+    const box = await steady(tile);
+    await drag(page, middle(box), {
+      x: box.x + box.width / 2 + 33,
+      y: box.y + box.height / 2 + 87,
+    });
+    await page.waitForTimeout(300);
+    if (JSON.stringify(await where()) !== JSON.stringify(was)) break;
+  }
+  await expect.poll(where).not.toEqual(was);
+  const now = await where();
+  expect(Math.abs(now.x % 20)).toBe(0);
+  expect(Math.abs(now.y % 20)).toBe(0);
+  await shoot(page, "7 Snapped To The Dots");
+});
+
 test("on a run, lines show where files went and which step is working", async ({ page }) => {
   await page.goto("/sign-up");
   await page.locator("#name").fill("Omar Haddad");
@@ -171,7 +284,7 @@ test("on a run, lines show where files went and which step is working", async ({
   await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/automations");
   await page.getByRole("link", { name: "New automation", exact: true }).click();

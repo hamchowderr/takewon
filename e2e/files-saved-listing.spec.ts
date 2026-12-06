@@ -25,7 +25,7 @@ test("a folder opened before shows at once on the next visit", async ({ page }) 
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Every team starts with the same folders, made in the bucket when storage is connected.
   const STARTING = ["Uploads", "Instagram", "TikTok", "YouTube", "Finished", "Brand"];
