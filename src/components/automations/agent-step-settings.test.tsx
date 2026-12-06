@@ -129,7 +129,7 @@ describe("the Agent step's panel", () => {
     ]);
     const box = screen.getByRole("textbox", { name: "Prompt" }) as HTMLTextAreaElement;
     await user.click(screen.getByRole("button", { name: "Insert Data" }));
-    expect(screen.getByText(/Values from the last run/)).toBeVisible();
+    expect(screen.getByText(/Values from the latest runs and tests/)).toBeVisible();
     expect(screen.getByRole("region", { name: /trim/i })).toBeVisible();
     box.setSelectionRange(10, 10);
     await user.click(screen.getByRole("button", { name: /Who It Is For\s*Northwind Talks/ }));

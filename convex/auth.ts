@@ -336,7 +336,12 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           const teams = await ctx.runQuery(components.betterAuth.members.teamsFor, {
             userId: user.id,
           });
-          return teamsPerUserReached(quotas, teams.length);
+          // Better Auth's own refusal would say "maximum number of organizations"; this one
+          // names the feature and the key.
+          if (teamsPerUserReached(quotas, teams.length)) {
+            throw new APIError("FORBIDDEN", { message: needsLicence("team_projects") });
+          }
+          return false;
         },
         organizationHooks: {
           // Inviting people is the paid Team Members and Sharing feature.
