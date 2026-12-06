@@ -85,3 +85,17 @@ test("inviting a teammate is in view but locked, with plans and where to enter a
   await expect(page.getByRole("button", { name: "Enter Licence Key" })).toBeVisible();
   await shot(page, "2 Plan Community");
 });
+
+test("a key in the Plan page link is checked on load, then taken out of the address", async () => {
+  // The key email's Activate Licence Key button opens this address. A real key can't be
+  // signed here, so this one fails the check and the refusal shows with the key kept.
+  const bad = "TKW1.eyJ2IjoxfQ.c2lnbmF0dXJl";
+  await page.goto(`/settings/plan?key=${encodeURIComponent(bad)}`);
+  await expect(page).toHaveURL(/\/settings\/plan$/);
+  await expect(page.getByLabel("Licence Key")).toHaveValue(bad);
+  await expect(page.locator("#licence-key-refusal")).toContainText(
+    "This isn't a takewon licence key.",
+  );
+  await expect(page.getByText("Community", { exact: true })).toBeVisible();
+  await shot(page, "3 Plan Key From Link");
+});
