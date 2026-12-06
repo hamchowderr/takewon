@@ -51,6 +51,10 @@ export const get = query({
       edition: plan.edition,
       features: plan.features,
       quotas: plan.quotas,
+      // This version came out after the key's updates ended: the key's paid features are
+      // off in it, and these are the ones.
+      updatesEnded: plan.updatesEnded,
+      lockedByUpdates: plan.lockedByUpdates,
       key: {
         source: key.keySource,
         edition: key.keySource && !key.keyProblem ? key.edition : null,

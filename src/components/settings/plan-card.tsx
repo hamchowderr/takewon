@@ -24,6 +24,13 @@ import { SettingRow, SettingsLoading, SettingsSection } from "./settings-shell";
 /** Where takewon's editions and prices are, for a key to buy or the free one. */
 export const PLANS_URL = "https://takewon.com/pricing";
 
+/** Every released version up to a day, newest first; each one's images are tagged sha-<commit>. */
+export const versionsUntil = (seconds: number) =>
+  `https://github.com/hamchowderr/takewon/commits/main/?until=${new Date(seconds * 1000).toISOString().slice(0, 10)}`;
+
+/** How long before a key's updates end the Plan page says so. */
+const NOTICE_SECONDS = 30 * 24 * 60 * 60;
+
 /** The names the pricing page gives each edition. */
 export const EDITION_NAMES: Record<Edition, string> = {
   community: "Community",
@@ -36,6 +43,8 @@ export type PlanView = {
   edition: Edition;
   features: readonly Feature[];
   quotas: Quotas;
+  updatesEnded: number | null;
+  lockedByUpdates: readonly Feature[];
   key: {
     source: "app" | "setting" | null;
     edition: Edition | null;
@@ -46,7 +55,7 @@ export type PlanView = {
   canChange: boolean;
 };
 
-const day = (seconds: number) =>
+export const day = (seconds: number) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
@@ -119,6 +128,8 @@ export function PlanCard({ plan }: { plan: PlanView }) {
             </div>
           )}
         </SettingRow>
+
+        <UpdatesNotice plan={plan} />
 
         {key.problem && !entering && (
           <p className="text-destructive text-sm" role="alert">
@@ -208,6 +219,44 @@ export function PlanCard({ plan }: { plan: PlanView }) {
         </SettingRow>
       </SettingsSection>
     </div>
+  );
+}
+
+/**
+ * A version released after the key's updates ended runs without its paid features; say so,
+ * and link the versions the key still covers. Within 30 days of the end, say it is coming,
+ * so an update doesn't turn features off unannounced.
+ */
+function UpdatesNotice({ plan }: { plan: PlanView }) {
+  // When the page opened; the notice is about weeks, so it need not tick.
+  const [now] = useState(() => Date.now() / 1000);
+  const link = (until: number) => (
+    <a
+      href={versionsUntil(until)}
+      target="_blank"
+      rel="noreferrer"
+      className="text-foreground underline underline-offset-2"
+    >
+      Versions Your Key Covers
+    </a>
+  );
+  if (plan.updatesEnded !== null) {
+    return (
+      <p className="text-sm" role="status">
+        This version came out after your updates ended on {day(plan.updatesEnded)}, so its paid
+        features are off. Your data is untouched. Install a version from on or before that day (
+        {link(plan.updatesEnded)}), or renew updates.
+      </p>
+    );
+  }
+  const until = plan.key.updatesUntil;
+  if (!plan.gates || !plan.key.edition || until === null) return null;
+  if (until < now || until - now > NOTICE_SECONDS) return null;
+  return (
+    <p className="text-muted-foreground text-sm" role="status">
+      Your updates end on {day(until)}. Versions released after that run without paid features; the
+      ones up to then keep them for good ({link(until)}).
+    </p>
   );
 }
 
