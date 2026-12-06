@@ -62,7 +62,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { membersOf } from "./lib/members";
-import type { Feature } from "@takewon/license";
+import { FEATURE_LABELS, type Feature } from "@takewon/license";
 import { planFor } from "./lib/plan";
 import { isMember, requireMember } from "./lib/authz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
@@ -205,7 +205,7 @@ export function automationProblem(
       approvalSettings(node.input).reviewers.length > 0 &&
       !features.includes("approvals")
     ) {
-      return `${title}: asking named reviewers needs a takewon licence key.`;
+      return `${title}: asking named reviewers is part of ${FEATURE_LABELS.approvals}, which needs a takewon licence key.`;
     }
   }
   const all = { trigger, ...more, nodes, edges } as AutomationDraft;
@@ -1446,8 +1446,8 @@ function mustBeTestable(kind: string) {
 }
 
 /**
- * Tests one step with what a past run of the automation made before it: that run's steps
- * before this one go into the test as they were, so this step reads their files and
+ * Tests one step with what a past run of the automation made before it, or a test of an
+ * earlier step did: that run's steps before this one go into the test as they were, so this step reads their files and
  * answers. Nothing before it runs again, and nothing after it runs.
  */
 export const testStepFromRun = mutation({
@@ -1461,7 +1461,7 @@ export const testStepFromRun = mutation({
     const { automation, userId } = await loadForMember(ctx, args.automationId);
     mustBeTestable(args.node.kind);
     const past = await ctx.db.get(args.runId);
-    if (!past || past.automationId !== automation._id || past.test !== undefined) {
+    if (!past || past.automationId !== automation._id) {
       fail("not_found", "That run is not a run of this automation.");
     }
     const steps = await ctx.db
@@ -1478,8 +1478,7 @@ export const testStepFromRun = mutation({
         ...automation,
         nodes: [...automation.nodes.filter((each) => kept.has(each.id)), node],
         edges: automation.edges.filter(
-          (edge) =>
-            kept.has(edge.source) && (kept.has(edge.target) || edge.target === node.id),
+          (edge) => kept.has(edge.source) && (kept.has(edge.target) || edge.target === node.id),
         ),
       },
       "manual",

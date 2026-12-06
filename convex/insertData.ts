@@ -7,16 +7,25 @@ import { query } from "./_generated/server";
 import { isMember } from "./lib/authz";
 import { wordsFor } from "./lib/moments";
 
+// How many recent runs a step's values are looked for in, newest first.
+const RECENT_RUNS = 10;
+
+/**
+ * The automation's last run, and for each step the values from the newest run that
+ * finished it. A test of one step counts, so an Agent step's tested answer shows for the
+ * steps after it until a real run gets that far.
+ */
 export const lastRun = query({
   args: { automationId: v.id("automations") },
   handler: async (ctx, args): Promise<LastRunData | null> => {
     const automation = await ctx.db.get(args.automationId);
     if (!automation || !(await isMember(ctx, automation.organizationId))) return null;
-    const run = await ctx.db
+    const recent = await ctx.db
       .query("runs")
       .withIndex("by_automation", (q) => q.eq("automationId", args.automationId))
       .order("desc")
-      .first();
+      .take(RECENT_RUNS);
+    const run = recent[0];
     if (!run) return null;
 
     const started = { ...((run.trigger ?? {}) as Record<string, unknown>) };
@@ -43,22 +52,24 @@ export const lastRun = query({
     };
 
     const steps: LastRunData["steps"] = {};
-    const runSteps = await ctx.db
-      .query("runSteps")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .take(200);
-    for (const step of runSteps) {
-      if (step.status !== "done") continue;
-      const only =
-        step.answer === undefined && step.jobIds.length === 1
-          ? await ctx.db.get(step.jobIds[0])
-          : null;
-      const made: Record<string, string> = {};
-      if (step.outputs.length) {
-        made.urls = `${step.outputs.length} file${step.outputs.length === 1 ? "" : "s"}`;
+    for (const each of recent) {
+      const runSteps = await ctx.db
+        .query("runSteps")
+        .withIndex("by_run", (q) => q.eq("runId", each._id))
+        .take(200);
+      for (const step of runSteps) {
+        if (step.status !== "done" || steps[step.nodeId]) continue;
+        const only =
+          step.answer === undefined && step.jobIds.length === 1
+            ? await ctx.db.get(step.jobIds[0])
+            : null;
+        const made: Record<string, string> = {};
+        if (step.outputs.length) {
+          made.urls = `${step.outputs.length} file${step.outputs.length === 1 ? "" : "s"}`;
+        }
+        flattenForInsert(step.answer ?? only?.result, "result", made);
+        steps[step.nodeId] = made;
       }
-      flattenForInsert(step.answer ?? only?.result, "result", made);
-      steps[step.nodeId] = made;
     }
     return { trigger, run: filled, steps };
   },

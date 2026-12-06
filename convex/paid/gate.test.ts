@@ -62,7 +62,7 @@ describe("the paid-feature gate", () => {
       automationProblem({ kind: "webhook" }, approval(input), [], {}, features);
     expect(problem({ reviewers: ["ana"] }, EDITION_FEATURES.paid)).toBeNull();
     expect(problem({ reviewers: ["ana"] }, [])).toMatch(
-      /named reviewers needs a takewon licence key/,
+      /named reviewers is part of Approvals, which needs a takewon licence key/,
     );
     expect(problem({}, [])).toBeNull();
   });
