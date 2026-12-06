@@ -33,7 +33,7 @@ test("the settings menu is short, and every app lives under Integrations", async
   await page.getByRole("button", { name: "Test and connect" }).click();
   await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
 
-  // The menu: four short groups, no app listed in it.
+  // The menu: five short groups, no app listed in it.
   await page.goto("/settings/account");
   const menu = page.getByRole("navigation", { name: "Settings" });
   await expect(menu.getByRole("link")).toHaveText([
@@ -47,6 +47,7 @@ test("the settings menu is short, and every app lives under Integrations", async
     "Agent",
     "B-Roll",
     "Video Editors",
+    "Plan & Usage",
   ]);
   await expect(menu.getByRole("link", { name: "Slack" })).toHaveCount(0);
   await slow(page, 1500);

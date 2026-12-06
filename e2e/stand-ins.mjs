@@ -356,6 +356,9 @@ createServer((request, response) => {
 }).listen(FILES_PORT, "127.0.0.1");
 
 let failing = null;
+// Jobs held back until a test lets them go, so a page can be seen while a step works.
+let holding = null;
+let held = [];
 
 createServer((request, response) => {
   const chunks = [];
@@ -384,6 +387,18 @@ createServer((request, response) => {
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end(JSON.stringify({ failing }));
       return;
+    }
+    // A test can hold one endpoint's jobs, so its step stays working:
+    // POST /__stand-in/hold {"path": "/v1/video/trim"}, and {"path": null} to let them go.
+    if (request.url === "/__stand-in/hold") {
+      holding = JSON.parse(Buffer.concat(chunks).toString() || "{}").path ?? null;
+      if (!holding) for (const go of held.splice(0)) go();
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ holding }));
+      return;
+    }
+    if (holding && request.url.startsWith(holding)) {
+      await new Promise((go) => held.push(go));
     }
     if (failing && request.url.startsWith(failing)) {
       response.writeHead(400, { "Content-Type": "application/json" });

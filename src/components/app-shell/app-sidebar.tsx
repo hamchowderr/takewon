@@ -35,6 +35,7 @@ import {
   Users,
   Waypoints,
   Bot,
+  KeyRound,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -137,6 +138,7 @@ const SETTINGS_ICONS: Record<SettingsSlug, React.ComponentType<{ className?: str
   toolkit: Server,
   broll: Clapperboard,
   editors: Film,
+  plan: KeyRound,
 };
 
 const LAST_APP_PAGE = "takewon:last-app-page";
@@ -280,7 +282,7 @@ export function AppSidebar({
         <TeamMenu teamName={teamName} edition={edition} />
       </SidebarHeader>
       {inSettings ? (
-        <SettingsMenu pathname={pathname} back={back} />
+        <SettingsMenu pathname={pathname} back={back} hosted={edition === "Hosted"} />
       ) : (
         <SidebarContent>
           {[
@@ -403,7 +405,16 @@ function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) 
 }
 
 /** While settings are open, the menu becomes the list of settings pages. */
-function SettingsMenu({ pathname, back }: { pathname: string; back: string }) {
+function SettingsMenu({
+  pathname,
+  back,
+  hosted,
+}: {
+  pathname: string;
+  back: string;
+  /** The hosted app has no licence key: its plans are a separate page. */
+  hosted: boolean;
+}) {
   return (
     <SidebarContent>
       <SidebarGroup>
@@ -421,33 +432,35 @@ function SettingsMenu({ pathname, back }: { pathname: string; back: string }) {
         </SidebarGroupContent>
       </SidebarGroup>
       <nav aria-label="Settings" className="contents">
-        {SETTINGS_GROUPS.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
-              {group.label}
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.pages.map((page) => {
-                  const href = `/settings/${page.slug}`;
-                  const Icon = SETTINGS_ICONS[page.slug];
-                  // An app's page under Integrations keeps Integrations lit.
-                  const active = settingsLocation(pathname)?.menu === page.slug;
-                  return (
-                    <SidebarMenuItem key={page.slug}>
-                      <SidebarMenuButton asChild tooltip={page.title} isActive={active}>
-                        <Link href={href} aria-current={active ? "page" : undefined}>
-                          <Icon />
-                          <span>{page.title}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        {SETTINGS_GROUPS.filter((group) => !(hosted && group.label === "This Copy")).map(
+          (group) => (
+            <SidebarGroup key={group.label}>
+              <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
+                {group.label}
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {group.pages.map((page) => {
+                    const href = `/settings/${page.slug}`;
+                    const Icon = SETTINGS_ICONS[page.slug];
+                    // An app's page under Integrations keeps Integrations lit.
+                    const active = settingsLocation(pathname)?.menu === page.slug;
+                    return (
+                      <SidebarMenuItem key={page.slug}>
+                        <SidebarMenuButton asChild tooltip={page.title} isActive={active}>
+                          <Link href={href} aria-current={active ? "page" : undefined}>
+                            <Icon />
+                            <span>{page.title}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ),
+        )}
       </nav>
     </SidebarContent>
   );
