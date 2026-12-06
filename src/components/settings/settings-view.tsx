@@ -72,7 +72,7 @@ export function EditorsSettings() {
 
 /**
  * Settings → Agent: the model the agent runs on, the platforms it makes clips for when
- * nobody names any, and the team's own Anthropic key. Everything else about the agent
+ * nobody names any, and on a self-hosted copy the team's own Anthropic key. Everything else about the agent
  * (its instructions, skills, what it reads and can do, its versions and Studio) is on the
  * Agent page.
  */
@@ -89,8 +89,9 @@ export function AgentSettings() {
       label="Agent"
       tabs={[
         { id: "setup", label: "Setup" },
-        { id: "key", label: "Your Anthropic Key" },
-        // Self-hosted copies only: the hosted app never offers plan usage.
+        // Self-hosted copies only: on the hosted app nobody enters a key or signs in to a
+        // plan, and the agent runs on takewon's own.
+        ...(settings.anthropicKeyOffered ? [{ id: "key", label: "Your Anthropic Key" }] : []),
         ...(settings.chatgptPlanOffered ? [{ id: "chatgpt", label: "Your ChatGPT Plan" }] : []),
       ]}
     >
@@ -103,9 +104,11 @@ export function AgentSettings() {
           defaultModel={defaultModel}
         />
       </TabsContent>
-      <TabsContent value="key">
-        <AnthropicKeyCard anthropicKey={settings.anthropicKey} canEdit={settings.canEdit} />
-      </TabsContent>
+      {settings.anthropicKeyOffered && (
+        <TabsContent value="key">
+          <AnthropicKeyCard anthropicKey={settings.anthropicKey} canEdit={settings.canEdit} />
+        </TabsContent>
+      )}
       {settings.chatgptPlanOffered && (
         <TabsContent value="chatgpt">
           <ChatGptPlanCard plan={settings.chatgptPlan} canEdit={settings.canEdit} />
