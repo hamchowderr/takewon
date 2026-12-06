@@ -61,7 +61,10 @@ describe("a feature the copy's edition leaves out", () => {
         /Team Members and Sharing is off in this version: it came out after the licence key's updates ended on Dec 4, 2026\./,
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Install a version released on or before then/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Versions It Covers" })).toHaveAttribute(
+      "href",
+      "https://github.com/hamchowderr/takewon/commits/main/?until=2026-12-04",
+    );
     expect(screen.getByRole("link", { name: "Renew Updates" })).toHaveAttribute("href", PLANS_URL);
   });
 

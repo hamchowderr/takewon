@@ -138,7 +138,7 @@ npx convex env set SIGN_UPS invite-only       # only you, then the people you in
 pnpm deploy:backend
 ```
 
-`pnpm deploy:backend` writes the release date (the commit's time) into the functions, then runs `npx convex deploy -y`. A licence key's updates cover versions released up to its last day; a later version keeps all its data but leaves the key's paid features off. Functions pushed with a bare `npx convex deploy` carry no date and are never locked.
+`pnpm deploy:backend` writes the release date (the commit's time) into the functions, then runs `npx convex deploy -y`. A licence key's updates cover versions released up to its last day; a later version keeps all its data but leaves the key's paid features off. Before pushing, it warns when your key's updates don't cover the new version, and so does the setup image. Plan & Usage shows when your updates end from 30 days before. Functions pushed with a bare `npx convex deploy` carry no date and are never locked.
 
 ### 4. The web app
 

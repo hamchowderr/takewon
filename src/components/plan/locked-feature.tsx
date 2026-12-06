@@ -6,7 +6,7 @@ import { useQuery } from "convex/react";
 import { Lock } from "lucide-react";
 import Link from "next/link";
 
-import { day, PLANS_URL } from "@/components/settings/plan-card";
+import { day, PLANS_URL, versionsUntil } from "@/components/settings/plan-card";
 
 /** Where the person who runs the copy enters a licence key. */
 export const PLAN_PAGE = "/settings/plan";
@@ -78,7 +78,11 @@ function UpdatesEnded({ lock, until, id }: { lock: FeatureLock; until: number; i
         key&apos;s updates ended on {day(until)}.{" "}
         {lock.canChange ? (
           <>
-            Install a version released on or before then, or{" "}
+            Install one of the{" "}
+            <a href={versionsUntil(until)} target="_blank" rel="noreferrer" className={linkClass}>
+              Versions It Covers
+            </a>
+            , or{" "}
             <a href={PLANS_URL} target="_blank" rel="noreferrer" className={linkClass}>
               Renew Updates
             </a>

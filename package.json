@@ -13,11 +13,11 @@
     "test:packages": "pnpm -r test",
     "test:convex": "vitest run --config vitest.convex.config.ts",
     "test:screens": "vitest run --config vitest.screens.config.ts",
-    "test:scripts": "node --test scripts/agent-tooling.test.mjs scripts/setup-agent.test.mjs scripts/setup-beads.test.mjs scripts/images.test.mjs scripts/desktop-release.test.mjs scripts/stamp-build-date.test.mjs scripts/preview-origins.test.mjs scripts/e2e-shard.test.mjs scripts/videos/site/site.test.mjs",
+    "test:scripts": "node --test scripts/agent-tooling.test.mjs scripts/setup-agent.test.mjs scripts/setup-beads.test.mjs scripts/images.test.mjs scripts/desktop-release.test.mjs scripts/stamp-build-date.test.mjs scripts/update-coverage.test.mjs scripts/preview-origins.test.mjs scripts/e2e-shard.test.mjs scripts/videos/site/site.test.mjs",
     "test:e2e": "playwright test",
     "setup:agent": "node scripts/setup-agent.mjs",
     "setup:beads": "node scripts/setup-beads.mjs",
-    "deploy:backend": "node scripts/stamp-build-date.mjs && convex deploy -y; status=$?; git checkout -- convex/lib/buildDate.ts 2>/dev/null; exit $status",
+    "deploy:backend": "node scripts/stamp-build-date.mjs && { node scripts/update-coverage.mjs; convex deploy -y; }; status=$?; git checkout -- convex/lib/buildDate.ts 2>/dev/null; exit $status",
     "speed-test": "pnpm --filter @takewon/speed-test start"
   },
   "dependencies": {

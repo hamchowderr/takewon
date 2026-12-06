@@ -60,10 +60,30 @@ describe("Settings, Plan & Usage", () => {
     expect(screen.getByText("Business")).toBeInTheDocument();
     expect(
       screen.getByText(
-        /This version came out after your updates ended, so its paid features are off\. Install a version released on or before Dec 4, 2026, or renew updates\./,
+        /This version came out after your updates ended on Dec 4, 2026, so its paid/,
       ),
-    ).toBeInTheDocument();
+    ).toHaveTextContent(/Your data is untouched\./);
+    expect(screen.getByRole("link", { name: "Versions Your Key Covers" })).toHaveAttribute(
+      "href",
+      "https://github.com/hamchowderr/takewon/commits/main/?until=2026-12-04",
+    );
     expect(featureState("Client Review")).toBe("off");
+  });
+
+  test("within 30 days of the end, says when updates end and which versions keep the features", () => {
+    const soon = Math.floor(Date.now() / 1000) + 10 * 24 * 60 * 60;
+    renderInApp(<PlanCard plan={{ ...business, key: { ...business.key, updatesUntil: soon } }} />);
+    expect(screen.getByText(/Your updates end on/)).toHaveTextContent(
+      /Versions released after that run without paid features/,
+    );
+    expect(screen.getByRole("link", { name: "Versions Your Key Covers" })).toBeInTheDocument();
+  });
+
+  test("further off, or with updates for good, says nothing about it", () => {
+    const later = Math.floor(Date.now() / 1000) + 90 * 24 * 60 * 60;
+    renderInApp(<PlanCard plan={{ ...business, key: { ...business.key, updatesUntil: later } }} />);
+    expect(screen.queryByText(/Your updates end on/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Versions Your Key Covers" })).toBeNull();
   });
 
   test("a copy with no key runs as Community, every paid feature off, one person per team", () => {
