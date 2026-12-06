@@ -8,6 +8,7 @@ import posthog from "posthog-js";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { LockedFeature, useFeatureLock } from "@/components/plan/locked-feature";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -80,6 +81,9 @@ export function ShareDialog({
   const [draft, setDraft] = useState({ allowVerdict: true, showTeamComments: false });
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const lock = useFeatureLock("client_review");
+  // A link made before the key changed can still be switched off; a new one can't be made.
+  const locked = lock !== null && !share;
   // Only the two choices, never the token, go back to the server.
   const settings = {
     allowVerdict: (share ?? draft).allowVerdict,
@@ -205,6 +209,7 @@ export function ShareDialog({
               label="Let them approve"
               hint="They can approve or ask for changes. The team is told; a teammate still makes the final call."
               checked={settings.allowVerdict}
+              disabled={locked}
               onChange={(allowVerdict) => void save({ ...settings, allowVerdict })}
             />
             <Choice
@@ -212,6 +217,7 @@ export function ShareDialog({
               label="Show the team's comments"
               hint="Off: they only see their own threads and the team's replies to them."
               checked={settings.showTeamComments}
+              disabled={locked}
               onChange={(showTeamComments) => void save({ ...settings, showTeamComments })}
             />
             {share ? (
@@ -228,10 +234,17 @@ export function ShareDialog({
                 Stop sharing
               </Button>
             ) : (
-              <Button onClick={() => void create()} disabled={busy} className="justify-self-start">
-                <Link2 />
-                Create link
-              </Button>
+              <>
+                {lock && <LockedFeature lock={lock} />}
+                <Button
+                  onClick={() => void create()}
+                  disabled={busy || locked}
+                  className="justify-self-start"
+                >
+                  <Link2 />
+                  Create link
+                </Button>
+              </>
             )}
           </div>
         )}

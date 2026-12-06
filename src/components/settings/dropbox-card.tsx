@@ -38,9 +38,9 @@ export const DROPBOX_RESULTS: Record<string, { ok: boolean; text: string }> = {
 };
 
 const IMPORT_TEXT = {
-  importing: "Coming in",
+  importing: "Coming In",
   done: "In the Library",
-  failed: "Did not come in",
+  failed: "Did Not Come In",
   duplicate: "Already in the Library",
 } as const;
 
@@ -126,7 +126,10 @@ export function DropboxCard() {
     <SettingsSection data-dropbox-card>
       <SettingsTabs
         label="Dropbox"
-        tabs={filesTabs({ connected: me !== null, history: box.imports.length > 0 || box.sends.length > 0 })}
+        tabs={filesTabs({
+          connected: me !== null,
+          history: box.imports.length > 0 || box.sends.length > 0,
+        })}
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
           <section className="flex flex-col gap-3" aria-label="Your Dropbox">
@@ -158,7 +161,7 @@ export function DropboxCard() {
                       Dropbox stopped accepting your sign-in, so nothing new comes in.
                     </span>
                     <Button size="sm" disabled={busy !== null} onClick={connect}>
-                      Connect again
+                      Connect Again
                     </Button>
                   </div>
                 )}
@@ -174,7 +177,7 @@ export function DropboxCard() {
                     }
                   />
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="dropbox-auto">Bring in new files by themselves</Label>
+                    <Label htmlFor="dropbox-auto">Bring In New Files by Themselves</Label>
                     <p className="text-muted-foreground text-sm">
                       When a video, sound or picture is added to a folder you watch, it goes to the
                       Library and starts any automation set to run on an upload. Documents and other
@@ -435,7 +438,7 @@ function MediaFolders({ watched, teamSpace }: { watched: WatchedFolder[]; teamSp
         : "Bring in";
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Folders with media">
+    <section className="flex flex-col gap-3" aria-label="Folders With Media">
       <div className="flex flex-col gap-0.5">
         <p className="text-sm font-medium">Folders with videos, sounds or pictures</p>
         <p className="text-muted-foreground text-sm">
@@ -477,7 +480,7 @@ function MediaFolders({ watched, teamSpace }: { watched: WatchedFolder[]; teamSp
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search folders"
-                aria-label="Search folders"
+                aria-label="Search Folders"
                 className="pl-8"
               />
             </div>

@@ -117,7 +117,7 @@ describe("the Slack card", () => {
     const start = mutationOf(api.slack.startLink);
     start.mockResolvedValue({ code: "A1B2C3D4E5", expiresAt: Date.now() + 900_000 });
     const { unmount } = renderInApp(<SlackCard />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Link my Slack" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Link My Slack" }));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
     expect(await screen.findByText("link A1B2C3D4E5")).toBeInTheDocument();
     unmount();
@@ -125,7 +125,7 @@ describe("the Slack card", () => {
     answerQuery(api.slack.forTeam, { ...connected, myLink: { linkedAt: Date.UTC(2026, 10, 28) } });
     const unlink = mutationOf(api.slack.unlinkMe);
     renderInApp(<SlackCard />);
-    expect(screen.getByText(/Linked by hand/)).toBeInTheDocument();
+    expect(screen.getByText(/Linked by Hand/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Unlink" }));
     expect(unlink).toHaveBeenCalledWith({ organizationId: TEAM.id });
     await waitFor(() =>
@@ -180,7 +180,7 @@ describe("the Slack card", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign, href: window.location.href });
     renderInApp(<SlackCard />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Connect my Slack" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Connect My Slack" }));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "person" });
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith("https://slack.com/openid/connect/authorize?team=T0SALT"),

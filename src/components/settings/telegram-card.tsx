@@ -132,7 +132,7 @@ export function TelegramCard() {
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Button size="sm" disabled={busy !== null} onClick={() => open("person")}>
-                {busy === "person" ? "Opening Telegram" : "Link my Telegram"}
+                {busy === "person" ? "Opening Telegram" : "Link My Telegram"}
               </Button>
               {waiting === "person" && (
                 <span className="text-muted-foreground text-sm" role="status">
@@ -149,7 +149,7 @@ export function TelegramCard() {
         </p>
       </section>
 
-      <section className="flex flex-col gap-3" aria-label="Your Telegram groups">
+      <section className="flex flex-col gap-3" aria-label="Your Telegram Groups">
         <p className="text-sm font-medium">Groups</p>
         <p className="text-muted-foreground text-sm">
           One group can also hear about reviews: new reviews, client feedback and mentions. Replying
@@ -197,7 +197,7 @@ export function TelegramCard() {
                         )
                       }
                     >
-                      {group.reviews ? "Stop review posts" : "Post reviews here"}
+                      {group.reviews ? "Stop Review Posts" : "Post Reviews Here"}
                     </Button>
                     <Button
                       size="sm"
@@ -236,8 +236,8 @@ export function TelegramCard() {
               {busy === "group"
                 ? "Opening Telegram"
                 : telegram.groups.length
-                  ? "Add to another group"
-                  : "Add to a group"}
+                  ? "Add to Another Group"
+                  : "Add to a Group"}
             </Button>
             {waiting === "group" && (
               <span className="text-muted-foreground text-sm" role="status">

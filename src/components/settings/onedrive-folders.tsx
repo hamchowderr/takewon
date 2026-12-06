@@ -52,9 +52,9 @@ export type OneDriveSendRow = {
 };
 
 const IMPORT_TEXT = {
-  importing: "Coming in",
+  importing: "Coming In",
   done: "In the Library",
-  failed: "Did not come in",
+  failed: "Did Not Come In",
   duplicate: "Already in the Library",
 } as const;
 
@@ -173,7 +173,7 @@ export function OneDriveFolders({ watched }: { watched: WatchedOneDriveFolder[] 
         : "Bring In";
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Folders with media">
+    <section className="flex flex-col gap-3" aria-label="Folders With Media">
       <div className="flex flex-col gap-0.5">
         <p className="text-sm font-medium">Folders with videos, sounds or pictures</p>
         <p className="text-muted-foreground text-sm">
@@ -215,7 +215,7 @@ export function OneDriveFolders({ watched }: { watched: WatchedOneDriveFolder[] 
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search folders"
-                aria-label="Search folders"
+                aria-label="Search Folders"
                 className="pl-8"
               />
             </div>

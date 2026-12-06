@@ -135,8 +135,10 @@ npx convex env set MASTRA_JWT_SECRET "<the MASTRA_JWT_SECRET from deploy/.env>"
 npx convex env set AGENT_URL https://agent.example.com
 npx convex env set SIGN_UPS invite-only       # only you, then the people you invite
 
-npx convex deploy -y
+pnpm deploy:backend
 ```
+
+`pnpm deploy:backend` writes the release date (the commit's time) into the functions, then runs `npx convex deploy -y`. A licence key's updates cover versions released up to its last day; a later version keeps all its data but leaves the key's paid features off. Before pushing, it warns when your key's updates don't cover the new version, and so does the setup image. Plan & Usage shows when your updates end from 30 days before. Functions pushed with a bare `npx convex deploy` carry no date and are never locked.
 
 ### 4. The web app
 
@@ -272,7 +274,7 @@ Settings on Convex take effect at once; settings on the agent server need a rest
 | `SIGN_UPS`                                                                            | recommended          | `invite-only`: the first account, then only invited addresses. `open` (the default): anyone who reaches the address.                                                                                                                                                                                                                                       |
 | `TAKEWON_EDITION`                                                                     | no                   | `self-hosted` (the default) or `hosted`. Only the hosted edition has trials and sign-up limits.                                                                                                                                                                                                                                                            |
 | `LICENSE_GATES`                                                                       | no                   | `on` makes the copy run as what its licence key says, or as the free Community edition without a valid key, so the paid features (see [Paid Code](paid-code.md)) are refused. Unset (the default during the beta): every feature is on.                                                                                                                    |
-| `TAKEWON_LICENSE_KEY`                                                                 | no                   | Your takewon licence key, the whole line starting with `TKW1.`. It is checked on this machine with no network, and a new key works on the next request. Used when `LICENSE_GATES=on`.                                                                                                                                                                      |
+| `TAKEWON_LICENSE_KEY`                                                                 | no                   | Your takewon licence key, the whole line starting with `TKW1.`. It is checked on this machine with no network, and a new key works on the next request. Used when `LICENSE_GATES=on`. A key pasted in the app wins over it.                                                                                                                                |
 | `HOSTED_TOOLKIT_URL`, `HOSTED_TOOLKIT_API_KEY`                                        | no                   | A toolkit you lend to teams. Every new team is put on it by itself, so setting up never asks about a toolkit; a team can point at its own in Settings, under Toolkit, and go back. Teams on it do not see the Toolkit page.                                                                                                                                |
 | `OUTBOUND_PRIVATE`                                                                    | no                   | `block` refuses addresses on a private network (`http://n8n:5678`, `10.0.0.5`) for toolkits, Send to a URL and callbacks; `allow` permits them. Blocked by default on the hosted edition and when `HOSTED_TOOLKIT_URL` is set.                                                                                                                             |
 | `HOSTED_TOOLKIT_JOBS_AT_ONCE`                                                         | no                   | Overrides the most jobs all teams on that toolkit may have there at once. Unset: the number of workers the toolkit reports. Waiting teams take turns.                                                                                                                                                                                                      |
@@ -360,7 +362,7 @@ The agent server takes many more optional settings from the chat kit it is built
 
 1. Pull the new images. On a server you rely on, pin the Takewon images to a `sha-<commit>` tag in `deploy/.env` (`TOOLKIT_IMAGE`, `AGENT_IMAGE`, `WEB_IMAGE`, and `SETUP_IMAGE` on the same commit as `WEB_IMAGE`) and move the tags on purpose. A commit's image appears once its GitHub Actions run has finished.
 2. `docker compose -f deploy/compose.yml --env-file deploy/.env pull`, then `... up -d`, which restarts only what changed.
-3. Push the backend from the same commit: `docker compose -f deploy/compose.yml --env-file deploy/.env run --rm setup` (or `npx convex deploy -y` from a clone at that commit). If the web app is on Vercel instead, deploy it from that commit too.
+3. Push the backend from the same commit: `docker compose -f deploy/compose.yml --env-file deploy/.env run --rm setup` (or `pnpm deploy:backend` from a clone at that commit). If the web app is on Vercel instead, deploy it from that commit too.
 
 Never set a service to build its image on the machine that serves people. The toolkit's build takes 20 to 40 minutes of full CPU; if a restart falls back to building, the toolkit stays down that long.
 

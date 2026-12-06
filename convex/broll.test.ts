@@ -679,4 +679,28 @@ describe("The library and B-Roll", () => {
       "built-in",
     );
   });
+
+  test("on the hosted app nobody adds a stock key, and a team's old one is not used", async () => {
+    const { team, maya } = await setUp([brollNode()]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ hits: [] }), { status: 200 })),
+    );
+    await maya.as.action(api.broll.saveKey, { organizationId: team, site: "pexels", key: "good" });
+    process.env.TAKEWON_EDITION = "hosted";
+    try {
+      expect(
+        await maya.as.action(api.broll.saveKey, {
+          organizationId: team,
+          site: "pexels",
+          key: "good",
+        }),
+      ).toEqual({ ok: false, detail: "Stock keys are only for self-hosted copies of takewon." });
+      const status = await maya.as.query(api.broll.status, { organizationId: team });
+      expect(status.hosted).toBe(true);
+      expect(status.keys.pexels).toBe("none");
+    } finally {
+      delete process.env.TAKEWON_EDITION;
+    }
+  });
 });

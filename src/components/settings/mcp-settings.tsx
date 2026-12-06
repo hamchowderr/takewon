@@ -236,7 +236,7 @@ const PLATFORMS: Platform[] = [
   },
   {
     id: "other",
-    name: "Other apps",
+    name: "Other Apps",
     logo: <Plug className="text-muted-foreground size-4" aria-hidden />,
     steps: (url) => (
       <Steps>
@@ -270,12 +270,12 @@ export function McpSettings() {
   return (
     <div className="flex flex-col gap-10">
       <SettingsSection
-        title="Connect an app"
+        title="Connect an App"
         description="Through MCP, an AI app can see your automations, uploads and runs, build and publish automations, switch them on, start runs and approve them. It signs in as you, on the team you pick, and can do what you can."
       >
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Server address</span>
+            <span className="text-sm font-medium">Server Address</span>
             <Line text={url} label="Copy the MCP server address" />
           </div>
           <div className="flex flex-col gap-5">
@@ -360,7 +360,7 @@ function Connected() {
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">Nothing is connected yet.</p>
       ) : (
-        <ul className={`${LIST_ROWS} text-sm`} aria-label="Connected apps">
+        <ul className={`${LIST_ROWS} text-sm`} aria-label="Connected Apps">
           {rows.map((row) => (
             <li key={row.id} className={`${LIST_ROW} flex items-center justify-between gap-3`}>
               <span className="min-w-0">

@@ -95,7 +95,7 @@ export const forClient = query({
 export const set = mutation({
   args: { clientId: v.id("clients"), allowVerdict: v.boolean(), showTeamComments: v.boolean() },
   handler: async (ctx, args) => {
-    requireFeature("client_review");
+    await requireFeature(ctx, "client_review");
     const client = await ctx.db.get(args.clientId);
     if (!client) throw new ConvexError({ code: "not_found", message: "That client is gone." });
     const { userId } = await requireMember(ctx, client.organizationId);
@@ -137,7 +137,7 @@ export const stop = mutation({
 export const newLink = mutation({
   args: { clientId: v.id("clients") },
   handler: async (ctx, args) => {
-    requireFeature("client_review");
+    await requireFeature(ctx, "client_review");
     const client = await ctx.db.get(args.clientId);
     if (!client) throw new ConvexError({ code: "not_found", message: "That client is gone." });
     await requireMember(ctx, client.organizationId);

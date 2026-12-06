@@ -231,10 +231,10 @@ export function MeetPastRecordings({ organizationId }: { organizationId: string 
   }
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Past recordings">
+    <section className="flex flex-col gap-4" aria-label="Past Recordings">
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <p className="text-sm font-medium">Past recordings</p>
+          <p className="text-sm font-medium">Past Recordings</p>
           <p className="text-muted-foreground text-sm">
             {past === null
               ? "Finds every Meet recording in your Drive, however old, so you can bring them over at once. Ones already in the Library are skipped."
@@ -250,7 +250,7 @@ export function MeetPastRecordings({ organizationId }: { organizationId: string 
           </p>
         </div>
         <Button size="sm" variant="outline" disabled={busy !== null} onClick={find}>
-          {busy === "scan" ? "Looking through Drive" : past ? "Look again" : "Find recordings"}
+          {busy === "scan" ? "Looking through Drive" : past ? "Look Again" : "Find Recordings"}
         </Button>
       </div>
 
@@ -261,7 +261,7 @@ export function MeetPastRecordings({ organizationId }: { organizationId: string 
             them from your calendar.
           </p>
           <Button size="sm" variant="ghost" disabled={busy !== null} onClick={connectAgain}>
-            Use calendar names
+            Use Calendar Names
           </Button>
         </div>
       )}
@@ -274,16 +274,16 @@ export function MeetPastRecordings({ organizationId }: { organizationId: string 
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search recordings"
-              aria-label="Search recordings"
+              aria-label="Search Recordings"
               className="pl-8"
             />
           </div>
           {sharedCount > 0 && (
             <Tabs value={whose} onValueChange={(value) => setWhose(value as Whose)}>
-              <TabsList aria-label="Whose recordings">
+              <TabsList aria-label="Whose Recordings">
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="mine">Yours</TabsTrigger>
-                <TabsTrigger value="shared">Shared with you</TabsTrigger>
+                <TabsTrigger value="shared">Shared With You</TabsTrigger>
               </TabsList>
             </Tabs>
           )}
@@ -413,7 +413,7 @@ export function MeetPastRecordings({ organizationId }: { organizationId: string 
                         <span className="flex min-w-0 items-center gap-2">
                           {meeting.sharedBy && (
                             <Badge variant="secondary" className="shrink-0">
-                              Shared with you
+                              Shared With You
                             </Badge>
                           )}
                           <span className="truncate font-medium">{meeting.topic}</span>

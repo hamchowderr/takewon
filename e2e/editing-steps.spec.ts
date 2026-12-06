@@ -28,7 +28,7 @@ test("brand files are set once, and the editing ready-mades take them from the b
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Brand: a card template, an intro and an outro, once.
   await page.goto("/brand/team");

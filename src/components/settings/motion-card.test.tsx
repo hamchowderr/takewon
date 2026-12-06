@@ -30,7 +30,7 @@ describe("Settings > Motion", () => {
     show();
     await user.click(screen.getByRole("radio", { name: /Bold Hook/ }));
     expect(screen.getByRole("combobox", { name: "Look" })).toHaveTextContent("Bold");
-    expect(screen.getByRole("combobox", { name: "Sound effects" })).toHaveTextContent("Heavy");
+    expect(screen.getByRole("combobox", { name: "Sound Effects" })).toHaveTextContent("Heavy");
     // Pieces are on their own tab; what was picked on Style is kept there.
     await user.click(screen.getByRole("tab", { name: "Pieces" }));
     expect(screen.getByRole("checkbox", { name: /Stat card/ })).toHaveAttribute(

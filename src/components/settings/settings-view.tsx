@@ -72,7 +72,7 @@ export function EditorsSettings() {
 
 /**
  * Settings → Agent: the model the agent runs on, the platforms it makes clips for when
- * nobody names any, and the team's own Anthropic key. Everything else about the agent
+ * nobody names any, and on a self-hosted copy the team's own Anthropic key. Everything else about the agent
  * (its instructions, skills, what it reads and can do, its versions and Studio) is on the
  * Agent page.
  */
@@ -89,8 +89,9 @@ export function AgentSettings() {
       label="Agent"
       tabs={[
         { id: "setup", label: "Setup" },
-        { id: "key", label: "Your Anthropic Key" },
-        // Self-hosted copies only: the hosted app never offers plan usage.
+        // Self-hosted copies only: on the hosted app nobody enters a key or signs in to a
+        // plan, and the agent runs on takewon's own.
+        ...(settings.anthropicKeyOffered ? [{ id: "key", label: "Your Anthropic Key" }] : []),
         ...(settings.chatgptPlanOffered ? [{ id: "chatgpt", label: "Your ChatGPT Plan" }] : []),
       ]}
     >
@@ -103,9 +104,11 @@ export function AgentSettings() {
           defaultModel={defaultModel}
         />
       </TabsContent>
-      <TabsContent value="key">
-        <AnthropicKeyCard anthropicKey={settings.anthropicKey} canEdit={settings.canEdit} />
-      </TabsContent>
+      {settings.anthropicKeyOffered && (
+        <TabsContent value="key">
+          <AnthropicKeyCard anthropicKey={settings.anthropicKey} canEdit={settings.canEdit} />
+        </TabsContent>
+      )}
       {settings.chatgptPlanOffered && (
         <TabsContent value="chatgpt">
           <ChatGptPlanCard plan={settings.chatgptPlan} canEdit={settings.canEdit} />
@@ -221,7 +224,7 @@ function RunsForms({ settings }: { settings: Loaded }) {
     >
       <form onSubmit={onSubmit}>
         <SettingRow
-          label="Jobs at once"
+          label="Jobs at Once"
           htmlFor="max-parallel"
           description={`How many jobs your toolkit works on at the same time. The rest wait their turn. 1 to ${settings.mostAllowed}.`}
         >
@@ -246,7 +249,7 @@ function RunsForms({ settings }: { settings: Loaded }) {
       </form>
       <form onSubmit={onSubmitRetries}>
         <SettingRow
-          label="Tries after a failure"
+          label="Tries After a Failure"
           htmlFor="step-retries"
           description={`How many more times a failed step tries before the run stops and the team is told. 0 to ${settings.mostRetries}.`}
         >
@@ -271,7 +274,7 @@ function RunsForms({ settings }: { settings: Loaded }) {
       </form>
       <form onSubmit={onSubmitLimit}>
         <SettingRow
-          label="Limit for AI per run"
+          label="Limit for AI per Run"
           htmlFor="ai-limit"
           description={`Best Moments, Chapters, B-Roll plans and AI motion plans ask the AI once for each video. A step that could take a run past this stops before asking. Blank for no limit, or $${settings.aiLimitRange.min.toFixed(2)} to $${settings.aiLimitRange.max}.`}
         >
@@ -297,7 +300,7 @@ function RunsForms({ settings }: { settings: Loaded }) {
         </SettingRow>
       </form>
       <SettingRow
-        label="Clear in-between files"
+        label="Clear In-Between Files"
         htmlFor="clear-in-between"
         description="Each step of a run leaves a file behind for the next one. When this is on, those are taken away once a day after the run finished well, to save storage. A run's results, files in your Library, reviews and projects, and files of failed runs are always kept. Off: nothing is ever taken away."
       >
@@ -311,7 +314,7 @@ function RunsForms({ settings }: { settings: Loaded }) {
       {keepDays !== null && (
         <form onSubmit={onSubmitDays}>
           <SettingRow
-            label="Keep them for"
+            label="Keep Them For"
             htmlFor="keep-days"
             description={`Days after the run finished. ${keepRange.min} to ${keepRange.max}.`}
           >

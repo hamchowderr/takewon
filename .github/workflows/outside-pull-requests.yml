@@ -1,28 +1,52 @@
 # Takewon takes contributions as issues (CONTRIBUTING.md). A pull request from anyone
 # outside the team is closed with a pointer to the issue forms. Dependency bots and
-# people with write access are left alone. No code from the pull request is checked out.
+# people with write access are left alone. No code from any pull request is checked out.
+#
+# This runs on a schedule rather than on pull_request_target: GitHub's default Actions
+# policy blocks pull_request_target in public repositories, and a pull_request run from
+# a fork gets a read-only token that cannot close the pull request.
 name: Outside pull requests
 
 on:
-  pull_request_target:
-    types: [opened, reopened]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: List the pull requests that would be closed, without closing them
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
+concurrency:
+  group: outside-pull-requests
+  cancel-in-progress: false
+
 jobs:
   close:
-    if: >-
-      github.event.pull_request.user.type != 'Bot' &&
-      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       pull-requests: write
     steps:
-      - run: |
-          gh pr close "$PR" --repo "$REPO" --comment "Thanks for this! Takewon takes contributions as issues rather than pull requests, so this one is closed. Please open an issue with the Bug Report or Feature Request form and describe the change there: https://github.com/$REPO/issues/new/choose. See CONTRIBUTING.md for why."
+      - name: Close pull requests from outside the team
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry-run && 'true' || 'false' }}
+        run: |
+          outside=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.user.type != "Bot" and ([.author_association] | inside(["OWNER", "MEMBER", "COLLABORATOR"]) | not)) | .number')
+          if [ -z "$outside" ]; then
+            echo "No open pull requests from outside the team."
+            exit 0
+          fi
+          for pr in $outside; do
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "Would close #$pr"
+              continue
+            fi
+            gh pr close "$pr" --repo "$REPO" --comment "Thanks for this! Takewon takes contributions as issues rather than pull requests, so this one is closed. Please open an issue with the Bug Report or Feature Request form and describe the change there: https://github.com/$REPO/issues/new/choose. See CONTRIBUTING.md for why."
+          done

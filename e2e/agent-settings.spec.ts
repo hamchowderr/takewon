@@ -56,7 +56,7 @@ test.beforeAll(async ({ browser }) => {
   await jordan.locator("#baseUrl").fill(TOOLKIT);
   await jordan.locator("#apiKey").fill("stand-in-key-1234");
   await jordan.getByRole("button", { name: "Test and connect" }).click();
-  await expect(jordan.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(jordan.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   const [team] = await auth<{ id: string }[]>(jordan, "organization/list");
   teamId = team.id;

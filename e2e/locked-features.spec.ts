@@ -1,0 +1,87 @@
+import { execSync } from "node:child_process";
+
+import { type Browser, expect, type Page, test } from "./test";
+
+// A Community copy with gates on, in a real browser against a real backend: a paid
+// control stays in view, disabled, with one line naming the feature and where to get a
+// key; the copy's owner gets links, and the Plan & Usage page says Community.
+
+const PASSWORD = "locked-e2e-1";
+const stamp = Date.now().toString(36);
+const OWNER = `owner.${stamp}@example.test`;
+// SHOTS=dir saves screenshots.
+const SHOTS = process.env.SHOTS;
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+};
+
+const env = (name: string, value?: string) =>
+  execSync(value ? `npx convex env set ${name} ${value}` : `npx convex env remove ${name}`, {
+    stdio: "ignore",
+  });
+
+async function signUp(browser: Browser) {
+  const context = await browser.newContext({ deviceScaleFactor: SHOTS ? 2 : 1 });
+  const page = await context.newPage();
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Rosa Diaz");
+  await page.locator("#email").fill(OWNER);
+  await page.locator("#password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill(`Salt House ${stamp}`);
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  return page;
+}
+
+test.describe.configure({ mode: "serial" });
+
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  page = await signUp(browser);
+  // She runs this copy, with a confirmed address, so she may enter its key.
+  execSync(
+    `npx convex run --component betterAuth adapter:updateMany '${JSON.stringify({
+      input: {
+        model: "user",
+        where: [{ field: "email", value: OWNER }],
+        update: { emailVerified: true },
+      },
+      paginationOpts: { numItems: 10, cursor: null },
+    })}'`,
+    { stdio: "pipe" },
+  );
+  env("OPERATOR_EMAILS", OWNER);
+  env("LICENSE_GATES", "on");
+});
+
+test.afterAll(async () => {
+  env("LICENSE_GATES");
+  env("OPERATOR_EMAILS");
+  await page?.context().close();
+});
+
+test("inviting a teammate is in view but locked, with plans and where to enter a key", async () => {
+  await page.goto("/settings/members");
+  const field = page.getByLabel("Invite by email");
+  await expect(field).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Invite", exact: true })).toBeDisabled();
+  const line = page.locator("[data-locked-feature]");
+  await expect(line).toContainText("Upgrade to Work as a Team");
+  await expect(field).toHaveAccessibleDescription("Upgrade to Work as a Team");
+  await expect(line.getByRole("link", { name: "View Plans" })).toHaveAttribute(
+    "href",
+    "https://takewon.com/pricing",
+  );
+  await shot(page, "1 Members Locked");
+  await line.getByRole("link", { name: "Enter Licence Key" }).click();
+  await expect(page).toHaveURL(/\/settings\/plan$/);
+  await expect(page.getByText("Community", { exact: true })).toBeVisible();
+  await expect(page.getByText("No licence key. Paid features are off.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enter Licence Key" })).toBeVisible();
+  await shot(page, "2 Plan Community");
+});

@@ -117,7 +117,7 @@ describe("the Integrations page", () => {
     renderInApp(<IntegrationsList />);
     await openTab("AI Apps");
     const mcp = screen.getByRole("region", { name: "MCP" });
-    expect(within(mcp).getByText("Server address")).toBeInTheDocument();
+    expect(within(mcp).getByText("Server Address")).toBeInTheDocument();
     expect(within(mcp).queryByRole("link", { name: /^MCP/ })).toBeNull();
     await openTab("Sending Email");
     const email = screen.getByRole("region", { name: "Email" });
