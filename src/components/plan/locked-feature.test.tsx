@@ -12,7 +12,7 @@ import { InviteForm } from "@/components/settings/team-invites.paid";
 import { answerQuery, mutationOf } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import { LockedFeature, PLAN_PAGE } from "./locked-feature";
+import { FEATURE_PITCH, LockedFeature, PLAN_PAGE } from "./locked-feature";
 
 const KEY = { source: null, edition: null, updatesUntil: null, holder: null, problem: null };
 
@@ -92,21 +92,49 @@ describe("a feature the copy's edition leaves out", () => {
     expect(screen.getByText(/is off in this version/)).toBeInTheDocument();
   });
 
-  test("tells the copy's owner where to get a key and where to enter it", () => {
+  test("tells the copy's owner what upgrading gives, with plans and where to enter a key", () => {
     renderInApp(
       <LockedFeature lock={{ feature: "client_review", canChange: true, updatesEnded: null }} />,
     );
-    expect(screen.getByText(/Client Review needs a takewon licence key\./)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Get a Key" })).toHaveAttribute("href", PLANS_URL);
-    expect(screen.getByRole("link", { name: "Enter It" })).toHaveAttribute("href", PLAN_PAGE);
+    expect(screen.getByText("Upgrade to Send Work for Client Review")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Share a link so a client can watch a clip and approve it or ask for changes.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View Plans" })).toHaveAttribute("href", PLANS_URL);
+    expect(screen.getByRole("link", { name: "Enter Licence Key" })).toHaveAttribute(
+      "href",
+      PLAN_PAGE,
+    );
+    expect(screen.queryByText(/licence key\./i)).toBeNull();
   });
 
-  test("tells anyone else who can add one", () => {
+  test("offers a free key, not plans, for a feature registration unlocks", () => {
+    renderInApp(
+      <LockedFeature
+        lock={{ feature: "automation_folders", canChange: true, updatesEnded: null }}
+      />,
+    );
+    expect(screen.getByText("Get a Free Key to Sort Automations into Folders")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Get a Free Key" })).toHaveAttribute("href", PLANS_URL);
+    expect(screen.queryByRole("link", { name: "View Plans" })).toBeNull();
+  });
+
+  test("every feature has an action-first title that never mentions a licence key", () => {
+    for (const [feature, pitch] of Object.entries(FEATURE_PITCH)) {
+      expect(pitch.title, feature).toMatch(/^(Upgrade to|Get a Free Key to) /);
+      expect(`${pitch.title} ${pitch.benefit}`, feature).not.toMatch(/licen[cs]e/i);
+    }
+  });
+
+  test("tells anyone else who can upgrade, with no links", () => {
     renderInApp(
       <LockedFeature lock={{ feature: "sharing", canChange: false, updatesEnded: null }} />,
     );
+    expect(screen.getByText("Upgrade to Work as a Team")).toBeInTheDocument();
     expect(
-      screen.getByText(/Ask the person who runs this copy of takewon to add one\./),
+      screen.getByText(/Ask the person who runs this copy of takewon to upgrade it\./),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
   });
@@ -117,7 +145,7 @@ describe("a feature the copy's edition leaves out", () => {
     expect(screen.getByLabelText("Invite by email")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Invite" })).toBeDisabled();
     expect(screen.getByLabelText("Invite by email")).toHaveAccessibleDescription(
-      /Team Members and Sharing needs a takewon licence key/,
+      "Upgrade to Work as a Team",
     );
   });
 
@@ -125,7 +153,7 @@ describe("a feature the copy's edition leaves out", () => {
     business();
     renderInApp(<InviteForm />);
     expect(screen.getByLabelText("Invite by email")).toBeEnabled();
-    expect(screen.queryByText(/needs a takewon licence key/)).toBeNull();
+    expect(screen.queryByText(/^Upgrade to/)).toBeNull();
   });
 
   test("a client link can't be made on Community, and works with a Business key", async () => {
@@ -134,14 +162,14 @@ describe("a feature the copy's edition leaves out", () => {
     const user = userEvent.setup();
     const { unmount } = renderInApp(<ShareDialog reviewId={"rev_1" as Id<"reviews">} />);
     await user.click(screen.getByRole("button", { name: "Share" }));
-    expect(screen.getByText(/Client Review needs a takewon licence key/)).toBeInTheDocument();
+    expect(screen.getByText("Upgrade to Send Work for Client Review")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create link" })).toBeDisabled();
     unmount();
 
     business();
     renderInApp(<ShareDialog reviewId={"rev_1" as Id<"reviews">} />);
     await user.click(screen.getByRole("button", { name: "Share" }));
-    expect(screen.queryByText(/needs a takewon licence key/)).toBeNull();
+    expect(screen.queryByText(/^Upgrade to/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Create link" }));
     expect(mutationOf(api.paid.reviewShares.set)).toHaveBeenCalled();
   });
@@ -155,7 +183,7 @@ describe("a feature the copy's edition leaves out", () => {
         onChange={() => {}}
       />,
     );
-    expect(screen.getByText(/Approvals needs a takewon licence key/)).toBeInTheDocument();
+    expect(screen.getByText("Upgrade to Choose Who Approves")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /Olu Bello/ })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /Ana Reyes/ })).toBeEnabled();
   });
