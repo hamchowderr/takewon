@@ -111,7 +111,7 @@ describe("Captions in Settings", () => {
     fireEvent.change(name, { target: { value: "Night Shift" } });
     fireEvent.blur(name);
     const ours = screen.getByRole("group", { name: "Change Night Shift" });
-    fireEvent.change(within(ours).getByRole("textbox", { name: "Highlight colour" }), {
+    fireEvent.change(within(ours).getByRole("textbox", { name: "Highlight Colour" }), {
       target: { value: "#ff4fa3" },
     });
     fireEvent.click(within(ours).getByRole("radio", { name: "Top" }));
@@ -160,7 +160,7 @@ describe("Captions in Settings", () => {
   test("a style shows the few things people change most, with the rest folded away", () => {
     card(OURS);
     const editor = screen.getByRole("group", { name: "Change Night Shift" });
-    expect(within(editor).getByLabelText("Word effect")).toBeInTheDocument();
+    expect(within(editor).getByLabelText("Word Effect")).toBeInTheDocument();
     expect(within(editor).queryByLabelText("Font")).toBeNull();
     expect(within(editor).queryByLabelText("Shadow")).toBeNull();
     fireEvent.click(within(editor).getByRole("button", { name: "More options" }));
@@ -172,10 +172,10 @@ describe("Captions in Settings", () => {
     const save = mutationOf(api.teamSettings.setCaptions);
     card(OURS);
     const editor = screen.getByRole("group", { name: "Change Night Shift" });
-    fireEvent.click(within(editor).getByRole("switch", { name: "On a box" }));
+    fireEvent.click(within(editor).getByRole("switch", { name: "On a Box" }));
     fireEvent.click(within(editor).getByRole("switch", { name: "Pop in" }));
     fireEvent.click(within(editor).getByRole("button", { name: "More options" }));
-    fireEvent.change(within(editor).getByRole("textbox", { name: "Box colour" }), {
+    fireEvent.change(within(editor).getByRole("textbox", { name: "Box Colour" }), {
       target: { value: "#1f3a2e" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

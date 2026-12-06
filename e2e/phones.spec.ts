@@ -49,7 +49,7 @@ test.beforeAll(async ({ browser }) => {
   await owner.locator("#baseUrl").fill(TOOLKIT);
   await owner.locator("#apiKey").fill("stand-in-key-1234");
   await owner.getByRole("button", { name: "Test and connect" }).click();
-  await expect(owner.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(owner.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 });
 
 test.afterAll(async () => {

@@ -30,8 +30,8 @@ async function findAll(recordings: ReturnType<typeof recording>[], names = true)
   actionOf(api.googleMeet.pastRecordings).mockResolvedValue({ recordings, complete: true, names });
   renderInApp(<MeetPastRecordings organizationId={TEAM.id} />);
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Find recordings" }));
-  await screen.findByRole("button", { name: "Look again" });
+  await user.click(screen.getByRole("button", { name: "Find Recordings" }));
+  await screen.findByRole("button", { name: "Look Again" });
   return user;
 }
 
@@ -58,14 +58,14 @@ describe("past Google Meet recordings", () => {
     expect(
       screen.getByText("3 recordings in your Drive, 1 shared with you. 3 not in the Library yet."),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Shared with you" }));
+    await user.click(screen.getByRole("tab", { name: "Shared With You" }));
     expect(screen.getAllByRole("checkbox", { name: /^Pick .*,/ })).toHaveLength(1);
     expect(screen.getByRole("checkbox", { name: /^Pick Tylan \/ Andrew/ })).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Yours" }));
     expect(screen.getAllByRole("checkbox", { name: /^Pick .*,/ })).toHaveLength(2);
     await user.click(screen.getByRole("tab", { name: "All" }));
 
-    await user.type(screen.getByRole("textbox", { name: "Search recordings" }), "kick");
+    await user.type(screen.getByRole("textbox", { name: "Search Recordings" }), "kick");
     expect(screen.getAllByRole("checkbox", { name: /^Pick .*,/ })).toHaveLength(1);
     // Unpicking what is shown leaves the rest picked.
     await user.click(
@@ -74,8 +74,8 @@ describe("past Google Meet recordings", () => {
       }),
     );
     expect(screen.getByText("2 of 3 picked")).toBeInTheDocument();
-    await user.clear(screen.getByRole("textbox", { name: "Search recordings" }));
-    await user.type(screen.getByRole("textbox", { name: "Search recordings" }), "zzz");
+    await user.clear(screen.getByRole("textbox", { name: "Search Recordings" }));
+    await user.type(screen.getByRole("textbox", { name: "Search Recordings" }), "zzz");
     expect(screen.getByText("No recordings match.")).toBeInTheDocument();
   });
 
@@ -87,7 +87,7 @@ describe("past Google Meet recordings", () => {
     vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, assign } as Location);
     const user = await findAll([recording("fileCode1", "yhf-hxfg-gcu")], false);
     expect(screen.getByText(/name them from your calendar/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Use calendar names" }));
+    await user.click(screen.getByRole("button", { name: "Use Calendar Names" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.test/auth"));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
     vi.restoreAllMocks();

@@ -144,7 +144,7 @@ export function ChatGptPlanCard({ plan, canEdit }: { plan: ChatGptPlan; canEdit:
             </div>
           </SettingRow>
           <SettingRow
-            label="Models on your plan"
+            label="Models on Your Plan"
             description={
               plan.models.length > 0
                 ? plan.models.map((model) => model.name).join(", ")
@@ -175,7 +175,7 @@ export function ChatGptPlanCard({ plan, canEdit }: { plan: ChatGptPlan; canEdit:
       {!plan && canEdit && started && (
         <form onSubmit={onFinish}>
           <SettingRow
-            label="Then paste the address"
+            label="Then Paste the Address"
             htmlFor="chatgpt-callback"
             description="After you allow it, the tab goes to a page starting with http://127.0.0.1 that won't load. That's expected: copy the whole address from that tab's address bar and paste it here."
           >

@@ -91,7 +91,7 @@ describe("the OneDrive card", () => {
     expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
     expect(screen.getByText(/Maya Ortiz \(Maya O\)/)).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("switch", { name: "Bring in new files by themselves" }));
+    await user.click(screen.getByRole("switch", { name: "Bring In New Files by Themselves" }));
     expect(setAuto).toHaveBeenCalledWith({ organizationId: TEAM.id, autoImport: false });
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(disconnect).toHaveBeenCalledWith({ organizationId: TEAM.id });
@@ -203,7 +203,7 @@ describe("the OneDrive card", () => {
     renderInApp(<OneDriveCard />);
     const user = userEvent.setup();
     await openTab("Folders");
-    const folders = screen.getByRole("region", { name: "Folders with media" });
+    const folders = screen.getByRole("region", { name: "Folders With Media" });
     // A watched folder with no media in it now still shows, so it can be unticked.
     await user.click(await within(folders).findByRole("checkbox", { name: "Bring in /Old shoot" }));
     await user.click(within(folders).getByRole("button", { name: "Stop Watching 1 Folder" }));
@@ -249,7 +249,7 @@ describe("the OneDrive card", () => {
     expect(await screen.findByText(/only the first part was read/)).toBeInTheDocument();
     await userEvent
       .setup()
-      .type(screen.getByRole("textbox", { name: "Search folders" }), "shoot 10");
+      .type(screen.getByRole("textbox", { name: "Search Folders" }), "shoot 10");
     expect(screen.getByText("Shoot 10")).toBeInTheDocument();
     expect(screen.queryByText("Shoot 2")).toBeNull();
   });

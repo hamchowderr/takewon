@@ -63,7 +63,7 @@ describe("Settings → Agent", () => {
     // Instructions, skills and what it can do live on the Agent page now. On hosted nobody
     // enters a key, so there is no key tab, and a page of one tab shows no tab bar.
     expect(screen.queryAllByRole("tab")).toEqual([]);
-    expect(screen.queryByLabelText("API key")).toBeNull();
+    expect(screen.queryByLabelText("API Key")).toBeNull();
     expect(await screen.findByText("Default is Claude Sonnet 5.5.")).toBeInTheDocument();
   });
 

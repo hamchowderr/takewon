@@ -47,14 +47,14 @@ describe("Platform Admin, Toolkit Server", () => {
     answerQuery(api.operator.me, true);
     renderInApp(<ToolkitServer />);
     expect(screen.getByRole("heading", { name: "Toolkit Server" })).toBeInTheDocument();
-    expect(screen.getByText("Ours, run for you")).toBeInTheDocument();
-    expect(screen.getByText("Jobs at once")).toBeInTheDocument();
+    expect(screen.getByText("Ours, Run for You")).toBeInTheDocument();
+    expect(screen.getByText("Jobs at Once")).toBeInTheDocument();
   });
 
   test("nobody else sees it", () => {
     answerQuery(api.operator.me, false);
     renderInApp(<ToolkitServer />);
-    expect(screen.queryByText("Ours, run for you")).toBeNull();
+    expect(screen.queryByText("Ours, Run for You")).toBeNull();
     expect(screen.getByText(/Only the people who run this copy/)).toBeInTheDocument();
   });
 });

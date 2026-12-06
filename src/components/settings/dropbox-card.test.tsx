@@ -123,7 +123,7 @@ describe("the Dropbox card", () => {
     expect(setAuto).toHaveBeenCalledWith({ organizationId: TEAM.id, autoImport: false });
     // Folders, and what came in and went out, are a tab away from the connection.
     await openTab("Folders");
-    const folders = screen.getByRole("region", { name: "Folders with media" });
+    const folders = screen.getByRole("region", { name: "Folders With Media" });
     expect(await within(folders).findByText("/Raw footage")).toBeInTheDocument();
     const came = screen.getByRole("region", { name: "Brought in from Dropbox" });
     expect(within(came).getByRole("link", { name: "In the Library" })).toHaveAttribute(
@@ -211,7 +211,7 @@ describe("the Dropbox card", () => {
     await openTab("Folders");
     expect(await screen.findByText(/only the first part was read/)).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.type(screen.getByRole("textbox", { name: "Search folders" }), "shoot 10");
+    await user.type(screen.getByRole("textbox", { name: "Search Folders" }), "shoot 10");
     expect(screen.getByText("Shoot 10")).toBeInTheDocument();
     expect(screen.queryByText("Shoot 2")).toBeNull();
     expect(folderLabel("/")).toBe("All of Dropbox");

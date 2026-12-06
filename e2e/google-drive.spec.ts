@@ -33,7 +33,7 @@ test("connects Google Drive, ticks folders to bring in, and sends clips back", a
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Integrations > Files lists Google Drive beside Dropbox.
   await page.goto("/settings/integrations?tab=files");
@@ -60,7 +60,7 @@ test("connects Google Drive, ticks folders to bring in, and sends clips back", a
 
   // The folders with media are listed; the one holding only a document is not.
   await page.getByRole("tab", { name: "Folders" }).click();
-  const folders = page.getByRole("region", { name: "Folders with media" });
+  const folders = page.getByRole("region", { name: "Folders With Media" });
   const [raw, podcast, paperwork] = DRIVE_FOLDERS;
   await expect(folders.getByText(raw.name, { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(folders.getByText(podcast.name, { exact: true })).toBeVisible();

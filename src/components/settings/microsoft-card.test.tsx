@@ -88,12 +88,12 @@ describe("the Microsoft 365 card", () => {
       "href",
       "/library",
     );
-    expect(screen.getByText("Did not come in")).toBeInTheDocument();
+    expect(screen.getByText("Did Not Come In")).toBeInTheDocument();
     expect(screen.getByText(/Connect your toolkit first/)).toBeInTheDocument();
     await openTab("Connection");
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("switch", { name: /Bring in new recordings/ }));
+    await user.click(screen.getByRole("switch", { name: /Bring In New Recordings/ }));
     expect(setAuto).toHaveBeenCalledWith({ organizationId: TEAM.id, autoImport: false });
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(disconnect).toHaveBeenCalledWith({ organizationId: TEAM.id });
@@ -130,7 +130,7 @@ describe("the Microsoft 365 card", () => {
     renderInApp(<MicrosoftCard />);
     const user = userEvent.setup();
     await openTab("Past Recordings");
-    await user.click(screen.getByRole("button", { name: "Show the last 30 days" }));
+    await user.click(screen.getByRole("button", { name: "Show the Last 30 Days" }));
     expect(await screen.findByText("Podcast Taping")).toBeInTheDocument();
     expect(screen.getByText(/58 min · 1\.9 GB/)).toBeInTheDocument();
     expect(screen.getByText("Brought in")).toBeInTheDocument();
@@ -170,7 +170,7 @@ describe("the Microsoft 365 card", () => {
     renderInApp(<MicrosoftCard />);
     expect(screen.getByText(/stopped accepting your sign-in/)).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Connect again" }));
+    await user.click(screen.getByRole("button", { name: "Connect Again" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://login.test/again"));
     vi.restoreAllMocks();
   });
@@ -232,7 +232,7 @@ describe("the Microsoft 365 card", () => {
     renderInApp(<MicrosoftCard />);
     const user = userEvent.setup();
     await openTab("Past Recordings");
-    await user.click(screen.getByRole("button", { name: "Show the last 30 days" }));
+    await user.click(screen.getByRole("button", { name: "Show the Last 30 Days" }));
     expect(await screen.findByText(/Shared with you/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Bring in" }));
     expect(bring).toHaveBeenCalledWith({
@@ -262,9 +262,9 @@ describe("the Microsoft 365 card", () => {
       assign,
     } as Location);
     renderInApp(<MicrosoftCard />);
-    const section = screen.getByRole("region", { name: "Channel meetings" });
+    const section = screen.getByRole("region", { name: "Channel Meetings" });
     expect(section).toHaveTextContent(/saved to the channel's files/);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Choose channels" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Choose Channels" }));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, channels: true });
     await waitFor(() => expect(assign).toHaveBeenCalled());
     vi.restoreAllMocks();
@@ -300,7 +300,7 @@ describe("the Microsoft 365 card", () => {
     stop.mockResolvedValue(null);
     renderInApp(<MicrosoftCard />);
     expect(screen.getByText("Video team › General")).toBeInTheDocument();
-    const select = screen.getByRole("combobox", { name: "Add a channel" });
+    const select = screen.getByRole("combobox", { name: "Add a Channel" });
     await waitFor(() => expect(select).toBeEnabled());
     const user = userEvent.setup();
     await user.click(select);

@@ -37,17 +37,17 @@ test("a photo is uploaded to storage and shows on the account and the team", asy
   const photo = page.locator('img[src*="/api/storage/"]').first();
   await expect(photo).toBeVisible({ timeout: 30_000 });
   await page.goto("/settings/team");
-  const people = page.getByRole("list", { name: "People on the team" });
+  const people = page.getByRole("list", { name: "People on the Team" });
   await expect(people.locator('img[src*="/api/storage/"]')).toBeVisible({ timeout: 30_000 });
 });
 
 test("a job title and a time zone are saved and the title shows on Members", async () => {
   await page.goto("/settings/account");
   await page.getByLabel("Job title").fill("Producer");
-  await page.getByRole("button", { name: "Save work details" }).click();
+  await page.getByRole("button", { name: "Save Work Details" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.goto("/settings/team");
-  await expect(page.getByRole("list", { name: "People on the team" })).toContainText(
+  await expect(page.getByRole("list", { name: "People on the Team" })).toContainText(
     "Maya Ortiz · Producer",
   );
 });

@@ -68,7 +68,7 @@ describe("the Discord card", () => {
     answerQuery(api.discord.forTeam, empty);
     renderInApp(<DiscordCard />);
     expect(screen.getByRole("button", { name: "Add to Discord" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Connect my Discord" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Connect My Discord" })).not.toBeInTheDocument();
     expect(screen.getByText(/back here and the agent knows you/)).toBeInTheDocument();
   });
 
@@ -79,7 +79,7 @@ describe("the Discord card", () => {
     renderInApp(<DiscordCard />);
     expect(screen.queryByRole("button", { name: /Add to/ })).not.toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Connect my Discord" }));
+    await user.click(screen.getByRole("button", { name: "Connect My Discord" }));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "person" });
   });
 

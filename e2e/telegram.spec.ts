@@ -74,7 +74,7 @@ test("links a Telegram from Settings, then a group for review activity", async (
   await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/settings/integrations/telegram");
   await expect(page.getByRole("heading", { level: 1, name: "Telegram" })).toBeVisible();
@@ -94,7 +94,7 @@ test("links a Telegram from Settings, then a group for review activity", async (
     connectUrl: "http://localhost:3000/link/telegram",
   });
 
-  const code = await codeFrom(page, "Link my Telegram", "start");
+  const code = await codeFrom(page, "Link My Telegram", "start");
   await expect(page.getByRole("status")).toHaveText(/press Start in Telegram/);
   // They press Start: the bot sends the code to the dashboard.
   const linked = await asAgent<{ result: string; teamName: string }>("/telegram/link", {
@@ -204,7 +204,7 @@ test("links a Telegram from Settings, then a group for review activity", async (
 
   // The owner adds the bot to the team's group; Telegram asks which, and the bot is in.
   await page.goto("/settings/integrations/telegram");
-  const groupCode = await codeFrom(page, "Add to a group", "startgroup");
+  const groupCode = await codeFrom(page, "Add to a Group", "startgroup");
   const added = await asAgent<{ result: string }>("/telegram/link", {
     code: groupCode,
     telegramUserId: telegramUser,
@@ -214,16 +214,16 @@ test("links a Telegram from Settings, then a group for review activity", async (
     telegramName: "Harbour O",
   });
   expect(added.result).toBe("added");
-  const groups = page.getByRole("region", { name: "Your Telegram groups" });
+  const groups = page.getByRole("region", { name: "Your Telegram Groups" });
   await expect(groups.getByText("Harbour edit team")).toBeVisible();
   // The bot joined in privacy mode, so tagging it there can't reach it: Settings says so.
   await expect(groups.getByRole("note")).toContainText("send /setprivacy to @BotFather");
 
-  await groups.getByRole("button", { name: "Post reviews here" }).click();
+  await groups.getByRole("button", { name: "Post Reviews Here" }).click();
   await expect(groups.getByText(/review activity posts here/)).toBeVisible();
-  await expect(groups.getByRole("button", { name: "Stop review posts" })).toBeVisible();
+  await expect(groups.getByRole("button", { name: "Stop Review Posts" })).toBeVisible();
 
   // Unlinking stops the agent working for them.
   await page.getByRole("button", { name: "Unlink" }).click();
-  await expect(page.getByRole("button", { name: "Link my Telegram" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Link My Telegram" })).toBeVisible();
 });

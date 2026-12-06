@@ -87,17 +87,17 @@ test("the Account page changes your name and password and signs out your other d
 
   await first.goto("/settings/account");
   await first.getByLabel("Your name").fill("Robin Vale-Hart");
-  await first.getByRole("button", { name: "Save changes" }).click();
+  await first.getByRole("button", { name: "Save Changes" }).click();
   await expect(first.getByText(/Profile updated/i)).toBeVisible();
 
   await first.getByRole("tab", { name: "Password And Devices" }).click();
   await expect(first).toHaveURL(/tab=security/);
   await expect(first.getByText("Where You're Signed In")).toBeVisible({ timeout: 30_000 });
-  await expect(first.getByText("This device")).toBeVisible();
+  await expect(first.getByText("This Device")).toBeVisible();
 
   await first.getByLabel("Current password").fill(PASSWORD);
   await first.getByLabel("New password").fill("a-brand-new-password-2");
-  await first.getByRole("button", { name: "Update password" }).click();
+  await first.getByRole("button", { name: "Update Password" }).click();
   await expect(
     first.getByText("Password changed. Your other devices were signed out."),
   ).toBeVisible();

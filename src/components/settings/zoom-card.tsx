@@ -64,9 +64,9 @@ function when(at: number) {
 }
 
 const STATUS_TEXT = {
-  importing: "Coming in",
+  importing: "Coming In",
   done: "In the Library",
-  failed: "Did not come in",
+  failed: "Did Not Come In",
 } as const;
 
 /**
@@ -186,7 +186,7 @@ export function ZoomCard() {
                     }
                   />
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="zoom-auto">Bring in new recordings by themselves</Label>
+                    <Label htmlFor="zoom-auto">Bring In New Recordings by Themselves</Label>
                     <p className="text-muted-foreground text-sm">
                       When Zoom finishes a cloud recording of a meeting you host, its video goes to
                       the Library and starts any automation set to run on an upload.
@@ -221,8 +221,8 @@ export function ZoomCard() {
           </section>
 
           {zoom.accountReady && (
-            <section className="flex flex-col gap-3" aria-label="Whole Zoom account">
-              <p className="text-sm font-medium">Whole Zoom account</p>
+            <section className="flex flex-col gap-3" aria-label="Whole Zoom Account">
+              <p className="text-sm font-medium">Whole Zoom Account</p>
               {zoom.wholeAccount ? (
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <span>
@@ -269,7 +269,7 @@ export function ZoomCard() {
                         disabled={busy !== null}
                         onClick={() => connect(true)}
                       >
-                        {busy === "connect-account" ? "Opening Zoom" : "Connect whole Zoom account"}
+                        {busy === "connect-account" ? "Opening Zoom" : "Connect Whole Zoom Account"}
                       </Button>
                     </div>
                   ) : (
@@ -284,9 +284,9 @@ export function ZoomCard() {
         </TabsContent>
         <TabsContent value="recordings" className="flex flex-col gap-8">
           {(zoom.me || zoom.wholeAccount) && (
-            <section className="flex flex-col gap-3" aria-label="Past recordings">
+            <section className="flex flex-col gap-3" aria-label="Past Recordings">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium">Past recordings</p>
+                <p className="text-sm font-medium">Past Recordings</p>
                 <Button
                   size="sm"
                   variant="outline"
@@ -295,7 +295,7 @@ export function ZoomCard() {
                     run("past", async () => setPast(await listPast({ organizationId: team.id })))
                   }
                 >
-                  {busy === "past" ? "Asking Zoom" : past ? "Look again" : "Show the last 30 days"}
+                  {busy === "past" ? "Asking Zoom" : past ? "Look Again" : "Show the Last 30 Days"}
                 </Button>
               </div>
               {past !== null &&

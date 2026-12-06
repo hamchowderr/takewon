@@ -32,7 +32,7 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Settings > Dropbox: connect, and Dropbox sends us back here. Each run signs in as its
   // own account, since one Dropbox can be connected to only one team.
@@ -58,7 +58,7 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
   // The folders are the first tab, beside the connection.
   await page.getByRole("tab", { name: "Folders" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations\/dropbox$/);
-  const folders = page.getByRole("region", { name: "Folders with media" });
+  const folders = page.getByRole("region", { name: "Folders With Media" });
   await expect(folders.getByText("Team folders are included.", { exact: false })).toBeVisible();
   await folders.getByRole("checkbox", { name: "Bring in /Raw footage", exact: true }).click();
   await folders.getByRole("checkbox", { name: "Bring in /Raw footage/Day 1" }).click();

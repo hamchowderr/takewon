@@ -63,7 +63,7 @@ test("an owner sets word fixes, a style and a style per shape, and caption steps
   await editor.getByLabel("Name").fill("Night Shift");
   await editor.getByLabel("Name").blur();
   const ours = page.getByRole("group", { name: "Change Night Shift" });
-  await ours.getByRole("textbox", { name: "Highlight colour", exact: true }).fill("#FF4FA3");
+  await ours.getByRole("textbox", { name: "Highlight Colour", exact: true }).fill("#FF4FA3");
   // A style of your own is drawn live over the same clip, trying what the pointer is on.
   // (The new tile can land under the resting pointer, so it moves off the tiles first.)
   await ours.getByLabel("Name").hover();
@@ -72,7 +72,7 @@ test("an owner sets word fixes, a style and a style per shape, and caption steps
   await expect(example.locator("[data-caption-live]")).toHaveClass(/justify-start/);
   await expect(example.locator("[data-caption-live] p").first()).toBeVisible({ timeout: 15_000 });
   await ours.getByRole("radio", { name: "Bottom" }).click();
-  await ours.getByRole("switch", { name: "All capitals" }).click();
+  await ours.getByRole("switch", { name: "All Capitals" }).click();
 
   // Vertical videos get it; wide keeps the built-in choice.
   await tab(page, "Style For Each Shape");
