@@ -332,6 +332,109 @@ describe("what happened in a run", () => {
     });
   });
 
+  describe("an Agent step once per file", () => {
+    const APPROVAL = {
+      asked: [],
+      forYou: false,
+      mayDecide: true,
+      decideBy: null,
+      whenTimeUp: "reject",
+      decidedBy: null,
+      decidedAutomatically: false,
+    };
+    function file(n: number, over: Record<string, unknown>) {
+      return {
+        _id: `f_${n}`,
+        file: `part ${n}.mp4`,
+        url: `https://files.example/in/part%20${n}.mp4`,
+        status: "done",
+        error: null,
+        startedAt: AT,
+        finishedAt: AT + 5_000,
+        retries: 0,
+        retryAt: null,
+        aiSpent: null,
+        answer: null,
+        toolUses: null,
+        wouldSend: null,
+        approval: null,
+        toolAsk: null,
+        ...over,
+      };
+    }
+    const perFile = (status: string, files: Record<string, unknown>[]) =>
+      run({
+        status: status === "running" ? "waiting" : "done",
+        nodes: [
+          {
+            id: "agent",
+            kind: "agent",
+            input: { prompt: "Describe it." },
+            position: { x: 0, y: 0 },
+          },
+        ],
+        steps: [
+          step({ nodeId: "agent", status, stage: "files", files } as Partial<
+            RunDetails["steps"][number]
+          > & { nodeId: string }),
+        ],
+      } as Partial<RunDetails>);
+
+    test("lists each file with its answer", () => {
+      renderInApp(
+        <RunSteps
+          run={perFile("done", [
+            file(1, { answer: { text: "A calm opener." } }),
+            file(2, { status: "failed", error: "The agent did not answer." }),
+          ])}
+          highlighted={null}
+          busy={false}
+          onDecide={vi.fn()}
+        />,
+      );
+      expect(screen.getByText("Answered for 1 of 2 files.")).toBeTruthy();
+      const list = screen.getByRole("region", { name: "Each file" });
+      const items = within(list).getAllByRole("listitem");
+      expect(items.map((one) => one.getAttribute("data-agent-file"))).toEqual(["done", "failed"]);
+      expect(items[0].textContent).toContain("part 1.mp4");
+      expect(items[0].textContent).toContain("A calm opener.");
+      expect(items[1].textContent).toContain("The agent did not answer.");
+    });
+
+    test("a file waiting on a person is decided from its own card", () => {
+      const onDecide = vi.fn();
+      renderInApp(
+        <RunSteps
+          run={perFile("running", [
+            file(1, {
+              status: "waiting_approval",
+              finishedAt: null,
+              approval: APPROVAL,
+              toolAsk: {
+                tool: "trim_video",
+                title: "Trim Video",
+                files: ["part 1.mp4"],
+                settings: [],
+              },
+            }),
+            file(2, { status: "pending", startedAt: null, finishedAt: null }),
+          ])}
+          highlighted={null}
+          busy={false}
+          onDecide={onDecide}
+        />,
+      );
+      expect(
+        screen.getByText(
+          "Waiting for someone to approve a tool the agent wants to use, for 1 file.",
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText("Waiting its turn.")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+      expect(onDecide).toHaveBeenCalledWith("f_1", true, {});
+    });
+  });
+
   test("a failed step shows why, and a step chosen on the canvas is marked", () => {
     renderInApp(
       <RunSteps
@@ -393,6 +496,22 @@ describe("what passed between steps", () => {
     });
     expect(passed.has("a>b")).toBe(false);
     expect(passed.get("__trigger>a")).toEqual([]);
+  });
+
+  test("a run started with several files hands every one to its first steps", () => {
+    const passed = passedAlong({
+      trigger: {
+        file_url: "https://f.example/a.mp4",
+        files: ["https://f.example/a.mp4", "https://f.example/b.mp4"],
+      },
+      nodes: [{ id: "a" }],
+      edges: [],
+      steps: [{ nodeId: "a", status: "running", outputs: [] }],
+    });
+    expect(passed.get("__trigger>a")).toEqual([
+      "https://f.example/a.mp4",
+      "https://f.example/b.mp4",
+    ]);
   });
 
   test("each step's row says which files it got", () => {

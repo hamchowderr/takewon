@@ -272,3 +272,55 @@ test("tests an Agent step with what a past run made before it", async ({ page })
   await testing.scrollIntoViewIfNeeded();
   await shot(page, "agent-step-past-run-result");
 });
+
+test("an Agent step set to once per file shows each file on the run page", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Noor Haddad");
+  await page.locator("#email").fill(`noor.agent-files.${stamp}@example.test`);
+  await page.locator("#password").fill("agent-files-e2e-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Haddad Clips");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await page.goto("/automations");
+  await page
+    .getByLabel("Automation file to import")
+    .setInputFiles("e2e/fixtures/agent-per-file.automation.json");
+  await expect(page).toHaveURL(/\/automations\/.+/);
+  // Once per File is what the step does when nothing else is chosen.
+  await page.locator(".react-flow__node").filter({ hasText: "Describe each clip" }).click();
+  const panel = page.getByRole("complementary", { name: "Settings for this step" });
+  await expect(panel.getByRole("radio", { name: "Once per File" })).toBeChecked();
+  await shot(page, "agent-step-files-setting");
+
+  await page.getByRole("switch").first().click();
+  await expect(page.getByRole("switch").first()).toBeChecked();
+  await page.locator(".react-flow__node-trigger").click();
+  const hook = await page.locator("#trigger-address").inputValue();
+  const files = ["episode-21.webm", "episode-22.webm"].map(
+    (name) => `http://127.0.0.1:8766/${name}`,
+  );
+  const started = await fetch(hook, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ files }),
+  });
+  expect(started.status).toBe(202);
+  const { run_id: runId } = (await started.json()) as { run_id: string };
+
+  await page.goto(`${new URL(page.url()).pathname}/runs/${runId}`);
+  const each = page.getByRole("region", { name: "Each file" });
+  await expect(each.getByRole("listitem")).toHaveCount(2, { timeout: 60_000 });
+  await expect(each).toContainText("episode-21.webm");
+  await expect(each).toContainText("episode-22.webm");
+  // The browser tests replay only recorded model answers, so what each file's answer is
+  // is checked in convex/agentStep.test.ts; here each file is worked on as its own.
+  await expect(each.locator("[data-agent-file]")).toHaveCount(2);
+  await expect(page.getByText(/Answered for 0 of 2 files so far\./)).toBeVisible();
+  await each.scrollIntoViewIfNeeded();
+  await shot(page, "agent-step-each-file");
+});
