@@ -43,7 +43,18 @@ let page: Page;
 
 test.beforeAll(async ({ browser }) => {
   page = await signUp(browser);
-  // She runs this copy, so she may enter its key.
+  // She runs this copy, with a confirmed address, so she may enter its key.
+  execSync(
+    `npx convex run --component betterAuth adapter:updateMany '${JSON.stringify({
+      input: {
+        model: "user",
+        where: [{ field: "email", value: OWNER }],
+        update: { emailVerified: true },
+      },
+      paginationOpts: { numItems: 10, cursor: null },
+    })}'`,
+    { stdio: "pipe" },
+  );
   env("OPERATOR_EMAILS", OWNER);
   env("LICENSE_GATES", "on");
 });
