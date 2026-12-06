@@ -89,6 +89,7 @@ import {
   AddAfterContext,
   BrandContext,
   canvasEdge,
+  CANVAS_LINES,
   edgeTypes,
   FIT_VIEW,
   flowEdge,
@@ -1079,6 +1080,7 @@ function Editor({ automation }: { automation: Loaded }) {
                         edges={shownEdges}
                         nodeTypes={canvasNodeTypes}
                         edgeTypes={edgeTypes}
+                        style={CANVAS_LINES}
                         minZoom={0.25}
                         onNodesChange={(changes) => {
                           // Notes are kept apart from the steps: they are saved as they change.

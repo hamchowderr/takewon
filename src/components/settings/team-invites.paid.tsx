@@ -21,7 +21,7 @@ import { useActiveTeam } from "@/lib/team-context";
 
 import { roleNames } from "./team-card";
 
-// Inviting people to a team: the paid Team Members And Sharing feature (LICENSE_PAID.md).
+// Inviting people to a team: the paid Team Members and Sharing feature (LICENSE_PAID.md).
 
 const linkFor = (id: string) => `${window.location.origin}/accept-invitation/${id}`;
 

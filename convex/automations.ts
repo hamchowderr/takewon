@@ -62,7 +62,8 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { membersOf } from "./lib/members";
-import { hasFeature } from "./lib/plan";
+import type { Feature } from "@takewon/license";
+import { planFor } from "./lib/plan";
 import { isMember, requireMember } from "./lib/authz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
 import { startRun, startedForUpload } from "./lib/runner";
@@ -174,6 +175,8 @@ export function automationProblem(
   nodes: AutomationNode[],
   edges: AutomationEdge[],
   brand: Brand,
+  /** The paid features this copy has (convex/lib/plan.ts). */
+  features: readonly Feature[],
   more: Pick<Version, "moreTriggers" | "triggerStarts"> = {},
 ): string | null {
   const graph = graphProblem(nodes, edges);
@@ -200,7 +203,7 @@ export function automationProblem(
     if (
       node.kind === "approval" &&
       approvalSettings(node.input).reviewers.length > 0 &&
-      !hasFeature("approvals")
+      !features.includes("approvals")
     ) {
       return `${title}: asking named reviewers needs a takewon licence key.`;
     }
@@ -222,8 +225,12 @@ function oneTriggerProblem(trigger: Doc<"automations">["trigger"]): string | nul
 }
 
 /** `automationProblem` for a whole version. */
-function versionProblem(version: Version, brand: Brand): string | null {
-  return automationProblem(version.trigger, version.nodes, version.edges, brand, version);
+function versionProblem(
+  version: Version,
+  brand: Brand,
+  features: readonly Feature[],
+): string | null {
+  return automationProblem(version.trigger, version.nodes, version.edges, brand, features, version);
 }
 
 /** A team's automations with the state of each one's latest run. */
@@ -632,7 +639,8 @@ async function makeFollowOn(
     automation.clientId,
     automation.brandUserId,
   );
-  const problem = automationProblem(content.trigger, content.nodes, content.edges, brand);
+  const { features } = await planFor(ctx);
+  const problem = automationProblem(content.trigger, content.nodes, content.edges, brand, features);
   const automationId = await ctx.db.insert("automations", {
     organizationId: automation.organizationId,
     ...content,
@@ -774,6 +782,7 @@ async function problemOf(
     versionProblem(
       version,
       await brandOf(ctx, organizationId, automation.clientId, automation.brandUserId),
+      (await planFor(ctx)).features,
     ) ??
     (await storageProblemOf(ctx, organizationId, version)) ??
     (await linkProblem(ctx, automation, version))
@@ -1149,6 +1158,7 @@ export async function switchAutomation(
       versionProblem(
         automation,
         await brandOf(ctx, automation.organizationId, automation.clientId, automation.brandUserId),
+        (await planFor(ctx)).features,
       ) ??
       (await storageProblemOf(ctx, automation.organizationId, automation)) ??
       (await linkProblem(ctx, automation, automation));

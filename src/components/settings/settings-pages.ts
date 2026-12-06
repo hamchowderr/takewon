@@ -78,6 +78,16 @@ export const SETTINGS_GROUPS = [
       },
     ],
   },
+  {
+    label: "This Copy",
+    pages: [
+      {
+        slug: "plan",
+        title: "Plan & Usage",
+        description: "Your takewon edition, the licence key it runs on, and what the key unlocks.",
+      },
+    ],
+  },
 ] as const;
 
 /** The apps on the Integrations page, in the groups it lists them under. */

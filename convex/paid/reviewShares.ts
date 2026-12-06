@@ -44,7 +44,7 @@ export const set = mutation({
     showTeamComments: v.boolean(),
   },
   handler: async (ctx, args) => {
-    requireFeature("client_review");
+    await requireFeature(ctx, "client_review");
     const review = await ctx.db.get(args.reviewId);
     if (!review) throw gone();
     const { userId } = await requireMember(ctx, review.organizationId);

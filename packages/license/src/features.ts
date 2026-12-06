@@ -48,7 +48,7 @@ export const EDITION_QUOTAS: Record<Edition, Quotas> = {
 export const FEATURE_LABELS: Record<Feature, string> = {
   automation_folders: "Automation Folders",
   run_history_search: "Run History Search",
-  sharing: "Team Members And Sharing",
+  sharing: "Team Members and Sharing",
   team_projects: "More Than One Team",
   approvals: "Approvals",
   client_review: "Client Review",
