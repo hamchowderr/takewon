@@ -99,12 +99,12 @@ describe("the Zoom card", () => {
       "href",
       "/library",
     );
-    expect(screen.getByText("Did not come in")).toBeInTheDocument();
+    expect(screen.getByText("Did Not Come In")).toBeInTheDocument();
     expect(screen.getByText(/Connect your toolkit first/)).toBeInTheDocument();
 
     await openTab("Connection");
     const user = userEvent.setup();
-    await user.click(screen.getByRole("switch", { name: /Bring in new recordings/ }));
+    await user.click(screen.getByRole("switch", { name: /Bring In New Recordings/ }));
     expect(setAuto).toHaveBeenCalledWith({ organizationId: TEAM.id, autoImport: false });
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(disconnect).toHaveBeenCalledWith({ organizationId: TEAM.id });
@@ -137,7 +137,7 @@ describe("the Zoom card", () => {
     renderInApp(<ZoomCard />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("tab", { name: "Past Recordings" }));
-    await user.click(screen.getByRole("button", { name: "Show the last 30 days" }));
+    await user.click(screen.getByRole("button", { name: "Show the Last 30 Days" }));
     expect(await screen.findByText("Podcast Taping")).toBeInTheDocument();
     expect(screen.getByText(/58 min · 1\.9 GB/)).toBeInTheDocument();
     expect(screen.getByText("Brought in")).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe("the Zoom card", () => {
     test("is not shown when the dashboard has no admin Zoom app", () => {
       answerQuery(api.zoom.forTeam, empty);
       renderInApp(<ZoomCard />);
-      expect(screen.queryByRole("region", { name: "Whole Zoom account" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Whole Zoom Account" })).not.toBeInTheDocument();
     });
 
     test("an owner connects it through the admin app", async () => {
@@ -187,10 +187,10 @@ describe("the Zoom card", () => {
         assign,
       } as Location);
       renderInApp(<ZoomCard />);
-      const region = screen.getByRole("region", { name: "Whole Zoom account" });
+      const region = screen.getByRole("region", { name: "Whole Zoom Account" });
       expect(region).toHaveTextContent(/every host in it come into the Library/);
       const user = userEvent.setup();
-      await user.click(screen.getByRole("button", { name: "Connect whole Zoom account" }));
+      await user.click(screen.getByRole("button", { name: "Connect Whole Zoom Account" }));
       expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, wholeAccount: true });
       await waitFor(() =>
         expect(assign).toHaveBeenCalledWith("https://zoom.test/oauth/authorize?state=whole"),
@@ -202,7 +202,7 @@ describe("the Zoom card", () => {
       answerQuery(api.zoom.forTeam, { ...empty, accountReady: true, canManage: false });
       renderInApp(<ZoomCard />);
       expect(
-        screen.queryByRole("button", { name: "Connect whole Zoom account" }),
+        screen.queryByRole("button", { name: "Connect Whole Zoom Account" }),
       ).not.toBeInTheDocument();
       expect(screen.getByText(/Ask a team owner or admin/)).toBeInTheDocument();
     });
@@ -211,11 +211,11 @@ describe("the Zoom card", () => {
       answerQuery(api.zoom.forTeam, { ...empty, accountReady: true, wholeAccount: whole });
       const disconnect = mutationOf(api.zoom.disconnect);
       renderInApp(<ZoomCard />);
-      const region = screen.getByRole("region", { name: "Whole Zoom account" });
+      const region = screen.getByRole("region", { name: "Whole Zoom Account" });
       expect(region).toHaveTextContent(/Every host's recordings come in, connected by Jordan Lee/);
       // Past recordings can be listed from the whole account without a Zoom of one's own.
       await openTab("Past Recordings");
-      expect(screen.getByRole("button", { name: "Show the last 30 days" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Show the Last 30 Days" })).toBeInTheDocument();
       await openTab("Connection");
       const user = userEvent.setup();
       await user.click(screen.getByRole("button", { name: "Disconnect" }));

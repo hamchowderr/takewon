@@ -57,9 +57,9 @@ function when(at: number) {
 }
 
 const STATUS_TEXT = {
-  importing: "Coming in",
+  importing: "Coming In",
   done: "In the Library",
-  failed: "Did not come in",
+  failed: "Did Not Come In",
 } as const;
 
 /**
@@ -145,7 +145,7 @@ export function MicrosoftCard() {
         ]}
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
-          <section className="flex flex-col gap-3" aria-label="Your Microsoft account">
+          <section className="flex flex-col gap-3" aria-label="Your Microsoft Account">
             {ms.me ? (
               <>
                 <div className="flex items-center justify-between gap-3 text-sm">
@@ -176,7 +176,7 @@ export function MicrosoftCard() {
                       Microsoft stopped accepting your sign-in, so nothing new comes in.
                     </span>
                     <Button size="sm" disabled={busy !== null} onClick={() => connect()}>
-                      Connect again
+                      Connect Again
                     </Button>
                   </div>
                 )}
@@ -192,7 +192,7 @@ export function MicrosoftCard() {
                     }
                   />
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="microsoft-auto">Bring in new recordings by themselves</Label>
+                    <Label htmlFor="microsoft-auto">Bring In New Recordings by Themselves</Label>
                     <p className="text-muted-foreground text-sm">
                       When Teams saves the recording of a meeting you organize to your OneDrive, it
                       goes to the Library and starts any automation set to run on an upload.
@@ -248,8 +248,8 @@ export function MicrosoftCard() {
           </section>
 
           {ms.me && (
-            <section className="flex flex-col gap-3" aria-label="Channel meetings">
-              <p className="text-sm font-medium">Channel meetings</p>
+            <section className="flex flex-col gap-3" aria-label="Channel Meetings">
+              <p className="text-sm font-medium">Channel Meetings</p>
               <ChannelMeetings
                 granted={ms.me.channelsGranted}
                 watched={ms.channels}
@@ -261,9 +261,9 @@ export function MicrosoftCard() {
         </TabsContent>
         <TabsContent value="recordings" className="flex flex-col gap-8">
           {ms.me && (
-            <section className="flex flex-col gap-3" aria-label="Past recordings">
+            <section className="flex flex-col gap-3" aria-label="Past Recordings">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium">Past recordings</p>
+                <p className="text-sm font-medium">Past Recordings</p>
                 <Button
                   size="sm"
                   variant="outline"
@@ -275,8 +275,8 @@ export function MicrosoftCard() {
                   {busy === "past"
                     ? "Asking OneDrive"
                     : past
-                      ? "Look again"
-                      : "Show the last 30 days"}
+                      ? "Look Again"
+                      : "Show the Last 30 Days"}
                 </Button>
               </div>
               {past !== null &&

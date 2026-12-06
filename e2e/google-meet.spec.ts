@@ -36,7 +36,7 @@ test("connects Google Meet, brings past meetings over at once, and a finished on
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Settings > Google Meet: connect, and Google sends us back here. Each run signs in as
   // its own account, since one Google account can be connected to only one team.
@@ -51,9 +51,9 @@ test("connects Google Meet, brings past meetings over at once, and a finished on
   await expect(page).toHaveURL(/\/settings\/integrations\/google-meet$/, { timeout: 30_000 });
   await expect(page.getByText("Your Google Meet is connected")).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Your Google account" }).getByText(GOOGLE_USER.name),
+    page.getByRole("region", { name: "Your Google Account" }).getByText(GOOGLE_USER.name),
   ).toBeVisible();
-  await expect(page.getByRole("switch", { name: /Bring in new recordings/ })).toBeChecked();
+  await expect(page.getByRole("switch", { name: /Bring In New Recordings/ })).toBeChecked();
   // Recordings others share can come in by themselves too; off until switched on.
   const shared = page.getByRole("switch", { name: /recordings shared with you/ });
   await expect(shared).not.toBeChecked();
@@ -69,8 +69,8 @@ test("connects Google Meet, brings past meetings over at once, and a finished on
   // only Drive still has. Both are picked; one press brings them over. Past recordings are
   // a tab beside the connection.
   await page.getByRole("tab", { name: "Past Recordings" }).click();
-  await page.getByRole("button", { name: "Find recordings" }).click();
-  const past = page.getByRole("region", { name: "Past recordings" });
+  await page.getByRole("button", { name: "Find Recordings" }).click();
+  const past = page.getByRole("region", { name: "Past Recordings" });
   await expect(
     past.getByText("4 recordings in your Drive, 1 shared with you. 4 not in the Library yet."),
   ).toBeVisible();
@@ -82,7 +82,7 @@ test("connects Google Meet, brings past meetings over at once, and a finished on
   // One someone else organized and shared is labelled, and says who shared it.
   await expect(past.getByText("Partner Sync")).toBeVisible();
   await expect(
-    past.getByRole("group", { name: /^\d{4}$/ }).getByText("Shared with you", { exact: true }),
+    past.getByRole("group", { name: /^\d{4}$/ }).getByText("Shared With You", { exact: true }),
   ).toBeVisible();
   await expect(past.getByText(/from Pat Rivera/)).toBeVisible();
   // Last year's recordings are folded away; open them.
@@ -92,7 +92,7 @@ test("connects Google Meet, brings past meetings over at once, and a finished on
   await expect(past.getByText("Annual Review")).toBeVisible();
   await expect(past.getByText(/52 min/)).toBeVisible();
   // The shared ones can be shown on their own.
-  await past.getByRole("tab", { name: "Shared with you" }).click();
+  await past.getByRole("tab", { name: "Shared With You" }).click();
   await expect(past.getByText("Partner Sync")).toBeVisible();
   await expect(past.getByText("Client Kickoff")).toHaveCount(0);
   await past.getByRole("tab", { name: "All" }).click();

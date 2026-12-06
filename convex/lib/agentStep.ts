@@ -24,6 +24,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { notify } from "./alerts";
+import { nodeOfStep, startPerFile } from "./agentFiles";
 import { runPlaceholders } from "./placeholders";
 import { fileNames } from "./fileNames";
 import { collectUrls } from "./outputs";
@@ -46,8 +47,10 @@ export async function filledPrompt(
   run: Doc<"runs">,
   node: AutomationNode,
   byNode: StepsByNode,
+  /** For one file of a step that works once per file: that file. */
+  file?: string,
 ): Promise<{ prompt: string } | { problem: string }> {
-  const inputs = incomingFiles(node, run, byNode);
+  const inputs = file ? [file] : incomingFiles(node, run, byNode);
   try {
     const text = agentStepSettings(node.input).prompt;
     const prompt = fillTemplates(text, {
@@ -83,6 +86,12 @@ export async function startAgentStep(
     await failStep(ctx, run, step, byNode, filled.problem);
     return;
   }
+  const files = incomingFiles(node, run, byNode);
+  // Several files and once per file: each file gets a step of its own.
+  if (agentStepSettings(node.input).files === "each" && files.length > 1) {
+    await startPerFile(ctx, run, node, step, files);
+    return;
+  }
   await ctx.db.patch(step._id, {
     status: "running",
     stage: "think",
@@ -90,7 +99,7 @@ export async function startAgentStep(
     agentPause: undefined,
     toolUses: undefined,
     // The files it was given, until its answer says which go on.
-    outputs: incomingFiles(node, run, byNode),
+    outputs: files,
   });
   await startStageWork(ctx, internal.agentStep.run, { runStepId: step._id }, false);
 }
@@ -124,7 +133,7 @@ export async function finishAgentStep(
       outcome.error,
     );
   } else {
-    const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
+    const node = nodeOfStep(run, step);
     const settings = agentStepSettings(node?.input ?? {});
     await ctx.db.patch(step._id, {
       status: "done",
@@ -176,7 +185,7 @@ export async function pauseAgentStep(
   const live = await liveStep(ctx, runStepId, "think");
   if (!live) return;
   const { step, run } = live;
-  const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
+  const node = nodeOfStep(run, step);
   const tool = node
     ? agentToolsOf(node.input.tools).find((one) => one.name === paused.tool)
     : undefined;
@@ -287,7 +296,7 @@ async function askAboutTool(
     runId: run._id,
     automationId: run.automationId,
     automationName: run.automationName,
-    stepName: node.label ?? "Agent",
+    stepName: `${node.label ?? "Agent"}${step.agentFile ? `, ${fileNames([step.agentFile])[0].name}` : ""}`,
     message: [
       `The agent wants to use ${tool.name}${file ? ` on ${file}` : ""}.`,
       decided.length ? `It chose ${decided.join("; ")}.`.slice(0, 600) : "",
@@ -306,7 +315,7 @@ async function askAboutTool(
 export function agentToolAskOf(step: Doc<"runSteps">, run: Doc<"runs">) {
   const pause = step.agentPause;
   if (!pause || step.status !== "waiting_approval") return null;
-  const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
+  const node = nodeOfStep(run, step);
   const tool = node
     ? agentToolsOf(node.input.tools).find((one) => one.name === pause.tool)
     : undefined;
@@ -345,7 +354,7 @@ export async function decideAgentTool(
     });
     return;
   }
-  const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
+  const node = nodeOfStep(run, step);
   const tool = node
     ? agentToolsOf(node.input.tools).find((one) => one.name === pause.tool)
     : undefined;

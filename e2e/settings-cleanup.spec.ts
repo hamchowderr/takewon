@@ -68,7 +68,7 @@ test.beforeAll(async ({ browser }) => {
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
   env("OPERATOR_EMAILS", OWNER);
   env("HOSTED_TOOLKIT_URL", TOOLKIT.replace("http://", "https://"));
 });
@@ -82,11 +82,11 @@ test.afterAll(async () => {
 test("the platform owner sees the toolkit he runs, not one of his own", async () => {
   test.setTimeout(120_000);
   await page.goto("/settings/toolkit");
-  await expect(page.getByText("Ours, run for you")).toBeVisible();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Ours, Run for You")).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toHaveCount(0);
   const run = page.getByTestId("toolkit-you-run");
   await expect(run.getByText(TOOLKIT)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Use your own toolkit" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Use Your Own Toolkit" })).toHaveCount(0);
   await pause(page, 2000);
   await shot(page, "1 Toolkit Settings For The Platform Owner");
 
@@ -100,7 +100,7 @@ test("the platform owner sees the toolkit he runs, not one of his own", async ()
 test("AI Apps and Sending Email show their page in the tab", async () => {
   await page.goto("/settings/integrations?tab=ai-apps");
   const mcp = page.getByRole("region", { name: "MCP" });
-  await expect(mcp.getByText("Server address", { exact: true })).toBeVisible();
+  await expect(mcp.getByText("Server Address", { exact: true })).toBeVisible();
   await pause(page, 2000);
   await shot(page, "3 AI Apps Without A Click");
   await page.getByRole("tab", { name: "Sending Email" }).click();
@@ -179,6 +179,6 @@ test("a team that does not run the toolkit sees the same Toolkit page, load and 
   await shot(page, "8 Toolkit Page For A Customer");
   // Settings still offers them their own.
   await page.goto("/settings/toolkit");
-  await expect(page.getByRole("button", { name: "Use your own toolkit" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use Your Own Toolkit" })).toBeVisible();
   await shot(page, "9 Toolkit Settings For A Customer");
 });

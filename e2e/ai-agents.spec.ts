@@ -71,7 +71,7 @@ test("an agent signs in, builds a draft, and shows its run in the chat", async (
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Settings > AI agents: the address to paste into Claude, and nothing connected yet.
   await page.goto("/settings/integrations/mcp");
@@ -205,7 +205,7 @@ test("an agent signs in, builds a draft, and shows its run in the chat", async (
   // Settings lists it as connected; disconnecting turns it away.
   await page.unrouteAll();
   await page.goto("/settings/integrations/mcp");
-  const connected = page.getByRole("list", { name: "Connected apps" });
+  const connected = page.getByRole("list", { name: "Connected Apps" });
   await expect(connected).toContainText("Claude");
   await page.waitForTimeout(1000);
   await connected.getByRole("button", { name: "Disconnect" }).click();

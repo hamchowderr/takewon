@@ -25,10 +25,10 @@ describe("deleting the team", () => {
   test("is offered to its owners only", () => {
     onTeamAs("admin");
     const { rerender } = renderInApp(<DeleteTeam />);
-    expect(screen.queryByRole("button", { name: "Delete team" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete Team" })).not.toBeInTheDocument();
     onTeamAs("owner");
     rerender(<DeleteTeam />);
-    expect(screen.getByRole("button", { name: "Delete team" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Team" })).toBeInTheDocument();
     expect(screen.getByText(/Deletes Salt House and everything in it/)).toBeInTheDocument();
   });
 
@@ -36,11 +36,11 @@ describe("deleting the team", () => {
     onTeamAs("owner");
     auth.remove.mockClear();
     renderInApp(<DeleteTeam />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete team" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Team" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Delete Salt House?");
     expect(dialog).toHaveTextContent(/including the files in its storage/);
-    const confirm = screen.getAllByRole("button", { name: "Delete team" }).at(-1)!;
+    const confirm = screen.getAllByRole("button", { name: "Delete Team" }).at(-1)!;
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/to confirm/), { target: { value: "Salt" } });
     expect(confirm).toBeDisabled();
@@ -59,11 +59,11 @@ describe("deleting the team", () => {
       error: { message: "You are not allowed to delete this organization" },
     });
     renderInApp(<DeleteTeam />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete team" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Team" }));
     fireEvent.change(await screen.findByLabelText(/to confirm/), {
       target: { value: "Salt House" },
     });
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete team" }).at(-1)!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete Team" }).at(-1)!);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You are not allowed to delete this organization",
     );

@@ -170,7 +170,9 @@ export const get = query({
     const steps = await ctx.db
       .query("runSteps")
       .withIndex("by_run", (q) => q.eq("runId", args.runId))
-      .take(200);
+      .take(400)
+      // The files of an Agent step set to once per file show under that step.
+      .then((all) => all.filter((step) => step.parentStepId === undefined));
     const approvalNodes = new Set(
       (run.nodes as { id: string; kind: string }[])
         // An Agent step can wait on a person too, for a tool that asks first.
@@ -430,7 +432,7 @@ export async function cancelRun(ctx: MutationCtx, run: Doc<"runs">): Promise<voi
   const steps = await ctx.db
     .query("runSteps")
     .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
+    .take(400);
   const waitedOn: Id<"runs">[] = [];
   for (const step of steps) {
     if (step.status === "running" && step.childRunId) waitedOn.push(step.childRunId);

@@ -114,7 +114,7 @@ export function EmailCard() {
           {email.canEdit && (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={onTest} disabled={busy !== null}>
-                {busy === "test" ? "Sending" : "Send me a test email"}
+                {busy === "test" ? "Sending" : "Send Me a Test Email"}
               </Button>
               <Button variant="outline" onClick={() => setEditing(true)} disabled={busy !== null}>
                 Change
@@ -196,7 +196,7 @@ export function EmailCard() {
             )}
             <Field orientation="horizontal">
               <Button type="submit" disabled={busy !== null}>
-                {busy === "save" ? "Checking with toSend" : "Check and save"}
+                {busy === "save" ? "Checking with toSend" : "Check and Save"}
               </Button>
               {email.configured && (
                 <Button

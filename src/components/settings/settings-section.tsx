@@ -4,9 +4,10 @@ import { AccountCard } from "./account-card";
 import { BrollCard } from "./broll-card";
 import { McpSettings } from "./mcp-settings";
 import { PlanSettings } from "./plan-card";
+import { SelfHostedOnly } from "./self-hosted-only";
 import { ToolkitCard } from "./toolkit-card";
 import { IntegrationsList } from "./integrations-list";
-import type { IntegrationSlug, SettingsSlug } from "./settings-pages";
+import { type IntegrationSlug, SELF_HOSTED_ONLY, type SettingsSlug } from "./settings-pages";
 import {
   AgentSettings,
   CaptionsSettings,
@@ -59,6 +60,13 @@ const APPS: Record<IntegrationSlug, () => React.ReactNode> = {
 /** One page of settings. */
 export function SettingsSection({ slug }: { slug: SettingsSlug }) {
   const Section = SECTIONS[slug];
+  if (SELF_HOSTED_ONLY.includes(slug)) {
+    return (
+      <SelfHostedOnly>
+        <Section />
+      </SelfHostedOnly>
+    );
+  }
   return <Section />;
 }
 

@@ -37,7 +37,7 @@ describe("signing in with ChatGPT (self-hosted)", () => {
       redirectUri: "http://127.0.0.1:1477/auth/callback",
     });
     const { rerender } = renderInApp(<ChatGptPlanCard plan={null} canEdit />);
-    expect(screen.queryByLabelText("Then paste the address")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Then Paste the Address")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Continue with ChatGPT/ }));
     expect(actionOf(api.chatgptPlan.start)).toHaveBeenCalledWith({ organizationId: "team_1" });
@@ -47,7 +47,7 @@ describe("signing in with ChatGPT (self-hosted)", () => {
       ),
     );
 
-    const field = await screen.findByLabelText("Then paste the address");
+    const field = await screen.findByLabelText("Then Paste the Address");
     await user.type(field, BACK);
     await user.click(screen.getByRole("button", { name: "Finish" }));
     expect(actionOf(api.chatgptPlan.finish)).toHaveBeenCalledWith({
@@ -77,10 +77,10 @@ describe("signing in with ChatGPT (self-hosted)", () => {
     actionOf(api.chatgptPlan.finish).mockRejectedValueOnce(new Error("not it"));
     renderInApp(<ChatGptPlanCard plan={null} canEdit />);
     await user.click(screen.getByRole("button", { name: /Continue with ChatGPT/ }));
-    await user.type(await screen.findByLabelText("Then paste the address"), "https://example.com");
+    await user.type(await screen.findByLabelText("Then Paste the Address"), "https://example.com");
     await user.click(screen.getByRole("button", { name: "Finish" }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
-    expect(screen.getByLabelText("Then paste the address")).toHaveValue("https://example.com");
+    expect(screen.getByLabelText("Then Paste the Address")).toHaveValue("https://example.com");
   });
 
   test("an owner signs out; members only see who is signed in", async () => {

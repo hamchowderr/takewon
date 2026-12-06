@@ -6,6 +6,8 @@ import {
   type AgentAnswer,
   type AgentField,
   type AgentFieldType,
+  type AgentFiles,
+  AGENT_FILES_AT_ONCE,
   type AutomationNode,
   agentAnswerReads,
   agentStepProblem,
@@ -46,6 +48,11 @@ const ANSWERS: { value: AgentAnswer; label: string }[] = [
   { value: "yes-no", label: "Yes or No" },
   { value: "pick-files", label: "Pick Files" },
   { value: "fields", label: "Fields" },
+];
+
+const FILES: { value: AgentFiles; label: string }[] = [
+  { value: "each", label: "Once per File" },
+  { value: "all", label: "Once for All" },
 ];
 
 const FIELD_TYPE_LABELS: Record<AgentFieldType, string> = {
@@ -143,6 +150,21 @@ export function AgentStepMain({
             Agent page
           </Link>
           .
+        </FieldDescription>
+      </Field>
+
+      <Field>
+        <FieldLabel id={id("files-label")}>Files</FieldLabel>
+        <Segmented<AgentFiles>
+          aria-labelledby={id("files-label")}
+          value={settings.files}
+          onValueChange={(files) => set("files", files === "each" ? undefined : files)}
+          options={FILES}
+        />
+        <FieldDescription>
+          {settings.files === "each"
+            ? `When several files reach this step, each gets its own answer and goes on with it, ${AGENT_FILES_AT_ONCE} at a time. If one fails, the others carry on.`
+            : "When several files reach this step, it gives one answer for all of them together."}
         </FieldDescription>
       </Field>
 

@@ -30,7 +30,7 @@ test("a take is recorded from a web page by the agent, and says why when it cann
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/projects/new");
   await page.getByLabel("Name", { exact: true }).fill("Pricing walkthrough");

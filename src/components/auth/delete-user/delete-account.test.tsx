@@ -62,14 +62,14 @@ describe("deleting your account", () => {
       leave: [team("Pine Studio")],
       handOverFirst: [],
     });
-    const open = await screen.findByRole("button", { name: "Delete account" });
+    const open = await screen.findByRole("button", { name: "Delete Account" });
     await waitFor(() => expect(open).toBeEnabled());
     fireEvent.click(open);
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(/Example Studio has nobody else on it, so it is deleted too/);
     expect(dialog).toHaveTextContent(/You leave Pine Studio/);
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete account" }).at(-1)!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete Account" }).at(-1)!);
     await waitFor(() =>
       expect(auth.deleteUser).toHaveBeenCalledWith(
         expect.objectContaining({ password: "correct horse" }),
@@ -83,6 +83,6 @@ describe("deleting your account", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You are the only owner of Salt House.",
     );
-    expect(screen.getByRole("button", { name: "Delete account" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete Account" })).toBeDisabled();
   });
 });

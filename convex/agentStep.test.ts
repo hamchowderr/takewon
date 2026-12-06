@@ -69,11 +69,11 @@ async function setUp(
       updatedAt: Date.now(),
     }),
   );
-  const start = () =>
+  const start = (body: Record<string, unknown> = { file_url: CLIP, title: "Episode 4" }) =>
     t.fetch(`/automations/hook?id=${automationId}&token=${TOKEN}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file_url: CLIP, title: "Episode 4" }),
+      body: JSON.stringify(body),
     });
   const state = () =>
     t.run(async (ctx) => {
@@ -1107,5 +1107,134 @@ describe("keeping an Agent step's test answer", () => {
     expect(asked).toHaveLength(2);
     expect(asked[1].body.prompt).toBe("Shorten this: A tested post.");
     expect((await maya.as.query(api.runs.get, { runId }))?.status).toBe("done");
+  });
+});
+
+const CLIPS = [1, 2, 3, 4].map((n) => `https://files.example/in/part%20${n}.mp4`);
+
+/** Answers each file on its own; the files in `failing` get no answer. */
+function answersPerFile(failing: string[] = []) {
+  const asked: string[][] = [];
+  vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { context: { files: { url: string }[] } };
+    const urls = body.context.files.map((file) => file.url);
+    asked.push(urls);
+    if (urls.some((url) => failing.includes(url))) {
+      return Response.json({ error: "no" }, { status: 400 });
+    }
+    return Response.json({
+      answer: { text: `About ${urls.length} file(s).` },
+      model: "anthropic/claude-haiku-5-5",
+      usage: { inputTokens: 900, outputTokens: 40 },
+    });
+  });
+  return asked;
+}
+
+describe("an Agent step once per file or once for all", () => {
+  async function fileSteps(t: ReturnType<typeof backend>) {
+    return t.run(async (ctx) =>
+      (await ctx.db.query("runSteps").collect()).filter((step) => step.parentStepId),
+    );
+  }
+
+  test("once per file asks about each file on its own, three at a time", async () => {
+    vi.useFakeTimers();
+    const asked = answersPerFile();
+    const { t, start, state } = await setUp({ prompt: "Describe it." });
+    await start({ files: CLIPS });
+
+    // Before any answer: three files are being worked on and the fourth waits its turn.
+    const early = await fileSteps(t);
+    expect(early.map((step) => step.status).sort()).toEqual([
+      "pending",
+      "running",
+      "running",
+      "running",
+    ]);
+    expect((await state()).agent.stage).toBe("files");
+
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked).toHaveLength(4);
+    expect(asked.every((urls) => urls.length === 1)).toBe(true);
+    expect(asked.flat().sort()).toEqual([...CLIPS].sort());
+
+    const { run, agent, after } = await state();
+    expect(agent.status).toBe("done");
+    expect(agent.outputs.sort()).toEqual([...CLIPS].sort());
+    expect(agent.answer).toEqual({
+      files: CLIPS.map((_, n) => ({ file: `part ${n + 1}.mp4`, text: "About 1 file(s)." })),
+    });
+    expect(after.outputs.sort()).toEqual([...CLIPS].sort());
+    expect(run.status).toBe("done");
+  });
+
+  test("a file that fails leaves the others going on", async () => {
+    vi.useFakeTimers();
+    answersPerFile([CLIPS[1]]);
+    const { t, start, state } = await setUp({ prompt: "Describe it." });
+    await start({ files: CLIPS.slice(0, 3) });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const { run, agent, after } = await state();
+    expect(agent.status).toBe("done");
+    expect(agent.outputs.sort()).toEqual([CLIPS[0], CLIPS[2]].sort());
+    expect(after.outputs.sort()).toEqual([CLIPS[0], CLIPS[2]].sort());
+    expect(run.status).toBe("done");
+    const files = await fileSteps(t);
+    expect(files.find((step) => step.agentFile === CLIPS[1])?.status).toBe("failed");
+  });
+
+  test("fails only when no file worked", async () => {
+    vi.useFakeTimers();
+    answersPerFile(CLIPS.slice(0, 2));
+    const { t, start, state } = await setUp({ prompt: "Describe it." });
+    await start({ files: CLIPS.slice(0, 2) });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const { run, agent, after } = await state();
+    expect(agent.status).toBe("failed");
+    expect(agent.error).toBe("None of the 2 files worked. The first: The agent did not answer.");
+    expect(after.status).toBe("skipped");
+    expect(run.status).toBe("failed");
+  });
+
+  test("once for all asks once, about every file", async () => {
+    vi.useFakeTimers();
+    const asked = answersPerFile();
+    const { t, start, state } = await setUp({ prompt: "Describe them.", files: "all" });
+    await start({ files: CLIPS });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(asked).toEqual([CLIPS]);
+    expect(await fileSteps(t)).toHaveLength(0);
+    const { agent } = await state();
+    expect(agent.answer).toEqual({ text: "About 4 file(s)." });
+    expect(agent.outputs).toEqual(CLIPS);
+  });
+
+  test("counts what every file spent against the run", async () => {
+    vi.useFakeTimers();
+    answersPerFile();
+    const { t, start, state } = await setUp({ prompt: "Describe it." });
+    await start({ files: CLIPS.slice(0, 2) });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const files = await fileSteps(t);
+    const each = files.map((step) => step.aiSpent ?? 0);
+    expect(each.every((spent) => spent > 0)).toBe(true);
+    const { run, agent } = await state();
+    expect(agent.aiSpent).toBe(each[0] + each[1]);
+    expect(run.aiSpent).toBe(each[0] + each[1]);
+  });
+
+  test("an Agent step waiting on its files is not stuck", async () => {
+    vi.useFakeTimers();
+    answersPerFile();
+    const { t, start, state } = await setUp({ prompt: "Describe it." });
+    await start({ files: CLIPS.slice(0, 2) });
+    const { agent } = await state();
+    const later = Date.now() + 3 * STUCK_AFTER_MS;
+    expect(await t.run((ctx) => isStuck(ctx, agent, later))).toBe(false);
   });
 });

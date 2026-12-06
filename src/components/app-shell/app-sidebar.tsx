@@ -50,7 +50,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  SETTINGS_GROUPS,
+  settingsGroupsFor,
   settingsLocation,
   type SettingsSlug,
 } from "@/components/settings/settings-pages";
@@ -412,7 +412,10 @@ function SettingsMenu({
 }: {
   pathname: string;
   back: string;
-  /** The hosted app has no licence key: its plans are a separate page. */
+  /**
+   * The hosted app leaves out what only a self-hosted copy has: a licence key (its plans
+   * are a separate page) and a toolkit of its own (SELF_HOSTED_ONLY).
+   */
   hosted: boolean;
 }) {
   return (
@@ -432,35 +435,33 @@ function SettingsMenu({
         </SidebarGroupContent>
       </SidebarGroup>
       <nav aria-label="Settings" className="contents">
-        {SETTINGS_GROUPS.filter((group) => !(hosted && group.label === "This Copy")).map(
-          (group) => (
-            <SidebarGroup key={group.label}>
-              <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
-                {group.label}
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {group.pages.map((page) => {
-                    const href = `/settings/${page.slug}`;
-                    const Icon = SETTINGS_ICONS[page.slug];
-                    // An app's page under Integrations keeps Integrations lit.
-                    const active = settingsLocation(pathname)?.menu === page.slug;
-                    return (
-                      <SidebarMenuItem key={page.slug}>
-                        <SidebarMenuButton asChild tooltip={page.title} isActive={active}>
-                          <Link href={href} aria-current={active ? "page" : undefined}>
-                            <Icon />
-                            <span>{page.title}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ),
-        )}
+        {settingsGroupsFor(hosted).map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
+              {group.label}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.pages.map((page) => {
+                  const href = `/settings/${page.slug}`;
+                  const Icon = SETTINGS_ICONS[page.slug];
+                  // An app's page under Integrations keeps Integrations lit.
+                  const active = settingsLocation(pathname)?.menu === page.slug;
+                  return (
+                    <SidebarMenuItem key={page.slug}>
+                      <SidebarMenuButton asChild tooltip={page.title} isActive={active}>
+                        <Link href={href} aria-current={active ? "page" : undefined}>
+                          <Icon />
+                          <span>{page.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </nav>
     </SidebarContent>
   );

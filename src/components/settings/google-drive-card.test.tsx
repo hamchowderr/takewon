@@ -132,7 +132,7 @@ describe("the Google Drive card", () => {
     await user.click(screen.getByRole("switch"));
     expect(setAuto).toHaveBeenCalledWith({ organizationId: TEAM.id, autoImport: false });
     await openTab("Folders");
-    const folders = screen.getByRole("region", { name: "Folders with media" });
+    const folders = screen.getByRole("region", { name: "Folders With Media" });
     expect(await within(folders).findByText("Podcast")).toBeInTheDocument();
     expect(within(folders).getByText("2 new of 3")).toBeInTheDocument();
     const came = screen.getByRole("region", { name: "Brought in from Google Drive" });
@@ -162,7 +162,7 @@ describe("the Google Drive card", () => {
     pull.mockResolvedValue({ watching: 1, started: 3, more: false });
     renderInApp(<GoogleDriveCard />);
     await openTab("Folders");
-    const folders = screen.getByRole("region", { name: "Folders with media" });
+    const folders = screen.getByRole("region", { name: "Folders With Media" });
     const user = userEvent.setup();
     await user.click(await within(folders).findByRole("checkbox", { name: "Bring in Podcast" }));
     await user.click(within(folders).getByRole("button", { name: "Bring In 1 Folder" }));
@@ -187,7 +187,7 @@ describe("the Google Drive card", () => {
     actionOf(api.googleDrive.scan).mockReturnValue(new Promise(() => {}));
     renderInApp(<GoogleDriveCard />);
     await openTab("Folders");
-    const folders = screen.getByRole("region", { name: "Folders with media" });
+    const folders = screen.getByRole("region", { name: "Folders With Media" });
     expect(within(folders).getByText("Podcast")).toBeInTheDocument();
     expect(within(folders).getByText("3 files")).toBeInTheDocument();
     expect(within(folders).getByText(/Checking Drive for changes/)).toBeInTheDocument();

@@ -35,7 +35,7 @@ test("connects Microsoft 365, brings a past meeting in, and a new one arrives by
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // Settings > Microsoft 365: connect, and Microsoft sends us back here. Each run signs in
   // as its own account, since one account can be connected to only one team.
@@ -51,15 +51,15 @@ test("connects Microsoft 365, brings a past meeting in, and a new one arrives by
   await expect(page.getByText("Your Microsoft account is connected")).toBeVisible();
   await expect(
     page
-      .getByRole("region", { name: "Your Microsoft account" })
+      .getByRole("region", { name: "Your Microsoft Account" })
       .getByText(MICROSOFT_USER.displayName),
   ).toBeVisible();
-  await expect(page.getByRole("switch", { name: /Bring in new recordings/ })).toBeChecked();
+  await expect(page.getByRole("switch", { name: /Bring In New Recordings/ })).toBeChecked();
 
   // A past recording, brought in by hand, on the tab beside the connection.
   await page.getByRole("tab", { name: "Past Recordings" }).click();
-  await page.getByRole("button", { name: "Show the last 30 days" }).click();
-  const past = page.getByRole("region", { name: "Past recordings" });
+  await page.getByRole("button", { name: "Show the Last 30 Days" }).click();
+  const past = page.getByRole("region", { name: "Past Recordings" });
   await expect(past.getByText("Client Kickoff")).toBeVisible();
   await expect(past.getByText(/37 min/)).toBeVisible();
   await past.getByRole("button", { name: "Bring in" }).click();
@@ -103,11 +103,11 @@ test("connects Microsoft 365, brings a past meeting in, and a new one arrives by
   // A meeting held in a Teams channel is saved to the channel's files: the member allows
   // reading their teams once, picks the channel, and its next recording comes in.
   await page.getByRole("tab", { name: "Connection" }).click();
-  const channels = page.getByRole("region", { name: "Channel meetings" });
-  await channels.getByRole("button", { name: "Choose channels" }).click();
+  const channels = page.getByRole("region", { name: "Channel Meetings" });
+  await channels.getByRole("button", { name: "Choose Channels" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations\/microsoft$/, { timeout: 30_000 });
   await expect(page.getByText("Now pick the channels to bring in")).toBeVisible();
-  const add = page.getByRole("combobox", { name: "Add a channel" });
+  const add = page.getByRole("combobox", { name: "Add a Channel" });
   await expect(add).toBeEnabled();
   await add.click();
   await page.getByRole("option", { name: "Video team › Edits" }).click();

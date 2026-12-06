@@ -31,7 +31,7 @@ test("checks creator footage before editing", async ({ page }) => {
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // The creator folders ready-made checks every take first.
   await page.goto("/automations/new");
@@ -52,9 +52,7 @@ test("checks creator footage before editing", async ({ page }) => {
   }).toPass();
   const panel = page.getByRole("complementary", { name: "Settings for this step" });
   await expect(panel.getByRole("combobox", { name: "Filmed in" })).toContainText("Vertical");
-  await expect(
-    panel.getByText(/each hook and ending take/),
-  ).toBeVisible();
+  await expect(panel.getByText(/each hook and ending take/)).toBeVisible();
   await expect(panel.getByText(/Nothing is edited until better footage lands/)).toBeVisible();
   await pause(1500);
   await panel.getByRole("textbox", { name: "Short side at least" }).fill("1080");
