@@ -1446,8 +1446,8 @@ function mustBeTestable(kind: string) {
 }
 
 /**
- * Tests one step with what a past run of the automation made before it: that run's steps
- * before this one go into the test as they were, so this step reads their files and
+ * Tests one step with what a past run of the automation made before it, or a test of an
+ * earlier step did: that run's steps before this one go into the test as they were, so this step reads their files and
  * answers. Nothing before it runs again, and nothing after it runs.
  */
 export const testStepFromRun = mutation({
@@ -1461,7 +1461,7 @@ export const testStepFromRun = mutation({
     const { automation, userId } = await loadForMember(ctx, args.automationId);
     mustBeTestable(args.node.kind);
     const past = await ctx.db.get(args.runId);
-    if (!past || past.automationId !== automation._id || past.test !== undefined) {
+    if (!past || past.automationId !== automation._id) {
       fail("not_found", "That run is not a run of this automation.");
     }
     const steps = await ctx.db
