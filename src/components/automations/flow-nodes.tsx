@@ -345,6 +345,13 @@ export function nodeLook(node: Pick<AutomationNode, "kind" | "stepId" | "input">
   };
 }
 
+/** A tool on an Agent step shows the icon and colour of the step it runs. */
+function toolLook(type: string) {
+  if (!type.startsWith("step:")) return undefined;
+  const look = nodeLook({ kind: "step", stepId: type.slice("step:".length), input: {} });
+  return { icon: look.icon, tint: look.tint };
+}
+
 export type StepNodeData = {
   node: Omit<AutomationNode, "position">;
   status?: ShownStepStatus;
@@ -557,7 +564,7 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
             ),
         )}
       {agent ? (
-        <AgentParts nodeId={id} input={node.input} />
+        <AgentParts nodeId={id} input={node.input} toolLook={toolLook} />
       ) : (
         <div className={caption}>
           <span className="truncate text-sm font-medium">{nodeTitle(node)}</span>

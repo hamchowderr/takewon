@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Brain, Film, History } from "lucide-react";
 import { describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/test/render";
@@ -83,6 +84,15 @@ describe("the Agent step's parts on the canvas", () => {
     expect((centres[0] + centres[3]) / 2).toBe(AGENT_WIDTH / 2);
     expect(centres[1] - centres[0]).toBe(76);
     expect(partLine(36, 10)).toMatch(/^M 36 \d+ C 36 \d+, 10 \d+, 10 \d+$/);
+  });
+
+  test("a tool shows the icon and colour of the step it runs; the model and memory their own", () => {
+    const look = vi.fn(() => ({ icon: Film, tint: "text-sky-600" }));
+    const circles = agentCircles({ prompt: "Write.", memory: true, tools: [TRIM] }, look);
+    expect(look).toHaveBeenCalledWith("step:video-trim");
+    expect(circles[2]).toMatchObject({ icon: Film, tint: "text-sky-600" });
+    expect(circles[0].icon).toBe(Brain);
+    expect(circles[1].icon).toBe(History);
   });
 
   test("pointing at a part darkens its line only", async () => {
