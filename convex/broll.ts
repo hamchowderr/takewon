@@ -42,6 +42,7 @@ import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { bucketForFile, presign, type StoredOn } from "./lib/bucket";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
+import { getEdition } from "./lib/edition";
 import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, wordsFor } from "./lib/moments";
 import { enqueueAll, advance, bookAgentRetry, failStep } from "./lib/runner";
 import { enqueueJob, pump } from "./lib/queue";
@@ -337,8 +338,10 @@ export const status = query({
   handler: async (ctx, args) => {
     const { role } = await requireMember(ctx, args.organizationId);
     const row = await keysRow(ctx, args.organizationId);
+    // The hosted app searches only the stock sites takewon has keys for; nobody adds one.
+    const hosted = getEdition() === "hosted";
     const state = (site: StockSite): KeyState =>
-      builtInKey(site) ? "built-in" : row?.[site] ? "team" : "none";
+      builtInKey(site) ? "built-in" : !hosted && row?.[site] ? "team" : "none";
     const items = await ctx.db
       .query("libraryItems")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
@@ -346,6 +349,7 @@ export const status = query({
     const videos = items.filter((item) => item.kind === "video");
     return {
       keys: { pixabay: state("pixabay"), pexels: state("pexels") },
+      hosted,
       manager: MANAGER_ROLES.includes(role),
       videos: videos.length,
       looked: videos.filter((item) => item.look?.status === "ready").length,
@@ -414,6 +418,9 @@ export const saveKey = action({
   handler: async (ctx, args) => {
     await ctx.runQuery(internal.broll.authorizeKeys, { organizationId: args.organizationId });
     const key = args.key.trim();
+    if (key && getEdition() === "hosted") {
+      return { ok: false, detail: "Stock keys are only for self-hosted copies of takewon." };
+    }
     if (key) {
       const problem = await keyProblem(args.site, key);
       if (problem) return { ok: false, detail: problem };
@@ -434,12 +441,18 @@ export const teamKeys = internalQuery({
   },
 });
 
-/** The stock keys a team's runs search with: the team's own first, then the built-in ones. */
+/**
+ * The stock keys a team's runs search with: the team's own first, then the built-in ones.
+ * The hosted app uses only the built-in ones.
+ */
 async function stockKeysFor(
   ctx: ActionCtx,
   organizationId: string,
 ): Promise<Partial<Record<StockSite, string>>> {
-  const saved = await ctx.runQuery(internal.broll.teamKeys, { organizationId });
+  const saved =
+    getEdition() === "hosted"
+      ? { pixabay: null, pexels: null }
+      : await ctx.runQuery(internal.broll.teamKeys, { organizationId });
   const keys: Partial<Record<StockSite, string>> = {};
   for (const site of ["pixabay", "pexels"] as const) {
     const own = saved[site];

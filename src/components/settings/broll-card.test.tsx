@@ -11,6 +11,7 @@ import { SETTINGS_PAGES } from "./settings-pages";
 
 const status = {
   keys: { pixabay: "none", pexels: "none" },
+  hosted: false,
   manager: true,
   videos: 12,
   looked: 9,
@@ -40,6 +41,25 @@ describe("Settings, B-Roll", () => {
     renderInApp(<BrollCard />);
     expect(screen.getAllByText("Built in. Nothing to set up.")).toHaveLength(2);
     expect(screen.queryByPlaceholderText("Paste the key")).not.toBeInTheDocument();
+  });
+
+  test("on hosted, only the built-in stock shows and nobody is asked for a key", () => {
+    answerQuery(api.broll.status, {
+      ...status,
+      hosted: true,
+      keys: { pixabay: "built-in", pexels: "none" },
+    });
+    renderInApp(<BrollCard />);
+    expect(screen.getByText("Pixabay")).toBeInTheDocument();
+    expect(screen.queryByText("Pexels")).toBeNull();
+    expect(screen.queryByPlaceholderText("Paste the key")).not.toBeInTheDocument();
+  });
+
+  test("on hosted with no built-in stock, the stock part is left out", () => {
+    answerQuery(api.broll.status, { ...status, hosted: true, manager: false });
+    renderInApp(<BrollCard />);
+    expect(screen.queryByText("Free stock")).toBeNull();
+    expect(screen.queryByText("Only an owner or admin can add a key.")).toBeNull();
   });
 
   test("a team key is checked when it is saved, and a refused one says why", async () => {
