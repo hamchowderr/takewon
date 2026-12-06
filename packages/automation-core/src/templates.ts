@@ -15,12 +15,26 @@ const PART = /\{\{\s*([^{}]+?)\s*\}\}/g;
  *   {{steps.<id>.url}}           the first file an earlier step produced
  *   {{steps.<id>.urls}}          every file an earlier step produced
  *   {{steps.<id>.result.text}}   a value from an earlier step's result
+ *   {{steps.<id>.answer.text}}   an Agent step's answer for the file this step works on:
+ *                                with once per file, the answer about that file (or the
+ *                                file it was made from); otherwise its one answer
  */
 export interface TemplateContext {
   input?: string;
   inputs: string[];
   trigger: Record<string, unknown>;
-  steps: Record<string, { url?: string; urls: string[]; result?: unknown }>;
+  steps: Record<
+    string,
+    {
+      url?: string;
+      urls: string[];
+      result?: unknown;
+      /** An Agent step's answer that holds for every file. */
+      answer?: unknown;
+      /** An Agent step's answer for each file, by the address of a file it is about. */
+      answers?: Record<string, unknown>;
+    }
+  >;
   run?: Record<string, unknown>;
   client?: Record<string, unknown>;
   project?: Record<string, unknown>;
@@ -35,9 +49,24 @@ export function readsPlaceholder(settings: unknown, prefix: string): boolean {
   return false;
 }
 
+/** Where `steps.<id>.answer` points for the file being worked on. */
+function answerFor(id: string, context: TemplateContext): unknown {
+  const step = Object.prototype.hasOwnProperty.call(context.steps, id)
+    ? context.steps[id]
+    : undefined;
+  if (!step) return undefined;
+  if (step.answers) return context.input === undefined ? undefined : step.answers[context.input];
+  return step.answer;
+}
+
 function lookup(path: string, context: TemplateContext): unknown {
+  const keys = path.split(".");
   let current: unknown = context;
-  for (const key of path.split(".")) {
+  if (keys[0] === "steps" && keys[2] === "answer") {
+    current = answerFor(keys[1], context);
+    keys.splice(0, 3);
+  }
+  for (const key of keys) {
     if (current === null || current === undefined) return undefined;
     if (Array.isArray(current)) current = current[Number(key)];
     else if (typeof current === "object") {

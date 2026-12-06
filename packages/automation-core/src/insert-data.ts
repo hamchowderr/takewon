@@ -13,7 +13,7 @@ export interface LastRunData {
   trigger: Record<string, string>;
   /** Read as run.*, client.* and project.*. */
   run: Record<string, string>;
-  /** Read as steps.<node id>.<path>. */
+  /** Read as steps.<node id>.<path>; an Agent step's answer as answer.<path>. */
   steps: Record<string, Record<string, string>>;
 }
 
@@ -105,7 +105,7 @@ export function titleCase(words: string): string {
 /** A placeholder path in plain words: "result.best_title" reads "Best Title". */
 export function readLabel(path: string): string {
   if (NAMED[path]) return NAMED[path];
-  const last = path.replace(/^(result|body)\./, "");
+  const last = path.replace(/^(result|answer|body)\./, "");
   const words = last.replace(/[._]/g, " ").trim();
   return words ? titleCase(words) : "Result";
 }
@@ -147,12 +147,15 @@ export function insertGroups(options: {
       rows.push(row(`steps.${node.id}.urls`, made.urls, NAMED.urls));
     }
     const reads = new Set<string>();
+    // An Agent step's answer is read as answer.*: the answer about the file a step works
+    // on when it ran once per file, and its one answer otherwise.
+    const own = node.kind === "agent" ? "answer" : "result";
     if (node.kind === "agent") {
       for (const { read } of agentAnswerReads(agentStepSettings(node.input))) {
-        if (read) reads.add(`result.${read}`);
+        if (read) reads.add(`answer.${read}`);
       }
     }
-    for (const path of Object.keys(made)) if (path.startsWith("result")) reads.add(path);
+    for (const path of Object.keys(made)) if (path.startsWith(own)) reads.add(path);
     for (const path of reads)
       rows.push(row(`steps.${node.id}.${path}`, made[path], readLabel(path)));
     if (rows.length) groups.push({ title: node.title, rows });
