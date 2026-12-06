@@ -11,6 +11,7 @@ import {
   type ActionCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { getEdition } from "./lib/edition";
 import { formAnswer } from "./lib/chatAlerts/toolAnswers";
 
 /**
@@ -86,6 +87,20 @@ export function appPackageUrl(): string {
   return `${(process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "")}/teams/app.zip`;
 }
 
+/**
+ * How a team adds the app to Teams. The hosted app installs from takewon's Teams Store
+ * listing, one click like the other chat apps: TEAMS_STORE_URL, set once Microsoft lists it
+ * (null until then). A self-hoster runs their own bot, which Microsoft only lets them add by
+ * uploading its app file.
+ */
+export function teamsInstall():
+  { kind: "store"; storeUrl: string | null } | { kind: "upload"; appPackageUrl: string } {
+  if (getEdition() === "hosted") {
+    return { kind: "store", storeUrl: process.env.TEAMS_STORE_URL?.trim() || null };
+  }
+  return { kind: "upload", appPackageUrl: appPackageUrl() };
+}
+
 /** What Settings shows about Teams: the team's organization, alerts and the viewer's link. */
 export const forTeam = query({
   args: { organizationId: v.string() },
@@ -132,7 +147,7 @@ export const forTeam = query({
     return {
       ready: signInReady() && botReady(),
       canEdit: MANAGER_ROLES.includes(role),
-      appPackageUrl: appPackageUrl(),
+      install: teamsInstall(),
       organization: tenant
         ? {
             name: tenant.tenantName,

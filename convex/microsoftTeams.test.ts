@@ -131,6 +131,8 @@ afterEach(() => {
     "TEAMS_APP_PASSWORD",
     "TEAMS_LOGIN_URL",
     "CONVEX_SITE_URL",
+    "TAKEWON_EDITION",
+    "TEAMS_STORE_URL",
   ]) {
     delete process.env[key];
   }
@@ -210,7 +212,7 @@ describe("linking a team's Microsoft organization", () => {
     ).toMatchObject({
       ready: true,
       canEdit: false,
-      appPackageUrl: "https://site.test/teams/app.zip",
+      install: { kind: "upload", appPackageUrl: "https://site.test/teams/app.zip" },
       organization: { name: "Salt House Media", addedBy: "Jordan Lee", alertChannel: null },
       me: null,
       linkedCount: 1,
@@ -304,6 +306,27 @@ describe("linking a team's Microsoft organization", () => {
     expect(
       await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
     ).toMatchObject({ organization: null, me: null });
+  });
+});
+
+describe("adding the app to Teams", () => {
+  test("a self-hosted copy offers its app file; the hosted app adds from the Teams Store once listed", async () => {
+    const setup = await setUp();
+    await linkOrganization(setup);
+    const install = async () =>
+      (await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }))
+        ?.install;
+    expect(await install()).toEqual({
+      kind: "upload",
+      appPackageUrl: "https://site.test/teams/app.zip",
+    });
+    process.env.TAKEWON_EDITION = "hosted";
+    expect(await install()).toEqual({ kind: "store", storeUrl: null });
+    process.env.TEAMS_STORE_URL = "https://teams.microsoft.com/l/app/bot-id";
+    expect(await install()).toEqual({
+      kind: "store",
+      storeUrl: "https://teams.microsoft.com/l/app/bot-id",
+    });
   });
 });
 
