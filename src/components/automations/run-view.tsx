@@ -12,7 +12,7 @@ import {
   readClipsSetup,
   STRENGTH_LABELS,
 } from "@takewon/automation-core";
-import { Background, ReactFlow, ReactFlowProvider } from "@xyflow/react";
+import { Background, MarkerType, ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import { useMutation, useQuery } from "convex/react";
 import { ArrowLeft, CircleStop, RotateCw, StepForward } from "lucide-react";
 import Link from "next/link";
@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RUN_TRIGGER_LABELS, type RunTriggerKind, type Trigger } from "@/lib/automations";
 import { errorMessage, formatDuration } from "@/lib/catalog";
+import { useDark } from "@/lib/use-dark";
 
 import {
   canvasEdge,
@@ -32,6 +33,7 @@ import {
   edgeTypes,
   FIT_VIEW,
   flowEdge,
+  runLineColour,
   type FlowNode,
   nodeTypes,
   TRIGGER_ID,
@@ -95,6 +97,7 @@ export function RunView({
     setHighlighted(nodeId);
   }
 
+  const dark = useDark();
   const flow = useMemo(() => {
     if (!run) return null;
     const byNode = new Map(run.steps.map((step) => [step.nodeId, step]));
@@ -130,7 +133,14 @@ export function RunView({
     const passed = passedAlong(run as Parameters<typeof passedAlong>[0]);
     const count = (source: string, target: string) => {
       const files = passed.get(`${source}>${target}`);
-      return files ? { data: { passed: files.length } } : {};
+      const step = byNode.get(target);
+      // The line into a step working now carries a moving dot; one waiting to try again doesn't.
+      const running = step?.status === "running" && !step.retryAt;
+      if (!files && !running) return {};
+      const data = { ...(files ? { passed: files.length } : {}), ...(running ? { running } : {}) };
+      // The arrow takes the line's colour.
+      const color = runLineColour(data, dark);
+      return { data, markerEnd: { type: MarkerType.ArrowClosed, color } };
     };
     const edges = [
       ...triggerEdges(
@@ -140,12 +150,10 @@ export function RunView({
       ...(run.edges as AutomationEdge[]).map((edge) => ({
         ...flowEdge(canvasEdge(edge)),
         ...count(edge.source, edge.target),
-        animated:
-          byNode.get(edge.target)?.status === "running" && !byNode.get(edge.target)?.retryAt,
       })),
     ];
     return { nodes, edges, byNode };
-  }, [run]);
+  }, [run, dark]);
 
   if (run === undefined) return <RunSkeleton />;
   if (run === null || !flow) {

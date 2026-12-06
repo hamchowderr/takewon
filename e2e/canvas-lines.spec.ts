@@ -9,6 +9,8 @@ import { expect, type Page, test } from "./test";
 const stamp = Date.now().toString(36);
 // SHOTS=<folder> keeps screenshots of each state for the pull request.
 const shots = process.env.SHOTS;
+/** The toolkit stand-in (e2e/stand-ins.mjs). */
+const TOOLKIT = "http://127.0.0.1:8767";
 
 async function shoot(page: Page, name: string) {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
@@ -151,4 +153,66 @@ test("a line offers to add a step on it or to remove it, and goes around steps",
     await pointAt(page, caption, crop);
     await shoot(page, "4 Dark");
   }
+});
+
+test("on a run, lines show where files went and which step is working", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Omar Haddad");
+  await page.locator("#email").fill(`omar.run-lines.${stamp}@example.test`);
+  await page.locator("#password").fill("canvas-run-lines-e2e-1");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Haddad Cuts");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+
+  await page.goto("/automations");
+  await page.getByRole("link", { name: "New automation", exact: true }).click();
+  await page.getByRole("button", { name: "Empty canvas" }).first().click();
+  await expect(page).toHaveURL(/\/automations\/(?!new$)[a-z0-9]+$/, { timeout: 30_000 });
+  await page.getByLabel("Automation name").fill("Run Lines");
+  await page.getByRole("button", { name: "Add step" }).click();
+  await pickStep(page, "Trim video");
+  await page.getByRole("button", { name: "Add a step after Trim video" }).click();
+  await pickStep(page, "Trim video");
+  await expect(page.locator(".react-flow__node-step")).toHaveCount(2);
+
+  // The toolkit holds the first trim, so the run can be seen while it works.
+  await page.request.post(`${TOOLKIT}/__stand-in/hold`, { data: { path: "/v1/video/trim" } });
+  await page.getByRole("button", { name: "Run now" }).click();
+  await page.getByLabel("Choose a file").setInputFiles("e2e/fixtures/clip.webm");
+  await expect(page).toHaveURL(/\/runs\/[a-z0-9]+$/, { timeout: 30_000 });
+
+  // While a step works, the line into it carries a moving dot.
+  const dot = page.locator("circle[data-dot]");
+  await expect(dot).toHaveCount(1, { timeout: 30_000 });
+  // The dot moves: it is caught, once the page has faded in, where the line's file count
+  // is not in front of it.
+  await page.waitForTimeout(1000);
+  const label = (await page.getByText("1 file").first().boundingBox())!;
+  await expect
+    .poll(async () => {
+      const at = (await dot.boundingBox())!;
+      return at.x + at.width < label.x - 8 || at.x > label.x + label.width + 8;
+    })
+    .toBe(true);
+  await shoot(page, "5 Run With A Step Working");
+  await page.request.post(`${TOOLKIT}/__stand-in/hold`, { data: { path: null } });
+
+  // Once it is done, the lines files went along are green with their count, and no dot moves.
+  await expect(page.getByText("1 file").first()).toBeVisible({ timeout: 60_000 });
+  await expect(dot).toHaveCount(0, { timeout: 60_000 });
+  const strokes = await page
+    .locator(".react-flow__edge path.react-flow__edge-path")
+    .evaluateAll((paths) => paths.map((path) => (path as SVGPathElement).style.stroke));
+  expect(strokes.filter((stroke) => stroke.includes("emerald")).length).toBeGreaterThan(0);
+  await page.waitForTimeout(800);
+  await shoot(page, "6 Finished Run");
 });
