@@ -36,6 +36,8 @@ export type PlanView = {
   edition: Edition;
   features: readonly Feature[];
   quotas: Quotas;
+  updatesEnded: number | null;
+  lockedByUpdates: readonly Feature[];
   key: {
     source: "app" | "setting" | null;
     edition: Edition | null;
@@ -46,7 +48,7 @@ export type PlanView = {
   canChange: boolean;
 };
 
-const day = (seconds: number) =>
+export const day = (seconds: number) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
@@ -223,6 +225,12 @@ function editionLine(plan: PlanView): string {
       key.updatesUntil === null ? "Updates for good." : `Updates until ${day(key.updatesUntil)}.`,
     );
     if (key.source === "setting") parts.push("Set on the server (TAKEWON_LICENSE_KEY).");
+    if (plan.updatesEnded !== null) {
+      const ended = day(plan.updatesEnded);
+      parts.push(
+        `This version came out after your updates ended, so its paid features are off. Install a version released on or before ${ended}, or renew updates.`,
+      );
+    }
   } else if (plan.gates && !key.source) {
     parts.push("No licence key. Paid features are off.");
   }

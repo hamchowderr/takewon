@@ -23,6 +23,8 @@ function community(canChange = true) {
     edition: "community",
     features: EDITION_FEATURES.community,
     quotas: EDITION_QUOTAS.community,
+    updatesEnded: null,
+    lockedByUpdates: [],
     key: KEY,
     canChange,
   });
@@ -34,6 +36,8 @@ function business() {
     edition: "paid",
     features: EDITION_FEATURES.paid,
     quotas: EDITION_QUOTAS.paid,
+    updatesEnded: null,
+    lockedByUpdates: [],
     key: KEY,
     canChange: true,
   });
@@ -44,16 +48,60 @@ const members = [
   { userId: "ana", name: "Ana Reyes", email: "ana@example.test", role: "member" },
 ];
 
+// Dec 4, 2026, the day the key's updates ended.
+const ENDED = Date.UTC(2026, 11, 4) / 1000;
+
 describe("a feature the copy's edition leaves out", () => {
+  test("in a version newer than the key's updates, tells the owner to install an older one or renew", () => {
+    renderInApp(
+      <LockedFeature lock={{ feature: "sharing", canChange: true, updatesEnded: ENDED }} />,
+    );
+    expect(
+      screen.getByText(
+        /Team Members and Sharing is off in this version: it came out after the licence key's updates ended on Dec 4, 2026\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Install a version released on or before then/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Renew Updates" })).toHaveAttribute("href", PLANS_URL);
+  });
+
+  test("in a version newer than the key's updates, tells anyone else who can renew", () => {
+    renderInApp(
+      <LockedFeature lock={{ feature: "sharing", canChange: false, updatesEnded: ENDED }} />,
+    );
+    expect(screen.getByText(/to renew its updates\./)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  test("the invite form names the ended updates when the key covers inviting", () => {
+    answerQuery(api.licence.get, {
+      gates: true,
+      edition: "paid",
+      features: [],
+      quotas: EDITION_QUOTAS.community,
+      updatesEnded: ENDED,
+      lockedByUpdates: EDITION_FEATURES.paid,
+      key: { ...KEY, source: "app", edition: "paid", updatesUntil: ENDED },
+      canChange: true,
+    });
+    renderInApp(<InviteForm />);
+    expect(screen.getByLabelText("Invite by email")).toBeDisabled();
+    expect(screen.getByText(/is off in this version/)).toBeInTheDocument();
+  });
+
   test("tells the copy's owner where to get a key and where to enter it", () => {
-    renderInApp(<LockedFeature lock={{ feature: "client_review", canChange: true }} />);
+    renderInApp(
+      <LockedFeature lock={{ feature: "client_review", canChange: true, updatesEnded: null }} />,
+    );
     expect(screen.getByText(/Client Review needs a takewon licence key\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Get a Key" })).toHaveAttribute("href", PLANS_URL);
     expect(screen.getByRole("link", { name: "Enter It" })).toHaveAttribute("href", PLAN_PAGE);
   });
 
   test("tells anyone else who can add one", () => {
-    renderInApp(<LockedFeature lock={{ feature: "sharing", canChange: false }} />);
+    renderInApp(
+      <LockedFeature lock={{ feature: "sharing", canChange: false, updatesEnded: null }} />,
+    );
     expect(
       screen.getByText(/Ask the person who runs this copy of takewon to add one\./),
     ).toBeInTheDocument();

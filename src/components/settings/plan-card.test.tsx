@@ -16,6 +16,8 @@ const community: PlanView = {
   edition: "community",
   features: [],
   quotas: EDITION_QUOTAS.community,
+  updatesEnded: null,
+  lockedByUpdates: [],
   key: { source: null, edition: null, updatesUntil: null, holder: null, problem: null },
   canChange: true,
 };
@@ -25,6 +27,8 @@ const business: PlanView = {
   edition: "paid",
   features: EDITION_FEATURES.paid,
   quotas: EDITION_QUOTAS.paid,
+  updatesEnded: null,
+  lockedByUpdates: [],
   key: {
     source: "app",
     edition: "paid",
@@ -39,6 +43,29 @@ const featureState = (name: string) =>
   screen.getByText(name).closest("li")?.textContent?.includes("(on)") ? "on" : "off";
 
 describe("Settings, Plan & Usage", () => {
+  test("a version released after the key's updates ended says so, with its paid features off", () => {
+    const until = Date.UTC(2026, 11, 4, 12) / 1000;
+    renderInApp(
+      <PlanCard
+        plan={{
+          ...business,
+          features: [],
+          quotas: EDITION_QUOTAS.community,
+          updatesEnded: until,
+          lockedByUpdates: EDITION_FEATURES.paid,
+          key: { ...business.key, updatesUntil: until },
+        }}
+      />,
+    );
+    expect(screen.getByText("Business")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /This version came out after your updates ended, so its paid features are off\. Install a version released on or before Dec 4, 2026, or renew updates\./,
+      ),
+    ).toBeInTheDocument();
+    expect(featureState("Client Review")).toBe("off");
+  });
+
   test("a copy with no key runs as Community, every paid feature off, one person per team", () => {
     renderInApp(<PlanCard plan={community} />);
     expect(screen.getByText("Community")).toBeInTheDocument();
