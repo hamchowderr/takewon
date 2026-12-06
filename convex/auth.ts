@@ -24,13 +24,7 @@ import { getEdition } from "./lib/edition";
 import { requireEmailVerification, socialProviders } from "./lib/signInOptions";
 import { isThrowawayEmail } from "./lib/emailKey";
 import { emailBranding } from "./lib/emailBranding";
-import {
-  membersPerTeamLimit,
-  needsLicence,
-  type Plan,
-  planFor,
-  teamsPerUserReached,
-} from "./lib/plan";
+import { membersPerTeamLimit, refusal, type Plan, planFor, teamsPerUserReached } from "./lib/plan";
 import {
   ACCESS_TOKEN_SECONDS,
   AGENT_SCOPES,
@@ -332,22 +326,23 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
         // Community copies: one person per team and one team per person (LICENSE_GATES).
         membershipLimit: async () => membersPerTeamLimit((await planOf(ctx)).quotas),
         organizationLimit: async (user) => {
-          const { quotas } = await planOf(ctx);
+          const plan = await planOf(ctx);
           const teams = await ctx.runQuery(components.betterAuth.members.teamsFor, {
             userId: user.id,
           });
           // Better Auth's own refusal would say "maximum number of organizations"; this one
           // names the feature and the key.
-          if (teamsPerUserReached(quotas, teams.length)) {
-            throw new APIError("FORBIDDEN", { message: needsLicence("team_projects") });
+          if (teamsPerUserReached(plan.quotas, teams.length)) {
+            throw new APIError("FORBIDDEN", { message: refusal(plan, "team_projects").message });
           }
           return false;
         },
         organizationHooks: {
           // Inviting people is the paid Team Members and Sharing feature.
           beforeCreateInvitation: async () => {
-            if (!(await planOf(ctx)).features.includes("sharing")) {
-              throw new APIError("FORBIDDEN", { message: needsLicence("sharing") });
+            const plan = await planOf(ctx);
+            if (!plan.features.includes("sharing")) {
+              throw new APIError("FORBIDDEN", { message: refusal(plan, "sharing").message });
             }
           },
           // Each team on the hosted edition gets a free trial, so one person can make only

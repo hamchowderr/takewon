@@ -135,8 +135,10 @@ npx convex env set MASTRA_JWT_SECRET "<the MASTRA_JWT_SECRET from deploy/.env>"
 npx convex env set AGENT_URL https://agent.example.com
 npx convex env set SIGN_UPS invite-only       # only you, then the people you invite
 
-npx convex deploy -y
+pnpm deploy:backend
 ```
+
+`pnpm deploy:backend` writes the release date (the commit's time) into the functions, then runs `npx convex deploy -y`. A licence key's updates cover versions released up to its last day; a later version keeps all its data but leaves the key's paid features off. Before pushing, it warns when your key's updates don't cover the new version, and so does the setup image. Plan & Usage shows when your updates end from 30 days before. Functions pushed with a bare `npx convex deploy` carry no date and are never locked.
 
 ### 4. The web app
 
@@ -360,7 +362,7 @@ The agent server takes many more optional settings from the chat kit it is built
 
 1. Pull the new images. On a server you rely on, pin the Takewon images to a `sha-<commit>` tag in `deploy/.env` (`TOOLKIT_IMAGE`, `AGENT_IMAGE`, `WEB_IMAGE`, and `SETUP_IMAGE` on the same commit as `WEB_IMAGE`) and move the tags on purpose. A commit's image appears once its GitHub Actions run has finished.
 2. `docker compose -f deploy/compose.yml --env-file deploy/.env pull`, then `... up -d`, which restarts only what changed.
-3. Push the backend from the same commit: `docker compose -f deploy/compose.yml --env-file deploy/.env run --rm setup` (or `npx convex deploy -y` from a clone at that commit). If the web app is on Vercel instead, deploy it from that commit too.
+3. Push the backend from the same commit: `docker compose -f deploy/compose.yml --env-file deploy/.env run --rm setup` (or `pnpm deploy:backend` from a clone at that commit). If the web app is on Vercel instead, deploy it from that commit too.
 
 Never set a service to build its image on the machine that serves people. The toolkit's build takes 20 to 40 minutes of full CPU; if a restart falls back to building, the toolkit stays down that long.
 
