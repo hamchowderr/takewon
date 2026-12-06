@@ -245,13 +245,26 @@ test("the canvas moves like n8n's: snapping lines, line ends that move, no loops
 
   // A dragged step lands on the dots.
   const tile = page.locator(`[data-node="${b}"]`);
-  const box = await steady(tile);
-  await drag(page, middle(box), { x: box.x + box.width / 2 + 33, y: box.y + box.height / 2 + 57 });
-  const place = await page
-    .locator(".react-flow__node-step", { has: tile })
-    .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform));
-  expect(place.e % 20).toBe(0);
-  expect(place.f % 20).toBe(0);
+  const where = () =>
+    page.locator(".react-flow__node-step", { has: tile }).evaluate((el) => {
+      const m = new DOMMatrix(getComputedStyle(el).transform);
+      return { x: m.e, y: m.f };
+    });
+  const was = await where();
+  // The canvas glides into place after a change, so the drag is tried again until it lands.
+  for (let tries = 0; tries < 3; tries += 1) {
+    const box = await steady(tile);
+    await drag(page, middle(box), {
+      x: box.x + box.width / 2 + 33,
+      y: box.y + box.height / 2 + 87,
+    });
+    await page.waitForTimeout(300);
+    if (JSON.stringify(await where()) !== JSON.stringify(was)) break;
+  }
+  await expect.poll(where).not.toEqual(was);
+  const now = await where();
+  expect(Math.abs(now.x % 20)).toBe(0);
+  expect(Math.abs(now.y % 20)).toBe(0);
   await shoot(page, "7 Snapped To The Dots");
 });
 
