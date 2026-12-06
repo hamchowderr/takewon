@@ -107,7 +107,7 @@ import { STEP_ICONS } from "./step-icons";
 
 import { type ShownStepStatus, StatusIcon } from "./run-status";
 import { useTeamStepsVersion } from "@/lib/team-steps-sync";
-import { AgentParts } from "./agent-parts";
+import { AGENT_WIDTH, AgentParts, LINE_HOVER } from "./agent-parts";
 
 export const TRIGGER_ID = "__trigger";
 
@@ -417,12 +417,15 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
             : waitsFor
               ? `Passed over until you add ${BRAND_WORDS[waitsFor]}`
               : look.kind;
+  const agent = node.kind === "agent";
   return (
     <div className="relative" data-node={id}>
       <div
         className={cn(
           tile,
           "rounded-2xl",
+          // The Agent box is wide, its name inside, so its three points have room below it.
+          agent && "justify-start gap-2 px-3",
           selected && "picked-ring",
           status === "running" && "border-primary",
           status === "retrying" && "border-amber-500/70",
@@ -431,13 +434,32 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
           status === "skipped" && "opacity-50",
           node.off && "border-muted-foreground/40 border-dashed opacity-50",
         )}
+        style={agent ? { width: AGENT_WIDTH } : undefined}
       >
         <Handle type="target" position={Position.Left} className={handle} />
         <look.icon
-          className={cn("size-8", look.tint, ways.length > 0 && "-translate-x-2")}
+          className={cn(
+            "size-8 shrink-0",
+            look.tint,
+            ways.length > 0 && "-translate-x-2",
+            agent && "size-7",
+          )}
           strokeWidth={1.6}
           aria-hidden="true"
         />
+        {agent && (
+          <span className="grid min-w-0 text-left leading-tight">
+            <span className="truncate text-sm font-medium">{nodeTitle(node)}</span>
+            <span
+              className={cn(
+                "truncate text-[11px]",
+                missing.length > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
+              )}
+            >
+              {second}
+            </span>
+          </span>
+        )}
         {status && status !== "pending" && (
           <span className="bg-card absolute -right-1.5 -bottom-1.5 rounded-full p-0.5">
             <StatusIcon status={status} />
@@ -534,18 +556,21 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
               </button>
             ),
         )}
-      {node.kind === "agent" && <AgentParts nodeId={id} input={node.input} />}
-      <div className={caption}>
-        <span className="truncate text-sm font-medium">{nodeTitle(node)}</span>
-        <span
-          className={cn(
-            "truncate text-xs",
-            missing.length > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
-          )}
-        >
-          {second}
-        </span>
-      </div>
+      {agent ? (
+        <AgentParts nodeId={id} input={node.input} />
+      ) : (
+        <div className={caption}>
+          <span className="truncate text-sm font-medium">{nodeTitle(node)}</span>
+          <span
+            className={cn(
+              "truncate text-xs",
+              missing.length > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
+            )}
+          >
+            {second}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -624,7 +649,6 @@ export function runLineColour(
 /** How long the dot on a line into a running step takes to go along it. */
 const DOT_SECONDS = 1.6;
 /** A line's colour while the pointer is on it. */
-const LINE_HOVER = "color-mix(in oklab, var(--foreground) 70%, var(--muted-foreground))";
 /** How long a line's buttons stay once the pointer leaves it, so the pointer can reach them. */
 const LEAVE_DELAY = 300;
 /** How far below the step a line that turns back dips, and how its corners round (n8n's). */
