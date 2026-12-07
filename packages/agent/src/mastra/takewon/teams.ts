@@ -112,7 +112,8 @@ export function helpText(): string {
 
 /**
  * The few words Teams' own rules say a bot must answer at once, signed in or not: hi,
- * hello and help. Anything else goes on to the agent.
+ * hello and help. A mention with nothing else is answered with the help as well. Anything
+ * else goes on to the agent.
  */
 export function quickReply(text: string): string | null {
   const words = text
@@ -121,7 +122,9 @@ export function quickReply(text: string): string | null {
     .replace(/[^\p{L}\s]/gu, "")
     .trim()
     .toLowerCase();
-  if (words === "help" || words === "what can you do") return helpText();
+  // A bare @mention, with nothing after it, gets the help too.
+  const mentionOnly = words === "" && /<at>|@/i.test(text);
+  if (mentionOnly || words === "help" || words === "what can you do") return helpText();
   if (["hi", "hello", "hey", "hi there", "hello there"].includes(words)) {
     return `Hi! ${helpText()}`;
   }

@@ -820,9 +820,7 @@ http.route({
     const found = await ctx.runAction(internal.microsoftTeamsChat.person, {
       tenantId,
       aadObjectId,
-      ...(teamId && postable
-        ? { team: { teamId, teamName: text("teamName") || "Team", serviceUrl } }
-        : {}),
+      ...(teamId && postable ? { team: { teamId, teamName: text("teamName"), serviceUrl } } : {}),
       ...(personalConversationId && postable
         ? { personal: { conversationId: personalConversationId, serviceUrl } }
         : {}),

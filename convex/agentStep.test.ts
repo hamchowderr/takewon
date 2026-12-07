@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Doc } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import { fileNames, nowIn } from "./agentStep";
+import { templateSteps } from "./lib/runner";
 import { isStuck, STUCK_AFTER_MS } from "./stuck";
 import { addPerson, addTeam, backend } from "./test.setup";
 
@@ -275,6 +276,8 @@ describe("Agent step", () => {
       urls: "1 file",
       "result.picked": "1 item",
       "result.why": "It opens on the joke.",
+      "answer.picked": "1 item",
+      "answer.why": "It opens on the joke.",
     });
     expect(await outsider.as.query(api.insertData.lastRun, { automationId })).toBeNull();
   });
@@ -1076,7 +1079,11 @@ describe("keeping an Agent step's test answer", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const last = await maya.as.query(api.insertData.lastRun, { automationId });
     expect(last?.trigger).toMatchObject({ "body.title": "Episode 4" });
-    expect(last?.steps.agent).toEqual({ urls: "1 file", "result.text": "A tested post." });
+    expect(last?.steps.agent).toEqual({
+      urls: "1 file",
+      "result.text": "A tested post.",
+      "answer.text": "A tested post.",
+    });
   });
 
   test("the next step can be tested with the answer the Agent step gave in its test", async () => {
@@ -1300,5 +1307,93 @@ describe("the run page for an Agent step once per file", () => {
     const { run } = await state();
     const page = await maya.as.query(api.runs.get, { runId: run._id });
     expect(page!.steps.find((one) => one.nodeId === "agent")!.files).toBeNull();
+  });
+});
+
+describe("later steps reading an Agent step's answer for each file", () => {
+  /** Answers each file with its own name, and keeps every prompt with its files. */
+  function answersByName() {
+    const asked: { prompt: string; urls: string[] }[] = [];
+    vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        prompt: string;
+        context: { files: { url: string; name: string }[] };
+      };
+      asked.push({ prompt: body.prompt, urls: body.context.files.map((file) => file.url) });
+      return Response.json({
+        answer: { text: `About ${body.context.files.map((file) => file.name).join(", ")}` },
+        model: "anthropic/claude-haiku-5-5",
+        usage: { inputTokens: 900, outputTokens: 40 },
+      });
+    });
+    return asked;
+  }
+
+  test("a step after once per file reads the answer about its own file", async () => {
+    vi.useFakeTimers();
+    const asked = answersByName();
+    const { t, start, state, maya, automationId } = await setUp({ prompt: "Describe it." }, true, {
+      prompt: "Shorten this: {{steps.agent.answer.text}}",
+    });
+    await start({ files: CLIPS.slice(0, 2) });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const later = asked.filter((one) => one.prompt.startsWith("Shorten"));
+    expect(later.map((one) => [one.urls, one.prompt]).sort()).toEqual([
+      [[CLIPS[0]], "Shorten this: About part 1.mp4"],
+      [[CLIPS[1]], "Shorten this: About part 2.mp4"],
+    ]);
+    expect((await state()).run.status).toBe("done");
+    const last = await maya.as.query(api.insertData.lastRun, { automationId });
+    expect(last?.steps.agent).toMatchObject({
+      "result.files": "2 items",
+      "answer.text": "About part 1.mp4",
+    });
+  });
+
+  test("a step after once for all reads the one answer", async () => {
+    vi.useFakeTimers();
+    const asked = answersByName();
+    const { t, start } = await setUp({ prompt: "Describe them.", files: "all" }, true, {
+      prompt: "Shorten this: {{steps.agent.answer.text}}",
+      files: "all",
+    });
+    await start({ files: CLIPS.slice(0, 2) });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(asked.map((one) => one.prompt)).toEqual([
+      "Describe them.",
+      "Shorten this: About part 1.mp4, part 2.mp4",
+    ]);
+  });
+
+  test("a file made later from an answered file reads that file's answer", async () => {
+    vi.useFakeTimers();
+    answersByName();
+    const { t, start, state } = await setUp({ prompt: "Describe it." });
+    await start({ files: CLIPS.slice(0, 2) });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { run, agent, after } = await state();
+    const captioned = "https://files.example/out/part%201%20captioned.mp4";
+    const joined = "https://files.example/out/both.mp4";
+    const steps = await t.run(async (ctx) => {
+      // Trim made a captioned copy of the first clip, and one video of both.
+      await ctx.db.patch(after._id, {
+        items: [
+          { url: captioned, from: CLIPS[0], source: CLIPS[0], kind: "video" },
+          { url: joined, from: null, source: null, kind: "video" },
+        ],
+      });
+      const byNode = new Map([
+        ["agent", agent],
+        ["after", (await ctx.db.get(after._id))!],
+      ]);
+      return templateSteps(ctx, run, run.nodes[1] as never, byNode);
+    });
+    expect(steps.agent.answers).toEqual({
+      [CLIPS[0]]: { text: "About part 1.mp4" },
+      [CLIPS[1]]: { text: "About part 2.mp4" },
+      [captioned]: { text: "About part 1.mp4" },
+    });
+    expect(steps.agent.answer).toBeUndefined();
   });
 });

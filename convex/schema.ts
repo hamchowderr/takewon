@@ -1211,7 +1211,7 @@ export default defineSchema({
     // which a test does not run, with what the agent gave each.
     wouldSend: v.optional(v.array(v.object({ tool: v.string(), input: v.any() }))),
     // An Agent step's answer, in the shape its settings ask for. Later steps read it as
-    // steps.<id>.result.
+    // steps.<id>.result, and the answer about their own file as steps.<id>.answer.
     answer: v.optional(v.any()),
     // For "Caption video" with a caption language, or Translate Subtitles: its videos have
     // been heard ("hear").
