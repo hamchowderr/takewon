@@ -11,7 +11,7 @@ import { TEAMS_RESULTS, TeamsCard } from "./teams-card";
 const notLinked = {
   ready: true,
   canEdit: true,
-  appPackageUrl: "https://site.test/teams/app.zip",
+  install: { kind: "upload", appPackageUrl: "https://site.test/teams/app.zip" },
   organization: null,
   teamsSeen: [],
   me: null,
@@ -96,6 +96,32 @@ describe("the Microsoft Teams card", () => {
     );
     expect(screen.getByText(/Upload an app/)).toBeInTheDocument();
     expect(screen.getByText("2 people on the team are known in Teams.")).toBeInTheDocument();
+  });
+
+  test("on the hosted app it adds from the Teams Store, with no file to download", () => {
+    answerQuery(api.microsoftTeams.forTeam, {
+      ...linked,
+      install: { kind: "store", storeUrl: "https://teams.microsoft.com/l/app/bot-id" },
+    });
+    actionOf(api.microsoftTeams.channels).mockResolvedValue(channels);
+    renderInApp(<TeamsCard />);
+    expect(screen.getByRole("link", { name: /Add to Teams/ })).toHaveAttribute(
+      "href",
+      "https://teams.microsoft.com/l/app/bot-id",
+    );
+    expect(screen.queryByRole("link", { name: /Download the Teams app/ })).toBeNull();
+  });
+
+  test("on the hosted app before the listing, Add to Teams waits and says why", () => {
+    answerQuery(api.microsoftTeams.forTeam, {
+      ...linked,
+      install: { kind: "store", storeUrl: null },
+    });
+    actionOf(api.microsoftTeams.channels).mockResolvedValue(channels);
+    renderInApp(<TeamsCard />);
+    expect(screen.getByRole("button", { name: "Add to Teams" })).toBeDisabled();
+    expect(screen.getByText(/coming soon to the Microsoft Teams Store/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Download the Teams app/ })).toBeNull();
   });
 
   test("says where the person's own alerts come, and what to do when Teams has no chat yet", () => {
