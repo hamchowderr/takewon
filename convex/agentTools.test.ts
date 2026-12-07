@@ -18,7 +18,7 @@ describe("agent tool settings", () => {
     const { team, member } = await setUp();
     const tools = await member.as.query(api.agentTools.get, { organizationId: team });
     expect(tools.canEdit).toBe(false);
-    expect(tools.settings).toMatchObject({ build: "ask", read: "allow", switch: "ask" });
+    expect(tools.settings).toMatchObject({ build: "ask", search: "allow", switch: "ask" });
     const brief = await member.as.query(api.teamSettings.agentBrief, { organizationId: team });
     expect(brief.tools).toEqual(tools.settings);
   });
@@ -69,7 +69,7 @@ describe("agent tool settings", () => {
     ).rejects.toThrow(/not a setting/);
     await expect(
       owner.as.mutation(api.agentTools.set, { organizationId: team, tool: "read", setting: "off" }),
-    ).rejects.toThrow(/not a setting/);
+    ).rejects.toThrow(/no agent tool/);
     await expect(
       owner.as.mutation(api.agentTools.set, { organizationId: team, tool: "nope", setting: "ask" }),
     ).rejects.toThrow(/no agent tool/);

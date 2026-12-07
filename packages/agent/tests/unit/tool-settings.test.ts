@@ -30,23 +30,19 @@ describe('team tool settings', () => {
       'browser',
       'build',
       'files',
-      'helpers',
-      'knowledge',
       'pictures',
-      'read',
       'search',
       'switch',
-      'threads',
       'try',
     ]);
   });
 
   it('off denies a group and its look-only companions', async () => {
     const session = await sessionWithThread('u-tools-off');
-    await applyToolSettings(session, { pictures: 'off', knowledge: 'off' });
+    await applyToolSettings(session, { pictures: 'off', browser: 'off' });
     expect(session.resolveToolApproval('generateImage')).toBe('deny');
-    expect(session.resolveToolApproval('knowledge_page')).toBe('deny');
-    expect(session.resolveToolApproval('knowledge_search')).toBe('deny');
+    expect(session.resolveToolApproval('browser_goto')).toBe('deny');
+    expect(session.resolveToolApproval('browser_screenshot')).toBe('deny');
   });
 
   it('allow runs a tool that normally asks with no card', async () => {
@@ -74,10 +70,10 @@ describe('team tool settings', () => {
 
   it('switching back puts a tool to how it behaves with no rule', async () => {
     const session = await sessionWithThread('u-tools-back');
-    await applyToolSettings(session, { knowledge: 'off', files: 'allow' });
-    await applyToolSettings(session, { knowledge: 'ask', files: 'ask' });
-    session.grantTool('knowledge_search');
-    expect(session.resolveToolApproval('knowledge_search')).toBe('allow');
+    await applyToolSettings(session, { browser: 'off', files: 'allow' });
+    await applyToolSettings(session, { browser: 'ask', files: 'ask' });
+    session.grantTool('browser_screenshot');
+    expect(session.resolveToolApproval('browser_screenshot')).toBe('allow');
     expect(session.resolveToolApproval('move_files')).toBe('ask');
   });
 

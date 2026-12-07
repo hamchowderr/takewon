@@ -6,15 +6,7 @@ import {
   BROWSER_AUTO_ALLOWED_TOOLS,
 } from '../lib/tool-categories';
 import { parseTry } from '../lib/try-it';
-import { START_THREAD_TOOL } from '../lib/work-thread-info';
-import {
-  LIST_THREADS_TOOL,
-  MESSAGE_THREAD_TOOL,
-  READ_THREAD_TOOL,
-  SUGGEST_THREADS_TOOL,
-} from '../lib/work-thread-steering';
 import { teamBriefFor } from './team-brief';
-import { TAKEWON_READ_TOOLS } from './tools';
 
 /**
  * The team's tool settings from the Agent page's Tools tab (automation-core
@@ -25,6 +17,9 @@ import { TAKEWON_READ_TOOLS } from './tools';
  *   denies them, which also hides them from the model.
  * - `companions` only look (searching Knowledge, a browser screenshot). They run with no
  *   card as usual, and are denied only when the group is off.
+ *
+ * The agent's own workings (reading, helpers, Knowledge notes, background threads) are
+ * not settings and keep Mastra's usual behaviour.
  *
  * Mastra checks a per-tool rule before any grant, so `ask` is written as a rule only for
  * tools that would otherwise run unasked. For the rest, `ask` leaves no rule, so an
@@ -46,23 +41,13 @@ export const TOOL_GROUPS: Record<string, Group> = {
   },
   try: { tools: ['try_automation', 'try_team_step', 'run_on_library_file'] },
   switch: { tools: ['switch_automation', 'switch_workflow'] },
-  read: { tools: TAKEWON_READ_TOOLS },
   files: { tools: ['make_folder', 'move_files', 'rename_file'] },
   search: { tools: FIRECRAWL_TOOLS },
   browser: {
     tools: ['browser_goto', ...BROWSER_ACTION_TOOLS],
     companions: BROWSER_AUTO_ALLOWED_TOOLS,
   },
-  knowledge: {
-    tools: ['knowledge_page', 'knowledge_note', 'knowledge_pin'],
-    companions: ['knowledge_search', 'knowledge_read', 'knowledge_list'],
-  },
-  helpers: { tools: ['subagent'] },
   pictures: { tools: ['generateImage'] },
-  threads: {
-    tools: [START_THREAD_TOOL, SUGGEST_THREADS_TOOL, MESSAGE_THREAD_TOOL],
-    companions: [LIST_THREADS_TOOL, READ_THREAD_TOOL],
-  },
 };
 
 const RUNS_UNASKED = new Set<string>(AUTO_ALLOWED_TOOLS);
