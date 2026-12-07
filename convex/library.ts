@@ -855,10 +855,7 @@ async function linksFor(
   for (const { bucket, items } of groups.values()) {
     try {
       const urls = await presignMany(bucket, items.map((item) => item.key), seconds);
-      items.forEach((item, index) => {
-        const url = urls[index];
-        if (url) links.push({ itemId: item.itemId, url });
-      });
+      items.forEach((item, index) => links.push({ itemId: item.itemId, url: urls[index] }));
     } catch {
       // The toolkit could not sign: these files show without a preview.
     }

@@ -75,20 +75,6 @@ describe("preview links for the Library", () => {
     ]);
   });
 
-  test("a toolkit from before signing many at once signs one file per request", async () => {
-    const { team, owner, add } = await studio();
-    toolkit?.restore();
-    toolkit = fakeToolkitStorage({ signMany: false });
-    const talk = await add(team, "talk.mp4", "video/mp4");
-    const logo = await add(team, "logo.png", "image/png");
-    const links = await owner.as.action(api.storage.previewLinks, {
-      organizationId: team,
-      uploadIds: [talk, logo],
-    });
-    expect(links.map((link) => link.uploadId).sort()).toEqual([talk, logo].sort());
-    expect(toolkit.calls.filter((call) => call.request === "sign")).toHaveLength(2);
-  });
-
   test("a file sent without a type is known as a video once the toolkit has read it", async () => {
     const { team, owner, add } = await studio();
     const read = await add(team, "clip", "application/octet-stream", {

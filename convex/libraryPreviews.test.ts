@@ -11,8 +11,8 @@ import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
 let toolkit: ReturnType<typeof fakeToolkitStorage> | null = null;
 afterEach(() => toolkit?.restore());
 
-async function library(options: { signMany?: boolean } = {}) {
-  toolkit = fakeToolkitStorage(options);
+async function library() {
+  toolkit = fakeToolkitStorage();
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
@@ -65,17 +65,5 @@ describe("preview links for library files", () => {
     );
     expect(links).toHaveLength(2);
     expect(toolkit.calls.filter((call) => call.request.startsWith("sign"))).toHaveLength(1);
-  });
-
-  test("a toolkit from before signing many at once signs one file per request", async () => {
-    const { team, owner, add, toolkit } = await library({ signMany: false });
-    const one = await add("V1", { key: "outputs/one.mp4" });
-    const two = await add("V2", { key: "outputs/two.mp4" });
-    const links = await owner.as.action(api.library.previewLinks, {
-      organizationId: team,
-      itemIds: [one, two],
-    });
-    expect(links).toHaveLength(2);
-    expect(toolkit.calls.filter((call) => call.request === "sign")).toHaveLength(2);
   });
 });

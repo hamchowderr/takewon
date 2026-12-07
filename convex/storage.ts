@@ -627,10 +627,9 @@ export const previewLinks = action({
           group.targets.map((target) => target.key),
           PREVIEW_LINK_SECONDS,
         );
-        group.targets.forEach((target, index) => {
-          const url = urls[index];
-          if (url) links.push({ uploadId: target.uploadId, url });
-        });
+        group.targets.forEach((target, index) =>
+          links.push({ uploadId: target.uploadId, url: urls[index] }),
+        );
       } catch {
         // The toolkit could not sign: these files show without a preview.
       }

@@ -253,24 +253,16 @@ export async function presignMany(
   bucket: Bucket,
   keys: string[],
   expiresInSeconds: number,
-): Promise<(string | null)[]> {
-  const urls: (string | null)[] = [];
+): Promise<string[]> {
+  const urls: string[] = [];
   for (let start = 0; start < keys.length; start += SIGN_MANY_LIMIT) {
     const chunk = keys.slice(start, start + SIGN_MANY_LIMIT);
-    try {
-      const answer = await ask<{ links: { key: string; url: string }[] }>(bucket, "sign/many", {
-        keys: chunk.map((key) => inBucket(bucket, key)),
-        method: "GET",
-        expires_in: expiresInSeconds,
-      });
-      urls.push(...answer.links.map((link) => link.url));
-    } catch (error) {
-      if (!(error instanceof BucketError && [400, 404, 405].includes(error.status))) throw error;
-      const each = await Promise.allSettled(
-        chunk.map((key) => presign(bucket, "GET", key, expiresInSeconds)),
-      );
-      urls.push(...each.map((one) => (one.status === "fulfilled" ? one.value : null)));
-    }
+    const answer = await ask<{ links: { key: string; url: string }[] }>(bucket, "sign/many", {
+      keys: chunk.map((key) => inBucket(bucket, key)),
+      method: "GET",
+      expires_in: expiresInSeconds,
+    });
+    urls.push(...answer.links.map((link) => link.url));
   }
   return urls;
 }
