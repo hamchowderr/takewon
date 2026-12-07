@@ -99,6 +99,9 @@ const server = createServer(async (request, response) => {
       ],
     });
   }
+  if (path === `/bot/v3/teams/${encodeURIComponent(TEAMS_TEAM.id)}`) {
+    return send(response, 200, { id: TEAMS_TEAM.id, name: TEAMS_TEAM.name });
+  }
   if (path.startsWith("/bot/v3/conversations/") && request.method === "POST") {
     // Ids carry when the stand-in started: the local Convex database outlives it, and a
     // thread remembered from an earlier run must not answer to the same id.

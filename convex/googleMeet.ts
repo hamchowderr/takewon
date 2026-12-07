@@ -20,12 +20,10 @@ import { decryptSecret, encryptSecret } from "./lib/crypto";
 import {
   CALENDAR_EVENT_FIELDS,
   type CalendarEvent,
-  type ConferenceRecord,
   DRIVE_FILE_FIELDS,
   DRIVE_RECORDINGS_QUERY,
   type DriveFile,
   eventMeetCode,
-  finishedFile,
   GOOGLE_MEET_SCOPES,
   googleUrls,
   grantedAll,
@@ -33,8 +31,6 @@ import {
   isDriveFileId,
   meetCodeOf,
   meetingTitle,
-  type MeetRecording,
-  minutesOf,
   minutesOfFile,
   monthsOf,
   sharedByOf,
@@ -542,39 +538,6 @@ export interface FoundRecording {
   sharedBy?: string | null;
 }
 
-/** The Drive file of a finished recording, or null when it is gone or unusable. */
-async function withFile(
-  token: string,
-  recording: MeetRecording,
-  fallbackStart: number,
-): Promise<FoundRecording | null> {
-  const fileId = finishedFile(recording);
-  if (!recording.name || !fileId) return null;
-  let file: DriveFile;
-  try {
-    file = await getJson<DriveFile>(
-      `${googleUrls().drive}/files/${fileId}?fields=id,name,size,mimeType,trashed`,
-      token,
-    );
-  } catch (error) {
-    // Someone deleted the recording from their Drive: nothing to bring in.
-    if (error instanceof GoogleRefused && (error.status === 404 || error.status === 403)) {
-      return null;
-    }
-    throw error;
-  }
-  if (file.trashed) return null;
-  return {
-    recordingName: recording.name,
-    driveFileId: fileId,
-    topic: meetingTitle(file.name) || FALLBACK_TOPIC,
-    startTime: timeOf(recording.startTime, fallbackStart),
-    minutes: minutesOf(recording),
-    size: Number(file.size ?? 0) || 0,
-    contentType: file.mimeType?.startsWith("video/") ? file.mimeType : "video/mp4",
-  };
-}
-
 /** A Meet recording found in Drive, ready to bring in. */
 function fromDriveFile(file: DriveFile): FoundRecording | null {
   if (!file.id || !isDriveFileId(file.id) || file.trashed) return null;
@@ -619,7 +582,7 @@ async function recordingsInDrive(
 
 /**
  * Meet recordings other people shared with the person that Meet saved since `since`.
- * Their own come through Meet (see below); these are only in Drive.
+ * Their own are found the same way (see below).
  */
 async function sharedSince(token: string, since: number): Promise<FoundRecording[]> {
   const narrower = ` and not 'me' in owners and createdTime > '${new Date(since).toISOString()}'`;
@@ -691,37 +654,22 @@ async function namesFromCalendar(token: string, recordings: FoundRecording[]): P
   }
 }
 
-/** The finished recordings of meetings the person organized that ended since `since`. */
+/**
+ * The person's own Meet recordings that Meet saved to their Drive since `since`, newest
+ * first. Read from Drive alone, so the dashboard needs no access to the meetings
+ * themselves.
+ */
 async function recordingsSince(token: string, since: number): Promise<FoundRecording[]> {
-  const { meet } = googleUrls();
-  const records: ConferenceRecord[] = [];
-  let pageToken: string | undefined;
+  const narrower = ` and 'me' in owners and createdTime > '${new Date(since).toISOString()}'`;
+  const found: FoundRecording[] = [];
+  let pageToken: string | null = null;
   for (let page = 0; page < 5; page++) {
-    const url = new URL(`${meet}/conferenceRecords`);
-    url.searchParams.set("pageSize", "100");
-    url.searchParams.set("filter", `end_time>="${new Date(since).toISOString()}"`);
-    if (pageToken) url.searchParams.set("pageToken", pageToken);
-    const body = await getJson<{ conferenceRecords?: ConferenceRecord[]; nextPageToken?: string }>(
-      url,
-      token,
-    );
-    records.push(...(body.conferenceRecords ?? []));
-    pageToken = body.nextPageToken;
+    const one = await recordingsInDrive(token, pageToken ?? undefined, narrower);
+    found.push(...one.found);
+    pageToken = one.nextPageToken;
     if (!pageToken) break;
   }
-  const found: FoundRecording[] = [];
-  for (const record of records) {
-    // Meetings still going on have nothing finished yet.
-    if (!record.name || !record.endTime) continue;
-    const { recordings = [] } = await getJson<{ recordings?: MeetRecording[] }>(
-      `${meet}/${record.name}/recordings`,
-      token,
-    );
-    const start = timeOf(record.startTime, Date.now());
-    const files = await Promise.all(recordings.map((one) => withFile(token, one, start)));
-    for (const file of files) if (file) found.push(file);
-  }
-  return found.sort((a, b) => b.startTime - a.startTime);
+  return found;
 }
 
 /** Google's answer turned into something to tell the person. */

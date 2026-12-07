@@ -78,6 +78,10 @@ beforeEach(() => {
         ? Response.json({ access_token: "bot-token" })
         : Response.json({ error: "invalid_client" }, { status: 401 });
     }
+    if (url === `${SERVICE}/v3/teams/${encodeURIComponent(TEAM_ID)}`) {
+      if (auth !== "Bearer bot-token") return new Response("no", { status: 401 });
+      return Response.json({ id: TEAM_ID, name: "Video team" });
+    }
     if (url === `${SERVICE}/v3/teams/${encodeURIComponent(TEAM_ID)}/conversations`) {
       if (auth !== "Bearer bot-token") return new Response("no", { status: 401 });
       return Response.json({
@@ -127,6 +131,8 @@ afterEach(() => {
     "TEAMS_APP_PASSWORD",
     "TEAMS_LOGIN_URL",
     "CONVEX_SITE_URL",
+    "TAKEWON_EDITION",
+    "TEAMS_STORE_URL",
   ]) {
     delete process.env[key];
   }
@@ -206,7 +212,7 @@ describe("linking a team's Microsoft organization", () => {
     ).toMatchObject({
       ready: true,
       canEdit: false,
-      appPackageUrl: "https://site.test/teams/app.zip",
+      install: { kind: "upload", appPackageUrl: "https://site.test/teams/app.zip" },
       organization: { name: "Salt House Media", addedBy: "Jordan Lee", alertChannel: null },
       me: null,
       linkedCount: 1,
@@ -300,6 +306,27 @@ describe("linking a team's Microsoft organization", () => {
     expect(
       await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
     ).toMatchObject({ organization: null, me: null });
+  });
+});
+
+describe("adding the app to Teams", () => {
+  test("a self-hosted copy offers its app file; the hosted app adds from the Teams Store once listed", async () => {
+    const setup = await setUp();
+    await linkOrganization(setup);
+    const install = async () =>
+      (await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }))
+        ?.install;
+    expect(await install()).toEqual({
+      kind: "upload",
+      appPackageUrl: "https://site.test/teams/app.zip",
+    });
+    process.env.TAKEWON_EDITION = "hosted";
+    expect(await install()).toEqual({ kind: "store", storeUrl: null });
+    process.env.TEAMS_STORE_URL = "https://teams.microsoft.com/l/app/bot-id";
+    expect(await install()).toEqual({
+      kind: "store",
+      storeUrl: "https://teams.microsoft.com/l/app/bot-id",
+    });
   });
 });
 
@@ -432,6 +459,40 @@ describe("alerts in a Teams channel", () => {
     });
   });
 
+  test("when Teams left the team's name out, it is asked for and kept", async () => {
+    const setup = await setUp();
+    await linkOrganization(setup);
+    await askPerson(setup.t, {
+      tenantId: TENANT,
+      aadObjectId: JORDAN.id,
+      teamId: TEAM_ID,
+      serviceUrl: SERVICE,
+    });
+    expect(
+      await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({ teamsSeen: [""] });
+    expect(
+      await setup.owner.as.action(api.microsoftTeams.channels, { organizationId: setup.team }),
+    ).toEqual([
+      { id: TEAM_ID, name: "General", teamName: "Video team" },
+      { id: "19:edits@thread.tacv2", name: "Edits", teamName: "Video team" },
+    ]);
+    expect(
+      await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({ teamsSeen: ["Video team"] });
+    expect(
+      await setup.owner.as.action(api.microsoftTeams.setAlertChannel, {
+        organizationId: setup.team,
+        channelId: TEAM_ID,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      await setup.owner.as.query(api.microsoftTeams.forTeam, { organizationId: setup.team }),
+    ).toMatchObject({
+      organization: { alertChannel: { id: TEAM_ID, name: "Video team › General" } },
+    });
+  });
+
   test("a failed run posts to the picked channel; with no channel it goes to each member's own chat", async () => {
     vi.useFakeTimers();
     const setup = await withChannel();
@@ -470,7 +531,7 @@ describe("alerts in a Teams channel", () => {
     ]);
     // A failure has no buttons, only the link to the run.
     expect(card.actions).toEqual([
-      { type: "Action.OpenUrl", title: "Open the run", url: "http://localhost:3000/" },
+      { type: "Action.OpenUrl", title: "Open the run in takewon", url: "http://localhost:3000/" },
     ]);
   });
 });
@@ -704,7 +765,7 @@ describe("an approval in Teams", () => {
         title: "Send back",
         data: { actionId: "takewon_alert_send_back", value: step._id },
       },
-      expect.objectContaining({ type: "Action.OpenUrl", title: "Open the run" }),
+      expect.objectContaining({ type: "Action.OpenUrl", title: "Open the run in takewon" }),
     ]);
   });
 
@@ -924,7 +985,7 @@ describe("the look of a Teams alert", () => {
     const { content } = teamsCard(alert, "Sent back by Maya Ortiz.");
     expect(content.body.at(-1)).toMatchObject({ text: "Sent back by Maya Ortiz." });
     expect(content.actions).toEqual([
-      { type: "Action.OpenUrl", title: "Open the run", url: "https://dash.test/runs/1" },
+      { type: "Action.OpenUrl", title: "Open the run in takewon", url: "https://dash.test/runs/1" },
     ]);
   });
 });
