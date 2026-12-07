@@ -40,6 +40,10 @@ ENV NEXT_OUTPUT=standalone \
 RUN pnpm build
 
 FROM source AS setup
+# When this version was released (the commit's time, Unix seconds), so a licence key's
+# update period applies to it. Without it the version is never locked.
+ARG TAKEWON_BUILD_DATE
+RUN if [ -n "${TAKEWON_BUILD_DATE:-}" ]; then node scripts/stamp-build-date.mjs; fi
 COPY deploy/setup/setup.sh /usr/local/bin/takewon-setup
 RUN chmod +x /usr/local/bin/takewon-setup
 ENV CONVEX_SELF_HOSTED_URL=http://convex:3210

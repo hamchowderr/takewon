@@ -18,7 +18,7 @@ import { checkKey, gatesOn, keyPlan, planFor, storedKey } from "./lib/plan";
  */
 
 /** Whether this person may change the copy's licence key. */
-async function ownsCopy(ctx: QueryCtx | MutationCtx, caller: Caller): Promise<boolean> {
+export async function ownsCopy(ctx: QueryCtx | MutationCtx, caller: Caller): Promise<boolean> {
   if (operatorEmails().length > 0) return callerIsOperator(caller);
   const first = await ctx.runQuery(components.betterAuth.members.firstAccount, {});
   return first === caller._id;
@@ -51,6 +51,10 @@ export const get = query({
       edition: plan.edition,
       features: plan.features,
       quotas: plan.quotas,
+      // This version came out after the key's updates ended: the key's paid features are
+      // off in it, and these are the ones.
+      updatesEnded: plan.updatesEnded,
+      lockedByUpdates: plan.lockedByUpdates,
       key: {
         source: key.keySource,
         edition: key.keySource && !key.keyProblem ? key.edition : null,

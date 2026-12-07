@@ -84,7 +84,7 @@ export const SETTINGS_GROUPS = [
       {
         slug: "plan",
         title: "Plan & Usage",
-        description: "Your takewon edition, the licence key it runs on, and what the key unlocks.",
+        description: "Your takewon edition and the licence key it runs on.",
       },
     ],
   },
