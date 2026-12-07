@@ -752,6 +752,18 @@ export default defineSchema({
     contentGoals: v.optional(
       v.object({ kinds: v.array(v.string()), apps: v.array(v.string()), answeredAt: v.number() }),
     ),
+    // What the team said about its business while setting up, edited on the Agent page
+    // (business.ts). The agent and the AI steps read it (automation-core business.ts).
+    business: v.optional(
+      v.object({
+        about: v.optional(v.string()),
+        audience: v.optional(v.string()),
+        promise: v.optional(v.string()),
+        links: v.optional(v.string()),
+        updatedAt: v.number(),
+        updatedBy: v.string(),
+      }),
+    ),
   }).index("by_organization", ["organizationId"]),
 
   // A saved automation: what starts it, and the steps it runs.

@@ -31,9 +31,21 @@ test("a coach is asked what they make and their first upload starts the fitting 
   await page.goto("/onboarding");
   await page.getByRole("button", { name: "Skip for now" }).click();
 
+  // About the business, one question per screen; an answer left empty can wait.
+  await expect(page.getByText("Step 3 of 10")).toBeVisible();
+  await page.getByRole("textbox", { name: "What do you do?" }).fill("I'm Dana, a nutrition coach.");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("textbox", { name: "Who is it for?" }).fill("Busy parents.");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Continue without this" }).click();
+  await page
+    .getByRole("textbox", { name: "Where can people find you?" })
+    .fill("https://dana.example");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+
   // What they make.
   await expect(page.getByRole("heading", { name: "What Do You Make?" })).toBeVisible();
-  await expect(page.getByText("Step 3 of 6")).toBeVisible();
+  await expect(page.getByText("Step 7 of 10")).toBeVisible();
   await page.getByRole("button", { name: /Coaching or Courses/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
 
@@ -107,6 +119,14 @@ test("a coach is asked what they make and their first upload starts the fitting 
   const platforms = page.getByRole("region", { name: "Where clips go" });
   await expect(platforms.getByRole("checkbox", { name: /Instagram Reels/ })).toBeChecked();
   await expect(platforms.getByRole("checkbox", { name: /^LinkedIn/ })).toBeChecked();
+  // What they said about the business is there to read and change.
+  const business = page.getByRole("region", { name: "About Your Business" });
+  await expect(business.getByRole("textbox", { name: "What do you do?" })).toHaveValue(
+    "I'm Dana, a nutrition coach.",
+  );
+  await expect(business.getByRole("textbox", { name: "Where can people find you?" })).toHaveValue(
+    "https://dana.example",
+  );
 
   // It is on the team's automations list, and nothing else was added.
   await page.goto("/automations");
@@ -128,7 +148,7 @@ test("setting up never asks about a toolkit; a copy that lends none connects one
 
   // Straight from the team to the brand: no toolkit question, no toolkit field.
   await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible();
-  await expect(page.getByText("Step 2 of 6")).toBeVisible();
+  await expect(page.getByText("Step 2 of 10")).toBeVisible();
   await expect(page.getByText(/Do You Have A Toolkit/)).toHaveCount(0);
   await expect(page.locator("#baseUrl")).toHaveCount(0);
   for (const width of [1280, 390]) {
@@ -144,6 +164,7 @@ test("setting up never asks about a toolkit; a copy that lends none connects one
   const tall = await page.evaluate(() => document.scrollingElement!.scrollHeight);
   expect(tall, "the brand step fits on a 900px screen").toBeLessThanOrEqual(900);
   await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("button", { name: "Skip these questions" }).click();
 
   await page.getByRole("button", { name: /Coaching or Courses/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
