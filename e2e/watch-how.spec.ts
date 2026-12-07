@@ -4,7 +4,8 @@ import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
 // Watch How, in a real browser: the page's video opens in a player in the middle of the
-// screen over a dimmed page, as large as the window allows at 16:9, the page underneath
+// screen over a dimmed page, as large as the window allows at 16:9, its controls under the
+// picture, the page underneath
 // does not move, the page's other videos sit beside it, and Escape closes it. On a phone it
 // fits the screen with nothing scrolling sideways. SHOTS=dir saves screenshots of each.
 
@@ -54,10 +55,18 @@ test("Watch How plays the page's video in a centred player over the page", async
   await page.getByRole("button", { name: "Watch How" }).click();
   const dialog = page.getByRole("dialog", { name: "When Something Fails" });
   await expect(dialog).toBeVisible();
-  // Its controls show while the pointer is over it.
-  await dialog.locator("media-controller").hover();
+  // Its controls sit under the picture, never over the captions drawn into its bottom.
   await expect(dialog.locator("media-control-bar")).toBeVisible();
   await expect(dialog.locator("media-play-button")).toBeVisible();
+  const picture = (await dialog.locator("media-controller").boundingBox())!;
+  const controls = (await dialog.locator("media-control-bar").boundingBox())!;
+  expect(controls.y).toBeGreaterThanOrEqual(picture.y + picture.height - 1);
+  // The controls work the video: pause stops it.
+  await dialog.locator("media-play-button").click();
+  await expect
+    .poll(() => dialog.locator("video[slot=media]").evaluate((v: HTMLVideoElement) => v.paused))
+    .toBe(true);
+  await dialog.locator("media-play-button").click();
   await shot(page, "Watch How Desktop");
 
   // In the middle of the screen, inside it, and the page underneath has not moved.
@@ -97,12 +106,15 @@ test("Watch How plays the page's video in a centred player over the page", async
 
   // A page with one video: no list, the player takes the width.
   await page.goto("/calendar");
+  // The calendar's tour starts on a first visit; close it first.
+  const tour = page.locator("[data-tour-card]");
+  await tour.getByRole("button", { name: "Close the tour" }).click();
+  await expect(tour).toHaveCount(0);
   await page.getByRole("button", { name: "Watch How" }).click();
   await page.getByRole("menuitem", { name: "Play The Video" }).click();
   const one = page.getByRole("dialog", { name: "Your Calendar" });
   await expect(one).toBeVisible();
   await expect(one.getByRole("navigation", { name: "Videos for this page" })).toHaveCount(0);
-  await one.locator("media-controller").hover();
   await shot(page, "Watch How One Video");
   await one.getByRole("button", { name: "Close the video" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

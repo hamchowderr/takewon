@@ -1,9 +1,10 @@
 "use client";
 
 import { ChevronDown, CirclePlay, Compass, Play, X } from "lucide-react";
+import type { MediaController } from "media-chrome";
 import { MediaFullscreenButton } from "media-chrome/react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect, useId, useRef } from "react";
 
 import type { TourId } from "@/components/tours/page-tour";
 import {
@@ -167,7 +168,7 @@ export function WatchHowDialog({
             )}
           >
             {/* Never taller than the window: the width follows the height left for it. */}
-            <div className="mx-auto w-full max-w-[calc((100dvh-10rem)*16/9)] min-w-0">
+            <div className="mx-auto w-full max-w-[calc((100dvh-13rem)*16/9)] min-w-0">
               <ExplainerPlayer key={current.slug} slug={current.slug} title={current.title} />
             </div>
             {several && <UpNext videos={videos} current={current} onPlay={onPlay} />}
@@ -178,10 +179,7 @@ export function WatchHowDialog({
   );
 }
 
-/**
- * Light controls on a soft dark fade along the bottom of the picture, as video players show
- * them, in place of the player's page-coloured bar.
- */
+/** Light controls on the black strip under the picture, as video players show them. */
 const ON_VIDEO = {
   "--media-primary-color": "#fff",
   "--media-secondary-color": "transparent",
@@ -192,26 +190,46 @@ const ON_VIDEO = {
   "--media-range-track-background": "rgb(255 255 255 / 0.3)",
   "--media-range-bar-color": "var(--primary)",
   "--media-range-thumb-background": "#fff",
+  "--media-font-family": "var(--font-sans)",
 } as CSSProperties;
 
-/** The video and its controls, from the Kibo UI player (media-chrome). */
+/**
+ * The video and its controls, from the Kibo UI player (media-chrome). The controls sit in a
+ * strip under the picture rather than over it, so they never cover the captions drawn into
+ * the bottom of every video. Full screen takes the picture and the strip together.
+ */
 function ExplainerPlayer({ slug, title }: { slug: string; title: string }) {
+  const controllerId = `watch-how-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const frame = useRef<HTMLDivElement>(null);
+  const controller = useRef<MediaController>(null);
+  useEffect(() => {
+    if (controller.current && frame.current) controller.current.fullscreenElement = frame.current;
+  }, []);
+
   return (
-    <VideoPlayer
+    <div
+      ref={frame}
       style={ON_VIDEO}
-      className="block aspect-video w-full overflow-hidden rounded-lg bg-black"
+      className="flex flex-col overflow-hidden rounded-lg bg-black [&:fullscreen]:rounded-none"
     >
-      {/* The videos' captions are drawn into the picture, so they need no captions track. */}
-      <VideoPlayerContent
-        slot="media"
-        src={videoUrl(slug)}
-        aria-label={title}
-        autoPlay
-        playsInline
-        preload="metadata"
-        className="size-full object-contain"
-      />
-      <VideoPlayerControlBar className="w-full bg-linear-to-t from-black/70 to-transparent pt-6">
+      <VideoPlayer
+        ref={controller}
+        id={controllerId}
+        className="block aspect-video w-full in-[:fullscreen]:aspect-auto in-[:fullscreen]:min-h-0 in-[:fullscreen]:flex-1"
+      >
+        {/* The videos' captions are drawn into the picture, so they need no captions track. */}
+        <VideoPlayerContent
+          slot="media"
+          src={videoUrl(slug)}
+          aria-label={title}
+          autoPlay
+          playsInline
+          preload="metadata"
+          className="size-full object-contain"
+        />
+      </VideoPlayer>
+      {/* `mediacontroller` links a control bar placed outside the player (media-chrome). */}
+      <VideoPlayerControlBar {...{ mediacontroller: controllerId }} className="w-full">
         <VideoPlayerPlayButton />
         <VideoPlayerSeekBackwardButton seekOffset={10} />
         <VideoPlayerSeekForwardButton seekOffset={10} />
@@ -221,7 +239,7 @@ function ExplainerPlayer({ slug, title }: { slug: string; title: string }) {
         <VideoPlayerVolumeRange />
         <MediaFullscreenButton className="p-2.5" />
       </VideoPlayerControlBar>
-    </VideoPlayer>
+    </div>
   );
 }
 
