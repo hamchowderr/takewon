@@ -1,9 +1,9 @@
-import { verifyKey } from "@takewon/license";
+import { verifyKey, verifyRefundList } from "@takewon/license";
 import Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import vectors from "../packages/license/test/vectors.json";
-import { businessInvoice, businessProducts } from "./licenceStripe";
+import { businessInvoice, businessProducts, invoicePayment, takenBack } from "./licenceStripe";
 import { backend } from "./test.setup";
 
 // Stripe tells the licence service an invoice was paid: an invoice for the takewon Business
@@ -172,5 +172,113 @@ describe("businessInvoice", () => {
     expect(businessInvoice(open, products)).toBeNull();
     expect(businessInvoice(invoicePaid({ email: null }), products)).toBeNull();
     expect(businessInvoice(invoicePaid(), new Set())).toBeNull();
+  });
+});
+
+function stripeEvent(type: string, object: object, id = "evt_x") {
+  return { id, object: "event", type, data: { object } };
+}
+
+const paidWith = (pi = "pi_1Saltwater") =>
+  stripeEvent("invoice_payment.paid", {
+    id: "inpay_1",
+    object: "invoice_payment",
+    invoice: "in_1Saltwater",
+    status: "paid",
+    payment: { type: "payment_intent", payment_intent: pi },
+  });
+
+const refunded = (refundedInFull = true) =>
+  stripeEvent("charge.refunded", {
+    id: "ch_1Saltwater",
+    object: "charge",
+    payment_intent: "pi_1Saltwater",
+    refunded: refundedInFull,
+  });
+
+const disputed = stripeEvent("charge.dispute.created", {
+  id: "dp_1",
+  object: "dispute",
+  charge: "ch_1Saltwater",
+  payment_intent: "pi_1Saltwater",
+});
+
+async function refundList(t: ReturnType<typeof backend>) {
+  const answer = await t.fetch("/licence/revocations", { method: "GET" });
+  expect(answer.status).toBe(200);
+  const checked = verifyRefundList(await answer.text(), TEST_KEYS);
+  if (!checked.ok) throw new Error(checked.problem);
+  return [...checked.revoked];
+}
+
+describe("a refunded or disputed Business key", () => {
+  test("a full refund puts the key on the signed refund list, once", async () => {
+    const t = backend();
+    await deliver(t, invoicePaid());
+    await deliver(t, paidWith());
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await refundList(t)).toEqual([]);
+
+    const first = await deliver(t, refunded());
+    expect(await first.json()).toEqual({ received: true, revoked: true });
+    const again = await deliver(t, refunded());
+    expect(await again.json()).toEqual({ received: true, revoked: false });
+
+    expect(await refundList(t)).toEqual(["lic_in_1Saltwater"]);
+    const [row] = await rows(t);
+    expect(row).toMatchObject({ revokedReason: "refund" });
+  });
+
+  test("a dispute revokes the key", async () => {
+    const t = backend();
+    await deliver(t, invoicePaid());
+    await deliver(t, paidWith());
+    expect(await (await deliver(t, disputed)).json()).toEqual({ received: true, revoked: true });
+    expect(await refundList(t)).toEqual(["lic_in_1Saltwater"]);
+  });
+
+  test("a partial refund, or a payment that bought no key, revokes nothing", async () => {
+    const t = backend();
+    await deliver(t, invoicePaid());
+    await deliver(t, paidWith());
+    expect(await (await deliver(t, refunded(false))).json()).toEqual({
+      received: true,
+      issued: false,
+    });
+    await deliver(t, paidWith("pi_SomethingElse"));
+    const other = stripeEvent("charge.refunded", {
+      id: "ch_2",
+      payment_intent: "pi_Unknown",
+      refunded: true,
+    });
+    expect(await (await deliver(t, other)).json()).toEqual({ received: true, revoked: false });
+    expect(await refundList(t)).toEqual([]);
+  });
+
+  test("a copy without the signing key has no refund list", async () => {
+    delete process.env.TAKEWON_LICENSE_SIGNING_KEY;
+    const t = backend();
+    expect((await t.fetch("/licence/revocations", { method: "GET" })).status).toBe(404);
+  });
+});
+
+describe("reading refund events", () => {
+  test("invoice_payment.paid names the invoice and its payment", () => {
+    expect(invoicePayment(paidWith())).toEqual({
+      invoiceId: "in_1Saltwater",
+      paymentIntent: "pi_1Saltwater",
+    });
+    expect(invoicePayment(refunded())).toBeNull();
+  });
+
+  test("only a full refund or a dispute takes a payment back", () => {
+    expect(takenBack(refunded())).toEqual({
+      reason: "refund",
+      paymentIntent: "pi_1Saltwater",
+      charge: "ch_1Saltwater",
+    });
+    expect(takenBack(refunded(false))).toBeNull();
+    expect(takenBack(disputed)).toMatchObject({ reason: "dispute", charge: "ch_1Saltwater" });
+    expect(takenBack(invoicePaid())).toBeNull();
   });
 });

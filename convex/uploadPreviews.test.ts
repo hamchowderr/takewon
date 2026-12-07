@@ -69,7 +69,10 @@ describe("preview links for the Library", () => {
         ],
       ]),
     );
-    expect(toolkit.calls.filter((call) => call.request === "sign")).toHaveLength(3);
+    // One request for the whole page, not one per file.
+    expect(toolkit.calls.map((call) => call.request).filter((r) => r.startsWith("sign"))).toEqual([
+      "sign/many",
+    ]);
   });
 
   test("a file sent without a type is known as a video once the toolkit has read it", async () => {
@@ -124,7 +127,8 @@ describe("preview links for the Library", () => {
       uploadIds: [talk, talk],
     });
     expect(links).toHaveLength(1);
-    expect(toolkit.calls.filter((call) => call.request === "sign")).toHaveLength(1);
+    const signed = toolkit.calls.filter((call) => call.request.startsWith("sign"));
+    expect(signed.map((call) => call.body.keys)).toEqual([[`teams/${team}/uploads/${team}/talk.mp4`]]);
   });
 
   test("more than 25 at a time is refused", async () => {

@@ -34,6 +34,7 @@ import {
   bucketOf,
   completeParts,
   presign,
+  presignMany,
   signParts,
   startPartsUpload,
   storageConnection,
@@ -602,25 +603,38 @@ export const previewLinks = action({
       organizationId: args.organizationId,
     });
     if (!storage) return [];
-    const links = await Promise.all(
-      targets.map(async (target) => {
+    // Files on the same storage are signed together, in one request to the toolkit.
+    const groups = new Map<string, { bucket: Bucket; targets: typeof targets }>();
+    for (const target of targets) {
+      const on = target.storedOn ? JSON.stringify(target.storedOn) : "";
+      let group = groups.get(on);
+      if (!group) {
         try {
-          return {
-            uploadId: target.uploadId,
-            url: await presign(
-              await bucketForFile(storage, target),
-              "GET",
-              target.key,
-              PREVIEW_LINK_SECONDS,
-            ),
-          };
+          group = { bucket: await bucketForFile(storage, target), targets: [] };
         } catch {
-          // One file the toolkit cannot sign should not keep the others from showing.
-          return null;
+          // A file on a storage the team can no longer reach shows without a preview.
+          continue;
         }
-      }),
-    );
-    return links.filter((link) => link !== null);
+        groups.set(on, group);
+      }
+      group.targets.push(target);
+    }
+    const links: { uploadId: Doc<"uploads">["_id"]; url: string }[] = [];
+    for (const group of groups.values()) {
+      try {
+        const urls = await presignMany(
+          group.bucket,
+          group.targets.map((target) => target.key),
+          PREVIEW_LINK_SECONDS,
+        );
+        group.targets.forEach((target, index) =>
+          links.push({ uploadId: target.uploadId, url: urls[index] }),
+        );
+      } catch {
+        // The toolkit could not sign: these files show without a preview.
+      }
+    }
+    return links;
   },
 });
 

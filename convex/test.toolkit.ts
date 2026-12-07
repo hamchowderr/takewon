@@ -54,6 +54,14 @@ export function fakeToolkitStorage({
         });
         return answer({ url: `https://r2.example/${bucket}/${key}?${query}` });
       }
+      case "sign/many": {
+        const expires = String(body.expires_in ?? 3600);
+        const links = (body.keys as string[]).map((key) => ({
+          key,
+          url: `https://r2.example/${bucket}/${key}?${new URLSearchParams({ method: String(body.method ?? "GET"), expires, signature: "fake" })}`,
+        }));
+        return answer({ links, method: String(body.method ?? "GET"), expires_in: Number(expires) });
+      }
       case "list": {
         const prefix = String(body.prefix ?? "");
         const keys = [...files.keys()].filter((key) => key.startsWith(prefix)).sort();

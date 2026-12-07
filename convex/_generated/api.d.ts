@@ -26,6 +26,7 @@ import type * as blocks from "../blocks.js";
 import type * as brandKits from "../brandKits.js";
 import type * as broadcasts from "../broadcasts.js";
 import type * as broll from "../broll.js";
+import type * as business from "../business.js";
 import type * as calendar from "../calendar.js";
 import type * as captionTranslation from "../captionTranslation.js";
 import type * as carousels from "../carousels.js";
@@ -192,6 +193,7 @@ import type * as lib_zoom from "../lib/zoom.js";
 import type * as library from "../library.js";
 import type * as licence from "../licence.js";
 import type * as licenceIssuing from "../licenceIssuing.js";
+import type * as licenceRevocations from "../licenceRevocations.js";
 import type * as licenceStripe from "../licenceStripe.js";
 import type * as links from "../links.js";
 import type * as lookLuts from "../lookLuts.js";
@@ -262,6 +264,7 @@ import type * as trialTips from "../trialTips.js";
 import type * as versions from "../versions.js";
 import type * as videoCookies from "../videoCookies.js";
 import type * as watch from "../watch.js";
+import type * as welcomeVideo from "../welcomeVideo.js";
 import type * as workflows from "../workflows.js";
 import type * as zoom from "../zoom.js";
 
@@ -290,6 +293,7 @@ declare const fullApi: ApiFromModules<{
   brandKits: typeof brandKits;
   broadcasts: typeof broadcasts;
   broll: typeof broll;
+  business: typeof business;
   calendar: typeof calendar;
   captionTranslation: typeof captionTranslation;
   carousels: typeof carousels;
@@ -456,6 +460,7 @@ declare const fullApi: ApiFromModules<{
   library: typeof library;
   licence: typeof licence;
   licenceIssuing: typeof licenceIssuing;
+  licenceRevocations: typeof licenceRevocations;
   licenceStripe: typeof licenceStripe;
   links: typeof links;
   lookLuts: typeof lookLuts;
@@ -526,6 +531,7 @@ declare const fullApi: ApiFromModules<{
   versions: typeof versions;
   videoCookies: typeof videoCookies;
   watch: typeof watch;
+  welcomeVideo: typeof welcomeVideo;
   workflows: typeof workflows;
   zoom: typeof zoom;
 }>;

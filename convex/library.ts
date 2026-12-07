@@ -29,7 +29,15 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
-import { bucketForFile, bucketOf, presign, storageConnection, type StoredOn } from "./lib/bucket";
+import {
+  type Bucket,
+  bucketForFile,
+  bucketOf,
+  presign,
+  presignMany,
+  storageConnection,
+  type StoredOn,
+} from "./lib/bucket";
 import { carouselPartsOf } from "./lib/carousel";
 import { finishedFiles } from "./lib/exports";
 import {
@@ -823,20 +831,36 @@ async function linksFor(
   const connection = needsSigning
     ? await ctx.runQuery(internal.storage.load, { organizationId })
     : null;
-  const links = await Promise.all(
-    targets.map(async (target) => {
-      if (target.key === null)
-        return target.url ? { itemId: target.itemId, url: target.url } : null;
-      if (!connection) return null;
+  const links: { itemId: Id<"libraryItems">; url: string }[] = [];
+  // Files on the same storage are signed together, in one request to the toolkit.
+  const groups = new Map<string, { bucket: Bucket; items: { itemId: Id<"libraryItems">; key: string }[] }>();
+  for (const target of targets) {
+    if (target.key === null) {
+      if (target.url) links.push({ itemId: target.itemId, url: target.url });
+      continue;
+    }
+    if (!connection) continue;
+    const on = target.storedOn ? JSON.stringify(target.storedOn) : "";
+    let group = groups.get(on);
+    if (!group) {
       try {
-        const bucket = await bucketForFile(connection, target);
-        return { itemId: target.itemId, url: await presign(bucket, "GET", target.key, seconds) };
+        group = { bucket: await bucketForFile(connection, target), items: [] };
       } catch {
-        return null;
+        continue;
       }
-    }),
-  );
-  return links.filter((link) => link !== null);
+      groups.set(on, group);
+    }
+    group.items.push({ itemId: target.itemId, key: target.key });
+  }
+  for (const { bucket, items } of groups.values()) {
+    try {
+      const urls = await presignMany(bucket, items.map((item) => item.key), seconds);
+      items.forEach((item, index) => links.push({ itemId: item.itemId, url: urls[index] }));
+    } catch {
+      // The toolkit could not sign: these files show without a preview.
+    }
+  }
+  return links;
 }
 
 /** Links to show and play the library files on screen, signed for six hours. */

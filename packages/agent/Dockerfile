@@ -35,6 +35,10 @@ COPY --from=build /app/packages/agent/.mastra/output ./
 COPY --from=build /app/packages/agent/knowledge ./knowledge
 # The agent's FFmpeg skills (lib/agent-skills.ts), found at ./skills against /app.
 COPY --from=build /app/packages/agent/skills ./skills
+# The local embedding model, downloaded now instead of on the first message after each
+# start (~10 s). @mastra/fastembed keeps it in ~/.cache/mastra/fastembed-models.
+COPY --from=build /app/packages/agent/scripts/warm-embedder.mjs ./warm-embedder.mjs
+RUN node warm-embedder.mjs && rm warm-embedder.mjs
 # MASTRA_AUTO_DETECT_URL: Studio (at /studio once AGENT_STUDIO=true) calls the address it
 # was opened at, not localhost:4111.
 ENV NODE_ENV=production \

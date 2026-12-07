@@ -6,7 +6,6 @@ import { ExternalLink } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
-import { AGENT_SERVER_DOCS, AgentAbilities } from "@/components/settings/agent-abilities";
 import { useAgentProfile } from "@/components/settings/agent-profile";
 import { SettingsTabs } from "@/components/settings/settings-shell";
 import { Button } from "@/components/ui/button";
@@ -21,6 +20,7 @@ import { HistoryTab } from "./history-tab";
 import { InstructionsTab } from "./instructions-tab";
 import { KnowledgeTab } from "./knowledge-tab";
 import { SkillsTab } from "./skills-tab";
+import { AGENT_SERVER_DOCS, ToolsTab } from "./tools-tab";
 import { type TryFocus, TryItPanel } from "./try-it-panel";
 import type { LoadedAgent } from "./types";
 
@@ -39,7 +39,7 @@ const studioNote = () => new URLSearchParams(window.location.search).get("studio
 /**
  * The Agent page: Takewon as the team set it up. Its instructions, its skills (made by
  * Takewon in a chat, or added from the skills.sh library after the skill check), what it
- * reads, what it can do and every version the team published. Changes go into a draft
+ * reads, the tools it may use and every version the team published. Changes go into a draft
  * the agent does not use until an owner or admin publishes it; the Try It panel on the
  * right chats with the draft (or a version) first, making nothing.
  */
@@ -114,7 +114,7 @@ export function AgentView() {
                 { id: "instructions", label: "Instructions" },
                 { id: "skills", label: "Skills" },
                 { id: "knowledge", label: "Knowledge" },
-                { id: "abilities", label: "What It Can Do" },
+                { id: "tools", label: "Tools" },
                 { id: "history", label: "History" },
               ]}
             >
@@ -134,8 +134,8 @@ export function AgentView() {
               <TabsContent value="knowledge">
                 <KnowledgeTab />
               </TabsContent>
-              <TabsContent value="abilities">
-                <AgentAbilities
+              <TabsContent value="tools">
+                <ToolsTab
                   state={profile}
                   edition={studio.edition}
                   canManageServer={studio.canOpen}

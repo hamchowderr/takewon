@@ -239,6 +239,34 @@ export async function presign(
   return answer.url;
 }
 
+/** Most links one /v1/storage/sign/many request signs (the toolkit's limit). */
+const SIGN_MANY_LIMIT = 100;
+
+/**
+ * GET links for several files, in as few requests as the toolkit allows: one per 100 keys
+ * with /v1/storage/sign/many, so a page of files does not queue 25 requests on the
+ * toolkit. A toolkit without that route (404 or 405), or one that refuses the batch over
+ * one bad key (400), gets one /v1/storage/sign per key, and a key it cannot sign gets
+ * null. Links come back in the order of `keys`. Throws when the toolkit cannot be reached.
+ */
+export async function presignMany(
+  bucket: Bucket,
+  keys: string[],
+  expiresInSeconds: number,
+): Promise<string[]> {
+  const urls: string[] = [];
+  for (let start = 0; start < keys.length; start += SIGN_MANY_LIMIT) {
+    const chunk = keys.slice(start, start + SIGN_MANY_LIMIT);
+    const answer = await ask<{ links: { key: string; url: string }[] }>(bucket, "sign/many", {
+      keys: chunk.map((key) => inBucket(bucket, key)),
+      method: "GET",
+      expires_in: expiresInSeconds,
+    });
+    urls.push(...answer.links.map((link) => link.url));
+  }
+  return urls;
+}
+
 interface Page {
   files: { key: string; etag: string; size: number; last_modified: number }[];
   folders: string[];

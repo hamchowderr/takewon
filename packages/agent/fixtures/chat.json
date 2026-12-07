@@ -314,6 +314,73 @@
     },
     {
       "match": {
+        "userMessage": "Add an Agent step that picks the best moment and trims the clip to it.",
+        "hasToolResult": false
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "id": "toolu_takewon_add_agent",
+            "name": "change_automation",
+            "arguments": {
+              "operations": [
+                {
+                  "op": "add",
+                  "type": "agent",
+                  "id": "pick",
+                  "before": "approve",
+                  "settings": {
+                    "prompt": "Pick the strongest moment in this clip and trim the clip to it.",
+                    "answer": "fields",
+                    "fields": [
+                      {
+                        "name": "title",
+                        "description": "A short title for the trimmed clip."
+                      }
+                    ],
+                    "tools": [
+                      {
+                        "type": "step:video-trim",
+                        "name": "trim_video",
+                        "whenToUse": "To cut the clip down to the moment you picked.",
+                        "decides": [
+                          "start",
+                          "end"
+                        ],
+                        "maxUses": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "op": "tidy"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "_comment": "Follows the build above: it names the steps that build made (clips, approve)."
+    },
+    {
+      "match": {
+        "toolCallId": "toolu_takewon_add_agent",
+        "toolResultContains": "not approved"
+      },
+      "response": {
+        "content": "I left it as it was, since you declined the change."
+      }
+    },
+    {
+      "match": {
+        "toolCallId": "toolu_takewon_add_agent"
+      },
+      "response": {
+        "content": "Done. An Agent step now picks the strongest moment of each clip and trims it there before approval. It uses AI on every run."
+      }
+    },
+    {
+      "match": {
         "userMessage": "Thanks, that is all for now.",
         "hasToolResult": false
       },
