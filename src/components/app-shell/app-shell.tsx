@@ -39,7 +39,7 @@ import { AppSidebar, isSettingsPath, navItemFor } from "./app-sidebar";
 import { DashboardTour } from "./dashboard-tour";
 import { ComputerLink } from "./computer-link";
 import { LocalFolders } from "./local-folders";
-import { WatchHowButton, WatchHowPanel } from "./watch-how";
+import { WatchHowButton, WatchHowDialog } from "./watch-how";
 
 /** The page's name in the bar along the top: an Admin page or a menu entry. */
 export function barTitle(pathname: string): string {
@@ -159,6 +159,13 @@ function Shell({
                 open={watching}
                 onToggle={() => setWatch(watching ? null : { pathname, playing: null })}
               />
+              <WatchHowDialog
+                pathname={pathname}
+                open={watching}
+                playing={watch?.playing ?? null}
+                onPlay={(playing) => setWatch({ pathname, playing })}
+                onClose={() => setWatch(null)}
+              />
               <TrialDays organizationId={state.team.id} />
               <AppearanceTrigger ref={lookButton} open={lookOpen} onToggle={toggleLook} />
               {/* The agent's button, the mirror of the menu's on the left. */}
@@ -175,14 +182,6 @@ function Shell({
                 >
                   <TeamPaused organizationId={state.team.id} />
                   <TrialEnded organizationId={state.team.id} />
-                  {watching && (
-                    <WatchHowPanel
-                      pathname={pathname}
-                      playing={watch.playing}
-                      onPlay={(playing) => setWatch({ pathname, playing })}
-                      onClose={() => setWatch(null)}
-                    />
-                  )}
                   {children}
                 </div>
               </PageTransition>
