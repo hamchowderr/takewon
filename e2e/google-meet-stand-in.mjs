@@ -19,7 +19,7 @@ import {
 } from "./google-meet-data.mjs";
 
 const SCOPES =
-  "openid email profile https://www.googleapis.com/auth/meetings.space.readonly https://www.googleapis.com/auth/drive.meet.readonly https://www.googleapis.com/auth/calendar.events.readonly https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file";
+  "openid email profile https://www.googleapis.com/auth/drive.meet.readonly https://www.googleapis.com/auth/calendar.events.owned.readonly https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file";
 const FOLDER = "application/vnd.google-apps.folder";
 
 function read(request) {
@@ -79,28 +79,6 @@ const server = createServer(async (request, response) => {
     return send(response, 200, { ok: true });
   }
   if (url.pathname === "/v1/userinfo") return send(response, 200, user);
-  if (url.pathname === "/v2/conferenceRecords") {
-    // Only end_time>="..." is understood, which is all the dashboard asks.
-    const since = Date.parse(/end_time>="([^"]+)"/.exec(url.searchParams.get("filter") ?? "")?.[1]);
-    return send(response, 200, {
-      conferenceRecords: meetings
-        .map((one) => one.conference)
-        .filter((one) => !Number.isFinite(since) || Date.parse(one.endTime) >= since),
-    });
-  }
-  const recordingsOf = /^\/v2\/(conferenceRecords\/[^/]+)\/recordings$/.exec(url.pathname);
-  if (recordingsOf) {
-    return send(response, 200, {
-      recordings: meetings
-        .filter((one) => one.conference.name === recordingsOf[1])
-        .map((one) => one.recording),
-    });
-  }
-  const oneRecording = /^\/v2\/(conferenceRecords\/.+\/recordings\/.+)$/.exec(url.pathname);
-  if (oneRecording) {
-    const found = meetings.find((one) => one.recording.name === oneRecording[1]);
-    return found ? send(response, 200, found.recording) : send(response, 404, {});
-  }
   // Drive's files Meet made: every meeting's recording, one from long ago, one someone else
   // shared, and one Meet named only by its meeting code.
   const files = () => [
@@ -149,16 +127,20 @@ const server = createServer(async (request, response) => {
     });
   }
   if (url.pathname === "/drive/v3/files") {
-    // One page, newest first, is all the browser tests need. The two narrowings the
-    // watcher adds for shared recordings are honoured as Drive would: without them a check
+    // One page, newest first, is all the browser tests need. The narrowings the watcher
+    // adds for the person's own and for shared recordings are honoured as Drive would: without them a check
     // with shared recordings on took every file in Drive as newly shared.
     const q = url.searchParams.get("q") ?? "";
     const notMine = q.includes("not 'me' in owners");
+    const onlyMine = !notMine && q.includes("'me' in owners");
     const after = Date.parse(/createdTime > '([^']+)'/.exec(q)?.[1] ?? "");
     return send(response, 200, {
       files: files()
         .filter(
           (one) => !notMine || (one.owners ?? [{ me: true }]).every((owner) => owner.me === false),
+        )
+        .filter(
+          (one) => !onlyMine || (one.owners ?? [{ me: true }]).some((owner) => owner.me !== false),
         )
         .filter((one) => !Number.isFinite(after) || Date.parse(one.createdTime) > after)
         .sort((a, b) => b.createdTime.localeCompare(a.createdTime)),
