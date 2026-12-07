@@ -1,17 +1,8 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import {
-  type Edition,
-  FEATURE_LABELS,
-  type Feature,
-  PAID_FEATURES,
-  type Quotas,
-  REGISTERED_FEATURES,
-  UNLIMITED,
-} from "@takewon/license";
+import type { Edition, Feature, Quotas } from "@takewon/license";
 import { useMutation, useQuery } from "convex/react";
-import { Check, Minus } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -62,8 +53,6 @@ export const day = (seconds: number) =>
     day: "numeric",
     year: "numeric",
   });
-
-const limit = (n: number) => (n === UNLIMITED ? "No limit" : String(n));
 
 /** Settings → Plan & Usage: the copy's edition, its licence key, and what it unlocks. */
 export function PlanSettings() {
@@ -139,6 +128,11 @@ export function PlanCard({ plan }: { plan: PlanView }) {
               <Button type="button" onClick={() => setEntering(true)}>
                 {key.source ? "Change Licence Key" : "Enter Licence Key"}
               </Button>
+              <Button asChild variant="outline">
+                <a href={PLANS_URL} target="_blank" rel="noreferrer">
+                  View Plans
+                </a>
+              </Button>
               {key.source === "app" && (
                 <Button type="button" variant="ghost" onClick={onRemove} disabled={busy}>
                   Remove Key
@@ -205,37 +199,6 @@ export function PlanCard({ plan }: { plan: PlanView }) {
             Only the person who runs this copy of takewon can change its licence key.
           </p>
         )}
-      </SettingsSection>
-
-      <SettingsSection
-        title="Features"
-        description={
-          <>
-            Every editing step, webhook and MCP connection is free in every edition. Compare
-            editions on{" "}
-            <a
-              href={PLANS_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-2"
-            >
-              takewon.com
-            </a>
-            .
-          </>
-        }
-      >
-        <FeatureList title="With a Free Key" features={REGISTERED_FEATURES} plan={plan} />
-        <FeatureList title="With a Business Key" features={PAID_FEATURES} plan={plan} />
-      </SettingsSection>
-
-      <SettingsSection title="Limits">
-        <SettingRow label="People in One Team">
-          <span className="text-sm tabular-nums">{limit(plan.quotas.membersPerTeam)}</span>
-        </SettingRow>
-        <SettingRow label="Teams One Person Can Be On">
-          <span className="text-sm tabular-nums">{limit(plan.quotas.teamsPerUser)}</span>
-        </SettingRow>
       </SettingsSection>
     </div>
   );
@@ -316,38 +279,4 @@ function editionLine(plan: PlanView): string {
     parts.push("No licence key. Paid features are off.");
   }
   return parts.join(" ");
-}
-
-function FeatureList({
-  title,
-  features,
-  plan,
-}: {
-  title: string;
-  features: readonly Feature[];
-  plan: PlanView;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-muted-foreground text-xs font-medium">{title}</h3>
-      <ul className="flex flex-col gap-2">
-        {features.map((feature) => {
-          const on = plan.features.includes(feature);
-          return (
-            <li key={feature} className="flex items-center gap-2 text-sm">
-              {on ? (
-                <Check aria-hidden className="text-foreground size-4" />
-              ) : (
-                <Minus aria-hidden className="text-muted-foreground size-4" />
-              )}
-              <span className={on ? undefined : "text-muted-foreground"}>
-                {FEATURE_LABELS[feature]}
-              </span>
-              <span className="sr-only">{on ? "(on)" : "(off)"}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
 }
