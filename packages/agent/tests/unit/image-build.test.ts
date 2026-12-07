@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -40,4 +41,25 @@ describe("slimming the mastra build output for the image", () => {
     const out = mkdtempSync(join(tmpdir(), "mastra-output-"));
     expect(slimOutput(out)).toEqual([]);
   });
+});
+
+describe("the embedding model in the image", () => {
+  const dockerfile = readFileSync(join(__dirname, "../../Dockerfile"), "utf8");
+  const runtime = dockerfile.slice(dockerfile.lastIndexOf("\nFROM "));
+
+  it("is downloaded while the image is built, not on the first message", () => {
+    expect(runtime).toContain("COPY --from=build /app/packages/agent/scripts/warm-embedder.mjs");
+    expect(runtime).toMatch(/RUN node warm-embedder\.mjs/);
+  });
+
+  it("lands where @mastra/fastembed looks for it", async () => {
+    const home = mkdtempSync(join(tmpdir(), "agent-home-"));
+    execFileSync(process.execPath, [join(__dirname, "../../scripts/warm-embedder.mjs")], {
+      env: { ...process.env, HOME: home },
+      stdio: "pipe",
+    });
+    expect(
+      existsSync(join(home, ".cache/mastra/fastembed-models/fast-bge-small-en-v1.5")),
+    ).toBe(true);
+  }, 120_000);
 });
