@@ -306,6 +306,8 @@ export const agentSkillValidator = v.object({
   invocable: v.boolean(),
 });
 
+export const toolSettingValidator = v.union(v.literal("allow"), v.literal("ask"), v.literal("off"));
+
 export const teamAgentContentValidator = v.object({
   instructions: v.string(),
   skills: v.array(teamSkillValidator),
@@ -637,6 +639,9 @@ export default defineSchema({
     draft: v.optional(teamAgentContentValidator),
     draftBy: v.optional(v.string()),
     draftAt: v.optional(v.number()),
+    // What each of the agent's tools is set to on the Agent page's Tools tab, by tool id
+    // (automation-core agent-tool-settings.ts). Applies at once, outside the versions.
+    tools: v.optional(v.record(v.string(), toolSettingValidator)),
   }).index("by_organization", ["organizationId"]),
 
   // Every version a team published, kept so any of them can be put back.
@@ -2420,7 +2425,12 @@ export default defineSchema({
         at: v.number(),
         partial: v.boolean(),
         folders: v.array(
-          v.object({ folderId: v.string(), name: v.string(), files: v.number(), fresh: v.number() }),
+          v.object({
+            folderId: v.string(),
+            name: v.string(),
+            files: v.number(),
+            fresh: v.number(),
+          }),
         ),
       }),
     ),

@@ -1,4 +1,4 @@
-import { MAX_HOUSE_RULES_CHARS } from "@takewon/automation-core";
+import { MAX_HOUSE_RULES_CHARS, toolSettingsOf } from "@takewon/automation-core";
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
 import { addPerson, addTeam, backend } from "./test.setup";
@@ -22,6 +22,7 @@ describe("the team's agent settings", () => {
       model: null,
       text: null,
       skills: [],
+      tools: toolSettingsOf(undefined),
     });
   });
 
