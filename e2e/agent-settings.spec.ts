@@ -183,35 +183,36 @@ test("a member sees the team's settings and agent but cannot change them", async
   ).toBeDisabled();
 });
 
-test("What It Can Do lists what this agent server has, grouped, and says what asks first", async () => {
-  await jordan.goto("/agent?tab=abilities");
+test("Tools lists what this agent server has, and an owner's setting is kept", async () => {
+  await jordan.goto("/agent?tab=tools");
   const automations = jordan.getByRole("list", { name: "Automations", exact: true });
-  const build = automations
-    .getByRole("listitem")
-    .filter({ hasText: "Build And Change Automations" });
-  await expect(build.getByText("Asks First")).toBeVisible();
-  await expect(automations.getByText("Try Them On Your Files")).toBeVisible();
-  const files = jordan.getByRole("list", { name: "Your Files", exact: true });
+  const build = automations.getByRole("combobox", { name: "Build And Change Automations" });
+  await expect(build).toHaveText(/Ask First/);
+  await build.click();
+  await jordan.getByRole("option", { name: /Always Allow/ }).click();
+  await expect(build).toHaveText(/Always Allow/);
+  await jordan.reload();
   await expect(
-    files
-      .getByRole("listitem")
-      .filter({ hasText: "Read What Your Team Has" })
-      .getByText("On Its Own"),
-  ).toBeVisible();
+    jordan
+      .getByRole("list", { name: "Automations", exact: true })
+      .getByRole("combobox", { name: "Build And Change Automations" }),
+  ).toHaveText(/Always Allow/);
+  await expect(
+    jordan
+      .getByRole("list", { name: "Your Files", exact: true })
+      .getByRole("combobox", { name: "Read Your Team's Work" }),
+  ).toHaveText(/Always Allow/);
   // The test agent server has no sandbox, so there is no browser: a self-hosted owner sees
-  // it as Off, with a link to where it is switched on, and no setting names on the page.
+  // it as Not Set Up, linked to where it is switched on, and no setting names on the page.
   const browser = jordan
     .getByRole("list", { name: "The Web", exact: true })
     .getByRole("listitem")
     .filter({ hasText: "Use A Browser" });
-  await expect(browser.getByText("Off", { exact: true })).toBeVisible();
-  await expect(jordan.getByRole("link", { name: "See how" })).toHaveAttribute(
+  await expect(browser.getByRole("link", { name: "Not Set Up" })).toHaveAttribute(
     "href",
     /self-hosting\.md#agent-server/,
   );
-  await expect(jordan.getByRole("main")).not.toContainText(
-    /WORKSPACE_BROWSER|AGENT_STUDIO|It Can't/,
-  );
+  await expect(jordan.getByRole("main")).not.toContainText(/WORKSPACE_BROWSER|AGENT_STUDIO/);
   // Settings → Agent names the model a team on Default gets.
   await jordan.goto("/settings/agent");
   await card(jordan).getByRole("combobox", { name: "Model" }).click();
@@ -237,7 +238,7 @@ test("the owner of a self-hosted copy opens Mastra Studio, already signed in", a
 
 test("a member has no Studio, and the dashboard refuses to sign them into it", async () => {
   await maya.goto("/agent");
-  await expect(maya.getByRole("tab", { name: "What It Can Do" })).toBeVisible();
+  await expect(maya.getByRole("tab", { name: "Tools" })).toBeVisible();
   await expect(maya.getByRole("link", { name: /Open In Studio/ })).toHaveCount(0);
   await maya.goto(`/api/agent-studio?team=${teamId}`);
   await expect(maya).toHaveURL(/\/agent\?studio=not-allowed/);
