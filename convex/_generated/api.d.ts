@@ -193,6 +193,7 @@ import type * as lib_zoom from "../lib/zoom.js";
 import type * as library from "../library.js";
 import type * as licence from "../licence.js";
 import type * as licenceIssuing from "../licenceIssuing.js";
+import type * as licenceRevocations from "../licenceRevocations.js";
 import type * as licenceStripe from "../licenceStripe.js";
 import type * as links from "../links.js";
 import type * as lookLuts from "../lookLuts.js";
@@ -458,6 +459,7 @@ declare const fullApi: ApiFromModules<{
   library: typeof library;
   licence: typeof licence;
   licenceIssuing: typeof licenceIssuing;
+  licenceRevocations: typeof licenceRevocations;
   licenceStripe: typeof licenceStripe;
   links: typeof links;
   lookLuts: typeof lookLuts;

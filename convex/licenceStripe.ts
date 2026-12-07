@@ -14,6 +14,11 @@ import { canIssue } from "./licenceIssuing";
  *
  * The signature is checked on the raw body by Stripe's own library before anything is read.
  * Issuing is keyed on the invoice id, so Stripe's retries make one key and one email.
+ *
+ * The same address takes the events behind the refund list (convex/licenceRevocations.ts):
+ * `invoice_payment.paid` says which payment paid an invoice, and `charge.refunded` (a
+ * refund in full) or `charge.dispute.created` revokes the key that payment bought. A
+ * partial refund revokes nothing.
  */
 
 /** Product ids whose paid invoice buys a Business key. */
@@ -82,6 +87,62 @@ export function businessInvoice(
   return { id: invoice.id, paidAt, email, name };
 }
 
+/** Which payment paid an invoice, from an `invoice_payment.paid` event; null otherwise. */
+export function invoicePayment(event: {
+  type: string;
+  data: { object: unknown };
+}): { invoiceId: string; paymentIntent?: string; charge?: string } | null {
+  if (event.type !== "invoice_payment.paid") return null;
+  const object = event.data.object as {
+    invoice?: unknown;
+    status?: unknown;
+    payment?: { payment_intent?: unknown; charge?: unknown } | null;
+  };
+  const invoiceId = idOf(object.invoice);
+  if (!invoiceId || object.status !== "paid") return null;
+  const paymentIntent = idOf(object.payment?.payment_intent);
+  const charge = idOf(object.payment?.charge);
+  if (!paymentIntent && !charge) return null;
+  return {
+    invoiceId,
+    ...(paymentIntent ? { paymentIntent } : {}),
+    ...(charge ? { charge } : {}),
+  };
+}
+
+/** The payment a full refund or a dispute takes back; null for anything else. */
+export function takenBack(event: { type: string; data: { object: unknown } }): {
+  paymentIntent?: string;
+  charge?: string;
+  reason: "refund" | "dispute";
+} | null {
+  const object = event.data.object as {
+    id?: unknown;
+    refunded?: unknown;
+    charge?: unknown;
+    payment_intent?: unknown;
+  };
+  let charge: string | null;
+  let reason: "refund" | "dispute";
+  if (event.type === "charge.refunded") {
+    if (object.refunded !== true) return null;
+    charge = idOf(object.id);
+    reason = "refund";
+  } else if (event.type === "charge.dispute.created") {
+    charge = idOf(object.charge);
+    reason = "dispute";
+  } else {
+    return null;
+  }
+  const paymentIntent = idOf(object.payment_intent);
+  if (!paymentIntent && !charge) return null;
+  return {
+    reason,
+    ...(paymentIntent ? { paymentIntent } : {}),
+    ...(charge ? { charge } : {}),
+  };
+}
+
 export const stripeInvoicePaid = httpAction(async (ctx, request) => {
   const secret = process.env.STRIPE_LICENCE_WEBHOOK_SECRET?.trim();
   if (!secret || !canIssue()) return new Response("Not found", { status: 404 });
@@ -99,6 +160,16 @@ export const stripeInvoicePaid = httpAction(async (ctx, request) => {
     );
   } catch {
     return new Response("Bad signature", { status: 400 });
+  }
+  const payment = invoicePayment(event);
+  if (payment) {
+    await ctx.runMutation(internal.licenceRevocations.recordPayment, payment);
+    return Response.json({ received: true });
+  }
+  const back = takenBack(event);
+  if (back) {
+    const revoked = await ctx.runMutation(internal.licenceRevocations.revokeForPayment, back);
+    return Response.json({ received: true, revoked });
   }
   const invoice = businessInvoice(event, businessProducts());
   if (!invoice) return Response.json({ received: true, issued: false });

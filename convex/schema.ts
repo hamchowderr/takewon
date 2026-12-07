@@ -690,10 +690,25 @@ export default defineSchema({
     copyUrl: v.optional(v.string()),
     issuedAt: v.number(),
     emailedAt: v.optional(v.number()),
+    // When its payment was refunded in full or disputed: the key is on the refund list
+    // (GET /licence/revocations) from then on.
+    revokedAt: v.optional(v.number()),
+    revokedReason: v.optional(v.union(v.literal("refund"), v.literal("dispute"))),
   })
     .index("by_invoice", ["invoiceId"])
     .index("by_email", ["email"])
-    .index("by_mailbox", ["mailbox"]),
+    .index("by_mailbox", ["mailbox"])
+    .index("by_revoked", ["revokedAt"]),
+
+  // Which Stripe payment paid which invoice (event invoice_payment.paid), so a refund or a
+  // dispute, which names only the payment, finds the licence it bought.
+  stripeInvoicePayments: defineTable({
+    invoiceId: v.string(),
+    paymentIntent: v.optional(v.string()),
+    charge: v.optional(v.string()),
+  })
+    .index("by_payment_intent", ["paymentIntent"])
+    .index("by_charge", ["charge"]),
   // The licence key pasted on the Plan page: at most one row for the whole copy. It wins
   // over the Convex setting TAKEWON_LICENSE_KEY (convex/lib/plan.ts).
   // The free-key window (freeKey.ts): at most one row for the whole copy. Its id names the
