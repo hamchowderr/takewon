@@ -262,6 +262,7 @@ import type * as trialTips from "../trialTips.js";
 import type * as versions from "../versions.js";
 import type * as videoCookies from "../videoCookies.js";
 import type * as watch from "../watch.js";
+import type * as welcomeVideo from "../welcomeVideo.js";
 import type * as workflows from "../workflows.js";
 import type * as zoom from "../zoom.js";
 
@@ -526,6 +527,7 @@ declare const fullApi: ApiFromModules<{
   versions: typeof versions;
   videoCookies: typeof videoCookies;
   watch: typeof watch;
+  welcomeVideo: typeof welcomeVideo;
   workflows: typeof workflows;
   zoom: typeof zoom;
 }>;

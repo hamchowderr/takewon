@@ -5,6 +5,7 @@ import {
   Send,
   Server,
   Users,
+  Video,
   type LucideIcon,
 } from "lucide-react";
 
@@ -21,6 +22,7 @@ export const adminRoutes: AdminRoute[] = [
   { title: "Beta Testers", url: "/admin/beta", icon: FlaskConical },
   { title: "Support", url: "/admin/support", icon: LifeBuoy },
   { title: "Toolkit Server", url: "/admin/toolkit", icon: Server },
+  { title: "Welcome Video", url: "/admin/welcome-video", icon: Video },
 ];
 
 /** The Admin entry a path belongs to; the longest match wins, so a new email is not "Sent". */
