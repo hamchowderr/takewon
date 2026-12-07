@@ -48,6 +48,7 @@ import type * as factory from "../factory.js";
 import type * as factoryHttp from "../factoryHttp.js";
 import type * as files from "../files.js";
 import type * as footage from "../footage.js";
+import type * as freeKey from "../freeKey.js";
 import type * as googleDrive from "../googleDrive.js";
 import type * as googleDriveSend from "../googleDriveSend.js";
 import type * as googleMeet from "../googleMeet.js";
@@ -306,6 +307,7 @@ declare const fullApi: ApiFromModules<{
   factoryHttp: typeof factoryHttp;
   files: typeof files;
   footage: typeof footage;
+  freeKey: typeof freeKey;
   googleDrive: typeof googleDrive;
   googleDriveSend: typeof googleDriveSend;
   googleMeet: typeof googleMeet;
