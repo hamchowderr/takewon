@@ -26,6 +26,7 @@ import {
   welcomeEmail,
   betaInviteEmail,
   betaCheckInEmail,
+  licenceKeyEmail,
   withUnsubscribe,
   type Composed,
   type SendResult,
@@ -494,6 +495,34 @@ export const sendBetaInvite = internalAction({
         emailBranding(sending.fromName),
       ),
     });
+  },
+});
+
+/** The email with an issued licence key (licenceIssuing.record books it once per key). */
+export const sendLicenceKey = internalAction({
+  args: { licenceId: v.id("issuedLicences") },
+  handler: async (ctx, args) => {
+    const sending = await loadSending(ctx);
+    if (!sending) {
+      console.warn("Email is not set up, so a licence key was issued but not emailed.");
+      return;
+    }
+    const licence = await ctx.runQuery(internal.licenceIssuing.forEmail, args);
+    if (!licence || licence.emailedAt) return;
+    await deliver(ctx, sending, {
+      to: licence.email,
+      ...licenceKeyEmail(
+        {
+          name: licence.name,
+          edition: licence.edition,
+          key: licence.key,
+          ...(licence.copyUrl ? { copyUrl: licence.copyUrl } : {}),
+          ...(licence.updatesUntil !== undefined ? { updatesUntil: licence.updatesUntil } : {}),
+        },
+        emailBranding(sending.fromName),
+      ),
+    });
+    await ctx.runMutation(internal.licenceIssuing.markEmailed, args);
   },
 });
 

@@ -8,8 +8,10 @@ import {
   internalQuery,
   mutation,
   query,
+  type ActionCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { getEdition } from "./lib/edition";
 import { formAnswer } from "./lib/chatAlerts/toolAnswers";
 
 /**
@@ -85,6 +87,20 @@ export function appPackageUrl(): string {
   return `${(process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "")}/teams/app.zip`;
 }
 
+/**
+ * How a team adds the app to Teams. The hosted app installs from takewon's Teams Store
+ * listing, one click like the other chat apps: TEAMS_STORE_URL, set once Microsoft lists it
+ * (null until then). A self-hoster runs their own bot, which Microsoft only lets them add by
+ * uploading its app file.
+ */
+export function teamsInstall():
+  { kind: "store"; storeUrl: string | null } | { kind: "upload"; appPackageUrl: string } {
+  if (getEdition() === "hosted") {
+    return { kind: "store", storeUrl: process.env.TEAMS_STORE_URL?.trim() || null };
+  }
+  return { kind: "upload", appPackageUrl: appPackageUrl() };
+}
+
 /** What Settings shows about Teams: the team's organization, alerts and the viewer's link. */
 export const forTeam = query({
   args: { organizationId: v.string() },
@@ -131,7 +147,7 @@ export const forTeam = query({
     return {
       ready: signInReady() && botReady(),
       canEdit: MANAGER_ROLES.includes(role),
-      appPackageUrl: appPackageUrl(),
+      install: teamsInstall(),
       organization: tenant
         ? {
             name: tenant.tenantName,
@@ -611,14 +627,33 @@ export const alertSetup = internalQuery({
 });
 
 /** Every channel of the Teams teams the bot was seen in, with where to post to each. */
-async function channelsOf(
-  seen: Doc<"teamsTeams">[],
-): Promise<(TeamsChannel & { serviceUrl: string })[] | null> {
+type FoundChannel = TeamsChannel & {
+  serviceUrl: string;
+  teamRowId: Id<"teamsTeams">;
+  /** True when Teams was just asked for the team's name. */
+  named: boolean;
+};
+
+async function channelsOf(seen: Doc<"teamsTeams">[]): Promise<FoundChannel[] | null> {
   const token = await botToken();
   if (!token) return null;
-  const found: (TeamsChannel & { serviceUrl: string })[] = [];
+  const found: FoundChannel[] = [];
   for (const team of seen) {
     const base = team.serviceUrl.replace(/\/+$/, "");
+    // Teams leaves the team's name out of most messages, so ask Teams for it when missing.
+    // "Team" is what older copies stored in its place.
+    let teamName = team.teamName;
+    let named = false;
+    if (!teamName || teamName === "Team") {
+      const about = await fetch(`${base}/v3/teams/${encodeURIComponent(team.teamId)}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const name = about.ok ? ((await about.json()) as { name?: string | null }).name : null;
+      if (name) {
+        teamName = name;
+        named = true;
+      }
+    }
     const response = await fetch(
       `${base}/v3/teams/${encodeURIComponent(team.teamId)}/conversations`,
       { headers: { authorization: `Bearer ${token}` } },
@@ -633,13 +668,32 @@ async function channelsOf(
         id: channel.id,
         // Teams leaves the General channel unnamed.
         name: channel.name || "General",
-        teamName: team.teamName,
+        teamName,
         serviceUrl: team.serviceUrl,
+        teamRowId: team._id,
+        named,
       });
     }
   }
   return found;
 }
+
+/** Saves the team names Teams gave back, so Settings and later lists show them. */
+async function keepTeamNames(ctx: ActionCtx, found: FoundChannel[] | null) {
+  const named = new Map<Id<"teamsTeams">, string>();
+  for (const one of found ?? []) if (one.named) named.set(one.teamRowId, one.teamName);
+  for (const [id, teamName] of named) {
+    await ctx.runMutation(internal.microsoftTeams.nameTeam, { id, teamName });
+  }
+}
+
+export const nameTeam = internalMutation({
+  args: { id: v.id("teamsTeams"), teamName: v.string() },
+  handler: async (ctx, args) => {
+    const row = await ctx.db.get(args.id);
+    if (row) await ctx.db.patch(args.id, { teamName: args.teamName });
+  },
+});
 
 /** The channels Settings offers for alerts. Owners and admins only. */
 export const channels = action({
@@ -649,6 +703,7 @@ export const channels = action({
       await ctx.runQuery(internal.microsoftTeams.alertSetup, args);
     if (!setup.tenant) return null;
     const found = await channelsOf(setup.seen);
+    await keepTeamNames(ctx, found);
     return found?.map(({ id, name, teamName }) => ({ id, name, teamName })) ?? null;
   },
 });
@@ -676,7 +731,9 @@ export const setAlertChannel = action({
       });
       return { ok: true as const };
     }
-    const channel = (await channelsOf(setup.seen))?.find((one) => one.id === args.channelId);
+    const found = await channelsOf(setup.seen);
+    await keepTeamNames(ctx, found);
+    const channel = found?.find((one) => one.id === args.channelId);
     if (!channel) {
       return { ok: false as const, detail: "That channel was not found. Try another." };
     }
@@ -685,7 +742,7 @@ export const setAlertChannel = action({
       channel: {
         id: channel.id,
         serviceUrl: channel.serviceUrl,
-        name: `${channel.teamName} › ${channel.name}`,
+        name: channel.teamName ? `${channel.teamName} › ${channel.name}` : channel.name,
       },
     });
     return { ok: true as const };
