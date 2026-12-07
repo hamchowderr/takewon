@@ -16,10 +16,11 @@ if (process.env.RECORD_VIDEO === "1") {
   });
 }
 
-/** Once the Library has files, Paste a link is a button at the top that opens a small window. */
+/** Once the Library has files, Upload opens every way in; its Link tile takes the link. */
 async function pasteInDialog(page: Page, url: string) {
-  await page.getByRole("button", { name: "Paste a link" }).click();
-  const dialog = page.getByRole("dialog", { name: "Bring in a video from a link" });
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Bring Files In" });
+  await dialog.getByRole("button", { name: "Link", exact: true }).click();
   await dialog.getByLabel("Paste a link to a video").fill(url);
   await dialog.getByRole("button", { name: "Bring in" }).click();
   await expect(dialog).toBeHidden();
@@ -47,6 +48,8 @@ test("a pasted link comes into the Library, and cookies get past a sign-in", asy
   await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/library");
+  // An empty Library is the same panel: drop area, then a tile for each other way in.
+  await page.getByRole("button", { name: "Link", exact: true }).click();
   await page
     .getByLabel("Paste a link to a video")
     .fill("https://www.tiktok.com/@mendes/video/7301");

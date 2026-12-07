@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Link2, Upload, UploadCloud } from "lucide-react";
+import { Upload } from "lucide-react";
 import posthog from "posthog-js";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -29,10 +29,10 @@ import { type StartedUpload, StoppedUpload, useSendFile, useSendFromDisk } from 
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
-import { FromThisComputerButton } from "./from-this-computer";
-import { PasteLink } from "./paste-link";
 import type { UploadStyle } from "./upload-edit-style";
+import { FromThisComputerButton } from "./from-this-computer";
 import { UploadingCard } from "./upload-media";
+import { UploadPanel } from "./upload-panel";
 
 /**
  * # Bringing files in
@@ -311,39 +311,38 @@ export function UploadInput({ uploader }: { uploader: Uploader }) {
   return uploader.fileInput;
 }
 
-/** Upload and Paste a link, for the top of the Library. */
+/**
+ * Upload, for the top of the Library: it opens every way to bring a file in, the drop
+ * area and a tile for each other source.
+ */
 export function UploadButtons({
   uploader,
   inDropArea = false,
 }: {
   uploader: Uploader;
-  /** The drop area below already has Choose files and the link field: say each once. */
+  /** The empty Library already shows the same panel below: say it once. */
   inDropArea?: boolean;
 }) {
-  const [pasting, setPasting] = useState(false);
+  const [open, setOpen] = useState(false);
   if (!uploader.storage) return null;
   if (inDropArea) return <FromThisComputerButton />;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <FromThisComputerButton />
-      <Button variant="outline" onClick={() => setPasting(true)}>
-        <Link2 />
-        Paste a link
-      </Button>
-      <Button onClick={() => void uploader.choose()}>
+      <Button onClick={() => setOpen(true)}>
         <Upload />
         Upload
       </Button>
-      <Dialog open={pasting} onOpenChange={setPasting}>
-        <DialogContent className="sm:max-w-md">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Bring in a video from a link</DialogTitle>
+            <DialogTitle>Bring Files In</DialogTitle>
             <DialogDescription>
-              A post on TikTok, Instagram, YouTube, X, Facebook, LinkedIn or another video site. It
-              shows in your Library once it is in.
+              Everything you bring in shows in your Library, transcribed and ready for your
+              automations.
             </DialogDescription>
           </DialogHeader>
-          <PasteLink onBrought={() => setPasting(false)} />
+          <UploadPanel uploader={uploader} onBrought={() => setOpen(false)} />
         </DialogContent>
       </Dialog>
     </div>
@@ -351,36 +350,11 @@ export function UploadButtons({
 }
 
 /**
- * The big place to drop files, for a Library with nothing in it yet: the first thing a new
- * team does is bring files in.
+ * The same panel, for a Library with nothing in it yet: the first thing a new team does is
+ * bring files in.
  */
 export function UploadDropArea({ uploader }: { uploader: Uploader }) {
-  return (
-    <div
-      data-upload-area
-      data-dragging={uploader.dragging}
-      className="data-[dragging=true]:bg-accent/50 flex flex-col items-center gap-3 rounded-xl bg-surface p-5 text-center transition-colors sm:p-8"
-    >
-      <UploadCloud className="text-muted-foreground size-8 max-sm:size-7" aria-hidden="true" />
-      <p className="text-sm font-medium">Nothing in the library yet</p>
-      {/* A phone has nothing to drag from: its picker opens the camera roll and the camera. */}
-      <p className="text-muted-foreground text-sm pointer-coarse:hidden">
-        Drop files here, or choose them from your computer. The files your automations make show up
-        here too.
-      </p>
-      <p className="text-muted-foreground hidden text-sm pointer-coarse:block">
-        Choose videos and photos from your phone.
-      </p>
-      <Button
-        size="sm"
-        className="pointer-coarse:h-11 pointer-coarse:w-full pointer-coarse:max-w-xs pointer-coarse:text-base"
-        onClick={() => void uploader.choose()}
-      >
-        Choose files
-      </Button>
-      <PasteLink className="mt-3 w-full max-w-md text-left" />
-    </div>
-  );
+  return <UploadPanel uploader={uploader} heading="Nothing in the library yet" />;
 }
 
 /**
