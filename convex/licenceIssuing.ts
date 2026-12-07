@@ -34,7 +34,7 @@ export function canIssue(): boolean {
   return Boolean(process.env.TAKEWON_LICENSE_SIGNING_KEY?.trim());
 }
 
-function signing(): { kid: string; privateKeyHex: string } {
+export function signing(): { kid: string; privateKeyHex: string } {
   const privateKeyHex = process.env.TAKEWON_LICENSE_SIGNING_KEY?.trim();
   if (!privateKeyHex) {
     throw new ConvexError({
