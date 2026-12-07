@@ -64,7 +64,7 @@ const GROUPS: Group[] = [
         id: "switch",
         icon: <Power />,
         title: "Switch Automations On Or Off",
-        text: "Always asks, since they then run by themselves",
+        text: "Asks first or stays off, since they then run by themselves",
       },
     ],
   },
@@ -144,7 +144,7 @@ function ToolRow({
         <span className={cn("text-sm font-medium", missing && "text-muted-foreground")}>
           {tool.title}
         </span>
-        <span className="text-muted-foreground truncate text-sm">
+        <span className="text-muted-foreground text-sm">
           {tool.text}
         </span>
       </div>
