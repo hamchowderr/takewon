@@ -3,7 +3,7 @@
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { ConvexReactClient } from "convex/react";
 import posthog from "posthog-js";
-import { useEffect, useRef, type ReactNode } from "react";
+import { use, useEffect, useRef, type ReactNode } from "react";
 
 import { AuthUiProvider } from "@/components/auth-ui-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -45,9 +45,21 @@ function PostHogIdentity() {
   return null;
 }
 
-export function Providers({ children }: { children: ReactNode }) {
+/**
+ * `initialToken` resolves to the Convex sign-in token the server read for this request
+ * (null when signed out). Convex signs in with it at once instead of waiting for the
+ * browser to load the session and fetch a token first.
+ */
+export function Providers({
+  children,
+  initialToken,
+}: {
+  children: ReactNode;
+  initialToken: Promise<string | null>;
+}) {
+  const token = use(initialToken);
   return (
-    <ConvexBetterAuthProvider client={convex} authClient={authClient}>
+    <ConvexBetterAuthProvider client={convex} authClient={authClient} initialToken={token}>
       <PostHogIdentity />
       <AuthUiProvider>
         <TooltipProvider>{children}</TooltipProvider>
