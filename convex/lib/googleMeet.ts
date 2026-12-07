@@ -1,23 +1,6 @@
 // Google Meet: what the dashboard reads from Google's Meet and Drive answers, and where it
 // sends its requests. No database or network here.
 
-/** One meeting that took place, as the Meet REST API lists it ("conference record"). */
-export interface ConferenceRecord {
-  name?: string;
-  startTime?: string;
-  endTime?: string;
-  space?: string;
-}
-
-/** One recording made during a meeting. Meet saves it as an MP4 in the organizer's Drive. */
-export interface MeetRecording {
-  name?: string;
-  state?: string;
-  startTime?: string;
-  endTime?: string;
-  driveDestination?: { file?: string; exportUri?: string };
-}
-
 /** The Drive file behind a recording: its name carries the meeting's title. */
 export interface DriveFile {
   id?: string;
@@ -66,17 +49,20 @@ export function minutesOfFile(file: DriveFile): number | null {
  * Reading calendar events, only to name recordings Meet saved under a meeting code: the
  * dashboard works without it, so someone can untick it.
  */
-export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly";
+export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned.readonly";
 
-/** The two the dashboard cannot work without; Google lets people untick them. */
-export const NEEDED_SCOPES = [
-  "https://www.googleapis.com/auth/meetings.space.readonly",
-  "https://www.googleapis.com/auth/drive.meet.readonly",
-];
+/** The wider calendar permission earlier sign-ins gave; it still names recordings. */
+export const OLD_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly";
 
 /**
- * What the dashboard asks Google for: who you are, your meetings, their recordings, and
- * your calendar's meeting names.
+ * The one the dashboard cannot work without: reading the recordings Meet saved to Drive,
+ * and nothing else in Drive. Google lets people untick it.
+ */
+export const NEEDED_SCOPES = ["https://www.googleapis.com/auth/drive.meet.readonly"];
+
+/**
+ * What the dashboard asks Google for: who you are, the recordings Meet saved to Drive,
+ * and the names of the meetings on your own calendar.
  */
 export const GOOGLE_MEET_SCOPES = ["openid", "email", "profile", ...NEEDED_SCOPES, CALENDAR_SCOPE];
 
@@ -92,7 +78,8 @@ export function grantedAll(scope: string | undefined): boolean {
 
 /** Whether Google let the dashboard read calendar events, by the scopes it reports. */
 export function grantedCalendar(scope: string | undefined): boolean {
-  return grantedSet(scope).has(CALENDAR_SCOPE);
+  const granted = grantedSet(scope);
+  return granted.has(CALENDAR_SCOPE) || granted.has(OLD_CALENDAR_SCOPE);
 }
 
 /**
@@ -107,7 +94,6 @@ export function googleUrls() {
       token: `${standIn}/token`,
       revoke: `${standIn}/revoke`,
       userinfo: `${standIn}/v1/userinfo`,
-      meet: `${standIn}/v2`,
       drive: `${standIn}/drive/v3`,
       driveUpload: `${standIn}/upload/drive/v3`,
       calendar: `${standIn}/calendar/v3`,
@@ -118,7 +104,6 @@ export function googleUrls() {
     token: "https://oauth2.googleapis.com/token",
     revoke: "https://oauth2.googleapis.com/revoke",
     userinfo: "https://openidconnect.googleapis.com/v1/userinfo",
-    meet: "https://meet.googleapis.com/v2",
     drive: "https://www.googleapis.com/drive/v3",
     driveUpload: "https://www.googleapis.com/upload/drive/v3",
     calendar: "https://www.googleapis.com/calendar/v3",
@@ -153,21 +138,6 @@ export function meetingTitle(driveName: string | undefined): string {
 export function timeOf(text: string | undefined, fallback: number): number {
   const at = Date.parse(text ?? "");
   return Number.isFinite(at) ? at : fallback;
-}
-
-/** How long a recording ran, in whole minutes. Null when Google did not say. */
-export function minutesOf(recording: MeetRecording): number | null {
-  const start = Date.parse(recording.startTime ?? "");
-  const end = Date.parse(recording.endTime ?? "");
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
-  return Math.max(1, Math.round((end - start) / 60_000));
-}
-
-/** A recording whose file Meet has finished saving to Drive, with that file's id. */
-export function finishedFile(recording: MeetRecording): string | null {
-  const file = recording.driveDestination?.file;
-  if (recording.state !== "FILE_GENERATED" || !file || !isDriveFileId(file)) return null;
-  return file;
 }
 
 /**
