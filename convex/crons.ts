@@ -51,6 +51,15 @@ crons.interval(
 );
 crons.interval("check watched OneDrive folders", { minutes: 15 }, internal.oneDriveWatch.sweep, {});
 
+// Reads the licence service's refund list, for a copy that uses a licence key
+// (convex/refundList.ts).
+crons.daily(
+  "check the licence refund list",
+  { hourUTC: 10, minuteUTC: 15 },
+  internal.refundList.check,
+  {},
+);
+
 // Forgets webhook calls' Idempotency-Keys after a day.
 crons.daily(
   "forget old webhook keys",

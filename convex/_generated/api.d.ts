@@ -223,6 +223,7 @@ import type * as paid_sharedReview from "../paid/sharedReview.js";
 import type * as presence from "../presence.js";
 import type * as profiles from "../profiles.js";
 import type * as projects from "../projects.js";
+import type * as refundList from "../refundList.js";
 import type * as reviewAgent from "../reviewAgent.js";
 import type * as reviewChatPosts from "../reviewChatPosts.js";
 import type * as reviews from "../reviews.js";
@@ -486,6 +487,7 @@ declare const fullApi: ApiFromModules<{
   presence: typeof presence;
   profiles: typeof profiles;
   projects: typeof projects;
+  refundList: typeof refundList;
   reviewAgent: typeof reviewAgent;
   reviewChatPosts: typeof reviewChatPosts;
   reviews: typeof reviews;

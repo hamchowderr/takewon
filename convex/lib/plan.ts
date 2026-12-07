@@ -10,6 +10,7 @@ import {
   type Quotas,
   UNLIMITED,
   verifyKey,
+  verifyRefundList,
 } from "@takewon/license";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -25,7 +26,8 @@ import { getEdition } from "./edition";
  * `LICENSE_GATES=on` a self-hosted copy runs as what its licence key says, or as the free
  * Community edition without a valid key. The key pasted on the Plan page wins over the
  * Convex setting `TAKEWON_LICENSE_KEY`, as n8n's activated key wins over its setting. The
- * key is checked offline on every call, so a new key works without a restart.
+ * key is checked offline on every call, so a new key works without a restart. A key on the
+ * refund list this copy last read (convex/refundList.ts) runs as Community.
  */
 export type Plan = {
   edition: Edition;
@@ -76,6 +78,25 @@ export function checkKey(text: string): KeyCheck {
   return checked.result;
 }
 
+/** Why a key on the refund list no longer unlocks anything. */
+export const REFUNDED_KEY =
+  "This licence key's payment was refunded or disputed, so it no longer unlocks paid features.";
+
+const NONE: ReadonlySet<string> = new Set();
+
+// The kept list is checked once per text, like the key.
+let checkedList: { text: string; revoked: ReadonlySet<string> } | null = null;
+
+/** The licence ids on a kept refund list; none when the list does not check out. */
+export function revokedIn(text: string | undefined): ReadonlySet<string> {
+  if (!text) return NONE;
+  if (checkedList?.text !== text) {
+    const check = verifyRefundList(text, PUBLIC_KEYS);
+    checkedList = { text, revoked: check.ok ? check.revoked : NONE };
+  }
+  return checkedList.revoked;
+}
+
 /**
  * The plan a key gives, with the gates on. No key, or a refused one, is Community. A
  * version released after the key's updates ended keeps every bit of data but runs with
@@ -85,6 +106,7 @@ export function planFromKey(
   text: string | undefined,
   keySource: KeySource,
   buildDate: number | null = BUILD_DATE,
+  revoked: ReadonlySet<string> = NONE,
 ): Plan {
   const community: Plan = {
     edition: "community",
@@ -101,6 +123,7 @@ export function planFromKey(
   const check = checkKey(text);
   if (!check.ok) return { ...community, keyProblem: check.message, keySource };
   const { licence } = check;
+  if (revoked.has(licence.lid)) return { ...community, keyProblem: REFUNDED_KEY, keySource };
   const ended =
     licence.updatesUntil !== null && buildDate !== null && buildDate > licence.updatesUntil;
   return {
@@ -124,9 +147,11 @@ export async function storedKey(ctx: QueryCtx | MutationCtx): Promise<Doc<"licen
 /** The plan the key in use gives, whether or not the gates are on. */
 export async function keyPlan(ctx: QueryCtx | MutationCtx): Promise<Plan> {
   const stored = await storedKey(ctx);
-  if (stored) return planFromKey(stored.key, "app");
+  const list = await ctx.db.query("licenceRefundList").first();
+  const revoked = revokedIn(list?.list);
+  if (stored) return planFromKey(stored.key, "app", BUILD_DATE, revoked);
   const setting = process.env.TAKEWON_LICENSE_KEY?.trim();
-  return planFromKey(setting || undefined, setting ? "setting" : null);
+  return planFromKey(setting || undefined, setting ? "setting" : null, BUILD_DATE, revoked);
 }
 
 /** What this copy may use right now. */
