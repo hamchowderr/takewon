@@ -41,9 +41,12 @@ RUN pnpm build
 
 FROM source AS setup
 # When this version was released (the commit's time, Unix seconds), so a licence key's
-# update period applies to it. Without it the version is never locked.
+# update period applies to it. Without it the version is never locked. A release also
+# carries the licence refund list as it was then (scripts/stamp-refund-list.mjs).
 ARG TAKEWON_BUILD_DATE
-RUN if [ -n "${TAKEWON_BUILD_DATE:-}" ]; then node scripts/stamp-build-date.mjs; fi
+RUN if [ -n "${TAKEWON_BUILD_DATE:-}" ]; then \
+      node scripts/stamp-build-date.mjs && node scripts/stamp-refund-list.mjs; \
+    fi
 COPY deploy/setup/setup.sh /usr/local/bin/takewon-setup
 RUN chmod +x /usr/local/bin/takewon-setup
 ENV CONVEX_SELF_HOSTED_URL=http://convex:3210
