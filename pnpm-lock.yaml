@@ -205,6 +205,9 @@ importers:
       streamdown:
         specifier: ^2.7.1
         version: 2.7.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      stripe:
+        specifier: 23.2.0
+        version: 23.2.0(@types/node@20.19.43)
       tokenlens:
         specifier: ^1.3.1
         version: 1.3.1
@@ -8654,6 +8657,15 @@ packages:
   strip-json-comments@5.1.0:
     resolution: {integrity: sha512-ErcwpJBYr8EfX/Br7JauOIGXoRE92w0hVtuS9j92UFgbATxA+WRSIZksSUDzEeItfWB/0QCEprTZT55RSINUHQ==}
     engines: {node: '>=22'}
+
+  stripe@23.2.0:
+    resolution: {integrity: sha512-0W0J4yA9qFO2rnF61v8Y62OiO2SmAR+Cv04VJaFUMpCxiq8lG5bxEYbeSMSpMDR9ofFZGd+Z/iUIgSFbOolmUw==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@types/node': '>=20'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
 
   style-to-object@2.0.2:
     resolution: {integrity: sha512-QmbXPUylqU80HAgTOJeEOdbA40W9KtxmjMhQy+tq+b8F2aoh3aQLuy82hh2jm2qsC9hR9eI0+eQidTMydKcqRA==}
@@ -18399,6 +18411,10 @@ snapshots:
   strip-json-comments@3.1.1: {}
 
   strip-json-comments@5.1.0: {}
+
+  stripe@23.2.0(@types/node@20.19.43):
+    optionalDependencies:
+      '@types/node': 20.19.43
 
   style-to-object@2.0.2:
     dependencies:
