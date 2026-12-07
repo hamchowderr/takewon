@@ -432,6 +432,14 @@ describe("what the Teams Store asks of the bot", () => {
     expect(quickReply("")).toBeNull();
   });
 
+  it("a bare mention, with nothing after it, gets the help", () => {
+    expect(quickReply("<at>takewon</at>")).toBe(helpText());
+    expect(quickReply("@takewon ")).toBe(helpText());
+    expect(quickReply("<at>takewon</at> ?")).toBe(helpText());
+    // A file sent with no words is not a mention: it goes on to the agent.
+    expect(quickReply("")).toBeNull();
+  });
+
   it("help says how to start, where to get access, and that answers are AI's", () => {
     env.PRODUCT_SITE_URL = "https://example.test/";
     const text = helpText();

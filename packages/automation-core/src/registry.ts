@@ -1054,7 +1054,7 @@ const AGENT: NodeType = {
             name: {
               type: "string",
               description:
-                "How later steps read it, as steps.<id>.result.<name>: lowercase letters, numbers and _.",
+                "How later steps read it, as steps.<id>.answer.<name>: lowercase letters, numbers and _.",
             },
             description: { type: "string", description: "What goes in this field." },
             type: {

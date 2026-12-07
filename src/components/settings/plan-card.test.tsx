@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 
-import { answerQuery, mutationOf, toastSuccess } from "@/test/convex";
+import { answerQuery, mutationOf, place, replaced, toastSuccess } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
 import { PLANS_URL, PlanCard, PlanSettings, type PlanView } from "./plan-card";
@@ -207,5 +207,63 @@ describe("Settings, Plan & Usage", () => {
     answerQuery(api.licence.get, community);
     renderInApp(<PlanSettings />);
     expect(screen.getByText("Community")).toBeInTheDocument();
+  });
+});
+
+describe("a key in the Plan page link, as the key email's Activate Licence Key button sends it", () => {
+  const atLink = (key: string) => {
+    place.pathname = "/settings/plan";
+    place.search = `?key=${encodeURIComponent(key)}`;
+  };
+
+  test("a copy with no key turns it on straight away, and the key leaves the address", async () => {
+    atLink(KEY);
+    mutationOf(api.licence.setKey).mockResolvedValueOnce({ edition: "registered" });
+    renderInApp(<PlanCard plan={community} />);
+    await waitFor(() => expect(mutationOf(api.licence.setKey)).toHaveBeenCalledWith({ key: KEY }));
+    expect(mutationOf(api.licence.setKey)).toHaveBeenCalledTimes(1);
+    expect(replaced).toHaveBeenCalledWith("/settings/plan");
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Licence key activated. This copy now runs as Community, Registered.",
+      ),
+    );
+    expect(screen.queryByLabelText("Licence Key")).not.toBeInTheDocument();
+  });
+
+  test("a copy that already has a key opens the form filled in and waits for Activate", async () => {
+    const user = userEvent.setup();
+    atLink(KEY);
+    renderInApp(<PlanCard plan={business} />);
+    const field = await screen.findByLabelText("Licence Key");
+    expect(field).toHaveValue(KEY);
+    expect(mutationOf(api.licence.setKey)).not.toHaveBeenCalled();
+    mutationOf(api.licence.setKey).mockResolvedValueOnce({ edition: "paid" });
+    await user.click(screen.getByRole("button", { name: "Activate" }));
+    expect(mutationOf(api.licence.setKey)).toHaveBeenCalledWith({ key: KEY });
+  });
+
+  test("a linked key that doesn't check out stays in the form with the verifier's words", async () => {
+    atLink(KEY);
+    mutationOf(api.licence.setKey).mockRejectedValueOnce(
+      Object.assign(new Error("invalid"), {
+        data: { message: "This licence key isn't valid. Paste it again exactly as it was sent." },
+      }),
+    );
+    renderInApp(<PlanCard plan={community} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This licence key isn't valid. Paste it again exactly as it was sent.",
+    );
+    expect(screen.getByLabelText("Licence Key")).toHaveValue(KEY);
+  });
+
+  test("someone who doesn't run the copy never sends the key", async () => {
+    atLink(KEY);
+    renderInApp(<PlanCard plan={{ ...community, canChange: false }} />);
+    await waitFor(() => expect(replaced).toHaveBeenCalledWith("/settings/plan"));
+    expect(mutationOf(api.licence.setKey)).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Only the person who runs this copy of takewon can change its licence key."),
+    ).toBeInTheDocument();
   });
 });
