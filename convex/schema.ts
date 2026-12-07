@@ -667,6 +667,14 @@ export default defineSchema({
     .index("by_organization", ["organizationId"]),
   // The licence key pasted on the Plan page: at most one row for the whole copy. It wins
   // over the Convex setting TAKEWON_LICENSE_KEY (convex/lib/plan.ts).
+  // The free-key window (freeKey.ts): at most one row for the whole copy. Its id names the
+  // copy to the licence service; Skip and Send are remembered so the window shows once.
+  freeKeyOffer: defineTable({
+    copyId: v.string(),
+    skippedAt: v.optional(v.number()),
+    sentAt: v.optional(v.number()),
+    sentTo: v.optional(v.string()),
+  }),
   licenceKey: defineTable({
     key: v.string(),
     // Who pasted it (a Better Auth user id), and when.
