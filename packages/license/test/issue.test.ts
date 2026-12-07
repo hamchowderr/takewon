@@ -3,6 +3,8 @@ import {
   EDITION_FEATURES,
   UPDATES_SECONDS,
   issueBusinessKey,
+  issueRegisteredKey,
+  registeredLicence,
   verifyKey,
   type PaidInvoice,
 } from "../src";
@@ -87,5 +89,29 @@ describe("a Business key for a paid invoice", () => {
     expect(() => issueBusinessKey({ ...invoice, id: " " }, signing, { publicKeys: keys })).toThrow(
       /no id/,
     );
+  });
+});
+
+describe("a free Registered key", () => {
+  const registration = { email: " Rosa@Saltwater.example ", at: paidAt, lid: "lic_reg_1" };
+
+  it("unlocks the Registered extras for every version, with no order", () => {
+    const licence = opened(issueRegisteredKey(registration, signing, { publicKeys: keys }));
+    expect(licence.edition).toBe("registered");
+    expect(licence.features).toEqual([...EDITION_FEATURES.registered]);
+    expect(licence.email).toBe("rosa@saltwater.example");
+    expect(licence.lid).toBe("lic_reg_1");
+    expect(licence.iat).toBe(paidAt);
+    expect(licence.updatesUntil).toBeNull();
+    expect(licence.order).toBeNull();
+  });
+
+  it("refuses a signing key that builds would not trust", () => {
+    expect(() => issueRegisteredKey(registration, signing)).toThrow(/does not match/);
+  });
+
+  it("refuses a registration with no email or no licence id", () => {
+    expect(() => registeredLicence({ ...registration, email: "rosa" }, "k1")).toThrow(/email/);
+    expect(() => registeredLicence({ ...registration, lid: " " }, "k1")).toThrow(/licence id/);
   });
 });

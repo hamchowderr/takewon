@@ -26,6 +26,7 @@ import { settingsUrl as zoomSettingsUrl } from "./zoom";
 import { preflight, protectedResource } from "./oauth";
 import { hasBetaSecret, readBetaSignUp } from "./lib/betaSignUp";
 import { slackSettingsUrl } from "./lib/slackApp";
+import { canIssue } from "./licenceIssuing";
 
 const http = httpRouter();
 
@@ -1349,5 +1350,36 @@ http.route({
 http.route({ path: "/factory/tickets", method: "GET", handler: listTickets });
 http.route({ pathPrefix: "/factory/tickets/", method: "GET", handler: getTicket });
 http.route({ pathPrefix: "/factory/tickets/", method: "POST", handler: ticketFixed });
+
+// The licence service's free key: a self-hosted copy's backend asks for a Registered key
+// for its owner, server to server (licenceIssuing.register). Only the deployment holding
+// the signing key answers; every other copy says there is nothing here.
+http.route({
+  path: "/licence/register",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const json = (status: number, body: Record<string, unknown>) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    if (!canIssue()) return json(404, { outcome: "not_found" });
+    let body: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = await request.json();
+      if (parsed && typeof parsed === "object") body = parsed as Record<string, unknown>;
+    } catch {
+      body = {};
+    }
+    const text = (name: string) => (typeof body[name] === "string" ? (body[name] as string) : "");
+    const result = await ctx.runMutation(internal.licenceIssuing.register, {
+      email: text("email").slice(0, 320),
+      copyId: text("copyId"),
+      copyUrl: text("copyUrl").slice(0, 400),
+    });
+    const status = result.outcome === "sent" ? 200 : result.outcome === "invalid" ? 400 : 429;
+    return json(status, result);
+  }),
+});
 
 export default http;

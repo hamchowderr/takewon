@@ -669,8 +669,12 @@ export default defineSchema({
   // paid invoice or free sign-up, so a retried payment never makes a second key or email,
   // and a lost key can be sent again (convex/licenceIssuing.ts).
   issuedLicences: defineTable({
-    // The Stripe invoice (`in_…`) a Business key was bought with.
-    invoiceId: v.string(),
+    // The Stripe invoice (`in_…`) a Business key was bought with. None for a free key.
+    invoiceId: v.optional(v.string()),
+    // A free Registered key's mailbox (lib/emailKey.ts): one free key per mailbox.
+    mailbox: v.optional(v.string()),
+    // The copy that last asked for a free key (its deployment id).
+    copyId: v.optional(v.string()),
     edition: v.union(v.literal("registered"), v.literal("paid")),
     email: v.string(),
     name: v.string(),
@@ -683,7 +687,8 @@ export default defineSchema({
     emailedAt: v.optional(v.number()),
   })
     .index("by_invoice", ["invoiceId"])
-    .index("by_email", ["email"]),
+    .index("by_email", ["email"])
+    .index("by_mailbox", ["mailbox"]),
   // The licence key pasted on the Plan page: at most one row for the whole copy. It wins
   // over the Convex setting TAKEWON_LICENSE_KEY (convex/lib/plan.ts).
   licenceKey: defineTable({
