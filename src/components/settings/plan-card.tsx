@@ -12,7 +12,8 @@ import {
 } from "@takewon/license";
 import { useMutation, useQuery } from "convex/react";
 import { Check, Minus } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -81,23 +82,41 @@ export function PlanCard({ plan }: { plan: PlanView }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const { key } = plan;
 
-  async function onActivate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!text.trim()) return;
+  async function activate(value: string) {
     setBusy(true);
     setRefusal(null);
     try {
-      const { edition } = await setKey({ key: text });
+      const { edition } = await setKey({ key: value });
       setText("");
       setEntering(false);
       toast.success(`Licence key activated. This copy now runs as ${EDITION_NAMES[edition]}.`);
     } catch (caught) {
       // The verifier's own words: what is wrong with the key and what to do.
+      setText(value);
+      setEntering(true);
       setRefusal(errorMessage(caught, "The key could not be checked. Try again."));
     } finally {
       setBusy(false);
     }
   }
+
+  async function onActivate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    await activate(text);
+  }
+
+  useKeyFromLink(plan, (linked) => {
+    // As n8n's key email does: the Activate button opens this page with the key in the
+    // address. A copy with no key turns it on straight away. A copy that already has one
+    // waits for Activate, so a link can't quietly swap a working key for another.
+    if (key.source) {
+      setText(linked);
+      setEntering(true);
+    } else {
+      void activate(linked);
+    }
+  });
 
   async function onRemove() {
     setBusy(true);
@@ -220,6 +239,27 @@ export function PlanCard({ plan }: { plan: PlanView }) {
       </SettingsSection>
     </div>
   );
+}
+
+/**
+ * Hands over a key carried in the page address (`?key=`), once, and takes it out of the
+ * address so it isn't left in the history or shared by copying the link. Only for the
+ * person who runs the copy: for anyone else the key is dropped unsent.
+ */
+function useKeyFromLink(plan: PlanView, use: (key: string) => void) {
+  const linked = useSearchParams().get("key")?.trim() ?? "";
+  const router = useRouter();
+  const pathname = usePathname();
+  const handled = useRef(false);
+  const hand = useEffectEvent((key: string) => {
+    router.replace(pathname);
+    if (plan.canChange) use(key);
+  });
+  useEffect(() => {
+    if (!linked || handled.current) return;
+    handled.current = true;
+    hand(linked);
+  }, [linked]);
 }
 
 /**
