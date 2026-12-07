@@ -665,8 +665,40 @@ export default defineSchema({
   })
     .index("by_state", ["state"])
     .index("by_organization", ["organizationId"]),
+  // Keys this deployment issued as the licence service (takewon's own backend): one row per
+  // paid invoice or free sign-up, so a retried payment never makes a second key or email,
+  // and a lost key can be sent again (convex/licenceIssuing.ts).
+  issuedLicences: defineTable({
+    // The Stripe invoice (`in_…`) a Business key was bought with. None for a free key.
+    invoiceId: v.optional(v.string()),
+    // A free Registered key's mailbox (lib/emailKey.ts): one free key per mailbox.
+    mailbox: v.optional(v.string()),
+    // The copy that last asked for a free key (its deployment id).
+    copyId: v.optional(v.string()),
+    edition: v.union(v.literal("registered"), v.literal("paid")),
+    email: v.string(),
+    name: v.string(),
+    key: v.string(),
+    // When its updates end, Unix seconds.
+    updatesUntil: v.optional(v.number()),
+    // The buyer's copy, when known, for the email's Activate Licence Key button.
+    copyUrl: v.optional(v.string()),
+    issuedAt: v.number(),
+    emailedAt: v.optional(v.number()),
+  })
+    .index("by_invoice", ["invoiceId"])
+    .index("by_email", ["email"])
+    .index("by_mailbox", ["mailbox"]),
   // The licence key pasted on the Plan page: at most one row for the whole copy. It wins
   // over the Convex setting TAKEWON_LICENSE_KEY (convex/lib/plan.ts).
+  // The free-key window (freeKey.ts): at most one row for the whole copy. Its id names the
+  // copy to the licence service; Skip and Send are remembered so the window shows once.
+  freeKeyOffer: defineTable({
+    copyId: v.string(),
+    skippedAt: v.optional(v.number()),
+    sentAt: v.optional(v.number()),
+    sentTo: v.optional(v.string()),
+  }),
   licenceKey: defineTable({
     key: v.string(),
     // Who pasted it (a Better Auth user id), and when.
@@ -2432,7 +2464,12 @@ export default defineSchema({
         at: v.number(),
         partial: v.boolean(),
         folders: v.array(
-          v.object({ folderId: v.string(), name: v.string(), files: v.number(), fresh: v.number() }),
+          v.object({
+            folderId: v.string(),
+            name: v.string(),
+            files: v.number(),
+            fresh: v.number(),
+          }),
         ),
       }),
     ),

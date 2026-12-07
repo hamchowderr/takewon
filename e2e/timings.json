@@ -16,6 +16,7 @@
   "content-goals.spec.ts": 17,
   "creator-rights.spec.ts": 12,
   "custom-edit-page.spec.ts": 9,
+  "customer-types.spec.ts": 150,
   "dropbox.spec.ts": 28,
   "editing-steps.spec.ts": 9,
   "editor-copy.spec.ts": 19,
@@ -60,5 +61,6 @@
   "uploads-preview.spec.ts": 12,
   "virality-score.spec.ts": 20,
   "workflows.spec.ts": 25,
-  "zoom.spec.ts": 20
+  "zoom.spec.ts": 20,
+  "join-invited-team.spec.ts": 60
 }

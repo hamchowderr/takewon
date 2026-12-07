@@ -21,6 +21,7 @@ const SEAMS = [
   "src/components/clients/client-view.tsx",
   "src/app/(auth)/accept-invitation/\\[invitationId\\]/page.tsx",
   "src/components/settings/team-card.tsx",
+  "src/app/onboarding/page.tsx",
   "src/app/share/\\[token\\]/page.tsx",
   "src/app/portal/\\[token\\]/page.tsx",
   "src/app/portal/\\[token\\]/\\[projectId\\]/page.tsx",
