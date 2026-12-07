@@ -17,7 +17,7 @@ import { mcp } from "@better-auth/mcp";
 import { jwt, organization } from "better-auth/plugins";
 import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
-import { query } from "./_generated/server";
+import { internalAction, query } from "./_generated/server";
 import authConfig from "./auth.config";
 import { networkKey } from "./lib/clientIp";
 import { getEdition } from "./lib/edition";
@@ -472,13 +472,23 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
         fetchClientMetadataResource: fetchClientMetadata,
         metadataProfile: "mcp-2026-07-28",
       }),
-      // Required for Convex compatibility.
-      convex({ authConfig }),
+      // Required for Convex compatibility. JWKS: the static keys in auth.config.ts.
+      convex({ authConfig, jwks: process.env.JWKS }),
     ],
   } satisfies BetterAuthOptions;
 };
 
 export const createAuth = (ctx: GenericCtx<DataModel>) => betterAuth(createAuthOptions(ctx));
+
+/**
+ * The current Convex signing key, for the JWKS setting (see auth.config.ts). It reads the
+ * key in use, so tokens already handed out stay valid.
+ */
+export const getLatestJwks = internalAction({
+  args: {},
+  handler: async (ctx) =>
+    JSON.parse(JSON.stringify(await createAuth(ctx).api.getLatestJwks())) as unknown,
+});
 
 /** The signed-in user, or null. */
 export const getCurrentUser = query({
