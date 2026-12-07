@@ -4,19 +4,38 @@
  * variables the rest of the app is drawn with. No attribute is the app's own look.
  */
 
-/* Theme color: the accent (buttons, focus rings, the page you are on) on neutral
- * surfaces. Tailwind's 600 shade of each color, with whichever text reads on it
- * (checked in src/lib/appearance.test.ts). */
+/* Theme color: carried the way tweakcn's and shadcn's colored themes carry it. The solid
+ * accent (buttons, switches, checks, focus rings) is Tailwind's 600 shade of the color with
+ * whichever text reads on it; the quiet tones the app marks things with (the page you are
+ * on, a picked row, chip or tab, a hovered menu item) are tinted with it, their text leans
+ * toward it, and the selection ring and tab line are drawn in it. Contrast is checked in
+ * src/lib/appearance.test.ts. */
 html[data-look-color] {
   --primary: oklch(var(--look-l) var(--look-c) var(--look-h));
   --primary-foreground: oklch(1 0 0);
   --ring: oklch(var(--look-l) var(--look-c) var(--look-h) / 60%);
+  --picked: var(--primary);
+  --accent: color-mix(in oklab, var(--primary) 10%, var(--background));
+  --accent-foreground: color-mix(in oklab, var(--primary) 55%, var(--foreground));
+  --selected: color-mix(in oklab, var(--primary) 16%, var(--background));
+  --selected-foreground: color-mix(in oklab, var(--primary) 55%, var(--foreground));
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-ring: var(--ring);
-  --selected: color-mix(in oklab, var(--primary) 12%, var(--background));
-  --sidebar-accent: color-mix(in oklab, var(--primary) 15%, var(--sidebar));
-  --sidebar-hover: color-mix(in oklab, var(--primary) 7%, var(--sidebar));
+  --sidebar-accent: color-mix(in oklab, var(--primary) 22%, var(--sidebar));
+  --sidebar-accent-foreground: color-mix(in oklab, var(--primary) 55%, var(--sidebar-foreground));
+  --sidebar-hover: color-mix(in oklab, var(--primary) 8%, var(--sidebar));
+}
+/* In dark, the color is a step lighter (as the presets do) so it reads on the dark page,
+ * with dark text on it, and the tints are a little stronger. */
+html.dark[data-look-color] {
+  --primary: oklch(calc(var(--look-l) + 0.12) var(--look-c) var(--look-h));
+  --primary-foreground: oklch(0.15 0.03 var(--look-h));
+  --ring: oklch(calc(var(--look-l) + 0.12) var(--look-c) var(--look-h) / 60%);
+  --accent: color-mix(in oklab, var(--primary) 14%, var(--background));
+  --selected: color-mix(in oklab, var(--primary) 22%, var(--background));
+  --sidebar-accent: color-mix(in oklab, var(--primary) 24%, var(--sidebar));
+  --sidebar-hover: color-mix(in oklab, var(--primary) 10%, var(--sidebar));
 }
 html[data-look-color="red"] {
   --look-l: 0.577;

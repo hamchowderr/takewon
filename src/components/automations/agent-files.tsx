@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { FailureText } from "@/components/failure-text";
 
+import { AgentHistory } from "./agent-history";
 import { AgentTestResult } from "./agent-test-result";
 import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
 import type { RunDetails } from "./run-steps";
@@ -77,6 +78,7 @@ export function AgentFiles({
               />
             )}
             <AgentTestResult step={file} toolsInput={toolsInput} />
+            <AgentHistory step={file} toolsInput={toolsInput} />
           </li>
         ))}
       </ul>

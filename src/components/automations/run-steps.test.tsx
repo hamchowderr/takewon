@@ -469,6 +469,141 @@ describe("what happened in a run", () => {
   });
 });
 
+describe("what an Agent step did", () => {
+  const TOOLS = [{ name: "trim_video", type: "step:video-trim" }];
+  const agentRun = (over: Record<string, unknown>, status = "done") =>
+    run({
+      nodes: [
+        {
+          id: "agent",
+          kind: "agent",
+          input: { prompt: "Trim it.", tools: TOOLS },
+          position: { x: 0, y: 0 },
+        },
+      ],
+      steps: [
+        step({
+          nodeId: "agent",
+          status,
+          answer: { text: "Trimmed to 30 seconds." },
+          aiSpent: 20_000,
+          agentLog: null,
+          agentRan: null,
+          agentTraceId: null,
+          ...over,
+        } as Partial<RunDetails["steps"][number]> & { nodeId: string }),
+      ],
+    } as Partial<RunDetails>);
+  const asked = (at: number, outcome: string, more: Record<string, unknown> = {}) => ({
+    kind: "asked",
+    at,
+    ms: 3_000,
+    outcome,
+    rounds: 2,
+    model: "anthropic/claude-haiku-5-5",
+    spent: 10_000,
+    ...more,
+  });
+
+  test("a finished step: its answer, a summary, and each call and tool with what it made", () => {
+    renderInApp(
+      <RunSteps
+        run={agentRun({
+          agentLog: [
+            asked(AT, "paused"),
+            {
+              kind: "tool",
+              tool: "trim_video",
+              at: AT + 3_000,
+              ms: 12_000,
+              outcome: "done",
+              jobs: [
+                { _id: "j_1", status: "done", outputs: ["https://files.example/out/trim.mp4"] },
+              ],
+            },
+            asked(AT + 15_000, "answered", { rounds: 1 }),
+          ],
+          agentRan: { teamVersion: 4, automationVersion: 3, model: "anthropic/claude-haiku-5-5" },
+          agentTraceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+        })}
+        highlighted={null}
+        busy={false}
+        onDecide={vi.fn()}
+      />,
+    );
+    const history = screen.getByRole("region", { name: "What the agent did" });
+    expect(screen.getByText("Trimmed to 30 seconds.")).toBeTruthy();
+    expect(
+      within(history).getByText(
+        "2 calls to the agent, 3 rounds · Thinking 6s · Tools 12s · AI $0.02",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(history).getByText("Show what the agent did"));
+    const entries = within(history).getAllByRole("listitem");
+    expect(entries.map((one) => one.getAttribute("data-agent-entry"))).toEqual([
+      "paused",
+      "tool-done",
+      "answered",
+    ]);
+    expect(entries[0].textContent).toBe("The agent asked to use Trim video after 2 rounds, 3s.");
+    expect(entries[1].textContent).toContain("Trim video ran in 12s.");
+    expect(within(entries[1]).getByRole("link", { name: "trim.mp4" })).toBeTruthy();
+    expect(entries[2].textContent).toBe("The agent answered after 1 round, 3s.");
+    expect(
+      within(history).getByText(
+        "Ran with Team agent version 4 · Automation version 3 · Claude Haiku 5.5",
+      ),
+    ).toBeTruthy();
+    expect(within(history).getByText("4bf92f3577b34da6a3ce929d0e0e4736")).toBeTruthy();
+  });
+
+  test("a failed step and a tool someone said no to", () => {
+    renderInApp(
+      <RunSteps
+        run={agentRun(
+          {
+            answer: null,
+            error: "The agent did not answer.",
+            agentLog: [
+              asked(AT, "paused"),
+              {
+                kind: "tool",
+                tool: "trim_video",
+                at: AT + 3_000,
+                ms: 60_000,
+                outcome: "failed",
+                decided: "declined",
+                error: "A person said no.",
+                jobs: [],
+              },
+              asked(AT + 63_000, "failed", {
+                rounds: undefined,
+                error: "The agent did not answer.",
+              }),
+            ],
+          },
+          "failed",
+        )}
+        highlighted={null}
+        busy={false}
+        onDecide={vi.fn()}
+      />,
+    );
+    const history = screen.getByRole("region", { name: "What the agent did" });
+    fireEvent.click(within(history).getByText("Show what the agent did"));
+    const entries = within(history).getAllByRole("listitem");
+    expect(entries[1].textContent).toBe("Someone said no to Trim video.");
+    expect(entries[2].textContent).toBe("No answer from the agent, 3s. The agent did not answer.");
+  });
+
+  test("a step with no history shows none", () => {
+    renderInApp(
+      <RunSteps run={agentRun({}, "running")} highlighted={null} busy={false} onDecide={vi.fn()} />,
+    );
+    expect(screen.queryByRole("region", { name: "What the agent did" })).toBeNull();
+  });
+});
+
 describe("what passed between steps", () => {
   const START = "https://files.example/uploads/long-interview.mp4?sig=1";
   const withLines = () =>

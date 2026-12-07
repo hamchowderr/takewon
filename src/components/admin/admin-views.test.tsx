@@ -1,5 +1,6 @@
 import { api } from "@convex/_generated/api";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { actionOf, answerQuery, mutationOf } from "@/test/convex";
@@ -118,7 +119,15 @@ describe("Send An Email", () => {
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hello" } });
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Body" } });
     fireEvent.click(screen.getByRole("radio", { name: "Send later" }));
-    fireEvent.change(screen.getByLabelText("Send at"), { target: { value: "2030-01-02T09:30" } });
+    // the day from the date picker's calendar, the time from the field beside it
+    const when = screen.getByRole("group", { name: "Send at" });
+    const user = userEvent.setup();
+    await user.click(within(when).getByRole("button"));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Choose the Year" }), "2030");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Choose the Month" }), "0");
+    await user.click(screen.getByRole("button", { name: /January 2nd, 2030/ }));
+    fireEvent.change(within(when).getByLabelText("Time"), { target: { value: "09:30" } });
+    expect(within(when).getByRole("button")).toHaveTextContent("January 2nd, 2030");
     fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Schedule" }).at(-1)!);
     await waitFor(() =>

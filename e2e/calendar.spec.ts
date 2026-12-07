@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { expect, type Locator, type Page, pick, test } from "./test";
 
 // The content calendar in a real browser against a real local backend: a repeating slot
@@ -130,6 +131,30 @@ test("posts are planned on the calendar, fill repeating slots, and move by dragg
     next.getByRole("button", { name: /Behind the scenes, TikTok at 10 AM/ }),
   ).toBeVisible();
   expect(targetDay).not.toBe(await next.getAttribute("data-day"));
+
+  // A post given a day and time with the date picker lands there, and its When moves it.
+  const pickDay = async (group: Locator, day: Date) => {
+    await group.getByRole("button").click();
+    await page.getByRole("combobox", { name: "Choose the Year" }).selectOption(String(day.getFullYear()));
+    await page.getByRole("combobox", { name: "Choose the Month" }).selectOption(String(day.getMonth()));
+    await page.getByRole("button", { name: new RegExp(format(day, "MMMM do, yyyy")) }).click();
+  };
+  const timedDay = await days.nth(16).getAttribute("data-day");
+  const [ty, tm, td] = timedDay!.split("-").map(Number);
+  await side.getByRole("button", { name: "Add Post" }).click();
+  await side.getByLabel("Title").fill("Q and A");
+  await pick(side.getByLabel("Where"), "TikTok");
+  await side.getByLabel("Pick A Time").check();
+  const dayAndTime = side.getByRole("group", { name: "Day and time" });
+  await pickDay(dayAndTime, new Date(ty, tm - 1, td));
+  await dayAndTime.getByLabel("Time").fill("14:30");
+  await side.getByRole("button", { name: "Add Post" }).click();
+  await expect(
+    days.nth(16).getByRole("button", { name: /Q and A, TikTok at 2:30 PM/ }),
+  ).toBeVisible();
+  await side.getByRole("group", { name: "When" }).getByLabel("Time").fill("15:00");
+  await expect(days.nth(16).getByRole("button", { name: /Q and A, TikTok at 3 PM/ })).toBeVisible();
+  await side.getByRole("button", { name: "Back" }).click();
 
   // A project slot dragged onto a day is due then.
   const episode = side

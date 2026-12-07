@@ -35,8 +35,8 @@ export const CONTENT_KINDS: ContentKind[] = [
   },
   {
     id: "talks",
-    label: "Sermons or Talks",
-    detail: "Services, keynotes, panels and lectures",
+    label: "Talks and Webinars",
+    detail: "Webinars, sermons, keynotes, panels and lectures",
     starters: ["recording-pack", "social-clips"],
     meetings: true,
   },

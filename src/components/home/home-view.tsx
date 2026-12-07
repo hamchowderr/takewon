@@ -19,18 +19,12 @@ import { RunStatusBadge } from "@/components/automations/run-status";
 import { FailureText } from "@/components/failure-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ItemList, ItemRow, MetaLine } from "@/components/ui/item-list";
 import { readStored, writeStored } from "@/lib/stored";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
-import { dayAndTime } from "@/lib/when";
+import { formatDuration } from "@/lib/catalog";
+import { dayAndTime, exactly } from "@/lib/when";
 
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
@@ -262,51 +256,31 @@ export function HomeView() {
                   it was working on.
                 </p>
               ) : (
-                <div className="bg-surface overflow-hidden rounded-xl px-2">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-muted-foreground text-xs font-normal">
-                          Automation
-                        </TableHead>
-                        <TableHead className="text-muted-foreground hidden text-xs font-normal sm:table-cell">
-                          Started
-                        </TableHead>
-                        <TableHead className="text-muted-foreground text-right text-xs font-normal">
-                          Status
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {summary.recentRuns.map((run) => (
-                        <TableRow key={run.runId} className="hover:bg-muted relative">
-                          <TableCell className="max-w-0 w-full py-2.5">
-                            {/* The link covers the whole row, so any part of it opens the run. */}
-                            <Link
-                              href={`/automations/${run.automationId}/runs/${run.runId}`}
-                              transitionTypes={["nav-forward"]}
-                              className="focus-visible:ring-ring/50 flex min-w-0 flex-col rounded-md outline-none after:absolute after:inset-0 focus-visible:ring-3"
-                            >
-                              <span className="truncate text-sm font-medium">
-                                {run.automationName}
-                              </span>
-                              <span className="text-muted-foreground truncate text-xs">
-                                {run.startedWith ?? "Started without a file"}
-                                <span className="sm:hidden"> · {dayAndTime(run.startedAt)}</span>
-                              </span>
-                            </Link>
-                          </TableCell>
-                          <TableCell className="text-muted-foreground hidden text-xs sm:table-cell">
-                            {dayAndTime(run.startedAt)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <RunStatusBadge status={run.status} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                <ItemList label="Latest runs">
+                  {summary.recentRuns.map((run) => (
+                    <ItemRow
+                      key={run.runId}
+                      data-run={run.runId}
+                      name={run.automationName}
+                      href={`/automations/${run.automationId}/runs/${run.runId}`}
+                      openLabel={`${run.automationName}, run from ${exactly(run.startedAt)}`}
+                      meta={
+                        <MetaLine>
+                          <span className="truncate">
+                            {run.startedWith ?? "Started without a file"}
+                          </span>
+                          <span title={exactly(run.startedAt)}>
+                            Started {dayAndTime(run.startedAt)}
+                          </span>
+                          {run.finishedAt && (
+                            <span>Took {formatDuration(run.finishedAt - run.startedAt)}</span>
+                          )}
+                        </MetaLine>
+                      }
+                      badges={<RunStatusBadge status={run.status} />}
+                    />
+                  ))}
+                </ItemList>
               )}
             </Section>
           </div>
