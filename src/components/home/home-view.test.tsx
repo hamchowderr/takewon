@@ -150,17 +150,23 @@ describe("the home page", () => {
     const links = within(latest).getAllByRole("link", { name: /Weekly clips/ });
     expect(links).toHaveLength(2);
     expect(links[0].getAttribute("href")).toBe("/automations/auto1/runs/run1");
-    expect(links[0].textContent).toContain("episode 1.mp4");
+    expect(links[0].closest("li")?.textContent).toContain("episode 1.mp4");
   });
 
-  test("shows each latest run as its own row card, not one shared grey box", () => {
-    answerQuery(api.home.summary, summary());
+  test("shows each latest run as its own row with what it worked on, when and how long", () => {
+    answerQuery(
+      api.home.summary,
+      summary({ recentRuns: [run(1, "done", { finishedAt: NOW - 60_000 + 95_000 })] }),
+    );
     renderInApp(<HomeView />);
-    const latest = screen.getByRole("region", { name: "Latest runs" });
-    const table = within(latest).getByRole("table", { name: "Latest runs" });
-    expect(table.getAttribute("data-rows")).toBe("spaced");
-    expect(table.closest(".bg-surface")).toBeNull();
-    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    const list = screen.getByRole("list", { name: "Latest runs" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain("episode 1.mp4");
+    expect(rows[0].textContent).toMatch(/Started (Today|Yesterday)/);
+    expect(rows[0].textContent).toContain("Took 1m 35s");
+    expect(within(rows[0]).getByText("Done")).toBeTruthy();
+    expect(list.closest(".bg-surface")).toBeNull();
   });
 
   test("shows no templates: those live on the Automations page", () => {
