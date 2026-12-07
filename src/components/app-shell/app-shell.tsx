@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useRef, useState, ViewTransition } from "rea
 import { useAgentContext } from "@/components/agent/agent-context";
 import { AgentTrigger, useAgentShortcut } from "@/components/agent/agent-rail";
 import { FullPageLoader } from "@/components/full-page-loader";
+import { FreeKeyOffer } from "@/components/plan/free-key-dialog";
 import { PageTourSlot, type TourId } from "@/components/tours/page-tour";
 import { AlertNotices, useUnseenAlerts } from "@/components/inbox/alert-notices";
 import {
@@ -125,6 +126,7 @@ function Shell({
   return (
     <SidebarProvider className="md:h-svh md:overflow-hidden">
       <DashboardTour>
+        <FreeKeyOffer />
         <RoomForAgent agentOpen={sideOpen} />
         <CloseMenuOnNavigate pathname={pathname} />
         <AlertNotices />
