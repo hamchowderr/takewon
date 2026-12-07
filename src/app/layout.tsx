@@ -13,6 +13,7 @@ import {
   PT_Sans,
   Roboto,
 } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
 import "./appearance.css";
 import { PRODUCT_NAME } from "@takewon/automation-core";
@@ -20,6 +21,7 @@ import { KeyboardInset } from "@/components/keyboard-inset";
 import { LOOK_HEAD_SCRIPT } from "@/lib/appearance";
 import { OfflinePage } from "@/components/offline-page";
 import { Providers } from "@/components/providers";
+import { initialConvexToken } from "@/lib/initial-token";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -111,6 +113,9 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  // Started here, read inside <Suspense>: the static shell streams at once and the app
+  // follows as soon as the token is read (cacheComponents keeps request data in Suspense).
+  const initialToken = initialConvexToken();
   return (
     <html
       lang="en"
@@ -123,7 +128,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: LOOK_HEAD_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+        <Suspense>
+          <Providers initialToken={initialToken}>{children}</Providers>
+        </Suspense>
         <OfflinePage />
         <KeyboardInset />
       </body>
