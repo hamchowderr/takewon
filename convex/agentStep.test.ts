@@ -1463,6 +1463,18 @@ describe("what an Agent step keeps of a run", () => {
     expect(tool).toMatchObject({ tool: "trim_video", jobIds: [jobId] });
     expect(last).toMatchObject({ rounds: 1 });
     expect(agent.agentLog!.every((entry) => entry.ms >= 0)).toBe(true);
+
+    // The run page gets the history with each tool's jobs and what they made. (The timers
+    // ran the clock past the first sign-in's expiry, so someone signs in now.)
+    const viewer = await addPerson(t, "Ana Lee", [run.organizationId]);
+    const page = await viewer.as.query(api.runs.get, { runId: run._id });
+    const shown = page!.steps.find((one) => one._id === agent._id)!;
+    expect(shown.agentRan).toEqual(agent.agentRan);
+    expect(shown.agentTraceId).toBe(TRACE);
+    expect(shown.agentLog?.[1]).toMatchObject({
+      kind: "tool",
+      jobs: [{ _id: jobId, status: "done", outputs: ["https://files.example/out/trimmed.mp4"] }],
+    });
   });
 
   test("a tool told no without a job, and a failed call", async () => {

@@ -47,6 +47,8 @@ import { formatDuration } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
 import { AgentFiles, agentFilesSentence } from "./agent-files";
+import { AgentHistory } from "./agent-history";
+import { AgentTestResult } from "./agent-test-result";
 import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 import { nodeLook, RUN_TRIGGER_ICONS, TRIGGER_ID, TRIGGER_TINT } from "./flow-nodes";
@@ -620,6 +622,12 @@ export function RunSteps({
                     </Button>
                     <ReviewLink runStepId={step._id} />
                   </div>
+                )}
+                {node.kind === "agent" && !step.files && (
+                  <>
+                    <AgentTestResult step={step} toolsInput={node.input.tools} />
+                    <AgentHistory step={step} toolsInput={node.input.tools} />
+                  </>
                 )}
                 {step.files && (
                   <AgentFiles
