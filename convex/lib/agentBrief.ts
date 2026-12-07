@@ -1,5 +1,6 @@
 import {
   agentSettingsText,
+  businessText,
   captionSetupText,
   motionSetupText,
   NO_AGENT_SETTINGS,
@@ -72,7 +73,14 @@ export async function agentBriefWith(
     : null;
   // The team's saved looks, so the agent can put a video into one by name.
   const looks = savedLooksText(await teamLooksOf(ctx, organizationId));
-  const text = [ownText, agentSettingsText(agent), captions, motion, looks]
+  const text = [
+    ownText,
+    agentSettingsText(agent),
+    businessText(settings?.business),
+    captions,
+    motion,
+    looks,
+  ]
     .filter(Boolean)
     .join("\n\n");
   // A blocked skill never reaches the agent, whatever version it sits in.

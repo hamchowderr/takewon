@@ -3,12 +3,13 @@
 import { api } from "@convex/_generated/api";
 import { useAction, useQuery } from "convex/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { FullPageLoader } from "@/components/full-page-loader";
 import { TOOLKIT_SETTINGS } from "@/components/settings/settings-pages";
 import { START_TOUR_SEARCH } from "@/components/app-shell/dashboard-tour";
 import { BrandStep } from "@/components/onboarding/brand-step";
+import { BusinessQuestions } from "@/components/onboarding/business-questions";
 import { ContentGoalsFlow } from "@/components/onboarding/content-goals-flow";
 import { CreateTeamForm } from "@/components/onboarding/create-team-form";
 import { PendingInvites } from "@/components/onboarding/pending-invites.paid";
@@ -17,14 +18,16 @@ import { TeamContext } from "@/lib/team-context";
 import { useGuardRedirect } from "@/lib/use-guard-redirect";
 import { useTeam } from "@/lib/use-team";
 
-// Name and brand, then the four content goals screens (content-goals-flow.tsx).
-const STEPS = 6;
+// Name and brand, the four questions about the business (business-questions.tsx), then
+// the four content goals screens (content-goals-flow.tsx).
+const STEPS = 10;
+const BUSINESS_STEPS = 4;
 
-type Stage = "brand" | "goals";
+type Stage = "brand" | "business" | "goals";
 
 /**
- * Setting up, in order: name the team, the brand every automation uses, then what the team
- * makes: where it posts, the ready-made automations that fit, and a first upload. Nobody
+ * Setting up, in order: name the team, the brand every automation uses, what the business
+ * does, who it is for and what it promises, then what the team makes: where it posts, the ready-made automations that fit, and a first upload. Nobody
  * is asked about a toolkit: a new team is put on the one the operator lends (when there is
  * one), and a team that wants its own sets it in Settings, under Toolkit. On a copy that
  * lends none, the last screen says automations start once a toolkit is connected there.
@@ -47,6 +50,7 @@ function Onboarding() {
   );
   const connectOurs = useAction(api.toolkitConnections.connectOurs);
   const [stage, setStage] = useState<Stage | null>(null);
+  const toGoals = useCallback(() => setStage("goals"), []);
   const asked = useRef(false);
 
   const signedOut = state.status === "signed-out";
@@ -85,7 +89,7 @@ function Onboarding() {
   // Once setting up is done, Home starts the tour of the dashboard for someone who has not
   // had it.
   const finishSetup = () => router.replace(`/${START_TOUR_SEARCH}`);
-  const toGoals = () => setStage("goals");
+  const toBusiness = () => setStage("business");
   // Uploads go to the toolkit's storage, so the first upload needs one: ours (being
   // connected now) or the team's own.
   const hasToolkit = (connections?.length ?? 0) > 0 || offersOurs === true;
@@ -124,19 +128,27 @@ function Onboarding() {
                 uses them by itself.
               </p>
             </div>
-            <BrandStep organizationId={state.team.id} onDone={toGoals} />
+            <BrandStep organizationId={state.team.id} onDone={toBusiness} />
             <p className="text-muted-foreground text-sm">
               Fonts, card template, intro, outro and music can be added later on the Brand page.
             </p>
-            <Button variant="ghost" className="w-full" onClick={toGoals}>
+            <Button variant="ghost" className="w-full" onClick={toBusiness}>
               Skip for now
             </Button>
           </TeamContext.Provider>
         )}
+        {current === "business" && state.status === "ready" && (
+          <BusinessQuestions
+            organizationId={state.team.id}
+            stepsBefore={2}
+            stepsTotal={STEPS}
+            onDone={toGoals}
+          />
+        )}
         {current === "goals" && state.status === "ready" && (
           <ContentGoalsFlow
             organizationId={state.team.id}
-            stepsBefore={2}
+            stepsBefore={2 + BUSINESS_STEPS}
             stepsTotal={STEPS}
             hasToolkit={hasToolkit}
             onFinish={finishSetup}

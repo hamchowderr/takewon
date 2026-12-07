@@ -417,6 +417,52 @@ describe("the Agent page", () => {
       );
     });
 
+    test("shows the business answers first, and an owner changes and saves them", async () => {
+      hosted();
+      serve();
+      answerQuery(api.business.get, {
+        about: "We bake sourdough.",
+        answered: true,
+        canEdit: true,
+      });
+      renderInApp(<AgentView />);
+      const user = userEvent.setup();
+      await openTab("Knowledge");
+      const section = await screen.findByRole("region", { name: "About Your Business" });
+      const about = within(section).getByRole("textbox", { name: "What do you do?" });
+      expect(about).toHaveValue("We bake sourdough.");
+      const save = within(section).getByRole("button", { name: "Save" });
+      expect(save).toBeDisabled();
+      await user.type(
+        within(section).getByRole("textbox", { name: "Who is it for?" }),
+        "Neighbours",
+      );
+      await user.click(save);
+      await waitFor(() =>
+        expect(mutationOf(api.business.save)).toHaveBeenCalledWith({
+          organizationId: TEAM.id,
+          about: "We bake sourdough.",
+          audience: "Neighbours",
+          promise: "",
+          links: "",
+        }),
+      );
+    });
+
+    test("a member reads the business answers but cannot change them", async () => {
+      hosted();
+      serve();
+      answerQuery(api.business.get, { about: "We bake.", answered: true, canEdit: false });
+      renderInApp(<AgentView />);
+      await openTab("Knowledge");
+      const section = await screen.findByRole("region", { name: "About Your Business" });
+      expect(within(section).getByText(/Only a team owner or admin/)).toBeInTheDocument();
+      expect(within(section).queryByRole("button", { name: "Save" })).toBeNull();
+      expect(within(section).getByRole("textbox", { name: "What do you do?" })).toHaveAttribute(
+        "readonly",
+      );
+    });
+
     test("says so when the agent can't be reached", async () => {
       hosted();
       serve({ knowledge: null });

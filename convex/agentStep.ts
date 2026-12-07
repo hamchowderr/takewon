@@ -9,6 +9,7 @@ import {
   guessCost,
   nodeTypeOf,
   transcriptText,
+  businessText,
 } from "@takewon/automation-core";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
@@ -160,10 +161,14 @@ export const load = internalQuery({
           step: step._id,
           ...(step.agentTraceId ? { traceId: step.agentTraceId } : {}),
         },
-        teamInstructions: (agent?.content.instructions ?? team?.agent?.houseRules ?? "").slice(
-          0,
-          8000,
-        ),
+        // The team's own instructions, then what it said about its business.
+        teamInstructions: [
+          agent?.content.instructions ?? team?.agent?.houseRules ?? "",
+          businessText(team?.business) ?? "",
+        ]
+          .filter((part) => part.trim())
+          .join("\n\n")
+          .slice(0, 8000),
         skills: (agent?.content.skills ?? []).map((skill) => ({
           name: skill.name,
           description: skill.description,

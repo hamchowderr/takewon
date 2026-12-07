@@ -17,6 +17,7 @@ import {
   transcriptText,
   type Word,
   wordsFromSegments,
+  businessText,
 } from "@takewon/automation-core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -141,7 +142,10 @@ export const loadPick = internalQuery({
       title: fileName ?? run.automationName,
       askedBy: run.startedBy ?? "automation",
       unattended: run.startedBy === null && run.test === undefined,
-      houseRules: settings?.agent?.houseRules ?? "",
+      // The house rules, then what the team said about its business.
+      houseRules: [settings?.agent?.houseRules ?? "", businessText(settings?.business) ?? ""]
+        .filter((part) => part.trim())
+        .join("\n\n"),
       // The model the team picked in Settings > Agent; the agent server decides whether
       // picks can run on it.
       model: settings?.agent?.model ?? null,

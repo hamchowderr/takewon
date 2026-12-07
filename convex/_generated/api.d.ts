@@ -26,6 +26,7 @@ import type * as blocks from "../blocks.js";
 import type * as brandKits from "../brandKits.js";
 import type * as broadcasts from "../broadcasts.js";
 import type * as broll from "../broll.js";
+import type * as business from "../business.js";
 import type * as calendar from "../calendar.js";
 import type * as captionTranslation from "../captionTranslation.js";
 import type * as carousels from "../carousels.js";
@@ -289,6 +290,7 @@ declare const fullApi: ApiFromModules<{
   brandKits: typeof brandKits;
   broadcasts: typeof broadcasts;
   broll: typeof broll;
+  business: typeof business;
   calendar: typeof calendar;
   captionTranslation: typeof captionTranslation;
   carousels: typeof carousels;
