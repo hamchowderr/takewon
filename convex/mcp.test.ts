@@ -232,6 +232,9 @@ describe("the MCP server", () => {
       "it does not create video or pictures",
     );
     expect(hello.body.result.instructions).not.toMatch(/generat|writes a new motion graphic/i);
+    // ChatGPT offered to make a picture itself and "animate" it with Image to video.
+    expect(hello.body.result.instructions).toContain("it does not make new video, images, voices or music");
+    expect(hello.body.result.instructions).toContain("does not post to social networks");
     expect(hello.body.result.capabilities.extensions).toEqual({
       "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
       "io.modelcontextprotocol/skills": {},
