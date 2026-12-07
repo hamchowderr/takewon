@@ -42,6 +42,7 @@ import { agentStepAgent } from './takewon/agent-step';
 import { scheduleHooks } from './takewon/schedule-gate';
 import { MODEL_ALLOWLIST } from './lib/model-allowlist';
 import { teamModelFor, teamSection } from './takewon/team-brief';
+import { applyToolSettings, teamToolSettingsFor } from './takewon/tool-settings';
 import { turnContextSections } from './lib/turn-context';
 import {
   createObservabilityStore,
@@ -134,6 +135,11 @@ const chatServerDeps: ChatServerDeps = {
   modelAllowlist: MODEL_ALLOWLIST,
   // A team's own pick (Settings → Agent in the dashboard), when the composer sends none.
   modelFor: (resourceId) => teamModelFor(resourceId, MODEL_ALLOWLIST),
+  // The team's tool settings from the Agent page (takewon/tool-settings.ts).
+  prepareSession: async (session, resourceId, trying) => {
+    const settings = await teamToolSettingsFor(resourceId, trying);
+    if (settings) await applyToolSettings(session, settings);
+  },
 };
 
 const auth = createServerAuth(env.MASTRA_JWT_SECRET, CHAT_RESOURCE_ID);

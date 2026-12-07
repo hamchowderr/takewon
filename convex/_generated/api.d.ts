@@ -14,6 +14,7 @@ import type * as agentScreen from "../agentScreen.js";
 import type * as agentSites from "../agentSites.js";
 import type * as agentStep from "../agentStep.js";
 import type * as agentStudio from "../agentStudio.js";
+import type * as agentTools from "../agentTools.js";
 import type * as aiSpend from "../aiSpend.js";
 import type * as alerts from "../alerts.js";
 import type * as anthropicKey from "../anthropicKey.js";
@@ -276,6 +277,7 @@ declare const fullApi: ApiFromModules<{
   agentSites: typeof agentSites;
   agentStep: typeof agentStep;
   agentStudio: typeof agentStudio;
+  agentTools: typeof agentTools;
   aiSpend: typeof aiSpend;
   alerts: typeof alerts;
   anthropicKey: typeof anthropicKey;

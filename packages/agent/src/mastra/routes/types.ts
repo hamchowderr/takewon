@@ -119,6 +119,13 @@ export type ChatServerDeps = {
   modelFor?: (resourceId: string | undefined) => Promise<string | null>;
 
   /**
+   * OPTIONAL — rules a turn's Session gets before it runs, for one user (the resource id),
+   * and for the Try It panel the version being tried. Use it for tool permissions kept
+   * outside the chat, such as a team's settings; it writes them on the Session itself.
+   */
+  prepareSession?: (session: Session, resourceId: string | undefined, trying: unknown) => Promise<void>;
+
+  /**
    * OPTIONAL — work threads (lib/work-threads.ts). The Session a work thread runs on, for
    * one user (the resource id; undefined is the shared user), or undefined when the thread
    * is not a work thread. With it, `/stream`, `/approve` and `/answer` reach a work

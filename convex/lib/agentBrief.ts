@@ -5,12 +5,13 @@ import {
   NO_AGENT_SETTINGS,
   savedLooksText,
   skillContent,
+  toolSettingsOf,
   teamInstructionsText,
   type TeamAgentContent,
 } from "@takewon/automation-core";
 import { v } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
-import { agentSkillValidator } from "../schema";
+import { agentSkillValidator, toolSettingValidator } from "../schema";
 import { captionSetupOf } from "./captions";
 import { PLAN_PREFIX, planModelId } from "./chatgptPlan";
 import { getEdition } from "./edition";
@@ -38,6 +39,8 @@ export const agentBriefValidator = v.object({
   text: v.union(v.string(), v.null()),
   // The team's own skills, from its published version (teamAgent.ts).
   skills: v.array(agentSkillValidator),
+  // What each agent tool is set to (agentTools.ts), every tool listed.
+  tools: v.record(v.string(), toolSettingValidator),
 });
 
 /**
@@ -82,5 +85,10 @@ export async function agentBriefWith(
     !planModelOptions(settings).some((option) => option.id === agent.model)
       ? null
       : agent.model;
-  return { model, text: text || null, skills };
+  // Tool settings apply at once, to ordinary turns and Try It alike.
+  const teamAgent = await ctx.db
+    .query("teamAgents")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .first();
+  return { model, text: text || null, skills, tools: toolSettingsOf(teamAgent?.tools) };
 }

@@ -104,6 +104,19 @@ describe('/agent-controller/stream', () => {
     expect(unknown.mode.switch).not.toHaveBeenCalled();
   });
 
+  it("applies the host's session rules before the message is sent, with the Try It version", async () => {
+    const order: string[] = [];
+    const session = fakeSession(async () => {
+      order.push('send');
+    });
+    const prepareSession = vi.fn(async () => {
+      order.push('prepare');
+    });
+    await run(session, { text: 'hi' }, undefined, { prepareSession });
+    expect(prepareSession).toHaveBeenCalledWith(session, undefined, undefined);
+    expect(order).toEqual(['prepare', 'send']);
+  });
+
   it('passes the Search toggle as webSearch on the request context, only when on', async () => {
     const on = fakeSession();
     await run(on, { text: 'hi', webSearch: true });

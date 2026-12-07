@@ -202,6 +202,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
           ) {
             await session.mode.switch({ modeId: mode });
           }
+          // The host's rules for this turn (a team's tool settings), on the thread it runs on.
+          if (deps.prepareSession) await deps.prepareSession(session, resourceIdOf(c), trying);
           await session.sendMessage({
             content: text,
             ...(messageFiles ? { files: messageFiles } : {}),
