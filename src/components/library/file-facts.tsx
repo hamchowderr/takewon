@@ -35,18 +35,42 @@ export function fileFacts(details: FileDetails, size?: number | null): Fact[] {
   return facts;
 }
 
-/** The numbers as small labels, each with its own icon and its name on hover. */
+/**
+ * The numbers as small labels, each with its own icon and its name on hover. Inline, they
+ * are one line of text with dots between, for a row of details.
+ */
 export function FileFacts({
   details,
   size,
   className,
+  inline = false,
 }: {
   details: FileDetails;
   size?: number | null;
   className?: string;
+  inline?: boolean;
 }) {
   const facts = fileFacts(details, size);
   if (facts.length === 0) return null;
+  if (inline) {
+    return (
+      <ul
+        aria-label="About the file"
+        className={cn("flex flex-wrap items-center gap-x-1.5 tabular-nums", className)}
+      >
+        {facts.map(({ name, value }, index) => (
+          <li key={name} title={name} aria-label={`${name}: ${value}`} className="flex gap-1.5">
+            {index > 0 && (
+              <span aria-hidden="true" className="text-muted-foreground">
+                ·
+              </span>
+            )}
+            {value}
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <ul aria-label="About the file" className={cn("flex flex-wrap gap-1.5", className)}>
       {facts.map(({ name, value, icon: Icon }) => (

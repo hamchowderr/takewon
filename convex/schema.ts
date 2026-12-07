@@ -1210,6 +1210,48 @@ export default defineSchema({
         pickedUpAt: v.optional(v.number()),
       }),
     ),
+    // What an Agent step did, oldest first (the newest 60 kept): each time it asked the
+    // agent, and each tool it used. Shown on the run page.
+    agentLog: v.optional(
+      v.array(
+        v.union(
+          v.object({
+            kind: v.literal("asked"),
+            at: v.number(),
+            ms: v.number(),
+            // What came back: the answer, a tool it wants to use, or no answer.
+            outcome: v.union(v.literal("answered"), v.literal("paused"), v.literal("failed")),
+            rounds: v.optional(v.number()),
+            model: v.optional(v.string()),
+            spent: v.number(),
+            error: v.optional(v.string()),
+          }),
+          v.object({
+            kind: v.literal("tool"),
+            tool: v.string(),
+            at: v.number(),
+            ms: v.number(),
+            // "done": it ran; "test": a test skipped sending; "failed": it failed, was
+            // refused or a person said no (error says which).
+            outcome: v.union(v.literal("done"), v.literal("test"), v.literal("failed")),
+            decided: v.optional(v.union(v.literal("approved"), v.literal("declined"))),
+            jobIds: v.array(v.id("jobs")),
+            error: v.optional(v.string()),
+          }),
+        ),
+      ),
+    ),
+    // What an Agent step ran with: the team agent's published version, the automation's
+    // live version when the run started, and the model. Set on its first call.
+    agentRan: v.optional(
+      v.object({
+        teamVersion: v.union(v.null(), v.number()),
+        automationVersion: v.union(v.null(), v.number()),
+        model: v.optional(v.string()),
+      }),
+    ),
+    // The agent server's trace of this step, one across its pauses, to find it in the logs.
+    agentTraceId: v.optional(v.string()),
     // How a person (or the time limit) last decided a tool the agent asked to use; kept
     // after the pause ends, so chat messages about it can say how it went.
     toolDecided: v.optional(v.union(v.literal("approved"), v.literal("declined"))),

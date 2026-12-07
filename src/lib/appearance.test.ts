@@ -138,7 +138,75 @@ describe("the styles", () => {
       expect(contrast(oklchToRgb(l, c, h), on), name).toBeGreaterThanOrEqual(4.5);
     }
   });
+  // The tints a theme color puts on the quiet tones (appearance.css), as oklab mixes.
+  const LIGHT = { background: [1, 0, 0], sidebar: [0.985, 0, 0], foreground: [0.145, 0, 0] };
+  const DARK = { background: [0.145, 0, 0], sidebar: [0.205, 0, 0], foreground: [0.985, 0, 0] };
+  const tints = [
+    ["light", LIGHT, 0, { selected: 0.16, sidebar: 0.22, accent: 0.1 }],
+    ["dark", DARK, 0.12, { selected: 0.22, sidebar: 0.24, accent: 0.14 }],
+  ] as const;
+
+  test("the rules put the color on the tones these checks use", () => {
+    for (const token of ["--selected", "--sidebar-accent", "--accent", "--picked"]) {
+      expect(css, token).toMatch(new RegExp(`html\\[data-look-color\\] \\{[^}]*${token}:`));
+    }
+    expect(css).toContain("--selected: color-mix(in oklab, var(--primary) 16%");
+    expect(css).toContain("--sidebar-accent: color-mix(in oklab, var(--primary) 22%");
+    expect(css).toContain("--selected: color-mix(in oklab, var(--primary) 22%");
+    expect(css).toContain("--sidebar-accent: color-mix(in oklab, var(--primary) 24%");
+    expect(css).toContain("--primary: oklch(calc(var(--look-l) + 0.12)");
+  });
+
+  test("in dark, dark text on every lighter theme color passes 4.5:1", () => {
+    for (const [name, [l, c, h]] of Object.entries(ACCENTS)) {
+      const on = oklchToRgb(0.15, 0.03, h);
+      expect(contrast(oklchToRgb(l + 0.12, c, h), on), name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test("tinted text on every tinted tone passes 4.5:1, in light and dark", () => {
+    for (const [mode, page, lift, share] of tints) {
+      for (const [name, [l, c, h]] of Object.entries(ACCENTS)) {
+        const primary = oklchToLab(l + lift, c, h);
+        const text = mix(primary, page.foreground, 0.55);
+        for (const [tone, base] of [
+          ["selected", page.background],
+          ["sidebar", page.sidebar],
+          ["accent", page.background],
+        ] as const) {
+          const fill = mix(primary, base, share[tone]);
+          expect(
+            contrast(labToRgb(fill), labToRgb(text)),
+            `${mode} ${name} ${tone}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  test("a picked tone is plainly different from the page around it", () => {
+    for (const [mode, page, lift, share] of tints) {
+      for (const [name, [l, c, h]] of Object.entries(ACCENTS)) {
+        const fill = mix(oklchToLab(l + lift, c, h), page.sidebar, share.sidebar);
+        expect(Math.hypot(fill[1], fill[2]), `${mode} ${name}`).toBeGreaterThan(0.025);
+      }
+    }
+  });
 });
+
+function oklchToLab(l: number, c: number, h: number): number[] {
+  return [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)];
+}
+
+/** color-mix(in oklab, one share%, two). */
+function mix(one: number[], two: number[], share: number): number[] {
+  return one.map((value, i) => value * share + two[i] * (1 - share));
+}
+
+function labToRgb([l, a, b]: number[]): number[] {
+  const h = (Math.atan2(b, a) * 180) / Math.PI;
+  return oklchToRgb(l, Math.hypot(a, b), h);
+}
 
 function oklchToRgb(l: number, c: number, h: number): number[] {
   const a = c * Math.cos((h * Math.PI) / 180);

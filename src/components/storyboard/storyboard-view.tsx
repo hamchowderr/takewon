@@ -263,7 +263,7 @@ function ScriptEditor({ board }: { board: Board }) {
 function Tallies({ board }: { board: Board }) {
   const shown = PARTS.filter(({ part }) => board.totals[part].all > 0);
   return (
-    <ul className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4" aria-label="Progress">
+    <ul className="flex flex-col gap-3 px-2" aria-label="Progress">
       {shown.map(({ part }) => {
         const { done, all } = board.totals[part];
         return (
@@ -617,7 +617,20 @@ function SuggestScenes({ board }: { board: Board }) {
   );
 }
 
-function StoryboardBoard({ board, actions }: { board: Board; actions?: ReactNode }) {
+/**
+ * A storyboard: chapters and progress, the chapter's takes, and the preview. With `fill`
+ * the board takes the rest of the screen and each column scrolls on its own, as an editor
+ * does, so the preview stays beside the takes however long the chapter is.
+ */
+function StoryboardBoard({
+  board,
+  actions,
+  fill = false,
+}: {
+  board: Board;
+  actions?: ReactNode;
+  fill?: boolean;
+}) {
   const setDetails = useMutation(api.storyboards.setDetails);
   const [view, setView] = useState<"board" | "script">("board");
   const [picked, setPicked] = useState<Id<"storyboardChapters"> | null>(null);
@@ -678,9 +691,15 @@ function StoryboardBoard({ board, actions }: { board: Board; actions?: ReactNode
       {view === "script" ? (
         <ScriptEditor board={board} />
       ) : (
-        <>
-          <Tallies board={board} />
-          <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_20rem]">
+        <div
+          data-storyboard-board
+          className={cn(
+            "grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_20rem] 2xl:grid-cols-[15rem_minmax(0,1fr)_24rem]",
+            fill &&
+              "xl:h-[calc(100dvh-15.5rem)] xl:*:min-h-0 xl:*:overflow-y-auto xl:*:overscroll-contain",
+          )}
+        >
+          <div className="flex min-w-0 flex-col gap-6">
             <ChapterList
               board={board}
               selected={chapter._id}
@@ -689,43 +708,44 @@ function StoryboardBoard({ board, actions }: { board: Board; actions?: ReactNode
                 setOpenTake(null);
               }}
             />
-            <section aria-label={chapter.title} className="flex min-w-0 flex-col gap-3">
-              <ChapterHeader
-                key={chapter._id + chapter.title}
-                chapter={chapter}
-                index={chapterIndex}
-                total={board.chapters.length}
-                canRemove={board.chapters.length > 1}
-              />
-              {chapter.takes.length === 0 ? (
-                <p className="text-muted-foreground rounded-xl bg-surface px-4 py-3 text-sm">
-                  No takes in this chapter yet. Add the first one below.
-                </p>
-              ) : (
-                <ol className="flex flex-col gap-2" aria-label="Takes">
-                  {chapter.takes.map((take) => (
-                    <TakeRow
-                      key={take._id}
-                      take={take}
-                      boardId={board._id}
-                      organizationId={board.organizationId}
-                      open={openTake === take._id}
-                      onToggle={() =>
-                        setOpenTake((current) => (current === take._id ? null : take._id))
-                      }
-                      first={take._id === allTakes[0]?._id}
-                      last={take._id === allTakes.at(-1)?._id}
-                    />
-                  ))}
-                </ol>
-              )}
-              <AddTake chapterId={chapter._id} />
-            </section>
-            <div className="lg:col-span-2 xl:col-span-1">
-              <SidePanel board={board} chapter={chapter} />
-            </div>
+            <Tallies board={board} />
           </div>
-        </>
+          <section aria-label={chapter.title} className="flex min-w-0 flex-col gap-3">
+            <ChapterHeader
+              key={chapter._id + chapter.title}
+              chapter={chapter}
+              index={chapterIndex}
+              total={board.chapters.length}
+              canRemove={board.chapters.length > 1}
+            />
+            {chapter.takes.length === 0 ? (
+              <p className="text-muted-foreground rounded-xl bg-surface px-4 py-3 text-sm">
+                No takes in this chapter yet. Add the first one below.
+              </p>
+            ) : (
+              <ol className="flex flex-col gap-2" aria-label="Takes">
+                {chapter.takes.map((take) => (
+                  <TakeRow
+                    key={take._id}
+                    take={take}
+                    boardId={board._id}
+                    organizationId={board.organizationId}
+                    open={openTake === take._id}
+                    onToggle={() =>
+                      setOpenTake((current) => (current === take._id ? null : take._id))
+                    }
+                    first={take._id === allTakes[0]?._id}
+                    last={take._id === allTakes.at(-1)?._id}
+                  />
+                ))}
+              </ol>
+            )}
+            <AddTake chapterId={chapter._id} />
+          </section>
+          <div className="lg:col-span-2 xl:col-span-1">
+            <SidePanel board={board} chapter={chapter} />
+          </div>
+        </div>
       )}
     </div>
   );
@@ -809,5 +829,7 @@ export function UploadStoryboard({
       </p>
     );
   }
-  return <StoryboardBoard board={board} actions={<DraftAgain libraryItemId={libraryItemId} />} />;
+  return (
+    <StoryboardBoard board={board} actions={<DraftAgain libraryItemId={libraryItemId} />} fill />
+  );
 }
