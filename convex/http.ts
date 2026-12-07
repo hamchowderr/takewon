@@ -27,6 +27,7 @@ import { preflight, protectedResource } from "./oauth";
 import { hasBetaSecret, readBetaSignUp } from "./lib/betaSignUp";
 import { slackSettingsUrl } from "./lib/slackApp";
 import { canIssue } from "./licenceIssuing";
+import { stripeInvoicePaid } from "./licenceStripe";
 
 const http = httpRouter();
 
@@ -1354,6 +1355,9 @@ http.route({ pathPrefix: "/factory/tickets/", method: "POST", handler: ticketFix
 // The licence service's free key: a self-hosted copy's backend asks for a Registered key
 // for its owner, server to server (licenceIssuing.register). Only the deployment holding
 // the signing key answers; every other copy says there is nothing here.
+// Stripe: a paid takewon Business invoice buys one emailed Business key.
+http.route({ path: "/stripe/licence-invoice", method: "POST", handler: stripeInvoicePaid });
+
 http.route({
   path: "/licence/register",
   method: "POST",

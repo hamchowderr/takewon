@@ -222,6 +222,19 @@ describe("the MCP server", () => {
       "draft_style",
       "draft_edit_style",
     ]);
+    // Directories bar connectors that make images, video or audio with AI models: takewon
+    // edits the team's own recordings, and its words must say so.
+    const described = listed.body.result.tools as { name: string; description: string }[];
+    for (const { description } of described) {
+      expect(description).not.toMatch(/generat/i);
+    }
+    expect(described.find(({ name }) => name === "draft_style")?.description).toContain(
+      "it does not create video or pictures",
+    );
+    expect(hello.body.result.instructions).not.toMatch(/generat|writes a new motion graphic/i);
+    // ChatGPT offered to make a picture itself and "animate" it with Image to video.
+    expect(hello.body.result.instructions).toContain("it does not make new video, images, voices or music");
+    expect(hello.body.result.instructions).toContain("does not post to social networks");
     expect(hello.body.result.capabilities.extensions).toEqual({
       "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
       "io.modelcontextprotocol/skills": {},

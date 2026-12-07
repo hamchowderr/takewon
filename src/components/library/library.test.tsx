@@ -329,6 +329,41 @@ describe("a library file", () => {
     answerQuery(api.automations.list, [{ _id: "a1", name: "Podcast clips" }]);
   });
 
+  test("the automations that ran on it are in a Runs tab with their count", () => {
+    answerQuery(api.library.runsOnFile, {
+      itemId: "i1",
+      runs: [
+        {
+          _id: "run1",
+          automationId: "auto1",
+          automationName: "Podcast clips",
+          status: "done",
+          byHand: false,
+          followed: false,
+          made: 3,
+        },
+      ],
+      suggested: [],
+    });
+    renderInApp(<LibraryItemView itemId={"i1" as never} />);
+    // Details open first, with the actions beside the name, not below the details.
+    expect(screen.getByRole("tab", { name: "Details" }).getAttribute("data-state")).toBe("active");
+    expect(screen.getByRole("button", { name: "Run an automation" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Automations on this file" })).toBeNull();
+    openTab(/^Runs\s*1$/);
+    expect(
+      within(screen.getByRole("region", { name: "Automations on this file" })).getByText(
+        "Podcast clips",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("a file an automation made has no Runs tab", () => {
+    answerQuery(api.library.runsOnFile, null);
+    renderInApp(<LibraryItemView itemId={"i1" as never} />);
+    expect(screen.queryByRole("tab", { name: /^Runs/ })).toBeNull();
+  });
+
   test("shows what was made from it and what was said, and finds a word in it", () => {
     renderInApp(<LibraryItemView itemId={"i1" as never} search="pricing" />);
     // The words open first; what was made from it is a tab with its count.
@@ -496,7 +531,7 @@ describe("a library file", () => {
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openTab("Details");
     const box = screen.getByRole("textbox", { name: "Brief" });
-    expect(screen.getByText(/Best Moments, Chapters, Plan B-Roll/)).toBeTruthy();
+    expect(screen.getByText(/The planning steps follow it/)).toBeTruthy();
     const user = userEvent.setup();
     await user.type(box, "  Fast cuts. Keep the pricing story whole. ");
     fireEvent.blur(box);
@@ -581,7 +616,7 @@ describe("a library file", () => {
     expect(screen.queryByText("Shared by")).toBeNull();
   });
 
-  test("the file's numbers are labels, each with its own icon and name", () => {
+  test("the file's numbers are one line of the details, each with its name", () => {
     answerQuery(api.library.get, {
       ...DETAIL,
       details: {
@@ -608,7 +643,15 @@ describe("a library file", () => {
       "Sound: aac",
       "File size: 48 MB",
     ]);
-    expect(facts.every((fact) => fact.querySelector("svg"))).toBe(true);
+    // One line of text in the details, with each name on hover.
+    expect(facts.map((fact) => fact.getAttribute("title"))).toEqual([
+      "Length",
+      "Picture size",
+      "Frame rate",
+      "Format",
+      "Sound",
+      "File size",
+    ]);
   });
 
   test("a video with no sound says so", () => {
@@ -651,7 +694,7 @@ describe("a library file", () => {
     openWords();
     openTab("Storyboard");
     const board = screen.getByRole("region", { name: "Storyboard" });
-    expect(board.textContent).toContain("a line for every sentence, each with its own clip");
+    expect(board.textContent).toContain("drafted from what was said");
   });
 
   test("a file an automation made has no storyboard of its own", () => {

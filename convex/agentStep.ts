@@ -24,6 +24,7 @@ import {
   pickUpAgentStep,
 } from "./lib/agentStep";
 import { isFileStep, nodeOfStep } from "./lib/agentFiles";
+import { withEntry } from "./lib/agentLog";
 import { fileNames } from "./lib/fileNames";
 import { briefOf, startingItemOf } from "./lib/library";
 
@@ -112,8 +113,21 @@ export const load = internalQuery({
       });
     }
 
+    // The automation's live version when the run started.
+    let automationVersion: number | null = null;
+    for await (const version of ctx.db
+      .query("automationVersions")
+      .withIndex("by_automation_and_number", (q) => q.eq("automationId", run.automationId))
+      .order("desc")) {
+      if (version._creationTime <= run._creationTime) {
+        automationVersion = version.number;
+        break;
+      }
+    }
+
     const pause = step.agentPause;
     return {
+      ran: { teamVersion: agent?.number ?? null, automationVersion },
       // A paused run picked up with its tool's result carries on; otherwise it starts.
       ...(pause?.pickedUpAt
         ? {
@@ -142,6 +156,11 @@ export const load = internalQuery({
         tools: agentStepTools(node),
         // Memory for this automation; a test of the step reads it but adds nothing.
         ...(settings.memory ? { memory: { automation: run.automationId, write: !run.test } } : {}),
+        trace: {
+          run: run._id,
+          step: step._id,
+          ...(step.agentTraceId ? { traceId: step.agentTraceId } : {}),
+        },
         // The team's own instructions, then what it said about its business.
         teamInstructions: [
           agent?.content.instructions ?? team?.agent?.houseRules ?? "",
@@ -247,6 +266,15 @@ export const run = internalAction({
       return;
     }
     let spent = 0;
+    const startedAt = Date.now();
+    // What this call to the agent came to, for the step's history.
+    const call: {
+      outcome: "answered" | "paused" | "failed";
+      rounds?: number;
+      model?: string;
+      traceId?: string;
+      error?: string;
+    } = { outcome: "failed" };
     try {
       let response: Response;
       const path = loaded.resume ? "/takewon/agent-step/resume" : "/takewon/agent-step";
@@ -268,9 +296,17 @@ export const run = internalAction({
         paused?: AgentPaused;
         usage?: unknown;
         model?: unknown;
+        rounds?: unknown;
+        traceId?: unknown;
       } | null;
       if (result) spent = answerCost(result);
+      if (typeof result?.rounds === "number") call.rounds = result.rounds;
+      if (typeof result?.model === "string") call.model = result.model.slice(0, 100);
+      if (typeof result?.traceId === "string" && /^[0-9a-f]{1,32}$/.test(result.traceId)) {
+        call.traceId = result.traceId;
+      }
       if (response.ok && result?.paused) {
+        call.outcome = "paused";
         // The agent called one of the dashboard's tools: the step waits for it.
         await ctx.runMutation(internal.agentStep.paused, {
           runStepId: args.runStepId,
@@ -286,12 +322,19 @@ export const run = internalAction({
       if (!response.ok || !result?.answer || typeof result.answer !== "object") {
         throw new StepError("The agent did not answer.", response.status >= 500);
       }
+      call.outcome = "answered";
       await finish({ answer: result.answer as Record<string, unknown>, files: loaded.files });
     } catch (error) {
       if (!(error instanceof StepError)) throw error;
+      call.error = error.message;
       await finish({ error: error.message, tryAgain: error.tryAgain });
     } finally {
       await ctx.runMutation(internal.aiSpend.settle, { runStepId: args.runStepId, micros: spent });
+      await ctx.runMutation(internal.agentStep.noted, {
+        runStepId: args.runStepId,
+        call: { ...call, at: startedAt, ms: Date.now() - startedAt, spent },
+        ran: loaded.ran,
+      });
     }
   },
 });
@@ -333,5 +376,42 @@ export const pickUp = internalMutation({
   args: { runStepId: v.id("runSteps"), result: v.any() },
   handler: async (ctx, args) => {
     await pickUpAgentStep(ctx, args.runStepId, args.result);
+  },
+});
+
+/**
+ * Keeps one call to the agent in the step's history, with the versions it ran with and the
+ * trace, and writes it to the logs with the trace id so the trace can be found from there.
+ */
+export const noted = internalMutation({
+  args: {
+    runStepId: v.id("runSteps"),
+    call: v.object({
+      at: v.number(),
+      ms: v.number(),
+      outcome: v.union(v.literal("answered"), v.literal("paused"), v.literal("failed")),
+      rounds: v.optional(v.number()),
+      model: v.optional(v.string()),
+      spent: v.number(),
+      traceId: v.optional(v.string()),
+      error: v.optional(v.string()),
+    }),
+    ran: v.object({
+      teamVersion: v.union(v.null(), v.number()),
+      automationVersion: v.union(v.null(), v.number()),
+    }),
+  },
+  handler: async (ctx, args) => {
+    const step = await ctx.db.get(args.runStepId);
+    if (!step) return;
+    const { traceId, ...call } = args.call;
+    await ctx.db.patch(step._id, {
+      agentLog: withEntry(step, { kind: "asked", ...call }),
+      agentRan: step.agentRan ?? { ...args.ran, ...(call.model ? { model: call.model } : {}) },
+      ...(traceId && !step.agentTraceId ? { agentTraceId: traceId } : {}),
+    });
+    console.log(
+      `agent step ${call.outcome}: run ${step.runId}, step ${step._id}, ${call.rounds ?? 0} rounds, ${call.ms} ms, trace ${traceId ?? step.agentTraceId ?? "none"}`,
+    );
   },
 });

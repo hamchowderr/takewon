@@ -1397,3 +1397,158 @@ describe("later steps reading an Agent step's answer for each file", () => {
     expect(steps.agent.answer).toBeUndefined();
   });
 });
+
+describe("what an Agent step keeps of a run", () => {
+  const TRACE = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+  test("a tool used and an answer: each call and the tool, with versions and the trace", async () => {
+    vi.useFakeTimers();
+    const asked = agentReplies([
+      {
+        body: {
+          paused: { ...PAUSED, input: { file: "interview cut.mp4", end: "00:00:30" } },
+          rounds: 2,
+          traceId: TRACE,
+        },
+      },
+      { body: { answer: { text: "Trimmed." }, rounds: 1, traceId: TRACE } },
+    ]);
+    const { t, start, state, automationId } = await setUp({ prompt: "Trim it.", tools: [TRIM] });
+    await t.run(async (ctx) => {
+      const automation = (await ctx.db.get(automationId))!;
+      await ctx.db.insert("automationVersions", {
+        automationId,
+        organizationId: automation.organizationId,
+        number: 3,
+        name: automation.name,
+        trigger: automation.trigger,
+        nodes: automation.nodes,
+        edges: automation.edges,
+        source: "saved",
+        byId: automation.createdBy,
+        byName: "Maya Ortiz",
+      });
+    });
+    await connectToolkit(t);
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const jobId = (await state()).agent.jobIds.at(-1)!;
+    await t.mutation(internal.jobs.finish, {
+      jobId,
+      ok: true,
+      result: "https://files.example/out/trimmed.mp4",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    // The first call names the run and step; the one after the pause keeps the same trace.
+    expect(asked[0].body.trace).toEqual({ run: expect.any(String), step: expect.any(String) });
+    expect(asked[1].body.trace).toMatchObject({ traceId: TRACE });
+    const { agent, run } = await state();
+    expect(asked[0].body.trace).toEqual({ run: run._id, step: agent._id });
+    expect(agent.status).toBe("done");
+    expect(agent.agentTraceId).toBe(TRACE);
+    expect(agent.agentRan).toEqual({
+      teamVersion: null,
+      automationVersion: 3,
+      model: "anthropic/claude-haiku-5-5",
+    });
+    expect(agent.agentLog?.map((entry) => [entry.kind, entry.outcome])).toEqual([
+      ["asked", "paused"],
+      ["tool", "done"],
+      ["asked", "answered"],
+    ]);
+    const [first, tool, last] = agent.agentLog!;
+    expect(first).toMatchObject({ rounds: 2, model: "anthropic/claude-haiku-5-5" });
+    expect(first.kind === "asked" && first.spent).toBeGreaterThan(0);
+    expect(tool).toMatchObject({ tool: "trim_video", jobIds: [jobId] });
+    expect(last).toMatchObject({ rounds: 1 });
+    expect(agent.agentLog!.every((entry) => entry.ms >= 0)).toBe(true);
+
+    // The run page gets the history with each tool's jobs and what they made. (The timers
+    // ran the clock past the first sign-in's expiry, so someone signs in now.)
+    const viewer = await addPerson(t, "Ana Lee", [run.organizationId]);
+    const page = await viewer.as.query(api.runs.get, { runId: run._id });
+    const shown = page!.steps.find((one) => one._id === agent._id)!;
+    expect(shown.agentRan).toEqual(agent.agentRan);
+    expect(shown.agentTraceId).toBe(TRACE);
+    expect(shown.agentLog?.[1]).toMatchObject({
+      kind: "tool",
+      jobs: [{ _id: jobId, status: "done", outputs: ["https://files.example/out/trimmed.mp4"] }],
+    });
+  });
+
+  test("a tool told no without a job, and a failed call", async () => {
+    vi.useFakeTimers();
+    agentReplies([
+      { body: { paused: { ...PAUSED, input: { file: "other.mp4" } } } },
+      { status: 400, body: { error: "no" } },
+    ]);
+    const { t, start, state } = await setUp({ prompt: "Trim it.", tools: [TRIM] });
+    await connectToolkit(t);
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent } = await state();
+    expect(agent.status).toBe("failed");
+    expect(agent.agentLog).toEqual([
+      expect.objectContaining({ kind: "asked", outcome: "paused" }),
+      expect.objectContaining({
+        kind: "tool",
+        outcome: "failed",
+        jobIds: [],
+        error: "Name one file by its exact name. The files are: interview cut.mp4.",
+      }),
+      expect.objectContaining({
+        kind: "asked",
+        outcome: "failed",
+        error: "The agent did not answer.",
+      }),
+    ]);
+    expect(agent.agentTraceId).toBeUndefined();
+  });
+
+  test("a step waiting on a person keeps its call, and the tool once someone decides", async () => {
+    vi.useFakeTimers();
+    agentReplies([
+      { body: { paused: { ...PAUSED, input: { file: "interview cut.mp4", end: "1" } } } },
+      { body: { answer: { text: "Left it." } } },
+    ]);
+    const { t, start, state, maya } = await setUp({
+      prompt: "Trim it.",
+      tools: [{ ...TRIM, askFirst: true }],
+    });
+    await connectToolkit(t);
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const waiting = await state();
+    expect(waiting.agent.status).toBe("waiting_approval");
+    expect(waiting.agent.agentLog?.map((entry) => entry.kind)).toEqual(["asked"]);
+
+    await maya.as.mutation(api.runs.decide, {
+      runStepId: waiting.agent._id,
+      approved: false,
+      reason: "Keep it whole.",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent } = await state();
+    expect(agent.agentLog?.[1]).toMatchObject({
+      kind: "tool",
+      outcome: "failed",
+      decided: "declined",
+      error: expect.stringContaining("Keep it whole."),
+    });
+    expect(agent.agentLog?.[2]).toMatchObject({ kind: "asked", outcome: "answered" });
+  });
+
+  test("keeps the newest entries, in the order they began", async () => {
+    const { withEntry, MAX_AGENT_LOG } = await import("./lib/agentLog");
+    const entry = (at: number) =>
+      ({ kind: "asked", at, ms: 1, outcome: "answered", spent: 0 }) as const;
+    const step = {
+      agentLog: Array.from({ length: MAX_AGENT_LOG }, (_, n) => entry(n + 10)),
+    } as unknown as Doc<"runSteps">;
+    const log = withEntry(step, entry(5));
+    expect(log).toHaveLength(MAX_AGENT_LOG);
+    expect(log[0].at).toBe(10);
+    expect(withEntry(step, entry(100)).at(-1)!.at).toBe(100);
+  });
+});
