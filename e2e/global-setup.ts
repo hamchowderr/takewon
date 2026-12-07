@@ -32,6 +32,20 @@ export default async function globalSetup() {
     }
   };
   set("SITE_URL", "http://localhost:3000");
+  // The free-key window opens once for whoever runs the copy; on the shared test backend it
+  // would sit over whichever test signs up first. e2e/free-key.spec.ts opens it on purpose.
+  // Retried: the backend can still be taking this version's functions.
+  for (let tries = 0; ; tries++) {
+    try {
+      execSync(`npx convex run freeKey:remember '{"copyId":"copy_e2e","skipped":true}'`, {
+        stdio: "ignore",
+      });
+      break;
+    } catch (error) {
+      if (tries >= 30) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
   set("BETTER_AUTH_SECRET", randomBytes(32).toString("hex"));
   set("CONNECTIONS_SECRET", randomBytes(32).toString("hex"));
   // Where Convex asks the agent when someone tags @Agent in a review. Always the test

@@ -7,7 +7,6 @@ import {
   grantedCalendar,
   GOOGLE_MEET_SCOPES,
   meetingTitle,
-  minutesOf,
   titleFromEvent,
 } from "./lib/googleMeet";
 import { addPerson, addTeam, backend } from "./test.setup";
@@ -125,11 +124,14 @@ beforeEach(() => {
       const after = /createdTime > '([^']+)'/.exec(q)?.[1];
       const all = Object.values(driveFiles)
         .filter((one) => String(one.mimeType).startsWith("video/") && !one.trashed)
-        .filter(
-          (one) =>
-            !q.includes("not 'me' in owners") ||
-            !(one.owners as { me?: boolean }[] | undefined)?.some((owner) => owner.me),
-        )
+        .filter((one) => {
+          const mine = Boolean(
+            (one.owners as { me?: boolean }[] | undefined)?.some((owner) => owner.me),
+          );
+          if (q.includes("not 'me' in owners")) return !mine;
+          if (q.includes("'me' in owners")) return mine;
+          return true;
+        })
         .filter((one) => !after || String(one.createdTime) > after)
         .sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
       const page = all.slice(from, from + size);
@@ -245,8 +247,12 @@ function meetingEnded({
       driveDestination: { file, exportUri: `https://drive.google.com/file/d/${file}/view` },
     },
   ];
+  // Meet puts the file in the organizer's Drive only once it has finished saving it.
+  if (state !== "FILE_GENERATED")
+    return { start, recordingName: `conferenceRecords/${id}/recordings/rec-${id}`, file };
   driveFiles[file] = {
     id: file,
+    owners: [{ displayName: "Owner", me: true }],
     name: `${title} (2026-11-18 10:02 GMT-8) - Recording`,
     size: "2000000",
     mimeType: "video/mp4",
@@ -267,14 +273,25 @@ describe("reading Google's answers", () => {
   });
 
   test("how long a recording ran, and whether every needed access was allowed", () => {
-    expect(minutesOf({ startTime: "2026-11-18T17:00:00Z", endTime: "2026-11-18T17:42:10Z" })).toBe(
-      42,
-    );
-    expect(minutesOf({ startTime: "2026-11-18T17:00:00Z" })).toBeNull();
     expect(grantedAll(GOOGLE_MEET_SCOPES.join(" "))).toBe(true);
     expect(grantedAll("openid email https://www.googleapis.com/auth/meetings.space.readonly")).toBe(
       false,
     );
+  });
+
+  test("asks Google only for Meet's own files in Drive and the person's own calendar", () => {
+    expect(GOOGLE_MEET_SCOPES).toEqual([
+      "openid",
+      "email",
+      "profile",
+      "https://www.googleapis.com/auth/drive.meet.readonly",
+      "https://www.googleapis.com/auth/calendar.events.owned.readonly",
+    ]);
+    expect(GOOGLE_MEET_SCOPES.join(" ")).not.toContain("meetings.space");
+    // The wider calendar permission earlier sign-ins gave no longer counts: they connect again.
+    expect(grantedCalendar("https://www.googleapis.com/auth/calendar.events.readonly")).toBe(false);
+    expect(grantedCalendar(CALENDAR_SCOPE)).toBe(true);
+    expect(grantedCalendar("openid email")).toBe(false);
   });
 });
 
@@ -382,8 +399,12 @@ describe("checking for finished recordings", () => {
     expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(1);
     // The next check finds the same recording: still one upload.
     expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(0);
-    // It asks only about meetings that ended since connecting.
-    expect(conferenceFilters[0]).toBe(`end_time>="${new Date(row.watchFrom).toISOString()}"`);
+    // It asks Drive only for the person's own Meet recordings saved since connecting, and
+    // never asks Meet about the meetings themselves.
+    expect(driveLists[0].get("q")).toContain(
+      `'me' in owners and createdTime > '${new Date(row.watchFrom).toISOString()}'`,
+    );
+    expect(conferenceFilters).toEqual([]);
 
     const uploads = await setup.t.run((ctx) => ctx.db.query("uploads").collect());
     expect(uploads).toHaveLength(1);
@@ -797,16 +818,17 @@ describe("recordings shared with you", () => {
     await setup.t.run((ctx) => ctx.db.patch(row._id, { sharedFrom: Date.now() - HOUR }));
     sharedWithMe("sharedRecordingNew1", 10 * 60 * 1000);
     sharedWithMe("sharedRecordingOld1", 3 * HOUR);
-    // The person's own recordings in Drive come through Meet, not this way.
+    // The person's own new recording comes through the check for their own, once.
     oldRecordingInDrive("ownRecordingFile1", 0);
     driveFiles.ownRecordingFile1.owners = [{ displayName: "Jordan Lee", me: true }];
 
-    expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(1);
+    expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(2);
     expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(0);
     const uploads = await setup.t.run((ctx) => ctx.db.query("uploads").collect());
-    expect(uploads.map((one) => one.fileName)).toEqual([
+    expect(uploads).toHaveLength(2);
+    expect(uploads.map((one) => one.fileName)).toContainEqual(
       expect.stringMatching(/^Tylan Andrew \d{4}-\d{2}-\d{2}\.mp4$/),
-    ]);
+    );
     expect(driveLists.at(-1)?.get("q")).toMatch(/and not 'me' in owners and createdTime > '/);
 
     // Connecting again keeps it on.
@@ -819,7 +841,9 @@ describe("recordings shared with you", () => {
     const row = await connectedEarlier(setup);
     sharedWithMe("sharedRecordingNew2", 60 * 1000);
     expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(0);
-    expect(driveLists).toEqual([]);
+    expect(driveLists.map((one) => one.get("q"))).not.toContainEqual(
+      expect.stringContaining("not 'me' in owners"),
+    );
     await setup.owner.as.mutation(api.googleMeet.setIncludeShared, {
       organizationId: setup.team,
       includeShared: true,
