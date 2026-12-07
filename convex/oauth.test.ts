@@ -84,6 +84,7 @@ async function register(t: Backend, redirectUris = [REDIRECT]) {
 }
 
 function authorizePath(clientId: string, extra: Record<string, string> = {}) {
+  const { resource = RESOURCE, ...rest } = extra;
   const params = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
@@ -92,8 +93,8 @@ function authorizePath(clientId: string, extra: Record<string, string> = {}) {
     code_challenge_method: "S256",
     state: "state-123",
     scope: "openid offline_access automations",
-    resource: RESOURCE,
-    ...extra,
+    ...(resource ? { resource } : {}),
+    ...rest,
   });
   return `/api/auth/oauth2/authorize?${params}`;
 }
@@ -301,6 +302,41 @@ describe("signing an agent in", () => {
     expect(connections).toEqual([
       expect.objectContaining({ clientName: "Claude", mine: true, lastUsedAt: expect.any(Number) }),
     ]);
+  });
+
+  test("an app that names no resource (OpenAI's review scan) still gets a token for the MCP server", async () => {
+    const setup = await setUp();
+    const { t, team, owner } = setup;
+    const client = (await register(t)).body.client_id as string;
+    const started = await startSignIn(t, owner, client, { resource: "" });
+    expect(started.location).not.toContain("resource=");
+    const back = await decide(
+      t,
+      owner,
+      (await pickTeam(t, owner, started.location, team)).url,
+      true,
+    );
+    const { body: tokens } = await exchange(t, {
+      grant_type: "authorization_code",
+      code: back.searchParams.get("code")!,
+      code_verifier: VERIFIER,
+      client_id: client,
+      redirect_uri: REDIRECT,
+    });
+    expect(claimsOf(tokens.access_token)).toMatchObject({
+      aud: expect.arrayContaining([RESOURCE]),
+      [TEAM_CLAIM]: team,
+    });
+    expect((await listAutomations(t, tokens.access_token)).status).toBe(200);
+
+    const fresh = await exchange(t, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      client_id: client,
+    });
+    expect(fresh.status).toBe(200);
+    expect(claimsOf(fresh.body.access_token).aud).toEqual(expect.arrayContaining([RESOURCE]));
+    expect((await listAutomations(t, fresh.body.access_token)).status).toBe(200);
   });
 
   test("the team picked is the one the token works on", async () => {
