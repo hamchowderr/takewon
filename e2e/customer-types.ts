@@ -54,7 +54,7 @@ export const CUSTOMER_TYPES: CustomerType[] = [
     who: "a B2B team that runs webinars",
     person: "Priya Shah",
     team: "Brightline Marketing",
-    makes: ["Sermons or Talks", "Business Videos"],
+    makes: ["Talks and Webinars", "Business Videos"],
     posts: ["LinkedIn", "YouTube", "X"],
     suggested: ["Sermon, Webinar Or Lecture Pack", "Captioned Video With Your Logo"],
   },
