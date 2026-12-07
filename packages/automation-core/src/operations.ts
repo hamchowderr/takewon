@@ -3,6 +3,8 @@
  * both build automations out of these, so anything one can do the other can too, and a
  * change is checked the same way wherever it comes from.
  */
+import { agentStepProblem, agentStepSettings } from "./agent-step";
+import { agentToolsOf, agentToolsProblem } from "./agent-tools";
 import { type Brand, BRAND_WORDS } from "./brand";
 import { graphProblem, MAX_NODES, NODE_GAP } from "./graph";
 import type { AutomationEdge, AutomationNode } from "./graph";
@@ -843,6 +845,15 @@ export interface DraftProblem {
   message: string;
 }
 
+/** What stops an Agent step from running as set: its prompt, answer fields or tools. */
+function agentProblem(node: AutomationNode): string | null {
+  if (node.kind !== "agent") return null;
+  return (
+    agentStepProblem(agentStepSettings(node.input)) ??
+    agentToolsProblem(agentToolsOf(node.input.tools))
+  );
+}
+
 /** Everything that stops the automation from running, in plain language. Empty when it can. */
 export function draftProblems(draft: AutomationDraft, brand: Brand = {}): DraftProblem[] {
   const problems: DraftProblem[] = [];
@@ -897,7 +908,7 @@ export function draftProblems(draft: AutomationDraft, brand: Brand = {}): DraftP
         message: `${node.label ?? nodeType.title} still needs: ${own.join(", ")}.`,
       });
     }
-    const logic = own.length === 0 ? logicProblem(node) : null;
+    const logic = own.length === 0 ? (agentProblem(node) ?? logicProblem(node)) : null;
     if (logic)
       problems.push({ nodeId: node.id, message: `${node.label ?? nodeType.title}: ${logic}` });
   }

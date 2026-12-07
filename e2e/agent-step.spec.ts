@@ -325,7 +325,11 @@ test("an Agent step set to once per file shows each file on the run page", async
   await shot(page, "agent-step-each-file");
 
   // Each file keeps what the agent did: here, the calls the replayed model could not answer.
-  const history = each.getByRole("region", { name: "What the agent did" }).first();
+  // Pin one file's row: the other row's history can appear later and would shift a .first().
+  const history = each
+    .getByRole("listitem")
+    .filter({ hasText: "episode-21.webm" })
+    .getByRole("region", { name: "What the agent did" });
   await expect(history).toBeVisible({ timeout: 60_000 });
   await expect(history).toContainText("call to the agent");
   await history.getByText("Show what the agent did").click();
