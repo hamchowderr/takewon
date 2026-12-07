@@ -262,51 +262,49 @@ export function HomeView() {
                   it was working on.
                 </p>
               ) : (
-                <div className="bg-surface overflow-hidden rounded-xl px-2">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-muted-foreground text-xs font-normal">
-                          Automation
-                        </TableHead>
-                        <TableHead className="text-muted-foreground hidden text-xs font-normal sm:table-cell">
-                          Started
-                        </TableHead>
-                        <TableHead className="text-muted-foreground text-right text-xs font-normal">
-                          Status
-                        </TableHead>
+                <Table rows="spaced" aria-label="Latest runs">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-muted-foreground text-xs font-normal">
+                        Automation
+                      </TableHead>
+                      <TableHead className="text-muted-foreground hidden text-xs font-normal sm:table-cell">
+                        Started
+                      </TableHead>
+                      <TableHead className="text-muted-foreground text-right text-xs font-normal">
+                        Status
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {summary.recentRuns.map((run) => (
+                      <TableRow key={run.runId} className="relative">
+                        <TableCell className="w-full max-w-0">
+                          {/* The link covers the whole row, so any part of it opens the run. */}
+                          <Link
+                            href={`/automations/${run.automationId}/runs/${run.runId}`}
+                            transitionTypes={["nav-forward"]}
+                            className="focus-visible:ring-ring/50 flex min-w-0 flex-col rounded-md outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:ring-3"
+                          >
+                            <span className="truncate text-sm font-medium">
+                              {run.automationName}
+                            </span>
+                            <span className="text-muted-foreground truncate text-xs">
+                              {run.startedWith ?? "Started without a file"}
+                              <span className="sm:hidden"> · {dayAndTime(run.startedAt)}</span>
+                            </span>
+                          </Link>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground hidden text-xs sm:table-cell">
+                          {dayAndTime(run.startedAt)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <RunStatusBadge status={run.status} />
+                        </TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {summary.recentRuns.map((run) => (
-                        <TableRow key={run.runId} className="hover:bg-muted relative">
-                          <TableCell className="max-w-0 w-full py-2.5">
-                            {/* The link covers the whole row, so any part of it opens the run. */}
-                            <Link
-                              href={`/automations/${run.automationId}/runs/${run.runId}`}
-                              transitionTypes={["nav-forward"]}
-                              className="focus-visible:ring-ring/50 flex min-w-0 flex-col rounded-md outline-none after:absolute after:inset-0 focus-visible:ring-3"
-                            >
-                              <span className="truncate text-sm font-medium">
-                                {run.automationName}
-                              </span>
-                              <span className="text-muted-foreground truncate text-xs">
-                                {run.startedWith ?? "Started without a file"}
-                                <span className="sm:hidden"> · {dayAndTime(run.startedAt)}</span>
-                              </span>
-                            </Link>
-                          </TableCell>
-                          <TableCell className="text-muted-foreground hidden text-xs sm:table-cell">
-                            {dayAndTime(run.startedAt)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <RunStatusBadge status={run.status} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                    ))}
+                  </TableBody>
+                </Table>
               )}
             </Section>
           </div>

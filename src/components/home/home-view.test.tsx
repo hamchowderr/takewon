@@ -153,6 +153,16 @@ describe("the home page", () => {
     expect(links[0].textContent).toContain("episode 1.mp4");
   });
 
+  test("shows each latest run as its own row card, not one shared grey box", () => {
+    answerQuery(api.home.summary, summary());
+    renderInApp(<HomeView />);
+    const latest = screen.getByRole("region", { name: "Latest runs" });
+    const table = within(latest).getByRole("table", { name: "Latest runs" });
+    expect(table.getAttribute("data-rows")).toBe("spaced");
+    expect(table.closest(".bg-surface")).toBeNull();
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+  });
+
   test("shows no templates: those live on the Automations page", () => {
     answerQuery(
       api.home.summary,
