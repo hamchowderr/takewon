@@ -15,6 +15,7 @@ import {
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { BUILD_DATE } from "./buildDate";
+import { RELEASE_REFUND_LIST } from "./releaseRefundList";
 import { getEdition } from "./edition";
 
 /**
@@ -84,17 +85,33 @@ export const REFUNDED_KEY =
 
 const NONE: ReadonlySet<string> = new Set();
 
-// The kept list is checked once per text, like the key.
-let checkedList: { text: string; revoked: ReadonlySet<string> } | null = null;
+// A refund list is checked once per text, like the key: the one built into this release
+// and the newest one kept from the daily check.
+const checkedLists = new Map<string, ReadonlySet<string>>();
 
-/** The licence ids on a kept refund list; none when the list does not check out. */
-export function revokedIn(text: string | undefined): ReadonlySet<string> {
+/** The licence ids on a refund list; none when the list does not check out. */
+export function revokedIn(text: string | null | undefined): ReadonlySet<string> {
   if (!text) return NONE;
-  if (checkedList?.text !== text) {
+  let revoked = checkedLists.get(text);
+  if (!revoked) {
     const check = verifyRefundList(text, PUBLIC_KEYS);
-    checkedList = { text, revoked: check.ok ? check.revoked : NONE };
+    revoked = check.ok ? check.revoked : NONE;
+    if (checkedLists.size >= 4) checkedLists.clear();
+    checkedLists.set(text, revoked);
   }
-  return checkedList.revoked;
+  return revoked;
+}
+
+/** The licence ids on the release's list and on the kept one. */
+export function revokedOn(
+  kept: string | undefined,
+  release = RELEASE_REFUND_LIST,
+): ReadonlySet<string> {
+  const fromRelease = revokedIn(release);
+  const fromKept = revokedIn(kept);
+  if (fromRelease.size === 0) return fromKept;
+  if (fromKept.size === 0) return fromRelease;
+  return new Set([...fromRelease, ...fromKept]);
 }
 
 /**
@@ -148,7 +165,7 @@ export async function storedKey(ctx: QueryCtx | MutationCtx): Promise<Doc<"licen
 export async function keyPlan(ctx: QueryCtx | MutationCtx): Promise<Plan> {
   const stored = await storedKey(ctx);
   const list = await ctx.db.query("licenceRefundList").first();
-  const revoked = revokedIn(list?.list);
+  const revoked = revokedOn(list?.list);
   if (stored) return planFromKey(stored.key, "app", BUILD_DATE, revoked);
   const setting = process.env.TAKEWON_LICENSE_KEY?.trim();
   return planFromKey(setting || undefined, setting ? "setting" : null, BUILD_DATE, revoked);

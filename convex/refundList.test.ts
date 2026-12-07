@@ -17,6 +17,14 @@ vi.mock("@takewon/license", async (original) => {
   };
 });
 
+// The list built into a release (scripts/stamp-refund-list.mjs).
+const release = vi.hoisted(() => ({ list: null as string | null }));
+vi.mock("./lib/releaseRefundList", () => ({
+  get RELEASE_REFUND_LIST() {
+    return release.list;
+  },
+}));
+
 const PAID = vectors.keys.paid;
 
 function list(revoked: string[], iat = 1_765_000_000, privateKey = vectors.privateKey) {
@@ -38,6 +46,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  release.list = null;
   vi.unstubAllGlobals();
   for (const name of [
     "LICENSE_GATES",
@@ -105,5 +114,30 @@ describe("the daily refund list check", () => {
     delete process.env.LICENSE_GATES;
     expect(await check(backend())).toBe("off");
     expect(asked).toEqual([]);
+  });
+});
+
+describe("the refund list built into a release", () => {
+  test("a release made after the refund runs the key as Community with no network", async () => {
+    release.list = list([PAID.payload.lid]);
+    process.env.TAKEWON_LICENSE_ONLINE_CHECKS = "off";
+    const t = backend();
+    const now = await plan(t);
+    expect(now.edition).toBe("community");
+    expect(now.keyProblem).toBe(REFUNDED_KEY);
+    expect(asked).toEqual([]);
+  });
+
+  test("counts together with the list from the daily check", async () => {
+    release.list = list(["lic_someone_else"]);
+    const t = backend();
+    expect((await plan(t)).edition).toBe("paid");
+    await check(t);
+    expect((await plan(t)).edition).toBe("community");
+  });
+
+  test("a built-in list with a bad signature is ignored", async () => {
+    release.list = list([PAID.payload.lid], 1_765_000_000, "22".repeat(32));
+    expect((await plan(backend())).edition).toBe("paid");
   });
 });
