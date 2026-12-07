@@ -110,7 +110,7 @@ export function AnthropicKeyCard({
       {editing && (
         <form onSubmit={onSubmit}>
           <SettingRow
-            label="API key"
+            label="API Key"
             htmlFor="anthropic-key-input"
             description="Checked with Anthropic before it is saved, then kept encrypted."
           >

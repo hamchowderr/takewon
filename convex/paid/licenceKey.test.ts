@@ -3,7 +3,7 @@ import { type LicencePayload, signKey } from "@takewon/license";
 import vectors from "../../packages/license/test/vectors.json";
 import { api } from "../_generated/api";
 import { createAuthOptions } from "../auth";
-import { currentPlan, hasFeature, licenseEdition } from "../lib/plan";
+import { hasFeature, planFor } from "../lib/plan";
 import { addPerson, addTeam, backend } from "../test.setup";
 
 // The app trusts only its built-in public keys; these tests trust the test key pair instead.
@@ -22,6 +22,7 @@ afterEach(() => {
   delete process.env.LICENSE_GATES;
   delete process.env.TAKEWON_LICENSE_KEY;
   delete process.env.TAKEWON_EDITION;
+  delete process.env.OPERATOR_EMAILS;
 });
 
 function gatesOn(key?: string) {
@@ -29,23 +30,44 @@ function gatesOn(key?: string) {
   if (key) process.env.TAKEWON_LICENSE_KEY = key;
 }
 
-function organizationOptions() {
-  const options = createAuthOptions({} as never) as {
-    plugins: { id: string; options: { membershipLimit?: number; organizationLimit?: number } }[];
-  };
-  return options.plugins.find((plugin) => plugin.id === "organization")!.options;
+type Backend = ReturnType<typeof backend>;
+
+/** The copy's plan, read the way every gated function reads it. */
+const plan = (t: Backend) => t.run((ctx) => planFor(ctx));
+const has = (t: Backend, feature: Parameters<typeof hasFeature>[1]) =>
+  t.run((ctx) => hasFeature(ctx, feature));
+
+async function membershipLimit(t: Backend) {
+  return t.run(async (ctx) => {
+    const options = createAuthOptions(ctx as never) as unknown as {
+      plugins: { id: string; options: { membershipLimit: () => Promise<number> } }[];
+    };
+    return options.plugins
+      .find((plugin) => plugin.id === "organization")!
+      .options.membershipLimit();
+  });
 }
 
-async function shareReview() {
+/** A copy whose first account, the owner, is Rosa; Maya joins later. */
+async function copy() {
   const t = backend();
   const team = await addTeam(t, "Salt House");
+  const rosa = await addPerson(t, "Rosa Diaz", [team], "owner");
   const maya = await addPerson(t, "Maya Ortiz", [team]);
-  const reviewId = await maya.as.mutation(api.reviews.create, {
+  return { t, team, rosa, maya };
+}
+
+async function shareReview(
+  t: Backend,
+  team: string,
+  person: Awaited<ReturnType<typeof addPerson>>,
+) {
+  const reviewId = await person.as.mutation(api.reviews.create, {
     organizationId: team,
     title: "Weekly clips",
     urls: ["https://files.example/opening_hello.mp4"],
   });
-  return maya.as.mutation(api.paid.reviewShares.set, {
+  return person.as.mutation(api.paid.reviewShares.set, {
     reviewId,
     allowVerdict: true,
     showTeamComments: false,
@@ -55,58 +77,145 @@ async function shareReview() {
 describe("a licence key in TAKEWON_LICENSE_KEY", () => {
   test("a paid key unlocks every paid feature and lifts the team limits", async () => {
     gatesOn(paidKey);
-    expect(licenseEdition()).toBe("paid");
-    expect(hasFeature("client_review")).toBe(true);
-    expect(hasFeature("sharing")).toBe(true);
-    expect(currentPlan().holder).toEqual({ name: "Test Buyer", email: "buyer@example.com" });
-    expect(currentPlan().updatesUntil).toBe(vectors.keys.paid.payload.updatesUntil);
-    expect(organizationOptions()).toMatchObject({ membershipLimit: 100, organizationLimit: undefined });
-    await expect(shareReview()).resolves.toBeTruthy();
+    const { t, team, rosa } = await copy();
+    const current = await plan(t);
+    expect(current.edition).toBe("paid");
+    expect(current.holder).toEqual({ name: "Test Buyer", email: "buyer@example.com" });
+    expect(current.updatesUntil).toBe(vectors.keys.paid.payload.updatesUntil);
+    expect(current.keySource).toBe("setting");
+    expect(await has(t, "sharing")).toBe(true);
+    expect(await membershipLimit(t)).toBe(100);
+    await expect(shareReview(t, team, rosa)).resolves.toBeTruthy();
   });
 
   test("a registered key unlocks only the free extras", async () => {
     gatesOn(registeredKey);
-    expect(licenseEdition()).toBe("registered");
-    expect(hasFeature("automation_folders")).toBe(true);
-    expect(hasFeature("client_review")).toBe(false);
-    expect(organizationOptions()).toMatchObject({ membershipLimit: 1, organizationLimit: 1 });
-    await expect(shareReview()).rejects.toThrow(/Client Review needs a takewon licence key/);
+    const { t, team, rosa } = await copy();
+    expect((await plan(t)).edition).toBe("registered");
+    expect(await has(t, "automation_folders")).toBe(true);
+    expect(await has(t, "client_review")).toBe(false);
+    expect(await membershipLimit(t)).toBe(1);
+    await expect(shareReview(t, team, rosa)).rejects.toThrow(
+      /Client Review needs a takewon licence key/,
+    );
   });
 
-  test("a changed key runs the copy as Community and says why", () => {
+  test("a changed key runs the copy as Community and says why", async () => {
     gatesOn(`${paidKey.slice(0, -2)}AA`);
-    const plan = currentPlan();
-    expect(plan.edition).toBe("community");
-    expect(plan.features).toEqual([]);
-    expect(plan.keyProblem).toMatch(/isn't valid/);
+    const { t } = await copy();
+    const current = await plan(t);
+    expect(current.edition).toBe("community");
+    expect(current.features).toEqual([]);
+    expect(current.keyProblem).toMatch(/isn't valid/);
   });
 
-  test("a new key takes effect on the next call, with no restart", () => {
-    gatesOn(registeredKey);
-    expect(hasFeature("approvals")).toBe(false);
-    process.env.TAKEWON_LICENSE_KEY = paidKey;
-    expect(hasFeature("approvals")).toBe(true);
-    delete process.env.TAKEWON_LICENSE_KEY;
-    expect(hasFeature("approvals")).toBe(false);
-  });
-
-  test("the key only counts for features it lists", () => {
+  test("the key only counts for features it lists", async () => {
     const payload = { ...vectors.keys.paid.payload, features: ["sharing"] } as LicencePayload;
     gatesOn(signKey(payload, vectors.privateKey));
-    expect(hasFeature("sharing")).toBe(true);
-    expect(hasFeature("client_review")).toBe(false);
+    const { t } = await copy();
+    expect(await has(t, "sharing")).toBe(true);
+    expect(await has(t, "client_review")).toBe(false);
   });
 
-  test("quotas in the key override the edition's", () => {
-    const payload = { ...vectors.keys.paid.payload, quotas: { membersPerTeam: 5 } } as LicencePayload;
+  test("quotas in the key override the edition's", async () => {
+    const payload = {
+      ...vectors.keys.paid.payload,
+      quotas: { membersPerTeam: 5 },
+    } as LicencePayload;
     gatesOn(signKey(payload, vectors.privateKey));
-    expect(organizationOptions().membershipLimit).toBe(5);
+    const { t } = await copy();
+    expect(await membershipLimit(t)).toBe(5);
   });
 
-  test("the hosted edition keeps every feature on without a key", () => {
+  test("the hosted edition keeps every feature on without a key", async () => {
     process.env.TAKEWON_EDITION = "hosted";
     gatesOn();
-    expect(licenseEdition()).toBe("paid");
-    expect(hasFeature("client_review")).toBe(true);
+    const { t } = await copy();
+    expect((await plan(t)).edition).toBe("paid");
+    expect(await has(t, "client_review")).toBe(true);
+  });
+});
+
+describe("a licence key pasted on the Plan page", () => {
+  test("the copy's first account saves a key, and the next call runs as its edition", async () => {
+    gatesOn(registeredKey);
+    const { t, team, rosa } = await copy();
+    expect(await rosa.as.mutation(api.licence.setKey, { key: `  ${paidKey}\n` })).toEqual({
+      edition: "paid",
+    });
+    const current = await plan(t);
+    expect(current.edition).toBe("paid");
+    expect(current.keySource).toBe("app");
+    await expect(shareReview(t, team, rosa)).resolves.toBeTruthy();
+  });
+
+  test("a pasted key wins over the setting, and removing it falls back to the setting", async () => {
+    gatesOn(registeredKey);
+    const { t, rosa } = await copy();
+    await rosa.as.mutation(api.licence.setKey, { key: paidKey });
+    expect((await plan(t)).edition).toBe("paid");
+    await rosa.as.mutation(api.licence.removeKey, {});
+    const current = await plan(t);
+    expect(current.edition).toBe("registered");
+    expect(current.keySource).toBe("setting");
+  });
+
+  test("a key that doesn't check out is refused with why, and nothing is saved", async () => {
+    gatesOn();
+    const { t, rosa } = await copy();
+    await expect(
+      rosa.as.mutation(api.licence.setKey, { key: `${paidKey.slice(0, -2)}AA` }),
+    ).rejects.toThrow(/isn't valid/);
+    await expect(rosa.as.mutation(api.licence.setKey, { key: "hello" })).rejects.toThrow(
+      /isn't a takewon licence key/,
+    );
+    expect((await plan(t)).keySource).toBeNull();
+  });
+
+  test("anyone but the copy's owner is refused, and sees no holder", async () => {
+    gatesOn(paidKey);
+    const { maya, rosa } = await copy();
+    await expect(maya.as.mutation(api.licence.setKey, { key: paidKey })).rejects.toThrow(
+      /Only the person who runs this copy/,
+    );
+    await expect(maya.as.mutation(api.licence.removeKey, {})).rejects.toThrow(
+      /Only the person who runs this copy/,
+    );
+    const seenByMaya = await maya.as.query(api.licence.get, {});
+    expect(seenByMaya).toMatchObject({ edition: "paid", canChange: false });
+    expect(seenByMaya?.key.holder).toBeNull();
+    const seenByRosa = await rosa.as.query(api.licence.get, {});
+    expect(seenByRosa).toMatchObject({
+      canChange: true,
+      key: { source: "setting", edition: "paid" },
+    });
+    expect(seenByRosa?.key.holder).toEqual({ name: "Test Buyer", email: "buyer@example.com" });
+  });
+
+  test("with OPERATOR_EMAILS set, the operator owns the key, not the first account", async () => {
+    gatesOn();
+    process.env.OPERATOR_EMAILS = "maya.ortiz@example.test";
+    const { t, maya, rosa } = await copy();
+    await expect(rosa.as.mutation(api.licence.setKey, { key: paidKey })).rejects.toThrow(
+      /Only the person who runs this copy/,
+    );
+    await maya.as.mutation(api.licence.setKey, { key: paidKey });
+    expect((await plan(t)).edition).toBe("paid");
+  });
+
+  test("before gates are on, every feature stays on and the page still shows the key", async () => {
+    const { rosa } = await copy();
+    await rosa.as.mutation(api.licence.setKey, { key: registeredKey });
+    const seen = await rosa.as.query(api.licence.get, {});
+    expect(seen).toMatchObject({
+      gates: false,
+      edition: "paid",
+      key: { source: "app", edition: "registered" },
+    });
+  });
+
+  test("nobody signed in sees nothing", async () => {
+    const { t } = await copy();
+    expect(await t.query(api.licence.get, {})).toBeNull();
   });
 });

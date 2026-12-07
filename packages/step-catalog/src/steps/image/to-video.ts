@@ -6,7 +6,7 @@ export const imageToVideo = defineStep({
   category: "image",
   title: "Image to video",
   description:
-    "Transforms a static image into a video with configurable duration and Ken Burns zoom effect. Output URL opens inline in browser.",
+    "Turns an existing still image (a photo, slide or thumbnail) into a video clip of a set length with a slow Ken Burns zoom. No AI is used; it does not animate what is in the picture. Output URL opens inline in browser.",
   endpoint: "/v1/image/transform/video",
   method: "POST",
   output: "file",

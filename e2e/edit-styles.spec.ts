@@ -122,7 +122,7 @@ test("an upload picks its own edit style for a step that picks none", async ({ p
   await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // The ready-made's step picks Keynote; taken off, it follows each upload's style.
   const node = await openStyledAutomation(page);
@@ -154,8 +154,10 @@ test("an upload picks its own edit style for a step that picks none", async ({ p
 
   // Run on the file, it is edited in the upload's style.
   await page.getByLabel(/^Open V\d+ clip$/).click();
-  await page.getByRole("button", { name: "Pick an automation" }).click();
+  await page.getByRole("button", { name: "Run an automation" }).click();
   await page.getByRole("menuitem", { name: /Edit In A Style/ }).click();
+  // What ran on the file is in its Runs tab.
+  await page.getByRole("tab", { name: /^Runs/ }).click();
   const ran = page.getByRole("list", { name: "Ran on this file" });
   await ran.getByRole("link").first().click({ timeout: 30_000 });
   await expect(page.getByText("Edited in Rapid Fire, Strong.")).toBeVisible();
@@ -291,7 +293,7 @@ test("the agent drafts an edit style from a description, approved on its page", 
   await page.locator("#baseUrl").fill("http://127.0.0.1:8767");
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
   await page.goto("/library");
   await page
     .getByRole("region", { name: "On this upload" })

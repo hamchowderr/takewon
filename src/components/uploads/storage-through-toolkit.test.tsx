@@ -157,7 +157,7 @@ describe("once connected", () => {
       },
     ]);
     renderInApp(<ToolkitCard />);
-    expect(screen.getByText("Files go to")).toBeTruthy();
+    expect(screen.getByText("Files Go To")).toBeTruthy();
     expect(screen.getByText("The takewon bucket")).toBeTruthy();
   });
 });

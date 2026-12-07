@@ -70,7 +70,7 @@ test.beforeAll(async ({ browser }) => {
   await jordan.locator("#apiKey").fill("stand-in-key-1234");
   await jordan.getByRole("button", { name: "Test and connect" }).click();
   // Files go to the toolkit's storage; the brand can wait. The dashboard opens now.
-  await expect(jordan.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(jordan.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
   await jordan.goto("/");
   await expect(jordan.getByRole("link", { name: "Review" })).toBeVisible();
 
@@ -500,7 +500,7 @@ test("someone on another team cannot open the room", async ({ browser }) => {
   await outsider.locator("#apiKey").fill("stand-in-key-1234");
   await outsider.getByRole("button", { name: "Test and connect" }).click();
   // Files go to the toolkit's storage; the brand can wait. The dashboard opens now.
-  await expect(outsider.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(outsider.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
   await outsider.goto("/");
   await expect(outsider.getByRole("link", { name: "Review" })).toBeVisible();
 

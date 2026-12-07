@@ -46,7 +46,7 @@ export function TeamCard({ canEdit }: { canEdit: boolean }) {
       {people === undefined ? (
         <Skeleton className="h-16 rounded-lg" />
       ) : (
-        <ul aria-label="People on the team" className={`${LIST_ROWS} text-sm`}>
+        <ul aria-label="People on the Team" className={`${LIST_ROWS} text-sm`}>
           {people.members.map((person) => (
             <li key={person.id} className={`${LIST_ROW} flex items-center justify-between gap-3`}>
               <span className="flex min-w-0 items-center gap-3">

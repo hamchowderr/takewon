@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import { action, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { encryptSecret } from "./lib/crypto";
+import { getEdition } from "./lib/edition";
 import { DEFAULT_PARALLEL_JOBS } from "./lib/queue";
 
 /**
@@ -10,12 +11,15 @@ import { DEFAULT_PARALLEL_JOBS } from "./lib/queue";
  * the Best Moments and Chapters steps run on the team's Anthropic account, so what they
  * cost is billed to the team by Anthropic instead of coming out of the dashboard's.
  *
- * Owners and admins add or remove it. The key is checked with Anthropic first, kept
+ * Self-hosted copies only: on the hosted app nobody enters a key, and the agent runs on
+ * takewon's own. Owners and admins add or remove it. The key is checked with Anthropic first, kept
  * encrypted, and shown afterwards only by its last four characters. Only the agent
  * server reads it back (http.ts /agent/team-key, signed with MASTRA_JWT_SECRET).
  */
 
 const KEY_SHAPE = /^sk-ant-[\w-]{20,300}$/;
+
+const HOSTED_REFUSAL = "Your own Anthropic key is only for self-hosted copies of takewon.";
 
 export const authorize = internalQuery({
   args: { organizationId: v.string() },
@@ -62,6 +66,9 @@ export const set = action({
     const { userId } = await ctx.runQuery(internal.anthropicKey.authorize, {
       organizationId: args.organizationId,
     });
+    if (getEdition() === "hosted") {
+      throw new ConvexError({ code: "forbidden", message: HOSTED_REFUSAL });
+    }
     const key = args.key.trim();
     if (!KEY_SHAPE.test(key)) {
       throw new ConvexError({
@@ -104,10 +111,14 @@ export const remove = mutation({
   },
 });
 
-/** The team's key, still encrypted, for the agent server only (http.ts decrypts it). */
+/**
+ * The team's key, still encrypted, for the agent server only (http.ts decrypts it). None on
+ * the hosted app, where every team runs on takewon's own key.
+ */
 export const forAgent = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
+    if (getEdition() === "hosted") return null;
     const settings = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))

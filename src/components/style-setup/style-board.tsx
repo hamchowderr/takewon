@@ -395,7 +395,7 @@ export function StyleBoard({
                 value={logo}
                 className={cn(
                   "focus-visible:ring-ring/50 flex size-16 items-center justify-center rounded-xl bg-background p-2 outline-none focus-visible:ring-3",
-                  proposal.logo === logo && "ring-foreground ring-2",
+                  proposal.logo === logo && "ring-picked ring-2",
                 )}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}

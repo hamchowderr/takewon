@@ -15,7 +15,7 @@ describe("the team's own Anthropic key", () => {
   test("an owner adds a key, and it is cleared from the field once saved", async () => {
     const user = userEvent.setup();
     renderInApp(<AnthropicKeyCard anthropicKey={null} canEdit />);
-    const field = screen.getByLabelText("API key");
+    const field = screen.getByLabelText("API Key");
     expect(field).toHaveAttribute("type", "password");
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Anthropic Console" })).toHaveAttribute(
@@ -41,22 +41,22 @@ describe("the team's own Anthropic key", () => {
     const user = userEvent.setup();
     actionOf(api.anthropicKey.set).mockRejectedValueOnce(new Error("refused"));
     renderInApp(<AnthropicKeyCard anthropicKey={null} canEdit />);
-    await user.type(screen.getByLabelText("API key"), KEY);
+    await user.type(screen.getByLabelText("API Key"), KEY);
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
-    expect(screen.getByLabelText("API key")).toHaveValue(KEY);
+    expect(screen.getByLabelText("API Key")).toHaveValue(KEY);
   });
 
   test("a saved key shows only its end, and can be replaced or removed", async () => {
     const user = userEvent.setup();
     renderInApp(<AnthropicKeyCard anthropicKey={SAVED} canEdit />);
     expect(screen.getByText("Key ending WXYZ")).toBeInTheDocument();
-    expect(screen.queryByLabelText("API key")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("API Key")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Replace" }));
-    expect(screen.getByLabelText("API key")).toBeInTheDocument();
+    expect(screen.getByLabelText("API Key")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByLabelText("API key")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("API Key")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
     expect(mutationOf(api.anthropicKey.remove)).toHaveBeenCalledWith({ organizationId: "team_1" });
@@ -67,7 +67,7 @@ describe("the team's own Anthropic key", () => {
 
   test("members who are not owners or admins only see whether there is one", () => {
     const { unmount } = renderInApp(<AnthropicKeyCard anthropicKey={null} canEdit={false} />);
-    expect(screen.queryByLabelText("API key")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("API Key")).not.toBeInTheDocument();
     expect(screen.getByText(/Only a team owner or admin can add one/)).toBeInTheDocument();
     unmount();
     renderInApp(<AnthropicKeyCard anthropicKey={SAVED} canEdit={false} />);

@@ -133,10 +133,11 @@ test("lists, labels and the bars around them", async ({ page }) => {
   await shot(page, "Runs With Day And Time");
   await pause(page);
 
-  // Home lists the latest runs in a table, one row each.
+  // Home lists the latest runs as the same rows as the Runs page, one card each.
   await page.goto("/");
-  const latest = page.getByRole("region", { name: "Latest runs" }).locator("tbody tr");
+  const latest = page.getByRole("list", { name: "Latest runs" }).locator("li[data-run]");
   await expect(latest).toHaveCount(2);
+  await expect(latest.first()).toContainText(/Started (Today|Yesterday) at \d{1,2}:\d{2} [AP]M/);
   await shot(page, "Home Latest Runs");
   await pause(page);
 
@@ -194,7 +195,7 @@ test("lists, labels and the bars around them", async ({ page }) => {
   await shot(page, "Settings Integrations Spaced Rows");
   await pause(page);
   await page.goto("/settings/team");
-  const people = page.getByRole("list", { name: "People on the team" }).getByRole("listitem");
+  const people = page.getByRole("list", { name: "People on the Team" }).getByRole("listitem");
   await expect(people.first()).toBeVisible();
   const personTone = await people.first().evaluate((row) => getComputedStyle(row).backgroundColor);
   expect(personTone).not.toBe("rgba(0, 0, 0, 0)");

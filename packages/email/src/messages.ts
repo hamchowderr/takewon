@@ -37,7 +37,10 @@ export function escapeHtml(value: string): string {
 
 /** Shortens someone's message but keeps its line breaks, for a quote. */
 function clip(value: string, max: number): string {
-  const tidy = value.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const tidy = value
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
   return tidy.length > max ? `${tidy.slice(0, max - 1)}…` : tidy;
 }
 
@@ -52,6 +55,8 @@ export type Layout = {
   paragraphs: string[];
   /** Words someone wrote, such as a comment, set apart from ours. */
   quote?: string;
+  /** Text to copy exactly, such as a licence key: set apart in a fixed-width face. */
+  code?: string;
   /** Linked lines, such as the items of a daily summary. */
   items?: { title: string; detail?: string; url: string }[];
   button?: { label: string; url: string };
@@ -94,25 +99,26 @@ function mark(): string {
 }
 
 export function compose(subject: string, layout: Layout, branding: Branding): Composed {
-  const { heading, paragraphs, quote, items, button, footnote, reason, settingsUrl } = layout;
+  const { heading, paragraphs, quote, code, items, button, footnote, reason, settingsUrl } = layout;
   const ours = branding.appName === DEFAULT_APP_NAME;
   const pictures = (layout.pictures ?? []).slice(0, 3);
   const signoff = ours ? layout.signoff : undefined;
   const support = branding.supportEmail;
-  const helpText = support
-    ? `Questions? Reply to this email or write to ${support}.`
-    : null;
+  const helpText = support ? `Questions? Reply to this email or write to ${support}.` : null;
   const text = [
     heading,
     "",
     ...paragraphs.flatMap((paragraph) => [paragraph, ""]),
     ...(quote ? [`"${quote}"`, ""] : []),
+    ...(code ? [code, ""] : []),
     ...(items ?? []).flatMap((item) => [
       `- ${item.title}${item.detail ? `: ${item.detail}` : ""} (${item.url})`,
     ]),
     ...(items?.length ? [""] : []),
     ...(button ? [`${button.label}: ${button.url}`, ""] : []),
-    ...(signoff ? [...signoff.lines.flatMap((line) => [line, ""]), signoff.name, signoff.role, ""] : []),
+    ...(signoff
+      ? [...signoff.lines.flatMap((line) => [line, ""]), signoff.name, signoff.role, ""]
+      : []),
     ...(footnote ? [footnote, ""] : []),
     "--",
     ...(helpText ? [helpText] : []),
@@ -145,6 +151,11 @@ export function compose(subject: string, layout: Layout, branding: Branding): Co
     ...(quote
       ? [
           `<div style="margin:0 0 16px;padding:14px 16px;background:#f4f4f7;border-radius:10px;font-size:15px;line-height:1.6;color:${INK};white-space:pre-wrap;">${escapeHtml(quote)}</div>`,
+        ]
+      : []),
+    ...(code
+      ? [
+          `<div style="margin:0 0 16px;padding:14px 16px;background:#f4f4f7;border-radius:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.5;color:${INK};word-break:break-all;">${escapeHtml(code)}</div>`,
         ]
       : []),
     ...(items?.length
@@ -923,7 +934,9 @@ export function betaInviteEmail(
 ) {
   const app = branding.appName;
   const first = firstName(args.name);
-  const met = args.metAt ? `it was good to meet you at ${oneLine(args.metAt, 80)}. Thanks` : "thanks";
+  const met = args.metAt
+    ? `it was good to meet you at ${oneLine(args.metAt, 80)}. Thanks`
+    : "thanks";
   return compose(
     `You're in the ${app} beta`,
     {
@@ -961,7 +974,7 @@ export function betaCheckInEmail(
       ]
     : [
         `${hi}you made your ${app} account a few days ago, but no video has gone through yet. That's fine, and I'd love to know why. Reply with a line or two:`,
-        "1. What stopped you from trying it? \"Too busy\" is a good answer.",
+        '1. What stopped you from trying it? "Too busy" is a good answer.',
         "2. What would you want it to do with your first video?",
       ];
   return compose(
@@ -1003,6 +1016,64 @@ export function thanksEmail(
  * List-Unsubscribe-Post headers Gmail and Yahoo show as an Unsubscribe button (RFC 8058),
  * and a plain link in the footer. The link alone switches the email off, no sign-in.
  */
+/**
+ * A licence key, free or Business, as n8n sends its keys: the key, a button that opens the
+ * copy's Plan & Usage page with the key in the address so it turns on with no pasting (when
+ * the copy's address is known), and where to paste it otherwise.
+ */
+export function licenceKeyEmail(
+  args: {
+    name?: string;
+    edition: "registered" | "paid";
+    key: string;
+    /** The copy's address, such as https://takewon.example.com, when it is known. */
+    copyUrl?: string;
+    /** When the key's updates end, Unix seconds; Business keys only. */
+    updatesUntil?: number;
+  },
+  branding: Branding,
+) {
+  const app = branding.appName;
+  const first = firstName(args.name);
+  const hi = first ? `Hi ${first}, ` : "";
+  const free = args.edition === "registered";
+  const subject = free ? `Your free ${app} licence key` : `Your ${app} Business licence key`;
+  const activate = args.copyUrl
+    ? `${args.copyUrl.replace(/\/+$/, "")}/settings/plan?key=${encodeURIComponent(args.key)}`
+    : null;
+  const until =
+    !free && args.updatesUntil !== undefined
+      ? new Date(args.updatesUntil * 1000).toLocaleDateString("en-US", {
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        })
+      : null;
+  return compose(
+    subject,
+    {
+      heading: subject,
+      paragraphs: [
+        free
+          ? `${hi}here is your free licence key. It turns on Automation Folders and Run History Search in your copy of ${app}, for good.`
+          : `${hi}thank you for buying ${app} Business. Here is your licence key. It turns on every Business feature in your copy of ${app}.`,
+        activate
+          ? "Press Activate Licence Key to turn it on, or paste the key yourself: in your copy, open Settings, Plan & Usage, then Enter Licence Key."
+          : "To turn it on, open Settings, Plan & Usage in your copy, press Enter Licence Key and paste the key below.",
+        `On a server, you can set TAKEWON_LICENSE_KEY to the key instead.`,
+        ...(until
+          ? [`Updates until ${until}. Every version released up to then keeps Business for good.`]
+          : []),
+      ],
+      code: args.key,
+      ...(activate ? { button: { label: "Activate Licence Key", url: activate } } : {}),
+      footnote: "Keep this email: the key is yours to use again if you reinstall.",
+    },
+    branding,
+  );
+}
+
 export function withUnsubscribe(email: Composed, url: string): Composed {
   const link = ` <a href="${escapeHtml(url)}" style="color:${MUTE};text-decoration:underline;">Unsubscribe</a>`;
   return {

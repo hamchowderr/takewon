@@ -1,5 +1,5 @@
 import { api } from "@convex/_generated/api";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -49,24 +49,56 @@ beforeEach(() => {
 });
 
 describe("uploading on the Library", () => {
-  test("Upload at the top opens the file picker, beside the files already there", async () => {
+  test("Upload at the top opens every way in, and Choose files opens the file picker", async () => {
     answerQuery(api.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
     renderInApp(<LibraryView />);
     const input = screen.getByLabelText("Choose files to upload") as HTMLInputElement;
     const clicked = vi.spyOn(input, "click");
-    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Upload" }));
+    const dialog = await screen.findByRole("dialog", { name: "Bring Files In" });
+    // A tile for each place takewon brings files in from, each app opening its own page.
+    const tiles = within(within(dialog).getByRole("list", { name: "Or bring it in from" }));
+    expect(tiles.getByRole("button", { name: "Link" })).toBeTruthy();
+    expect(tiles.getByRole("button", { name: "YouTube" })).toBeTruthy();
+    expect(tiles.getByRole("link", { name: /Google Drive$/ })).toHaveAttribute(
+      "href",
+      "/settings/integrations/google-drive",
+    );
+    expect(tiles.getByRole("link", { name: /Dropbox$/ })).toHaveAttribute(
+      "href",
+      "/settings/integrations/dropbox",
+    );
+    expect(tiles.getByRole("link", { name: /Microsoft Teams$/ })).toHaveAttribute(
+      "href",
+      "/settings/integrations/microsoft",
+    );
+    expect(tiles.getAllByRole("link").map((tile) => tile.textContent)).toEqual([
+      "Google Drive",
+      "Dropbox",
+      "OneDrive",
+      "Zoom",
+      "Google Meet",
+      "Microsoft Teams",
+    ]);
+    await user.click(within(dialog).getByRole("button", { name: "Choose files" }));
     await waitFor(() => expect(clicked).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getAllByTestId("library-tile")).toHaveLength(1);
-    // The big drop area is only for a library with nothing in it.
+    // The panel sits on the page only for a library with nothing in it.
     expect(screen.queryByText("Nothing in the library yet")).toBeNull();
   });
 
-  test("Paste a link opens a small window to bring a video in from a link", async () => {
+  test("the Link and YouTube tiles open the field for a link", async () => {
     answerQuery(api.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
     renderInApp(<LibraryView />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Paste a link" }));
-    const dialog = await screen.findByRole("dialog", { name: "Bring in a video from a link" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Upload" }));
+    const dialog = await screen.findByRole("dialog", { name: "Bring Files In" });
+    await user.click(within(dialog).getByRole("button", { name: "YouTube" }));
     expect(dialog).toContainElement(screen.getByLabelText("Paste a link to a video"));
+    await user.click(within(dialog).getByRole("button", { name: "All the ways in" }));
+    expect(screen.queryByLabelText("Paste a link to a video")).toBeNull();
   });
 
   test("the window closes once the link is on its way, so the page shows it coming in", async () => {
@@ -74,8 +106,9 @@ describe("uploading on the Library", () => {
     mutationOf(api.links.bringIn).mockResolvedValue(null);
     renderInApp(<LibraryView />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Paste a link" }));
-    await screen.findByRole("dialog", { name: "Bring in a video from a link" });
+    await user.click(screen.getByRole("button", { name: "Upload" }));
+    const dialog = await screen.findByRole("dialog", { name: "Bring Files In" });
+    await user.click(within(dialog).getByRole("button", { name: "Link" }));
     await user.type(
       screen.getByLabelText("Paste a link to a video"),
       "https://www.tiktok.com/@a/video/1",
@@ -104,15 +137,14 @@ describe("uploading on the Library", () => {
     );
   });
 
-  test("an empty library is one big place to drop files, with a link field", () => {
+  test("an empty library is the same panel on the page: drop area, then every way in", () => {
     emptyLibrary();
     renderInApp(<LibraryView />);
     expect(screen.getByText("Nothing in the library yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose files" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Paste a link to a video")).toBeInTheDocument();
-    // Said once: no Upload or Paste a link at the top repeating the drop area.
+    expect(screen.getByRole("list", { name: "Or bring it in from" })).toBeInTheDocument();
+    // Said once: no Upload at the top repeating the panel.
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Paste a link" })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Choose files" })).toHaveLength(1);
   });
 
@@ -121,7 +153,7 @@ describe("uploading on the Library", () => {
     emptyLibrary();
     renderInApp(<LibraryView />);
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Paste a link" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Or bring it in from" })).toBeNull();
     expect(screen.getByRole("link", { name: "Go to your toolkit" })).toHaveAttribute("href", "/");
   });
 });

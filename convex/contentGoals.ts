@@ -14,6 +14,7 @@ import { mutation, query } from "./_generated/server";
 import { automationProblem, followedBy, randomToken, storageProblem } from "./automations";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { librarySettingsOf } from "./lib/library";
+import { planFor } from "./lib/plan";
 import { brandOf, DEFAULT_PARALLEL_JOBS } from "./lib/queue";
 import { recordVersion } from "./lib/versions";
 
@@ -133,6 +134,7 @@ export const turnOn = mutation({
     const settings = await settingsOf(ctx, args.organizationId);
     const platform = placementsFor(settings?.contentGoals?.apps ?? [])[0];
     const brand = await brandOf(ctx, args.organizationId, undefined);
+    const { features } = await planFor(ctx);
     const existing = await ctx.db
       .query("automations")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
@@ -176,7 +178,7 @@ export const turnOn = mutation({
         edges: starter.edges,
       };
       const problem =
-        automationProblem(content.trigger, content.nodes, content.edges, brand) ??
+        automationProblem(content.trigger, content.nodes, content.edges, brand, features) ??
         (await storageProblem(ctx, args.organizationId, content.trigger));
       const automationId = await ctx.db.insert("automations", {
         organizationId: args.organizationId,

@@ -66,6 +66,15 @@ describe("content goals", () => {
     }
   });
 
+  it("names webinars on the kind that offers the webinar pack", () => {
+    const kind = CONTENT_KINDS.find((each) => /Webinars/.test(each.label));
+    expect(kind?.id).toBe("talks");
+    expect(kind?.detail).toMatch(/^Webinars/);
+    const pack = STARTERS.find((starter) => starter.id === "recording-pack");
+    expect(pack?.name).toMatch(/Webinar/);
+    expect(suggestedStarters([kind!.id]).map((starter) => starter.id)).toEqual(["recording-pack"]);
+  });
+
   it("offers one per kind, each once, in the order the kinds are listed", () => {
     const ids = suggestedStarters(["talks", "coaching"]).map((starter) => starter.id);
     expect(ids).toEqual(["coaching-session-pack", "recording-pack"]);

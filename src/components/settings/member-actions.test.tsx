@@ -102,7 +102,7 @@ describe("managing people on the team", () => {
     fireEvent.click(within(row("Olu Bello")).getByRole("button", { name: /Remove Olu Bello/ }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("They lose access to this team right away.");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Remove from team" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove From Team" }));
     await waitFor(() =>
       expect(auth.removeMember).toHaveBeenCalledWith(
         expect.objectContaining({ memberIdOrEmail: "m-u2", organizationId: TEAM.id }),

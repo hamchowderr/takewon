@@ -222,6 +222,19 @@ describe("the MCP server", () => {
       "draft_style",
       "draft_edit_style",
     ]);
+    // Directories bar connectors that make images, video or audio with AI models: takewon
+    // edits the team's own recordings, and its words must say so.
+    const described = listed.body.result.tools as { name: string; description: string }[];
+    for (const { description } of described) {
+      expect(description).not.toMatch(/generat/i);
+    }
+    expect(described.find(({ name }) => name === "draft_style")?.description).toContain(
+      "it does not create video or pictures",
+    );
+    expect(hello.body.result.instructions).not.toMatch(/generat|writes a new motion graphic/i);
+    // ChatGPT offered to make a picture itself and "animate" it with Image to video.
+    expect(hello.body.result.instructions).toContain("it does not make new video, images, voices or music");
+    expect(hello.body.result.instructions).toContain("does not post to social networks");
     expect(hello.body.result.capabilities.extensions).toEqual({
       "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
       "io.modelcontextprotocol/skills": {},
@@ -886,6 +899,44 @@ describe("publishing and switching on over MCP", () => {
       isError: true,
       text: "Connect a toolkit in Settings, under Toolkit, first.",
     });
+    expect((await t.run((ctx) => ctx.db.get(automationId)))?.enabled).toBe(false);
+  });
+});
+
+describe("a paid feature the copy's edition leaves out, over MCP", () => {
+  test("switching on names the feature and the key, like the app does", async () => {
+    const { t, team, owner, member, key } = await setUp();
+    const automationId = await t.run((ctx) =>
+      ctx.db.insert("automations", {
+        organizationId: team,
+        name: "Client ads",
+        enabled: false,
+        trigger: { kind: "webhook" },
+        nodes: [
+          {
+            id: "approval",
+            kind: "approval",
+            input: { reviewers: [member.id] },
+            position: { x: 0, y: 0 },
+          },
+        ],
+        edges: [],
+        hookToken: "token-3",
+        nextRunAt: null,
+        createdBy: owner.id,
+        updatedAt: Date.now(),
+      }),
+    );
+    process.env.LICENSE_GATES = "on";
+    try {
+      const on = await call(t, key, "switch_automation", { automation_id: automationId, on: true });
+      expect(on).toMatchObject({
+        isError: true,
+        text: expect.stringMatching(/Approvals, which needs a takewon licence key/),
+      });
+    } finally {
+      delete process.env.LICENSE_GATES;
+    }
     expect((await t.run((ctx) => ctx.db.get(automationId)))?.enabled).toBe(false);
   });
 });

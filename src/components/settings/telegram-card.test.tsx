@@ -79,7 +79,7 @@ describe("the Telegram card", () => {
     const pick = mutationOf(api.telegram.setReviewGroup);
     renderInApp(<TelegramCard />);
     expect(screen.getByText(/review activity posts here/)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Stop review posts" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Stop Review Posts" }));
     expect(pick).toHaveBeenCalledWith({ organizationId: TEAM.id, chatId: null });
   });
 
@@ -98,7 +98,7 @@ describe("the Telegram card", () => {
     renderInApp(<TelegramCard />);
     expect(screen.getByText(/@SaltHouseBot/)).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Link my Telegram" }));
+    await user.click(screen.getByRole("button", { name: "Link My Telegram" }));
     expect(open).toHaveBeenCalledWith("", "_blank");
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "person" });
     await waitFor(() => expect(tab.location.href).toBe("https://t.me/SaltHouseBot?start=abc"));
@@ -111,7 +111,7 @@ describe("the Telegram card", () => {
     const { tab } = stubTab();
     renderInApp(<TelegramCard />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Link my Telegram" }));
+    await user.click(screen.getByRole("button", { name: "Link My Telegram" }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(tab.close).toHaveBeenCalled();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -120,7 +120,7 @@ describe("the Telegram card", () => {
   test("a member sees no group button; an owner adds the agent to a group", async () => {
     answerQuery(api.telegram.forTeam, { ...empty, canEdit: false });
     const { unmount } = renderInApp(<TelegramCard />);
-    expect(screen.queryByRole("button", { name: "Add to a group" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add to a Group" })).not.toBeInTheDocument();
     expect(screen.getByText(/A team owner or admin can add it here/)).toBeInTheDocument();
     unmount();
 
@@ -130,7 +130,7 @@ describe("the Telegram card", () => {
     const { tab } = stubTab();
     renderInApp(<TelegramCard />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Add to a group" }));
+    await user.click(screen.getByRole("button", { name: "Add to a Group" }));
     expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, kind: "group" });
     await waitFor(() => expect(tab.location.href).toBe("https://t.me/SaltHouseBot?startgroup=abc"));
     expect(screen.getByRole("status")).toHaveTextContent(/Pick the group in Telegram/);
@@ -146,10 +146,10 @@ describe("the Telegram card", () => {
     expect(screen.getByText("Edit team")).toBeInTheDocument();
     expect(screen.getByText(/by Jordan Lee/)).toBeInTheDocument();
     expect(screen.getByText("1 person on the team has linked their Telegram.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add to another group" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add to Another Group" })).toBeInTheDocument();
     const user = userEvent.setup();
     const pick = mutationOf(api.telegram.setReviewGroup);
-    await user.click(screen.getByRole("button", { name: "Post reviews here" }));
+    await user.click(screen.getByRole("button", { name: "Post Reviews Here" }));
     expect(pick).toHaveBeenCalledWith({ organizationId: TEAM.id, chatId: "-100777" });
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Review activity now posts in Edit team"),

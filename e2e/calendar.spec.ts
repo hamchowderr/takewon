@@ -47,7 +47,7 @@ test("posts are planned on the calendar, fill repeating slots, and move by dragg
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // A project, so its slots wait in the side list for a due date.
   await page.goto("/projects/new");

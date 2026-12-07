@@ -23,7 +23,7 @@ async function setUpTeam(page: Page) {
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 }
 
 test("the tour walks someone new around the dashboard once, and again when they ask", async ({

@@ -2,7 +2,7 @@
 
 import { api } from "@convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Download } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -220,8 +220,8 @@ export function TeamsCard() {
 
   return (
     <SettingsSection data-teams-card className="gap-8">
-      <section className="flex flex-col gap-3" aria-label="Your Microsoft organization">
-        <p className="text-sm font-medium">Your Microsoft organization</p>
+      <section className="flex flex-col gap-3" aria-label="Your Microsoft Organization">
+        <p className="text-sm font-medium">Your Microsoft Organization</p>
         {organization ? (
           <div className="flex items-center justify-between gap-3 text-sm">
             <span>
@@ -259,7 +259,7 @@ export function TeamsCard() {
             {teams.canEdit && (
               <div>
                 <Button size="sm" disabled={busy !== null} onClick={() => go("organization")}>
-                  {busy === "organization" ? "Opening Microsoft" : "Link Microsoft organization"}
+                  {busy === "organization" ? "Opening Microsoft" : "Link Microsoft Organization"}
                 </Button>
               </div>
             )}
@@ -267,27 +267,7 @@ export function TeamsCard() {
         )}
       </section>
 
-      {organization && (
-        <section className="flex flex-col gap-3" aria-label="Add the app to Teams">
-          <p className="text-sm font-medium">Add the app to Teams</p>
-          <ol className="text-muted-foreground flex list-decimal flex-col gap-1 pl-5 text-sm">
-            <li>Download the app below.</li>
-            <li>
-              In Teams, open Apps, then Manage your apps, then Upload an app, and pick the file.
-              Your Teams admin may need to allow it first.
-            </li>
-            <li>Add it to the teams and chats where you want the agent, or message it directly.</li>
-          </ol>
-          <div>
-            <Button size="sm" variant="outline" asChild>
-              <a href={teams.appPackageUrl} download>
-                <Download aria-hidden="true" />
-                Download the Teams app
-              </a>
-            </Button>
-          </div>
-        </section>
-      )}
+      {organization && <AddToTeams install={teams.install} />}
 
       {organization && (
         <section className="flex flex-col gap-3" aria-label="Alerts in Teams">
@@ -299,8 +279,8 @@ export function TeamsCard() {
         </section>
       )}
 
-      <section className="flex flex-col gap-2" aria-label="Your Microsoft account">
-        <p className="text-sm font-medium">Your Microsoft account</p>
+      <section className="flex flex-col gap-2" aria-label="Your Microsoft Account">
+        <p className="text-sm font-medium">Your Microsoft Account</p>
         {teams.me ? (
           <div className="flex items-center justify-between gap-3 text-sm">
             <span>
@@ -345,7 +325,7 @@ export function TeamsCard() {
                 disabled={busy !== null}
                 onClick={() => go("person")}
               >
-                {busy === "person" ? "Opening Microsoft" : "Link my Microsoft account"}
+                {busy === "person" ? "Opening Microsoft" : "Link My Microsoft Account"}
               </Button>
             </div>
           </>
@@ -357,5 +337,62 @@ export function TeamsCard() {
         </p>
       </section>
     </SettingsSection>
+  );
+}
+
+type TeamsInstall =
+  { kind: "store"; storeUrl: string | null } | { kind: "upload"; appPackageUrl: string };
+
+/**
+ * How the app gets into Teams. Hosted: one click from takewon's Teams Store page, like the
+ * other chat apps. Self-hosted: the copy's own bot, which Microsoft only lets in by upload.
+ */
+function AddToTeams({ install }: { install: TeamsInstall }) {
+  if (install.kind === "store") {
+    return (
+      <section className="flex flex-col gap-3" aria-label="Add the App to Teams">
+        <p className="text-sm font-medium">Add the App to Teams</p>
+        <p className="text-muted-foreground text-sm">
+          {install.storeUrl
+            ? "Teams opens takewon's page in the Teams Store. Add it, then add it to the teams and chats where you want the agent, or message it directly."
+            : "takewon is coming soon to the Microsoft Teams Store. Once it's listed, you add it here in one click."}
+        </p>
+        <div>
+          {install.storeUrl ? (
+            <Button size="sm" asChild>
+              <a href={install.storeUrl} target="_blank" rel="noreferrer">
+                Add to Teams
+                <ExternalLink aria-hidden="true" />
+              </a>
+            </Button>
+          ) : (
+            <Button size="sm" disabled>
+              Add to Teams
+            </Button>
+          )}
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className="flex flex-col gap-3" aria-label="Add the App to Teams">
+      <p className="text-sm font-medium">Add the App to Teams</p>
+      <ol className="text-muted-foreground flex list-decimal flex-col gap-1 pl-5 text-sm">
+        <li>Download the app below.</li>
+        <li>
+          In Teams, open Apps, then Manage your apps, then Upload an app, and pick the file. Your
+          Teams admin may need to allow it first.
+        </li>
+        <li>Add it to the teams and chats where you want the agent, or message it directly.</li>
+      </ol>
+      <div>
+        <Button size="sm" variant="outline" asChild>
+          <a href={install.appPackageUrl} download>
+            <Download aria-hidden="true" />
+            Download the Teams app
+          </a>
+        </Button>
+      </div>
+    </section>
   );
 }

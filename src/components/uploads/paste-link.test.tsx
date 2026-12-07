@@ -66,6 +66,8 @@ describe("a video from a link, on the Library", () => {
     const bringIn = mutationOf(api.links.bringIn);
     const user = userEvent.setup();
     uploadsPage();
+    // The empty Library's panel: the Link tile opens the field.
+    await user.click(screen.getByRole("button", { name: "Link" }));
     const field = screen.getByLabelText("Paste a link to a video");
     expect(screen.getByRole("button", { name: "Bring in" })).toBeDisabled();
     await user.type(field, LINK);
@@ -86,6 +88,7 @@ describe("a video from a link, on the Library", () => {
     answerQuery(api.teamSettings.get, { siteSignIns: [], canEdit: true });
     const user = userEvent.setup();
     uploadsPage();
+    await user.click(screen.getByRole("button", { name: "Link" }));
     await user.click(screen.getByRole("button", { name: "Site Sign-Ins" }));
     const dialog = screen.getByRole("dialog", { name: "Site Sign-Ins" });
     expect(within(dialog).getByLabelText("Cookies")).toBeInTheDocument();

@@ -74,7 +74,7 @@ export function ChannelMeetings({
         </p>
         <div>
           <Button size="sm" variant="outline" disabled={opening} onClick={onAllow}>
-            {opening ? "Opening Microsoft" : "Choose channels"}
+            {opening ? "Opening Microsoft" : "Choose Channels"}
           </Button>
         </div>
       </>
@@ -147,7 +147,7 @@ export function ChannelMeetings({
         </ul>
       )}
       <Field>
-        <FieldLabel htmlFor="microsoft-channel-add">Add a channel</FieldLabel>
+        <FieldLabel htmlFor="microsoft-channel-add">Add a Channel</FieldLabel>
         <Select value="" onValueChange={onPick} disabled={busy !== null || listed === null}>
           <SelectTrigger id="microsoft-channel-add" className="w-72">
             <SelectValue placeholder={listed === null ? "Loading channels" : "Pick a channel"} />

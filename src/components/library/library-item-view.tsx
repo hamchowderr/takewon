@@ -53,13 +53,13 @@ import { PlatformTag } from "@/components/platform-tag";
 import { KIND_LABELS, ShortId, sourceLabel, StarRating, useLibraryLinks } from "./library-media";
 import { PickList } from "@/components/ui/pick-list";
 import { Segmented } from "@/components/ui/segmented";
-import { FileFacts } from "./file-facts";
+import { FileFacts, fileFacts } from "./file-facts";
 import { VideoBrief } from "./video-brief";
 import { StoredElsewhere } from "./stored-elsewhere";
 import { TranscriptWait } from "./transcript-wait";
 import { transcriptState, WorkRow, type Work } from "./work-status";
 
-type Tab = "words" | "storyboard" | "thumbnails" | "made" | "details";
+type Tab = "words" | "storyboard" | "thumbnails" | "made" | "runs" | "details";
 
 /** Wraps each place the search words appear in a highlight. */
 function marked(text: string, words: string[]): ReactNode {
@@ -88,9 +88,9 @@ function TagEditor({ itemId, tags }: { itemId: Id<"libraryItems">; tags: string[
     }
   }
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
       {tags.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
+        <ul className="contents" aria-label="Tags">
           {tags.map((tag) => (
             <li
               key={tag}
@@ -110,6 +110,7 @@ function TagEditor({ itemId, tags }: { itemId: Id<"libraryItems">; tags: string[
         </ul>
       )}
       <form
+        className="min-w-32 flex-1"
         onSubmit={(event) => {
           event.preventDefault();
           const added = typed
@@ -201,7 +202,7 @@ function RunMenu({ itemId, teamId }: { itemId: Id<"libraryItems">; teamId: strin
       <DropdownMenuTrigger asChild>
         <Button variant="secondary" size="sm" disabled={running}>
           <Play />
-          Pick an automation
+          Run an automation
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
@@ -270,12 +271,15 @@ function ClientFact({
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+/** One row of the details: its name on the left, its value beside it. */
+function Fact({ label, id, children }: { label: string; id?: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 text-sm">
-      <dt className="text-muted-foreground shrink-0">{label}</dt>
-      <dd className="min-w-0 text-right">{children}</dd>
-    </div>
+    <>
+      <dt className="text-muted-foreground self-start py-1.5" id={id}>
+        {label}
+      </dt>
+      <dd className="flex min-h-8 min-w-0 items-center">{children}</dd>
+    </>
   );
 }
 
@@ -307,6 +311,8 @@ export function LibraryItemView({
   // The tab beside the player; until one is picked, the words when there are any.
   const [tab, setTab] = useState<Tab | null>(null);
   const translations = useQuery(api.translations.list, { itemId }) ?? [];
+  // The automations that ran on it, for the Runs tab and its count.
+  const fileRuns = useQuery(api.library.runsOnFile, { itemId });
   const translation =
     language === ORIGINAL ? null : (translations.find((one) => one.language === language) ?? null);
 
@@ -455,7 +461,7 @@ export function LibraryItemView({
         playsInline
         preload="metadata"
         onTimeUpdate={(event) => setNow(event.currentTarget.currentTime)}
-        className="max-h-[60dvh] w-full rounded-xl bg-black lg:max-h-[calc(100dvh-16rem)]"
+        className="max-h-[60dvh] w-full rounded-xl bg-black lg:max-h-[calc(100dvh-12rem)]"
         data-testid="library-player"
       />
     ) : (
@@ -480,56 +486,34 @@ export function LibraryItemView({
     <UploadFrame
       kind={item.kind}
       url={url}
-      className="max-h-[calc(100dvh-16rem)] min-h-60 rounded-xl [aspect-ratio:auto]"
+      className="max-h-[calc(100dvh-12rem)] min-h-60 rounded-xl [aspect-ratio:auto]"
     />
   );
 
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-3">
-        <div>
-          <Button asChild variant="ghost" size="sm" className="-ml-2">
-            <Link href="/library">
-              <ArrowLeft />
-              Library
-            </Link>
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <ShortId id={item.shortId} className="shrink-0" />
-              <Title itemId={item._id} title={item.title} />
-              <StoredElsewhere where={item.storedElsewhere} />
-              {item.platform && <PlatformTag platform={item.platform} />}
-            </div>
-            <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-sm">
-              <span>{KIND_LABELS[item.kind]}</span>
-              <span aria-hidden="true">·</span>
-              <span>{sourceLabel(item)}</span>
-              {item.parent && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    from{" "}
-                    <Link
-                      href={`/library/${item.parent._id}`}
-                      className="text-foreground underline-offset-4 hover:underline"
-                    >
-                      {item.parent.shortId} {item.parent.title}
-                    </Link>
-                  </span>
-                </>
-              )}
-              {item.details?.duration !== undefined && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{formatMoment(item.details.duration)}</span>
-                </>
-              )}
-            </p>
+    <div className="flex flex-col gap-4">
+      {/* Two rows, as an asset page in Frame.io or Air: the name with its actions, then
+          what it is and what is being done with it. */}
+      <header className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button asChild variant="ghost" size="icon" className="-ml-2 shrink-0">
+              <Link href="/library" aria-label="Back to Library">
+                <ArrowLeft />
+              </Link>
+            </Button>
+            <ShortId id={item.shortId} className="shrink-0" />
+            <Title itemId={item._id} title={item.title} />
+            <StoredElsewhere where={item.storedElsewhere} />
+            {item.platform && <PlatformTag platform={item.platform} />}
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex flex-wrap items-start gap-1">
+            <RunMenu itemId={item._id} teamId={team.id} />
+            {item.upload && item.kind === "video" && item.details?.hasVideo !== false && (
+              <CopyLookFromUpload
+                upload={{ _id: item.upload._id, fileName: item.upload.fileName }}
+              />
+            )}
             {item.upload && (
               <Button
                 variant="ghost"
@@ -552,7 +536,45 @@ export function LibraryItemView({
             </Button>
           </div>
         </div>
-        <WorkRow works={works} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-sm">
+            <span>{KIND_LABELS[item.kind]}</span>
+            <span aria-hidden="true">·</span>
+            {item.sourceUrl ? (
+              <a
+                href={item.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline-offset-4 hover:underline"
+              >
+                {sourceLabel(item)}
+              </a>
+            ) : (
+              <span>{sourceLabel(item)}</span>
+            )}
+            {item.parent && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  from{" "}
+                  <Link
+                    href={`/library/${item.parent._id}`}
+                    className="text-foreground underline-offset-4 hover:underline"
+                  >
+                    {item.parent.shortId} {item.parent.title}
+                  </Link>
+                </span>
+              </>
+            )}
+            {item.details?.duration !== undefined && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{formatMoment(item.details.duration)}</span>
+              </>
+            )}
+          </p>
+          <WorkRow works={works} />
+        </div>
       </header>
 
       <Tabs value={openTab} onValueChange={(next) => setTab(next as Tab)}>
@@ -574,6 +596,16 @@ export function LibraryItemView({
               )}
               {hasStoryboard && <TabsTrigger value="storyboard">Storyboard</TabsTrigger>}
               {thumbnails.length > 0 && <TabsTrigger value="thumbnails">Thumbnails</TabsTrigger>}
+              {fileRuns && (
+                <TabsTrigger value="runs">
+                  Runs
+                  {fileRuns.runs.length > 0 && (
+                    <span className="text-muted-foreground tabular-nums">
+                      {fileRuns.runs.length}
+                    </span>
+                  )}
+                </TabsTrigger>
+              )}
               {made.length > 0 && (
                 <TabsTrigger value="made">
                   Made from this
@@ -582,12 +614,13 @@ export function LibraryItemView({
               )}
             </TabsList>
             <div
+              data-details-panel
               className={cn(
                 "min-w-0",
                 // Beside the player on a wide screen the panel scrolls on its own, so the
                 // page itself does not.
                 openTab !== "storyboard" &&
-                  "lg:max-h-[calc(100dvh-19rem)] lg:overflow-y-auto lg:pr-1",
+                  "lg:max-h-[calc(100dvh-14.5rem)] lg:overflow-y-auto lg:pr-1",
               )}
             >
               {hasWords && (
@@ -745,11 +778,6 @@ export function LibraryItemView({
               {hasStoryboard && (
                 <TabsContent value="storyboard">
                   <section className="flex flex-col gap-3" aria-label="Storyboard">
-                    <p className="text-muted-foreground text-sm">
-                      Drafted from what was said: a line for every sentence, each with its own clip,
-                      with pauses and retakes left out. Add it to a project to gather it with other
-                      uploads.
-                    </p>
                     <UploadStoryboard
                       libraryItemId={item._id}
                       transcribed={item.searchable === "ready"}
@@ -788,25 +816,32 @@ export function LibraryItemView({
                 </TabsContent>
               )}
 
+              {fileRuns && (
+                <TabsContent value="runs">
+                  <FileRuns itemId={item._id} />
+                </TabsContent>
+              )}
+
               <TabsContent value="details">
-                <div className="flex flex-col gap-6">
-                  <dl className="flex flex-col gap-2.5">
+                {/* One list of names and values, as Frame.io's Fields and Air's Details
+                    panels: everything about the file at a glance, nothing to scroll. */}
+                <div className="flex flex-col gap-5">
+                  <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-sm">
                     <ClientFact itemId={item._id} teamId={team.id} client={item.client} />
-                    <Fact label="Kind">{KIND_LABELS[item.kind]}</Fact>
-                    <Fact label="Source">
-                      {item.sourceUrl ? (
-                        <a
-                          href={item.sourceUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="underline underline-offset-2"
-                        >
-                          {sourceLabel(item)}
-                        </a>
-                      ) : (
-                        sourceLabel(item)
-                      )}
+                    <Fact label="Stars">
+                      <StarRating
+                        size="md"
+                        value={item.rating}
+                        label="Stars"
+                        onChange={(rating) => void setRating({ itemId: item._id, rating })}
+                      />
                     </Fact>
+                    <Fact label="Tags">
+                      <TagEditor itemId={item._id} tags={item.tags} />
+                    </Fact>
+                    {item.broll && (
+                      <BrollUse itemId={item._id} organizationId={team.id} broll={item.broll} />
+                    )}
                     {item.platform && (
                       <Fact label="Made for">
                         <PlatformTag platform={item.platform} />
@@ -825,53 +860,18 @@ export function LibraryItemView({
                         year: "numeric",
                       })}
                     </Fact>
+                    {item.details && fileFacts(item.details).length > 0 && (
+                      <Fact label="File">
+                        <FileFacts details={item.details} inline />
+                      </Fact>
+                    )}
                   </dl>
-                  {item.details && <FileFacts details={item.details} />}
-
-                  <div className="flex flex-col items-start gap-2">
-                    <h2 className="text-sm font-medium">Run an automation on it</h2>
-                    <p className="text-muted-foreground text-xs">
-                      Automations set to start on an upload run by themselves. This runs one of the
-                      others on this file now.
-                    </p>
-                    <RunMenu itemId={item._id} teamId={team.id} />
-                  </div>
 
                   {(item.kind === "video" || item.kind === "audio") && (
                     <VideoBrief
                       itemId={item._id}
                       brief={item.brief ?? ""}
                       briefFrom={item.briefFrom ?? null}
-                    />
-                  )}
-
-                  <FileRuns itemId={item._id} />
-
-                  <div className="flex flex-col gap-2">
-                    <h2 className="text-sm font-medium">Stars</h2>
-                    <StarRating
-                      size="md"
-                      value={item.rating}
-                      label="Stars"
-                      onChange={(rating) => void setRating({ itemId: item._id, rating })}
-                    />
-                    <p className="text-muted-foreground text-xs">
-                      Give stars once it is out, so the ones that did well are easy to find again.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <h2 className="text-sm font-medium">Tags</h2>
-                    <TagEditor itemId={item._id} tags={item.tags} />
-                  </div>
-
-                  {item.broll && (
-                    <BrollUse itemId={item._id} organizationId={team.id} broll={item.broll} />
-                  )}
-
-                  {item.upload && item.kind === "video" && item.details?.hasVideo !== false && (
-                    <CopyLookFromUpload
-                      upload={{ _id: item.upload._id, fileName: item.upload.fileName }}
                     />
                   )}
                 </div>
@@ -958,30 +958,29 @@ function BrollUse({
           ? "Being looked at now."
           : "Not looked at yet. It will be shortly, by itself.";
   return (
-    <div className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium" id="broll-use-label">
-        Use as B-Roll
-      </h2>
-      <Select
-        value={broll.use}
-        onValueChange={(use) =>
-          void setUse({ organizationId, itemId, use: use as "auto" | "yes" | "no" }).catch(
-            (caught) => toast.error(errorMessage(caught, "That could not be changed.")),
-          )
-        }
-      >
-        <SelectTrigger className="w-full" aria-labelledby="broll-use-label">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {BROLL_USES.map((one) => (
-            <SelectItem key={one.value} value={one.value}>
-              {one.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <p className="text-muted-foreground text-xs">{note}</p>
-    </div>
+    <Fact label="Use as B-Roll" id="broll-use-label">
+      <div className="flex min-w-0 flex-col gap-1 py-1">
+        <Select
+          value={broll.use}
+          onValueChange={(use) =>
+            void setUse({ organizationId, itemId, use: use as "auto" | "yes" | "no" }).catch(
+              (caught) => toast.error(errorMessage(caught, "That could not be changed.")),
+            )
+          }
+        >
+          <SelectTrigger size="sm" className="w-fit" aria-labelledby="broll-use-label">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {BROLL_USES.map((one) => (
+              <SelectItem key={one.value} value={one.value}>
+                {one.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-muted-foreground text-xs">{note}</p>
+      </div>
+    </Fact>
   );
 }

@@ -26,6 +26,7 @@ import {
   thanksEmail,
   welcomeEmail,
   betaInviteEmail,
+  licenceKeyEmail,
   betaCheckInEmail,
   withUnsubscribe,
   testEmail,
@@ -468,7 +469,9 @@ describe("first days", () => {
       { appName: "takewon", supportEmail: "support@takewon.com" },
     );
     expect(invite.subject).toBe("You're in the takewon beta");
-    expect(invite.text).toContain("Hi Ana, it was good to meet you at The KINN. Thanks for signing up");
+    expect(invite.text).toContain(
+      "Hi Ana, it was good to meet you at The KINN. Thanks for signing up",
+    );
     expect(invite.text).toContain("https://app/sign-up");
     expect(invite.text).toContain("Chowderr");
     expect(invite.replyTo).toBe("support@takewon.com");
@@ -622,7 +625,12 @@ describe("what every good email has", () => {
         uploadsUrl: "https://d/library",
         readyMadeUrl: "https://d/automations/new",
         runUrl: "https://d/runs/r1",
-        previews: ["https://f/1.gif", "https://f/2.gif?a=1&b=2", "https://f/3.gif", "https://f/4.gif"],
+        previews: [
+          "https://f/1.gif",
+          "https://f/2.gif?a=1&b=2",
+          "https://f/3.gif",
+          "https://f/4.gif",
+        ],
         buyUrl: null,
         homeUrl: "https://d/",
         settingsUrl: "https://d/settings/notifications",
@@ -657,9 +665,51 @@ describe("what every good email has", () => {
     await sendEmail(
       "tsend_key",
       { email: "no-reply@takewon.com", name: "takewon" },
-      { to: "maya@example.test", subject: "Hi", text: "Hi", html: "<p>Hi</p>", replyTo: "support@takewon.com" },
+      {
+        to: "maya@example.test",
+        subject: "Hi",
+        text: "Hi",
+        html: "<p>Hi</p>",
+        replyTo: "support@takewon.com",
+      },
     );
     const body = JSON.parse(String(calls[0].init.body));
     expect(body.reply_to).toEqual({ email: "support@takewon.com" });
+  });
+});
+
+describe("licence key email", () => {
+  const KEY = "TKW1.eyJ2IjoxfQ.c2lnbmF0dXJl";
+
+  it("sends a Business key with an Activate button back to the copy, as n8n's key email", () => {
+    const mail = licenceKeyEmail(
+      {
+        name: "Rosa Diaz",
+        edition: "paid",
+        key: KEY,
+        copyUrl: "https://clips.saltwater.test/",
+        updatesUntil: Date.UTC(2027, 11, 6, 12) / 1000,
+      },
+      { appName: "takewon", supportEmail: "support@takewon.com" },
+    );
+    expect(mail.subject).toBe("Your takewon Business licence key");
+    const activate = `https://clips.saltwater.test/settings/plan?key=${encodeURIComponent(KEY)}`;
+    expect(mail.text).toContain(`Activate Licence Key: ${activate}`);
+    expect(mail.html).toContain(">Activate Licence Key</a>");
+    expect(mail.text).toContain(KEY);
+    expect(mail.html).toMatch(/font-family:ui-monospace[^>]*>TKW1\.eyJ2IjoxfQ\.c2lnbmF0dXJl</);
+    expect(mail.text).toContain("Settings, Plan & Usage");
+    expect(mail.text).toContain("TAKEWON_LICENSE_KEY");
+    expect(mail.text).toContain("Updates until December 6, 2027.");
+    expect(mail.text).toContain("Hi Rosa, thank you for buying takewon Business.");
+  });
+
+  it("without the copy's address, says where to paste the key and has no button", () => {
+    const mail = licenceKeyEmail({ edition: "registered", key: KEY }, { appName: "takewon" });
+    expect(mail.subject).toBe("Your free takewon licence key");
+    expect(mail.text).toContain("Automation Folders and Run History Search");
+    expect(mail.text).toContain("press Enter Licence Key and paste the key below");
+    expect(mail.text).not.toContain("Activate Licence Key");
+    expect(mail.text).not.toContain("Updates until");
   });
 });

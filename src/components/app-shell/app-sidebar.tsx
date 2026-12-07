@@ -35,6 +35,7 @@ import {
   Users,
   Waypoints,
   Bot,
+  KeyRound,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -49,7 +50,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  SETTINGS_GROUPS,
+  settingsGroupsFor,
   settingsLocation,
   type SettingsSlug,
 } from "@/components/settings/settings-pages";
@@ -137,6 +138,7 @@ const SETTINGS_ICONS: Record<SettingsSlug, React.ComponentType<{ className?: str
   toolkit: Server,
   broll: Clapperboard,
   editors: Film,
+  plan: KeyRound,
 };
 
 const LAST_APP_PAGE = "takewon:last-app-page";
@@ -280,7 +282,7 @@ export function AppSidebar({
         <TeamMenu teamName={teamName} edition={edition} />
       </SidebarHeader>
       {inSettings ? (
-        <SettingsMenu pathname={pathname} back={back} />
+        <SettingsMenu pathname={pathname} back={back} hosted={edition === "Hosted"} />
       ) : (
         <SidebarContent>
           {[
@@ -403,7 +405,19 @@ function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) 
 }
 
 /** While settings are open, the menu becomes the list of settings pages. */
-function SettingsMenu({ pathname, back }: { pathname: string; back: string }) {
+function SettingsMenu({
+  pathname,
+  back,
+  hosted,
+}: {
+  pathname: string;
+  back: string;
+  /**
+   * The hosted app leaves out what only a self-hosted copy has: a licence key (its plans
+   * are a separate page) and a toolkit of its own (SELF_HOSTED_ONLY).
+   */
+  hosted: boolean;
+}) {
   return (
     <SidebarContent>
       <SidebarGroup>
@@ -421,7 +435,7 @@ function SettingsMenu({ pathname, back }: { pathname: string; back: string }) {
         </SidebarGroupContent>
       </SidebarGroup>
       <nav aria-label="Settings" className="contents">
-        {SETTINGS_GROUPS.map((group) => (
+        {settingsGroupsFor(hosted).map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
               {group.label}
