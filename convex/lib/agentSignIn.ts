@@ -54,6 +54,23 @@ export const mcpOrigin = () => plain(process.env.MCP_ORIGIN) || backendUrl();
 /** The MCP server's address, the one resource access tokens are for. */
 export const mcpResource = () => `${mcpOrigin()}/mcp`;
 
+/**
+ * Some apps leave `resource` (RFC 8707) out of their token requests: OpenAI's review scan
+ * does. Better Auth then issues a token for no audience, which the MCP server refuses, so
+ * the app can never connect. This server has one resource, so a code or refresh swap that
+ * names none is taken to be for it. Returns the body to merge, or nothing to change.
+ */
+export function defaultTokenResource(
+  path: string | undefined,
+  body: unknown,
+): { resource: string } | undefined {
+  if (path !== "/oauth2/token" || !body || typeof body !== "object") return undefined;
+  const { grant_type: grant, resource } = body as Record<string, unknown>;
+  if (grant !== "authorization_code" && grant !== "refresh_token") return undefined;
+  if (resource !== undefined && resource !== "") return undefined;
+  return { resource: mcpResource() };
+}
+
 /** The protected resource metadata (RFC 9728) for the MCP address. */
 export function protectedResourceMetadata(name: string) {
   return {

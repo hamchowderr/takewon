@@ -143,8 +143,8 @@ describe("node registry", () => {
 
   it("has a one-line-per-type index a model can read", () => {
     const lines = nodeTypeIndex().split("\n");
-    expect(lines.length).toBe(NODE_TYPES.length - 1);
-    expect(lines.some((line) => line.startsWith("agent "))).toBe(false);
+    expect(lines.length).toBe(NODE_TYPES.length);
+    expect(lines.find((line) => line.startsWith("agent "))).toMatch(/uses AI on every run/);
     expect(lines.find((line) => line.startsWith("step:video-caption "))).toMatch(/takes file/);
   });
 });

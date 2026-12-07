@@ -23,6 +23,7 @@ function pick(name: RegExp) {
 beforeEach(() => {
   answerQuery(api.contentGoals.get, UNANSWERED);
   answerQuery(api.library.runsOnUpload, null);
+  answerQuery(api.welcomeVideo.get, { url: "/welcome/placeholder.mp4", placeholder: true });
 });
 
 describe("asking what the team makes", () => {
@@ -121,9 +122,7 @@ describe("asking what the team makes", () => {
     await screen.findByRole("heading", { name: "Suggest these on your uploads" });
     fireEvent.click(screen.getByRole("checkbox", { name: /Captioned Video With Your Logo/ }));
     fireEvent.click(screen.getByRole("button", { name: "Add 1 automation" }));
-    expect(
-      await screen.findByRole("heading", { name: "Upload your first recording" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Start with a video" })).toBeTruthy();
     expect(mutationOf(api.contentGoals.turnOn)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       starterIds: ["branded-clip"],
@@ -161,45 +160,6 @@ describe("asking what the team makes", () => {
     );
   });
 
-  test("keeps the website for the agent, the person's own when there is no one to share with", async () => {
-    answerQuery(api.agentSites.canShare, false);
-    renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
-    pick(/Coaching or Courses/);
-    pick(/Continue/);
-    expect(screen.queryByRole("checkbox", { name: /Share with the team/ })).toBeNull();
-    fireEvent.change(screen.getByRole("textbox", { name: "Your website" }), {
-      target: { value: "example.com" },
-    });
-    pick(/Continue without one/);
-    expect(
-      await screen.findByRole("heading", { name: "Suggest these on your uploads" }),
-    ).toBeTruthy();
-    expect(mutationOf(api.agentSites.remember)).toHaveBeenCalledWith({
-      organizationId: TEAM.id,
-      url: "example.com",
-      share: false,
-    });
-  });
-
-  test("shares the website with the team when ticked, and leaves an empty one out", async () => {
-    answerQuery(api.agentSites.canShare, true);
-    renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
-    pick(/Music/);
-    pick(/Continue/);
-    fireEvent.change(screen.getByRole("textbox", { name: "Your website" }), {
-      target: { value: "https://example.com" },
-    });
-    fireEvent.click(screen.getByRole("checkbox", { name: /Share with the team/ }));
-    pick(/Continue without one/);
-    await waitFor(() =>
-      expect(mutationOf(api.agentSites.remember)).toHaveBeenCalledWith({
-        organizationId: TEAM.id,
-        url: "https://example.com",
-        share: true,
-      }),
-    );
-  });
-
   test("tells the person when the answers could not be saved", async () => {
     mutationOf(api.contentGoals.save).mockRejectedValue(new Error("boom"));
     renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
@@ -228,7 +188,7 @@ describe("the first upload", () => {
     await screen.findByRole("heading", { name: "Suggest these on your uploads" });
     fireEvent.click(screen.getByRole("checkbox", { name: /Coaching Session Pack/ }));
     fireEvent.click(screen.getByRole("button", { name: "Add 1 automation" }));
-    await screen.findByRole("heading", { name: "Upload your first recording" });
+    await screen.findByRole("heading", { name: "Start with a video" });
   }
 
   test("sends the recording and shows what ran on it, and what is one press away", async () => {
@@ -311,8 +271,64 @@ describe("the first upload", () => {
     pick(/Continue without one/);
     await screen.findByRole("heading", { name: "Suggest these on your uploads" });
     fireEvent.click(screen.getByRole("button", { name: "Continue without these" }));
-    await screen.findByRole("heading", { name: "Upload your first recording" });
+    await screen.findByRole("heading", { name: "Start with a video" });
     expect(screen.queryByRole("region", { name: "Record your sessions on a call?" })).toBeNull();
+  });
+
+  test("plays the welcome video and brings a copy into the library to edit", async () => {
+    mutationOf(api.welcomeVideo.startWith).mockResolvedValue("up9");
+    let progress: unknown = { status: "importing", error: null, itemId: null };
+    answerQuery(api.welcomeVideo.progress, () => progress);
+    const onFinish = vi.fn();
+    const { rerender } = renderInApp(
+      <ContentGoalsFlow organizationId={TEAM.id} onFinish={onFinish} />,
+    );
+    await toUpload();
+    const welcome = within(screen.getByRole("region", { name: "Welcome video" }));
+    expect(
+      screen
+        .getByRole("region", { name: "Welcome video" })
+        .querySelector("video")
+        ?.getAttribute("src"),
+    ).toBe("/welcome/placeholder.mp4");
+    // Uploading their own stays one step below.
+    expect(screen.getByRole("heading", { name: "Or upload your own" })).toBeTruthy();
+    fireEvent.click(welcome.getByRole("button", { name: "Edit This Video" }));
+    await waitFor(() =>
+      expect(mutationOf(api.welcomeVideo.startWith)).toHaveBeenCalledWith({
+        organizationId: TEAM.id,
+      }),
+    );
+    const copy = await screen.findByRole("region", { name: "Your copy of the welcome video" });
+    expect(within(copy).getByRole("status").textContent).toContain(
+      "Bringing Welcome to takewon into your library",
+    );
+    expect(screen.queryByLabelText("Choose a recording to upload")).toBeNull();
+
+    progress = { status: "ready", error: null, itemId: "item9" };
+    rerender(<ContentGoalsFlow organizationId={TEAM.id} onFinish={onFinish} />);
+    const ready = screen.getByRole("region", { name: "Your copy of the welcome video" });
+    expect(
+      within(ready)
+        .getByRole("link", { name: /Open It/ })
+        .getAttribute("href"),
+    ).toBe("/library/item9");
+    fireEvent.click(screen.getByRole("button", { name: /Go to the dashboard/ }));
+    expect(onFinish).toHaveBeenCalled();
+  });
+
+  test("says why the welcome video could not come in", async () => {
+    mutationOf(api.welcomeVideo.startWith).mockResolvedValue("up9");
+    answerQuery(api.welcomeVideo.progress, {
+      status: "failed",
+      error: "This video is no longer there.",
+      itemId: null,
+    });
+    renderInApp(<ContentGoalsFlow organizationId={TEAM.id} onFinish={() => {}} />);
+    await toUpload();
+    fireEvent.click(screen.getByRole("button", { name: "Edit This Video" }));
+    const copy = await screen.findByRole("region", { name: "Your copy of the welcome video" });
+    expect(within(copy).getByText("This video is no longer there.")).toBeTruthy();
   });
 
   test("can be skipped", async () => {

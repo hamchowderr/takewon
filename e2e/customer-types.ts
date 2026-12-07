@@ -117,6 +117,8 @@ export async function setUpAs(page: Page, type: CustomerType) {
   await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
   await page.goto("/onboarding");
   await page.getByRole("button", { name: "Skip for now" }).click();
+  // The questions about the business can wait (e2e/content-goals.spec.ts answers them).
+  await page.getByRole("button", { name: "Skip these questions" }).click();
 
   await expect(page.getByRole("heading", { name: "What Do You Make?" })).toBeVisible();
   const makes = page.getByRole("group", { name: "What you make" });

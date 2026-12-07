@@ -690,10 +690,25 @@ export default defineSchema({
     copyUrl: v.optional(v.string()),
     issuedAt: v.number(),
     emailedAt: v.optional(v.number()),
+    // When its payment was refunded in full or disputed: the key is on the refund list
+    // (GET /licence/revocations) from then on.
+    revokedAt: v.optional(v.number()),
+    revokedReason: v.optional(v.union(v.literal("refund"), v.literal("dispute"))),
   })
     .index("by_invoice", ["invoiceId"])
     .index("by_email", ["email"])
-    .index("by_mailbox", ["mailbox"]),
+    .index("by_mailbox", ["mailbox"])
+    .index("by_revoked", ["revokedAt"]),
+
+  // Which Stripe payment paid which invoice (event invoice_payment.paid), so a refund or a
+  // dispute, which names only the payment, finds the licence it bought.
+  stripeInvoicePayments: defineTable({
+    invoiceId: v.string(),
+    paymentIntent: v.optional(v.string()),
+    charge: v.optional(v.string()),
+  })
+    .index("by_payment_intent", ["paymentIntent"])
+    .index("by_charge", ["charge"]),
   // The licence key pasted on the Plan page: at most one row for the whole copy. It wins
   // over the Convex setting TAKEWON_LICENSE_KEY (convex/lib/plan.ts).
   // The free-key window (freeKey.ts): at most one row for the whole copy. Its id names the
@@ -795,6 +810,18 @@ export default defineSchema({
     // posting apps also become the agent's default platforms.
     contentGoals: v.optional(
       v.object({ kinds: v.array(v.string()), apps: v.array(v.string()), answeredAt: v.number() }),
+    ),
+    // What the team said about its business while setting up, edited on the Agent page
+    // (business.ts). The agent and the AI steps read it (automation-core business.ts).
+    business: v.optional(
+      v.object({
+        about: v.optional(v.string()),
+        audience: v.optional(v.string()),
+        promise: v.optional(v.string()),
+        links: v.optional(v.string()),
+        updatedAt: v.number(),
+        updatedBy: v.string(),
+      }),
     ),
   }).index("by_organization", ["organizationId"]),
 
@@ -2392,6 +2419,8 @@ export default defineSchema({
     forLook: v.optional(v.union(v.literal("waiting"), v.literal("started"), v.literal("failed"))),
     // Put away by someone, so it no longer shows.
     dismissed: v.optional(v.boolean()),
+    // Shown by this name, not its title on the site (the welcome video).
+    name: v.optional(v.string()),
     createdBy: v.string(),
     at: v.number(),
   })
@@ -3747,6 +3776,13 @@ export default defineSchema({
     createdBy: v.string(),
     at: v.number(),
   }).index("by_organization", ["organizationId"]),
+  // The video at the end of onboarding (welcomeVideo.ts): one row, set by the operator on
+  // Platform Admin, Welcome Video. With none, the placeholder in public/welcome plays.
+  welcomeVideo: defineTable({
+    url: v.string(),
+    setBy: v.string(),
+    setAt: v.number(),
+  }),
   // A team being deleted (teamDeletion.ts). Better Auth removes the team, its members and
   // invitations at once; this tracks taking away everything else it made: its files in
   // storage first, then its rows here, table by table. Kept once finished, as a record

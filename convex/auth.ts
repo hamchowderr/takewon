@@ -29,6 +29,7 @@ import {
   ACCESS_TOKEN_SECONDS,
   AGENT_SCOPES,
   agentIssuer,
+  defaultTokenResource,
   fetchClientMetadata,
   mcpResource,
   REFRESH_TOKEN_SECONDS,
@@ -243,6 +244,9 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       // dashboard can't flood someone's inbox. The network comes from the signed address
       // the dashboard adds (lib/clientIp.ts), which a caller can't make up.
       before: createAuthMiddleware(async (hook) => {
+        // A token swap that names no resource is for the MCP server (lib/agentSignIn.ts).
+        const resource = defaultTokenResource(hook.path, hook.body);
+        if (resource) return { context: { body: { ...hook.body, ...resource } } };
         const kind = authAttemptKind(hook.path);
         const run = runner(ctx);
         if (!kind || !run) return;

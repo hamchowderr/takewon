@@ -48,6 +48,24 @@ describe("the stand-in model's scripted changes", () => {
     ]);
     expect(draftProblems(added)).toEqual([]);
   });
+
+  it("add an Agent step with a tool that can run", () => {
+    const empty: AutomationDraft = {
+      name: "New",
+      trigger: { kind: "manual" },
+      nodes: [],
+      edges: [],
+    };
+    const [, build, addAgent] = changes;
+    const built = applyOperations(empty, build);
+    const added = applyOperations(built, addAgent);
+    expect(added.nodes.find((node) => node.id === "pick")).toMatchObject({
+      kind: "agent",
+      input: { tools: [expect.objectContaining({ type: "step:video-trim", name: "trim_video" })] },
+    });
+    expect(added.edges.map((edge) => `${edge.source}>${edge.target}`)).toContain("pick>approve");
+    expect(draftProblems(added)).toEqual([]);
+  });
 });
 
 // A real model (recorded 2026-11-17) asked for its first step to go "after": "trigger".

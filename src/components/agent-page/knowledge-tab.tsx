@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
+import { AboutYourBusiness } from "./about-your-business";
 import { DefaultPlatforms } from "./default-platforms";
 import { day } from "./types";
 
@@ -61,6 +62,7 @@ export function KnowledgeTab() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AboutYourBusiness />
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-medium">What the agent reads</h2>

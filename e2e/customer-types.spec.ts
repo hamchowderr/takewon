@@ -36,9 +36,7 @@ for (const type of CUSTOMER_TYPES) {
           name: count === 1 ? "Add 1 automation" : `Add ${count} automations`,
         })
         .click();
-      await expect(
-        page.getByRole("heading", { name: "Upload your first recording" }),
-      ).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Start with a video" })).toBeVisible();
       await page.getByRole("button", { name: "Skip for now" }).click();
       await expect(page).toHaveURL(/\/$/);
       await page.keyboard.press("Escape");
