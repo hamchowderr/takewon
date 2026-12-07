@@ -549,6 +549,11 @@ createServer((request, response) => {
       const answers = {
         info: { provider: "s3", bucket: "stand-in", endpoint: FILES, public_url: null },
         sign: { url: `${FILES}/${body.key}`, method: body.method ?? "GET" },
+        "sign/many": {
+          links: (body.keys ?? []).map((key) => ({ key, url: `${FILES}/${key}` })),
+          method: body.method ?? "GET",
+          expires_in: body.expires_in ?? 3600,
+        },
         list: { files: listed, folders: inside.sort(), next_token: null },
         exists: { exists: false },
         copy: { key: body.destination, etag: "stand-in" },
