@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
@@ -483,12 +484,7 @@ function AddPost({
           ))}
         </RadioGroup>
         {when === "time" && (
-          <Input
-            type="datetime-local"
-            aria-label="Day and time"
-            value={at}
-            onChange={(event) => setAt(event.target.value)}
-          />
+          <DateTimePicker label="Day and time" value={at} onChange={setAt} />
         )}
       </fieldset>
       <Button type="submit" size="sm" disabled={pending} className="self-start">
@@ -547,12 +543,12 @@ function PostDetails({ post, onClose }: { post: Post; onClose: () => void }) {
               : undefined
         }
       >
-        <Input
+        <DateTimePicker
           id="detail-when"
-          type="datetime-local"
+          label="When"
           value={post.at === null ? "" : toInputValue(post.at)}
-          onChange={(event) => {
-            const at = fromInputValue(event.target.value);
+          onChange={(value) => {
+            const at = fromInputValue(value);
             if (at !== null)
               void attempt(() => move({ postId: post._id, at }), "It could not be moved.");
           }}
