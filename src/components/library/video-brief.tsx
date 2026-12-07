@@ -56,7 +56,8 @@ export function VideoBrief({
         aria-describedby="video-brief-help"
         value={text}
         maxLength={MAX_BRIEF}
-        rows={4}
+        rows={2}
+        className="min-h-16"
         placeholder="Fast cuts for TikTok. Keep the pricing story whole. Mostly screen, little face."
         onChange={(event) => {
           setText(event.target.value);
@@ -76,8 +77,7 @@ export function VideoBrief({
             until you write one here.{" "}
           </>
         ) : null}
-        Pacing and direction for this video. Best Moments, Chapters, Plan B-Roll, Plan Motion
-        Graphics and Suggest Scenes follow it, on top of your house rules.
+        How to pace and cut this video. The planning steps follow it on top of your house rules.
       </p>
     </div>
   );
