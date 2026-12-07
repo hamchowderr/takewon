@@ -3,8 +3,9 @@
 import { api } from "@convex/_generated/api";
 import { useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
+import { FullPageLoader } from "@/components/full-page-loader";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -12,17 +13,18 @@ import { authClient } from "@/lib/auth-client";
 type Invite = { id: string; organizationId: string; organizationName: string; role: string };
 
 /**
- * The teams waiting for the signed-in person, on the first setup step, for someone who was
- * invited but signed up without the link in the invitation. Joining one takes them to it,
- * so they don't make a team of their own by mistake. Shows nothing when there are none.
+ * The first setup step for someone invited to a team who signed up without the link in
+ * the invitation: the teams waiting for them, each with a Join button, in place of making a
+ * team of their own. With no invitations it shows `otherwise`, the usual team step.
  */
-export function PendingInvites() {
+export function PendingInvites({ otherwise }: { otherwise: ReactNode }) {
   const router = useRouter();
-  const invites = useQuery(api.paid.invitations.waitingForMe) ?? [];
+  const invites = useQuery(api.paid.invitations.waitingForMe);
   const [joining, setJoining] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (invites.length === 0) return null;
+  if (invites === undefined) return <FullPageLoader />;
+  if (invites.length === 0) return otherwise;
 
   async function join(invite: Invite) {
     setProblem(null);
@@ -38,10 +40,16 @@ export function PendingInvites() {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold">You have been invited</h2>
-        <p className="text-muted-foreground text-sm">Join your team instead of making a new one.</p>
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <h1 className="text-3xl font-bold">
+          {invites.length === 1 ? "Join your team" : "Join your teams"}
+        </h1>
+        <p className="text-muted-foreground">
+          {invites.length === 1
+            ? "You have been invited to a team on takewon."
+            : "You have been invited to these teams on takewon. Join one to start."}
+        </p>
       </div>
       <ul aria-label="Teams you are invited to" className="space-y-2">
         {invites.map((invite) => (
@@ -70,7 +78,6 @@ export function PendingInvites() {
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
       )}
-      <p className="text-muted-foreground pt-2 text-sm">Or make a team of your own below.</p>
     </div>
   );
 }

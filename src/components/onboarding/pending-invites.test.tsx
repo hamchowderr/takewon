@@ -35,8 +35,11 @@ describe("teams you are invited to", () => {
   test("joining one accepts it, makes it the team in use and goes home", async () => {
     answerQuery(api.paid.invitations.waitingForMe, [invite]);
     auth.acceptInvitation.mockResolvedValue({ data: { invitation: invite } });
-    render(<PendingInvites />);
+    render(<PendingInvites otherwise={<p>Name your team</p>} />);
     const list = await screen.findByRole("list", { name: "Teams you are invited to" });
+    expect(screen.getByRole("heading", { name: "Join your team" })).toBeTruthy();
+    // Invited, so not asked to make a team of their own.
+    expect(screen.queryByText("Name your team")).toBeNull();
     expect(list.textContent).toContain("Northside Edit Co");
     expect(list.textContent).toContain("As a member");
     fireEvent.click(screen.getByRole("button", { name: "Join Northside Edit Co" }));
@@ -48,16 +51,17 @@ describe("teams you are invited to", () => {
   test("says why when the invitation can't be accepted, and stays", async () => {
     answerQuery(api.paid.invitations.waitingForMe, [invite]);
     auth.acceptInvitation.mockResolvedValue({ error: { message: "This invitation has expired." } });
-    render(<PendingInvites />);
+    render(<PendingInvites otherwise={<p>Name your team</p>} />);
     fireEvent.click(await screen.findByRole("button", { name: "Join Northside Edit Co" }));
     expect(await screen.findByText("This invitation has expired.")).toBeTruthy();
     expect(replaced).not.toHaveBeenCalled();
     expect(auth.setActive).not.toHaveBeenCalled();
   });
 
-  test("shows nothing when nobody has invited them", () => {
+  test("with no invitations, shows the usual team step", () => {
     answerQuery(api.paid.invitations.waitingForMe, []);
-    const { container } = render(<PendingInvites />);
-    expect(container.textContent).toBe("");
+    render(<PendingInvites otherwise={<p>Name your team</p>} />);
+    expect(screen.getByText("Name your team")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Teams you are invited to" })).toBeNull();
   });
 });

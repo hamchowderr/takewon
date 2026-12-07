@@ -4,7 +4,7 @@ import { CUSTOMER_TYPES, tagsFor } from "./customer-types";
 
 // An agency editor is invited to the team, then signs up on their own instead of from the
 // invitation's link. The first setup step offers the team they were invited to, and
-// joining it takes them in without making a team of their own.
+// joining it takes them in. They are not asked to make a team of their own.
 
 const PASSWORD = "join-invite-e2e-1";
 const stamp = Date.now().toString(36);
@@ -55,7 +55,10 @@ test(
     });
 
     const editor = await signUp(browser, "Theo Grant", emailOf("editor"));
-    await expect(editor.getByRole("heading", { name: "Name your team" })).toBeVisible();
+    await expect(editor.getByRole("heading", { name: "Join your team" })).toBeVisible();
+    // Invited, so not asked to make a team of their own.
+    await expect(editor.getByRole("heading", { name: "Name your team" })).toHaveCount(0);
+    await expect(editor.getByRole("button", { name: "Create team" })).toHaveCount(0);
     const invites = editor.getByRole("list", { name: "Teams you are invited to" });
     await expect(invites).toContainText(agency.team);
     await editor.getByRole("button", { name: `Join ${agency.team}` }).click();
