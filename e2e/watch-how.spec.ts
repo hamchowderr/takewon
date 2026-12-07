@@ -134,5 +134,18 @@ test("Watch How plays the page's video in a centred player over the page", async
     .boundingBox())!;
   expect(phoneRail.y).toBeGreaterThan(phonePlayer.y + phonePlayer.height);
   expect(await phone.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // The controls stay big enough to tap: icons are not squeezed by the bar on a narrow screen.
+  for (const control of ["media-play-button", "media-mute-button", "media-fullscreen-button"]) {
+    const icon = await phone
+      .locator(control)
+      .evaluate((el) =>
+        Math.max(
+          ...[...el.shadowRoot!.querySelectorAll("svg")].map(
+            (svg) => svg.getBoundingClientRect().width,
+          ),
+        ),
+      );
+    expect(icon, control).toBeGreaterThanOrEqual(20);
+  }
   await shot(page, "Watch How Phone");
 });

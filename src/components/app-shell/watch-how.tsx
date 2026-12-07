@@ -191,6 +191,9 @@ const ON_VIDEO = {
   "--media-range-bar-color": "var(--primary)",
   "--media-range-thumb-background": "#fff",
   "--media-font-family": "var(--font-sans)",
+  "--media-font-size": "0.875rem",
+  "--media-button-icon-width": "1.375rem",
+  "--media-button-icon-height": "1.375rem",
 } as CSSProperties;
 
 /**
@@ -230,14 +233,15 @@ function ExplainerPlayer({ slug, title }: { slug: string; title: string }) {
       </VideoPlayer>
       {/* `mediacontroller` links a control bar placed outside the player (media-chrome). */}
       <VideoPlayerControlBar {...{ mediacontroller: controllerId }} className="w-full">
-        <VideoPlayerPlayButton />
-        <VideoPlayerSeekBackwardButton seekOffset={10} />
-        <VideoPlayerSeekForwardButton seekOffset={10} />
-        <VideoPlayerTimeRange />
-        <VideoPlayerTimeDisplay showDuration />
-        <VideoPlayerMuteButton />
-        <VideoPlayerVolumeRange />
-        <MediaFullscreenButton className="p-2.5" />
+        <VideoPlayerPlayButton className="shrink-0" />
+        <VideoPlayerSeekBackwardButton seekOffset={10} className="max-sm:hidden" />
+        <VideoPlayerSeekForwardButton seekOffset={10} className="max-sm:hidden" />
+        <VideoPlayerTimeRange className="min-w-0 flex-1" />
+        <VideoPlayerTimeDisplay showDuration className="shrink-0" />
+        <VideoPlayerMuteButton className="shrink-0" />
+        {/* Phones set loudness with their own buttons. */}
+        <VideoPlayerVolumeRange className="max-sm:hidden" />
+        <MediaFullscreenButton className="shrink-0 p-2.5" />
       </VideoPlayerControlBar>
     </div>
   );
