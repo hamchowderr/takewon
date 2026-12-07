@@ -69,7 +69,24 @@ describe("preview links for the Library", () => {
         ],
       ]),
     );
-    expect(toolkit.calls.filter((call) => call.request === "sign")).toHaveLength(3);
+    // One request for the whole page, not one per file.
+    expect(toolkit.calls.map((call) => call.request).filter((r) => r.startsWith("sign"))).toEqual([
+      "sign/many",
+    ]);
+  });
+
+  test("a toolkit from before signing many at once signs one file per request", async () => {
+    const { team, owner, add } = await studio();
+    toolkit?.restore();
+    toolkit = fakeToolkitStorage({ signMany: false });
+    const talk = await add(team, "talk.mp4", "video/mp4");
+    const logo = await add(team, "logo.png", "image/png");
+    const links = await owner.as.action(api.storage.previewLinks, {
+      organizationId: team,
+      uploadIds: [talk, logo],
+    });
+    expect(links.map((link) => link.uploadId).sort()).toEqual([talk, logo].sort());
+    expect(toolkit.calls.filter((call) => call.request === "sign")).toHaveLength(2);
   });
 
   test("a file sent without a type is known as a video once the toolkit has read it", async () => {
@@ -124,7 +141,8 @@ describe("preview links for the Library", () => {
       uploadIds: [talk, talk],
     });
     expect(links).toHaveLength(1);
-    expect(toolkit.calls.filter((call) => call.request === "sign")).toHaveLength(1);
+    const signed = toolkit.calls.filter((call) => call.request.startsWith("sign"));
+    expect(signed.map((call) => call.body.keys)).toEqual([[`teams/${team}/uploads/${team}/talk.mp4`]]);
   });
 
   test("more than 25 at a time is refused", async () => {

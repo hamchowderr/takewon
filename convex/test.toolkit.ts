@@ -17,6 +17,8 @@ export function fakeToolkitStorage({
   fork = true,
   // A message to fail every storage request with, as when the toolkit's bucket is wrong.
   broken = null as string | null,
+  // false: a fork from before /v1/storage/sign/many, which signs one key per request.
+  signMany = true,
 } = {}) {
   const files = new Map<string, { size: number; etag: string; lastModified: number }>();
   // What was written through an upload link, by key: the CSV lists and other small files.
@@ -53,6 +55,15 @@ export function fakeToolkitStorage({
           signature: "fake",
         });
         return answer({ url: `https://r2.example/${bucket}/${key}?${query}` });
+      }
+      case "sign/many": {
+        if (!signMany) return answer("not found", 404);
+        const expires = String(body.expires_in ?? 3600);
+        const links = (body.keys as string[]).map((key) => ({
+          key,
+          url: `https://r2.example/${bucket}/${key}?${new URLSearchParams({ method: String(body.method ?? "GET"), expires, signature: "fake" })}`,
+        }));
+        return answer({ links, method: String(body.method ?? "GET"), expires_in: Number(expires) });
       }
       case "list": {
         const prefix = String(body.prefix ?? "");
