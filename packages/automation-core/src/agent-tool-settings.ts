@@ -9,6 +9,10 @@
  * The agent server maps each id to its real tools (packages/agent takewon/tool-settings.ts)
  * and applies the setting as Mastra permission rules. A team that never changed a tool
  * gets its `usual` setting, which is how the agent behaves out of the box.
+ *
+ * Only tools that change something, spend credits or go outside the app are listed. The
+ * agent's own workings (reading the team's work, its helpers, its notes, background
+ * threads) are not settings: turning them off would only break it.
  */
 export type ToolSetting = "allow" | "ask" | "off";
 
@@ -29,15 +33,10 @@ export const AGENT_TOOL_INFO: readonly AgentToolInfo[] = [
   { id: "try", usual: "ask", choices: ALL },
   // Switching an automation on starts work nobody watches, so it always asks.
   { id: "switch", usual: "ask", choices: ["ask", "off"] },
-  // The agent cannot build or answer anything without looking, so reading is never off.
-  { id: "read", usual: "allow", choices: ["allow", "ask"] },
   { id: "files", usual: "ask", choices: ALL },
   { id: "search", usual: "allow", choices: ALL },
   { id: "browser", usual: "ask", choices: ALL },
-  { id: "knowledge", usual: "ask", choices: ALL },
-  { id: "helpers", usual: "ask", choices: ALL },
   { id: "pictures", usual: "ask", choices: ALL },
-  { id: "threads", usual: "allow", choices: ALL },
 ];
 
 export type ToolSettings = Record<string, ToolSetting>;

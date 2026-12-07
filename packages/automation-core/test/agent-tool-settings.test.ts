@@ -10,7 +10,7 @@ describe("agent tool settings", () => {
     const settings = toolSettingsOf({ build: "allow", switch: "allow", gone: "off" });
     expect(settings.build).toBe("allow");
     expect(settings.switch).toBe("ask");
-    expect(settings.read).toBe("allow");
+    expect(settings.search).toBe("allow");
     expect(settings).not.toHaveProperty("gone");
     expect(Object.keys(settings)).toHaveLength(AGENT_TOOL_INFO.length);
   });
@@ -19,5 +19,9 @@ describe("agent tool settings", () => {
     expect(toolSettingProblem("build", "off")).toBeNull();
     expect(toolSettingProblem("switch", "allow")).toMatch(/not a setting/);
     expect(toolSettingProblem("missing", "ask")).toMatch(/no agent tool/);
+    // The agent's own workings are not settings.
+    for (const id of ["read", "helpers", "knowledge", "threads"]) {
+      expect(toolSettingProblem(id, "off")).toMatch(/no agent tool/);
+    }
   });
 });
