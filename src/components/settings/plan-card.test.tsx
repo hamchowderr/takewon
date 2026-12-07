@@ -93,6 +93,17 @@ describe("Settings, Plan & Usage", () => {
     expect(screen.queryByRole("heading", { name: "Limits" })).toBeNull();
   });
 
+  test("a copy with no key shows the Unlock line for the free key, as n8n's page", () => {
+    answerQuery(api.freeKey.offer, {
+      email: "rosa.diaz@example.test",
+      prompt: false,
+      sentTo: null,
+    });
+    renderInApp(<PlanCard plan={community} />);
+    expect(screen.getByText("Unlock")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get a Free Key" })).toBeInTheDocument();
+  });
+
   test("the owner pastes a key, and the page says which edition it now runs as", async () => {
     const user = userEvent.setup();
     mutationOf(api.licence.setKey).mockResolvedValueOnce({ edition: "paid" });
