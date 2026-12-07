@@ -212,6 +212,7 @@ import type * as oneDriveWatch from "../oneDriveWatch.js";
 import type * as operator from "../operator.js";
 import type * as outputs from "../outputs.js";
 import type * as pageRecordings from "../pageRecordings.js";
+import type * as paid_invitations from "../paid/invitations.js";
 import type * as paid_portal from "../paid/portal.js";
 import type * as paid_reviewShares from "../paid/reviewShares.js";
 import type * as paid_sharedPresence from "../paid/sharedPresence.js";
@@ -471,6 +472,7 @@ declare const fullApi: ApiFromModules<{
   operator: typeof operator;
   outputs: typeof outputs;
   pageRecordings: typeof pageRecordings;
+  "paid/invitations": typeof paid_invitations;
   "paid/portal": typeof paid_portal;
   "paid/reviewShares": typeof paid_reviewShares;
   "paid/sharedPresence": typeof paid_sharedPresence;

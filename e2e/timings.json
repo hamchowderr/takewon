@@ -61,5 +61,6 @@
   "uploads-preview.spec.ts": 12,
   "virality-score.spec.ts": 20,
   "workflows.spec.ts": 25,
-  "zoom.spec.ts": 20
+  "zoom.spec.ts": 20,
+  "join-invited-team.spec.ts": 60
 }
