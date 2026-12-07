@@ -8,7 +8,7 @@ import { answerQuery } from "@/test/convex";
 import { api } from "@convex/_generated/api";
 
 import { DashboardTour } from "./dashboard-tour";
-import { WatchHowButton, WatchHowPanel } from "./watch-how";
+import { WatchHowButton, WatchHowDialog } from "./watch-how";
 
 function Page({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
@@ -16,19 +16,18 @@ function Page({ pathname }: { pathname: string }) {
   return (
     <>
       <WatchHowButton pathname={pathname} open={open} onToggle={() => setOpen(!open)} />
-      {open && (
-        <WatchHowPanel
-          pathname={pathname}
-          playing={playing}
-          onPlay={setPlaying}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      <WatchHowDialog
+        pathname={pathname}
+        open={open}
+        playing={playing}
+        onPlay={setPlaying}
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }
 
-const video = () => document.querySelector("video");
+const video = () => document.querySelector<HTMLVideoElement>("video[slot=media]");
 
 describe("Watch How", () => {
   test("is left out on a page no video explains", () => {
@@ -36,25 +35,38 @@ describe("Watch How", () => {
     expect(screen.queryByRole("button", { name: "Watch How" })).toBeNull();
   });
 
-  test("plays the page's first video in the page, and closes", () => {
+  test("plays the page's first video in a dialog over the page, and closes", () => {
     render(<Page pathname="/jobs" />);
+    expect(video()).toBeNull();
     const button = screen.getByRole("button", { name: "Watch How" });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.getAttribute("aria-haspopup")).toBe("dialog");
     fireEvent.click(button);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("region", { name: "Watch How" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Jobs" })).toBeTruthy();
+    const dialog = screen.getByRole("dialog", { name: "Jobs" });
+    expect(dialog.querySelector("media-controller")).toBeTruthy();
     expect(video()?.getAttribute("src")).toBe("https://takewon.com/watch/26-jobs.mp4");
+    expect(video()?.hasAttribute("autoplay")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Close the video" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(video()).toBeNull();
+  });
+
+  test("Escape closes it and stops the video", () => {
+    render(<Page pathname="/jobs" />);
+    fireEvent.click(screen.getByRole("button", { name: "Watch How" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(video()).toBeNull();
   });
 
   test("switches to another of the page's videos", () => {
     render(<Page pathname="/automations/abc/runs/xyz" />);
     fireEvent.click(screen.getByRole("button", { name: "Watch How" }));
-    const list = screen.getByRole("list", { name: "More videos for this page" });
-    fireEvent.click(list.querySelectorAll("button")[1]);
-    expect(screen.getByRole("heading", { name: "A Backup Plan When A Step Fails" })).toBeTruthy();
+    const list = screen.getByRole("navigation", { name: "Videos for this page" });
+    const items = list.querySelectorAll("button");
+    expect(items[0].getAttribute("aria-current")).toBe("true");
+    fireEvent.click(items[1]);
+    expect(screen.getByRole("dialog", { name: "A Backup Plan When A Step Fails" })).toBeTruthy();
+    expect(items[1].getAttribute("aria-current")).toBe("true");
     expect(video()?.getAttribute("src")).toBe(
       "https://takewon.com/watch/13-a-backup-plan-when-a-step-fails.mp4",
     );
@@ -63,7 +75,8 @@ describe("Watch How", () => {
   test("a page with one video lists no others", () => {
     render(<Page pathname="/calendar" />);
     fireEvent.click(screen.getByRole("button", { name: "Watch How" }));
-    expect(screen.queryByRole("list", { name: "More videos for this page" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Your Calendar" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Videos for this page" })).toBeNull();
   });
 });
 
