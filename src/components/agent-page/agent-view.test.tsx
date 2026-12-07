@@ -437,14 +437,10 @@ describe("the Agent page", () => {
       build: "ask",
       try: "ask",
       switch: "ask",
-      read: "allow",
       files: "ask",
       search: "allow",
       browser: "ask",
-      knowledge: "ask",
-      helpers: "ask",
       pictures: "ask",
-      threads: "allow",
     };
 
     test("an owner sets a tool, and only the settings it can have are offered", async () => {
@@ -482,20 +478,24 @@ describe("the Agent page", () => {
       answerQuery(api.agentTools.get, { canEdit: false, settings: { ...SETTINGS, search: "off" } });
       renderInApp(<AgentView />);
       await openTab("Tools");
-      const web = await screen.findByRole("list", { name: "The Web" });
+      const web = await screen.findByRole("list", { name: "Other Tools" });
       const search = within(web).getByText("Search The Web").closest("li")!;
       expect(within(search).getByText("Off")).toBeInTheDocument();
       expect(screen.queryByRole("combobox")).toBeNull();
       expect(screen.getByText(/Owners and admins change these/)).toBeInTheDocument();
     });
 
-    test("a hosted team sees only the tools it has, with the helpers named", async () => {
+    test("a hosted team sees only the tools it has, and none of the agent's own workings", async () => {
       hosted();
       serve();
       answerQuery(api.agentTools.get, { canEdit: true, settings: SETTINGS });
       renderInApp(<AgentView />);
       await openTab("Tools");
-      expect(await screen.findByText(/Writer, Review/)).toBeInTheDocument();
+      expect(await screen.findByText("Search The Web")).toBeInTheDocument();
+      expect(screen.getAllByRole("combobox")).toHaveLength(5);
+      for (const internal of [/Read Your Team/, /Helpers/, /Guide/, /Background/]) {
+        expect(screen.queryByText(internal)).toBeNull();
+      }
       expect(screen.queryByText("Use A Browser")).toBeNull();
       expect(screen.queryByText("Make Pictures")).toBeNull();
       expect(screen.queryByText("Not Set Up")).toBeNull();
@@ -524,7 +524,7 @@ describe("the Agent page", () => {
       expect(open).toHaveAttribute("href", `/api/agent-studio?team=${TEAM.id}`);
       expect(open).toHaveAttribute("target", "_blank");
       await openTab("Tools");
-      const web = await screen.findByRole("list", { name: "The Web" });
+      const web = await screen.findByRole("list", { name: "Other Tools" });
       const browser = within(web).getByText("Use A Browser").closest("li")!;
       expect(within(browser).getByRole("link", { name: "Not Set Up" })).toHaveAttribute(
         "href",
@@ -544,7 +544,7 @@ describe("the Agent page", () => {
       serve();
       renderInApp(<AgentView />);
       await openTab("Tools");
-      const web = await screen.findByRole("list", { name: "The Web" });
+      const web = await screen.findByRole("list", { name: "Other Tools" });
       expect(within(web).getAllByText("Not Set Up").length).toBeGreaterThan(0);
       expect(screen.queryByRole("link", { name: "Not Set Up" })).toBeNull();
     });

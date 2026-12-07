@@ -5,15 +5,11 @@ import { agentToolInfo, type ToolSetting } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
 import {
   AppWindow,
-  BookOpen,
   FolderTree,
   Image as ImageIcon,
-  Layers,
-  ListChecks,
   Play,
   Power,
   Search,
-  Users,
   Workflow,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -73,25 +69,14 @@ const GROUPS: Group[] = [
     ],
   },
   {
-    title: "Your Files",
+    title: "Other Tools",
     tools: [
-      {
-        id: "read",
-        icon: <ListChecks />,
-        title: "Read Your Team's Work",
-        text: "Automations, runs, uploads and the library",
-      },
       {
         id: "files",
         icon: <FolderTree />,
         title: "Make, Move And Rename Files",
         text: "Only the files you point it to",
       },
-    ],
-  },
-  {
-    title: "The Web",
-    tools: [
       {
         id: "search",
         icon: <Search />,
@@ -106,38 +91,12 @@ const GROUPS: Group[] = [
         text: "Opens pages and clicks through them",
         on: (profile) => profile.browser !== false,
       },
-    ],
-  },
-  {
-    title: "More",
-    tools: [
-      {
-        id: "knowledge",
-        icon: <BookOpen />,
-        title: "Keep Your Team's Guide",
-        text: "Pages on how your team and each client like things",
-        on: (profile) => profile.knowledge,
-      },
-      {
-        id: "helpers",
-        icon: <Users />,
-        title: "Hand Work To Helpers",
-        text: "Gives part of a big job to a helper",
-        on: (profile) => profile.helpers.length > 0,
-      },
       {
         id: "pictures",
         icon: <ImageIcon />,
         title: "Make Pictures",
         text: "Such as a thumbnail idea",
         on: (profile) => profile.pictures,
-      },
-      {
-        id: "threads",
-        icon: <Layers />,
-        title: "Work In The Background",
-        text: "Hands a long job to its own thread",
-        on: (profile) => profile.threads,
       },
     ],
   },
@@ -151,7 +110,6 @@ const SETTING_WORDS: Record<ToolSetting, { label: string; hint: string }> = {
 
 function ToolRow({
   tool,
-  profile,
   setting,
   canEdit,
   missing,
@@ -159,7 +117,6 @@ function ToolRow({
   onChange,
 }: {
   tool: Tool;
-  profile: AgentProfile;
   setting: ToolSetting;
   canEdit: boolean;
   /** This server does not have it (self-hosted only; a hosted team never sees it). */
@@ -168,8 +125,6 @@ function ToolRow({
   onChange: (setting: ToolSetting) => void;
 }) {
   const choices = agentToolInfo(tool.id)?.choices ?? [];
-  const helpers =
-    tool.id === "helpers" && profile.helpers.length > 0 ? `: ${profile.helpers.join(", ")}` : "";
   return (
     <li
       data-tool={tool.id}
@@ -191,7 +146,6 @@ function ToolRow({
         </span>
         <span className="text-muted-foreground truncate text-sm">
           {tool.text}
-          {missing ? "" : helpers}
         </span>
       </div>
       {missing ? (
@@ -308,7 +262,6 @@ export function ToolsTab({
                 <ToolRow
                   key={tool.id}
                   tool={tool}
-                  profile={profile}
                   setting={(tools.settings[tool.id] ?? "ask") as ToolSetting}
                   canEdit={tools.canEdit}
                   missing={Boolean(tool.on && !tool.on(profile))}

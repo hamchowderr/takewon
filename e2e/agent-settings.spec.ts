@@ -199,13 +199,14 @@ test("Tools lists what this agent server has, and an owner's setting is kept", a
   ).toHaveText(/Always Allow/);
   await expect(
     jordan
-      .getByRole("list", { name: "Your Files", exact: true })
-      .getByRole("combobox", { name: "Read Your Team's Work" }),
-  ).toHaveText(/Always Allow/);
+      .getByRole("list", { name: "Other Tools", exact: true })
+      .getByRole("combobox", { name: "Make, Move And Rename Files" }),
+  ).toHaveText(/Ask First/);
+  await expect(jordan.getByText("Read Your Team's Work")).toHaveCount(0);
   // The test agent server has no sandbox, so there is no browser: a self-hosted owner sees
   // it as Not Set Up, linked to where it is switched on, and no setting names on the page.
   const browser = jordan
-    .getByRole("list", { name: "The Web", exact: true })
+    .getByRole("list", { name: "Other Tools", exact: true })
     .getByRole("listitem")
     .filter({ hasText: "Use A Browser" });
   await expect(browser.getByRole("link", { name: "Not Set Up" })).toHaveAttribute(
