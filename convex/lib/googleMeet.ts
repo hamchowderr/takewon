@@ -51,9 +51,6 @@ export function minutesOfFile(file: DriveFile): number | null {
  */
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned.readonly";
 
-/** The wider calendar permission earlier sign-ins gave; it still names recordings. */
-export const OLD_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly";
-
 /**
  * The one the dashboard cannot work without: reading the recordings Meet saved to Drive,
  * and nothing else in Drive. Google lets people untick it.
@@ -78,8 +75,7 @@ export function grantedAll(scope: string | undefined): boolean {
 
 /** Whether Google let the dashboard read calendar events, by the scopes it reports. */
 export function grantedCalendar(scope: string | undefined): boolean {
-  const granted = grantedSet(scope);
-  return granted.has(CALENDAR_SCOPE) || granted.has(OLD_CALENDAR_SCOPE);
+  return grantedSet(scope).has(CALENDAR_SCOPE);
 }
 
 /**

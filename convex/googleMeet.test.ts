@@ -288,8 +288,8 @@ describe("reading Google's answers", () => {
       "https://www.googleapis.com/auth/calendar.events.owned.readonly",
     ]);
     expect(GOOGLE_MEET_SCOPES.join(" ")).not.toContain("meetings.space");
-    // People who connected before keep their meeting names.
-    expect(grantedCalendar("https://www.googleapis.com/auth/calendar.events.readonly")).toBe(true);
+    // The wider calendar permission earlier sign-ins gave no longer counts: they connect again.
+    expect(grantedCalendar("https://www.googleapis.com/auth/calendar.events.readonly")).toBe(false);
     expect(grantedCalendar(CALENDAR_SCOPE)).toBe(true);
     expect(grantedCalendar("openid email")).toBe(false);
   });
