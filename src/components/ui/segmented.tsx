@@ -42,7 +42,7 @@ function Segmented<T extends string>({
           data-slot="segmented-item"
           className={cn(
             "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center justify-center gap-1.5 truncate rounded-lg px-3 text-sm font-medium transition-[color,background-color,box-shadow] outline-none focus-visible:ring-3",
-            "data-[state=checked]:bg-background data-[state=checked]:text-foreground data-[state=checked]:shadow-[0_1px_2px_rgb(0_0_0/0.06),0_1px_1px_rgb(0_0_0/0.04)]",
+            "data-[state=checked]:bg-background data-[state=checked]:text-selected-foreground data-[state=checked]:shadow-[0_1px_2px_rgb(0_0_0/0.06),0_1px_1px_rgb(0_0_0/0.04)]",
             itemClassName,
           )}
         >
@@ -58,7 +58,7 @@ const track =
 const piece =
   "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-w-0 items-center justify-center gap-1.5 truncate rounded-lg px-3 text-sm font-medium transition-[color,background-color,box-shadow] outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 const raised =
-  "bg-background text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06),0_1px_1px_rgb(0_0_0/0.04)]";
+  "bg-background text-selected-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06),0_1px_1px_rgb(0_0_0/0.04)]";
 
 /**
  * The same look as Segmented, for switches that are buttons (a view, a layout, a mode):

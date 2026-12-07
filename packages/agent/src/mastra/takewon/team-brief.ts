@@ -21,7 +21,13 @@ export type TeamSkill = {
   invocable?: boolean;
 };
 
-export type TeamBrief = { model: string | null; text: string | null; skills?: TeamSkill[] };
+export type TeamBrief = {
+  model: string | null;
+  text: string | null;
+  skills?: TeamSkill[];
+  /** What each tool is set to on the Agent page's Tools tab (takewon/tool-settings.ts). */
+  tools?: Record<string, string>;
+};
 
 const FRESH_MS = 30_000;
 const TRY_FRESH_MS = 3_000;

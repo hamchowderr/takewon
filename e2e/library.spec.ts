@@ -52,10 +52,26 @@ test("an upload joins the library, is searched by what was said, and is tagged",
   await expect(page.getByRole("button", { name: /Transcribe 1 file/ })).toHaveCount(0);
   await expect(page.getByText("Make new files searchable")).toHaveCount(0);
   await page.getByRole("link", { name: "Open V1 clip" }).click();
-  // Details first, the words a tab away. Nothing ran on it, and the file's page says so
-  // where the runs would be.
+  // Details first, the words a tab away. On a laptop screen every detail shows at once:
+  // neither the page nor the panel beside the player scrolls.
   await expect(page.getByRole("tab", { name: "Details" })).toHaveAttribute("data-state", "active");
-  await expect(page.getByRole("button", { name: "Pick an automation" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run an automation" })).toBeVisible();
+  await expect(page.getByLabel("Add a tag")).toBeInViewport();
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    const scrolls = await page.evaluate(() =>
+      [document.scrollingElement!, ...document.querySelectorAll("[data-details-panel]")].some(
+        (element) => element.scrollHeight > element.clientHeight + 1,
+      ),
+    );
+    expect(scrolls, `the details scroll at ${size.width}x${size.height}`).toBe(false);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Nothing ran on it, and its Runs tab says so.
+  await page.getByRole("tab", { name: "Runs" }).click();
   await expect(page.getByRole("region", { name: "Automations on this file" })).toContainText(
     "None yet.",
   );
@@ -83,6 +99,13 @@ test("an upload joins the library, is searched by what was said, and is tagged",
     timeout: 30_000,
   });
   await expect(storyboard.getByText(/1 chapter · 2 takes/)).toBeVisible();
+  // The board fills the screen beside its preview: the page does not scroll, and the
+  // progress sits under the chapters instead of a row of its own.
+  await expect(storyboard.getByRole("complementary", { name: "Preview" })).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.scrollingElement!.scrollHeight <= innerHeight + 1),
+    "the storyboard scrolls the page",
+  ).toBe(true);
   await storyboard.getByRole("button", { name: /Take 1/ }).click();
   await expect(storyboard.getByText(/From the upload, 0:00 to 0:0\d/)).toBeVisible();
 

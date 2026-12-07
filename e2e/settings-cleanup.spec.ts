@@ -123,6 +123,8 @@ test("AI Apps and Sending Email show their page in the tab", async () => {
 
 test("Site Sign-Ins sits beside Paste a link, and the old address lands there", async () => {
   await page.goto("/library");
+  // The empty Library's upload panel: the Link tile opens the link field and its sign-ins.
+  await page.getByRole("button", { name: "Link", exact: true }).click();
   await page.getByText("Site Sign-Ins").first().click();
   const dialog = page.getByRole("dialog", { name: "Site Sign-Ins" });
   const cookies = dialog.getByLabel("Cookies", { exact: true });

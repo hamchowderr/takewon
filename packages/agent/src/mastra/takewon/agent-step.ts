@@ -95,7 +95,34 @@ export const agentStepRequest = z.object({
   memory: z
     .object({ automation: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), write: z.boolean() })
     .optional(),
+  /**
+   * The dashboard's run and step, so the trace can be found from the run page. A run picked
+   * up after a pause passes the trace it started, so the whole step is one trace.
+   */
+  trace: z
+    .object({
+      run: z.string().max(100),
+      step: z.string().max(100),
+      traceId: z
+        .string()
+        .regex(/^[0-9a-f]{1,32}$/)
+        .optional(),
+    })
+    .optional(),
 });
+
+/** How a run of the step is named and tied to the dashboard's run in the traces. */
+export function agentStepTracing(request: AgentStepRequest) {
+  return {
+    rootSpanName: `agent step: ${request.automation} / ${request.step}`.slice(0, 200),
+    metadata: {
+      automation: request.automation,
+      step: request.step,
+      ...(request.trace ? { takewonRun: request.trace.run, takewonStep: request.trace.step } : {}),
+    },
+    ...(request.trace?.traceId ? { traceId: request.trace.traceId } : {}),
+  };
+}
 
 export type AgentStepRequest = z.infer<typeof agentStepRequest>;
 

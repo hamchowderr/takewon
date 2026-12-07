@@ -59,7 +59,7 @@ test.afterAll(async () => {
 test("a video sent from the phone shows as a tile and opens on its own page", async () => {
   await owner.goto("/library");
   await expect(owner.getByText("Choose videos and photos from your phone.")).toBeVisible();
-  await expect(owner.getByText(/Drop files here/)).toBeHidden();
+  await expect(owner.getByText(/Drop videos, sounds or pictures here/)).toBeHidden();
   // The button is big enough for a thumb.
   const choose = owner.getByRole("button", { name: "Choose files", exact: true });
   expect((await choose.boundingBox())!.height).toBeGreaterThanOrEqual(44);
