@@ -11,6 +11,7 @@ import { START_TOUR_SEARCH } from "@/components/app-shell/dashboard-tour";
 import { BrandStep } from "@/components/onboarding/brand-step";
 import { ContentGoalsFlow } from "@/components/onboarding/content-goals-flow";
 import { CreateTeamForm } from "@/components/onboarding/create-team-form";
+import { PendingInvites } from "@/components/onboarding/pending-invites.paid";
 import { Button } from "@/components/ui/button";
 import { TeamContext } from "@/lib/team-context";
 import { useGuardRedirect } from "@/lib/use-guard-redirect";
@@ -99,6 +100,7 @@ function Onboarding() {
         )}
         {current === "team" && (
           <>
+            <PendingInvites />
             <div className="space-y-2">
               <h1 className="text-3xl font-bold">Name your team</h1>
               <p className="text-muted-foreground">

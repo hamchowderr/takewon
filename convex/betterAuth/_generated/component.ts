@@ -4456,6 +4456,18 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null | string,
         Name
       >;
+      invitationsFor: FunctionReference<
+        "query",
+        "internal",
+        { email: string },
+        Array<{
+          id: string;
+          organizationId: string;
+          organizationName: string;
+          role: string;
+        }>,
+        Name
+      >;
       people: FunctionReference<
         "query",
         "internal",
