@@ -1,6 +1,6 @@
 import { api } from "@convex/_generated/api";
 import { EDITION_FEATURES, EDITION_QUOTAS } from "@takewon/license";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 
@@ -39,9 +39,6 @@ const business: PlanView = {
   canChange: true,
 };
 
-const featureState = (name: string) =>
-  screen.getByText(name).closest("li")?.textContent?.includes("(on)") ? "on" : "off";
-
 describe("Settings, Plan & Usage", () => {
   test("a version released after the key's updates ended says so, with its paid features off", () => {
     const until = Date.UTC(2026, 11, 4, 12) / 1000;
@@ -67,7 +64,6 @@ describe("Settings, Plan & Usage", () => {
       "href",
       "https://github.com/hamchowderr/takewon/commits/main/?until=2026-12-04",
     );
-    expect(featureState("Client Review")).toBe("off");
   });
 
   test("within 30 days of the end, says when updates end and which versions keep the features", () => {
@@ -86,16 +82,15 @@ describe("Settings, Plan & Usage", () => {
     expect(screen.queryByRole("link", { name: "Versions Your Key Covers" })).toBeNull();
   });
 
-  test("a copy with no key runs as Community, every paid feature off, one person per team", () => {
+  test("a copy with no key runs as Community, with Enter Licence Key and View Plans, as n8n's page", () => {
     renderInApp(<PlanCard plan={community} />);
     expect(screen.getByText("Community")).toBeInTheDocument();
     expect(screen.getByText("No licence key. Paid features are off.")).toBeInTheDocument();
-    for (const name of ["Client Review", "Approvals", "Automation Folders"]) {
-      expect(featureState(name)).toBe("off");
-    }
-    const limits = screen.getByRole("heading", { name: "Limits" }).closest("section")!;
-    expect(within(limits).getAllByText("1")).toHaveLength(2);
-    expect(screen.getByRole("link", { name: "takewon.com" })).toHaveAttribute("href", PLANS_URL);
+    expect(screen.getByRole("button", { name: "Enter Licence Key" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View Plans" })).toHaveAttribute("href", PLANS_URL);
+    // n8n's Plan & usage has no list of features or limits; neither does this page.
+    expect(screen.queryByRole("heading", { name: "Features" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Limits" })).toBeNull();
   });
 
   test("the owner pastes a key, and the page says which edition it now runs as", async () => {
@@ -134,7 +129,7 @@ describe("Settings, Plan & Usage", () => {
     expect(screen.getByLabelText("Licence Key")).toHaveAttribute("aria-invalid", "true");
   });
 
-  test("a Business key shows its holder, its updates date and every feature on", async () => {
+  test("a Business key shows its holder and its updates date", async () => {
     const user = userEvent.setup();
     renderInApp(<PlanCard plan={business} />);
     expect(screen.getByText("Business")).toBeInTheDocument();
@@ -143,10 +138,6 @@ describe("Settings, Plan & Usage", () => {
         /Licensed to Rosa Diaz \(rosa@saltwater\.test\)\. Updates until Dec 5, 2026\./,
       ),
     ).toBeInTheDocument();
-    for (const name of ["Client Review", "Team Members and Sharing", "Run History Search"]) {
-      expect(featureState(name)).toBe("on");
-    }
-    expect(screen.getAllByText("No limit")).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Remove Key" }));
     expect(mutationOf(api.licence.removeKey)).toHaveBeenCalledWith({});
   });
