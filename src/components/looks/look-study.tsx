@@ -86,15 +86,16 @@ export function CopyLookFromUpload({ upload }: { upload: { _id: string; fileName
         size="sm"
         disabled={busy || another}
         onClick={() => start(upload._id)}
+        title="Save how this video is framed, graded and captioned, then put any video into it with the Match A Saved Look step."
       >
         <SwatchBook />
         {busy ? "Starting" : "Copy its look"}
       </Button>
-      <p className="text-muted-foreground text-xs text-pretty">
-        {another
-          ? `Another video, ${study.sourceName}, is being studied. Wait for it to finish.`
-          : "Save how this video is framed, graded and captioned, then put any video into it with the Match A Saved Look step."}
-      </p>
+      {another && (
+        <p className="text-muted-foreground text-xs text-pretty">
+          {`Another video, ${study.sourceName}, is being studied. Wait for it to finish.`}
+        </p>
+      )}
     </div>
   );
 }

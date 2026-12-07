@@ -41,7 +41,7 @@ test("Make Thumbnails runs on a video and its thumbnails show on the video's pag
   await page.getByLabel("Choose files to upload").setInputFiles("e2e/fixtures/clip.webm");
   await expect(page.getByLabel(/^Open V\d+ clip$/)).toBeVisible({ timeout: 30_000 });
   await page.getByRole("link", { name: "Open V1 clip" }).click();
-  await page.getByRole("button", { name: "Pick an automation" }).click();
+  await page.getByRole("button", { name: "Run an automation" }).click();
   await page.getByRole("menuitem", { name: "Branded Thumbnails For Finished Videos" }).click();
 
   // Three versions for YouTube, each its own row, kept apart from other made files.
