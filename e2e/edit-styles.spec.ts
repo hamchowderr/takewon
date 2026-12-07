@@ -156,6 +156,8 @@ test("an upload picks its own edit style for a step that picks none", async ({ p
   await page.getByLabel(/^Open V\d+ clip$/).click();
   await page.getByRole("button", { name: "Run an automation" }).click();
   await page.getByRole("menuitem", { name: /Edit In A Style/ }).click();
+  // What ran on the file is in its Runs tab.
+  await page.getByRole("tab", { name: /^Runs/ }).click();
   const ran = page.getByRole("list", { name: "Ran on this file" });
   await ran.getByRole("link").first().click({ timeout: 30_000 });
   await expect(page.getByText("Edited in Rapid Fire, Strong.")).toBeVisible();
