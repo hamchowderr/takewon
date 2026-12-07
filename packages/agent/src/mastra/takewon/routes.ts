@@ -42,6 +42,7 @@ import {
   agentStepResume,
   stepMemory,
   agentStepSystem,
+  agentStepTracing,
   answerSchema,
   STEP_FALLBACK,
   STEP_MODEL,
@@ -126,6 +127,7 @@ async function agentStepHandler(
       requestContext,
       maxSteps: request.maxRounds,
       structuredOutput: { schema: answerSchema(request) },
+      tracingOptions: agentStepTracing(request),
     };
     const resume = (request as Partial<z.infer<typeof agentStepResume>>).resume;
     const result = resume
@@ -156,10 +158,17 @@ async function agentStepHandler(
         rounds: result.steps?.length ?? 1,
         model,
         usage,
+        ...(result.traceId ? { traceId: result.traceId } : {}),
       });
     }
     if (!result.object) return c.json({ error: "The agent gave no answer." }, 502);
-    return c.json({ answer: result.object, rounds: result.steps?.length ?? 1, model, usage });
+    return c.json({
+      answer: result.object,
+      rounds: result.steps?.length ?? 1,
+      model,
+      usage,
+      ...(result.traceId ? { traceId: result.traceId } : {}),
+    });
   } catch {
     return c.json({ error: "The model did not answer." }, 502);
   }
