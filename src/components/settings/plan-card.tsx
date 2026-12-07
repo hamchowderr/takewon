@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { FreeKeyUnlock } from "@/components/plan/free-key-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/catalog";
@@ -141,6 +142,8 @@ export function PlanCard({ plan }: { plan: PlanView }) {
             </div>
           )}
         </SettingRow>
+
+        {!entering && <FreeKeyUnlock />}
 
         <UpdatesNotice plan={plan} />
 
