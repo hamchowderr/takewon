@@ -194,7 +194,7 @@ test("lists, labels and the bars around them", async ({ page }) => {
   await shot(page, "Settings Integrations Spaced Rows");
   await pause(page);
   await page.goto("/settings/team");
-  const people = page.getByRole("list", { name: "People on the team" }).getByRole("listitem");
+  const people = page.getByRole("list", { name: "People on the Team" }).getByRole("listitem");
   await expect(people.first()).toBeVisible();
   const personTone = await people.first().evaluate((row) => getComputedStyle(row).backgroundColor);
   expect(personTone).not.toBe("rgba(0, 0, 0, 0)");

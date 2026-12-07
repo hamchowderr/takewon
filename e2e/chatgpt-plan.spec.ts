@@ -28,7 +28,7 @@ test("an owner signs in with ChatGPT and runs the agent on a plan model", async 
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/settings/agent?tab=chatgpt");
   await expect(page.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
@@ -46,7 +46,7 @@ test("an owner signs in with ChatGPT and runs the agent on a plan model", async 
   expect(landed).toContain("client_id=oaiapp_stand_in");
   for (const other of context.pages()) if (other !== page) await other.close();
 
-  const field = page.getByLabel("Then paste the address");
+  const field = page.getByLabel("Then Paste the Address");
   await field.fill(landed);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/2 Paste The Address.png` });
   await page.getByRole("button", { name: "Finish" }).click();

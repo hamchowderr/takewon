@@ -52,6 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.MASTRA_JWT_SECRET;
+  delete process.env.TAKEWON_EDITION;
 });
 
 async function setUp() {
@@ -138,5 +139,27 @@ describe("the team's own Anthropic key", () => {
       body: JSON.stringify({ organizationId: team }),
     });
     expect(unsigned.status).toBe(401);
+  });
+});
+
+describe("on the hosted app", () => {
+  test("nobody adds a key, and the agent runs on takewon's own", async () => {
+    const { t, team, owner } = await setUp();
+    // A key a team added before, while the setting was offered.
+    await owner.as.action(api.anthropicKey.set, { organizationId: team, key: KEY });
+    process.env.TAKEWON_EDITION = "hosted";
+
+    await expect(
+      owner.as.action(api.anthropicKey.set, { organizationId: team, key: KEY }),
+    ).rejects.toThrow(/only for self-hosted copies/);
+    const seen = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    expect(seen.anthropicKeyOffered).toBe(false);
+    expect((await askForKey(t, team)).status).toBe(404);
+  });
+
+  test("a self-hosted copy still offers it", async () => {
+    const { team, owner } = await setUp();
+    const seen = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    expect(seen.anthropicKeyOffered).toBe(true);
   });
 });

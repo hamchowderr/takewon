@@ -68,5 +68,7 @@ fi
 
 echo "Pushing the backend"
 cd /app
+# Says so when the licence key's updates don't cover this version (it only warns).
+CONVEX_BIN=/app/node_modules/.bin/convex node scripts/update-coverage.mjs || true
 convex deploy -y --typecheck disable
 echo "The backend is up to date. Open $SITE_URL to sign in."

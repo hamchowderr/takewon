@@ -54,7 +54,7 @@ describe("Settings, Toolkit", () => {
 
   test("on ours, there is nothing to set up and no address or key is shown", () => {
     renderInApp(<ToolkitCard />);
-    expect(screen.getByText("Ours, run for you")).toBeInTheDocument();
+    expect(screen.getByText("Ours, Run for You")).toBeInTheDocument();
     expect(screen.getByText("Working")).toBeInTheDocument();
     expect(screen.queryByText(/media\.example/)).toBeNull();
     expect(screen.queryByLabelText("Toolkit address")).toBeNull();
@@ -66,21 +66,21 @@ describe("Settings, Toolkit", () => {
     answerQuery(api.operator.me, true);
     renderInApp(<ToolkitCard />);
     const run = screen.getByTestId("toolkit-you-run");
-    expect(within(run).getByText("Ours, run for you")).toBeInTheDocument();
+    expect(within(run).getByText("Ours, Run for You")).toBeInTheDocument();
     expect(within(run).getByText("https://media.example")).toBeInTheDocument();
     expect(within(run).getByText("219")).toBeInTheDocument();
     expect(within(run).getByText("The takewon bucket")).toBeInTheDocument();
-    expect(within(run).getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    expect(within(run).getByRole("button", { name: "Check Again" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "See its load and jobs" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Use your own toolkit" })).toBeNull();
-    expect(screen.queryByText(/Your own toolkit/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Use Your Own Toolkit" })).toBeNull();
+    expect(screen.queryByText(/Your Own Toolkit/)).toBeNull();
   });
 
   test("a customer on ours sees none of that", () => {
     renderInApp(<ToolkitCard />);
     expect(screen.queryByTestId("toolkit-you-run")).toBeNull();
     expect(screen.queryByText("The takewon bucket")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check Again" })).toBeNull();
   });
 
   test("runs settings show to whoever runs the toolkit, not to a customer on ours", () => {
@@ -103,7 +103,7 @@ describe("Settings, Toolkit", () => {
     connect.mockResolvedValue({ ok: true, buildNumber: "220" });
     const user = userEvent.setup();
     renderInApp(<ToolkitCard />);
-    await user.click(screen.getByRole("button", { name: "Use your own toolkit" }));
+    await user.click(screen.getByRole("button", { name: "Use Your Own Toolkit" }));
     const section = screen.getByTestId("own-toolkit");
     expect(
       within(section)
@@ -129,9 +129,9 @@ describe("Settings, Toolkit", () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     renderInApp(<ToolkitCard />);
-    await user.click(screen.getByRole("button", { name: "Use your own toolkit" }));
+    await user.click(screen.getByRole("button", { name: "Use Your Own Toolkit" }));
     const prompt = screen.getByTestId("agent-prompt");
-    await user.click(within(prompt).getByRole("button", { name: "Copy prompt" }));
+    await user.click(within(prompt).getByRole("button", { name: "Copy Prompt" }));
     expect(writeText).toHaveBeenCalledTimes(1);
     const copied = writeText.mock.calls[0]![0];
     expect(copied).toContain(`takewon dashboard at ${window.location.origin}`);
@@ -154,17 +154,17 @@ describe("Settings, Toolkit", () => {
     expect(within(connectors).getByText("https://mcp.hostinger.com")).toBeInTheDocument();
     // And the setup ours runs on, named.
     const section = screen.getByTestId("own-toolkit");
-    expect(within(section).getByText("Recommended setup")).toBeInTheDocument();
+    expect(within(section).getByText("Recommended Setup")).toBeInTheDocument();
     expect(within(section).getByText("Cloudflare R2 for files")).toBeInTheDocument();
-    expect(within(section).getByText("Or do it yourself")).toBeInTheDocument();
+    expect(within(section).getByText("Or Do It Yourself")).toBeInTheDocument();
   });
 
   test("says to copy the prompt by hand when the browser refuses", async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     renderInApp(<ToolkitCard />);
-    await user.click(screen.getByRole("button", { name: "Use your own toolkit" }));
-    await user.click(screen.getByRole("button", { name: "Copy prompt" }));
+    await user.click(screen.getByRole("button", { name: "Use Your Own Toolkit" }));
+    await user.click(screen.getByRole("button", { name: "Copy Prompt" }));
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
         "Copy the prompt by hand: the browser did not allow it.",
@@ -175,7 +175,7 @@ describe("Settings, Toolkit", () => {
   test("can be closed again without changing anything", async () => {
     const user = userEvent.setup();
     renderInApp(<ToolkitCard />);
-    await user.click(screen.getByRole("button", { name: "Use your own toolkit" }));
+    await user.click(screen.getByRole("button", { name: "Use Your Own Toolkit" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByLabelText("Toolkit address")).toBeNull();
   });
@@ -188,7 +188,7 @@ describe("Settings, Toolkit", () => {
     });
     const user = userEvent.setup();
     renderInApp(<ToolkitCard />);
-    await user.click(screen.getByRole("button", { name: "Use your own toolkit" }));
+    await user.click(screen.getByRole("button", { name: "Use Your Own Toolkit" }));
     await user.type(screen.getByLabelText("Toolkit address"), "https://toolkit.studio.example");
     await user.type(screen.getByLabelText("API key"), "secret");
     await user.click(screen.getByRole("button", { name: "Test and connect" }));
@@ -204,14 +204,14 @@ describe("Settings, Toolkit", () => {
     useOurs.mockResolvedValue({ ok: true, buildNumber: "219" });
     const user = userEvent.setup();
     renderInApp(<ToolkitCard />);
-    expect(screen.getByText("Your own toolkit")).toBeInTheDocument();
+    expect(screen.getByText("Your Own Toolkit")).toBeInTheDocument();
     expect(screen.getByText("https://toolkit.studio.example")).toBeInTheDocument();
     expect(screen.getByText("Ends 9f2a")).toBeInTheDocument();
     expect(screen.getByText("The studio-media bucket")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Use A Different Toolkit" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Check again" }));
+    await user.click(screen.getByRole("button", { name: "Check Again" }));
     expect(recheck).toHaveBeenCalledWith({ connectionId: "c1" });
-    await user.click(screen.getByRole("button", { name: "Use ours" }));
+    await user.click(screen.getByRole("button", { name: "Use Ours" }));
     expect(useOurs).toHaveBeenCalledWith({ organizationId: TEAM.id });
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("You're on our toolkit."));
   });
@@ -225,7 +225,7 @@ describe("Settings, Toolkit", () => {
     });
     const user = userEvent.setup();
     renderInApp(<ToolkitCard />);
-    await user.click(screen.getByRole("button", { name: "Use ours" }));
+    await user.click(screen.getByRole("button", { name: "Use Ours" }));
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/did not answer/)),
     );
@@ -235,7 +235,7 @@ describe("Settings, Toolkit", () => {
     answerQuery(api.toolkitConnections.list, []);
     answerQuery(api.toolkitConnections.offersOurs, false);
     renderInApp(<ToolkitCard />);
-    expect(screen.getByText("No toolkit yet")).toBeInTheDocument();
+    expect(screen.getByText("No Toolkit Yet")).toBeInTheDocument();
     expect(screen.getByLabelText("Toolkit address")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   });
@@ -255,7 +255,7 @@ describe("Settings, Toolkit", () => {
       music: null,
     });
     renderInApp(<ToolkitCard />);
-    expect(screen.getByText("Ours, run for you")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Use your own toolkit" })).toBeNull();
+    expect(screen.getByText("Ours, Run for You")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use Your Own Toolkit" })).toBeNull();
   });
 });

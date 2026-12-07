@@ -36,10 +36,10 @@ test.beforeAll(async ({ browser }) => {
 test("an owner deletes their team after typing its name", async () => {
   await page.goto("/settings/team");
   await expect(page.getByText("Deletes Example Studio and everything in it")).toBeVisible();
-  await page.getByRole("button", { name: "Delete team" }).click();
+  await page.getByRole("button", { name: "Delete Team" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog.getByRole("heading", { name: "Delete Example Studio?" })).toBeVisible();
-  const confirm = dialog.getByRole("button", { name: "Delete team" });
+  const confirm = dialog.getByRole("button", { name: "Delete Team" });
   await expect(confirm).toBeDisabled();
   await dialog.getByLabel(/to confirm/).fill("Example Studio");
   await expect(confirm).toBeEnabled();
@@ -51,13 +51,13 @@ test("an owner deletes their team after typing its name", async () => {
 test("deleting the account takes the team only they are on, and signs them out", async () => {
   await makeTeam(page, "Pine Studio");
   await page.goto("/settings/account?tab=security");
-  const open = page.getByRole("button", { name: "Delete account" });
+  const open = page.getByRole("button", { name: "Delete Account" });
   await expect(open).toBeEnabled({ timeout: 30_000 });
   await open.click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Pine Studio has nobody else on it, so it is deleted too");
   await dialog.locator("#delete-password").fill(PASSWORD);
-  await dialog.getByRole("button", { name: "Delete account" }).click();
+  await dialog.getByRole("button", { name: "Delete Account" }).click();
   await expect(page).toHaveURL(/\/sign-in/, { timeout: 30_000 });
 
   await page.locator("#email").fill(email);

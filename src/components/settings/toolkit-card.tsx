@@ -81,12 +81,12 @@ export function ToolkitCard() {
         />
       ) : offersOurs ? (
         <SettingsSection title="In Use">
-          <UseOurs label="Not connected yet" manager={manager} />
+          <UseOurs label="Not Connected Yet" manager={manager} />
         </SettingsSection>
       ) : (
         <SettingsSection title="In Use">
           <SettingRow
-            label="No toolkit yet"
+            label="No Toolkit Yet"
             description="Automations start once a toolkit is connected below."
           />
         </SettingsSection>
@@ -113,7 +113,7 @@ export function ToolkitCard() {
           ) : (
             <div>
               <Button variant="outline" onClick={() => setOpened(true)}>
-                Use your own toolkit
+                Use Your Own Toolkit
               </Button>
             </div>
           )}
@@ -156,7 +156,7 @@ function Status({
   );
   const ok = connection.status === "ok";
   const facts: [string, React.ReactNode][] = [
-    ["Last checked", checkedAt(connection.lastCheckedAt)],
+    ["Last Checked", checkedAt(connection.lastCheckedAt)],
     ...(details
       ? ([
           [
@@ -167,20 +167,20 @@ function Status({
           ],
           ...(connection.ours ? [] : [["Key", `Ends ${connection.apiKeyHint}`]]),
           ["Build", connection.buildNumber ?? "Not known yet"],
-          ["Files go to", connection.bucket ? `The ${connection.bucket} bucket` : "Not known yet"],
+          ["Files Go To", connection.bucket ? `The ${connection.bucket} bucket` : "Not known yet"],
         ] as [string, React.ReactNode][])
       : []),
   ];
   return (
     <section
-      aria-label="Toolkit in use"
+      aria-label="Toolkit in Use"
       className="bg-surface flex flex-col gap-5 rounded-xl p-5"
       data-testid={connection.ours && details ? "toolkit-you-run" : undefined}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="text-base font-medium">
-            {connection.ours ? "Ours, run for you" : "Your own toolkit"}
+            {connection.ours ? "Ours, Run for You" : "Your Own Toolkit"}
           </h2>
           <p className="text-muted-foreground text-sm text-pretty">
             {connection.ours
@@ -198,7 +198,7 @@ function Status({
                 ok ? "size-2 rounded-full bg-emerald-500" : "bg-destructive size-2 rounded-full"
               }
             />
-            {ok ? "Working" : "Not answering"}
+            {ok ? "Working" : "Not Answering"}
           </span>
           {details && (
             <Button
@@ -207,7 +207,7 @@ function Status({
               disabled={checking}
               onClick={() => void onRecheck()}
             >
-              {checking ? "Checking" : "Check again"}
+              {checking ? "Checking" : "Check Again"}
             </Button>
           )}
         </div>
@@ -226,7 +226,7 @@ function Status({
         </p>
       )}
       {!connection.ours && offersOurs && manager && (
-        <UseOurs label="Or go back to ours" manager={manager} />
+        <UseOurs label="Or Go Back to Ours" manager={manager} />
       )}
     </section>
   );
@@ -278,7 +278,7 @@ function UseOurs({ label, manager }: { label: string; manager: boolean }) {
     >
       {manager && (
         <Button size="sm" disabled={busy} onClick={() => void onUse()}>
-          {busy ? "Connecting" : "Use ours"}
+          {busy ? "Connecting" : "Use Ours"}
         </Button>
       )}
     </SettingRow>
@@ -297,7 +297,7 @@ function OwnToolkit({ onDone, onCancel }: { onDone: () => void; onCancel?: () =>
       <AgentConnectors />
       <RecommendedSetup />
       <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-medium">Or do it yourself</h3>
+        <h3 className="text-sm font-medium">Or Do It Yourself</h3>
         <ol className="text-muted-foreground flex list-decimal flex-col gap-3 pl-5 text-sm">
           <li>
             <span className="text-foreground font-medium">Run the toolkit.</span> Use the Otaku
@@ -368,7 +368,7 @@ function AgentPrompt() {
   return (
     <div className="flex flex-col gap-3" data-testid="agent-prompt">
       <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium">Have your AI agent do it</h3>
+        <h3 className="text-sm font-medium">Have Your AI Agent Do It</h3>
         <p className="text-muted-foreground text-sm">
           Run it in Claude Code, Codex or Cursor on a computer that can reach your server, or open
           it in Claude or ChatGPT. It installs the toolkit, updates the one you run, or replaces one
@@ -393,7 +393,7 @@ function AgentPrompt() {
               }
             />
             <CodeBlockCopyButton
-              aria-label="Copy prompt"
+              aria-label="Copy Prompt"
               onError={() => toast.error("Copy the prompt by hand: the browser did not allow it.")}
             />
           </CodeBlockActions>
@@ -452,7 +452,7 @@ function RecommendedSetup() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium">Recommended setup</h3>
+        <h3 className="text-sm font-medium">Recommended Setup</h3>
         <p className="text-muted-foreground text-sm">
           The same setup our own toolkit runs on. The prompt above uses it.
         </p>

@@ -148,7 +148,7 @@ test.beforeAll(async ({ browser }) => {
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // A client with a long name, its project with a file waiting for review, and an upload.
   await page.goto("/clients");

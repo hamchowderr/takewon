@@ -58,9 +58,9 @@ describe("Runs", () => {
     answerQuery(api.teamSettings.get, SETTINGS);
     const setLimit = mutationOf(api.teamSettings.setMaxParallelJobs);
     renderInApp(<RunsSettings />);
-    const jobs = screen.getByLabelText("Jobs at once");
+    const jobs = screen.getByLabelText("Jobs at Once");
     expect(jobs).toHaveValue(2);
-    expect(screen.getByLabelText("Tries after a failure")).toHaveValue(3);
+    expect(screen.getByLabelText("Tries After a Failure")).toHaveValue(3);
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 
     fireEvent.change(jobs, { target: { value: "4" } });
@@ -72,7 +72,7 @@ describe("Runs", () => {
     answerQuery(api.teamSettings.get, SETTINGS);
     const save = mutationOf(api.teamSettings.setAiLimit);
     renderInApp(<RunsSettings />);
-    const limit = screen.getByLabelText("Limit for AI per run");
+    const limit = screen.getByLabelText("Limit for AI per Run");
     expect(limit).toHaveValue("");
     expect(limit).toHaveAttribute("placeholder", "No limit");
     expect(screen.getByText(/ask the AI once for each video/)).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe("Runs", () => {
     answerQuery(api.teamSettings.get, { ...SETTINGS, aiLimit: 2 });
     const save = mutationOf(api.teamSettings.setAiLimit);
     renderInApp(<RunsSettings />);
-    const limit = screen.getByLabelText("Limit for AI per run");
+    const limit = screen.getByLabelText("Limit for AI per Run");
     expect(limit).toHaveValue("2.00");
     fireEvent.change(limit, { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -96,10 +96,10 @@ describe("Runs", () => {
     answerQuery(api.teamSettings.get, SETTINGS);
     const save = mutationOf(api.teamSettings.setClearInBetween);
     renderInApp(<RunsSettings />);
-    const toggle = screen.getByRole("switch", { name: "Clear in-between files" });
+    const toggle = screen.getByRole("switch", { name: "Clear In-Between Files" });
     expect(toggle).not.toBeChecked();
     expect(screen.getByText(/Off: nothing is ever taken away/)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Keep them for")).toBeNull();
+    expect(screen.queryByLabelText("Keep Them For")).toBeNull();
     fireEvent.click(toggle);
     expect(save).toHaveBeenCalledWith({ organizationId: TEAM.id, days: 30 });
   });
@@ -108,7 +108,7 @@ describe("Runs", () => {
     answerQuery(api.teamSettings.get, { ...SETTINGS, clearInBetweenDays: 30 });
     const save = mutationOf(api.teamSettings.setClearInBetween);
     renderInApp(<RunsSettings />);
-    const days = screen.getByLabelText("Keep them for");
+    const days = screen.getByLabelText("Keep Them For");
     expect(days).toHaveValue(30);
     fireEvent.change(days, { target: { value: "14" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -119,15 +119,15 @@ describe("Runs", () => {
     answerQuery(api.teamSettings.get, { ...SETTINGS, clearInBetweenDays: 30 });
     const save = mutationOf(api.teamSettings.setClearInBetween);
     renderInApp(<RunsSettings />);
-    fireEvent.click(screen.getByRole("switch", { name: "Clear in-between files" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Clear In-Between Files" }));
     expect(save).toHaveBeenCalledWith({ organizationId: TEAM.id, days: null });
   });
 
   test("someone who cannot change them gets no Save and is told why", () => {
     answerQuery(api.teamSettings.get, { ...SETTINGS, canEdit: false });
     renderInApp(<RunsSettings />);
-    expect(screen.getByLabelText("Jobs at once")).toBeDisabled();
-    expect(screen.getByLabelText("Limit for AI per run")).toBeDisabled();
+    expect(screen.getByLabelText("Jobs at Once")).toBeDisabled();
+    expect(screen.getByLabelText("Limit for AI per Run")).toBeDisabled();
     expect(screen.getByText("Only a team owner or admin can change these.")).toBeInTheDocument();
   });
 });

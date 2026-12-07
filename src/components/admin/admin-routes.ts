@@ -1,4 +1,12 @@
-import { FlaskConical, History, LifeBuoy, Send, Users, type LucideIcon } from "lucide-react";
+import {
+  FlaskConical,
+  History,
+  LifeBuoy,
+  Send,
+  Server,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 /**
  * The Platform Admin pages in the side menu. Only the operator (whoever runs this copy, see
@@ -12,6 +20,7 @@ export const adminRoutes: AdminRoute[] = [
   { title: "Subscribers", url: "/admin/subscribers", icon: Users },
   { title: "Beta Testers", url: "/admin/beta", icon: FlaskConical },
   { title: "Support", url: "/admin/support", icon: LifeBuoy },
+  { title: "Toolkit Server", url: "/admin/toolkit", icon: Server },
 ];
 
 /** The Admin entry a path belongs to; the longest match wins, so a new email is not "Sent". */

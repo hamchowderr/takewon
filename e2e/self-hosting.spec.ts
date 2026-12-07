@@ -44,7 +44,7 @@ test("shows the toolkit's load, fixes a share link, and picks a failed run up", 
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   // The Toolkit page: its build, CPU, memory, space and queue.
   await page.goto("/");

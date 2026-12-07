@@ -11,6 +11,7 @@ import { START_TOUR_SEARCH } from "@/components/app-shell/dashboard-tour";
 import { BrandStep } from "@/components/onboarding/brand-step";
 import { ContentGoalsFlow } from "@/components/onboarding/content-goals-flow";
 import { CreateTeamForm } from "@/components/onboarding/create-team-form";
+import { PendingInvites } from "@/components/onboarding/pending-invites.paid";
 import { Button } from "@/components/ui/button";
 import { TeamContext } from "@/lib/team-context";
 import { useGuardRedirect } from "@/lib/use-guard-redirect";
@@ -92,21 +93,27 @@ function Onboarding() {
   return (
     <section className="flex min-h-screen w-full items-center justify-center px-4 py-10">
       <div className={step === 3 ? "w-full max-w-2xl" : "w-full max-w-md space-y-6"}>
-        {step < 3 && (
+        {current === "brand" && (
           <p className="text-muted-foreground text-sm">
             Step {step} of {STEPS}
           </p>
         )}
         {current === "team" && (
-          <>
-            <div className="space-y-2">
-              <h1 className="text-3xl font-bold">Name your team</h1>
-              <p className="text-muted-foreground">
-                A team holds your media, your brand and your automations.
-              </p>
-            </div>
-            <CreateTeamForm />
-          </>
+          // Someone invited to a team joins it instead of making one of their own.
+          <PendingInvites
+            otherwise={
+              <>
+                <p className="text-muted-foreground text-sm">Step 1 of {STEPS}</p>
+                <div className="space-y-2">
+                  <h1 className="text-3xl font-bold">Name your team</h1>
+                  <p className="text-muted-foreground">
+                    A team holds your media, your brand and your automations.
+                  </p>
+                </div>
+                <CreateTeamForm />
+              </>
+            }
+          />
         )}
         {current === "brand" && state.status === "ready" && settings && (
           <TeamContext.Provider value={state.team}>

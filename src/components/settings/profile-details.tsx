@@ -89,7 +89,7 @@ function ProfileForm({
           </CardContent>
           <CardFooter>
             <Button type="submit" size="sm" disabled={!changed || pending}>
-              Save work details
+              Save Work Details
             </Button>
           </CardFooter>
         </Card>

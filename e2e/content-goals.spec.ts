@@ -26,7 +26,7 @@ test("a coach is asked what they make and their first upload starts the fitting 
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
   // Back to setting up, which carries on at the brand.
   await page.goto("/onboarding");
   await page.getByRole("button", { name: "Skip for now" }).click();
@@ -174,12 +174,12 @@ test("setting up never asks about a toolkit; a copy that lends none connects one
   );
   await needs.getByRole("link", { name: "Open settings" }).click();
   await expect(page).toHaveURL(/\/settings\/toolkit$/);
-  await expect(page.getByText("No toolkit yet", { exact: true })).toBeVisible();
+  await expect(page.getByText("No Toolkit Yet", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: /github\.com\/hamchowderr\/no-code-architects-toolkit/ }),
   ).toBeVisible();
   // Or a prompt for their own AI agent, carrying this dashboard's address for the bucket.
-  await expect(page.getByRole("heading", { name: "Recommended setup" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recommended Setup" })).toBeVisible();
   await expect(page.getByTestId("agent-connectors")).toContainText(
     "https://mcp.cloudflare.com/mcp",
   );
@@ -189,7 +189,7 @@ test("setting up never asks about a toolkit; a copy that lends none connects one
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
   await expect(page.getByText("Working")).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

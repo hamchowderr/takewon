@@ -78,7 +78,33 @@ export const SETTINGS_GROUPS = [
       },
     ],
   },
+  {
+    label: "This Copy",
+    pages: [
+      {
+        slug: "plan",
+        title: "Plan & Usage",
+        description: "Your takewon edition and the licence key it runs on.",
+      },
+    ],
+  },
 ] as const;
+
+/**
+ * Settings pages only a self-hosted copy has. On hosted, the toolkit is run for every team
+ * and nobody sets one up, so its page is left out of the menu and its address sends people
+ * to their account. The operator looks after the lent toolkit from Platform Admin.
+ */
+export const SELF_HOSTED_ONLY: readonly string[] = ["toolkit", "plan"];
+
+/** The settings menu for an edition: hosted leaves out the self-hosted-only pages. */
+export function settingsGroupsFor(hosted: boolean) {
+  if (!hosted) return SETTINGS_GROUPS.map((group) => ({ ...group, pages: [...group.pages] }));
+  return SETTINGS_GROUPS.map((group) => ({
+    ...group,
+    pages: group.pages.filter((page) => !SELF_HOSTED_ONLY.includes(page.slug)),
+  })).filter((group) => group.pages.length > 0);
+}
 
 /** The apps on the Integrations page, in the groups it lists them under. */
 export const INTEGRATION_GROUPS = [

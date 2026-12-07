@@ -180,6 +180,19 @@ export const caller = query({
 });
 
 /**
+ * The first account made on this copy: the person who set it up, who owns copy-wide
+ * settings such as the licence key when OPERATOR_EMAILS is not set.
+ */
+export const firstAccount = query({
+  args: {},
+  returns: v.union(v.null(), v.string()),
+  handler: async (ctx) => {
+    const first = await ctx.db.query("user").order("asc").first();
+    return first?._id ?? null;
+  },
+});
+
+/**
  * What an invite-only copy needs to know before someone signs up: whether anyone has an
  * account yet (the first person, the owner, always may), and whether this address has an
  * invitation to a team that is still open.
@@ -197,6 +210,45 @@ export const signUpCheck = query({
     const now = Date.now();
     const invited = invitations.some((i) => i.status === "pending" && i.expiresAt > now);
     return { hasAccounts: someone !== null, invited };
+  },
+});
+
+/**
+ * The invitations still open for an email address, with each team's name, newest first.
+ * For someone who signed up without the link in their invitation.
+ */
+export const invitationsFor = query({
+  args: { email: v.string() },
+  returns: v.array(
+    v.object({
+      id: v.string(),
+      organizationId: v.string(),
+      organizationName: v.string(),
+      role: v.string(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const email = args.email.trim().toLowerCase();
+    const invitations = await ctx.db
+      .query("invitation")
+      .withIndex("email", (q) => q.eq("email", email))
+      .order("desc")
+      .take(50);
+    const now = Date.now();
+    const open = [];
+    for (const invitation of invitations) {
+      if (invitation.status !== "pending" || invitation.expiresAt <= now) continue;
+      const id = ctx.db.normalizeId("organization", invitation.organizationId);
+      const organization = id ? await ctx.db.get(id) : null;
+      if (!organization) continue;
+      open.push({
+        id: invitation._id,
+        organizationId: organization._id,
+        organizationName: organization.name,
+        role: invitation.role ?? "member",
+      });
+    }
+    return open;
   },
 });
 

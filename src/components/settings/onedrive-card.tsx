@@ -100,7 +100,11 @@ export function OneDriveCard() {
     <SettingsSection data-onedrive-card>
       <SettingsTabs
         label="OneDrive"
-        tabs={filesTabs({ connected: me !== null, needsSignIn: me?.needsReconnect === true, history: drive.imports.length > 0 || drive.sends.length > 0 })}
+        tabs={filesTabs({
+          connected: me !== null,
+          needsSignIn: me?.needsReconnect === true,
+          history: drive.imports.length > 0 || drive.sends.length > 0,
+        })}
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
           <section className="flex flex-col gap-3" aria-label="Your OneDrive">
@@ -148,7 +152,7 @@ export function OneDriveCard() {
                     }
                   />
                   <div className="flex flex-col gap-1">
-                    <Label htmlFor="onedrive-auto">Bring in new files by themselves</Label>
+                    <Label htmlFor="onedrive-auto">Bring In New Files by Themselves</Label>
                     <p className="text-muted-foreground text-sm">
                       When a video, sound or picture is added to a folder you watch, it goes to the
                       Library and starts any automation set to run on an upload. Documents and other

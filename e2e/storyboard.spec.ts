@@ -33,7 +33,7 @@ test("a lesson is planned line by line and its takes come in", async ({ page }) 
   await page.locator("#baseUrl").fill(TOOLKIT);
   await page.locator("#apiKey").fill("stand-in-key-1234");
   await page.getByRole("button", { name: "Test and connect" }).click();
-  await expect(page.getByText("Your own toolkit", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
 
   await page.goto("/projects/new");
   await page.getByLabel("Name", { exact: true }).fill("Part 1: AnyPress");

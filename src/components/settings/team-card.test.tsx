@@ -34,7 +34,7 @@ describe("people on the team", () => {
     });
     answerQuery(api.teams.mine, []);
     renderInApp(<TeamCard canEdit={false} />);
-    const list = screen.getByRole("list", { name: "People on the team" });
+    const list = screen.getByRole("list", { name: "People on the Team" });
     const maya = within(list).getByText("Maya Ortiz").closest("li")!;
     expect(maya).toHaveTextContent("· Producer");
     expect(maya).toHaveTextContent("MO");
