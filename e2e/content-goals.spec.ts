@@ -74,7 +74,7 @@ test("a coach is asked what they make and their first upload starts the fitting 
   await page.getByRole("button", { name: "Add 1 automation" }).click();
 
   // The first upload goes in. Nothing runs by itself: it shows on the file, one press away.
-  await expect(page.getByRole("heading", { name: "Upload your first recording" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start with a video" })).toBeVisible();
   await expect(page.getByText(/Coaching Session Pack/).first()).toBeVisible();
   // A coach records on calls, so their meeting apps are offered beside the upload.
   const meetings = page.getByRole("region", { name: "Record your sessions on a call?" });
@@ -132,6 +132,64 @@ test("a coach is asked what they make and their first upload starts the fitting 
   await page.goto("/automations");
   await expect(page.getByRole("link", { name: "Coaching Session Pack" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sermon, Webinar Or Lecture Pack" })).toHaveCount(0);
+});
+
+test("the last screen plays the welcome video, and editing it brings a copy into the library", async ({
+  page,
+}) => {
+  await page.goto("/sign-up");
+  await page.locator("#name").fill("Lena Park");
+  await page.locator("#email").fill(`lena.${stamp}@example.test`);
+  await page.locator("#password").fill("goals-e2e-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+  await page.getByPlaceholder("Your company or channel").fill("Park Sessions");
+  await page.getByRole("button", { name: "Create team" }).click();
+  await expect(page.getByRole("heading", { name: "Add your brand" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.goto("/settings/toolkit");
+  await page.locator("#baseUrl").fill(TOOLKIT);
+  await page.locator("#apiKey").fill("stand-in-key-1234");
+  await page.getByRole("button", { name: "Test and connect" }).click();
+  await expect(page.getByText("Your Own Toolkit", { exact: true })).toBeVisible();
+  await page.goto("/onboarding");
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("button", { name: "Skip these questions" }).click();
+  await page.getByRole("button", { name: /^Music/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue without one" }).click();
+  await page.getByRole("button", { name: "Continue without these" }).click();
+
+  // The placeholder plays until the operator sets a video on Platform Admin.
+  await expect(page.getByRole("heading", { name: "Start with a video" })).toBeVisible();
+  const welcome = page.getByRole("region", { name: "Welcome video" });
+  await expect(welcome.locator("video")).toHaveAttribute("src", "/welcome/placeholder.mp4");
+  const playable = await welcome.locator("video").evaluate(
+    (video: HTMLVideoElement) =>
+      new Promise<boolean>((done) => {
+        if (video.readyState >= 1) return done(true);
+        video.addEventListener("loadedmetadata", () => done(true), { once: true });
+        video.addEventListener("error", () => done(false), { once: true });
+      }),
+  );
+  expect(playable, "the placeholder loads").toBe(true);
+  await expect(page.getByRole("heading", { name: "Or upload your own" })).toBeVisible();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const sideways = await page.evaluate(
+      () => document.scrollingElement!.scrollWidth > innerWidth + 1,
+    );
+    expect(sideways, `the page scrolls sideways at ${width}`).toBe(false);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await welcome.getByRole("button", { name: "Edit This Video" }).click();
+  const copy = page.getByRole("region", { name: "Your copy of the welcome video" });
+  await expect(copy.getByText("is in your library")).toBeVisible({ timeout: 60_000 });
+  await copy.getByRole("link", { name: /Open It/ }).click();
+  await expect(page).toHaveURL(/\/library\/[^/]+$/);
+  await expect(page.getByText("Welcome to takewon").first()).toBeVisible();
 });
 
 test("setting up never asks about a toolkit; a copy that lends none connects one in Settings", async ({

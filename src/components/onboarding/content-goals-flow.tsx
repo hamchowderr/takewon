@@ -24,7 +24,9 @@ import {
   Mic,
   Music,
   Presentation,
+  Loader2,
   Rocket,
+  Scissors,
   UploadCloud,
 } from "lucide-react";
 import Link from "next/link";
@@ -355,7 +357,11 @@ function FirstUpload({
   const removeUpload = useMutation(api.storage.removeUpload);
   const input = useRef<HTMLInputElement>(null);
   const [going, setGoing] = useState<{ name: string; percent: number } | null>(null);
-  const [uploaded, setUploaded] = useState<{ id: Id<"uploads">; name: string } | null>(null);
+  const [uploaded, setUploaded] = useState<{
+    id: Id<"uploads">;
+    name: string;
+    welcome?: boolean;
+  } | null>(null);
   const [dragging, setDragging] = useState(false);
   const on = made.filter((each) => each.on);
 
@@ -396,14 +402,18 @@ function FirstUpload({
 
   return (
     <>
-      <Heading title="Upload your first recording">
-        It goes into your content library and is transcribed, so you can search for what was said.
+      <Heading title="Start with a video">
+        Watch a quick hello, then edit this video to try things out, or upload a recording of your
+        own. It goes into your content library and is transcribed, so you can search for what was
+        said.
         {on.length > 0 && " The automations you picked show on it, ready to run with one press."}
       </Heading>
 
       <MadeList made={made} />
 
-      {uploaded ? (
+      {uploaded?.welcome ? (
+        <WelcomeCopy organizationId={organizationId} uploadId={uploaded.id} runs={on.length > 0} />
+      ) : uploaded ? (
         <section
           aria-label="What your upload started"
           className="bg-surface grid gap-3 rounded-xl p-4"
@@ -416,38 +426,45 @@ function FirstUpload({
       ) : going ? (
         <UploadingRow name={going.name} percent={going.percent} />
       ) : (
-        <div
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-          data-dragging={dragging}
-          className="bg-surface data-[dragging=true]:bg-accent/50 flex flex-col items-center gap-3 rounded-xl p-8 text-center transition-colors"
-        >
-          <UploadCloud className="text-muted-foreground size-8" aria-hidden="true" />
-          <p className="text-sm">Drop a recording here, or choose it from your computer.</p>
-          <p className="text-muted-foreground max-w-sm text-sm text-pretty">
-            Start with one about 5 minutes long, so you have something to work with in a few
-            minutes. Longer recordings work too; they just take a bit longer.
-          </p>
-          <input
-            ref={input}
-            type="file"
-            accept="video/*,audio/*"
-            className="sr-only"
-            aria-label="Choose a recording to upload"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void send(file);
-              event.target.value = "";
-            }}
+        <>
+          <WelcomeVideo
+            organizationId={organizationId}
+            onStarted={(id) => setUploaded({ id, name: WELCOME_NAME, welcome: true })}
           />
-          <Button size="sm" onClick={() => input.current?.click()}>
-            Choose a recording
-          </Button>
-        </div>
+          <h2 className="text-sm font-medium">Or upload your own</h2>
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            data-dragging={dragging}
+            className="bg-surface data-[dragging=true]:bg-accent/50 flex flex-col items-center gap-3 rounded-xl p-8 text-center transition-colors"
+          >
+            <UploadCloud className="text-muted-foreground size-8" aria-hidden="true" />
+            <p className="text-sm">Drop a recording here, or choose it from your computer.</p>
+            <p className="text-muted-foreground max-w-sm text-sm text-pretty">
+              Start with one about 5 minutes long, so you have something to work with in a few
+              minutes. Longer recordings work too; they just take a bit longer.
+            </p>
+            <input
+              ref={input}
+              type="file"
+              accept="video/*,audio/*"
+              className="sr-only"
+              aria-label="Choose a recording to upload"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void send(file);
+                event.target.value = "";
+              }}
+            />
+            <Button size="sm" onClick={() => input.current?.click()}>
+              Choose a recording
+            </Button>
+          </div>
+        </>
       )}
 
       {meetings && <MeetingApps />}
@@ -465,6 +482,99 @@ function FirstUpload({
         )}
       </div>
     </>
+  );
+}
+
+const WELCOME_NAME = "Welcome to takewon";
+
+/**
+ * The welcome video, set on Platform Admin (a placeholder until then). Editing it brings a
+ * copy into the team's library, so a new team has something to try things on before its own
+ * recordings come in.
+ */
+function WelcomeVideo({
+  organizationId,
+  onStarted,
+}: {
+  organizationId: string;
+  onStarted: (uploadId: Id<"uploads">) => void;
+}) {
+  const video = useQuery(api.welcomeVideo.get, {});
+  const startWith = useMutation(api.welcomeVideo.startWith);
+  const [starting, setStarting] = useState(false);
+  if (!video) return null;
+
+  async function edit() {
+    setStarting(true);
+    try {
+      onStarted(await startWith({ organizationId }));
+      if (posthogConfigured) posthog.capture("onboarding_welcome_video_edited");
+    } catch (caught) {
+      toast.error(errorMessage(caught, "The video did not come into your library. Try again."));
+      setStarting(false);
+    }
+  }
+
+  return (
+    <section aria-label="Welcome video" className="grid gap-3">
+      <video
+        src={video.url}
+        controls
+        playsInline
+        preload="metadata"
+        className="bg-muted aspect-video w-full rounded-xl"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted-foreground text-sm">
+          Edit a copy of it to see what takewon does with a recording.
+        </p>
+        <Button size="sm" onClick={() => void edit()} disabled={starting}>
+          {starting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Scissors />}
+          Edit This Video
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** The welcome video's copy coming into the library, then a way to open it. */
+function WelcomeCopy({
+  organizationId,
+  uploadId,
+  runs,
+}: {
+  organizationId: string;
+  uploadId: Id<"uploads">;
+  runs: boolean;
+}) {
+  const progress = useQuery(api.welcomeVideo.progress, { organizationId, uploadId });
+  return (
+    <section
+      aria-label="Your copy of the welcome video"
+      className="bg-surface grid gap-3 rounded-xl p-4"
+    >
+      {progress?.status === "failed" ? (
+        <p className="text-sm">{progress.error}</p>
+      ) : progress?.status === "ready" && progress.itemId ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">
+            <span className="font-medium">{WELCOME_NAME}</span> is in your library.
+          </p>
+          <Button size="sm" variant="outline" asChild>
+            <Link href={`/library/${progress.itemId}`}>
+              Open It
+              <ArrowRight />
+            </Link>
+          </Button>
+        </div>
+      ) : (
+        <p className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          Bringing {WELCOME_NAME} into your library…
+        </p>
+      )}
+      {runs && progress?.status === "ready" && <FileRuns uploadId={uploadId} />}
+    </section>
   );
 }
 

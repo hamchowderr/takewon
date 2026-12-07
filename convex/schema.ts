@@ -2318,6 +2318,8 @@ export default defineSchema({
     forLook: v.optional(v.union(v.literal("waiting"), v.literal("started"), v.literal("failed"))),
     // Put away by someone, so it no longer shows.
     dismissed: v.optional(v.boolean()),
+    // Shown by this name, not its title on the site (the welcome video).
+    name: v.optional(v.string()),
     createdBy: v.string(),
     at: v.number(),
   })
@@ -3668,6 +3670,13 @@ export default defineSchema({
     createdBy: v.string(),
     at: v.number(),
   }).index("by_organization", ["organizationId"]),
+  // The video at the end of onboarding (welcomeVideo.ts): one row, set by the operator on
+  // Platform Admin, Welcome Video. With none, the placeholder in public/welcome plays.
+  welcomeVideo: defineTable({
+    url: v.string(),
+    setBy: v.string(),
+    setAt: v.number(),
+  }),
   // A team being deleted (teamDeletion.ts). Better Auth removes the team, its members and
   // invitations at once; this tracks taking away everything else it made: its files in
   // storage first, then its rows here, table by table. Kept once finished, as a record

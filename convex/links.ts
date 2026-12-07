@@ -141,54 +141,80 @@ export const bringIn = mutation({
       }
     }
 
-    // The key ends as the downloaded file does; the toolkit says which it was (onLinkJobFinished).
-    const key = `${LINKS_FOLDER}${crypto.randomUUID()}.mp4`;
-    const queued = await enqueueJob(ctx, {
+    const { importId } = await importLink(ctx, {
       organizationId: args.organizationId,
-      stepId: "media-download",
-      input: {
-        media_url: url,
-        cloud_upload: true,
-        // The toolkit names files by their key in the bucket: the team's own folder.
-        filename: `${teamFolder(args.organizationId)}${key}`,
-        format: { quality: BEST_MP4 },
-      },
-      createdBy: userId,
-    });
-    if (!queued.ok) {
-      fail(
-        queued.code,
-        queued.code === "no_toolkit"
-          ? "Connect your toolkit first, so there is somewhere for the video to go."
-          : queued.message,
-      );
-    }
-    const uploadId = await ctx.db.insert("uploads", {
-      organizationId: args.organizationId,
-      key,
-      fileName: `Video from ${siteOf(url)}`,
-      contentType: "video/mp4",
-      size: 0,
-      status: "uploading",
-      createdBy: userId,
-      source: "link",
-      sourceUrl: url,
-    });
-    const importId = await ctx.db.insert("linkImports", {
-      organizationId: args.organizationId,
+      userId,
       url,
-      status: "importing",
-      uploadId,
-      jobId: queued.jobId,
-      ...(args.forLook ? { forLook: "waiting" as const } : {}),
-      createdBy: userId,
-      at: Date.now(),
+      forLook: args.forLook,
     });
-    await ctx.db.patch(queued.jobId, { linkImportId: importId });
-    await pump(ctx, args.organizationId);
     return importId;
   },
 });
+
+/**
+ * Queues the toolkit download of a link into the team's folder and makes its upload, still
+ * uploading. A link brought in under a name of ours (the welcome video) keeps that name
+ * instead of its title on the site.
+ */
+export async function importLink(
+  ctx: MutationCtx,
+  args: {
+    organizationId: string;
+    userId: string;
+    url: string;
+    forLook?: boolean;
+    name?: string;
+  },
+): Promise<{ importId: Id<"linkImports">; uploadId: Id<"uploads"> }> {
+  const { userId, url } = args;
+  // The key ends as the downloaded file does; the toolkit says which it was (onLinkJobFinished).
+  const key = `${LINKS_FOLDER}${crypto.randomUUID()}.mp4`;
+  const queued = await enqueueJob(ctx, {
+    organizationId: args.organizationId,
+    stepId: "media-download",
+    input: {
+      media_url: url,
+      cloud_upload: true,
+      // The toolkit names files by their key in the bucket: the team's own folder.
+      filename: `${teamFolder(args.organizationId)}${key}`,
+      format: { quality: BEST_MP4 },
+    },
+    createdBy: userId,
+  });
+  if (!queued.ok) {
+    fail(
+      queued.code,
+      queued.code === "no_toolkit"
+        ? "Connect your toolkit first, so there is somewhere for the video to go."
+        : queued.message,
+    );
+  }
+  const uploadId = await ctx.db.insert("uploads", {
+    organizationId: args.organizationId,
+    key,
+    fileName: args.name ? `${args.name}.mp4` : `Video from ${siteOf(url)}`,
+    contentType: "video/mp4",
+    size: 0,
+    status: "uploading",
+    createdBy: userId,
+    source: "link",
+    sourceUrl: url,
+  });
+  const importId = await ctx.db.insert("linkImports", {
+    organizationId: args.organizationId,
+    url,
+    status: "importing",
+    uploadId,
+    jobId: queued.jobId,
+    ...(args.forLook ? { forLook: "waiting" as const } : {}),
+    ...(args.name ? { name: args.name } : {}),
+    createdBy: userId,
+    at: Date.now(),
+  });
+  await ctx.db.patch(queued.jobId, { linkImportId: importId });
+  await pump(ctx, args.organizationId);
+  return { importId, uploadId };
+}
 
 /** Links being brought in, or that could not be, newest first. Put-away ones are left out. */
 export const recent = query({
@@ -305,7 +331,7 @@ export async function onLinkJobFinished(
   const ready = {
     ...upload,
     key,
-    fileName: nameOf(media?.title, key, found.url),
+    fileName: nameOf(found.name ?? media?.title, key, found.url),
     contentType: typeOf(key),
     size: typeof media?.filesize === "number" ? media.filesize : upload.size,
     status: "ready" as const,
