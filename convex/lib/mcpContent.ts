@@ -44,7 +44,7 @@ description: Build, try, publish and run the team's content automations in takew
 
 # Content automations
 
-An automation runs by itself on the team's server: something starts it (a new upload, a watched folder, a schedule, its web address, another automation ending, or a person by hand), then plain steps run in order with nobody at the keyboard. No AI is spent per video; you set the automation up once.
+An automation runs by itself on the team's server: something starts it (a new upload, a watched folder, a schedule, its web address, another automation ending, or a person by hand), then plain steps run in order with nobody at the keyboard. No AI is spent per video unless the automation has an Agent step; you set the automation up once.
 
 ## Read before you change
 
@@ -62,6 +62,7 @@ When the automation makes clips or reshapes video, ask which platforms it is for
 - Leave file settings empty: each step takes the nearest fitting file before it by itself. Logo, colour, font and music come from the team's brand kit on the Brand page. Never ask the person to type file links or placeholders.
 - For several platforms, give each its own "Clips for a platform" step from the same start, with its own steps after it.
 - An Approval step asks anyone on the team unless reviewers are named; it waits until someone decides.
+- An Agent step (type \`agent\`) has the team's agent do one job that needs judgment, such as picking the best clips, writing a title or deciding whether a video fits a brief. It spends AI on every run, so add one only when the person asks for it or no plain step can do the job. Write \`prompt\` as the job in plain words and pick \`answer\`: \`text\`, \`yes-no\` (an If after it can branch on it), \`pick-files\` (only the files it picks go on) or \`fields\` (named values later steps read as \`{{steps.<id>.answer.<name>}}\`). \`files\` is \`each\` (one answer per file) or \`all\`. \`tools\` lets it run steps while it works: each names a \`step:<id>\` type, a \`name\` such as \`trim_video\`, \`whenToUse\`, the settings a person fixes in \`fixed\` and the ones it decides in \`decides\`, with \`askFirst\` when a person approves each use.
 - One automation can have more than one trigger (say an upload and a schedule), all under its one on/off switch. Each trigger starts only the steps it is connected to, so two triggers can share the same steps or each start their own. \`addTrigger\` adds one; then add steps \`after\` its id. For automations that should run one after another, use a trigger that starts when another automation finishes instead.
 
 ## Try it

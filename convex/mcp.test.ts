@@ -715,6 +715,71 @@ describe("building automations through MCP", () => {
     const one = await call(t, key, "list_step_types", { type: "step:video-caption" });
     expect(one.data.type).toBeTruthy();
   });
+
+  test("adds an Agent step with a tool, and names what is wrong with one", async () => {
+    const { t, key } = await setUp();
+    const index = await call(t, key, "list_step_types");
+    expect(index.data.index).toMatch(/^agent .*uses AI on every run/m);
+    const agent = await call(t, key, "list_step_types", { type: "agent" });
+    expect(Object.keys(agent.data.type.settings.properties)).toEqual(
+      expect.arrayContaining(["prompt", "answer", "files", "tools"]),
+    );
+
+    const made = await call(t, key, "create_automation", { name: "Best Clip" });
+    const changed = await call(t, key, "change_automation", {
+      automation_id: made.data.automation_id,
+      operations: [
+        { op: "trigger", trigger: { kind: "trigger:upload", fileType: "video" } },
+        {
+          op: "add",
+          type: "agent",
+          id: "pick",
+          settings: {
+            prompt: "Pick the strongest moment and trim the video to it.",
+            answer: "fields",
+            fields: [{ name: "title", description: "A short title for the clip." }],
+            files: "all",
+            tools: [
+              {
+                type: "step:video-trim",
+                name: "trim_video",
+                whenToUse: "To cut the video down to the moment you picked.",
+                decides: ["start", "end"],
+                maxUses: 2,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(changed.isError).toBe(false);
+    expect(changed.data.problems).toEqual([]);
+    const stored = await t.run((ctx) => ctx.db.get(made.data.automation_id as Id<"automations">));
+    const node = stored?.draft?.nodes.find((one) => one.id === "pick");
+    expect(node).toMatchObject({
+      kind: "agent",
+      input: { files: "all", tools: [expect.objectContaining({ name: "trim_video" })] },
+    });
+
+    const wrong = await call(t, key, "change_automation", {
+      automation_id: made.data.automation_id,
+      operations: [
+        {
+          op: "set",
+          id: "pick",
+          settings: {
+            tools: [{ type: "step:video-trim", name: "Trim It", whenToUse: "To cut it." }],
+          },
+        },
+      ],
+    });
+    expect(wrong.data.problems).toEqual([
+      expect.objectContaining({
+        nodeId: "pick",
+        message: expect.stringContaining('The tool "Trim It" needs a name'),
+      }),
+    ]);
+  });
 });
 
 describe("the MCP server once nothing new can start", () => {
