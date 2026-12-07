@@ -76,9 +76,11 @@ describe("Uploading from a phone", () => {
     expect(screen.getByText("Choose videos and photos from your phone.")).toHaveClass(
       "pointer-coarse:block",
     );
-    expect(screen.getByText(/^Drop files here, or choose them from your computer\./)).toHaveClass(
-      "pointer-coarse:hidden",
-    );
+    expect(
+      screen.getByText(
+        /^Drop videos, sounds or pictures here, or choose them from your computer\./,
+      ),
+    ).toHaveClass("pointer-coarse:hidden");
   });
 
   test("always shows tiles, two across, even when list was picked on a computer", () => {
