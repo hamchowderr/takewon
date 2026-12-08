@@ -1,22 +1,22 @@
 // 1. Env validation FIRST — crashes process if misconfigured
-import { env } from "../lib/env";
+import { env } from '../lib/env';
 
 // 2. AIMock provider switch — must run before any AI SDK client constructs
-import { configureAIMock } from "./lib/aimock";
+import { configureAIMock } from './lib/aimock';
 
 configureAIMock();
 
 // 3. Mastra imports — agents/tools constructed below now see the right base URLs
-import { Mastra } from "@mastra/core/mastra";
-import type { MastraMCPToolset } from "@mastra/core/server";
-import { MastraCompositeStore } from "@mastra/core/storage";
-import { MastraEditor } from "@mastra/editor";
-import { fastembed } from "@mastra/fastembed";
-import { PinoLogger } from "@mastra/loggers";
-import { Observability, SensitiveDataFilter } from "@mastra/observability";
-import { KNOWLEDGE_ROUTES, MASTRA_KNOWLEDGE_PRINCIPALS_KEY } from "@mastra/server/server-adapter";
-import { embed } from "ai";
-import { chatAgent } from "./agents/chat";
+import { Mastra } from '@mastra/core/mastra';
+import type { MastraMCPToolset } from '@mastra/core/server';
+import { MastraCompositeStore } from '@mastra/core/storage';
+import { MastraEditor } from '@mastra/editor';
+import { fastembed } from '@mastra/fastembed';
+import { PinoLogger } from '@mastra/loggers';
+import { Observability, SensitiveDataFilter } from '@mastra/observability';
+import { KNOWLEDGE_ROUTES, MASTRA_KNOWLEDGE_PRINCIPALS_KEY } from '@mastra/server/server-adapter';
+import { embed } from 'ai';
+import { chatAgent } from './agents/chat';
 import {
   CHAT_RESOURCE_ID,
   getChatAgentController,
@@ -26,41 +26,41 @@ import {
   getChatThreadSession,
   getChatTrySession,
   WORKSPACE_ROOT,
-} from "./lib/agent-controller";
-import { createServerAuth } from "./lib/auth";
-import { hideWelcomePage, STUDIO_BASE } from "./lib/public-pages";
-import { chatKnowledge, syncChatKnowledge } from "./lib/chat-knowledge";
-import { doltConfigured, ensureDatabase } from "./lib/dolt";
-import { features } from "./lib/features";
-import { getImage } from "./lib/image-store";
-import { createMcpServer } from "./lib/mcp";
-import { getSharedStore, getSharedVector, MESSAGE_VECTOR_INDEX } from "./lib/memory";
-import { workspaceRootFor } from "./lib/workspace";
-import { readWorkspaceFile, readWorkspaceTree } from "./lib/workspace-files";
-import { createTakewonRoutes } from "./takewon/routes";
-import { agentStepAgent } from "./takewon/agent-step";
-import { scheduleHooks } from "./takewon/schedule-gate";
-import { MODEL_ALLOWLIST } from "./lib/model-allowlist";
-import { teamModelFor, teamSection } from "./takewon/team-brief";
-import { applyToolSettings, teamToolSettingsFor } from "./takewon/tool-settings";
-import { turnContextSections } from "./lib/turn-context";
-import { chatAppAskingSection } from "./lib/tool-scope";
-import { threadRunSection } from "./takewon/thread-run";
+} from './lib/agent-controller';
+import { createServerAuth } from './lib/auth';
+import { hideWelcomePage, STUDIO_BASE } from './lib/public-pages';
+import { chatKnowledge, syncChatKnowledge } from './lib/chat-knowledge';
+import { doltConfigured, ensureDatabase } from './lib/dolt';
+import { features } from './lib/features';
+import { getImage } from './lib/image-store';
+import { createMcpServer } from './lib/mcp';
+import { getSharedStore, getSharedVector, MESSAGE_VECTOR_INDEX } from './lib/memory';
+import { workspaceRootFor } from './lib/workspace';
+import { readWorkspaceFile, readWorkspaceTree } from './lib/workspace-files';
+import { createTakewonRoutes } from './takewon/routes';
+import { agentStepAgent } from './takewon/agent-step';
+import { scheduleHooks } from './takewon/schedule-gate';
+import { MODEL_ALLOWLIST } from './lib/model-allowlist';
+import { teamModelFor, teamSection } from './takewon/team-brief';
+import { applyToolSettings, teamToolSettingsFor } from './takewon/tool-settings';
+import { turnContextSections } from './lib/turn-context';
+import { chatAppAskingSection } from './lib/tool-scope';
+import { threadRunSection } from './takewon/thread-run';
 import {
   createObservabilityStore,
   observabilityExporters,
   startObservabilityPruning,
-} from "./lib/observability-store";
+} from './lib/observability-store';
 // The AgentController route contract, split by surface — see routes/. The modules
 // are FACTORIES over a dependency contract (routes/types.ts) rather than importers
 // of this file's wiring: the routes are the portable half (the HTTP contract the
 // web layer speaks), everything below is this repo's reference implementation.
 // Handlers reach the Mastra instance through the Hono context (`c.get('mastra')`),
 // never by importing it from here, which would be circular.
-import { createControllerRoutes } from "./routes/controller";
-import { createThreadRoutes } from "./routes/threads";
-import type { ChatServerDeps } from "./routes/types";
-import { createWorkspaceRoutes } from "./routes/workspace";
+import { createControllerRoutes } from './routes/controller';
+import { createThreadRoutes } from './routes/threads';
+import type { ChatServerDeps } from './routes/types';
+import { createWorkspaceRoutes } from './routes/workspace';
 
 // Bootstrap the versioned Dolt database on first boot (no-op if Dolt isn't configured).
 if (doltConfigured) {
@@ -86,10 +86,10 @@ const observabilityStore = createObservabilityStore({
   retention: env.TRACE_RETENTION,
 });
 const storage = new MastraCompositeStore({
-  id: "composite-storage",
+  id: 'composite-storage',
   default: getSharedStore(),
   domains: {
-    observability: await observabilityStore.getStore("observability"),
+    observability: await observabilityStore.getStore('observability'),
   },
 });
 
@@ -114,7 +114,7 @@ const chatServerDeps: ChatServerDeps = {
   getThreadSession: getChatThreadSession,
   // The Agent page's Try It panel (lib/try-it.ts).
   getTrySession: getChatTrySession,
-  agentId: "chat",
+  agentId: 'chat',
   workspace: {
     root: WORKSPACE_ROOT,
     rootFor: (resourceId) => workspaceRootFor(resourceId),
@@ -148,7 +148,7 @@ const auth = createServerAuth(env.MASTRA_JWT_SECRET, CHAT_RESOURCE_ID);
 
 /** The slice of the Hono context the Knowledge principals middleware touches. */
 type KnowledgeRouteContext = {
-  get(key: "requestContext"): { set(key: string, value: unknown): void } | undefined;
+  get(key: 'requestContext'): { set(key: string, value: unknown): void } | undefined;
 };
 
 // The server's own routes. Mastra serves them at their own paths, outside /api.
@@ -176,17 +176,12 @@ const serverConfig = {
     // On a signed-in server nothing outside /api and our own routes is a page, except
     // Studio at /studio when AGENT_STUDIO is on.
     ...(auth
-      ? [
-          hideWelcomePage(
-            apiRoutes.map((route) => route.path),
-            { studio: env.AGENT_STUDIO },
-          ),
-        ]
+      ? [hideWelcomePage(apiRoutes.map((route) => route.path), { studio: env.AGENT_STUDIO })]
       : []),
     {
-      path: "/api/knowledge/*",
+      path: '/api/knowledge/*',
       handler: async (c: KnowledgeRouteContext, next: () => Promise<void>) => {
-        c.get("requestContext")?.set(MASTRA_KNOWLEDGE_PRINCIPALS_KEY, "all");
+        c.get('requestContext')?.set(MASTRA_KNOWLEDGE_PRINCIPALS_KEY, 'all');
         await next();
       },
     },
@@ -195,7 +190,7 @@ const serverConfig = {
   // Core 1.83 serves a built-in MCP server at /api/mcp in production whenever
   // `server.auth` is set, with every toolset by default (memory, observability,
   // stored agents...). Narrow it to what the chat kit means to expose.
-  mcp: { toolsets: ["agents", "workflows"] satisfies MastraMCPToolset[] },
+  mcp: { toolsets: ['agents', 'workflows'] satisfies MastraMCPToolset[] },
 };
 
 export const mastra = new Mastra({
@@ -214,13 +209,13 @@ export const mastra = new Mastra({
   mcpServers: { baseMcp: mcpServer },
   storage,
   logger: new PinoLogger({
-    name: "Mastra",
+    name: 'Mastra',
     level: env.LOG_LEVEL,
   }),
   observability: new Observability({
     configs: {
       default: {
-        serviceName: "mastra",
+        serviceName: 'mastra',
         exporters: observabilityExporters(env),
         spanOutputProcessors: [new SensitiveDataFilter()],
         // Server logs stored next to the traces (Studio's Logs), from this level up.
@@ -233,7 +228,7 @@ export const mastra = new Mastra({
 
 // Trim traces and logs older than TRACE_RETENTION, now and every hour after. Not under
 // tests, which start and stop the server many times.
-if (env.NODE_ENV !== "test") {
+if (env.NODE_ENV !== 'test') {
   startObservabilityPruning(observabilityStore, mastra.getLogger());
 }
 
@@ -243,8 +238,8 @@ if (features.knowledge) {
   await syncChatKnowledge().then(
     (counts) => {
       if (counts)
-        mastra.getLogger().info("Knowledge synced", { dir: env.KNOWLEDGE_DIR, ...counts });
+        mastra.getLogger().info('Knowledge synced', { dir: env.KNOWLEDGE_DIR, ...counts });
     },
-    (error: unknown) => mastra.getLogger().error("Knowledge sync failed", { error }),
+    (error: unknown) => mastra.getLogger().error('Knowledge sync failed', { error }),
   );
 }
