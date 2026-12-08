@@ -598,6 +598,13 @@ type RunStep = {
   error: string | null;
   outputs: string[];
   retries: number;
+  // For an approval step (and an Agent step waiting on a person): who is asked and who
+  // decided. See approvalView in convex/lib/approvals.paid.ts.
+  approval?: {
+    asked: string[];
+    decidedBy: string | null;
+    decidedAutomatically: boolean;
+  } | null;
 };
 type RunView = {
   _id: string;
@@ -638,9 +645,29 @@ export function runReport(run: RunView) {
         made: (step?.outputs ?? []).slice(0, 10).map(fileNameOf),
         madeCount: step?.outputs.length ?? 0,
         triedAgain: step?.retries ?? 0,
+        ...(step?.approval ? { approval: approvalReport(step) } : {}),
       };
     }),
   };
+}
+
+/**
+ * A step that waits on a person, in words the agent cannot misread: whether it is still
+ * waiting and on whom, or who let it carry on. Without this a finished approval step
+ * looked like any other finished step, and the agent said it had passed straight through.
+ */
+function approvalReport(step: RunStep) {
+  const approval = step.approval!;
+  if (step.status === "waiting_approval") {
+    return {
+      decided: "not yet" as const,
+      waitingFor: approval.asked.length ? approval.asked : ["anyone on the team"],
+    };
+  }
+  const by = approval.decidedAutomatically
+    ? "nobody, so it decided by itself when the time was up"
+    : (approval.decidedBy ?? "someone on the team");
+  return { decided: step.status === "done" ? ("approved" as const) : ("sent back" as const), by };
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -669,6 +696,16 @@ export const checkRun = createTool({
         made: z.array(z.string()),
         madeCount: z.number(),
         triedAgain: z.number(),
+        approval: z
+          .object({
+            decided: z.enum(["not yet", "approved", "sent back"]),
+            waitingFor: z.array(z.string()).optional(),
+            by: z.string().optional(),
+          })
+          .optional()
+          .describe(
+            "Only on a step that waits for a person to approve. The run stopped there until they decided.",
+          ),
       }),
     ),
   }),
@@ -903,7 +940,7 @@ How to work:
 - Never ask the person to type addresses, file links or placeholders. Leave file settings empty so each step takes the nearest fitting file before it; logo, colour, font and music come from the team's brand kit on the Brand page.
 - An Approval step asks anyone on the team unless you name reviewers (user ids from the team that describe_automation lists). It waits until someone decides, or set timeLimit, timeLimitUnit and whenTimeUp so it decides by itself; 6 days at most.
 - After a change, read back what describe_automation or change_automation returned. If it lists problems, fix them or say plainly what the person must do (for example add a logo in Settings).
-- Once it has no problems, try it before calling it done: try_automation runs it on one of the team's uploads (the newest it would take, unless the person named one; list_uploads shows them), then check_run tells you how each step went. If a step failed, read its error, fix what you can with change_automation and try again; say plainly what you could not fix. If the run stops at an approval step, that is it working: tell the person it is waiting for them, with a link to the run. If there are no uploads, ask the person to add a file to the Library rather than skipping the try.
+- Once it has no problems, try it before calling it done: try_automation runs it on one of the team's uploads (the newest it would take, unless the person named one; list_uploads shows them), then check_run tells you how each step went. If a step failed, read its error, fix what you can with change_automation and try again; say plainly what you could not fix. If the run stops at an approval step, that is it working: tell the person it is waiting for them, with a link to the run. An approval step that is done was approved by a person (its approval says who): the run waited for them, so never say it passed straight through. If there are no uploads, ask the person to add a file to the Library rather than skipping the try.
 - Report a try in plain words: which file it ran on, what each step made (how many clips, for example), and any step that failed and why. Link to the run with the address try_automation returned, like [See the run](/automations/.../runs/...).
 ${TEAM_STEP_INSTRUCTIONS}
 ${AGENT_STEP_INSTRUCTIONS}
