@@ -1,5 +1,25 @@
 import type { ProcessInputStepArgs, Processor } from '@mastra/core/processors';
 import { FORKED_RUN_TOOLS, PLAN_MODE_TOOLS } from './tool-categories';
+import type { TurnContextSection } from './turn-context';
+
+/**
+ * Tools that wait for an answer on a screen of the app's own. In a chat app (Teams,
+ * Slack, Discord, Telegram) Mastra posts nothing for them: the run just stops, and the
+ * person sees no reply at all. There the agent asks in its message instead, and the
+ * person's next message carries on the conversation.
+ */
+export const APP_ONLY_TOOLS: readonly string[] = ['ask_user', 'submit_plan'];
+
+/** A chat-app turn: Mastra's channels put the chat app's context on the request. */
+function inChatApp(requestContext: ProcessInputStepArgs['requestContext']): boolean {
+  return requestContext?.get('channel') !== undefined;
+}
+
+/** Tells the agent how to ask in a chat app, where ask_user is not offered. */
+export const chatAppAskingSection: TurnContextSection = ({ requestContext }) =>
+  requestContext?.get('channel') !== undefined
+    ? 'This conversation is in a chat app. ask_user and submit_plan are not available here: when you need something only the person can decide, ask it plainly at the end of your message (with the choices written out, if there are some) and stop. Their next message is the answer.'
+    : undefined;
 
 /**
  * # Which tools a controller run is offered
@@ -19,6 +39,8 @@ import { FORKED_RUN_TOOLS, PLAN_MODE_TOOLS } from './tool-categories';
  *   resumed steps were offered every tool. The mode comes from the request context's
  *   `controller.session.modeId`, which the controller also sets on a resume.
  *
+ * - **A chat-app run.** APP_ONLY_TOOLS are left out (see above).
+ *
  * Outside the controller (Studio, the REST/A2A/MCP routes) there is no `controller`
  * context, and it does nothing.
  */
@@ -37,16 +59,18 @@ export class ToolScopeProcessor implements Processor<'tool-scope'> {
     const controller = requestContext?.get('controller') as
       | { session?: { modeId?: string } }
       | undefined;
-    if (!controller) return {};
+    const chatApp = inChatApp(requestContext);
+    if (!controller && !chatApp) return {};
     const memory = requestContext?.get('MastraMemory') as
       | { thread?: { metadata?: Record<string, unknown> } }
       | undefined;
     const forked = memory?.thread?.metadata?.forkedSubagent === true;
-    const modeId = controller.session?.modeId;
+    const modeId = controller?.session?.modeId;
     const modeAllowlist = modeId ? this.modeTools[modeId] : undefined;
-    if (!forked && !modeAllowlist) return {};
+    if (!forked && !modeAllowlist && !chatApp) return {};
 
     let allowed = activeTools ?? Object.keys(tools ?? {});
+    if (chatApp) allowed = allowed.filter((name) => !APP_ONLY_TOOLS.includes(name));
     if (modeAllowlist) allowed = allowed.filter((name) => modeAllowlist.includes(name));
     if (forked) allowed = allowed.filter((name) => this.forkedTools.includes(name));
     return { activeTools: allowed };
