@@ -1,5 +1,5 @@
 import type { MutationCtx } from "../_generated/server";
-import { queueReviewPost, threadOnItsWay } from "./reviewChatQueue";
+import { queueReviewPost, threadOnItsWay } from "../reviewChatPosts";
 import type { ReviewPost } from "./reviewPost";
 
 export { type ReviewPost, reviewPostValidator } from "./reviewPost";
@@ -9,7 +9,7 @@ export { type ReviewPost, reviewPostValidator } from "./reviewPost";
  * A teammate's plain reply is only posted into a thread that is in Slack, or on its way, so the
  * channel carries what the team asked for and the conversations that started there.
  * Posting is an action of its own, so Slack being slow or down never touches the review,
- * and the team's posts go one at a time, in the order they happened (lib/reviewChatQueue.ts).
+ * and the team's posts go one at a time, in the order they happened (reviewChatPosts.ts).
  */
 export async function toSlack(
   ctx: MutationCtx,

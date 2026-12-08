@@ -150,8 +150,9 @@ import type * as lib_plan from "../lib/plan.js";
 import type * as lib_pools from "../lib/pools.js";
 import type * as lib_projects from "../lib/projects.js";
 import type * as lib_queue from "../lib/queue.js";
+import type * as lib_queues from "../lib/queues.js";
+import type * as lib_releaseRefundList from "../lib/releaseRefundList.js";
 import type * as lib_reviewChannels from "../lib/reviewChannels.js";
-import type * as lib_reviewChatQueue from "../lib/reviewChatQueue.js";
 import type * as lib_reviewPost from "../lib/reviewPost.js";
 import type * as lib_reviewSpeaker from "../lib/reviewSpeaker.js";
 import type * as lib_reviews from "../lib/reviews.js";
@@ -417,8 +418,9 @@ declare const fullApi: ApiFromModules<{
   "lib/pools": typeof lib_pools;
   "lib/projects": typeof lib_projects;
   "lib/queue": typeof lib_queue;
+  "lib/queues": typeof lib_queues;
+  "lib/releaseRefundList": typeof lib_releaseRefundList;
   "lib/reviewChannels": typeof lib_reviewChannels;
-  "lib/reviewChatQueue": typeof lib_reviewChatQueue;
   "lib/reviewPost": typeof lib_reviewPost;
   "lib/reviewSpeaker": typeof lib_reviewSpeaker;
   "lib/reviews": typeof lib_reviews;
@@ -573,4 +575,5 @@ export declare const components: {
   chatPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"chatPool">;
   recordingPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"recordingPool">;
   stagePool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"stagePool">;
+  chatQueue: import("convex-fair-queue/_generated/component.js").ComponentApi<"chatQueue">;
 };

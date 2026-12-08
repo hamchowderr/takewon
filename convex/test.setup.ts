@@ -2,6 +2,7 @@
 import presence from "@convex-dev/presence/test";
 import rateLimiter from "@convex-dev/rate-limiter/test";
 import workpool from "@convex-dev/workpool/test";
+import fairQueue from "convex-fair-queue/test";
 import supportTickets from "convex-support-tickets/test";
 import { convexTest } from "convex-test";
 import { components } from "./_generated/api";
@@ -12,7 +13,7 @@ import schema from "./schema";
 const modules = import.meta.glob(["./**/*.*s", "!./**/*.*.*s"]);
 const authModules = import.meta.glob(["./betterAuth/**/*.*s", "!./betterAuth/**/*.*.*s"]);
 
-/** A fresh in-memory backend with the auth, presence, rate limiter, support tickets and workpool components. */
+/** A fresh in-memory backend with the auth, presence, rate limiter, support tickets, workpool and fair queue components. */
 export function backend() {
   process.env.SITE_URL = "http://localhost:3000";
   process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
@@ -23,6 +24,7 @@ export function backend() {
   presence.register(t, "presence");
   rateLimiter.register(t, "rateLimiter");
   supportTickets.register(t, "supportTickets");
+  fairQueue.register(t, "chatQueue");
   for (const name of [
     "outboundPool",
     "toolkitPool",
