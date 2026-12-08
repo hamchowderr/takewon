@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { OPERATION_SCHEMA } from "./lib/mcpContent";
 import { startRun } from "./lib/runner";
+import { operationValidator } from "./schema";
 import { agentToken } from "./agentToken.testkit";
 import { turnTrialsOn } from "./trial.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
@@ -162,6 +164,7 @@ describe("the MCP server", () => {
       ["list_automations", true],
       ["describe_automation", true],
       ["list_step_types", true],
+      ["describe_step_type", true],
       ["create_automation", false],
       ["set_up_follow_on", false],
       ["change_automation", false],
@@ -602,6 +605,23 @@ describe("the 2026-07-28 protocol", () => {
 });
 
 describe("building automations through MCP", () => {
+  test("spells out every change change_automation takes, one exact shape each", () => {
+    const taken = operationValidator.members.map((member) => member.fields.op.value);
+    const shown = OPERATION_SCHEMA.oneOf.map((shape) => shape.properties.op.const);
+    expect(shown).toEqual(taken);
+    for (const [index, shape] of OPERATION_SCHEMA.oneOf.entries()) {
+      const fields = operationValidator.members[index].fields as Record<
+        string,
+        { isOptional: string }
+      >;
+      expect(Object.keys(shape.properties).sort()).toEqual(Object.keys(fields).sort());
+      const needed = Object.keys(fields).filter((name) => fields[name].isOptional === "required");
+      expect([...shape.required].sort()).toEqual(needed.sort());
+      expect(shape.additionalProperties).toBe(false);
+      expect(shape.description).toBeTruthy();
+    }
+  });
+
   test("suggests follow-ons when describing one, and builds one wired after it", async () => {
     const { t, team, owner, key } = await setUp();
     const lyric = await owner.as.mutation(api.automations.create, {
@@ -718,15 +738,17 @@ describe("building automations through MCP", () => {
     const { t, key } = await setUp();
     const index = await call(t, key, "list_step_types");
     expect(index.data.index).toContain("step:video-caption");
-    const one = await call(t, key, "list_step_types", { type: "step:video-caption" });
+    const one = await call(t, key, "describe_step_type", { type: "step:video-caption" });
     expect(one.data.type).toBeTruthy();
+    const missing = await call(t, key, "describe_step_type", {});
+    expect(missing).toMatchObject({ isError: true, text: expect.stringMatching(/type is needed/) });
   });
 
   test("adds an Agent step with a tool, and names what is wrong with one", async () => {
     const { t, key } = await setUp();
     const index = await call(t, key, "list_step_types");
     expect(index.data.index).toMatch(/^agent .*uses AI on every run/m);
-    const agent = await call(t, key, "list_step_types", { type: "agent" });
+    const agent = await call(t, key, "describe_step_type", { type: "agent" });
     expect(Object.keys(agent.data.type.settings.properties)).toEqual(
       expect.arrayContaining(["prompt", "answer", "files", "tools"]),
     );
