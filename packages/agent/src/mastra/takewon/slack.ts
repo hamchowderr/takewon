@@ -7,6 +7,7 @@ import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
 import { LONG_CACHE_KEY } from "../lib/cost";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
+import { plainToolCards } from "./tool-cards";
 
 /**
  * The agent in Slack, on each team's own Slack app: a regular self-managed Mastra
@@ -264,7 +265,7 @@ export function slackChannels(): AgentControllerChannelsConfig | undefined {
     adapters: {
       slack: {
         adapter,
-        toolDisplay: "hidden",
+        toolDisplay: plainToolCards,
         formatError: () => ({
           markdown: "Something went wrong on my side and I stopped. Try asking again.",
         }),
