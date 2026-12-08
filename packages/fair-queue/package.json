@@ -1,0 +1,45 @@
+{
+  "name": "convex-fair-queue",
+  "version": "0.1.0",
+  "description": "A Convex component that limits how much work each key (a team, a user, a channel) has going at once, with keys taking turns under an optional shared total.",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": "github:hamchowderr/takewon",
+  "keywords": [
+    "convex",
+    "component",
+    "queue",
+    "concurrency",
+    "fairness",
+    "semaphore"
+  ],
+  "type": "module",
+  "files": [
+    "src",
+    "README.md",
+    "!src/**/*.test.*",
+    "!src/test-app"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": "./src/client/index.ts",
+    "./convex.config": "./src/component/convex.config.ts",
+    "./convex.config.js": "./src/component/convex.config.ts",
+    "./_generated/component.js": "./src/component/_generated/component.ts",
+    "./test": "./src/test.ts"
+  },
+  "scripts": {
+    "codegen": "convex codegen --component-dir ./src/component",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "convex": "^1.50.0"
+  },
+  "devDependencies": {
+    "convex": "^1.50.0",
+    "convex-test": "^0.0.73",
+    "typescript": "^5",
+    "vitest": "^4.1.12",
+    "@edge-runtime/vm": "^5.0.0"
+  }
+}
