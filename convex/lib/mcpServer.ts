@@ -43,6 +43,11 @@ export type McpTool = {
    * chat apps ask before running it.
    */
   destructive?: boolean;
+  /**
+   * True when it reads something from outside takewon that the person names, such as a file link,
+   * so directories see that it reaches the open web. Left out, it stays inside the team.
+   */
+  openWorld?: boolean;
   /** The `ui://` page that shows the tool's result, for clients with MCP Apps. */
   appUri?: string;
   /** The shape of what it returns (as `structuredContent`); a list is sent as `{ items }`. */
@@ -283,7 +288,7 @@ function toolEntry(tool: McpTool, apps: boolean) {
       readOnlyHint: tool.readOnly,
       destructiveHint: !tool.readOnly && tool.destructive !== false,
       idempotentHint: tool.idempotent ?? tool.readOnly,
-      openWorldHint: false,
+      openWorldHint: tool.openWorld ?? false,
     },
     ...(apps && tool.appUri ? { _meta: { ui: { resourceUri: tool.appUri } } } : {}),
   };
