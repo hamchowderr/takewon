@@ -726,6 +726,76 @@ export const checkRun = createTool({
   },
 });
 
+type TeamRunRow = {
+  _id: string;
+  automationId: string;
+  automationName: string;
+  status: string;
+  startedAt: number;
+  finishedAt?: number | null;
+  error?: string | null;
+  startedWith?: string | null;
+};
+
+export const listRuns = createTool({
+  id: "list_runs",
+  description:
+    "The team's latest runs, newest first: which automation, its status, the file it started with and when. Name an automation to see only its runs. Use it to find a run's id for check_run when the person names a run by its automation or its file.",
+  inputSchema: z.object({
+    automation: z.string().optional().describe("Only runs of the automation with this name or id."),
+    status: z.enum(["all", "failed"]).default("all"),
+    limit: z.number().int().min(1).max(50).default(10),
+  }),
+  outputSchema: z.object({
+    runs: z.array(
+      z.object({
+        runId: z.string(),
+        automationId: z.string(),
+        automation: z.string(),
+        status: z.string(),
+        startedWith: z.string().nullable(),
+        startedAt: z.string(),
+        finishedAt: z.string().nullable(),
+        error: z.string().nullable(),
+        address: z.string(),
+      }),
+    ),
+  }),
+  execute: async ({ automation, status, limit }, ctx) => {
+    const { client, session } = dashFor(userOf(ctx));
+    if (!session.organizationId) return { runs: [] };
+    try {
+      const listed = (await client.query(dash.runs.listForTeam, {
+        organizationId: session.organizationId,
+        status: status ?? "all",
+      })) as { runs: TeamRunRow[] };
+      const wanted = automation?.trim().toLowerCase();
+      const runs = listed.runs
+        .filter(
+          (run) =>
+            !wanted ||
+            run.automationId === automation?.trim() ||
+            run.automationName.toLowerCase() === wanted,
+        )
+        .slice(0, limit ?? 10)
+        .map((run) => ({
+          runId: run._id,
+          automationId: run.automationId,
+          automation: run.automationName,
+          status: run.status,
+          startedWith: run.startedWith ?? null,
+          startedAt: new Date(run.startedAt).toISOString(),
+          finishedAt: run.finishedAt ? new Date(run.finishedAt).toISOString() : null,
+          error: run.error ?? null,
+          address: `/automations/${run.automationId}/runs/${run._id}`,
+        }));
+      return { runs };
+    } catch (caught) {
+      throw new Error(plainError(caught));
+    }
+  },
+});
+
 /** Keyed by tool id: the key is the name the model, approvals and categories use. */
 
 /**
@@ -873,6 +943,7 @@ export const takewonTools = {
   list_uploads: listUploads,
   try_automation: tryAutomation,
   check_run: checkRun,
+  list_runs: listRuns,
   list_folder: listFolder,
   make_folder: makeFolder,
   move_files: moveFiles,
@@ -897,6 +968,7 @@ export const TAKEWON_READ_TOOLS = [
   "motion_guide",
   "list_uploads",
   "check_run",
+  "list_runs",
   "list_folder",
   "check_job",
   "find_in_library",

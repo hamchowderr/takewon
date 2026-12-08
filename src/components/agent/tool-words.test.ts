@@ -15,6 +15,7 @@ const KNOWN_TOOL_IDS = [
   "create_automation",
   "list_uploads",
   "check_run",
+  "list_runs",
   "try_automation",
   "try_team_step",
   "check_job",
@@ -309,6 +310,7 @@ describe("trying an automation", () => {
   test("looking at uploads and runs never asks", () => {
     expect(toolWords("list_uploads", {})?.question).toBe("");
     expect(toolWords("check_run", { runId: "r" })?.question).toBe("");
+    expect(toolWords("list_runs", {})?.question).toBe("");
   });
 
   test("says which file it started on", () => {

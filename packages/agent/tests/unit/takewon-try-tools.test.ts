@@ -2,7 +2,13 @@ import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
 import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
-import { checkRun, listUploads, runReport, tryAutomation } from "../../src/mastra/takewon/tools";
+import {
+  checkRun,
+  listRuns,
+  listUploads,
+  runReport,
+  tryAutomation,
+} from "../../src/mastra/takewon/tools";
 
 /**
  * The tools the agent uses to try an automation before it offers to switch it on. Convex
@@ -249,5 +255,61 @@ describe("check_run", () => {
   it("says so when there is no such run", async () => {
     answers["runs:get"] = () => null;
     await expect(run(checkRun, { runId: "nope", waitSeconds: 0 })).rejects.toThrow(/no such run/);
+  });
+});
+
+describe("list_runs", () => {
+  const rows = [
+    {
+      _id: "run_3",
+      automationId: "auto_2",
+      automationName: "Podcast Clips",
+      status: "running",
+      startedAt: Date.UTC(2026, 11, 8, 9, 0),
+      finishedAt: null,
+      error: null,
+      startedWith: "episode-12.mp4",
+    },
+    {
+      _id: "run_2",
+      automationId: "auto_1",
+      automationName: "Approval test",
+      status: "done",
+      startedAt: Date.UTC(2026, 11, 7, 20, 0),
+      finishedAt: Date.UTC(2026, 11, 7, 20, 5),
+      error: null,
+      startedWith: "talk.mp4",
+    },
+  ];
+
+  it("lists the team's runs newest first, with the address of each", async () => {
+    answers["runs:listForTeam"] = () => ({ runs: rows, failedCount: 0 });
+    const out = (await run(listRuns, { status: "all", limit: 10 })) as {
+      runs: {
+        runId: string;
+        startedWith: string | null;
+        address: string;
+        finishedAt: string | null;
+      }[];
+    };
+    expect(out.runs.map((one) => one.runId)).toEqual(["run_3", "run_2"]);
+    expect(out.runs[1]).toMatchObject({
+      startedWith: "talk.mp4",
+      address: "/automations/auto_1/runs/run_2",
+      finishedAt: "2026-12-07T20:05:00.000Z",
+    });
+    expect(calls[0].args).toEqual({ organizationId: "team_1", status: "all" });
+  });
+
+  it("finds one automation's runs by its name, whatever the case", async () => {
+    answers["runs:listForTeam"] = () => ({ runs: rows, failedCount: 0 });
+    const out = (await run(listRuns, {
+      automation: "approval TEST",
+      status: "all",
+      limit: 10,
+    })) as {
+      runs: { runId: string }[];
+    };
+    expect(out.runs.map((one) => one.runId)).toEqual(["run_2"]);
   });
 });

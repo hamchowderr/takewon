@@ -45,6 +45,7 @@ import { teamModelFor, teamSection } from './takewon/team-brief';
 import { applyToolSettings, teamToolSettingsFor } from './takewon/tool-settings';
 import { turnContextSections } from './lib/turn-context';
 import { chatAppAskingSection } from './lib/tool-scope';
+import { threadRunSection } from './takewon/thread-run';
 import {
   createObservabilityStore,
   observabilityExporters,
@@ -105,7 +106,7 @@ const storage = new MastraCompositeStore({
 // endpoints. See routes/types.ts for what each field is for.
 
 // Every turn also carries the team's house rules and default platforms.
-turnContextSections.push(teamSection, chatAppAskingSection);
+turnContextSections.push(teamSection, chatAppAskingSection, threadRunSection);
 
 const chatServerDeps: ChatServerDeps = {
   getSession: getChatSession,

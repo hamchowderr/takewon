@@ -5,9 +5,11 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
+  query,
   type QueryCtx,
 } from "./_generated/server";
 import { agentToolAskOf } from "./lib/agentStep";
+import { isMember } from "./lib/authz";
 import { isFor } from "./lib/alerts";
 import { type ChatAlert, type ChatTarget, SENDERS, senderFor, wordAlert } from "./lib/chatAlerts";
 import { alertHref, preferenceOf, wants, type ChatApp } from "./lib/notifications";
@@ -99,25 +101,69 @@ export const deliver = internalAction({
           organizationId: planned.alert.organizationId,
           alertId: args.alertId,
           runStepId: planned.alert.runStepId,
+          ...(planned.alert.runId ? { runId: planned.alert.runId } : {}),
           app,
           userId: target.userId,
           ref: sent.ref,
           text: sent.text,
+          ...(sent.thread ? { thread: sent.thread } : {}),
         });
       }
     }
   },
 });
 
+/**
+ * The run a chat-app thread is about, when the thread is under one of our alert messages
+ * (a run finished, failed, or waits for approval). The agent asks this when it is tagged
+ * in a reply there, so "which files did this make?" knows which run. Null when the thread
+ * is not under an alert about a run, or the caller is not on that team.
+ */
+export const threadRun = query({
+  args: { app: chatApp, thread: v.string() },
+  handler: async (ctx, args) => {
+    const message = await ctx.db
+      .query("chatAlertMessages")
+      .withIndex("by_app_thread", (q) => q.eq("app", args.app).eq("thread", args.thread))
+      .first();
+    if (!message?.runId) return null;
+    if (!(await isMember(ctx, message.organizationId))) return null;
+    const run = await ctx.db.get(message.runId);
+    if (!run || run.organizationId !== message.organizationId) return null;
+    const kept = keptTitle(message.text);
+    return {
+      runId: run._id,
+      automationId: run.automationId,
+      automation: run.automationName,
+      status: run.status,
+      startedAt: run._creationTime,
+      finishedAt: run.finishedAt ?? null,
+      said: kept,
+    };
+  },
+});
+
+/** The first line of the alert as it was sent, when the app kept it as JSON with a title. */
+function keptTitle(text: string): string | null {
+  try {
+    const kept = JSON.parse(text) as { title?: unknown };
+    return typeof kept.title === "string" ? kept.title : null;
+  } catch {
+    return null;
+  }
+}
+
 export const record = internalMutation({
   args: {
     organizationId: v.string(),
     alertId: v.id("alerts"),
     runStepId: v.optional(v.id("runSteps")),
+    runId: v.optional(v.id("runs")),
     app: chatApp,
     userId: v.optional(v.string()),
     ref: v.string(),
     text: v.string(),
+    thread: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     // Decided while it was being sent: say so on this message straight away.

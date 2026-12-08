@@ -2646,15 +2646,20 @@ export default defineSchema({
     alertId: v.id("alerts"),
     // The approval step it asks about, kept because the alert itself goes once decided.
     runStepId: v.optional(v.id("runSteps")),
+    // The run it is about, for the same reason: a reply under it asks about this run.
+    runId: v.optional(v.id("runs")),
     app: chatAppValidator,
     userId: v.optional(v.string()),
     // Whatever the app needs to find the message again, such as "chat id:message id".
     ref: v.string(),
     // The text it was sent with, so it can be edited without building it again.
     text: v.string(),
+    // The thread replies to it land in, as the app names it to the agent (SentMessage).
+    thread: v.optional(v.string()),
     settledAt: v.optional(v.number()),
   })
     .index("by_alert", ["alertId"])
+    .index("by_app_thread", ["app", "thread"])
     .index("by_runStep", ["runStepId"])
     .index("by_organization", ["organizationId"])
     .index("by_app_ref", ["app", "ref"]),

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
-import { teamsCard } from "./lib/chatAlerts/teams";
+import { teamsCard, teamsChannel, teamsThread } from "./lib/chatAlerts/teams";
 import { notify } from "./lib/alerts";
 import { unzipSync } from "fflate";
 import { teamsAppPackage, teamsManifest, zip } from "./lib/teamsApp";
@@ -1080,5 +1080,18 @@ describe("after the Microsoft sign-in", () => {
     );
     expect(tenantOfIdToken(idToken({ tid: TENANT }))).toBe(TENANT);
     expect(tenantOfIdToken("not-a-token")).toBeNull();
+  });
+});
+
+describe("Teams alert threads", () => {
+  test("a channel message is named the way Teams names the thread under it", () => {
+    const channel = "19:abc@thread.tacv2";
+    expect(teamsChannel(channel)).toBe(true);
+    expect(teamsChannel("a:1personal-chat")).toBe(false);
+    expect(teamsThread(channel, "1765000000000")).toBe(
+      "19:abc@thread.tacv2;messageid=1765000000000",
+    );
+    // A conversation already inside a thread still names the channel's thread.
+    expect(teamsThread(`${channel};messageid=1`, "2")).toBe("19:abc@thread.tacv2;messageid=2");
   });
 });

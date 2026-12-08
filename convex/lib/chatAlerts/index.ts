@@ -32,6 +32,8 @@ export type ChatAlert = {
   /** The full address of the page it is about. */
   link: string;
   linkLabel: string;
+  /** The run it is about, if any: a reply under the message asks about this run. */
+  runId?: Id<"runs">;
   /** For an approval waiting: the step, and the buttons to show. */
   runStepId?: Id<"runSteps">;
   actions?: ChatAlertAction[];
@@ -42,8 +44,12 @@ export type ChatAlert = {
 /** Where one message goes: a person's chat with the bot, or a team channel. */
 export type ChatTarget = { userId?: string; address: string };
 
-/** A message a sender has sent, as it is kept in `chatAlertMessages`. */
-export type SentMessage = { ref: string; text: string };
+/**
+ * A message a sender has sent, as it is kept in `chatAlertMessages`. `thread` names the
+ * thread replies to it land in, the way the chat app names it to the agent (Teams:
+ * "<channel>;messageid=<message>"), for an app where people reply under the message.
+ */
+export type SentMessage = { ref: string; text: string; thread?: string };
 
 export type ChatSender = {
   app: ChatApp;
@@ -82,7 +88,13 @@ export function wordAlert(
   link: string,
   toolAsk?: AgentToolAsk | null,
 ): ChatAlert {
-  const base = { alertId: alert._id, organizationId: alert.organizationId, kind: alert.kind, link };
+  const base = {
+    alertId: alert._id,
+    organizationId: alert.organizationId,
+    kind: alert.kind,
+    link,
+    ...(alert.runId ? { runId: alert.runId } : {}),
+  };
   const step = alert.stepName ? ` (${alert.stepName})` : "";
   if (alert.kind === "approval_waiting" && toolAsk && alert.runStepId) {
     return {

@@ -175,6 +175,8 @@ export function toolWords(name: string | undefined, args: unknown): ToolWords {
       return { title: "Looking at your uploads", question: "", lines: [] };
     case "check_run":
       return { title: "Checking how the run went", question: "", lines: [] };
+    case "list_runs":
+      return { title: "Looking at recent runs", question: "", lines: [] };
     case "try_automation":
       return {
         title: "Trying the automation",

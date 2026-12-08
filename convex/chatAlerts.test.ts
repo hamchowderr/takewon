@@ -21,7 +21,11 @@ function standIn(linked: Set<string>) {
         .map((userId) => ({ userId, address: `chat-${userId}` })),
     send: async (_ctx, alert, target) => {
       sent.push({ alert, target });
-      return { ref: `${target.address}:${sent.length}`, text: alert.title };
+      return {
+        ref: `${target.address}:${sent.length}`,
+        text: JSON.stringify({ title: alert.title }),
+        thread: `${target.address};messageid=${sent.length}`,
+      };
     },
     settle: async (_ctx, message, outcome) => {
       settled.push({ ...message, outcome });
@@ -130,6 +134,29 @@ describe("alerts in chat apps", () => {
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({ app: "telegram", userId: olu.id, runStepId: step._id });
     void ben;
+  });
+
+  test("a reply under an alert can find the run it is about, for team members only", async () => {
+    const { t, olu, runId } = await waiting();
+    standIn(new Set([olu.id]));
+    await settleDown(t);
+    const thread = `chat-${olu.id};messageid=1`;
+    const found = await olu.as.query(api.chatAlerts.threadRun, { app: "telegram", thread });
+    expect(found).toMatchObject({
+      runId,
+      automation: "Weekly clips",
+      status: "waiting",
+      said: "Weekly clips is waiting for your approval (Approval)",
+    });
+    // Another thread, or someone from another team, finds nothing.
+    expect(
+      await olu.as.query(api.chatAlerts.threadRun, { app: "telegram", thread: "elsewhere" }),
+    ).toBeNull();
+    const otherTeam = await addTeam(t, "Other Studio");
+    const stranger = await addPerson(t, "Sam Lee", [otherTeam]);
+    expect(
+      await stranger.as.query(api.chatAlerts.threadRun, { app: "telegram", thread }),
+    ).toBeNull();
   });
 
   test("with no chat app set up, nothing is sent and nothing breaks", async () => {
