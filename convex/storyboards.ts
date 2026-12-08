@@ -26,7 +26,7 @@ import {
   requireMember,
   type TeamCaller,
   type TeamRole,
-} from "./lib/authz";
+} from "./lib/teamAuthz";
 import { deleteBoard } from "./lib/storyboards";
 import { briefOf } from "./lib/library";
 import { spokenIn } from "./lib/spoken";

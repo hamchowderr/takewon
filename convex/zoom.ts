@@ -14,7 +14,7 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
+import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/teamAuthz";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { addUploadToLibrary } from "./lib/library";
 import { enqueueJob, pump } from "./lib/queue";

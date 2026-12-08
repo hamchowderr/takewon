@@ -13,7 +13,7 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
+import { isMember, requireMember } from "./lib/teamAuthz";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import {
   DRIVE_ITEM_FIELDS,

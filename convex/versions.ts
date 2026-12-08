@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
+import { isMember, requireMember } from "./lib/teamAuthz";
 import { changesBetween, runsTheSame, VERSIONS_KEPT } from "./lib/versions";
 import { edgeValidator, moreTriggersValidator, nodeValidator, triggerValidator } from "./schema";
 

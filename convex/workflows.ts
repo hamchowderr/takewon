@@ -25,7 +25,7 @@ import {
 } from "./_generated/server";
 import { switchAutomation } from "./automations";
 import { membersOf } from "./lib/members";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import {
   chainMembersOf,
   MAX_WORKFLOWS,

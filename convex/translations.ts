@@ -20,7 +20,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { backgroundPool } from "./lib/pools";
 import { usageOf } from "./moments";
 import { signAgentToken } from "./reviewAgent";

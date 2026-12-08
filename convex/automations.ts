@@ -64,7 +64,7 @@ import {
 import { membersOf } from "./lib/members";
 import { FEATURE_LABELS, type Feature } from "@takewon/license";
 import { planFor } from "./lib/plan";
-import { isMember, requireMember } from "./lib/authz";
+import { isMember, requireMember } from "./lib/teamAuthz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
 import { startRun, startedForUpload } from "./lib/runner";
 import { withTeamSteps } from "./lib/teamSteps";

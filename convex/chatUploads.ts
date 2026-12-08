@@ -12,7 +12,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
-import { memberOrCaller, requireMember } from "./lib/authz";
+import { memberOrCaller, requireMember } from "./lib/teamAuthz";
 import { storageConnection } from "./lib/bucket";
 import { placeOf } from "./lib/chatUploadPlaces";
 import { decryptSecret } from "./lib/crypto";
