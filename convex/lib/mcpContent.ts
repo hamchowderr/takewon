@@ -7,34 +7,163 @@ import { APP_MIME_TYPE, type McpResource, type McpSkill } from "./mcpServer";
  */
 
 /** A change to an automation, as change_automation takes it (automations.change). */
-export const OPERATION_SCHEMA = {
+const stepId = (description: string) => ({ type: "string", minLength: 1, description }) as const;
+const stepIds = (description: string) =>
+  ({ type: "array", minItems: 1, items: { type: "string", minLength: 1 }, description }) as const;
+const TRIGGER = {
   type: "object",
   description:
-    'One change. op is one of: add (type, optional id, after, before, branch, settings, label, join), remove (ids), connect (source, target, optional branch "yes"/"no"/"failed"), disconnect (source, target), set (id, settings merged; null clears one), use (id, field, from: "auto", "trigger" or a step id), rename (id, label), meet (id, mode: "all" waits for every line and uses every file, "source" pairs files from the same upload, "position" pairs them in order, "first" uses whichever line finishes first; for a step two or more lines lead into), switch (id, on), duplicate (ids), trigger (trigger: {kind, ...settings}, kind as in list_step_types without "trigger:"; optional id to change a trigger other than the first), addTrigger (trigger, optional starts: ids of steps nothing else feeds) adds another trigger with the id "__trigger_2" and up, removeTrigger (id), name (name), tidy. With several triggers, each run does only the steps its trigger starts: add a step with after set to a trigger id to start a branch from it, or connect a trigger id to a step nothing else feeds.',
-  properties: {
-    op: {
-      type: "string",
-      enum: [
-        "add",
-        "remove",
-        "connect",
-        "disconnect",
-        "set",
-        "use",
-        "rename",
-        "meet",
-        "switch",
-        "duplicate",
-        "trigger",
-        "addTrigger",
-        "removeTrigger",
-        "name",
-        "tidy",
-      ],
-    },
-  },
-  required: ["op"],
+    'What starts it: kind is a trigger kind as list_step_types names it, with or without "trigger:" (so "upload" for trigger:upload), and the settings describe_step_type gives for that kind sit beside it.',
+  properties: { kind: { type: "string", minLength: 1 } },
+  required: ["kind"],
   additionalProperties: true,
+} as const;
+const SETTINGS = {
+  type: "object",
+  description:
+    "The step's settings by name, as describe_step_type gives them for its kind. Leave file settings out: each step takes the nearest fitting file before it.",
+  additionalProperties: true,
+} as const;
+
+/** One exact shape per kind of change, so every edit change_automation makes is in its schema. */
+function operation(
+  op: string,
+  description: string,
+  properties: Record<string, unknown> = {},
+  required: string[] = [],
+) {
+  return {
+    type: "object",
+    title: op,
+    description,
+    properties: { op: { type: "string", const: op }, ...properties },
+    required: ["op", ...required],
+    additionalProperties: false,
+  } as const;
+}
+
+/**
+ * One change in change_automation's operations. The shapes are operationValidator in
+ * convex/schema.ts; each is spelled out so a client sees every edit the tool can make.
+ */
+export const OPERATION_SCHEMA = {
+  description:
+    "One change, by op. With several triggers, each run does only the steps its trigger starts: add a step with after set to a trigger id to start a branch from it, or connect a trigger id to a step nothing else feeds.",
+  oneOf: [
+    operation(
+      "add",
+      "Adds a step.",
+      {
+        type: {
+          type: "string",
+          minLength: 1,
+          description: 'Its kind, such as "step:video-caption".',
+        },
+        id: stepId("An id for the new step; left out, one is made."),
+        after: stepId("The step or trigger it follows."),
+        before: stepId("A step it goes in front of."),
+        branch: {
+          type: "string",
+          description: 'Which line of an If it follows: "yes", "no" or "failed".',
+        },
+        settings: SETTINGS,
+        label: { type: "string", description: "The name it shows on the canvas." },
+        join: stepIds("Other steps that also lead into it."),
+      },
+      ["type"],
+    ),
+    operation("remove", "Removes steps.", { ids: stepIds("The steps to remove.") }, ["ids"]),
+    operation(
+      "connect",
+      "Leads one step or trigger into another.",
+      {
+        source: stepId("The step or trigger the line starts from."),
+        target: stepId("The step it leads into."),
+        branch: {
+          type: "string",
+          enum: ["yes", "no", "failed"],
+          description: "From an If, which line.",
+        },
+      },
+      ["source", "target"],
+    ),
+    operation(
+      "disconnect",
+      "Removes the line between two steps.",
+      { source: stepId("Where the line starts."), target: stepId("Where it ends.") },
+      ["source", "target"],
+    ),
+    operation(
+      "set",
+      "Changes a step's settings; the ones given are merged in, and null clears one.",
+      { id: stepId("The step."), settings: SETTINGS },
+      ["id", "settings"],
+    ),
+    operation(
+      "use",
+      "Picks which file a step's file setting takes.",
+      {
+        id: stepId("The step."),
+        field: { type: "string", minLength: 1, description: "The file setting." },
+        from: { type: "string", minLength: 1, description: '"auto", "trigger" or a step id.' },
+      },
+      ["id", "field", "from"],
+    ),
+    operation(
+      "rename",
+      "Renames a step on the canvas.",
+      { id: stepId("The step."), label: { type: "string" } },
+      ["id", "label"],
+    ),
+    operation(
+      "meet",
+      "Sets how a step that two or more lines lead into takes their files.",
+      {
+        id: stepId("The step."),
+        mode: {
+          type: "string",
+          enum: ["all", "source", "position", "first"],
+          description:
+            '"all" waits for every line and uses every file, "source" pairs files from the same upload, "position" pairs them in order, "first" uses whichever line finishes first.',
+        },
+      },
+      ["id", "mode"],
+    ),
+    operation(
+      "switch",
+      "Turns one step off (its files go straight on) or back on.",
+      { id: stepId("The step."), on: { type: "boolean" } },
+      ["id", "on"],
+    ),
+    operation(
+      "duplicate",
+      "Copies steps, with the lines between them, beside the originals.",
+      { ids: stepIds("The steps to copy.") },
+      ["ids"],
+    ),
+    operation(
+      "trigger",
+      "Sets what starts it.",
+      { trigger: TRIGGER, id: stepId("Which trigger to change; left out, the first.") },
+      ["trigger"],
+    ),
+    operation(
+      "addTrigger",
+      'Adds another trigger, with the id "__trigger_2" and up.',
+      { trigger: TRIGGER, starts: stepIds("Steps nothing else feeds that it starts.") },
+      ["trigger"],
+    ),
+    operation(
+      "removeTrigger",
+      "Removes a trigger; removing the first makes the next one the first.",
+      { id: stepId("The trigger.") },
+      ["id"],
+    ),
+    operation("name", "Renames the automation.", { name: { type: "string", minLength: 1 } }, [
+      "name",
+    ]),
+    operation("tidy", "Lays the steps out left to right on the canvas."),
+  ],
 } as const;
 
 const SKILL_MD = `---
@@ -49,7 +178,7 @@ An automation runs by itself on the team's server: something starts it (a new up
 ## Read before you change
 
 1. \`list_automations\` for what the team has. \`describe_automation\` before changing one: it gives the steps in running order and what still stops it running.
-2. \`list_step_types\` lists every trigger and step type in one line each. Pass a type (such as \`step:video-caption\`) for the settings it takes, before adding a step you have not used yet.
+2. \`list_step_types\` lists every trigger and step type in one line each. \`describe_step_type\` (such as \`step:video-caption\`) gives the settings one takes, before adding a step you have not used yet.
 
 ## Ask what only the person can decide
 

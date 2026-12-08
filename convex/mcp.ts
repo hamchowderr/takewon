@@ -146,10 +146,27 @@ const TOOLS: McpTool[] = [
     name: "list_step_types",
     title: "List step types",
     description:
-      'Read only. Lists the kinds of trigger and step an automation can be built from, one line each; with type (such as "step:video-caption") it lists the settings of that one kind instead.',
+      "Read only. Lists every kind of trigger and step an automation can be built from, one line each. describe_step_type gives the settings of one kind.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    readOnly: true,
+    icons: icon("blocks"),
+  },
+  {
+    name: "describe_step_type",
+    title: "Describe a step type",
+    description:
+      "Read only. Gives the settings one kind of trigger or step takes, with what each one does, before you add a step of that kind with change_automation.",
     inputSchema: {
       type: "object",
-      properties: { type: { type: "string" } },
+      properties: {
+        type: {
+          type: "string",
+          minLength: 1,
+          description:
+            'A kind as list_step_types names it, such as "step:video-caption" or "trigger:upload".',
+        },
+      },
+      required: ["type"],
       additionalProperties: false,
     },
     readOnly: true,
@@ -196,7 +213,7 @@ const TOOLS: McpTool[] = [
     name: "change_automation",
     title: "Change an automation",
     description:
-      "Edits the draft of one automation. operations lists the edits for one request (add, remove, connect or set a step, set what starts it, rename it); they are made in order and all are kept or none. It changes only the draft; the published version keeps running until publish_automation (or someone in the dashboard) publishes the draft. Leave file settings empty: each step takes the nearest fitting file before it, and brand settings come from the team. Returns the automation as it now reads and what still stops it running.",
+      "Edits the draft of one automation. operations lists the edits for one request, each one of the shapes in its schema (add, remove, connect, disconnect, set, use, rename, meet, switch or duplicate steps; set, add or remove what starts it; rename it; tidy it); they are made in order and all are kept or none. It changes only the draft; the published version keeps running until publish_automation (or someone in the dashboard) publishes the draft. Leave file settings empty: each step takes the nearest fitting file before it, and brand settings come from the team. Returns the automation as it now reads and what still stops it running.",
     inputSchema: {
       type: "object",
       properties: {
@@ -274,14 +291,19 @@ const TOOLS: McpTool[] = [
     name: "start_automation",
     title: "Start an automation",
     description:
-      'Starts one run of one of the team\'s automations now, on an upload (upload_id from list_uploads) or a file link (file_url), whether it is on or off. With neither, it asks the person for the file first (in chat apps that show forms). It runs the published version; pass version "draft" to try unpublished changes. Returns the run, for check_run.',
+      'Starts one run of one of the team\'s automations now, whether it is on or off, on one file: an upload (upload_id from list_uploads) or a file link (file_url). Given neither, the run starts without a file, except in chat apps that show forms, where the person picks the file before it starts. It runs the published version; pass version "draft" to try unpublished changes. Returns the run, for check_run.',
     inputSchema: {
       type: "object",
       properties: {
         automation_id: automationId,
-        upload_id: { type: "string", description: "One of the team's uploads." },
+        upload_id: { type: "string", description: "One of the team's uploads, from list_uploads." },
         file_url: { type: "string", description: "Or a link to a file, starting with https://." },
-        version: { type: "string", enum: ["live", "draft"], default: "live" },
+        version: {
+          type: "string",
+          enum: ["live", "draft"],
+          default: "live",
+          description: '"live" runs the published version; "draft" tries unpublished changes.',
+        },
       },
       required: ["automation_id"],
       additionalProperties: false,
@@ -1675,10 +1697,12 @@ async function callTool(
           automationId: automation(),
         });
       case "list_step_types":
-        return await ctx.runQuery(internal.automations.nodeTypesAs, {
-          organizationId,
-          type: text(args.type),
-        });
+        return await ctx.runQuery(internal.automations.nodeTypesAs, { organizationId, type: "" });
+      case "describe_step_type": {
+        const type = text(args.type);
+        if (!type) throw new ToolSaid("type is needed. list_step_types names every kind.");
+        return await ctx.runQuery(internal.automations.nodeTypesAs, { organizationId, type });
+      }
       case "create_automation": {
         const named = text(args.name);
         if (!named) throw new ToolSaid("Give the automation a name.");
