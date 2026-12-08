@@ -1,14 +1,26 @@
 "use client";
 
 import { MessageCircle } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { APPROVAL_VIEWS } from "@/components/agent/approval-views";
 import { ToolRow } from "@/components/agent/tool-row";
 import { errorWords } from "@/components/agent/tool-words";
-import { ChatPanel } from "@/components/chat-panel/chat-panel";
 import { Segmented } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// The chat brings its own markdown, code, diagram and maths drawing (about 400 KB), which
+// no other page needs. Loading it here, rather than with the page, keeps it out of the
+// Agent page's code that the menu fetches ahead from every other page.
+const ChatPanel = dynamic(
+  () => import("@/components/chat-panel/chat-panel").then((chat) => chat.ChatPanel),
+  {
+    ssr: false,
+    loading: () => <Skeleton data-chat-loading className="m-3 flex-1 rounded-xl" />,
+  },
+);
 
 /**
  * What the panel is for: trying the agent, asking Takewon to make a skill, or to change
