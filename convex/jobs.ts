@@ -31,8 +31,9 @@ import { requireMember } from "./lib/authz";
 import { decryptSecret } from "./lib/crypto";
 import { keepMaskFrom } from "./lib/masks";
 import { collectUrls, handOutputNames, outputNamesOf } from "./lib/outputs";
-import { brandOf, enqueueJob, pump, waitReason } from "./lib/queue";
+import { brandOf, enqueueJob, pump, startJob, waitReason } from "./lib/queue";
 import { toolkitPool } from "./lib/pools";
+import { vStartArgs } from "convex-fair-queue";
 import { onJobFinished } from "./lib/runner";
 import { COULD_NOT_BRING_IN, onLinkJobFinished, shownFailure, siteOf } from "./links";
 import { onLookJobFinished } from "./looks";
@@ -627,7 +628,15 @@ export const ageOut = internalMutation({
   },
 });
 
-/** Sends a team's waiting jobs to its toolkit, as many as its limit allows. */
+/** The toolkit queue's word that a job's turn has come: it is sent (lib/queue.ts). */
+export const start = internalMutation({
+  args: vStartArgs(v.object({ jobId: v.id("jobs"), shared: v.boolean() })),
+  handler: async (ctx, { itemId, context }) => {
+    await startJob(ctx, itemId, context.jobId, context.shared);
+  },
+});
+
+/** Puts a team's new jobs in line for its toolkit and frees the places of ended ones. */
 export const pumpTeam = internalMutation({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {

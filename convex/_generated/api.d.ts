@@ -576,4 +576,6 @@ export declare const components: {
   recordingPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"recordingPool">;
   stagePool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"stagePool">;
   chatQueue: import("convex-fair-queue/_generated/component.js").ComponentApi<"chatQueue">;
+  sharedToolkitJobs: import("convex-fair-queue/_generated/component.js").ComponentApi<"sharedToolkitJobs">;
+  ownToolkitJobs: import("convex-fair-queue/_generated/component.js").ComponentApi<"ownToolkitJobs">;
 };

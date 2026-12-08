@@ -25,6 +25,8 @@ export function backend() {
   rateLimiter.register(t, "rateLimiter");
   supportTickets.register(t, "supportTickets");
   fairQueue.register(t, "chatQueue");
+  fairQueue.register(t, "sharedToolkitJobs");
+  fairQueue.register(t, "ownToolkitJobs");
   for (const name of [
     "outboundPool",
     "toolkitPool",

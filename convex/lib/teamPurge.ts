@@ -1,6 +1,7 @@
 import type { Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { forgetLutFile } from "./looks";
+import { releaseJobPlace } from "./queue";
 
 /**
  * Every table that holds a team's data, and how to find the team's rows in it: an index
@@ -85,8 +86,8 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "teamAgentVersions", index: "by_organization_number", batch: 50 },
   { table: "runs", index: "by_organization" },
   { table: "runSteps", index: "by_organization_and_status" },
-  { table: "jobs", index: "by_organization" },
-  { table: "toolkitTurns", index: "by_organization" },
+  // A job's place in its toolkit queue is given up with it, so it stops counting there.
+  { table: "jobs", index: "by_organization", dependents: releaseJobPlace },
   { table: "pickBatches", index: "by_organization" },
   { table: "pickAnswers", index: "by_question" },
   { table: "pickedMoments", index: "by_source" },
