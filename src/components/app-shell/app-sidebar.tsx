@@ -76,6 +76,7 @@ import { useQuietQuery } from "@/lib/use-quiet-query";
 import { useUnseenAlerts } from "@/components/inbox/alert-notices";
 import { adminRouteFor, adminRoutes } from "@/components/admin/admin-routes";
 
+import { IntentLink } from "./intent-link";
 import { NavUser, type ShellUser } from "./nav-user";
 
 // The agent joins this list when its phase lands.
@@ -220,11 +221,11 @@ function GetHelp({ pathname }: { pathname: string }) {
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton asChild tooltip="Get Help" isActive={here}>
-          <Link href={href} data-get-help>
+          <IntentLink href={href} data-get-help>
             <LifeBuoy />
             <span>Get Help</span>
             <MenuCount count={unread} label="new answers" />
-          </Link>
+          </IntentLink>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>
@@ -309,7 +310,7 @@ export function AppSidebar({
                         tooltip={item.title}
                         isActive={activeUrl === item.url}
                       >
-                        <Link
+                        <IntentLink
                           href={item.url}
                           data-tour-step-id={tourStepFor(item.url)}
                           {...(item.url === "/inbox" ? { "data-alerts-bell": true } : {})}
@@ -318,7 +319,7 @@ export function AppSidebar({
                           <span>{item.title}</span>
                           {item.url === "/inbox" && <InboxCount />}
                           {item.url === "/admin/support" && <SupportCount />}
-                        </Link>
+                        </IntentLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
@@ -450,10 +451,10 @@ function SettingsMenu({
                   return (
                     <SidebarMenuItem key={page.slug}>
                       <SidebarMenuButton asChild tooltip={page.title} isActive={active}>
-                        <Link href={href} aria-current={active ? "page" : undefined}>
+                        <IntentLink href={href} aria-current={active ? "page" : undefined}>
                           <Icon />
                           <span>{page.title}</span>
-                        </Link>
+                        </IntentLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
