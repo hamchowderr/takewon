@@ -19,7 +19,7 @@ import { finishWait } from "./lib/logic";
 import { reachedBefore } from "./lib/testFrom";
 import { fileNames } from "./lib/fileNames";
 import { pickUp as pickUpRun, pickUpCheck, stepsOf } from "./lib/pickUp";
-import { pump } from "./lib/queue";
+import { pump, releaseEndedJob } from "./lib/queue";
 import {
   EDITORS,
   editorFiles as filesForEditors,
@@ -530,6 +530,7 @@ export async function cancelRun(ctx: MutationCtx, run: Doc<"runs">): Promise<voi
           : "The run was cancelled before this job was sent.",
         finishedAt: now,
       });
+      await releaseEndedJob(ctx, jobId);
     }
     await ctx.db.patch(step._id, { status: "skipped", finishedAt: now });
   }

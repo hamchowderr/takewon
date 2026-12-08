@@ -31,7 +31,7 @@ import { requireMember } from "./lib/authz";
 import { decryptSecret } from "./lib/crypto";
 import { keepMaskFrom } from "./lib/masks";
 import { collectUrls, handOutputNames, outputNamesOf } from "./lib/outputs";
-import { brandOf, enqueueJob, pump, startJob, waitReason } from "./lib/queue";
+import { brandOf, enqueueJob, pump, releaseEndedJob, startJob, waitReason } from "./lib/queue";
 import { toolkitPool } from "./lib/pools";
 import { vStartArgs } from "convex-fair-queue";
 import { onJobFinished } from "./lib/runner";
@@ -596,6 +596,7 @@ export const finish = internalMutation({
     // that way left an upload "on its way" until the late check.
     await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, {
       organizationId: job.organizationId,
+      endedJobId: job._id,
     });
     return "recorded";
   },
@@ -636,10 +637,14 @@ export const start = internalMutation({
   },
 });
 
-/** Puts a team's new jobs in line for its toolkit and frees the places of ended ones. */
+/**
+ * Frees the place of a job that ended, if one is named, then puts the team's new jobs in
+ * line for its toolkit.
+ */
 export const pumpTeam = internalMutation({
-  args: { organizationId: v.string() },
+  args: { organizationId: v.string(), endedJobId: v.optional(v.id("jobs")) },
   handler: async (ctx, args) => {
+    if (args.endedJobId) await releaseEndedJob(ctx, args.endedJobId);
     await pump(ctx, args.organizationId);
   },
 });
@@ -695,6 +700,7 @@ export const giveUp = internalMutation({
     }
     await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, {
       organizationId: job.organizationId,
+      endedJobId: job._id,
     });
   },
 });

@@ -168,7 +168,7 @@ const WORKERS_FRESH_FOR_MS = 30 * 60 * 1000;
 // Trouble within this long of the last cut is the same trouble, so it cuts the total once.
 const CUT_AT_MOST_EVERY_MS = 30 * 1000;
 
-// The most of a team's jobs looked at in one pump, for jobs to put in line or let go.
+// The most of a team's jobs put in line in one pump.
 const JOBS_LOOKED_AT = 500;
 
 /**
@@ -302,11 +302,24 @@ export async function releaseJobPlace(ctx: MutationCtx, id: string): Promise<"do
 }
 
 /**
- * Puts the team's new jobs in line and lets go of the places of jobs that ended. The queue
- * sends each job once the team is under its limit on jobs at once and, on the operator's
- * toolkit, once it is the team's turn among every team using it, so one team's big batch
- * cannot hold up everyone else's work. Called whenever a job is added or finishes, and
- * when the team's limit changes.
+ * Lets go of an ended job's place in its queue (done, failed, cancelled or given up), so
+ * the next waiting job can be sent.
+ */
+export async function releaseEndedJob(ctx: MutationCtx, jobId: Id<"jobs">): Promise<void> {
+  const job = await ctx.db.get(jobId);
+  if (!job?.queueItemId || (job.status !== "done" && job.status !== "failed")) return;
+  await queueOf(job.sharedToolkit).release(ctx, job.queueItemId);
+  await ctx.db.patch(job._id, { queueItemId: undefined });
+}
+
+/**
+ * Puts the team's new jobs in line. The queue sends each job once the team is under its
+ * limit on jobs at once and, on the operator's toolkit, once it is the team's turn among
+ * every team using it, so one team's big batch cannot hold up everyone else's work.
+ * Called whenever jobs are added, and when the team's limit changes.
+ *
+ * Only jobs not yet in line are read, so this does not clash with jobs in flight finishing
+ * at the same moment.
  */
 export async function pump(ctx: MutationCtx, organizationId: string): Promise<void> {
   const limit = await parallelLimit(ctx, organizationId);
@@ -314,30 +327,16 @@ export async function pump(ctx: MutationCtx, organizationId: string): Promise<vo
   if (shared) await syncSharedLimit(ctx);
   await queueOf(shared).setLimit(ctx, organizationId, limit);
 
-  // Jobs that ended, by result, cancel or give-up, free their places.
-  const holding = await ctx.db
-    .query("jobs")
-    .withIndex("by_organization_and_queueItemId", (q) =>
-      q.eq("organizationId", organizationId).gt("queueItemId", ""),
-    )
-    .take(JOBS_LOOKED_AT);
-  for (const job of holding) {
-    if (job.status !== "done" && job.status !== "failed") continue;
-    await queueOf(job.sharedToolkit).release(ctx, job.queueItemId!);
-    await ctx.db.patch(job._id, { queueItemId: undefined });
-  }
-
-  // New jobs join the line, oldest first. A job sent before the queue held its place, and
-  // still at the toolkit, is counted as running.
+  // Oldest first. A job sent before the queue held its place, and still at the toolkit,
+  // is counted as running.
   for (const status of ["running", "queued"] as const) {
     const jobs = await ctx.db
       .query("jobs")
-      .withIndex("by_organization_and_status", (q) =>
-        q.eq("organizationId", organizationId).eq("status", status),
+      .withIndex("by_organization_status_queueItemId", (q) =>
+        q.eq("organizationId", organizationId).eq("status", status).eq("queueItemId", undefined),
       )
       .take(JOBS_LOOKED_AT);
     for (const job of jobs) {
-      if (job.queueItemId !== undefined) continue;
       const running = status === "running" || job.dispatchedAt !== undefined;
       if (shared) await ctx.db.patch(job._id, { sharedToolkit: true });
       const itemId = await queueOf(shared).enqueue(

@@ -80,7 +80,7 @@ describe("the toolkit teams share", () => {
           ).filter((job) => job.dispatchedAt !== undefined && job.status === "queued").length,
       );
     async function finishOne(organizationId: string) {
-      await t.run(async (ctx) => {
+      const endedJobId = await t.run(async (ctx) => {
         const job = (
           await ctx.db
             .query("jobs")
@@ -88,8 +88,10 @@ describe("the toolkit teams share", () => {
             .collect()
         ).find((one) => one.dispatchedAt !== undefined && one.status === "queued")!;
         await ctx.db.patch(job._id, { status: "done", finishedAt: Date.now() });
+        return job._id;
       });
-      await pump(organizationId);
+      // As jobs.finish has it done: the ended job's place is freed, then the team pumps.
+      await t.mutation(internal.jobs.pumpTeam, { organizationId, endedJobId });
     }
     return { t, team, wait, pump, sent, finishOne };
   }

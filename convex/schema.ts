@@ -615,8 +615,8 @@ export default defineSchema({
     // The clean-up's list of a team's jobs it has not looked at yet.
     .index("by_organization_and_outputsClearedAt", ["organizationId", "outputsClearedAt"])
     .index("by_status", ["status"])
-    // The team's jobs that hold a place in a toolkit queue.
-    .index("by_organization_and_queueItemId", ["organizationId", "queueItemId"])
+    // The team's jobs not yet in line in a toolkit queue (queueItemId left out).
+    .index("by_organization_status_queueItemId", ["organizationId", "status", "queueItemId"])
     // Jobs handed to be sent, by when: finds a send that broke without reading the queue.
     .index("by_status_and_dispatchedAt", ["status", "dispatchedAt"])
     // Every job a step in a run sent, earlier tries too, for the step's log.
