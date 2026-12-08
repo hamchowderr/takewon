@@ -205,11 +205,15 @@ describe("the MCP server", () => {
       annotations.destructiveHint,
       annotations.openWorldHint,
     ]);
-    for (const [, readOnly, destructive, openWorld] of hints) {
+    for (const [, readOnly, destructive] of hints) {
       expect(typeof destructive).toBe("boolean");
-      expect(openWorld).toBe(false);
       if (readOnly) expect(destructive).toBe(false);
     }
+    // Only the tools that read a link the person gives reach outside takewon.
+    expect(hints.filter(([, , , openWorld]) => openWorld).map(([name]) => name)).toEqual([
+      "start_automation",
+      "make_carousel",
+    ]);
     expect(
       hints.filter(([, readOnly, destructive]) => !readOnly && !destructive).map(([name]) => name),
     ).toEqual([
@@ -233,7 +237,9 @@ describe("the MCP server", () => {
     );
     expect(hello.body.result.instructions).not.toMatch(/generat|writes a new motion graphic/i);
     // ChatGPT offered to make a picture itself and "animate" it with Image to video.
-    expect(hello.body.result.instructions).toContain("it does not make new video, images, voices or music");
+    expect(hello.body.result.instructions).toContain(
+      "it does not make new video, images, voices or music",
+    );
     expect(hello.body.result.instructions).toContain("does not post to social networks");
     expect(hello.body.result.capabilities.extensions).toEqual({
       "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },

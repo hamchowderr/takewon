@@ -146,7 +146,7 @@ const TOOLS: McpTool[] = [
     name: "list_step_types",
     title: "List step types",
     description:
-      'Every kind of trigger and step an automation can be built from, one line each. Pass a type (such as "step:video-caption") for the settings that one takes.',
+      'Read only. Lists the kinds of trigger and step an automation can be built from, one line each; with type (such as "step:video-caption") it lists the settings of that one kind instead.',
     inputSchema: {
       type: "object",
       properties: { type: { type: "string" } },
@@ -196,7 +196,7 @@ const TOOLS: McpTool[] = [
     name: "change_automation",
     title: "Change an automation",
     description:
-      "Adds, removes, connects or re-sets steps, changes what starts it, or renames it. Send every change for one request together: they are made in order and all are kept or none. Changes are kept as a draft; the published version keeps running until publish_automation (or someone in the dashboard) publishes the draft. Leave file settings empty: each step takes the nearest fitting file before it, and brand settings come from the team. Returns the automation as it now reads and what still stops it running.",
+      "Edits the draft of one automation. operations lists the edits for one request (add, remove, connect or set a step, set what starts it, rename it); they are made in order and all are kept or none. It changes only the draft; the published version keeps running until publish_automation (or someone in the dashboard) publishes the draft. Leave file settings empty: each step takes the nearest fitting file before it, and brand settings come from the team. Returns the automation as it now reads and what still stops it running.",
     inputSchema: {
       type: "object",
       properties: {
@@ -274,7 +274,7 @@ const TOOLS: McpTool[] = [
     name: "start_automation",
     title: "Start an automation",
     description:
-      'Runs one of the team\'s automations now, on an upload (upload_id from list_uploads) or a file link (file_url), whether it is on or off. Given neither, a chat app that shows forms asks the person which file. It runs the published version; pass version "draft" to try unpublished changes. Returns the run, for check_run.',
+      'Starts one run of one of the team\'s automations now, on an upload (upload_id from list_uploads) or a file link (file_url), whether it is on or off. With neither, it asks the person for the file first (in chat apps that show forms). It runs the published version; pass version "draft" to try unpublished changes. Returns the run, for check_run.',
     inputSchema: {
       type: "object",
       properties: {
@@ -287,6 +287,7 @@ const TOOLS: McpTool[] = [
       additionalProperties: false,
     },
     readOnly: false,
+    openWorld: true,
     appUri: RUN_APP_URI,
     icons: icon("play"),
     outputSchema: shape({
@@ -672,6 +673,7 @@ const TOOLS: McpTool[] = [
     },
     readOnly: false,
     destructive: false,
+    openWorld: true,
     icons: icon("gallery-horizontal"),
     outputSchema: shape({
       job_id: { type: "string" },
