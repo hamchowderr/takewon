@@ -6,6 +6,7 @@ import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
 import { LONG_CACHE_KEY } from "../lib/cost";
+import { plainToolCards } from "./tool-cards";
 
 /**
  * The agent in Discord, on the dashboard's ONE Discord bot (DISCORD_BOT_TOKEN,
@@ -134,7 +135,7 @@ export function discordAdapter() {
   opensUploadActivity(adapter);
   return {
     adapter,
-    toolDisplay: "hidden" as const,
+    toolDisplay: plainToolCards,
     formatError: () => ({
       markdown: "Something went wrong on my side and I stopped. Try asking again.",
     }),

@@ -6,6 +6,7 @@ import { LONG_CACHE_KEY } from '../lib/cost';
 import { TURN_USER_KEY } from '../lib/turn-user';
 import { rememberSession } from './session-store';
 import { convexSiteUrl, dashboardSecret, signForDashboard } from './slack';
+import { plainToolCards } from './tool-cards';
 
 /**
  * The agent in Telegram, on the dashboard's ONE Telegram bot (TELEGRAM_BOT_TOKEN and
@@ -265,7 +266,7 @@ export function telegramAdapter() {
       mentionOnReply: true,
       longMessages: 'split',
     }),
-    toolDisplay: 'hidden' as const,
+    toolDisplay: plainToolCards,
     formatError: () => ({
       markdown: 'Something went wrong on my side and I stopped. Try asking again.',
     }),

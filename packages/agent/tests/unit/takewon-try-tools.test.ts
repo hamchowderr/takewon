@@ -38,6 +38,7 @@ type Step = {
   error: string | null;
   outputs: string[];
   retries: number;
+  approval?: { asked: string[]; decidedBy: string | null; decidedAutomatically: boolean } | null;
 };
 const runView = (status: string, steps: Step[]) => ({
   _id: "run_1",
@@ -180,6 +181,34 @@ describe("check_run", () => {
         triedAgain: 0,
       },
     ]);
+  });
+
+  it("says who approved an approval step, so it never reads as passed straight through", () => {
+    const step = (approval: Step["approval"], status = "done"): Step => ({
+      nodeId: "clips",
+      status,
+      error: null,
+      outputs: [],
+      retries: 0,
+      approval,
+    });
+    const approvalOf = (one: Step) => runReport(runView("done", [one])).steps[0]?.approval;
+    expect(
+      approvalOf(step({ asked: [], decidedBy: "Store Review", decidedAutomatically: false })),
+    ).toEqual({ decided: "approved", by: "Store Review" });
+    expect(
+      approvalOf(step({ asked: [], decidedBy: null, decidedAutomatically: true }, "failed")),
+    ).toEqual({
+      decided: "sent back",
+      by: "nobody, so it decided by itself when the time was up",
+    });
+    expect(
+      approvalOf(
+        step({ asked: ["Sam"], decidedBy: null, decidedAutomatically: false }, "waiting_approval"),
+      ),
+    ).toEqual({ decided: "not yet", waitingFor: ["Sam"] });
+    // Steps that never wait on a person carry no approval at all.
+    expect(runReport(runView("done", [step(null)])).steps[0]).not.toHaveProperty("approval");
   });
 
   it("waits while the run is going, and answers once it stops", async () => {
