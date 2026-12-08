@@ -1,5 +1,5 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { queueReviewPost, threadOnItsWay } from "./reviewChatQueue";
+import { queueReviewPost, threadOnItsWay } from "../reviewChatPosts";
 import type { ReviewPost } from "./reviewPost";
 import { telegramReady } from "./chatAlerts/telegram";
 

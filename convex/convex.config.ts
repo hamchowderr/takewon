@@ -2,6 +2,7 @@ import { defineApp } from "convex/server";
 import presence from "@convex-dev/presence/convex.config.js";
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
 import workpool from "@convex-dev/workpool/convex.config.js";
+import fairQueue from "convex-fair-queue/convex.config.js";
 import supportTickets from "convex-support-tickets/convex.config.js";
 import betterAuth from "./betterAuth/convex.config";
 
@@ -20,5 +21,7 @@ app.use(workpool, { name: "backgroundPool" });
 app.use(workpool, { name: "chatPool" });
 app.use(workpool, { name: "recordingPool" });
 app.use(workpool, { name: "stagePool" });
+// Work that goes one key at a time or up to a limit per key (lib/queues.ts).
+app.use(fairQueue, { name: "chatQueue" });
 
 export default app;

@@ -142,6 +142,9 @@ importers:
       convex:
         specifier: ^1.50.0
         version: 1.50.0(react@19.3.0)
+      convex-fair-queue:
+        specifier: workspace:*
+        version: link:packages/fair-queue
       convex-helpers:
         specifier: ^0.1.136
         version: 0.1.136(@standard-schema/spec@1.1.0)(convex@1.50.0(react@19.3.0))(hono@4.13.19)(prettier@3.10.1)(react@19.3.0)(typescript@5.9.3)(zod@4.6.7)

@@ -1699,9 +1699,9 @@ export default defineSchema({
     .index("by_organization", ["organizationId"])
     .index("by_slack_team", ["slackTeamId"]),
 
-  // Review activity waiting to be posted to a team's chat app (lib/reviewChatQueue.ts).
-  // Each team's posts to one app go one at a time, oldest first, so a thread is started
-  // before its replies, and replies keep the order they were written in.
+  // Review activity waiting to be posted to a team's chat app (reviewChatPosts.ts). Each
+  // team's posts to one app go one at a time through the chat queue, oldest first, so a
+  // thread is started before its replies, and replies keep the order they were written in.
   reviewChatPosts: defineTable({
     app: v.union(
       v.literal("slack"),
@@ -1713,6 +1713,8 @@ export default defineSchema({
     post: reviewPostValidator,
     // The comment thread it belongs to, if any.
     commentId: v.optional(v.id("reviewComments")),
+    // Added to the chat queue. Posts from before the queue have none (reviewChatPosts.ts).
+    queued: v.optional(v.boolean()),
   })
     .index("by_app_organization", ["app", "organizationId"])
     .index("by_app_comment", ["app", "commentId"])
