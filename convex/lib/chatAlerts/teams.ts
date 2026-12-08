@@ -53,6 +53,16 @@ function teamsToolFields(alert: Partial<Pick<ChatAlert, "toolAsk">>): unknown[] 
 export type Tagged = { name: string; aadObjectId: string | null };
 
 type Address = { serviceUrl: string; conversationId: string };
+
+/** A team channel's conversation ("19:…@thread.tacv2"), not a person's chat with the bot. */
+export function teamsChannel(conversationId: string): boolean {
+  return conversationId.includes("@thread");
+}
+
+/** How Teams names the thread under a channel message, as the agent sees it. */
+export function teamsThread(conversationId: string, messageId: string): string {
+  return `${conversationId.split(";")[0]};messageid=${messageId}`;
+}
 type Ref = Address & { activityId: string };
 /** What is kept of a sent card, so settling can draw it again without the buttons. */
 type Kept = Pick<ChatAlert, "title" | "lines" | "link" | "linkLabel"> & { who: Tagged[] };
@@ -307,7 +317,14 @@ export const teamsSender: ChatSender = {
       conversationId: address.conversationId,
       activityId: sent.id,
     };
-    return { ref: JSON.stringify(ref), text: JSON.stringify(kept) };
+    return {
+      ref: JSON.stringify(ref),
+      text: JSON.stringify(kept),
+      // In a team channel the message starts a thread that people reply in.
+      ...(teamsChannel(address.conversationId)
+        ? { thread: teamsThread(address.conversationId, sent.id) }
+        : {}),
+    };
   },
 
   async settle(_ctx, message, outcome) {

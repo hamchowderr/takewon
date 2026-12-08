@@ -6,6 +6,7 @@ import { LONG_CACHE_KEY } from "../lib/cost";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
+import { THREAD_KEY, type ChatThread } from "./thread-run";
 import { plainToolCards } from "./tool-cards";
 
 /**
@@ -247,6 +248,12 @@ export function reviewQuestionFor(raw: unknown, text: string): Record<string, st
   };
 }
 
+/** The channel thread a Teams message is in ("<channel>;messageid=<first>"), if any. */
+export function teamsThreadOf(raw: unknown): ChatThread | null {
+  const conversation = ((raw ?? {}) as ThreadActivity).conversation?.id ?? "";
+  return conversation.includes(";messageid=") ? { app: "teams", thread: conversation } : null;
+}
+
 /**
  * A message in a review thread goes into the review, not to the agent. True when it was
  * taken care of that way.
@@ -322,6 +329,9 @@ async function answerAs(
     automationId: null,
   });
   ctx.requestContext.set(TURN_USER_KEY, resourceId);
+  // A reply under one of the dashboard's posts: the agent is told which run it is about.
+  const where = teamsThreadOf(message.raw);
+  if (where) ctx.requestContext.set(THREAD_KEY, where);
   // Chat-app messages come minutes apart: keep the prompt cached an hour (lib/cost.ts).
   ctx.requestContext.set(LONG_CACHE_KEY, true);
   await next(thread, message);
