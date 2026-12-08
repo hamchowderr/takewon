@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { sharedToolkitJobs } from "./lib/queues";
+import { PURGE_TABLES, purgeBatch } from "./lib/teamPurge";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 const SHARED = "https://toolkit.shared.example";
@@ -78,7 +80,7 @@ describe("the toolkit teams share", () => {
           ).filter((job) => job.dispatchedAt !== undefined && job.status === "queued").length,
       );
     async function finishOne(organizationId: string) {
-      await t.run(async (ctx) => {
+      const endedJobId = await t.run(async (ctx) => {
         const job = (
           await ctx.db
             .query("jobs")
@@ -86,8 +88,10 @@ describe("the toolkit teams share", () => {
             .collect()
         ).find((one) => one.dispatchedAt !== undefined && one.status === "queued")!;
         await ctx.db.patch(job._id, { status: "done", finishedAt: Date.now() });
+        return job._id;
       });
-      await pump(organizationId);
+      // As jobs.finish has it done: the ended job's place is freed, then the team pumps.
+      await t.mutation(internal.jobs.pumpTeam, { organizationId, endedJobId });
     }
     return { t, team, wait, pump, sent, finishOne };
   }
@@ -147,10 +151,48 @@ describe("the toolkit teams share", () => {
     const shop = await team("Small Shop");
     await wait(shop, 3);
     await pump(shop);
-    const turns = () => t.run((ctx) => ctx.db.query("toolkitTurns").collect());
-    expect(await turns()).toHaveLength(1);
+    const line = () => t.run((ctx) => sharedToolkitJobs.status(ctx, shop));
+    expect(await line()).toMatchObject({ running: 2, waiting: 1, globalRunning: 2 });
     await finishOne(shop);
-    expect(await turns()).toHaveLength(0);
+    expect(await line()).toMatchObject({ running: 2, waiting: 0, globalRunning: 2 });
+    await finishOne(shop);
+    await finishOne(shop);
+    // Nothing left: the team's place in line is gone, and the total is free.
+    expect(await line()).toEqual({
+      limit: null,
+      running: 0,
+      waiting: 0,
+      globalLimit: 2,
+      globalRunning: 0,
+    });
+  });
+
+  test("a job sent before the queue held its place counts toward the total", async () => {
+    const { t, team, wait, pump, sent } = await world();
+    const shop = await team("Small Shop");
+    const [old] = await wait(shop, 4);
+    await t.run((ctx) => ctx.db.patch(old, { dispatchedAt: Date.now() }));
+    await pump(shop);
+    // The old one and one new one: the total of 2.
+    expect(await sent(shop)).toBe(2);
+    expect(await t.run((ctx) => ctx.db.get(old))).toMatchObject({
+      queueItemId: expect.any(String),
+      sharedToolkit: true,
+    });
+  });
+
+  test("a removed team's jobs give their places up, so the next team goes", async () => {
+    const { t, team, wait, pump, sent } = await world();
+    const gone = await team("Leaving Shop");
+    const next = await team("Next Shop");
+    await wait(gone, 3);
+    await pump(gone);
+    await wait(next, 1);
+    await pump(next);
+    expect(await sent(next)).toBe(0);
+    const jobs = PURGE_TABLES.find((entry) => entry.table === "jobs")!;
+    await t.run((ctx) => purgeBatch(ctx, jobs, gone));
+    expect(await sent(next)).toBe(1);
   });
 
   test("changes nothing when no total is set", async () => {
@@ -160,7 +202,11 @@ describe("the toolkit teams share", () => {
     await wait(big, 5);
     await pump(big);
     expect(await sent(big)).toBe(3);
-    expect(await t.run((ctx) => ctx.db.query("toolkitTurns").collect())).toHaveLength(0);
+    expect(await t.run((ctx) => sharedToolkitJobs.status(ctx, big))).toMatchObject({
+      globalLimit: null,
+      running: 3,
+      waiting: 2,
+    });
   });
 });
 

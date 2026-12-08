@@ -534,15 +534,6 @@ export default defineSchema({
     cutAt: v.optional(v.number()),
   }),
 
-  // Teams waiting for room at the operator's toolkit that teams share. The team served
-  // longest ago goes next, so each waiting team gets a turn in order.
-  toolkitTurns: defineTable({
-    organizationId: v.string(),
-    lastSentAt: v.number(),
-  })
-    .index("by_organization", ["organizationId"])
-    .index("by_lastSentAt", ["lastSentAt"]),
-
   // One run of one toolkit step, started from the test bench or by an automation run.
   jobs: defineTable({
     organizationId: v.string(),
@@ -570,9 +561,12 @@ export default defineSchema({
     // When the job was handed to the toolkit. A queued job without it is waiting for a
     // free slot under the team's limit on jobs at once.
     dispatchedAt: v.optional(v.number()),
-    // Set when the job was sent to the operator's toolkit that teams share, so the total
-    // there (HOSTED_TOOLKIT_JOBS_AT_ONCE) can be counted.
+    // Set when the job waits for or holds a place in the queue of the operator's toolkit
+    // that teams share (lib/queues.ts), rather than the queue of the team's own toolkit.
     sharedToolkit: v.optional(v.boolean()),
+    // The job's place in its toolkit queue, from when it is queued until it is released
+    // after it ends (lib/queue.ts).
+    queueItemId: v.optional(v.string()),
     // Set when an automation run created the job, so its result moves the run on.
     runStepId: v.optional(v.id("runSteps")),
     // True when the failure is one another try cannot fix, such as a setting the
@@ -621,7 +615,8 @@ export default defineSchema({
     // The clean-up's list of a team's jobs it has not looked at yet.
     .index("by_organization_and_outputsClearedAt", ["organizationId", "outputsClearedAt"])
     .index("by_status", ["status"])
-    .index("by_sharedToolkit_and_status", ["sharedToolkit", "status"])
+    // The team's jobs not yet in line in a toolkit queue (queueItemId left out).
+    .index("by_organization_status_queueItemId", ["organizationId", "status", "queueItemId"])
     // Jobs handed to be sent, by when: finds a send that broke without reading the queue.
     .index("by_status_and_dispatchedAt", ["status", "dispatchedAt"])
     // Every job a step in a run sent, earlier tries too, for the step's log.

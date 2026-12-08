@@ -23,5 +23,7 @@ app.use(workpool, { name: "recordingPool" });
 app.use(workpool, { name: "stagePool" });
 // Work that goes one key at a time or up to a limit per key (lib/queues.ts).
 app.use(fairQueue, { name: "chatQueue" });
+app.use(fairQueue, { name: "sharedToolkitJobs" });
+app.use(fairQueue, { name: "ownToolkitJobs" });
 
 export default app;

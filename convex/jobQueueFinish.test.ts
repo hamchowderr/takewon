@@ -74,9 +74,15 @@ describe("a job's result", () => {
       const { t, running, waiting, dispatched } = await team();
       await t.mutation(internal.jobs.finish, { jobId: running, ok: true, result: "done" });
       // Only the queue's own mutation; sending to the toolkit is left out of this test.
-      await t.mutation(internal.jobs.pumpTeam, {
-        organizationId: (await t.run((ctx) => ctx.db.get(running)))!.organizationId,
-      });
+      // The pump finish scheduled, with the arguments it was given.
+      const [next] = await t.run((ctx) =>
+        ctx.db.system
+          .query("_scheduled_functions")
+          .filter((q) => q.eq(q.field("name"), "jobs:pumpTeam"))
+          .collect(),
+      );
+      expect(next.args[0]).toMatchObject({ endedJobId: running });
+      await t.mutation(internal.jobs.pumpTeam, next.args[0]);
       expect(await dispatched(waiting)).toBeTypeOf("number");
     } finally {
       vi.useRealTimers();

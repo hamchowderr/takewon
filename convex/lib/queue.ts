@@ -8,6 +8,7 @@ import { onOperatorToolkit } from "./edition";
 import { lookSettingFor, teamLooksOf } from "./looks";
 import { withKeptMask } from "./masks";
 import { toolkitPool } from "./pools";
+import { ownToolkitJobs, sharedToolkitJobs } from "./queues";
 import { withTeamSteps } from "./teamSteps";
 
 export const DEFAULT_PARALLEL_JOBS = 3;
@@ -73,7 +74,7 @@ type Enqueued =
 
 /**
  * Checks a step's input and adds the job to the team's queue. It is not sent to the
- * toolkit here: call pump() afterwards, which sends as many as the team's limit allows.
+ * toolkit here: call pump() afterwards, which puts it in line to be sent.
  */
 export async function enqueueJob(
   ctx: MutationCtx,
@@ -167,6 +168,9 @@ const WORKERS_FRESH_FOR_MS = 30 * 60 * 1000;
 // Trouble within this long of the last cut is the same trouble, so it cuts the total once.
 const CUT_AT_MOST_EVERY_MS = 30 * 1000;
 
+// The most of a team's jobs put in line in one pump.
+const JOBS_LOOKED_AT = 500;
+
 /**
  * The full total: the number of workers the toolkit reports (checked every few minutes),
  * unless HOSTED_TOOLKIT_JOBS_AT_ONCE sets it. Null when there is no such total.
@@ -193,6 +197,11 @@ export async function sharedLimit(ctx: QueryCtx): Promise<number | null> {
   return known?.allowed !== undefined ? Math.min(full, known.allowed) : full;
 }
 
+/** Gives the shared toolkit's queue the total as it stands; a higher one sends at once. */
+async function syncSharedLimit(ctx: MutationCtx): Promise<void> {
+  await sharedToolkitJobs.setGlobalLimit(ctx, await sharedLimit(ctx));
+}
+
 async function sharedState(ctx: MutationCtx): Promise<Doc<"sharedToolkitWorkers">> {
   const known = await ctx.db.query("sharedToolkitWorkers").first();
   if (known) return known;
@@ -207,8 +216,7 @@ async function sharedState(ctx: MutationCtx): Promise<Doc<"sharedToolkitWorkers"
 export async function recordSharedWorkers(ctx: MutationCtx, workers: number | null): Promise<void> {
   const known = await sharedState(ctx);
   await ctx.db.patch(known._id, { workers, checkedAt: Date.now() });
-  const cap = await sharedLimit(ctx);
-  if (cap !== null) await takeTurns(ctx, cap);
+  await syncSharedLimit(ctx);
 }
 
 /**
@@ -222,6 +230,7 @@ export async function sharedToolkitTrouble(ctx: MutationCtx): Promise<void> {
   const now = Date.now();
   if (known.cutAt !== undefined && now - known.cutAt < CUT_AT_MOST_EVERY_MS) return;
   await ctx.db.patch(known._id, { allowed: Math.max(1, Math.floor(current / 2)), cutAt: now });
+  await syncSharedLimit(ctx);
 }
 
 /**
@@ -236,8 +245,7 @@ export async function sharedToolkitWentFine(ctx: MutationCtx): Promise<void> {
   await ctx.db.patch(known._id, {
     allowed: full === null || allowed >= full ? undefined : allowed,
   });
-  const cap = await sharedLimit(ctx);
-  if (cap !== null) await takeTurns(ctx, cap);
+  await syncSharedLimit(ctx);
 }
 
 /** Whether the team sends its jobs to the operator's toolkit, shared with other teams. */
@@ -249,39 +257,14 @@ async function onSharedToolkit(ctx: QueryCtx, organizationId: string): Promise<b
   return connection !== null && onOperatorToolkit(connection.baseUrl);
 }
 
-/** How many more jobs a team may send under its own limit, and its waiting jobs in order. */
-async function teamQueue(
-  ctx: QueryCtx,
-  organizationId: string,
-): Promise<{ room: number; waiting: Doc<"jobs">[] }> {
-  const limit = await parallelLimit(ctx, organizationId);
-  const running = await ctx.db
-    .query("jobs")
-    .withIndex("by_organization_and_status", (q) =>
-      q.eq("organizationId", organizationId).eq("status", "running"),
-    )
-    .take(limit);
-  if (running.length >= limit) return { room: 0, waiting: [] };
-
-  const queued = await ctx.db
-    .query("jobs")
-    .withIndex("by_organization_and_status", (q) =>
-      q.eq("organizationId", organizationId).eq("status", "queued"),
-    )
-    .take(500);
-  const inFlight = running.length + queued.filter((job) => job.dispatchedAt !== undefined).length;
-  return {
-    room: Math.max(0, limit - inFlight),
-    waiting: queued.filter((job) => job.dispatchedAt === undefined),
-  };
+/** The queue a job waits in: the shared toolkit's, or the one for teams' own toolkits. */
+function queueOf(shared: boolean | undefined) {
+  return shared ? sharedToolkitJobs : ownToolkitJobs;
 }
 
 /** Hands a job over to be sent to the toolkit, with the give-up check that backs it. */
-async function send(ctx: MutationCtx, job: Doc<"jobs">, shared: boolean): Promise<void> {
-  await ctx.db.patch(job._id, {
-    dispatchedAt: Date.now(),
-    ...(shared ? { sharedToolkit: true } : {}),
-  });
+async function send(ctx: MutationCtx, job: Doc<"jobs">): Promise<void> {
+  await ctx.db.patch(job._id, { dispatchedAt: Date.now() });
   // The toolkit pool calls jobs.sent when sending ends, even if the send crashed.
   await toolkitPool.enqueueAction(
     ctx,
@@ -292,92 +275,83 @@ async function send(ctx: MutationCtx, job: Doc<"jobs">, shared: boolean): Promis
   await ctx.scheduler.runAfter(GIVE_UP_AFTER_MS, internal.jobs.giveUp, { jobId: job._id });
 }
 
-/** How many jobs of every team are at the operator's toolkit now, counted up to `cap`. */
-async function sharedInFlight(ctx: QueryCtx, cap: number): Promise<number> {
-  const running = await ctx.db
-    .query("jobs")
-    .withIndex("by_sharedToolkit_and_status", (q) =>
-      q.eq("sharedToolkit", true).eq("status", "running"),
-    )
-    .take(cap);
-  const sent = await ctx.db
-    .query("jobs")
-    .withIndex("by_sharedToolkit_and_status", (q) =>
-      q.eq("sharedToolkit", true).eq("status", "queued"),
-    )
-    .take(cap);
-  return running.length + sent.filter((job) => job.dispatchedAt !== undefined).length;
-}
-
-// The most teams looked at for a turn each time the shared toolkit has room.
-const TURNS_LOOKED_AT = 100;
-
 /**
- * Fills free room at the operator's toolkit one job at a time, giving each waiting team a
- * turn in order: the team served longest ago goes first, and a team just served goes to
- * the back. So one team's big batch cannot hold up everyone else's work.
+ * The queue's word that a job's turn has come (jobs.start): it is sent. A job that ended or
+ * was removed while it waited gives its place up instead.
  */
-async function takeTurns(ctx: MutationCtx, cap: number): Promise<void> {
-  let room = cap - (await sharedInFlight(ctx, cap));
-  if (room <= 0) return;
-  const turns = await ctx.db.query("toolkitTurns").withIndex("by_lastSentAt").take(TURNS_LOOKED_AT);
-  const queues = new Map<string, { room: number; waiting: Doc<"jobs">[] }>();
-  // Always later than any turn already given, so a team just served is truly at the back.
-  let clock = Math.max(Date.now(), ...turns.map((turn) => turn.lastSentAt));
-  let order = [...turns];
-  while (room > 0 && order.length > 0) {
-    let sentOne = false;
-    for (const turn of order) {
-      let queue = queues.get(turn.organizationId);
-      if (!queue) {
-        queue = await teamQueue(ctx, turn.organizationId);
-        queues.set(turn.organizationId, queue);
-      }
-      if (queue.room <= 0 || queue.waiting.length === 0) continue;
-      const job = queue.waiting.shift()!;
-      queue.room -= 1;
-      await send(ctx, job, true);
-      clock += 1;
-      turn.lastSentAt = clock;
-      await ctx.db.patch(turn._id, { lastSentAt: clock });
-      room -= 1;
-      sentOne = true;
-      // The team just served goes to the back of the line.
-      order = [...order.filter((one) => one._id !== turn._id), turn];
-      break;
-    }
-    if (!sentOne) break;
-  }
-  // A team with nothing left waiting gives up its place.
-  for (const turn of turns) {
-    const queue = queues.get(turn.organizationId);
-    if (queue && queue.waiting.length === 0) await ctx.db.delete(turn._id);
-  }
-}
-
-/**
- * Sends waiting jobs to the toolkit, oldest first, until the team has as many in flight
- * as its limit allows. On the operator's toolkit with a total set, the team waits for its
- * turn among every team using it. Called whenever a job is added or finishes.
- */
-export async function pump(ctx: MutationCtx, organizationId: string): Promise<void> {
-  const cap = await sharedLimit(ctx);
-  if (cap !== null && (await onSharedToolkit(ctx, organizationId))) {
-    const { waiting } = await teamQueue(ctx, organizationId);
-    if (waiting.length > 0) {
-      const turn = await ctx.db
-        .query("toolkitTurns")
-        .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-        .first();
-      // A team that starts waiting goes ahead of teams that were just served.
-      if (!turn) await ctx.db.insert("toolkitTurns", { organizationId, lastSentAt: 0 });
-    }
-    await takeTurns(ctx, cap);
+export async function startJob(
+  ctx: MutationCtx,
+  itemId: string,
+  jobId: Id<"jobs">,
+  shared: boolean,
+): Promise<void> {
+  const job = await ctx.db.get(jobId);
+  if (!job || job.status !== "queued" || job.dispatchedAt !== undefined) {
+    await queueOf(shared).release(ctx, itemId);
+    if (job) await ctx.db.patch(job._id, { queueItemId: undefined });
     return;
   }
+  await send(ctx, job);
+}
 
-  const { room, waiting } = await teamQueue(ctx, organizationId);
-  for (const job of waiting.slice(0, room)) await send(ctx, job, false);
+/** Gives up a removed job's place in its queue (lib/teamPurge.ts). */
+export async function releaseJobPlace(ctx: MutationCtx, id: string): Promise<"done"> {
+  const job = await ctx.db.get(id as Id<"jobs">);
+  if (job?.queueItemId) await queueOf(job.sharedToolkit).release(ctx, job.queueItemId);
+  return "done";
+}
+
+/**
+ * Lets go of an ended job's place in its queue (done, failed, cancelled or given up), so
+ * the next waiting job can be sent.
+ */
+export async function releaseEndedJob(ctx: MutationCtx, jobId: Id<"jobs">): Promise<void> {
+  const job = await ctx.db.get(jobId);
+  if (!job?.queueItemId || (job.status !== "done" && job.status !== "failed")) return;
+  await queueOf(job.sharedToolkit).release(ctx, job.queueItemId);
+  await ctx.db.patch(job._id, { queueItemId: undefined });
+}
+
+/**
+ * Puts the team's new jobs in line. The queue sends each job once the team is under its
+ * limit on jobs at once and, on the operator's toolkit, once it is the team's turn among
+ * every team using it, so one team's big batch cannot hold up everyone else's work.
+ * Called whenever jobs are added, and when the team's limit changes.
+ *
+ * Only jobs not yet in line are read, so this does not clash with jobs in flight finishing
+ * at the same moment.
+ */
+export async function pump(ctx: MutationCtx, organizationId: string): Promise<void> {
+  const limit = await parallelLimit(ctx, organizationId);
+  const shared = await onSharedToolkit(ctx, organizationId);
+  if (shared) await syncSharedLimit(ctx);
+  await queueOf(shared).setLimit(ctx, organizationId, limit);
+
+  // Oldest first. A job sent before the queue held its place, and still at the toolkit,
+  // is counted as running.
+  for (const status of ["running", "queued"] as const) {
+    const jobs = await ctx.db
+      .query("jobs")
+      .withIndex("by_organization_status_queueItemId", (q) =>
+        q.eq("organizationId", organizationId).eq("status", status).eq("queueItemId", undefined),
+      )
+      .take(JOBS_LOOKED_AT);
+    for (const job of jobs) {
+      const running = status === "running" || job.dispatchedAt !== undefined;
+      if (shared) await ctx.db.patch(job._id, { sharedToolkit: true });
+      const itemId = await queueOf(shared).enqueue(
+        ctx,
+        internal.jobs.start,
+        { jobId: job._id, shared },
+        { key: organizationId, limit, running },
+      );
+      // The job may already have ended in line (its turn came and it was gone).
+      const now = await ctx.db.get(job._id);
+      if (now && (now.status === "queued" || now.status === "running")) {
+        await ctx.db.patch(job._id, { queueItemId: itemId });
+      }
+    }
+  }
 }
 
 /**
@@ -391,11 +365,10 @@ export async function waitReason(
   organizationId: string,
 ): Promise<{ reason: "own" | "turn" | "held"; limit: number } | null> {
   const limit = await parallelLimit(ctx, organizationId);
-  const { room } = await teamQueue(ctx, organizationId);
-  if (room <= 0) return { reason: "own", limit };
-  const cap = await sharedLimit(ctx);
-  if (cap === null || !(await onSharedToolkit(ctx, organizationId))) return null;
-  if ((await sharedInFlight(ctx, cap)) < cap) return null;
+  const shared = await onSharedToolkit(ctx, organizationId);
+  const line = await queueOf(shared).status(ctx, organizationId);
+  if (line.running >= limit) return { reason: "own", limit };
+  if (!shared || line.globalLimit === null || line.globalRunning < line.globalLimit) return null;
   const full = await fullSharedLimit(ctx);
-  return { reason: full !== null && cap < full ? "held" : "turn", limit };
+  return { reason: full !== null && line.globalLimit < full ? "held" : "turn", limit };
 }
