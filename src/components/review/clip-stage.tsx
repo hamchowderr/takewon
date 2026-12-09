@@ -1,13 +1,20 @@
 "use client";
 
 import { formatMoment, momentPercent } from "@takewon/review-core";
-import { Pause, Play } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { Keyboard, Pause, Play } from "lucide-react";
+import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 import { DrawingLayer, type StageDrawing } from "./frame-drawing";
 import { Face } from "./person";
+import { keyBelongsElsewhere, PLAYER_KEYS, playerAction } from "./player-keys";
+
+/** The comment box for the moment on screen, which C goes to. */
+const COMMENT_BOX = 'section[aria-label="Comments"] textarea[aria-label^="Comment"]';
 
 const IMAGE = /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i;
 
@@ -113,6 +120,37 @@ export function ClipStage({
     else player.pause();
   }
 
+  const [helpOpen, setHelpOpen] = useState(false);
+  const keys = useRef({ toggle, onSeek });
+  useEffect(() => {
+    keys.current = { toggle, onSeek };
+  });
+
+  useEffect(() => {
+    if (still) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const action = playerAction(event.key, event.shiftKey);
+      if (!action || keyBelongsElsewhere(event.target, event.key)) return;
+      const player = video.current;
+      if (!player) return;
+      event.preventDefault();
+      if (action.kind === "toggle") keys.current.toggle();
+      else if (action.kind === "help") setHelpOpen(true);
+      else if (action.kind === "comment") {
+        player.pause();
+        document.querySelector<HTMLTextAreaElement>(COMMENT_BOX)?.focus();
+      } else {
+        // A frame step stops the clip on that frame; a jump keeps it playing.
+        if (Math.abs(action.seconds) < 1) player.pause();
+        const end = Number.isFinite(player.duration) ? player.duration : Infinity;
+        keys.current.onSeek(Math.min(end, Math.max(0, player.currentTime + action.seconds)));
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [still, video]);
+
   return (
     <section
       aria-label="Clip"
@@ -165,18 +203,26 @@ export function ClipStage({
 
       {!still && (
         <div className="flex items-center gap-3 px-4 pt-7 pb-4">
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={playing ? "Pause" : "Play"}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white pointer-coarse:size-11 text-zinc-950 outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-white/50 active:scale-95"
-          >
-            {playing ? (
-              <Pause className="size-4 fill-current" />
-            ) : (
-              <Play className="size-4 translate-x-px fill-current" />
-            )}
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={toggle}
+                aria-label={playing ? "Pause" : "Play"}
+                aria-keyshortcuts="Space K"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white pointer-coarse:size-11 text-zinc-950 outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-white/50 active:scale-95"
+              >
+                {playing ? (
+                  <Pause className="size-4 fill-current" />
+                ) : (
+                  <Play className="size-4 translate-x-px fill-current" />
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              {playing ? "Pause" : "Play"} <Kbd>Space</Kbd>
+            </TooltipContent>
+          </Tooltip>
 
           {/* A finger needs a taller strip to land on than a pointer does. */}
           <div className="relative h-5 min-w-0 flex-1 pointer-coarse:h-10">
@@ -228,6 +274,37 @@ export function ClipStage({
           <span className="shrink-0 font-mono text-xs text-zinc-300 tabular-nums">
             {formatMoment(time)} / {formatMoment(duration)}
           </span>
+
+          {/* A phone has no keyboard, so the list only shows where one is likely. */}
+          <Popover open={helpOpen} onOpenChange={setHelpOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label="Keyboard shortcuts"
+                aria-keyshortcuts="?"
+                className="-mx-1 flex size-7 shrink-0 items-center justify-center rounded-md text-zinc-400 outline-none hover:bg-white/10 hover:text-zinc-50 focus-visible:ring-3 focus-visible:ring-white/50 pointer-coarse:hidden"
+              >
+                <Keyboard className="size-4" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="end" className="w-auto">
+              <p className="font-medium">Keyboard shortcuts</p>
+              <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+                {PLAYER_KEYS.map((entry) => (
+                  <Fragment key={entry.does}>
+                    <dt>
+                      <KbdGroup>
+                        {entry.keys.map((key) => (
+                          <Kbd key={key}>{key}</Kbd>
+                        ))}
+                      </KbdGroup>
+                    </dt>
+                    <dd className="text-muted-foreground">{entry.does}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </PopoverContent>
+          </Popover>
         </div>
       )}
       {footer}
