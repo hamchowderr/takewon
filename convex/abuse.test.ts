@@ -365,14 +365,40 @@ describe("limits a real person never meets", () => {
 
   test("MCP: a burst of 60 calls per key, then a wait", async () => {
     const { t, team, maya } = await setUp();
-    for (let i = 0; i < 60; i++) {
-      expect(
-        await t.mutation(internal.access.mcpCall, { organizationId: team, userId: maya.id }),
-      ).toEqual({ ok: true });
-    }
-    expect(
-      await t.mutation(internal.access.mcpCall, { organizationId: team, userId: maya.id }),
-    ).toMatchObject({ ok: false, reason: "rate_limited" });
+    vi.useFakeTimers();
+    const call = () =>
+      t.mutation(internal.access.mcpCall, { organizationId: team, userId: maya.id });
+    for (let i = 0; i < 60; i++) expect(await call()).toEqual({ ok: true });
+    // Counted in the background: once the count lands, the next call waits.
+    vi.advanceTimersByTime(1);
+    await t.finishInProgressScheduledFunctions();
+    expect(await call()).toMatchObject({ ok: false, reason: "rate_limited" });
+  });
+
+  test("MCP: calls made at the same moment don't write one shared counter", async () => {
+    const { t, team, maya } = await setUp();
+    vi.useFakeTimers();
+    const key = `${team}:${maya.id}`;
+    const left = async () =>
+      (
+        await t.run((ctx) =>
+          ctx.runQuery(components.rateLimiter.lib.getValue, {
+            name: "mcpCall",
+            key,
+            config: { kind: "token bucket", rate: 120, period: 60_000, capacity: 60 },
+          }),
+        )
+      ).value;
+    const call = () =>
+      t.mutation(internal.access.mcpCall, { organizationId: team, userId: maya.id });
+    expect(await Promise.all([call(), call(), call(), call()])).toEqual(
+      Array(4).fill({ ok: true }),
+    );
+    // The calls only read the counter; the background worker writes it once for all four.
+    expect(await left()).toBe(60);
+    vi.advanceTimersByTime(1);
+    await t.finishInProgressScheduledFunctions();
+    expect(await left()).toBeCloseTo(56, 0);
   });
 
   test("waits read in plain words", () => {
