@@ -1,4 +1,4 @@
-import { PRODUCT_NAME, readShortId } from "@takewon/automation-core";
+import { getNodeType, PRODUCT_NAME, readShortId } from "@takewon/automation-core";
 import {
   CAROUSEL_LAYOUT_IDS,
   CAROUSEL_LAYOUTS,
@@ -25,6 +25,12 @@ import {
   internalQuery,
   type QueryCtx,
 } from "./_generated/server";
+import {
+  allowedInChatgpt,
+  chatgptIndex,
+  NOT_IN_CHATGPT,
+  stepsNotForChatgpt,
+} from "./lib/mcpChatgpt";
 import { APPS, OPERATION_SCHEMA, RUN_APP_URI, SKILLS } from "./lib/mcpContent";
 import { icon } from "./lib/mcpIcons";
 import { SUPPORT_CATEGORIES, SUPPORT_CATEGORY_IDS } from "./lib/supportCategories";
@@ -291,7 +297,7 @@ const TOOLS: McpTool[] = [
     name: "start_automation",
     title: "Start an automation",
     description:
-      'Starts one run of one of the team\'s automations now, whether it is on or off, on one file: an upload (upload_id from list_uploads) or a file link (file_url). Given neither, the run starts without a file, except in chat apps that show forms, where the person picks the file before it starts. It runs the published version; pass version "draft" to try unpublished changes. Returns the run, for check_run.',
+      'Starts one run of one of the team\'s automations now, whether it is on or off, on one file: an upload (upload_id from list_uploads) or a file link (file_url). Given neither, the run starts without a file, except in chat apps that show forms, where the person picks the file before it starts. It runs the published version; pass version "draft" to try unpublished changes. In ChatGPT it runs only automations made of editing steps that have their own tool here. Returns the run, for check_run.',
     inputSchema: {
       type: "object",
       properties: {
@@ -1239,6 +1245,8 @@ export const start = internalMutation({
     uploadId: v.optional(v.string()),
     fileUrl: v.optional(v.string()),
     draft: v.optional(v.boolean()),
+    /** ChatGPT: only an automation made of editing steps runs (lib/mcpChatgpt.ts). */
+    editingOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const automation = await ownAutomation(ctx, args.organizationId, args.automationId);
@@ -1246,6 +1254,15 @@ export const start = internalMutation({
       said("This automation has no draft. Leave version out to run the published version.");
     }
     await withTeamSteps(ctx, args.organizationId);
+    if (args.editingOnly) {
+      const nodes = args.draft && automation.draft ? automation.draft.nodes : automation.nodes;
+      const others = stepsNotForChatgpt(nodes, (type) => getNodeType(type)?.title ?? type);
+      if (others.length > 0) {
+        said(
+          `${NOT_IN_CHATGPT} "${automation.name}" also has ${others.join(", ")}, so it can only be run in takewon.`,
+        );
+      }
+    }
     let fileUrl: string | null = null;
     if (args.uploadId) {
       const id = ctx.db.normalizeId("uploads", args.uploadId);
@@ -1607,7 +1624,8 @@ const count = (value: unknown, fallback: number, most: number) =>
     : fallback;
 
 /** Who is asking: a person on a team (OAuth), or a team key acting as its maker. */
-type Caller = { organizationId: string; userId: string };
+/** Who is calling: the person, their team, and whether the app is ChatGPT (lib/mcpChatgpt.ts). */
+type Caller = { organizationId: string; userId: string; chatgpt?: boolean };
 
 type Brief = {
   name: string;
@@ -1696,11 +1714,21 @@ async function callTool(
           organizationId,
           automationId: automation(),
         });
-      case "list_step_types":
-        return await ctx.runQuery(internal.automations.nodeTypesAs, { organizationId, type: "" });
+      case "list_step_types": {
+        const listed = await ctx.runQuery(internal.automations.nodeTypesAs, {
+          organizationId,
+          type: "",
+        });
+        return caller.chatgpt && typeof listed.index === "string"
+          ? { index: chatgptIndex(listed.index) }
+          : listed;
+      }
       case "describe_step_type": {
         const type = text(args.type);
         if (!type) throw new ToolSaid("type is needed. list_step_types names every kind.");
+        if (caller.chatgpt && !allowedInChatgpt(type)) {
+          throw new ToolSaid(`${NOT_IN_CHATGPT} ${type} is not one of them.`);
+        }
         return await ctx.runQuery(internal.automations.nodeTypesAs, { organizationId, type });
       }
       case "create_automation": {
@@ -1732,6 +1760,20 @@ async function callTool(
       case "change_automation": {
         const id = automation();
         const operations = Array.isArray(args.operations) ? args.operations : [];
+        if (caller.chatgpt) {
+          const added = operations
+            .map((each) =>
+              each && typeof each === "object" ? (each as Record<string, unknown>) : {},
+            )
+            .filter((each) => each.op === "add" && typeof each.type === "string")
+            .map((each) => each.type as string)
+            .filter((type) => !allowedInChatgpt(type));
+          if (added.length > 0) {
+            throw new ToolSaid(
+              `${NOT_IN_CHATGPT} Nothing was changed: ${[...new Set(added)].join(", ")} can be added in takewon itself.`,
+            );
+          }
+        }
         const changed = await ctx.runMutation(internal.automations.changeAs, {
           organizationId,
           userId,
@@ -1847,6 +1889,7 @@ async function callTool(
           uploadId,
           fileUrl,
           draft: args.version === "draft",
+          editingOnly: caller.chatgpt === true,
         });
         // An app showing the run page follows the run there; one that follows tasks gets one.
         if (context.tasks && !context.apps) {
@@ -2685,7 +2728,9 @@ export async function answerMcp(
     );
   }
   // Nothing new for a team whose trial is over or that is blocked, and no floods.
-  const allowed = await ctx.runMutation(internal.access.mcpCall, caller);
+  // The person and team alone, for functions that check their arguments.
+  const who = { organizationId: caller.organizationId, userId: caller.userId };
+  const allowed = await ctx.runMutation(internal.access.mcpCall, who);
   if (!allowed.ok) {
     const id =
       message && typeof message === "object" && "id" in message
@@ -2706,7 +2751,7 @@ export async function answerMcp(
     tools: TOOLS,
     apps:
       method === "resources/read" || method === "resources/list"
-        ? appsFor(await ctx.runQuery(internal.mcp.fileOrigins, caller))
+        ? appsFor(await ctx.runQuery(internal.mcp.fileOrigins, who))
         : APPS,
     skills: SKILLS,
     prompts: PROMPTS,

@@ -1,0 +1,90 @@
+import { typeNameOf } from "@takewon/automation-core";
+
+/**
+ * ChatGPT's directory asks that every operation ChatGPT can set off is a tool of its own,
+ * with its own description and inputs (OpenAI app guidelines 6.2b). So in ChatGPT the
+ * MCP server works with editing steps only: each has its own tool, automations there are
+ * built from them, and start_automation runs only automations made of them. Steps that
+ * send files out of takewon (Send to a URL, uploads to other storage), run code, fetch
+ * from the web or run other automations stay in takewon itself. Other agents keep every
+ * step.
+ */
+
+/** The editing steps ChatGPT may use, with the tool that does each one on its own. */
+export const CHATGPT_STEPS: { type: string; tool: string }[] = [
+  { type: "clips", tool: "make_clips" },
+  { type: "moments", tool: "find_best_moments" },
+  { type: "cleanup", tool: "clean_up_recording" },
+  { type: "chapters", tool: "write_chapters" },
+  { type: "subtitles", tool: "translate_subtitles" },
+  { type: "edit-style", tool: "edit_in_a_style" },
+  { type: "broll", tool: "add_broll" },
+  { type: "motion", tool: "add_motion_graphics" },
+  { type: "sound-effects", tool: "add_sound_effects" },
+  { type: "carousel", tool: "carousel_from_video" },
+  { type: "export", tool: "export_for_editors" },
+  { type: "step:video-caption", tool: "caption_video" },
+  { type: "step:video-reframe", tool: "follow_the_speaker" },
+  { type: "step:video-trim", tool: "trim_video" },
+  { type: "step:video-cut", tool: "cut_out_of_video" },
+  { type: "step:video-background", tool: "change_background" },
+  { type: "step:image-thumbnail", tool: "make_thumbnails" },
+  { type: "step:media-transcribe", tool: "transcribe" },
+  { type: "step:recipe-loudness", tool: "even_out_loudness" },
+  { type: "step:recipe-voice-master", tool: "clean_up_voice" },
+  { type: "step:recipe-background-music", tool: "add_background_music" },
+  { type: "step:recipe-logo", tool: "add_logo" },
+  { type: "step:recipe-intro-outro", tool: "add_intro_and_outro" },
+  { type: "step:recipe-blur-fill", tool: "fit_with_blurred_background" },
+  { type: "step:recipe-length-cuts", tool: "cut_to_lengths" },
+];
+
+/** Steps that only steer a run (If, Wait, Approval): they do no work on a file. */
+const FLOW = new Set(["if", "wait", "approval"]);
+
+const STEPS = new Set(CHATGPT_STEPS.map((step) => step.type));
+
+/** Whether ChatGPT may add or run a step of this registry type ("trigger:…", "clips", "step:…"). */
+export function allowedInChatgpt(type: string): boolean {
+  return type.startsWith("trigger:") || FLOW.has(type) || STEPS.has(type);
+}
+
+/** The titles of an automation's steps that ChatGPT may not run, in order, each once. */
+export function stepsNotForChatgpt(
+  nodes: { kind: string; stepId?: string; label?: string }[],
+  titleOf: (type: string) => string,
+): string[] {
+  const names = nodes
+    .map((node) => typeNameOf(node as Parameters<typeof typeNameOf>[0]))
+    .filter((type) => !allowedInChatgpt(type))
+    .map(titleOf);
+  return [...new Set(names)];
+}
+
+/** The step-type index (one "type (…): …" line each) cut down to what ChatGPT may use. */
+export function chatgptIndex(index: string): string {
+  return index
+    .split("\n")
+    .filter((line) => allowedInChatgpt(line.split(" ")[0]))
+    .join("\n");
+}
+
+export const NOT_IN_CHATGPT =
+  "In ChatGPT, automations are built only from editing steps that have their own tool here.";
+
+/** Whether an OAuth client is ChatGPT's: it signs people in back on chatgpt.com or openai.com. */
+export function isChatgptClient(redirectUris: string[]): boolean {
+  return redirectUris.some((uri) => {
+    try {
+      const host = new URL(uri).hostname;
+      return (
+        host === "chatgpt.com" ||
+        host.endsWith(".chatgpt.com") ||
+        host === "openai.com" ||
+        host.endsWith(".openai.com")
+      );
+    } catch {
+      return false;
+    }
+  });
+}

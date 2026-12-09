@@ -810,6 +810,108 @@ describe("building automations through MCP", () => {
   });
 });
 
+describe("the MCP server in ChatGPT", () => {
+  const chatgpt = async () => {
+    const setup = await setUp();
+    const key = await agentToken(
+      setup.t,
+      setup.owner,
+      setup.team,
+      "ChatGPT",
+      "https://chatgpt.com/connector_platform_oauth_redirect",
+    );
+    return { ...setup, key };
+  };
+
+  test("lists and describes only the editing steps that have their own tool", async () => {
+    const { t, key } = await chatgpt();
+    const listed = await call(t, key, "list_step_types");
+    expect(listed.data.index).toContain("step:video-caption (");
+    expect(listed.data.index).not.toContain("step:storage-upload-s3");
+    expect(listed.data.index).not.toMatch(/^send /m);
+    const send = await call(t, key, "describe_step_type", { type: "send" });
+    expect(send.isError).toBe(true);
+    expect(send.text).toContain("editing steps");
+  });
+
+  test("builds only from editing steps, and changes nothing when asked for another", async () => {
+    const { t, key } = await chatgpt();
+    const made = await call(t, key, "create_automation", { name: "From ChatGPT" });
+    const refused = await call(t, key, "change_automation", {
+      automation_id: made.data.automation_id,
+      operations: [
+        { op: "add", type: "step:video-caption", id: "caption" },
+        { op: "add", type: "send", id: "send" },
+      ],
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("send");
+    const stored = await t.run((ctx) => ctx.db.get(made.data.automation_id as Id<"automations">));
+    expect(stored?.draft).toBeUndefined();
+    const built = await call(t, key, "change_automation", {
+      automation_id: made.data.automation_id,
+      operations: [{ op: "add", type: "step:video-caption", id: "caption" }],
+    });
+    expect(built.isError).toBe(false);
+  });
+
+  test("runs an automation of editing steps, and sends one with other steps to takewon", async () => {
+    const { t, automationId, uploadId, key } = await chatgpt();
+    const started = await call(t, key, "start_automation", {
+      automation_id: automationId,
+      upload_id: uploadId,
+    });
+    expect(started.isError).toBe(false);
+
+    await t.run((ctx) =>
+      ctx.db.patch(automationId, {
+        nodes: [
+          { id: "trim", kind: "step", stepId: "video-trim", input: {}, position: { x: 0, y: 0 } },
+          {
+            id: "s3",
+            kind: "step",
+            stepId: "storage-upload-s3",
+            input: {},
+            position: { x: 300, y: 0 },
+          },
+        ],
+        edges: [{ id: "e1", source: "trim", target: "s3" }],
+      }),
+    );
+    const refused = await call(t, key, "start_automation", {
+      automation_id: automationId,
+      upload_id: uploadId,
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("Upload to S3");
+    expect(refused.text).toContain("only be run in takewon");
+  });
+
+  test("other agents keep every step", async () => {
+    const { t, automationId, uploadId, key } = await setUp();
+    expect((await call(t, key, "list_step_types")).data.index).toContain("step:storage-upload-s3");
+    await t.run((ctx) =>
+      ctx.db.patch(automationId, {
+        nodes: [
+          {
+            id: "s3",
+            kind: "step",
+            stepId: "storage-upload-s3",
+            input: {},
+            position: { x: 0, y: 0 },
+          },
+        ],
+        edges: [],
+      }),
+    );
+    const started = await call(t, key, "start_automation", {
+      automation_id: automationId,
+      upload_id: uploadId,
+    });
+    expect(started.isError).toBe(false);
+  });
+});
+
 describe("the MCP server once nothing new can start", () => {
   test("a blocked team, or one whose trial is over, is told why and nothing runs", async () => {
     const { t, team, key } = await setUp();
