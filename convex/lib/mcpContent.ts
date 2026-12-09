@@ -208,7 +208,7 @@ Say in plain words what starts it and what each step does, and for a run, what i
 
 ## Approvals
 
-A run can stop at an Approval step or a workflow's review until someone decides. \`check_run\` shows it under \`approval\` and \`list_approvals\` lists every one waiting, with the files to look at. Show the person the files and let them decide: \`decide_approval\` with \`approve\` (the run carries on) or \`send_back\` (it stops there), only once they have said which. When sending back, pass \`reason\` with what they said should change; it shows on the run. Never decide an approval by yourself.
+A run can stop at an Approval step or a workflow's review until someone decides. \`check_run\` shows it under \`approval\` and \`list_approvals\` lists every one waiting, with the names of the files to look at. The files open only in takewon, at the run's address: give the person that address to look at them, then let them decide: \`decide_approval\` with \`approve\` (the run carries on) or \`send_back\` (it stops there), only once they have said which. When sending back, pass \`reason\` with what they said should change; it shows on the run. Never decide an approval by yourself.
 
 ## When you can't fix it
 
@@ -240,10 +240,9 @@ export const RUN_APP_URI = "ui://takewon/run.html";
 /**
  * A run's progress, shown in the chat by hosts with MCP Apps. It reads the tool result it
  * was opened with (start_automation or check_run), then asks check_run again every few
- * seconds until the run ends. While it goes it shows the steps; once done, the finished files,
- * playing in place when the chat allows the team's storage (its resource CSP), else opening
- * through the chat (ui/open-link). A run waiting at an approval shows the files
- * to look at and, for whoever may decide, Approve and Send back (decide_approval). Opened
+ * seconds until the run ends. While it goes it shows the steps; once done, the names of the
+ * finished files, each opening the run in takewon through the chat (ui/open-link). A run
+ * waiting at an approval shows the names of the files to look at and, for whoever may decide, Approve and Send back (decide_approval). Opened
  * from list_approvals, it lists every approval waiting instead. Plain HTML and script, nothing loaded from
  * elsewhere, and it takes the chat's own colours and fonts when the chat hands them over.
  */
@@ -292,12 +291,7 @@ const RUN_APP_HTML = `<!doctype html>
   .file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .open { font-size: 13px; color: var(--muted); }
   .more { padding: 4px 0 0; font-size: 13px; color: var(--muted); }
-  .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 0; padding: 0; }
-  .clips li { display: block; padding: 0; min-width: 0; }
-  .clips video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: contain; background: #000; border-radius: var(--radius); }
   .clips.wide video { aspect-ratio: 16 / 9; }
-  .clips a { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .clips a:hover, .clips a:focus-visible { color: var(--text); }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
   .button { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 0; border-radius: var(--radius); font: 500 13px/1 var(--font);
     color: var(--text); background: var(--hover); text-decoration: none; cursor: pointer; }
@@ -357,10 +351,6 @@ const RUN_APP_HTML = `<!doctype html>
     var s = Math.max(0, Math.round(ms / 1000));
     return s < 60 ? s + "s" : s < 3600 ? Math.floor(s / 60) + "m " + (s % 60) + "s" : Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m";
   }
-  function fileName(url) {
-    var name = String(url).split("?")[0].split("#")[0].split("/").pop() || String(url);
-    try { return decodeURIComponent(name); } catch (e) { return name; }
-  }
   function link(node, url) {
     node.href = url;
     node.onclick = function (event) {
@@ -368,45 +358,20 @@ const RUN_APP_HTML = `<!doctype html>
       request("ui/open-link", { url: url }).catch(function () { window.open(url, "_blank", "noopener"); });
     };
   }
-  function fileRow(url) {
-    var item = el("li"), a = el("a");
-    a.appendChild(icon("file"));
-    a.appendChild(el("span", "file", fileName(url)));
-    a.appendChild(el("span", "open", "Open"));
-    link(a, url);
-    item.appendChild(a);
-    return item;
-  }
-  var VIDEO = /\\.(mp4|m4v|mov|webm)$/i;
-  function isVideo(url) { return VIDEO.test(String(url).split("?")[0].split("#")[0]); }
-  // Videos play right here, when the chat lets the page load them from the team's storage;
-  // other files, and any video the chat will not load, are a row that opens it.
-  function fileList(urls, most, moreText) {
-    var box = el("div"), shown = urls.slice(0, most);
-    var clips = el("ul", "clips"), rows = el("ul", "files");
-    shown.forEach(function (url) {
-      if (!isVideo(url)) { rows.appendChild(fileRow(url)); return; }
-      var item = el("li"), video = el("video"), a = el("a", null, fileName(url));
-      video.controls = true; video.preload = "metadata"; video.playsInline = true; video.src = url;
-      video.setAttribute("aria-label", fileName(url));
-      video.addEventListener("loadedmetadata", function () {
-        if (video.videoWidth > video.videoHeight) clips.classList.add("wide");
-        size();
-      });
-      video.addEventListener("error", function () {
-        item.remove();
-        rows.appendChild(fileRow(url));
-        if (!clips.childNodes.length) clips.remove();
-        size();
-      });
-      link(a, url);
-      item.appendChild(video); item.appendChild(a);
-      clips.appendChild(item);
+  // A file by its name only: its row opens the run in takewon, where the person is signed
+  // in, so no link that opens the file itself ever reaches the chat.
+  function fileList(names, most, moreText, address) {
+    var rows = el("ul", "files");
+    names.slice(0, most).forEach(function (name) {
+      var item = el("li"), a = el("a");
+      a.appendChild(icon("file"));
+      a.appendChild(el("span", "file", name));
+      if (address) { a.appendChild(el("span", "open", "Open")); link(a, address); }
+      item.appendChild(a);
+      rows.appendChild(item);
     });
-    if (clips.childNodes.length) box.appendChild(clips);
-    box.appendChild(rows);
-    if (urls.length > most) rows.appendChild(el("li", "more", "And " + (urls.length - most) + " more " + moreText));
-    return box;
+    if (names.length > most) rows.appendChild(el("li", "more", "And " + (names.length - most) + " more " + moreText));
+    return rows;
   }
   function who(approval) {
     var asked = approval.asked;
@@ -491,7 +456,7 @@ const RUN_APP_HTML = `<!doctype html>
 
     var urls = run.files || [];
     var files = $("files");
-    files.replaceWith(Object.assign(fileList(urls, 6, "in takewon"), { id: "files", hidden: !urls.length }));
+    files.replaceWith(Object.assign(fileList(urls, 6, "in takewon", run.address), { id: "files", hidden: !urls.length }));
     $("files-label").hidden = !urls.length;
 
     // Waiting at an approval: the files to look at, and the decision for whoever may make it.
@@ -501,7 +466,7 @@ const RUN_APP_HTML = `<!doctype html>
     if (approval) {
       if ((approval.files || []).length) {
         review.appendChild(el("p", "label", "To review"));
-        review.appendChild(fileList(approval.files, 6, "in takewon"));
+        review.appendChild(fileList(approval.files, 6, "in takewon", run.address));
       }
       if (deciding) {
         review.appendChild(decideButtons(approval, function () { clearTimeout(timer); poll(); }));
@@ -543,7 +508,7 @@ const RUN_APP_HTML = `<!doctype html>
       meta.appendChild(status);
       meta.appendChild(document.createTextNode(" · " + (approval.step || "Approval") + (since ? " · waiting " + since : "")));
       block.appendChild(meta);
-      if ((approval.files || []).length) block.appendChild(fileList(approval.files, 3, "to look at in takewon"));
+      if ((approval.files || []).length) block.appendChild(fileList(approval.files, 3, "to look at in takewon", approval.address));
       if (approval.you_may_decide) {
         var buttons = decideButtons(approval, function (decision) {
           status.textContent = decision === "approve" ? "Approved" : "Sent back";

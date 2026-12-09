@@ -37,7 +37,6 @@ import {
   type McpEventOccurrence,
   type McpEvents,
   type McpForm,
-  type McpLink,
   type McpPrompt,
   type McpTask,
   type McpTasks,
@@ -323,7 +322,7 @@ const TOOLS: McpTool[] = [
     name: "check_run",
     title: "Check a run",
     description:
-      "How a run is going: running, waiting (for an approval), done, failed or cancelled; each step; and links to the files it finished.",
+      "How a run is going: running, waiting (for an approval), done, failed or cancelled; each step; and the names of the files it finished, which open in takewon at its address.",
     inputSchema: {
       type: "object",
       properties: { run_id: { type: "string" } },
@@ -371,7 +370,7 @@ const TOOLS: McpTool[] = [
     name: "list_approvals",
     title: "List approvals",
     description:
-      "Runs waiting at an Approval step or a workflow's review: which automation, since when, who is asked, whether the person you act for may decide, and the files to look at.",
+      "Runs waiting at an Approval step or a workflow's review: which automation, since when, who is asked, whether the person you act for may decide, and the names of the files to look at, which open in takewon at its address.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     readOnly: true,
     appUri: RUN_APP_URI,
@@ -803,7 +802,6 @@ const TOOLS: McpTool[] = [
     outputSchema: shape({
       id: { type: "string" },
       status: { type: "string", enum: ["none", "working", "ready", "failed"] },
-      video: { type: "string" },
       on: { type: "string" },
       error: { type: "string" },
       address: { type: "string" },
@@ -965,7 +963,7 @@ const PROMPTS: McpPrompt[] = [
   {
     name: "whats_waiting",
     title: "What's waiting for me",
-    description: "Runs waiting for an approval, with the files to look at.",
+    description: "Runs waiting for an approval, with the names of the files to look at.",
     icons: icon("inbox"),
     text: () =>
       "Show me what's waiting in takewon for an approval. For each one, say which automation, since when, who is asked and what the files are. Don't decide any yourself: I'll say which to approve or send back.",
@@ -1006,70 +1004,22 @@ const PROMPTS: McpPrompt[] = [
   },
 ];
 
-const MIME_TYPES: Record<string, string> = {
-  mp4: "video/mp4",
-  m4v: "video/mp4",
-  mov: "video/quicktime",
-  webm: "video/webm",
-  mp3: "audio/mpeg",
-  m4a: "audio/mp4",
-  wav: "audio/wav",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-  gif: "image/gif",
-  srt: "application/x-subrip",
-  vtt: "text/vtt",
-  txt: "text/plain",
-  json: "application/json",
-  zip: "application/zip",
-  pdf: "application/pdf",
-};
-
-/** A file link as a resource link: named after its last part, typed from its ending. */
-export function fileLink(address: string): McpLink | null {
-  let url: URL;
+/**
+ * A file by its name only. Finished files sit behind links that let whoever holds them
+ * download the file, so those links never go to a chat: the person opens the files in
+ * takewon, at the run's address, where they are signed in.
+ */
+export function fileNameOf(address: string): string {
+  const path = address.split(/[?#]/)[0];
+  const last = path.split("/").filter(Boolean).pop() ?? path;
   try {
-    url = new URL(address);
+    return decodeURIComponent(last);
   } catch {
-    return null;
+    return last;
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  const last = url.pathname.split("/").filter(Boolean).pop() ?? url.hostname;
-  let name = last;
-  try {
-    name = decodeURIComponent(last);
-  } catch {
-    // Keep it as written.
-  }
-  const ending = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
-  return { uri: address, name, ...(MIME_TYPES[ending] ? { mimeType: MIME_TYPES[ending] } : {}) };
 }
 
-/** The files a tool's result names: a run's finished files, and those to review. */
-export function linksOf(result: unknown): McpLink[] {
-  if (!result || typeof result !== "object") return [];
-  const found: string[] = [];
-  const take = (value: unknown) => {
-    if (Array.isArray(value))
-      for (const each of value) if (typeof each === "string") found.push(each);
-  };
-  const record = result as { files?: unknown; approval?: unknown; approvals?: unknown };
-  take(record.files);
-  if (record.approval && typeof record.approval === "object") {
-    take((record.approval as { files?: unknown }).files);
-  }
-  if (Array.isArray(record.approvals)) {
-    for (const each of record.approvals) {
-      if (each && typeof each === "object") take((each as { files?: unknown }).files);
-    }
-  }
-  return [...new Set(found)]
-    .slice(0, 50)
-    .map(fileLink)
-    .filter((link): link is McpLink => link !== null);
-}
+const fileNames = (addresses: string[]) => [...new Set(addresses)].map(fileNameOf);
 
 const site = () => (process.env.SITE_URL ?? "").replace(/\/+$/, "");
 /** An effect's page in the Style Library. */
@@ -1311,7 +1261,7 @@ export const run = internalQuery({
           files: step?.outputs.length ?? 0,
         };
       }),
-      files: [...new Set(files)].slice(0, 100),
+      files: fileNames(files).slice(0, 100),
       approval: await waitingApproval(ctx, found, steps, args.userId ?? ""),
     };
   },
@@ -1335,7 +1285,7 @@ function approvalLine(
     you_may_decide: view.mayDecide,
     decide_by: view.decideBy ? new Date(view.decideBy).toISOString() : null,
     when_time_up: view.decideBy ? view.whenTimeUp : null,
-    files: node ? [...new Set(incomingFiles(node, run, byNode))].slice(0, 50) : [],
+    files: node ? fileNames(incomingFiles(node, run, byNode)).slice(0, 50) : [],
   };
 }
 
@@ -1571,7 +1521,7 @@ export const finishedRuns = internalQuery({
         return {
           ...runLine(run),
           finished: run.finishedAt ?? 0,
-          files: [...new Set(files)].slice(0, 50),
+          files: fileNames(files).slice(0, 50),
         };
       }),
     );
@@ -2068,7 +2018,6 @@ async function callTool(
           id,
           status: preview.status,
           on: preview.sourceName,
-          ...(preview.videoUrl ? { video: preview.videoUrl } : {}),
           ...(preview.error ? { error: preview.error } : {}),
           address: effectLink(id),
         };
@@ -2696,22 +2645,14 @@ export async function answerMcp(
       { status: allowed.reason === "rate_limited" ? 429 : 403, headers: CORS },
     );
   }
-  const method =
-    message && typeof message === "object" && "method" in message
-      ? (message as { method: unknown }).method
-      : null;
   const reply = await handleMcp(message, request.headers, {
     info: SERVER_INFO,
     instructions: INSTRUCTIONS,
     tools: TOOLS,
-    apps:
-      method === "resources/read" || method === "resources/list"
-        ? appsFor(await ctx.runQuery(internal.mcp.fileOrigins, caller))
-        : APPS,
+    apps: APPS,
     skills: SKILLS,
     prompts: PROMPTS,
     call: (name, args, context) => callTool(ctx, caller, name, args, context),
-    links: linksOf,
     tasks: tasksFor(ctx, caller),
     data: dataFor(ctx, caller),
     complete: completeFor(ctx, caller),
@@ -2719,51 +2660,6 @@ export async function answerMcp(
   });
   if (!reply.body) return new Response(null, { status: 202, headers: CORS });
   return Response.json(reply.body, { status: reply.status, headers: CORS });
-}
-
-/**
- * The addresses a team's finished files come from: its toolkit's storage, as the toolkit
- * reported it. The run page may load media from these, so clips play in the chat.
- */
-export const fileOrigins = internalQuery({
-  args: { organizationId: v.string(), userId: v.string() },
-  handler: async (ctx, args) => {
-    const connections = await ctx.db
-      .query("toolkitConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(10);
-    const origins = new Set<string>();
-    for (const connection of connections) {
-      for (const address of [connection.storage?.publicUrl, connection.storage?.endpoint]) {
-        const origin = httpsOrigin(address);
-        if (origin) origins.add(origin);
-      }
-    }
-    return [...origins];
-  },
-});
-
-/** The origin of an https address, or null for anything else. */
-export function httpsOrigin(address: string | null | undefined): string | null {
-  if (!address) return null;
-  try {
-    const url = new URL(address);
-    return url.protocol === "https:" ? url.origin : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The apps, each allowed to load media from the team's storage. */
-function appsFor(origins: string[]): typeof APPS {
-  if (origins.length === 0) return APPS;
-  return APPS.map((app) => {
-    const ui = (app._meta?.ui ?? {}) as { csp?: Record<string, unknown> };
-    return {
-      ...app,
-      _meta: { ...app._meta, ui: { ...ui, csp: { ...ui.csp, resourceDomains: origins } } },
-    };
-  });
 }
 
 /** GET /mcp: this server keeps no stream open, as the MCP spec allows. */
