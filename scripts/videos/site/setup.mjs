@@ -58,13 +58,18 @@ for (const path of TOUR_PAGES) {
 }
 
 // The team's brand kit: its logo and main colour, on the Brand page.
-await page.goto(`${app.origin}/brand/team`);
+await page.goto(`${app.origin}/brand`);
+await settled(page);
+await page.getByText(TEAM.name).last().click();
+await page.waitForURL(/\/brand\/team/, { timeout: 30_000 });
 await settled(page);
 // The logo is read from the repo's own copy, so it needs no upload (a preview's file store
 // takes uploads only from the live app's address).
 const logoField = page.locator("#kit-logos-full");
-await logoField.waitFor({ timeout: 30_000 });
-if ((await logoField.inputValue()) !== TEAM.logoUrl) await logoField.fill(TEAM.logoUrl);
+await page.getByRole("button", { name: "Save brand kit" }).waitFor({ timeout: 30_000 });
+// Once a logo is saved the kit shows the picture in place of the address box.
+if (!(await page.locator('main img[src*="northlight-logo"]').count()))
+  await logoField.fill(TEAM.logoUrl);
 const primary = page.locator("#kit-colors-primary");
 if ((await primary.inputValue()).toUpperCase() !== TEAM.color) await primary.fill(TEAM.color);
 const saveKit = page.getByRole("button", { name: "Save brand kit" });
@@ -103,10 +108,22 @@ const own = async () => {
         .map((a) => [a.getAttribute("href"), a.innerText]),
     );
 };
-for (const { name, on } of AUTOMATIONS) {
+for (const { name, on, follows, drop } of AUTOMATIONS) {
   const found = (await own()).find(([, text]) => text.split("\n").some((l) => l.trim() === name));
   if (found) {
-    await page.goto(app.origin + found[0]);
+    // Already there.
+  } else if (follows) {
+    // Offered under "Goes well with what you have" once the automation it follows exists;
+    // Build it links the two.
+    await page.goto(`${app.origin}/automations`);
+    await settled(page);
+    await page
+      .getByText(name, { exact: true })
+      .last()
+      .locator('xpath=following::button[normalize-space()="Build it"][1]')
+      .click({ timeout: 30_000 });
+    await page.waitForURL(/\/automations\/[a-z0-9]{20,}/, { timeout: 30_000 });
+    console.log(`built ${name}`);
   } else {
     await page.goto(`${app.origin}/automations/new`);
     await settled(page);
@@ -115,12 +132,38 @@ for (const { name, on } of AUTOMATIONS) {
     await page.waitForURL(/\/automations\/[a-z0-9]{20,}/, { timeout: 30_000 });
     console.log(`added ${name}`);
   }
-  await settled(page);
-  const toggle = page.getByRole("switch").first();
-  if (on && (await toggle.getAttribute("aria-checked")) !== "true") {
-    await toggle.click();
+  // Steps the demo team can't use (a card step needs a card template it doesn't have) are
+  // taken out on the canvas, since an automation with an unready step can't be switched on.
+  for (const step of drop ?? []) {
+    await page.goto(`${app.origin}/automations`);
+    await settled(page);
+    await page.getByText(name, { exact: true }).first().click();
+    await settled(page);
+    const node = page.locator(".react-flow__node", { hasText: step });
+    if (!(await node.count())) continue;
+    await node.click();
+    await page.waitForTimeout(800);
+    await page
+      .getByRole("button", { name: /delete|remove/i })
+      .last()
+      .click();
     await page.waitForTimeout(1500);
-    console.log(`switched on ${name}`);
+    await page.keyboard.press("Escape");
+    console.log(`took ${step} out of ${name}`);
+  }
+  // Switch it on from its row in the list, where the switch is the automation's own.
+  if (on) {
+    await page.goto(`${app.origin}/automations`);
+    await settled(page);
+    const toggle = page
+      .getByText(name, { exact: true })
+      .first()
+      .locator('xpath=following::*[@role="switch"][1]');
+    if ((await toggle.getAttribute("aria-checked")) !== "true") {
+      await toggle.click();
+      await page.waitForTimeout(2000);
+      console.log(`switched on ${name}`);
+    }
   }
 }
 

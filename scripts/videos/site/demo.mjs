@@ -22,6 +22,13 @@ export const AUTOMATIONS = [
   { name: "Carousel From A Video", kit: true },
   // Switched on, so an upload starts it (the hero's live run).
   { name: "Clips For Social", on: true },
+  // Follows Clips For Social and puts the team logo on every clip.
+  {
+    name: "Brand Every Clip",
+    on: true,
+    follows: "Clips For Social",
+    drop: ["Add a card to a video"],
+  },
 ];
 
 /** The short interview a live run uploads: 30 seconds cut from the footage. */

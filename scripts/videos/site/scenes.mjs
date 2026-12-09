@@ -138,6 +138,30 @@ export const SCENES = [
     },
   },
   {
+    // Hero, "Recently Made": every file the automations made, grouped by the run that made it.
+    // Plays the newest captioned clip, opens what was made along the way, points at its run.
+    name: "recently-made",
+    prepare: open("/library"),
+    async run(page, { origin, ready }) {
+      await page.goto(`${origin}/library`);
+      await ready();
+      await page.mouse.move(640, 300);
+      await page.waitForTimeout(1200);
+      await press(page, page.getByRole("tab", { name: "Recently Made" }), { pause: 1200 });
+      await settled(page);
+      const video = page.locator("video").first();
+      await video.waitFor({ timeout: 30_000 });
+      await press(page, video, { pause: 4500 });
+      const seeRun = page.getByText("See the run").first();
+      const box = await seeRun.boundingBox();
+      if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 18 });
+      await page.waitForTimeout(1500);
+      await press(page, page.getByText(/^Made along the way/).first(), { pause: 1200 });
+      await glide(page, 320);
+      await page.waitForTimeout(2000);
+    },
+  },
+  {
     // Effects: one library of motion graphics, transitions, captions, looks, sounds,
     // edit styles and kits, Takewon's own beside the team's.
     name: "effects",
