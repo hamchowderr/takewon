@@ -71,7 +71,14 @@ import {
 } from "@/components/ui/table";
 import { errorMessage, formatBytes } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
-import { useSendFile } from "@/lib/send-file";
+import { chooseFilesOnDesktop, inDesktopApp } from "@/lib/desktop";
+import {
+  type Sendable,
+  type StartedUpload,
+  StoppedUpload,
+  useSendFile,
+  useSendFromDisk,
+} from "@/lib/send-file";
 
 import { PlatformFits, PlatformTag } from "@/components/platform-tag";
 
@@ -232,6 +239,10 @@ export function FilesView() {
   const linkFor = useAction(api.files.linkFor);
   const startUpload = useAction(api.files.startUpload);
   const sendFile = useSendFile();
+  // In the desktop app the Upload button opens the computer's own picker and sends from
+  // disk, like the Library's: big files go up in parts and a stopped one can carry on.
+  const fromDisk = useSendFromDisk();
+  const [desktop] = useState(inDesktopApp);
   const finishUpload = useMutation(api.storage.finishUpload);
   const removeUpload = useMutation(api.storage.removeUpload);
 
@@ -372,8 +383,38 @@ export function FilesView() {
     );
   }
 
-  async function upload(files: FileList | File[]) {
-    for (const file of Array.from(files)) {
+  async function choose() {
+    const chosen = desktop ? await chooseFilesOnDesktop() : null;
+    // Outside the app, or an app too old to have its own picker: the page's file input.
+    if (chosen === null) {
+      input.current?.click();
+      return;
+    }
+    await sendAll(
+      chosen.map((file) => ({
+        name: file.name,
+        type: file.contentType,
+        size: file.size,
+        go: (started: StartedUpload, onProgress: (percent: number) => void) =>
+          fromDisk.send(started, file, onProgress),
+      })),
+    );
+  }
+
+  function upload(files: FileList | File[]) {
+    return sendAll(
+      Array.from(files).map((file) => ({
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        go: (started: StartedUpload, onProgress: (percent: number) => void) =>
+          sendFile(started, file, onProgress),
+      })),
+    );
+  }
+
+  async function sendAll(files: Sendable[]) {
+    for (const file of files) {
       let uploadId: Id<"uploads"> | null = null;
       try {
         const started = await startUpload({
@@ -385,12 +426,17 @@ export function FilesView() {
         });
         const id = (uploadId = started.uploadId);
         setInFlight((current) => ({ ...current, [id]: { name: file.name, percent: 0 } }));
-        await sendFile(started, file, (percent) =>
+        await file.go(started, (percent) =>
           setInFlight((current) => ({ ...current, [id]: { name: file.name, percent } })),
         );
         await finishUpload({ uploadId: id });
         refresh();
       } catch (caught) {
+        // Stopped part way from disk: kept, and the Library carries it on.
+        if (caught instanceof StoppedUpload) {
+          toast.error(`${file.name} stopped part way. Carry it on from the Library.`);
+          continue;
+        }
         if (uploadId) await removeUpload({ uploadId });
         toast.error(
           errorMessage(
@@ -611,7 +657,7 @@ export function FilesView() {
                 event.target.value = "";
               }}
             />
-            <Button onClick={() => input.current?.click()}>
+            <Button onClick={() => void choose()}>
               <Upload />
               Upload
             </Button>
