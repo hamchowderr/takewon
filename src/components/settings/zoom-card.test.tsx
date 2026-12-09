@@ -173,7 +173,9 @@ describe("the Zoom card", () => {
     test("is not shown when the dashboard has no admin Zoom app", () => {
       answerQuery(api.zoom.forTeam, empty);
       renderInApp(<ZoomCard />);
-      expect(screen.queryByRole("region", { name: "Whole Zoom Account" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("region", { name: "Whole Zoom Account (Admin)" }),
+      ).not.toBeInTheDocument();
     });
 
     test("an owner connects it through the admin app", async () => {
@@ -187,8 +189,9 @@ describe("the Zoom card", () => {
         assign,
       } as Location);
       renderInApp(<ZoomCard />);
-      const region = screen.getByRole("region", { name: "Whole Zoom Account" });
-      expect(region).toHaveTextContent(/every host in it come into the Library/);
+      const region = screen.getByRole("region", { name: "Whole Zoom Account (Admin)" });
+      expect(region).toHaveTextContent(/every host in it\s+come into the Library/);
+      expect(region).toHaveTextContent(/takewon for Admins app in Zoom/);
       const user = userEvent.setup();
       await user.click(screen.getByRole("button", { name: "Connect Whole Zoom Account" }));
       expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, wholeAccount: true });
@@ -211,7 +214,7 @@ describe("the Zoom card", () => {
       answerQuery(api.zoom.forTeam, { ...empty, accountReady: true, wholeAccount: whole });
       const disconnect = mutationOf(api.zoom.disconnect);
       renderInApp(<ZoomCard />);
-      const region = screen.getByRole("region", { name: "Whole Zoom Account" });
+      const region = screen.getByRole("region", { name: "Whole Zoom Account (Admin)" });
       expect(region).toHaveTextContent(/Every host's recordings come in, connected by Jordan Lee/);
       // Past recordings can be listed from the whole account without a Zoom of one's own.
       await openTab("Past Recordings");
