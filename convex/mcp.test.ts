@@ -484,7 +484,7 @@ describe("the MCP server", () => {
     checked = await call(t, key, "check_run", { run_id: runId });
     expect(checked.data).toMatchObject({
       status: "done",
-      files: ["https://files.example/caption.mp4"],
+      files: ["caption.mp4"],
     });
 
     const runs = await call(t, key, "list_runs", { automation_id: automationId });
@@ -1011,7 +1011,7 @@ describe("approvals over MCP", () => {
         automation: "Client ads",
         asked: "anyone on the team",
         you_may_decide: true,
-        files: [FILE],
+        files: ["station_interview.mp4"],
         address: expect.stringContaining(`/runs/${runId}`),
       }),
     ]);
@@ -1117,32 +1117,15 @@ describe("approvals over MCP", () => {
   });
 });
 
-describe("clips playing in the chat", () => {
-  test("lets the run page load media from the team's storage, and nothing else", async () => {
-    const { t, team, key } = await setUp();
-    const before = await modern(t, key, "resources/read", { uri: "ui://takewon/run.html" });
-    expect(before.body.result.contents[0]._meta.ui.csp.resourceDomains).toBeUndefined();
-
-    await t.run(async (ctx) => {
-      const connection = await ctx.db
-        .query("toolkitConnections")
-        .withIndex("by_organization", (q) => q.eq("organizationId", team))
-        .first();
-      await ctx.db.patch(connection!._id, {
-        storage: {
-          bucket: "media",
-          endpoint: "https://abc.r2.cloudflarestorage.com/media",
-          publicUrl: "https://media.saltho.use/files",
-        },
-      });
-    });
+describe("the run page", () => {
+  test("loads nothing from the team's storage", async () => {
+    const { t, key } = await setUp();
     const page = await modern(t, key, "resources/read", { uri: "ui://takewon/run.html" });
-    expect(page.body.result.contents[0]._meta.ui.csp.resourceDomains).toEqual([
-      "https://media.saltho.use",
-      "https://abc.r2.cloudflarestorage.com",
-    ]);
-    // Only the team's own storage: another team's is not added.
-    expect(JSON.stringify(page.body.result)).not.toContain("toolkit.example");
+    expect(page.body.result.contents[0]._meta.ui.csp.resourceDomains).toBeUndefined();
+    const html: string = page.body.result.contents[0].text;
+    const script = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
+    expect(script).toContain("function fileList(names");
+    expect(() => new Function(script)).not.toThrow();
   });
 });
 
@@ -1268,17 +1251,11 @@ describe("prompts, file links, result shapes and icons", () => {
       name: "check_run",
       arguments: { run_id: runId },
     });
-    expect(body.result.content.slice(1)).toEqual([
-      {
-        type: "resource_link",
-        uri: "https://files.example/clips/episode%2012-caption.mp4",
-        name: "episode 12-caption.mp4",
-        mimeType: "video/mp4",
-      },
-    ]);
-    expect(body.result.structuredContent.files).toEqual([
-      "https://files.example/clips/episode%2012-caption.mp4",
-    ]);
+    // Only the file's name reaches the chat: a link to the file would let anyone holding it
+    // download it.
+    expect(body.result.content).toHaveLength(1);
+    expect(JSON.stringify(body.result)).not.toContain("files.example");
+    expect(body.result.structuredContent.files).toEqual(["episode 12-caption.mp4"]);
   });
 });
 
@@ -1493,7 +1470,7 @@ describe("approvals asked in the chat, and runs as tasks", () => {
       inputRequests: {
         [`review:${approvalId}`]: {
           method: "elicitation/create",
-          params: { message: expect.stringContaining(FILE) },
+          params: { message: expect.stringContaining("station_interview.mp4") },
         },
       },
     });
@@ -1508,10 +1485,7 @@ describe("approvals asked in the chat, and runs as tasks", () => {
       status: "completed",
       result: {
         isError: false,
-        structuredContent: { status: "done", files: [FILE] },
-        content: expect.arrayContaining([
-          expect.objectContaining({ type: "resource_link", uri: FILE }),
-        ]),
+        structuredContent: { status: "done", files: ["station_interview.mp4"] },
       },
     });
   });
@@ -1667,7 +1641,7 @@ describe("autocomplete, attachable automations and runs, events and the server c
         data: expect.objectContaining({
           run_id: runId,
           status: "done",
-          files: ["https://files.example/caption.mp4"],
+          files: ["caption.mp4"],
         }),
       }),
     ]);
@@ -1740,7 +1714,7 @@ describe("autocomplete, attachable automations and runs, events and the server c
         data: expect.objectContaining({
           automation: "Client ads",
           you_may_decide: true,
-          files: ["https://files.example/ad.mp4"],
+          files: ["ad.mp4"],
         }),
       }),
     ]);
