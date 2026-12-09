@@ -50,7 +50,11 @@ const signedIn = (ctx: ActionCtx) =>
           consentId: connection.consentId,
         });
       }
-      return answerMcp(ctx, { organizationId, userId: claims.sub }, request);
+      return answerMcp(
+        ctx,
+        { organizationId, userId: claims.sub, chatgpt: connection.chatgpt },
+        request,
+      );
     },
     { resource: mcpResource(), challengeScopes: AGENT_SCOPES },
   );

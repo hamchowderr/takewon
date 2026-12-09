@@ -320,7 +320,7 @@ export const create = mutation({
 });
 
 /** Makes a new automation, switched off: empty, or from a ready-made one. */
-async function createAutomation(
+export async function createAutomation(
   ctx: MutationCtx,
   organizationId: string,
   userId: string,
