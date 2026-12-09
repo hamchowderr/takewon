@@ -1,8 +1,12 @@
 // What each site recording shows. A scene opens its first page, calls ready() once that page
 // is drawn (the file starts there, on the whole window), then moves through the app at a
 // pace a viewer can follow. `prepare` runs first, unrecorded, to load the same pages.
-import { footageUrl } from "./app.mjs";
-import { FOOTAGE } from "./demo.mjs";
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+import { footageUrl, OUT, settled } from "./app.mjs";
+import { FOOTAGE, SHORT } from "./demo.mjs";
 
 /** Moves the pointer to an element and clicks it, the way a person would. */
 async function press(page, locator, { pause = 700 } = {}) {
@@ -55,7 +59,84 @@ const title = FOOTAGE[0].file.replace(/\.mp4$/, "");
 const footage = (page, origin) => footageUrl(page, origin, title);
 const carousel = (page, origin) => footageUrl(page, origin, `${title} carousel slides`);
 
+/** The short interview the live run uploads, cut from the footage (setup.mjs downloads it). */
+function shortClip() {
+  const dir = join(OUT, "footage");
+  const file = join(dir, SHORT.file);
+  if (!existsSync(file)) {
+    execFileSync("ffmpeg", [
+      "-v",
+      "error",
+      "-y",
+      "-ss",
+      String(SHORT.from),
+      "-t",
+      String(SHORT.seconds),
+      "-i",
+      join(dir, FOOTAGE[0].file),
+      "-c:v",
+      "libx264",
+      "-crf",
+      "20",
+      "-c:a",
+      "aac",
+      "-movflags",
+      "+faststart",
+      file,
+    ]);
+  }
+  return file;
+}
+
+/** Waits until the open run has finished: its Stop run button gives way to Run again. */
+async function runFinishes(page, timeout) {
+  await page
+    .getByRole("button", { name: /Run again/ })
+    .first()
+    .waitFor({ timeout });
+}
+
 export const SCENES = [
+  {
+    // Hero, "It Runs by Itself": a new upload starts Clips For Social, and each step lights
+    // up as it finishes, with nobody at the desk.
+    name: "live-run",
+    prepare: async (page, { origin }) => {
+      shortClip();
+      await open("/library")(page, { origin });
+      await open("/runs")(page, { origin });
+    },
+    async run(page, { origin, ready }) {
+      const clip = shortClip();
+      await page.goto(`${origin}/library`);
+      await ready();
+      await page.mouse.move(700, 300);
+      await page.waitForTimeout(1000);
+      // The pointer goes to Upload; the file goes straight into the page's file input, since a
+      // recording can't show the computer's own file picker anyway.
+      const upload = page.getByRole("button", { name: "Upload", exact: true }).first();
+      const box = await upload.boundingBox();
+      if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 18 });
+      await page.waitForTimeout(600);
+      await page.getByLabel("Choose files to upload").setInputFiles(clip);
+      const title = SHORT.file.replace(/\.mp4$/, "");
+      await page
+        .getByText(new RegExp(`^(?:[A-Z]\\d+\\s+)?${title}$`))
+        .first()
+        .waitFor({ timeout: 300_000 });
+      await page.waitForTimeout(1500);
+      await press(page, page.getByRole("link", { name: "Runs", exact: true }).first(), {
+        pause: 400,
+      });
+      const row = page.getByText("Clips For Social").first();
+      await row.waitFor({ timeout: 120_000 });
+      await settled(page);
+      await page.waitForTimeout(800);
+      await press(page, row, { pause: 1200 });
+      await runFinishes(page, 600_000);
+      await page.waitForTimeout(2500);
+    },
+  },
   {
     // Effects: one library of motion graphics, transitions, captions, looks, sounds,
     // edit styles and kits, Takewon's own beside the team's.

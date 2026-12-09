@@ -52,7 +52,12 @@ test("every scene has a unique name and a recorded part", () => {
 
 test("finds a Library tile by its title, with or without the short ID in front", () => {
   assert.ok(tileMatches("Meet Zena Cardman\nVideo", "Meet Zena Cardman"));
-  assert.ok(tileMatches("F2 Meet Zena Cardman carousel slides\nMade by Carousel From A Video", "Meet Zena Cardman carousel slides"));
+  assert.ok(
+    tileMatches(
+      "F2 Meet Zena Cardman carousel slides\nMade by Carousel From A Video",
+      "Meet Zena Cardman carousel slides",
+    ),
+  );
   // The video's own title must not pick its carousel, and the other way round.
   assert.ok(!tileMatches("F2 Meet Zena Cardman carousel slides", "Meet Zena Cardman"));
   assert.ok(!tileMatches("V2 Meet Zena Cardman", "Meet Zena Cardman carousel slides"));
@@ -61,6 +66,6 @@ test("finds a Library tile by its title, with or without the short ID in front",
 test("records the carousel kit beside effects and thumbnails", () => {
   assert.deepEqual(
     SCENES.map((scene) => scene.name),
-    ["effects", "thumbnails", "carousels"],
+    ["live-run", "effects", "thumbnails", "carousels"],
   );
 });

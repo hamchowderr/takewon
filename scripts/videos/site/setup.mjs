@@ -40,9 +40,10 @@ if (/\/onboarding/.test(page.url())) {
   await page.getByPlaceholder("Your company or channel").fill(TEAM.name);
   await page.getByRole("button", { name: "Create team" }).click();
   await page.waitForTimeout(3000);
-  for (let i = 0; i < 8 && /\/onboarding/.test(page.url()); i++) {
+  // Onboarding has a step per setting; the brand is set on the Brand page below instead.
+  for (let i = 0; i < 12 && /\/onboarding/.test(page.url()); i++) {
     await page
-      .getByRole("button", { name: /^Skip for now$/ })
+      .getByText(/^Skip for now$/)
       .first()
       .click();
     await page.waitForTimeout(2000);
@@ -56,31 +57,21 @@ for (const path of TOUR_PAGES) {
   await page.waitForTimeout(1500);
 }
 
-await page.goto(`${app.origin}/settings/brand`);
+// The team's brand kit: its logo and main colour, on the Brand page.
+await page.goto(`${app.origin}/brand/team`);
 await settled(page);
-// The team switcher shows the logo once it is saved; upload it again if that picture is empty.
-const logoDrawn = () =>
-  page.evaluate(() =>
-    [...document.images].some((img) => /northlight-logo/.test(img.src) && img.naturalWidth > 0),
-  );
-// The old brand form; teams on brand kits set the logo on the Brand page instead.
-if (!(await logoDrawn()) && (await page.getByLabel("Upload logo").count())) {
-  const clear = page.getByRole("button", { name: "Clear Logo" });
-  if (await clear.count()) await clear.click();
-  await page.getByLabel("Upload logo").setInputFiles(join(HERE, "demo", "northlight-logo.png"));
-  await page
-    .getByText(/northlight-logo.*\.png/)
-    .first()
-    .waitFor({ timeout: 60_000 });
-}
-if (await page.locator("#brand-color").count()) {
-  await page.locator("#brand-color").fill(TEAM.color);
-  const save = page.getByRole("button", { name: "Save brand" });
-  // Save stays off when nothing changed.
-  if (await save.isEnabled()) {
-    await save.click();
-    await page.getByText("Saved").first().waitFor({ timeout: 20_000 });
-  }
+// The logo is read from the repo's own copy, so it needs no upload (a preview's file store
+// takes uploads only from the live app's address).
+const logoField = page.locator("#kit-logos-full");
+await logoField.waitFor({ timeout: 30_000 });
+if ((await logoField.inputValue()) !== TEAM.logoUrl) await logoField.fill(TEAM.logoUrl);
+const primary = page.locator("#kit-colors-primary");
+if ((await primary.inputValue()).toUpperCase() !== TEAM.color) await primary.fill(TEAM.color);
+const saveKit = page.getByRole("button", { name: "Save brand kit" });
+// Save stays off when nothing changed.
+if (await saveKit.isEnabled()) {
+  await saveKit.click();
+  await page.getByText(/Saved/).first().waitFor({ timeout: 20_000 });
 }
 console.log("brand saved");
 
@@ -91,36 +82,62 @@ for (const clip of FOOTAGE) {
   // Tiles start with a short ID, like "V2 Meet Zena Cardman", so match the way footageUrl does.
   if (await footageUrl(page, app.origin, title).catch(() => null)) continue;
   await page.getByLabel("Choose files to upload").setInputFiles(join(FOOTAGE_DIR, clip.file));
-  await page.getByText(new RegExp(`^(?:[A-Z]\\d+\\s+)?${title}$`)).first().waitFor({ timeout: 300_000 });
+  await page
+    .getByText(new RegExp(`^(?:[A-Z]\\d+\\s+)?${title}$`))
+    .first()
+    .waitFor({ timeout: 300_000 });
   console.log(`uploaded ${clip.file}`);
 }
 
-// The kits: add each ready-made automation once, then run it on the footage once.
-await page.goto(`${app.origin}/automations`);
-await settled(page);
-for (const name of AUTOMATIONS) {
-  if (await page.getByText(name, { exact: true }).count()) continue;
-  await page.goto(`${app.origin}/automations/new`);
-  await settled(page);
-  await page.getByPlaceholder(/Search/).fill(name.split(" ")[0]);
-  await page.locator("button", { hasText: name }).first().click();
-  await page.waitForURL(/\/automations\/[a-z0-9]{20,}/, { timeout: 30_000 });
-  console.log(`added ${name}`);
+// The team's automations: add each ready-made once and switch on the ones that start on
+// uploads. Template cards on an empty Automations page carry the same names, so only links
+// to the team's own automations count.
+const own = async () => {
   await page.goto(`${app.origin}/automations`);
   await settled(page);
+  return page
+    .locator('a[href^="/automations/"]')
+    .evaluateAll((all) =>
+      all
+        .filter((a) => /^\/automations\/[a-z0-9]{20,}/.test(a.getAttribute("href") ?? ""))
+        .map((a) => [a.getAttribute("href"), a.innerText]),
+    );
+};
+for (const { name, on } of AUTOMATIONS) {
+  const found = (await own()).find(([, text]) => text.split("\n").some((l) => l.trim() === name));
+  if (found) {
+    await page.goto(app.origin + found[0]);
+  } else {
+    await page.goto(`${app.origin}/automations/new`);
+    await settled(page);
+    await page.getByPlaceholder(/Search/).fill(name);
+    await page.locator("button", { hasText: name }).first().click();
+    await page.waitForURL(/\/automations\/[a-z0-9]{20,}/, { timeout: 30_000 });
+    console.log(`added ${name}`);
+  }
+  await settled(page);
+  const toggle = page.getByRole("switch").first();
+  if (on && (await toggle.getAttribute("aria-checked")) !== "true") {
+    await toggle.click();
+    await page.waitForTimeout(1500);
+    console.log(`switched on ${name}`);
+  }
 }
 
 await page.goto(await footageUrl(page, app.origin, FOOTAGE[0].file.replace(/\.mp4$/, "")));
 await settled(page);
-const runs = page
-  .locator("section, div")
-  .filter({ has: page.getByRole("heading", { name: "Automations on this file" }) });
-for (const name of AUTOMATIONS) {
-  if (await runs.last().getByText(name).count()) continue;
-  await page.getByRole("tab", { name: "Details" }).click();
-  await page.getByRole("button", { name: "Pick an automation" }).click();
+// The file's Runs tab lists every automation that has run on it.
+await page.getByRole("tab", { name: "Runs" }).click();
+await page.waitForTimeout(1500);
+const ran = await page.getByRole("tabpanel").innerText();
+for (const { name } of AUTOMATIONS.filter((a) => a.kit)) {
+  if (ran.includes(name)) continue;
+  await page.getByRole("button", { name: "Run an automation" }).click();
   await page.getByRole("menuitem", { name }).click();
-  await page.getByText(`${name} is running on this file.`).waitFor({ timeout: 30_000 });
+  await page
+    .getByText(new RegExp(`${name}.*(running|started)`, "i"))
+    .first()
+    .waitFor({ timeout: 30_000 });
   console.log(`running ${name} on the footage`);
   await page.waitForTimeout(2000);
 }
