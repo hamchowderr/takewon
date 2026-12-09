@@ -27,6 +27,9 @@ import {
   clipRequest,
   clipsKeepShape,
   followShapeFrom,
+  followedInClips,
+  followRange,
+  FOLLOW_SPEAKER_STEP,
   downstreamOf,
   failsOver,
   type FileDetails,
@@ -460,8 +463,13 @@ async function startNode(
 ) {
   const now = Date.now();
 
-  // A step that is turned off does none of its work and hands its files straight on.
-  if (node.off && node.kind !== "if") {
+  // A step that is turned off does none of its work and hands its files straight on, and
+  // so does Follow the speaker when the Clips step before it already followed each clip.
+  const edges = run.edges as AutomationEdge[];
+  const followedBefore = upstreamOf(node.id, edges).some(
+    (id) => followedInClips(id, run.nodes as AutomationNode[], edges)?.id === node.id,
+  );
+  if ((node.off && node.kind !== "if") || followedBefore) {
     await ctx.db.patch(step._id, {
       status: "done",
       outputs: incomingFiles(node, run, byNode),
@@ -1191,23 +1199,40 @@ async function cutClips(
     return;
   }
 
-  const keepShape = clipsKeepShape(
-    step.nodeId,
-    run.nodes as AutomationNode[],
-    run.edges as AutomationEdge[],
-  );
-  const queued = await enqueueAll(
-    ctx,
-    run,
-    step,
-    plan.map((clip) => ({
+  const nodes = run.nodes as AutomationNode[];
+  const edges = run.edges as AutomationEdge[];
+  // Clips handed only to Follow the speaker are followed straight from their stretch of
+  // the video, one save each, and that step hands them on as they are.
+  const follow = followedInClips(step.nodeId, nodes, edges);
+  let wanted: { stepId: string; input: unknown }[];
+  if (follow) {
+    const settings: Record<string, unknown> = { ...follow.input };
+    if (isEmptySetting(settings.aspect)) settings.aspect = followShapeFrom(follow, nodes, edges);
+    try {
+      wanted = planJobs({ primaryInput: "video_url" }, settings, {
+        inputs: plan.map((clip) => clip.source),
+        ...(await runPlaceholders(ctx, run, settings)),
+        steps: await templateSteps(ctx, run, follow, byNode),
+      }).map((request, index) => ({
+        stepId: FOLLOW_SPEAKER_STEP,
+        input: followRange(request, plan[index]),
+      }));
+    } catch (error) {
+      if (!(error instanceof TemplateError)) throw error;
+      await failStep(ctx, run, step, byNode, error.message);
+      return;
+    }
+  } else {
+    const keepShape = clipsKeepShape(step.nodeId, nodes, edges);
+    wanted = plan.map((clip) => ({
       stepId: "ffmpeg-compose",
       // Clips handed straight to Follow the speaker keep the whole wide picture to follow in.
       input: keepShape
         ? clipRequest(clip.source, clip, "original")
         : clipRequest(clip.source, clip, platform.frame, platform.box),
-    })),
-  );
+    }));
+  }
+  const queued = await enqueueAll(ctx, run, step, wanted);
   if (!queued.ok) {
     await failStep(ctx, run, step, byNode, queued.message);
     return;

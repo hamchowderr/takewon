@@ -12,6 +12,8 @@ export const videoReframe = defineStep({
   method: "POST",
   output: "file",
   primaryInput: "video_url",
+  // Filled in by the runner when Clips follows each clip straight from its stretch.
+  keptFields: ["start", "end"],
   input: z.object({
     video_url: z.string().url().describe("The video to reframe"),
     aspect: z
@@ -81,6 +83,16 @@ export const videoReframe = defineStep({
         "Where the frame sits over time, to use instead of working it out. Each run's result has the path it used.",
       )
       .meta({ title: "Camera path" }),
+    start: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("Second of the video to start at; the rest before it is left out"),
+    end: z
+      .number()
+      .positive()
+      .optional()
+      .describe("Second of the video to stop at; the rest after it is left out"),
     webhook_url: z.string().url().optional().describe("Webhook URL for async notification"),
     id: z.string().optional().describe("Custom job ID"),
   }),

@@ -8,7 +8,11 @@ const FILE = "https://files.example/uploads/interview.mp4";
 type Compose = { filters?: { filter: string }[]; outputs: { options: { option: string }[] }[] };
 
 /** A run of Clips for `platform` feeding Follow the speaker (with `follow` as its settings). */
-async function clipsThenFollow(platform: string, follow: Record<string, unknown> = {}) {
+async function clipsThenFollow(
+  platform: string,
+  follow: Record<string, unknown> = {},
+  { backup = false }: { backup?: boolean } = {},
+) {
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team]);
@@ -38,8 +42,24 @@ async function clipsThenFollow(platform: string, follow: Record<string, unknown>
           input: follow,
           position: { x: 300, y: 0 },
         },
+        ...(backup
+          ? [
+              {
+                id: "blur_1",
+                kind: "step" as const,
+                stepId: "recipe-blur-fill",
+                input: {},
+                position: { x: 600, y: 0 },
+              },
+            ]
+          : []),
       ],
-      edges: [{ id: "clips>follow_1", source: "clips", target: "follow_1" }],
+      edges: [
+        { id: "clips>follow_1", source: "clips", target: "follow_1" },
+        ...(backup
+          ? [{ id: "follow_1>blur_1", source: "follow_1", target: "blur_1", branch: "failed" }]
+          : []),
+      ],
       hookToken: "token",
       nextRunAt: null,
       createdBy: maya.id,
@@ -73,12 +93,64 @@ async function clipsThenFollow(platform: string, follow: Record<string, unknown>
   return { t, stepOf, finish };
 }
 
+type Plan = { source: string; start: number; seconds: number }[];
+
 describe("Clips into Follow the speaker", () => {
-  test("cuts the clips in the video's own shape, then follows the speaker in the platform's", async () => {
+  test("follows each clip straight from its stretch of the video, one save each", async () => {
+    const { stepOf } = await clipsThenFollow("TikTok");
+    const cut = await stepOf("clips");
+    const plan = cut.step.plan as Plan;
+    expect(cut.jobs.length).toBe(plan.length);
+    expect(plan.length).toBeGreaterThan(0);
+    for (const [index, job] of cut.jobs.entries()) {
+      expect(job.stepId).toBe("video-reframe");
+      expect(job.input).toMatchObject({
+        video_url: FILE,
+        aspect: "9:16",
+        start: plan[index].start,
+        end: plan[index].start + plan[index].seconds,
+      });
+    }
+  });
+
+  test("takes 4:5 for the Instagram feed", async () => {
+    const { stepOf } = await clipsThenFollow("Instagram feed");
+    expect((await stepOf("clips")).jobs[0]?.input).toMatchObject({ aspect: "4:5" });
+  });
+
+  test("keeps a shape that was picked on the Follow the speaker step", async () => {
+    const { stepOf } = await clipsThenFollow("TikTok", { aspect: "1:1", follow: "largest_face" });
+    expect((await stepOf("clips")).jobs[0]?.input).toMatchObject({
+      aspect: "1:1",
+      follow: "largest_face",
+    });
+  });
+
+  test("Follow the speaker hands on the followed clips without working again", async () => {
     const { stepOf, finish } = await clipsThenFollow("TikTok");
     const cut = await stepOf("clips");
-    expect(cut.jobs.length).toBeGreaterThan(0);
+    for (const [index, job] of cut.jobs.entries()) {
+      await finish(job._id, {
+        file_url: `https://files.example/out/followed_${index + 1}.mp4`,
+        faces: 2,
+        switches: 1,
+        start: (cut.step.plan as Plan)[index].start,
+        path: [{ time: 0, x: 120 }],
+      });
+    }
+    const done = await stepOf("follow_1");
+    expect(done.step.status).toBe("done");
+    expect(done.jobs).toHaveLength(0);
+    expect(done.step.outputs).toEqual(
+      cut.jobs.map((_, index) => `https://files.example/out/followed_${index + 1}.mp4`),
+    );
+  });
+
+  test("with a way for when following fails, cuts first and follows each cut", async () => {
+    const { stepOf, finish } = await clipsThenFollow("TikTok", {}, { backup: true });
+    const cut = await stepOf("clips");
     for (const job of cut.jobs) {
+      expect(job.stepId).toBe("ffmpeg-compose");
       // No blurred-background reshape: the whole wide picture is kept to follow someone across.
       expect((job.input as Compose).filters).toBeUndefined();
     }
@@ -93,48 +165,7 @@ describe("Clips into Follow the speaker", () => {
         video_url: `https://files.example/out/clip_${index + 1}.mp4`,
         aspect: "9:16",
       });
+      expect(job.input).not.toHaveProperty("start");
     }
-  });
-
-  test("takes 4:5 after Clips for the Instagram feed", async () => {
-    const { stepOf, finish } = await clipsThenFollow("Instagram feed");
-    const cut = await stepOf("clips");
-    for (const job of cut.jobs)
-      await finish(job._id, [{ file_url: "https://files.example/c.mp4" }]);
-    const follow = await stepOf("follow_1");
-    expect(follow.jobs[0]?.input).toMatchObject({ aspect: "4:5" });
-  });
-
-  test("keeps a shape that was picked on the step", async () => {
-    const { stepOf, finish } = await clipsThenFollow("TikTok", {
-      aspect: "1:1",
-      follow: "largest_face",
-    });
-    const cut = await stepOf("clips");
-    for (const job of cut.jobs)
-      await finish(job._id, [{ file_url: "https://files.example/c.mp4" }]);
-    const follow = await stepOf("follow_1");
-    expect(follow.jobs[0]?.input).toMatchObject({ aspect: "1:1", follow: "largest_face" });
-  });
-
-  test("the followed clip is what the step hands on", async () => {
-    const { stepOf, finish } = await clipsThenFollow("TikTok");
-    const cut = await stepOf("clips");
-    for (const job of cut.jobs)
-      await finish(job._id, [{ file_url: "https://files.example/c.mp4" }]);
-    const follow = await stepOf("follow_1");
-    for (const [index, job] of follow.jobs.entries()) {
-      await finish(job._id, {
-        file_url: `https://files.example/out/followed_${index + 1}.mp4`,
-        faces: 2,
-        switches: 1,
-        speakers: [{ start: 0, end: 4, face: 0 }],
-        path: [{ time: 0, x: 120 }],
-      });
-    }
-    const done = await stepOf("follow_1");
-    expect(done.step.status).toBe("done");
-    expect(done.step.outputs[0]).toBe("https://files.example/out/followed_1.mp4");
-    expect(done.step.outputs.every((url) => url.includes("followed_"))).toBe(true);
   });
 });
