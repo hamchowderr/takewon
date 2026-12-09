@@ -1,9 +1,9 @@
 import { api } from "@convex/_generated/api";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import { actionOf, mutationOf } from "@/test/convex";
+import { actionOf } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { MeetPastRecordings } from "./google-meet-past";
@@ -26,8 +26,8 @@ function recording(
   };
 }
 
-async function findAll(recordings: ReturnType<typeof recording>[], names = true) {
-  actionOf(api.googleMeet.pastRecordings).mockResolvedValue({ recordings, complete: true, names });
+async function findAll(recordings: ReturnType<typeof recording>[]) {
+  actionOf(api.googleMeet.pastRecordings).mockResolvedValue({ recordings, complete: true });
   renderInApp(<MeetPastRecordings organizationId={TEAM.id} />);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Find Recordings" }));
@@ -79,18 +79,11 @@ describe("past Google Meet recordings", () => {
     expect(screen.getByText("No recordings match.")).toBeInTheDocument();
   });
 
-  test("without calendar names, untitled meetings offer to connect Google again", async () => {
+  test("untitled meetings show Meet's code, with no offer to read the calendar", async () => {
     actionOf(api.googleMeet.thumbnails).mockResolvedValue([]);
-    const start = mutationOf(api.googleMeet.startLink);
-    start.mockResolvedValue("https://accounts.google.test/auth");
-    const assign = vi.fn();
-    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, assign } as Location);
-    const user = await findAll([recording("fileCode1", "yhf-hxfg-gcu")], false);
-    expect(screen.getByText(/name them from your calendar/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Use Calendar Names" }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.test/auth"));
-    expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id });
-    vi.restoreAllMocks();
+    await findAll([recording("fileCode1", "yhf-hxfg-gcu")]);
+    expect(screen.getByText("yhf-hxfg-gcu")).toBeInTheDocument();
+    expect(screen.queryByText(/calendar/i)).not.toBeInTheDocument();
   });
 
   test("each recording shows Drive's picture and opens to watch", async () => {
