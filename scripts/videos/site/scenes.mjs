@@ -179,6 +179,60 @@ async function unschedule(page, origin) {
   }
 }
 
+
+/** Deletes one automation from its row on the Automations page. */
+export async function deleteAutomation(page, origin, href) {
+  await page.goto(`${origin}/automations`);
+  await settled(page);
+  const link = page.locator(`a[href="${href}"]`).first();
+  await link.waitFor({ timeout: 30_000 });
+  const row = page
+    .locator("li, tr, div")
+    .filter({ has: page.locator(`a[href="${href}"]`) })
+    .filter({ has: page.getByRole("button", { name: /^More for / }) })
+    .last();
+  await row.getByRole("button", { name: /^More for / }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+  if (await confirm.count()) await confirm.getByRole("button", { name: /^Delete/ }).click();
+  await page.locator(`a[href="${href}"]`).first().waitFor({ state: "detached", timeout: 20_000 });
+}
+
+
+const TEMPLATE = "Clips For Social";
+let madeFromTemplate = "";
+
+/** The team's own automations of one name: their links, and whether each is on. */
+async function automationsNamed(page, origin, name) {
+  await page.goto(`${origin}/automations`);
+  await settled(page);
+  await page.locator('a[href^="/automations/"]').first().waitFor({ timeout: 30_000 });
+  return page.locator('a[href^="/automations/"]').evaluateAll(
+    (links, wanted) =>
+      links
+        .filter((a) => /^\/automations\/[a-z0-9]{20,}$/.test(a.getAttribute("href") ?? ""))
+        .filter((a) => a.innerText.split("\n")[0].trim() === wanted)
+        .map((a) => {
+          const row = a.closest("li, tr") ?? a.parentElement?.parentElement;
+          const power = row?.querySelector('[role="switch"]');
+          return { href: a.getAttribute("href"), on: power?.getAttribute("aria-checked") === "true" };
+        }),
+    name,
+  );
+}
+
+/** Leaves one Clips For Social, the demo's own, which is on. */
+async function removeTemplateCopies(page, origin) {
+  const copies = (await automationsNamed(page, origin, TEMPLATE)).filter((each) => !each.on);
+  const all = await automationsNamed(page, origin, TEMPLATE);
+  for (const { href } of all.length > 1 ? copies : []) await deleteAutomation(page, origin, href);
+  if (madeFromTemplate) {
+    const still = await automationsNamed(page, origin, TEMPLATE);
+    if (still.some((each) => each.href === madeFromTemplate))
+      await deleteAutomation(page, origin, madeFromTemplate);
+  }
+}
+
 const title = FOOTAGE[0].file.replace(/\.mp4$/, "");
 const footage = (page, origin) => footageUrl(page, origin, title);
 const carousel = (page, origin) => footageUrl(page, origin, `${title} carousel slides`);
@@ -500,6 +554,42 @@ export const SCENES = [
     },
     async cleanup(page, { origin }) {
       await unschedule(page, origin);
+    },
+  },
+  {
+    // Feature card "Templates": New automation, pick Clips For Social, choose TikTok in the clips
+    // step and switch it on. Cleanup deletes the copy so uploads are not clipped twice.
+    name: "templates",
+    async prepare(page, { origin }) {
+      await removeTemplateCopies(page, origin);
+      await page.goto(`${origin}/automations/new`);
+      await settled(page);
+    },
+    async run(page, { origin, ready }) {
+      await page.goto(`${origin}/automations`);
+      await settled(page);
+      await ready();
+      await page.waitForTimeout(1000);
+      await press(page, page.getByRole("link", { name: "New automation" }).first(), { pause: 600 });
+      await settled(page);
+      await page.getByText(TEMPLATE, { exact: true }).first().waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(1200);
+      await glide(page, 160);
+      await page.waitForTimeout(600);
+      await press(page, page.getByText(TEMPLATE, { exact: true }).first(), { pause: 600 });
+      await page.waitForURL(/\/automations\/[a-z0-9]{20,}/, { timeout: 30_000 });
+      madeFromTemplate = new URL(page.url()).pathname;
+      const step = page.locator(".react-flow__node", { hasText: "Clips for a platform" });
+      await step.waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(1200);
+      await press(page, step, { pause: 1000 });
+      await press(page, page.getByRole("radio", { name: /^TikTok/ }), { pause: 1200 });
+      await press(page, page.getByRole("button", { name: "Save", exact: true }), { pause: 600 });
+      await page.getByRole("button", { name: "Saved" }).waitFor({ timeout: 20_000 });
+      await press(page, page.locator("main").getByRole("switch").first(), { pause: 2500 });
+    },
+    async cleanup(page, { origin }) {
+      await removeTemplateCopies(page, origin);
     },
   },
   {
