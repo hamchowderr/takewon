@@ -1,7 +1,7 @@
 "use client";
 
 import { formatMoment, momentPercent } from "@takewon/review-core";
-import { Keyboard, Pause, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, Keyboard, Pause, Play } from "lucide-react";
 import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 import { DrawingLayer, type StageDrawing } from "./frame-drawing";
 import { Face } from "./person";
 import { keyBelongsElsewhere, PLAYER_KEYS, playerAction } from "./player-keys";
+
+/** Arrow keys show as icons, so a screen reader hears their names. */
+const ARROW_NAMES: Record<string, string | undefined> = { "←": "Left arrow", "→": "Right arrow" };
 
 /** The comment box for the moment on screen, which C goes to. */
 const COMMENT_BOX = 'section[aria-label="Comments"] textarea[aria-label^="Comment"]';
@@ -295,7 +298,9 @@ export function ClipStage({
                     <dt>
                       <KbdGroup>
                         {entry.keys.map((key) => (
-                          <Kbd key={key}>{key}</Kbd>
+                          <Kbd key={key} aria-label={ARROW_NAMES[key]}>
+                            {key === "←" ? <ArrowLeft /> : key === "→" ? <ArrowRight /> : key}
+                          </Kbd>
                         ))}
                       </KbdGroup>
                     </dt>

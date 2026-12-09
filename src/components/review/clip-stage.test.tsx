@@ -203,6 +203,9 @@ describe("keyboard shortcuts", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
     expect(screen.getByText("One frame back or forward")).toBeVisible();
+    // The arrows are drawn as icons, and still have names.
+    expect(screen.getAllByLabelText("Left arrow")).toHaveLength(2);
+    expect(screen.getAllByLabelText("Right arrow")).toHaveLength(2);
   });
 
   test("a still picture has no player keys", async () => {
