@@ -245,8 +245,17 @@ test("only the author can delete a comment", async () => {
     1,
   );
   await expect(comments(maya).getByRole("button", { name: "Delete your comment" })).toHaveCount(1);
+  // Undo brings it straight back, and nothing is deleted for anyone.
   await comments(jordan).getByRole("button", { name: "Delete your comment" }).click();
-  await expect(comments(maya).getByText("fixing it now")).toBeHidden();
+  await expect(comments(jordan).getByText("fixing it now")).toBeHidden();
+  await jordan.getByRole("button", { name: "Undo" }).click();
+  await expect(comments(jordan).getByText("fixing it now")).toBeVisible();
+  await expect(comments(maya).getByText("fixing it now")).toBeVisible();
+
+  // Left alone, the Undo runs out after six seconds and the delete reaches everyone.
+  await comments(jordan).getByRole("button", { name: "Delete your comment" }).click();
+  await expect(jordan.getByText("Comment deleted").last()).toBeVisible();
+  await expect(comments(maya).getByText("fixing it now")).toBeHidden({ timeout: 15_000 });
 });
 
 test("tagging @Agent gets the agent's answer in the thread, for everyone", async () => {

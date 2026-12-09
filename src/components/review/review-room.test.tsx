@@ -1,10 +1,17 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { answerQuery, mutationOf, present, pushed, toastError } from "@/test/convex";
+import {
+  answerQuery,
+  mutationOf,
+  present,
+  pushed,
+  toastError,
+  toastPlain,
+} from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { ReviewRoom } from "./review-room";
@@ -71,6 +78,14 @@ const NOTES: Record<string, unknown[]> = {
     note({ id: "n1", version: 1, time: 2, body: "On version one" }),
     note({ id: "n2", version: 2, time: 1, body: "On version two" }),
   ],
+};
+
+/** The options the Undo toast is shown with. */
+type UndoToast = {
+  duration: number;
+  action: { label: string; onClick: () => void };
+  onAutoClose: () => void;
+  onDismiss: () => void;
 };
 
 function open(review: unknown = room(), focus?: { clip?: string; comment?: string }) {
@@ -255,7 +270,38 @@ describe("the review room", () => {
       resolved: true,
     });
     await user.click(screen.getByRole("button", { name: "Delete your comment" }));
+    // The comment goes at once, and the delete waits until the Undo is over.
+    expect(screen.queryByText("My note")).toBeNull();
+    expect(mutationOf(api.reviews.removeComment)).not.toHaveBeenCalled();
+    const [, options] = toastPlain.mock.lastCall as [string, UndoToast];
+    act(() => options.onAutoClose());
     expect(mutationOf(api.reviews.removeComment)).toHaveBeenCalledWith({ commentId: "mine" });
+    NOTES.clip_a = [];
+  });
+
+  test("a deleted comment can be brought back with Undo", async () => {
+    NOTES.clip_a = [note({ id: "mine", time: 4, body: "My note", authorId: "u1", mine: true })];
+    const { user, unmount } = open();
+    await user.click(screen.getByRole("button", { name: "Delete your comment" }));
+    const [message, options] = toastPlain.mock.lastCall as [string, UndoToast];
+    expect(message).toBe("Comment deleted");
+    expect(options.duration).toBe(6000);
+    expect(options.action.label).toBe("Undo");
+    act(() => options.action.onClick());
+    expect(screen.getByText("My note")).toBeVisible();
+    // Undone, so neither the toast closing nor leaving the room deletes it.
+    act(() => options.onDismiss());
+    unmount();
+    expect(mutationOf(api.reviews.removeComment)).not.toHaveBeenCalled();
+    NOTES.clip_a = [];
+  });
+
+  test("leaving the room while the Undo shows still deletes the comment", async () => {
+    NOTES.clip_a = [note({ id: "mine", time: 4, body: "My note", authorId: "u1", mine: true })];
+    const { user, unmount } = open();
+    await user.click(screen.getByRole("button", { name: "Delete your comment" }));
+    unmount();
+    expect(mutationOf(api.reviews.removeComment)).toHaveBeenCalledTimes(1);
     NOTES.clip_a = [];
   });
 
