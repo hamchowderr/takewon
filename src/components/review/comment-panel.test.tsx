@@ -187,7 +187,7 @@ describe("the agent in a thread", () => {
     ]);
     const thread = screen.getAllByRole("listitem")[0];
     expect(within(thread).getByText("At 0:02 the logo is hard to read.")).toBeInTheDocument();
-    expect(within(thread).getByText("@Agent")).toHaveClass("text-primary");
+    expect(within(thread).getByText("@Agent")).toHaveClass("text-accent-foreground");
     expect(within(thread).queryByRole("status")).not.toBeInTheDocument();
     expect(within(thread).getByRole("button", { name: "Delete this answer" })).toBeInTheDocument();
   });
@@ -271,9 +271,9 @@ describe("the tidy panel", () => {
     renderWith(RESOLVED, { active: "done" });
     const thread = document.getElementById("thread-done")!;
     expect(within(thread).getByText("Thanks")).toBeInTheDocument();
-    expect(within(thread).getByRole("button", { name: "Reopen" })).toHaveAttribute(
+    // The label says the state, so the button is not also a pressed toggle.
+    expect(within(thread).getByRole("button", { name: "Reopen" })).not.toHaveAttribute(
       "aria-pressed",
-      "true",
     );
   });
 

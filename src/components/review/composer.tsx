@@ -122,7 +122,7 @@ export function Composer({
         {moment !== undefined && (
           <span
             title="The comment is pinned to this moment"
-            className="bg-primary/10 text-primary mt-px inline-flex shrink-0 rounded-md px-1.5 py-px font-mono text-xs font-medium tabular-nums"
+            className="bg-accent text-accent-foreground mt-px inline-flex shrink-0 rounded-md px-1.5 py-px font-mono text-xs font-medium tabular-nums"
           >
             {formatMoment(moment)}
           </span>

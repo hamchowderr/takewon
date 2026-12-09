@@ -52,7 +52,7 @@ function when(at: number): string {
 
 /** The time chip: the theme colour, faint behind and full in front, readable in light and dark. */
 export const MOMENT =
-  "bg-primary/10 text-primary hover:bg-primary/15 focus-visible:ring-ring/50 mr-1.5 inline-flex rounded-md px-1.5 py-px align-baseline font-mono text-xs font-medium tabular-nums outline-none focus-visible:ring-3";
+  "bg-accent text-accent-foreground hover:bg-selected focus-visible:ring-ring/50 mr-1.5 inline-flex rounded-md px-1.5 py-px align-baseline font-mono text-xs font-medium tabular-nums outline-none focus-visible:ring-3";
 
 function Body({ text, people, moment }: { text: string; people: Person[]; moment?: ReactNode }) {
   return (
@@ -60,7 +60,10 @@ function Body({ text, people, moment }: { text: string; people: Person[]; moment
       {moment}
       {splitBody(text, people).map((part, index) =>
         part.mention ? (
-          <span key={index} className="bg-primary/10 text-primary rounded px-1 py-0.5 font-medium">
+          <span
+            key={index}
+            className="bg-accent text-accent-foreground rounded px-1 py-0.5 font-medium"
+          >
             {part.text}
           </span>
         ) : (
@@ -149,7 +152,7 @@ function Entry({
         </div>
         {agent?.state === "thinking" ? (
           <p role="status" className="text-muted-foreground flex items-center gap-1.5 text-sm">
-            <span className="bg-primary size-1.5 animate-pulse rounded-full" />
+            <span className="bg-primary size-1.5 animate-pulse motion-reduce:animate-none rounded-full" />
             Looking at the clip
           </p>
         ) : agent?.state === "failed" ? (
@@ -249,7 +252,7 @@ export function CommentPanel({
         onClick={() => onActive(root.id)}
         className={cn(
           "group/thread bg-card flex flex-col gap-2.5 rounded-xl px-3 pt-2.5 pb-2 transition-shadow",
-          picked && "ring-primary/30 ring-2",
+          picked && "ring-primary/60 ring-2",
         )}
       >
         <Entry
@@ -265,7 +268,6 @@ export function CommentPanel({
                 variant="ghost"
                 size="icon-xs"
                 aria-label={root.resolved ? "Reopen" : "Resolve"}
-                aria-pressed={root.resolved}
                 title={root.resolved ? "Reopen" : "Resolve"}
                 onClick={(event) => {
                   event.stopPropagation();
