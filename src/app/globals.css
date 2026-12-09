@@ -317,21 +317,14 @@
 }
 
 /*
- * Review: the clip and its comments side by side. On a wide screen the clip's stage is as
- * wide as the clip needs to fill the row's height (its shape comes from --clip-ratio, set
- * by the stage once the clip loads; tall until then), and the comments take the rest.
- * The stage never gets narrower than 22rem, and always leaves the comments 24rem.
+ * Review: the clip and its comments side by side. On a wide screen the comments keep a
+ * fixed width and the clip's stage takes the rest, never narrower than 22rem.
  */
 @utility stage-row {
   @media (width >= 64rem) {
-    container-type: size;
     & > [data-stage] {
-      flex: none;
-      width: clamp(
-        22rem,
-        calc((100cqh - 8rem) * var(--clip-ratio, 0.5625) + 2rem),
-        calc(100cqw - 24rem)
-      );
+      flex: 1 1 0;
+      min-width: 22rem;
     }
   }
 }

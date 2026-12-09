@@ -310,7 +310,7 @@ describe("drawing on the frame from a share link", () => {
       }),
     ]);
     const comments = screen.getByRole("region", { name: "Comments" });
-    expect(within(comments).getByText("Drawing")).toBeVisible();
+    expect(within(comments).getByRole("img", { name: "Has a drawing on the frame" })).toBeVisible();
     expect(container.querySelector('[data-drawing="showing"]')).toBeNull();
     await user.click(within(comments).getByText("This corner"));
     const shown = container.querySelector('[data-drawing="showing"]')!;

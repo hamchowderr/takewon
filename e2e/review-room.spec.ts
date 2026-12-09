@@ -219,7 +219,7 @@ test("a link to a comment opens the room at it, as a notification will", async (
       "true",
     );
     await expect(stage(page).getByText("0:02 / 0:06")).toBeVisible();
-    await expect(page.locator(`#thread-${commentId}`)).toHaveClass(/bg-muted\/60/);
+    await expect(page.locator(`#thread-${commentId}`)).toHaveClass(/ring-2/);
   } finally {
     await page.close();
   }
@@ -229,10 +229,18 @@ test("resolving a thread shows for everyone", async () => {
   await comments(jordan).getByRole("button", { name: "Resolve", exact: true }).click();
   await expect(comments(jordan).getByText("All resolved")).toBeVisible();
   await stage(maya).getByRole("button", { name: "Version 1" }).click();
-  await expect(comments(maya).getByRole("button", { name: "Resolved" })).toBeVisible();
+  // Resolved threads fold away into one line each, and can be reopened from there.
+  await comments(maya).getByRole("button", { name: "1 resolved" }).click();
+  await expect(comments(maya).getByRole("button", { name: "Reopen" })).toBeVisible();
 });
 
 test("only the author can delete a comment", async () => {
+  // The thread is resolved, so each of them opens it from its folded line.
+  for (const page of [jordan, maya]) {
+    const folded = comments(page).getByRole("button", { name: "1 resolved" });
+    if ((await folded.getAttribute("aria-expanded")) === "false") await folded.click();
+    await comments(page).getByText("The logo covers the mission patch here.").click();
+  }
   await expect(comments(jordan).getByRole("button", { name: "Delete your comment" })).toHaveCount(
     1,
   );
@@ -323,7 +331,7 @@ test("a drawing on the paused frame goes with the comment and shows for the team
   await commentBox(maya).press("Enter");
 
   const thread = comments(jordan).getByRole("listitem").filter({ hasText: "lower third" });
-  await expect(thread.getByText("Drawing", { exact: true })).toBeVisible();
+  await expect(thread.getByRole("img", { name: "Has a drawing on the frame" })).toBeVisible();
   await thread.getByText("Keep this corner clear for the lower third.").click();
   await expect(stage(jordan).getByText("0:04 / 0:06")).toBeVisible();
   const shown = stage(jordan).locator('[data-drawing="showing"] [data-shape="box"]');
@@ -513,19 +521,21 @@ test("someone on another team cannot open the room", async ({ browser }) => {
   await outsider.context().close();
 });
 
-test("the room gives a tall clip only the width it needs and the comments the rest", async () => {
+test("the comments keep a fixed width and a tall clip fills the stage's height", async () => {
   await jordan.setViewportSize({ width: 1440, height: 900 });
   await jordan.goto(roomUrl);
   const clip = stage(jordan);
-  await expect(clip).toHaveAttribute("data-shape", /^0\./);
+  await expect
+    .poll(() => clip.locator("video").evaluate((video: HTMLVideoElement) => video.readyState))
+    .toBeGreaterThanOrEqual(1);
   const picture = await clip.locator("video").boundingBox();
   const box = await clip.boundingBox();
   const panel = await comments(jordan).boundingBox();
-  // The clip fills the stage's height, and the stage is only its padding wider than it.
+  // The clip fills the stage's height, centred in it.
   expect(picture!.height).toBeGreaterThan(box!.height * 0.75);
-  expect(box!.width - picture!.width).toBeLessThan(48);
-  // The comments get the rest of the row, so they are wider than the tall clip.
-  expect(panel!.width).toBeGreaterThan(box!.width);
+  expect(Math.abs(picture!.x + picture!.width / 2 - (box!.x + box!.width / 2))).toBeLessThan(4);
+  // The comments keep 25rem beside the stage, which takes the rest of the row.
+  expect(panel!.width).toBe(400);
   expect(panel!.x).toBeGreaterThan(box!.x + box!.width);
   // The room fits the window exactly: the page itself does not scroll.
   expect(

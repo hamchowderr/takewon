@@ -7,7 +7,7 @@ import {
   matchPeople,
   mentionQuery,
 } from "@takewon/review-core";
-import { ArrowUp, AtSign, Clock } from "lucide-react";
+import { ArrowUp, AtSign } from "lucide-react";
 import posthog from "posthog-js";
 import { type ReactNode, useId, useRef, useState } from "react";
 
@@ -27,7 +27,9 @@ const posthogConfigured = Boolean(
 export function Composer({
   people,
   moment,
+  label,
   placeholder,
+  hint,
   autoFocus,
   onFocus,
   onSend,
@@ -37,7 +39,11 @@ export function Composer({
   people: Person[];
   /** The moment the comment will be pinned to; left out for a reply or a still image. */
   moment?: number;
+  /** What a screen reader calls the box; the placeholder when left out. */
+  label?: string;
   placeholder: string;
+  /** A short line beside the buttons, such as how to send. */
+  hint?: string;
   autoFocus?: boolean;
   onFocus?: () => void;
   /** Resolves to whether the comment was saved; the text is kept when it was not. */
@@ -84,7 +90,7 @@ export function Composer({
   }
 
   return (
-    <div className="bg-surface focus-within:ring-ring/50 relative rounded-xl focus-within:ring-3">
+    <div className="bg-card ring-foreground/10 focus-within:ring-ring/50 relative rounded-xl ring-1 focus-within:ring-3">
       {offered.length > 0 && (
         <ul
           id={listId}
@@ -112,55 +118,59 @@ export function Composer({
           ))}
         </ul>
       )}
-      <textarea
-        ref={field}
-        value={text}
-        rows={2}
-        maxLength={COMMENT_LIMIT}
-        autoFocus={autoFocus}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        aria-controls={offered.length > 0 ? listId : undefined}
-        onFocus={onFocus}
-        onBlur={() => onTyping?.(false)}
-        onChange={(event) => {
-          setText(event.target.value);
-          setPicked(0);
-          onTyping?.(event.target.value.trim() !== "");
-        }}
-        onKeyDown={(event) => {
-          if (offered.length > 0) {
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              event.preventDefault();
-              const step = event.key === "ArrowDown" ? 1 : -1;
-              setPicked((active + step + offered.length) % offered.length);
-              return;
-            }
-            if (event.key === "Enter" || event.key === "Tab") {
-              event.preventDefault();
-              choose(offered[active]);
-              return;
-            }
-            if (event.key === "Escape") {
-              event.preventDefault();
-              setDismissed(text);
-              return;
-            }
-          }
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            void send();
-          }
-        }}
-        className="placeholder:text-muted-foreground block max-h-40 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 text-sm outline-none pointer-coarse:text-base"
-      />
-      <div className="flex items-center gap-1 px-2 pb-2">
+      <div className="flex items-start gap-1 px-3 pt-2.5">
         {moment !== undefined && (
-          <span className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums">
-            <Clock className="size-3" aria-hidden="true" />
+          <span
+            title="The comment is pinned to this moment"
+            className="bg-primary/10 text-primary mt-px inline-flex shrink-0 rounded-md px-1.5 py-px font-mono text-xs font-medium tabular-nums"
+          >
             {formatMoment(moment)}
           </span>
         )}
+        <textarea
+          ref={field}
+          value={text}
+          rows={1}
+          maxLength={COMMENT_LIMIT}
+          autoFocus={autoFocus}
+          placeholder={placeholder}
+          aria-label={label ?? placeholder}
+          aria-controls={offered.length > 0 ? listId : undefined}
+          onFocus={onFocus}
+          onBlur={() => onTyping?.(false)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setPicked(0);
+            onTyping?.(event.target.value.trim() !== "");
+          }}
+          onKeyDown={(event) => {
+            if (offered.length > 0) {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                setPicked((active + step + offered.length) % offered.length);
+                return;
+              }
+              if (event.key === "Enter" || event.key === "Tab") {
+                event.preventDefault();
+                choose(offered[active]);
+                return;
+              }
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setDismissed(text);
+                return;
+              }
+            }
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              void send();
+            }
+          }}
+          className="placeholder:text-muted-foreground block max-h-40 min-h-10 w-full flex-1 resize-none bg-transparent px-1 text-sm leading-relaxed outline-none pointer-coarse:text-base"
+        />
+      </div>
+      <div className="flex items-center gap-0.5 px-2 pt-1 pb-2">
         <Button
           type="button"
           variant="ghost"
@@ -175,6 +185,11 @@ export function Composer({
           <AtSign />
         </Button>
         {tools}
+        {hint && (
+          <span className="text-muted-foreground ml-1.5 truncate text-xs pointer-coarse:hidden">
+            {hint}
+          </span>
+        )}
         <Button
           type="button"
           size="icon-sm"

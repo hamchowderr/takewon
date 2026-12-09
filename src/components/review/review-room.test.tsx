@@ -120,7 +120,7 @@ describe("the review room", () => {
       "true",
     );
     await waitFor(() => expect(video(container).currentTime).toBe(2));
-    expect(container.querySelector("#thread-n1")).toHaveClass("bg-muted/60");
+    expect(container.querySelector("#thread-n1")).toHaveClass("ring-2");
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     NOTES.clip_b.pop();
   });
