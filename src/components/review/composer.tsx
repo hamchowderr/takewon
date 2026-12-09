@@ -167,7 +167,7 @@ export function Composer({
               void send();
             }
           }}
-          className="placeholder:text-muted-foreground block max-h-40 min-h-10 w-full flex-1 resize-none bg-transparent px-1 text-sm leading-relaxed outline-none pointer-coarse:text-base"
+          className="placeholder:text-muted-foreground block field-sizing-content max-h-40 min-h-10 w-full flex-1 resize-none bg-transparent px-1 text-sm leading-relaxed outline-none pointer-coarse:text-base"
         />
       </div>
       <div className="flex items-center gap-0.5 px-2 pt-1 pb-2">
