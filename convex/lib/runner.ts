@@ -28,6 +28,11 @@ import {
   clipsKeepShape,
   followShapeFrom,
   followedInClips,
+  captionedInClips,
+  followSize,
+  frameSize,
+  wordsInClip,
+  type Platform,
   followRange,
   FOLLOW_SPEAKER_STEP,
   downstreamOf,
@@ -88,7 +93,7 @@ import { notify } from "./alerts";
 import { earlierFiles, runEnded, startAutomationStep, startingFiles } from "./chain";
 import { cutListOf, finishedFiles } from "./exports";
 import { collectUrls } from "./outputs";
-import { knownWordsFor } from "./knownWords";
+import { END_SLACK, knownWordsFor } from "./knownWords";
 import { finishCheck, knownDetails, startIf, startWait } from "./logic";
 import { finishListening, listenRequest, startListening, wordsFor } from "./moments";
 import { type DisclosureNote, hearFirst } from "./disclosure";
@@ -736,6 +741,29 @@ function answersByFile(
 }
 
 /**
+ * A step's settings as its jobs get them: the team's logo, colour, font and music fill
+ * whatever the step leaves empty, the name of the file that started the run fills a title
+ * left empty, and anything it must switch on for a later step that is waiting is on.
+ */
+async function stepSettings(
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  node: AutomationNode,
+): Promise<Record<string, unknown>> {
+  const nodeType = nodeTypeOf(node);
+  return {
+    ...(nodeType
+      ? withStart(
+          nodeType,
+          withBrand(nodeType, node.input, await brandOfRun(ctx, run)),
+          (run.trigger ?? {}) as Record<string, unknown>,
+        )
+      : node.input),
+    ...settingsForLaterSteps(node, run.nodes as AutomationNode[], run.edges as AutomationEdge[]),
+  };
+}
+
+/**
  * Starts a toolkit step: works out its settings and queues one job per file. A caption
  * step may first read its videos' sizes ("size" stage); it comes back here with them.
  */
@@ -772,18 +800,7 @@ async function startToolkitStep(
   // Text and data an earlier step made that this step takes, such as a transcript's
   // captions, and anything this step must switch on for a later step that is waiting.
   const nodeType = nodeTypeOf(node);
-  const settings: Record<string, unknown> = {
-    // The team's logo, colour, font and music fill whatever the step leaves empty.
-    // The name of the file that started the run fills a title left empty.
-    ...(nodeType
-      ? withStart(
-          nodeType,
-          withBrand(nodeType, node.input, await brandOfRun(ctx, run)),
-          (run.trigger ?? {}) as Record<string, unknown>,
-        )
-      : node.input),
-    ...settingsForLaterSteps(node, nodes, edges),
-  };
+  const settings = await stepSettings(ctx, run, node);
   // A step that is no use without a setting nobody has given yet, such as the music it lays
   // under each video, is passed over: the run carries on without what it would have made.
   if (definition.skipsWithout && isEmptySetting(settings[definition.skipsWithout])) {
@@ -1196,14 +1213,126 @@ async function cutClips(
     return;
   }
 
+  // When the clips' captions can be burned in as each clip is saved, each clip's caption
+  // file is made first ("words"); the clips are saved once those are in.
+  const captionFiles = await clipCaptionFiles(ctx, run, step, byNode, plan, platform);
+  if (captionFiles === "failed") return;
+  if (captionFiles) {
+    const queued = await enqueueAll(
+      ctx,
+      run,
+      step,
+      captionFiles.map((input) => ({ stepId: "media-generate-ass", input })),
+    );
+    if (!queued.ok) {
+      await failStep(ctx, run, step, byNode, queued.message);
+      return;
+    }
+    await ctx.db.patch(step._id, { stage: "words", jobIds: queued.jobIds, plan, sources });
+    return;
+  }
+  await saveClips(ctx, run, step, byNode, plan, sources, null);
+}
+
+type ClipsPlan = NonNullable<Doc<"runSteps">["plan"]>;
+
+/**
+ * The caption file requests for each planned clip, when Caption video comes after the
+ * clips (or after the Follow the speaker they do) and can be burned in as each clip is
+ * saved: its captions come from the upload's own words, known for the whole clip, and the
+ * clip's picture size is known. Null when Caption video does its own work; "failed" when
+ * the step was failed.
+ */
+async function clipCaptionFiles(
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  step: Doc<"runSteps">,
+  byNode: Map<string, Doc<"runSteps">>,
+  plan: ClipsPlan,
+  platform: Platform,
+): Promise<Record<string, unknown>[] | null | "failed"> {
   const nodes = run.nodes as AutomationNode[];
   const edges = run.edges as AutomationEdge[];
-  // Clips handed only to Follow the speaker are followed straight from their stretch of
-  // the video, one save each, and that step hands them on as they are.
+  const found = captionedInClips(step.nodeId, nodes, edges);
+  if (!found) return null;
+  const { caption, follow } = found;
+  // The picture size each clip is saved at, which its captions are drawn for.
+  const size = follow
+    ? followSize(
+        isEmptySetting(follow.input.aspect)
+          ? followShapeFrom(follow, nodes, edges)
+          : follow.input.aspect,
+        follow.input.output_width,
+      )
+    : frameSize(platform.frame);
+  if (!size) return null;
+  // Text an earlier step made for the captions belongs to the files it worked on.
+  if (valueSources(caption, nodes, edges).length > 0) return null;
+
+  await withTeamSteps(ctx, run.organizationId);
+  const settings = await stepSettings(ctx, run, caption);
+  let planned: Record<string, unknown>[];
+  try {
+    planned = planJobs({ primaryInput: "video_url" }, settings, {
+      inputs: plan.map((clip) => clip.source),
+      ...(await runPlaceholders(ctx, run, settings)),
+      steps: await templateSteps(ctx, run, caption, byNode),
+    });
+  } catch (error) {
+    if (!(error instanceof TemplateError)) throw error;
+    await failStep(ctx, run, step, byNode, error.message);
+    return "failed";
+  }
+  // Typed captions, and captions in another language, are made by Caption video itself.
+  if (!planned.every((input) => burnsInFast(input) && canUseKnownWords(input))) return null;
+  if (planned.some((input) => captionLanguageOf(input) !== null)) return null;
+
+  const setup = await captionSetupForWork(ctx, run);
+  const brandFont = (await brandOfRun(ctx, run)).font;
+  const spoken = new Map<string, Awaited<ReturnType<typeof wordsFor>>>();
+  const requests: Record<string, unknown>[] = [];
+  for (const [index, clip] of plan.entries()) {
+    if (!spoken.has(clip.source)) {
+      spoken.set(clip.source, await wordsFor(ctx, run.organizationId, clip.source));
+    }
+    const heard = spoken.get(clip.source);
+    if (!heard || heard.duration + END_SLACK < clip.start + clip.seconds) return null;
+    const words = wordsInClip(heard.words, clip.start, clip.seconds);
+    if (words.length > MAX_SENT_WORDS) return null;
+    const input = withCaptionSetup(planned[index], setup, { details: size, brandFont });
+    requests.push(withKnownWords(wordsRequest(input), words, size));
+  }
+  return requests;
+}
+
+/**
+ * Last stage of a "clips" step: one save per clip. Clips handed only to Follow the speaker
+ * are followed straight from their stretch of the video, and `captions` (one caption file
+ * per clip) are burned in by the same save; the steps whose work that was hand the clips
+ * on as they are.
+ */
+async function saveClips(
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  step: Doc<"runSteps">,
+  byNode: Map<string, Doc<"runSteps">>,
+  plan: ClipsPlan,
+  sources: Doc<"runSteps">["sources"],
+  captions: string[] | null,
+) {
+  const nodes = run.nodes as AutomationNode[];
+  const edges = run.edges as AutomationEdge[];
+  const node = nodes.find((candidate) => candidate.id === step.nodeId);
+  const platform = getPlatform(node?.input.platform);
+  if (!platform) {
+    await failStep(ctx, run, step, byNode, "Pick a platform for the clips.");
+    return;
+  }
   const follow = followedInClips(step.nodeId, nodes, edges);
+  const caption = captions ? captionedInClips(step.nodeId, nodes, edges)?.caption : undefined;
   let wanted: { stepId: string; input: unknown }[];
   if (follow) {
-    const settings: Record<string, unknown> = { ...follow.input };
+    const settings = await stepSettings(ctx, run, follow);
     if (isEmptySetting(settings.aspect)) settings.aspect = followShapeFrom(follow, nodes, edges);
     try {
       wanted = planJobs({ primaryInput: "video_url" }, settings, {
@@ -1212,7 +1341,10 @@ async function cutClips(
         steps: await templateSteps(ctx, run, follow, byNode),
       }).map((request, index) => ({
         stepId: FOLLOW_SPEAKER_STEP,
-        input: followRange(request, plan[index]),
+        input: {
+          ...followRange(request, plan[index]),
+          ...(captions ? { subtitles_url: captions[index] } : {}),
+        },
       }));
     } catch (error) {
       if (!(error instanceof TemplateError)) throw error;
@@ -1221,12 +1353,12 @@ async function cutClips(
     }
   } else {
     const keepShape = clipsKeepShape(step.nodeId, nodes, edges);
-    wanted = plan.map((clip) => ({
+    wanted = plan.map((clip, index) => ({
       stepId: "ffmpeg-compose",
       // Clips handed straight to Follow the speaker keep the whole wide picture to follow in.
       input: keepShape
         ? clipRequest(clip.source, clip, "original")
-        : clipRequest(clip.source, clip, platform.frame, platform.box),
+        : clipRequest(clip.source, clip, platform.frame, platform.box, captions?.[index]),
     }));
   }
   const queued = await enqueueAll(ctx, run, step, wanted);
@@ -1234,13 +1366,42 @@ async function cutClips(
     await failStep(ctx, run, step, byNode, queued.message);
     return;
   }
+  const doneFor = [follow?.id, caption?.id].filter((id): id is string => id !== undefined);
   await ctx.db.patch(step._id, {
     stage: "cut",
     jobIds: queued.jobIds,
     plan,
     sources,
-    ...(follow ? { doneFor: [follow.id] } : {}),
+    ...(doneFor.length > 0 ? { doneFor } : {}),
   });
+}
+
+/**
+ * The caption files of a "clips" step are in ("words"): each clip is saved with its own
+ * burned in.
+ */
+async function saveCaptionedClips(
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  step: Doc<"runSteps">,
+  files: Doc<"jobs">[],
+) {
+  const steps = await ctx.db
+    .query("runSteps")
+    .withIndex("by_run", (q) => q.eq("runId", run._id))
+    .take(200);
+  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  if (!step.plan) {
+    await failStep(ctx, run, step, byNode, "The clips were not planned.");
+    return;
+  }
+  // When a caption file could not be made, the clips are saved as they are and Caption
+  // video makes the captions itself.
+  const captions = files.map((job) =>
+    job.status === "done" ? (job.outputs[0] ?? collectUrls(job.result)[0] ?? "") : "",
+  );
+  const allMade = captions.length === step.plan.length && captions.every((url) => url !== "");
+  await saveClips(ctx, run, step, byNode, step.plan, step.sources, allMade ? captions : null);
 }
 
 /**
@@ -1712,6 +1873,12 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
 
   if (step.stage === "probe") {
     await cutClips(ctx, run, step, jobs);
+    await advance(ctx, run._id);
+    return;
+  }
+
+  if (step.stage === "words") {
+    await saveCaptionedClips(ctx, run, step, jobs);
     await advance(ctx, run._id);
     return;
   }

@@ -198,6 +198,8 @@ export function clipRequest(
   clip: Pick<ClipPlan, "start" | "seconds">,
   frame: Frame,
   box?: { width: number; height: number },
+  /** A caption file to burn in as the clip is saved. */
+  captionsUrl?: string,
 ): Record<string, unknown> {
   const encode = [
     opt("-c:v", "libx264"),
@@ -210,7 +212,10 @@ export function clipRequest(
     opt("-f", "mp4"),
   ];
   const size = frameSize(frame);
-  const filter = size ? fillFilter(size) : box ? shrinkFilter(box) : null;
+  const shaped = size ? fillFilter(size) : box ? shrinkFilter(box) : null;
+  const filter = captionsUrl
+    ? (shaped ?? "[0:v]setsar=1[v]").replace(/setsar=1\[v\]$/, `ass='${captionsUrl}',setsar=1[v]`)
+    : shaped;
   return {
     // Seeking on the input is fast and, because the clip is re-encoded, exact.
     inputs: [{ file_url: fileUrl, options: [opt("-ss", clip.start), opt("-t", clip.seconds)] }],

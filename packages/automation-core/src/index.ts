@@ -9,6 +9,7 @@ export * from "./starters";
 export * from "./templates";
 export * from "./insert-data";
 export * from "./clips";
+export * from "./clip-captions";
 export * from "./follow";
 export * from "./setup";
 export * from "./registry";

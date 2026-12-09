@@ -22,7 +22,7 @@ import { wordsFor } from "./moments";
 // How far back through the run's steps a video is followed.
 const MAX_HOPS = 4;
 // The transcript must reach the end of the clip, give or take this, to be trusted.
-const END_SLACK = 1.5;
+export const END_SLACK = 1.5;
 
 type Origin = { jobs: Map<string, { job: Doc<"jobs">; step: Doc<"runSteps">; index: number }> };
 
