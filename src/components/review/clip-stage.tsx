@@ -6,7 +6,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 
 import { cn } from "@/lib/utils";
 
-import { DrawingLayer, DrawingTools, type StageDrawing } from "./frame-drawing";
+import { DrawingLayer, type StageDrawing } from "./frame-drawing";
 import { Face } from "./person";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i;
@@ -46,6 +46,7 @@ export function ClipStage({
   onSeek,
   onMark,
   drawing = null,
+  footer,
 }: {
   url: string;
   video: RefObject<HTMLVideoElement | null>;
@@ -62,6 +63,8 @@ export function ClipStage({
   onMark: (mark: Mark) => void;
   /** Marks over the picture: a saved drawing, or one being made. */
   drawing?: StageDrawing | null;
+  /** Under the timeline, such as the tools for marking the frame. */
+  footer?: ReactNode;
 }) {
   const still = isStill(url);
   const picture = useRef<HTMLImageElement>(null);
@@ -160,87 +163,75 @@ export function ClipStage({
         )}
       </div>
 
-      {editing ? (
-        <DrawingTools
-          tool={editing.tool}
-          color={editing.color}
-          count={drawing?.shapes.length ?? 0}
-          onTool={editing.onTool}
-          onColor={editing.onColor}
-          onUndo={editing.onUndo}
-          onClear={editing.onClear}
-          onDone={editing.onDone}
-        />
-      ) : (
-        !still && (
-          <div className="flex items-center gap-3 px-4 pt-7 pb-4">
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={playing ? "Pause" : "Play"}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white pointer-coarse:size-11 text-zinc-950 outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-white/50 active:scale-95"
-            >
-              {playing ? (
-                <Pause className="size-4 fill-current" />
-              ) : (
-                <Play className="size-4 translate-x-px fill-current" />
-              )}
-            </button>
+      {!still && (
+        <div className="flex items-center gap-3 px-4 pt-7 pb-4">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={playing ? "Pause" : "Play"}
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white pointer-coarse:size-11 text-zinc-950 outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-white/50 active:scale-95"
+          >
+            {playing ? (
+              <Pause className="size-4 fill-current" />
+            ) : (
+              <Play className="size-4 translate-x-px fill-current" />
+            )}
+          </button>
 
-            {/* A finger needs a taller strip to land on than a pointer does. */}
-            <div className="relative h-5 min-w-0 flex-1 pointer-coarse:h-10">
-              <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/20">
-                <div
-                  className="h-full rounded-full bg-white"
-                  style={{ width: `${momentPercent(time, duration)}%` }}
-                />
-              </div>
-              <input
-                type="range"
-                aria-label="Position in the clip"
-                aria-valuetext={`${formatMoment(time)} of ${formatMoment(duration)}`}
-                min={0}
-                max={duration > 0 ? duration : 0}
-                step={0.05}
-                value={Math.min(time, duration > 0 ? duration : 0)}
-                onChange={(event) => onSeek(Number(event.target.value))}
-                className="absolute inset-0 w-full cursor-pointer opacity-0"
-              />
+          {/* A finger needs a taller strip to land on than a pointer does. */}
+          <div className="relative h-5 min-w-0 flex-1 pointer-coarse:h-10">
+            <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/20">
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 h-3.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
-                style={{ left: `${momentPercent(time, duration)}%` }}
+                className="h-full rounded-full bg-white"
+                style={{ width: `${momentPercent(time, duration)}%` }}
               />
-              {duration > 0 &&
-                marks.map((mark) => (
-                  <button
-                    key={mark.id}
-                    type="button"
-                    onClick={() => onMark(mark)}
-                    aria-label={`${mark.authorName}'s comment at ${formatMoment(mark.time)}`}
-                    className={cn(
-                      "absolute -top-6 -translate-x-1/2 rounded-full outline-none transition-transform hover:z-10 hover:scale-110 focus-visible:ring-3 focus-visible:ring-white/60",
-                      mark.resolved && "opacity-45",
-                      activeMark === mark.id && "z-10 scale-110 ring-2 ring-white",
-                    )}
-                    style={{ left: `${momentPercent(mark.time, duration)}%` }}
-                  >
-                    <Face
-                      id={mark.authorId}
-                      name={mark.authorName}
-                      className="size-5 text-[0.5rem]"
-                    />
-                  </button>
-                ))}
             </div>
-
-            <span className="shrink-0 font-mono text-xs text-zinc-300 tabular-nums">
-              {formatMoment(time)} / {formatMoment(duration)}
-            </span>
+            <input
+              type="range"
+              aria-label="Position in the clip"
+              aria-valuetext={`${formatMoment(time)} of ${formatMoment(duration)}`}
+              min={0}
+              max={duration > 0 ? duration : 0}
+              step={0.05}
+              value={Math.min(time, duration > 0 ? duration : 0)}
+              onChange={(event) => onSeek(Number(event.target.value))}
+              className="absolute inset-0 w-full cursor-pointer opacity-0"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 h-3.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+              style={{ left: `${momentPercent(time, duration)}%` }}
+            />
+            {duration > 0 &&
+              marks.map((mark) => (
+                <button
+                  key={mark.id}
+                  type="button"
+                  onClick={() => onMark(mark)}
+                  aria-label={`${mark.authorName}'s comment at ${formatMoment(mark.time)}`}
+                  className={cn(
+                    "absolute -top-6 -translate-x-1/2 rounded-full outline-none transition-transform hover:z-10 hover:scale-110 focus-visible:ring-3 focus-visible:ring-white/60",
+                    mark.resolved && "opacity-45",
+                    activeMark === mark.id && "z-10 scale-110 ring-2 ring-white",
+                  )}
+                  style={{ left: `${momentPercent(mark.time, duration)}%` }}
+                >
+                  <Face
+                    id={mark.authorId}
+                    name={mark.authorName}
+                    className="size-5 text-[0.5rem]"
+                  />
+                </button>
+              ))}
           </div>
-        )
+
+          <span className="shrink-0 font-mono text-xs text-zinc-300 tabular-nums">
+            {formatMoment(time)} / {formatMoment(duration)}
+          </span>
+        </div>
       )}
-      {still && !editing && <div className="h-4" />}
+      {footer}
+      {still && !footer && <div className="h-4" />}
     </section>
   );
 }

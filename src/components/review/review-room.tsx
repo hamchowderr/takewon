@@ -49,7 +49,7 @@ import { CompareButton, CompareStage } from "./compare-stage";
 import type { RoomData, Typing } from "@convex/lib/typing";
 
 import { CommentPanel } from "./comment-panel";
-import { useFrameDrawing } from "./frame-drawing";
+import { MarkTools, useFrameDrawing } from "./frame-drawing";
 import { type Typist, useTypingSignal } from "./typing";
 import { AGENT_PERSON, Face, type Person } from "./person";
 import { ShareDialog } from "./share-dialog.paid";
@@ -289,7 +289,7 @@ function ClipWorkspace({
   function pick(id: string | null) {
     setActive(id);
     const root = threads.find((thread) => thread.root.id === id)?.root;
-    if (root?.drawing && !sketch.composer.drawing) {
+    if (root?.drawing && !sketch.marking) {
       video.current?.pause();
       seek(root.time);
     }
@@ -344,6 +344,7 @@ function ClipWorkspace({
         onPlaying={setPlaying}
         onSeek={seek}
         drawing={sketch.stage}
+        footer={<MarkTools {...sketch.tools} />}
         onMark={(mark) => {
           video.current?.pause();
           seek(mark.time);

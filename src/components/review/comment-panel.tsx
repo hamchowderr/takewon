@@ -223,7 +223,7 @@ export function CommentPanel({
   onAskAgain?: (id: string) => void;
   /** Someone outside the team, through a share link: no resolving, no tagging. */
   guest?: boolean;
-  /** Drawing on the frame with the next comment. */
+  /** The marks on the frame going with the next comment. */
   drawing?: ComposerDrawing;
   /** Others writing on this clip and version right now. */
   typing?: Typist[];
@@ -456,36 +456,22 @@ export function CommentPanel({
           onFocus={onComposerFocus}
           onTyping={(active) => onTyping?.(null, active)}
           onSend={(body) => onSend(body)}
+          focusKey={drawing?.count}
           tools={
-            drawing && (
-              <>
-                <Button
+            drawing &&
+            drawing.count > 0 && (
+              <span className="bg-primary/10 text-primary inline-flex h-6 items-center gap-1 rounded-md pr-0.5 pl-1.5 text-xs font-medium">
+                <PenLine className="size-3" aria-hidden="true" />
+                {drawing.label}
+                <button
                   type="button"
-                  variant={drawing.drawing ? "secondary" : "ghost"}
-                  size={drawing.count > 0 ? "sm" : "icon-sm"}
-                  aria-label="Draw on the frame"
-                  data-tour-step-id="tour-review-draw"
-                  aria-pressed={drawing.drawing}
-                  onClick={drawing.onToggle}
-                  className={drawing.count > 0 ? "h-7 gap-1 px-2 text-xs" : undefined}
+                  aria-label="Remove the marks"
+                  onClick={drawing.onRemove}
+                  className="hover:bg-primary/15 focus-visible:ring-ring/50 rounded p-0.5 outline-none focus-visible:ring-2"
                 >
-                  <PenLine />
-                  {drawing.count > 0 && (
-                    <span>{drawing.count === 1 ? "1 mark" : `${drawing.count} marks`}</span>
-                  )}
-                </Button>
-                {drawing.count > 0 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Remove the drawing"
-                    onClick={drawing.onRemove}
-                  >
-                    <X />
-                  </Button>
-                )}
-              </>
+                  <X className="size-3" />
+                </button>
+              </span>
             )
           }
         />

@@ -303,12 +303,13 @@ test("tagging @Agent gets the agent's answer in the thread, for everyone", async
 });
 
 test("a drawing on the paused frame goes with the comment and shows for the team", async () => {
+  // The agent's answer from the test before pops up over the clip; let it go first.
+  await expect(maya.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 30_000 });
   await seek(maya, 4);
-  await comments(maya).getByRole("button", { name: "Draw on the frame" }).click();
-  const tools = maya.getByRole("toolbar", { name: "Drawing tools" });
+  const tools = maya.getByRole("toolbar", { name: "Mark the frame" });
+  // The marking tools sit under the clip, with the timeline still there.
   await expect(tools).toBeVisible();
-  // The tools take the timeline's place while drawing.
-  await expect(stage(maya).getByRole("slider")).toHaveCount(0);
+  await expect(stage(maya).getByRole("slider")).toHaveCount(1);
   await tools.getByRole("button", { name: "Box" }).click();
   await tools.getByRole("button", { name: "Yellow" }).click();
 
@@ -323,10 +324,9 @@ test("a drawing on the paused frame goes with the comment and shows for the team
   await maya.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4, { steps: 8 });
   await maya.mouse.up();
   await expect(area.locator('[data-shape="box"]')).toHaveCount(1);
-  await tools.getByRole("button", { name: "Done" }).click();
-  await expect(comments(maya).getByRole("button", { name: "Draw on the frame" })).toContainText(
-    "1 mark",
-  );
+  // The comment box names the mark it will send.
+  await expect(comments(maya).getByRole("button", { name: "Remove the marks" })).toBeVisible();
+  await expect(comments(maya).getByText("Box", { exact: true })).toBeVisible();
   await commentBox(maya).fill("Keep this corner clear for the lower third.");
   await commentBox(maya).press("Enter");
 
@@ -531,8 +531,8 @@ test("the comments keep a fixed width and a tall clip fills the stage's height",
   const picture = await clip.locator("video").boundingBox();
   const box = await clip.boundingBox();
   const panel = await comments(jordan).boundingBox();
-  // The clip fills the stage's height, centred in it.
-  expect(picture!.height).toBeGreaterThan(box!.height * 0.75);
+  // The clip fills the stage's height, centred in it, above the timeline and the marking tools.
+  expect(picture!.height).toBeGreaterThan(box!.height * 0.7);
   expect(Math.abs(picture!.x + picture!.width / 2 - (box!.x + box!.width / 2))).toBeLessThan(4);
   // The comments keep 25rem beside the stage, which takes the rest of the row.
   expect(panel!.width).toBe(400);

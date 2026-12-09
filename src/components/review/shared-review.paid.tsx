@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { ClipStage, isStill, type Mark } from "./clip-stage";
 import { CompareButton, CompareStage } from "./compare-stage";
 import { CommentPanel } from "./comment-panel";
-import { useFrameDrawing } from "./frame-drawing";
+import { MarkTools, useFrameDrawing } from "./frame-drawing";
 import { ClipList, type Here, HereNow } from "./review-room";
 import { type Typist, useTypingSignal } from "./typing";
 import { readStored, writeStored } from "@/lib/stored";
@@ -237,7 +237,7 @@ function Workspace({
   function pick(id: string | null) {
     setActive(id);
     const root = threads.find((thread) => thread.root.id === id)?.root;
-    if (root?.drawing && !sketch.composer.drawing) {
+    if (root?.drawing && !sketch.marking) {
       video.current?.pause();
       seek(root.time);
     }
@@ -272,6 +272,7 @@ function Workspace({
         onPlaying={setPlaying}
         onSeek={seek}
         drawing={sketch.stage}
+        footer={<MarkTools {...sketch.tools} />}
         onMark={(mark) => {
           video.current?.pause();
           seek(mark.time);

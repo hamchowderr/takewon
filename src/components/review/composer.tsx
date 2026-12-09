@@ -9,7 +9,7 @@ import {
 } from "@takewon/review-core";
 import { ArrowUp, AtSign } from "lucide-react";
 import posthog from "posthog-js";
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,7 @@ export function Composer({
   onFocus,
   onSend,
   tools,
+  focusKey,
   onTyping,
 }: {
   people: Person[];
@@ -48,8 +49,10 @@ export function Composer({
   onFocus?: () => void;
   /** Resolves to whether the comment was saved; the text is kept when it was not. */
   onSend: (body: string) => Promise<boolean>;
-  /** More buttons beside "Tag a teammate", such as drawing on the frame. */
+  /** More beside "Tag a teammate", such as the marks going with the comment. */
   tools?: ReactNode;
+  /** Moves the cursor into the box whenever it changes to a number above 0. */
+  focusKey?: number;
   /** Told when writing starts or goes on (true) and when it stops (false). */
   onTyping?: (active: boolean) => void;
 }) {
@@ -60,6 +63,11 @@ export function Composer({
   const [dismissed, setDismissed] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
+
+  // A new mark on the frame is followed by writing about it.
+  useEffect(() => {
+    if (focusKey) field.current?.focus();
+  }, [focusKey]);
 
   const query = dismissed === text ? null : mentionQuery(text);
   const offered = query === null ? [] : matchPeople(query, people).slice(0, 6);
