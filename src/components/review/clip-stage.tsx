@@ -195,11 +195,11 @@ export function ClipStage({
               step={0.05}
               value={Math.min(time, duration > 0 ? duration : 0)}
               onChange={(event) => onSeek(Number(event.target.value))}
-              className="absolute inset-0 w-full cursor-pointer opacity-0"
+              className="peer absolute inset-0 w-full cursor-pointer opacity-0"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 h-3.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+              className="pointer-events-none absolute top-1/2 h-3.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white peer-focus-visible:ring-3 peer-focus-visible:ring-white/60"
               style={{ left: `${momentPercent(time, duration)}%` }}
             />
             {duration > 0 &&
@@ -210,7 +210,7 @@ export function ClipStage({
                   onClick={() => onMark(mark)}
                   aria-label={`${mark.authorName}'s comment at ${formatMoment(mark.time)}`}
                   className={cn(
-                    "absolute -top-6 -translate-x-1/2 rounded-full outline-none transition-transform hover:z-10 hover:scale-110 focus-visible:ring-3 focus-visible:ring-white/60",
+                    "absolute -top-6 -translate-x-1/2 rounded-full outline-none transition-transform before:absolute before:-inset-1.5 hover:z-10 hover:scale-110 focus-visible:ring-3 focus-visible:ring-white/60 motion-reduce:hover:scale-100 pointer-coarse:before:-inset-3",
                     mark.resolved && "opacity-45",
                     activeMark === mark.id && "z-10 scale-110 ring-2 ring-white",
                   )}

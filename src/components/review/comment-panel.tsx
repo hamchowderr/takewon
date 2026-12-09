@@ -462,14 +462,14 @@ export function CommentPanel({
           tools={
             drawing &&
             drawing.count > 0 && (
-              <span className="bg-primary/10 text-primary inline-flex h-6 items-center gap-1 rounded-md pr-0.5 pl-1.5 text-xs font-medium">
+              <span className="bg-accent text-accent-foreground inline-flex h-6 items-center gap-1 rounded-md pr-0.5 pl-1.5 text-xs font-medium">
                 <PenLine className="size-3" aria-hidden="true" />
                 {drawing.label}
                 <button
                   type="button"
                   aria-label="Remove the marks"
                   onClick={drawing.onRemove}
-                  className="hover:bg-primary/15 focus-visible:ring-ring/50 rounded p-0.5 outline-none focus-visible:ring-2"
+                  className="hover:bg-selected focus-visible:ring-ring/50 relative rounded p-0.5 outline-none before:absolute before:-inset-2 focus-visible:ring-2 pointer-coarse:before:-inset-3"
                 >
                   <X className="size-3" />
                 </button>

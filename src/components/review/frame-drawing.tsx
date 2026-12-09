@@ -239,7 +239,7 @@ export function MarkTools({
       data-tour-step-id="tour-review-draw"
       className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-1 pb-4"
     >
-      <span className="text-xs text-zinc-500 max-sm:hidden">Mark the frame</span>
+      <span className="text-xs text-zinc-400 max-sm:hidden">Mark the frame</span>
       <div className="flex items-center gap-0.5">
         {TOOLS.map(({ tool: name, label, icon: Icon }) => (
           <button
@@ -263,7 +263,7 @@ export function MarkTools({
             aria-pressed={color === name}
             onClick={() => onColor(name)}
             className={cn(
-              "size-4 rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-white/60 pointer-coarse:size-6",
+              "size-4 rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:hover:scale-100 pointer-coarse:size-8",
               color === name && "ring-2 ring-white ring-offset-2 ring-offset-zinc-950",
             )}
             style={{ backgroundColor: DRAW_COLORS[name] }}
