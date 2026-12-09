@@ -1,4 +1,7 @@
-import { typeNameOf } from "@takewon/automation-core";
+import { getNodeType, typeNameOf } from "@takewon/automation-core";
+import { RUN_APP_URI } from "./mcpContent";
+import { icon } from "./mcpIcons";
+import type { McpTool } from "./mcpServer";
 
 /**
  * ChatGPT's directory asks that every operation ChatGPT can set off is a tool of its own,
@@ -17,12 +20,10 @@ export const CHATGPT_STEPS: { type: string; tool: string }[] = [
   { type: "cleanup", tool: "clean_up_recording" },
   { type: "chapters", tool: "write_chapters" },
   { type: "subtitles", tool: "translate_subtitles" },
-  { type: "edit-style", tool: "edit_in_a_style" },
   { type: "broll", tool: "add_broll" },
   { type: "motion", tool: "add_motion_graphics" },
   { type: "sound-effects", tool: "add_sound_effects" },
   { type: "carousel", tool: "carousel_from_video" },
-  { type: "export", tool: "export_for_editors" },
   { type: "step:video-caption", tool: "caption_video" },
   { type: "step:video-reframe", tool: "follow_the_speaker" },
   { type: "step:video-trim", tool: "trim_video" },
@@ -88,3 +89,61 @@ export function isChatgptClient(redirectUris: string[]): boolean {
     }
   });
 }
+
+type Schema = { properties?: Record<string, unknown>; required?: string[] };
+
+/**
+ * One tool for each editing step ChatGPT may use. Each does that one step on one file, with
+ * the step's own settings as its inputs (the file it works on is left out: the run fills
+ * it in), and returns the run, for check_run.
+ */
+export function chatgptStepTools(): McpTool[] {
+  return CHATGPT_STEPS.map(({ type, tool }) => {
+    const nodeType = getNodeType(type)!;
+    const settings = nodeType.settings as Schema;
+    const properties = { ...(settings.properties ?? {}) };
+    if (nodeType.automatic) delete properties[nodeType.automatic];
+    const required = (settings.required ?? []).filter((name) => name !== nodeType.automatic);
+    return {
+      name: tool,
+      title: nodeType.title,
+      description: `${nodeType.description} Does this one step now, on one file: an upload (upload_id from list_uploads) or a file link (file_url). The other inputs are its settings; left out, each one takes its default or the team's own from Settings. The files it makes stay in takewon. Returns the run, for check_run.`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          upload_id: {
+            type: "string",
+            description: "One of the team's uploads, from list_uploads.",
+          },
+          file_url: { type: "string", description: "Or a link to a file, starting with https://." },
+          ...properties,
+        },
+        ...(required.length > 0 ? { required } : {}),
+        additionalProperties: false,
+      },
+      readOnly: false,
+      destructive: false,
+      openWorld: true,
+      appUri: RUN_APP_URI,
+      icons: icon("film"),
+      outputSchema: {
+        type: "object",
+        properties: {
+          run_id: { type: "string" },
+          automation: { type: "string" },
+          status: { type: "string" },
+          address: { type: "string" },
+        },
+        required: ["run_id", "automation", "status", "address"],
+      },
+    };
+  });
+}
+
+/** The step a ChatGPT step tool does, by the tool's name; undefined for any other tool. */
+export function stepOfTool(name: string): string | undefined {
+  return CHATGPT_STEPS.find((step) => step.tool === name)?.type;
+}
+
+/** The automation a team's one-step runs from ChatGPT are kept under, made on first use. */
+export const CHATGPT_EDITS = "Edits From ChatGPT";

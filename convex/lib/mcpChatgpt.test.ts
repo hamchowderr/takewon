@@ -4,7 +4,9 @@ import {
   allowedInChatgpt,
   CHATGPT_STEPS,
   chatgptIndex,
+  chatgptStepTools,
   isChatgptClient,
+  stepOfTool,
   stepsNotForChatgpt,
 } from "./mcpChatgpt";
 
@@ -67,5 +69,23 @@ describe("what ChatGPT may use", () => {
     expect(isChatgptClient(["https://claude.ai/api/mcp/auth_callback"])).toBe(false);
     expect(isChatgptClient(["https://notchatgpt.com/cb", "not a url"])).toBe(false);
     expect(isChatgptClient([])).toBe(false);
+  });
+
+  test("gives each step tool the step's own settings, without the file it is handed", () => {
+    const tools = chatgptStepTools();
+    expect(tools).toHaveLength(CHATGPT_STEPS.length);
+    for (const tool of tools) {
+      const type = stepOfTool(tool.name)!;
+      const automatic = getNodeType(type)!.automatic;
+      const schema = tool.inputSchema as {
+        properties: Record<string, unknown>;
+        required?: string[];
+      };
+      expect(schema.properties).toHaveProperty("upload_id");
+      if (automatic) expect(schema.properties).not.toHaveProperty(automatic);
+      expect(tool).toMatchObject({ readOnly: false, destructive: false, openWorld: true });
+      expect(tool.description.length).toBeGreaterThan(80);
+    }
+    expect(stepOfTool("start_automation")).toBeUndefined();
   });
 });

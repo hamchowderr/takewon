@@ -887,6 +887,60 @@ describe("the MCP server in ChatGPT", () => {
     expect(refused.text).toContain("only be run in takewon");
   });
 
+  test("gets a tool for each editing step, with the step's settings as its inputs", async () => {
+    const { t, key } = await chatgpt();
+    const { body } = await rpc(t, key, "tools/list");
+    const tools = body.result.tools as {
+      name: string;
+      inputSchema: { properties: Record<string, unknown>; required?: string[] };
+      annotations: Record<string, boolean>;
+    }[];
+    const caption = tools.find((tool) => tool.name === "caption_video")!;
+    expect(Object.keys(caption.inputSchema.properties)).toEqual(
+      expect.arrayContaining(["upload_id", "file_url", "caption_style", "settings"]),
+    );
+    // The file the step works on comes from upload_id or file_url, not its own setting.
+    expect(caption.inputSchema.properties).not.toHaveProperty("video_url");
+    expect(caption.inputSchema.required ?? []).not.toContain("video_url");
+    expect(caption.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    expect(tools.map((tool) => tool.name)).toEqual(
+      expect.arrayContaining(["make_clips", "follow_the_speaker", "start_automation"]),
+    );
+  });
+
+  test("does one step on a file, kept under one automation for edits from ChatGPT", async () => {
+    const { t, team, uploadId, key } = await chatgpt();
+    const first = await call(t, key, "caption_video", {
+      upload_id: uploadId,
+      caption_style: "Bold",
+    });
+    expect(first.isError).toBe(false);
+    expect(first.data).toMatchObject({ automation: "Caption video", status: "running" });
+    const second = await call(t, key, "trim_video", { upload_id: uploadId, end: "00:00:10" });
+    expect(second.isError).toBe(false);
+    const runs = await t.run(async (ctx) =>
+      Promise.all([first, second].map((each) => ctx.db.get(each.data.run_id as Id<"runs">))),
+    );
+    expect(runs.map((run) => run?.automationName)).toEqual(["Caption video", "Trim video"]);
+    expect(runs[0]?.automationId).toBe(runs[1]?.automationId);
+    expect(runs[0]?.nodes).toMatchObject([
+      { kind: "step", stepId: "video-caption", input: { caption_style: "Bold" } },
+    ]);
+    const kept = await t.run((ctx) => ctx.db.get(runs[0]!.automationId));
+    expect(kept).toMatchObject({
+      organizationId: team,
+      name: "Edits From ChatGPT",
+      enabled: false,
+    });
+
+    const noFile = await call(t, key, "caption_video", {});
+    expect(noFile.isError).toBe(true);
+    expect(noFile.text).toContain("upload_id");
+    const notOurs = await call(t, key, "make_clips", { upload_id: "nope", platform: "TikTok" });
+    expect(notOurs.isError).toBe(true);
+    expect(notOurs.text).toContain("no upload with that id");
+  });
+
   test("other agents keep every step", async () => {
     const { t, automationId, uploadId, key } = await setUp();
     expect((await call(t, key, "list_step_types")).data.index).toContain("step:storage-upload-s3");
@@ -909,6 +963,15 @@ describe("the MCP server in ChatGPT", () => {
       upload_id: uploadId,
     });
     expect(started.isError).toBe(false);
+    const { body } = await rpc(t, key, "tools/list");
+    const names = (body.result.tools as { name: string }[]).map((tool) => tool.name);
+    expect(names).not.toContain("caption_video");
+    const unknown = await rpc(t, key, "tools/call", {
+      name: "caption_video",
+      arguments: { upload_id: uploadId },
+    });
+    expect(JSON.stringify(unknown.body)).toContain("caption_video");
+    expect(unknown.body.result?.structuredContent).toBeUndefined();
   });
 });
 
