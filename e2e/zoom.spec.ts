@@ -143,7 +143,7 @@ test("an owner connects the whole Zoom account and every host's meetings come in
   };
   await fetch(`${ZOOM}/stand-in/user`, { method: "POST", body: JSON.stringify(admin) });
   await page.goto("/settings/integrations/zoom");
-  const whole = page.getByRole("region", { name: "Whole Zoom Account" });
+  const whole = page.getByRole("region", { name: "Whole Zoom Account (Admin)" });
   await whole.getByRole("button", { name: "Connect Whole Zoom Account" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations\/zoom$/, { timeout: 30_000 });
   await expect(page.getByText(/The whole Zoom account is connected/)).toBeVisible();

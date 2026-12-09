@@ -221,8 +221,8 @@ export function ZoomCard() {
           </section>
 
           {zoom.accountReady && (
-            <section className="flex flex-col gap-3" aria-label="Whole Zoom Account">
-              <p className="text-sm font-medium">Whole Zoom Account</p>
+            <section className="flex flex-col gap-3" aria-label="Whole Zoom Account (Admin)">
+              <p className="text-sm font-medium">Whole Zoom Account (Admin)</p>
               {zoom.wholeAccount ? (
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <span>
@@ -257,9 +257,9 @@ export function ZoomCard() {
               ) : (
                 <>
                   <p className="text-muted-foreground text-sm">
-                    A Zoom account admin can connect the whole Zoom account once. Then the cloud
-                    recordings of every host in it come into the Library, without each person
-                    connecting.
+                    A Zoom account admin can connect the whole Zoom account once, through the
+                    takewon for Admins app in Zoom. Then the cloud recordings of every host in it
+                    come into the Library, without each person connecting.
                   </p>
                   {zoom.canManage ? (
                     <div>
