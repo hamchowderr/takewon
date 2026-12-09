@@ -5,6 +5,7 @@
 //   APP_URL=… DEMO_EMAIL=… DEMO_PASSWORD=… node scripts/videos/site/setup.mjs
 //
 // The demo person must already exist and have a confirmed email on that backend (see README).
+import { execFileSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
@@ -24,6 +25,27 @@ async function download() {
   for (const clip of FOOTAGE) {
     const file = join(FOOTAGE_DIR, clip.file);
     if (existsSync(file)) continue;
+    if (clip.from !== undefined) {
+      // Only a part of a long recording: ffmpeg reads just that stretch over the network.
+      execFileSync("ffmpeg", [
+        "-v",
+        "error",
+        "-y",
+        "-ss",
+        String(clip.from),
+        "-t",
+        String(clip.seconds),
+        "-i",
+        clip.url,
+        "-c",
+        "copy",
+        "-movflags",
+        "+faststart",
+        file,
+      ]);
+      console.log(`downloaded part of ${clip.file}`);
+      continue;
+    }
     const response = await fetch(clip.url);
     if (!response.ok) throw new Error(`${clip.url}: ${response.status}`);
     await pipeline(Readable.fromWeb(response.body), createWriteStream(file));
@@ -183,21 +205,22 @@ for (const { name, on, follows, drop } of AUTOMATIONS) {
   }
 }
 
-await page.goto(await footageUrl(page, app.origin, FOOTAGE[0].file.replace(/\.mp4$/, "")));
-await settled(page);
-// The file's Runs tab lists every automation that has run on it.
-await page.getByRole("tab", { name: "Runs" }).click();
-await page.waitForTimeout(1500);
-const ran = await page.getByRole("tabpanel").innerText();
-for (const { name } of AUTOMATIONS.filter((a) => a.kit)) {
-  if (ran.includes(name)) continue;
+// Kits run once on their footage, so their results are there to show. Each file's Runs tab
+// lists every automation that has run on it.
+for (const { name, footage } of AUTOMATIONS.filter((a) => a.kit)) {
+  const title = footage ?? FOOTAGE[0].file.replace(/\.mp4$/, "");
+  await page.goto(await footageUrl(page, app.origin, title));
+  await settled(page);
+  await page.getByRole("tab", { name: "Runs" }).click();
+  await page.waitForTimeout(1500);
+  if ((await page.getByRole("tabpanel").innerText()).includes(name)) continue;
   await page.getByRole("button", { name: "Run an automation" }).click();
   await page.getByRole("menuitem", { name }).click();
   await page
     .getByText(new RegExp(`${name}.*(running|started)`, "i"))
     .first()
     .waitFor({ timeout: 30_000 });
-  console.log(`running ${name} on the footage`);
+  console.log(`running ${name} on ${title}`);
   await page.waitForTimeout(2000);
 }
 

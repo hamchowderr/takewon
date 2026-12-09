@@ -245,6 +245,25 @@ async function clipRuns(page) {
     );
 }
 
+const NEWS = "Crew-11 news conference";
+const FOLLOW = "Vertical That Follows The Speaker";
+let earlierFollows = [];
+
+/** Links to the follow-the-speaker runs on the news conference's Runs tab. */
+async function followRuns(page) {
+  await page.getByRole("tab", { name: "Runs" }).click();
+  const panel = page.getByRole("tabpanel");
+  await panel.waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(1200);
+  return panel
+    .locator('a[href*="/runs/"]')
+    .evaluateAll(
+      (links, name) =>
+        links.filter((a) => a.innerText.trim().startsWith(name)).map((a) => a.getAttribute("href")),
+      FOLLOW,
+    );
+}
+
 const title = FOOTAGE[0].file.replace(/\.mp4$/, "");
 const footage = (page, origin) => footageUrl(page, origin, title);
 const carousel = (page, origin) => footageUrl(page, origin, `${title} carousel slides`);
@@ -621,6 +640,49 @@ export const SCENES = [
     },
     async cleanup(page, { origin }) {
       await removeTemplateCopies(page, origin);
+    },
+  },
+  {
+    // Feature card "Follow the speaker": the news conference is run through Vertical That
+    // Follows The Speaker, and the vertical clip it made plays, keeping the speaker in frame.
+    name: "follow",
+    async prepare(page, { origin }) {
+      await page.goto(await footageUrl(page, origin, NEWS));
+      await settled(page);
+      earlierFollows = await followRuns(page);
+    },
+    async run(page, { origin, ready }) {
+      await page.goto(await footageUrl(page, origin, NEWS));
+      await settled(page);
+      await showFrame(page, 3);
+      await ready();
+      await page.waitForTimeout(1500);
+      await press(page, page.getByRole("button", { name: "Run an automation" }), { pause: 700 });
+      await press(page, page.getByRole("menuitem", { name: FOLLOW }), { pause: 1500 });
+      let fresh = "";
+      for (let i = 0; i < 30 && !fresh; i++) {
+        fresh = (await followRuns(page)).find((href) => !earlierFollows.includes(href)) ?? "";
+        if (!fresh) await page.waitForTimeout(1000);
+      }
+      if (!fresh) throw new Error("The follow-the-speaker run never showed on the Runs tab.");
+      await press(page, page.locator(`a[href="${fresh}"]`).first(), { pause: 0 });
+      await page.getByText("What happened").first().waitFor({ timeout: 30_000 });
+      await runFinishes(page, 300_000);
+      await page.waitForTimeout(1500);
+      await glide(page, 420);
+      await page.waitForTimeout(800);
+      const made = page.locator("main button", { has: page.locator("video") }).first();
+      await press(page, made, { pause: 1500 });
+      await page.evaluate(() => {
+        const video = [...document.querySelectorAll("video")].pop();
+        if (video) {
+          // From where Zena Cardman answers, so the frame is seen following her.
+          video.muted = true;
+          video.currentTime = 12;
+          void video.play();
+        }
+      });
+      await page.waitForTimeout(9000);
     },
   },
   {

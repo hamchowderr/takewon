@@ -13,6 +13,13 @@ export const FOOTAGE = [
     file: "Meet Zena Cardman.mp4",
     url: "https://images-assets.nasa.gov/video/Crew11CardmanProfile_4K/Crew11CardmanProfile_4K~medium.mp4",
   },
+  {
+    // 50 seconds of the crew's news conference: the wide shot, then Zena Cardman answering.
+    file: "Crew-11 news conference.mp4",
+    url: "https://images-assets.nasa.gov/video/iss074m260211914_NASA%E2%80%99s_SpaceX_Crew-11_Post-Flight_News_Conference_260121/iss074m260211914_NASA%E2%80%99s_SpaceX_Crew-11_Post-Flight_News_Conference_260121~medium.mp4",
+    from: 1176,
+    seconds: 50,
+  },
 ];
 
 /** Ready-made automations the demo team has, and runs on its footage so the kits have results. */
@@ -20,6 +27,8 @@ export const AUTOMATIONS = [
   // Kits: run once on the footage so their results are in the Library.
   { name: "Branded Thumbnails For Finished Videos", kit: true },
   { name: "Carousel From A Video", kit: true },
+  // Off, so it runs only when started by hand, here on the news conference.
+  { name: "Vertical That Follows The Speaker", kit: true, footage: "Crew-11 news conference" },
   // Switched on, so an upload starts it (the hero's live run).
   { name: "Clips For Social", on: true },
   // Follows Clips For Social and puts the team logo on every clip.
