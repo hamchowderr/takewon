@@ -537,6 +537,13 @@ test("the comments keep a fixed width and a tall clip fills the stage's height",
   // The comments keep 25rem beside the stage, which takes the rest of the row.
   expect(panel!.width).toBe(400);
   expect(panel!.x).toBeGreaterThan(box!.x + box!.width);
+  // The comment box grows with a long comment instead of hiding its first lines.
+  const writing = commentBox(jordan);
+  await writing.fill("A long note that wraps. ".repeat(8));
+  expect(
+    await writing.evaluate((field) => field.scrollHeight - field.clientHeight),
+  ).toBeLessThanOrEqual(1);
+  await writing.fill("");
   // The room fits the window exactly: the page itself does not scroll.
   expect(
     await jordan
