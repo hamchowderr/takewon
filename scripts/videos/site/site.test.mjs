@@ -77,6 +77,7 @@ test("records the carousel kit beside effects and thumbnails", () => {
       "schedule",
       "templates",
       "follow",
+      "editors",
       "effects",
       "thumbnails",
       "carousels",

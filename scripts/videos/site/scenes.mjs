@@ -686,6 +686,38 @@ export const SCENES = [
     },
   },
   {
+    // Feature card "Editors": a finished Clips For Social run opens in an editing app: the
+    // timeline for Premiere Pro and DaVinci Resolve, one for Final Cut Pro, and the clips.
+    name: "editors",
+    prepare: open("/runs"),
+    async run(page, { origin, ready }) {
+      await page.goto(`${origin}/runs`);
+      await settled(page);
+      // The newest Clips For Social run, finished by now.
+      const done = page.locator('main a[href*="/runs/"]', { hasText: "Clips For Social" });
+      await done.first().waitFor({ timeout: 30_000 });
+      await ready();
+      await page.waitForTimeout(1000);
+      await press(page, done.first(), { pause: 600 });
+      await page.getByRole("button", { name: "Open in editor" }).waitFor({ timeout: 30_000 });
+      await settled(page);
+      await page.waitForTimeout(1500);
+      await press(page, page.getByRole("button", { name: "Open in editor" }), { pause: 1500 });
+      const dialog = page.getByRole("dialog");
+      for (const row of ["Clips For Social.xml", "Clips For Social.fcpxml", "Finished clips"]) {
+        const line = dialog.getByText(row).first();
+        const box = await line.boundingBox();
+        if (box)
+          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 16 });
+        await page.waitForTimeout(1400);
+      }
+      const all = dialog.getByRole("button", { name: "Download everything" });
+      const box = await all.boundingBox();
+      if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 16 });
+      await page.waitForTimeout(2200);
+    },
+  },
+  {
     // Effects: one library of motion graphics, transitions, captions, looks, sounds,
     // edit styles and kits, Takewon's own beside the team's.
     name: "effects",
