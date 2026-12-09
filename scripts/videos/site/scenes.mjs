@@ -55,6 +55,48 @@ async function showFrame(page, seconds) {
     .catch(() => {});
 }
 
+
+const CLIP_FOLDER = "/files?path=Finished%2FBrand%20Every%20Clip%2F";
+const CLIP = "Crew interview with logo.mp4";
+const TEASER = "Crew interview teaser.mp4";
+
+/** Opens a file row's menu and picks one action. */
+async function rowAction(page, name, action) {
+  await page.locator("tr", { hasText: name }).getByRole("button").last().click();
+  await page.getByRole("menuitem", { name: action }).click();
+  return page.getByRole("dialog");
+}
+
+/** Puts the Files scene back as it starts: the clip under its first name, no TikTok folder. */
+async function resetFiles(page, origin) {
+  const at = async (path) => {
+    await page.goto(origin + path);
+    await settled(page);
+    await page.waitForTimeout(1500);
+  };
+  await at(CLIP_FOLDER);
+  if (await page.locator("tr", { hasText: "TikTok" }).count()) {
+    await at(`${CLIP_FOLDER}TikTok%2F`);
+    if (await page.locator("tr", { hasText: TEASER }).count()) {
+      const move = await rowAction(page, TEASER, "Move to…");
+      await move.getByRole("button", { name: "Brand Every Clip" }).click();
+      await move.getByRole("button", { name: /^Move to/ }).click();
+      await move.waitFor({ state: "hidden" });
+    }
+    await at(CLIP_FOLDER);
+    const del = await rowAction(page, "TikTok", "Delete");
+    await del.getByRole("button", { name: "Delete", exact: true }).click();
+    await del.waitFor({ state: "hidden" });
+    await at(CLIP_FOLDER);
+  }
+  if (await page.locator("tr", { hasText: TEASER }).count()) {
+    const rename = await rowAction(page, TEASER, "Rename");
+    await rename.locator("input").fill(CLIP);
+    await rename.getByRole("button", { name: "Rename", exact: true }).click();
+    await rename.waitFor({ state: "hidden" });
+  }
+}
+
 const title = FOOTAGE[0].file.replace(/\.mp4$/, "");
 const footage = (page, origin) => footageUrl(page, origin, title);
 const carousel = (page, origin) => footageUrl(page, origin, `${title} carousel slides`);
@@ -263,6 +305,54 @@ export const SCENES = [
         await page.waitForTimeout(900);
       }
       await page.waitForTimeout(1800);
+    },
+  },
+  {
+    // Feature card "Files": a TikTok folder is made beside the finished clips, a captioned
+    // clip is renamed and moved into it.
+    name: "files",
+    async prepare(page, { origin }) {
+      await resetFiles(page, origin);
+    },
+    async run(page, { origin, ready }) {
+      await page.goto(origin + CLIP_FOLDER);
+      await settled(page);
+      await page.locator("tr", { hasText: CLIP }).waitFor({ timeout: 30_000 });
+      await ready();
+      await page.waitForTimeout(1200);
+      await press(page, page.getByRole("button", { name: "New folder" }), { pause: 800 });
+      const name = page.getByRole("dialog").locator("input");
+      await name.pressSequentially("TikTok", { delay: 110 });
+      await press(page, page.getByRole("button", { name: "Create folder" }), { pause: 600 });
+      await page.locator("tr", { hasText: "TikTok" }).waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(1000);
+      const row = page.locator("tr", { hasText: CLIP });
+      await press(page, row.getByRole("button").last(), { pause: 600 });
+      await press(page, page.getByRole("menuitem", { name: "Rename" }), { pause: 700 });
+      const rename = page.getByRole("dialog").locator("input");
+      await rename.press("ControlOrMeta+a");
+      // The extension stays as it is; only the name is typed.
+      await rename.pressSequentially(TEASER.replace(/\.mp4$/, ""), { delay: 70 });
+      await press(page, page.getByRole("dialog").getByRole("button", { name: "Rename", exact: true }), {
+        pause: 1800,
+      });
+      const teaser = page.locator("tr", { hasText: TEASER });
+      await press(page, teaser.getByRole("button").last(), { pause: 600 });
+      await press(page, page.getByRole("menuitem", { name: "Move to…" }), { pause: 900 });
+      const move = page.getByRole("dialog");
+      await move.getByRole("button", { name: "TikTok" }).waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(700);
+      await press(page, move.getByRole("button", { name: "TikTok" }), { pause: 1000 });
+      await press(page, move.getByRole("button", { name: /^Move to TikTok/ }), { pause: 600 });
+      await page.locator("tr", { hasText: TEASER }).waitFor({ state: "detached", timeout: 20_000 });
+      await page.waitForTimeout(900);
+      const folder = page.locator("tr", { hasText: "TikTok" }).getByText("TikTok");
+      const box = await folder.boundingBox();
+      if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 18 });
+      await page.waitForTimeout(300);
+      await folder.dblclick();
+      await page.locator("tr", { hasText: TEASER }).waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(2500);
     },
   },
   {
