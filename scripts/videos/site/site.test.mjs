@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 import { appFrom, tileMatches } from "./app.mjs";
 import { SCENES } from "./scenes.mjs";
-import { encodeArgs, SITE_SIZE, viewportFor } from "./video.mjs";
+import { encodeArgs, FAST_SECONDS, SITE_SIZE, videoFilter, viewportFor } from "./video.mjs";
 
 test("records the app at its own size and encodes to the site's 1600x1000", () => {
   const { viewport, size } = viewportFor();
@@ -78,9 +78,28 @@ test("records the carousel kit beside effects and thumbnails", () => {
       "templates",
       "follow",
       "editors",
+      "alerts",
       "effects",
       "thumbnails",
       "carousels",
     ],
   );
+});
+
+test("plays a wait fast and the rest at normal speed", () => {
+  assert.equal(videoFilter()[0], "-vf");
+  const [flag, graph, map, out] = videoFilter([[10, 70]]);
+  assert.equal(flag, "-filter_complex");
+  assert.deepEqual([map, out], ["-map", "[v]"]);
+  assert.match(graph, /trim=start=0:end=10,setpts=\(PTS-STARTPTS\)\/1\.000\[p0\]/);
+  // Sixty seconds of waiting last FAST_SECONDS.
+  assert.match(
+    graph,
+    new RegExp(
+      `trim=start=10:end=70,setpts=\\(PTS-STARTPTS\\)/${(60 / FAST_SECONDS).toFixed(3).replace(".", "\\.")}\\[p1\\]`,
+    ),
+  );
+  assert.match(graph, /trim=start=70,setpts/);
+  assert.match(graph, /concat=n=3:v=1:a=0,scale=1600:1000/);
+  assert.ok(encodeArgs("in.webm", "out.mp4", 1, [[10, 70]]).includes("-filter_complex"));
 });

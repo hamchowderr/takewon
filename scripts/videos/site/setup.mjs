@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 import { appFrom, footageUrl, LAUNCH, settled, signedInContext, TOUR_PAGES } from "./app.mjs";
-import { AUTOMATIONS, FOOTAGE, TEAM } from "./demo.mjs";
+import { AUTOMATIONS, FOOTAGE, IMPORTS, TEAM } from "./demo.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FOOTAGE_DIR = join(HERE, "out", "footage");
@@ -203,6 +203,14 @@ for (const { name, on, follows, drop } of AUTOMATIONS) {
       console.log(`switched on ${name}`);
     }
   }
+}
+
+for (const { name, file } of IMPORTS) {
+  if ((await own()).some(([, text]) => text.split("\n").some((l) => l.trim() === name))) continue;
+  await page.getByLabel("Automation file to import").setInputFiles(join(HERE, "demo", file));
+  await page.waitForURL(/\/automations\/[a-z0-9]{20,}/, { timeout: 30_000 }).catch(() => {});
+  await page.waitForTimeout(2000);
+  console.log(`imported ${name}`);
 }
 
 // Kits run once on their footage, so their results are there to show. Each file's Runs tab

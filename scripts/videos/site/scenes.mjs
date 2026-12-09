@@ -249,8 +249,11 @@ const NEWS = "Crew-11 news conference";
 const FOLLOW = "Vertical That Follows The Speaker";
 let earlierFollows = [];
 
-/** Links to the follow-the-speaker runs on the news conference's Runs tab. */
-async function followRuns(page) {
+const FAILING = "Clips To Our n8n";
+let earlierFailing = [];
+
+/** Links to the runs of one automation on the open file's Runs tab. */
+async function runsOnFile(page, name) {
   await page.getByRole("tab", { name: "Runs" }).click();
   const panel = page.getByRole("tabpanel");
   await panel.waitFor({ timeout: 30_000 });
@@ -258,9 +261,11 @@ async function followRuns(page) {
   return panel
     .locator('a[href*="/runs/"]')
     .evaluateAll(
-      (links, name) =>
-        links.filter((a) => a.innerText.trim().startsWith(name)).map((a) => a.getAttribute("href")),
-      FOLLOW,
+      (links, wanted) =>
+        links
+          .filter((a) => a.innerText.trim().startsWith(wanted))
+          .map((a) => a.getAttribute("href")),
+      name,
     );
 }
 
@@ -649,7 +654,7 @@ export const SCENES = [
     async prepare(page, { origin }) {
       await page.goto(await footageUrl(page, origin, NEWS));
       await settled(page);
-      earlierFollows = await followRuns(page);
+      earlierFollows = await runsOnFile(page, FOLLOW);
     },
     async run(page, { origin, ready }) {
       await page.goto(await footageUrl(page, origin, NEWS));
@@ -661,7 +666,8 @@ export const SCENES = [
       await press(page, page.getByRole("menuitem", { name: FOLLOW }), { pause: 1500 });
       let fresh = "";
       for (let i = 0; i < 30 && !fresh; i++) {
-        fresh = (await followRuns(page)).find((href) => !earlierFollows.includes(href)) ?? "";
+        fresh =
+          (await runsOnFile(page, FOLLOW)).find((href) => !earlierFollows.includes(href)) ?? "";
         if (!fresh) await page.waitForTimeout(1000);
       }
       if (!fresh) throw new Error("The follow-the-speaker run never showed on the Runs tab.");
@@ -715,6 +721,47 @@ export const SCENES = [
       const box = await all.boundingBox();
       if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 16 });
       await page.waitForTimeout(2200);
+    },
+  },
+  {
+    // Feature card "Alerts": a run sends its captioned clip to the team's n8n, which is down.
+    // The post is tried again and again (sped up), the run fails, and the Inbox says why.
+    name: "alerts",
+    async prepare(page, { origin }) {
+      await page.goto(await footageUrl(page, origin, NEWS));
+      await settled(page);
+      earlierFailing = await runsOnFile(page, FAILING);
+      await page.goto(`${origin}/inbox`);
+      await settled(page);
+    },
+    async run(page, { origin, ready, fast }) {
+      await page.goto(await footageUrl(page, origin, NEWS));
+      await settled(page);
+      await showFrame(page, 3);
+      await ready();
+      await page.waitForTimeout(1200);
+      await press(page, page.getByRole("button", { name: "Run an automation" }), { pause: 700 });
+      await press(page, page.getByRole("menuitem", { name: FAILING }), { pause: 1500 });
+      let fresh = "";
+      for (let i = 0; i < 30 && !fresh; i++) {
+        fresh =
+          (await runsOnFile(page, FAILING)).find((href) => !earlierFailing.includes(href)) ?? "";
+        if (!fresh) await page.waitForTimeout(1000);
+      }
+      if (!fresh) throw new Error("The run never showed on the file's Runs tab.");
+      await press(page, page.locator(`a[href="${fresh}"]`).first(), { pause: 0 });
+      await page.getByText("What happened").first().waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(2500);
+      // The clip is cut and captioned, then the post to n8n keeps failing for minutes.
+      fast(true);
+      await page.getByText("Failed").first().waitFor({ timeout: 1_200_000 });
+      fast(false);
+      await page.waitForTimeout(1500);
+      await glide(page, 360);
+      await page.waitForTimeout(2500);
+      await press(page, page.getByRole("link", { name: /^Inbox/ }).first(), { pause: 600 });
+      await settled(page);
+      await page.waitForTimeout(3500);
     },
   },
   {

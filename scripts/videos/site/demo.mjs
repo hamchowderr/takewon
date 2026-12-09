@@ -42,3 +42,10 @@ export const AUTOMATIONS = [
 
 /** The short interview a live run uploads: 30 seconds cut from the footage. */
 export const SHORT = { file: "Crew interview.mp4", from: 60, seconds: 30 };
+
+/**
+ * Automations brought in from a file in demo/, by the name inside it. Clips To Our n8n sends
+ * its clips to an address that does not exist, so its runs fail the way a server that is down
+ * fails them; it starts only by hand.
+ */
+export const IMPORTS = [{ name: "Clips To Our n8n", file: "send-clips.automation.json" }];

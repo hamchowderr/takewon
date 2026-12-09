@@ -37,6 +37,7 @@ async function record(browser, scene) {
   let readyAt = 0;
   // A mark starts a second video cut from the same take, such as the Runs card from live-run.
   const marks = {};
+  const waits = [];
   await scene.run(page, {
     origin: app.origin,
     ready: async () => {
@@ -45,6 +46,11 @@ async function record(browser, scene) {
     },
     mark: (name) => {
       marks[name] = Date.now();
+    },
+    // fast(true) at the start of a long wait and fast(false) at its end play it sped up.
+    fast: (on) => {
+      if (on) waits.push([Date.now()]);
+      else waits.at(-1)?.push(Date.now());
     },
   });
   await page.waitForTimeout(1200);
@@ -59,7 +65,10 @@ async function record(browser, scene) {
 
   const [raw] = readdirSync(RAW).filter((f) => f.endsWith(".webm"));
   const out = join(OUT, `${scene.name}.mp4`);
-  execFileSync("ffmpeg", encodeArgs(join(RAW, raw), out, (readyAt - startedAt) / 1000), {
+  const fast = waits
+    .filter((wait) => wait.length === 2)
+    .map(([start, end]) => [(start - readyAt) / 1000, (end - readyAt) / 1000]);
+  execFileSync("ffmpeg", encodeArgs(join(RAW, raw), out, (readyAt - startedAt) / 1000, fast), {
     stdio: "inherit",
   });
   for (const [name, at] of Object.entries(marks)) {
