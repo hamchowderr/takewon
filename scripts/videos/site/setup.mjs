@@ -65,7 +65,10 @@ await zone.waitFor({ timeout: 30_000 });
 if (!/Los Angeles/.test(await zone.innerText())) {
   await zone.click();
   await page.getByPlaceholder("Search cities").fill("Los Angeles");
-  await page.getByRole("option", { name: /Los Angeles/ }).first().click();
+  await page
+    .getByRole("option", { name: /Los Angeles/ })
+    .first()
+    .click();
   await page.getByRole("button", { name: "Save Work Details" }).click();
   await page.waitForTimeout(2000);
 }

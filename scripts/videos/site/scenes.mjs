@@ -55,7 +55,6 @@ async function showFrame(page, seconds) {
     .catch(() => {});
 }
 
-
 const CLIP_FOLDER = "/files?path=Finished%2FBrand%20Every%20Clip%2F";
 const CLIP = "Crew interview with logo.mp4";
 const TEASER = "Crew interview teaser.mp4";
@@ -96,7 +95,6 @@ async function resetFiles(page, origin) {
     await rename.waitFor({ state: "hidden" });
   }
 }
-
 
 const POSTS = ["Crew interview teaser", "Meet Zena Cardman short"];
 
@@ -144,7 +142,6 @@ async function drag(page, from, to) {
   await page.mouse.up();
 }
 
-
 const SCHEDULED = "Carousel From A Video";
 
 /** Opens an automation of the team's by name, with its trigger selected. */
@@ -179,7 +176,6 @@ async function unschedule(page, origin) {
   }
 }
 
-
 /** Deletes one automation from its row on the Automations page. */
 export async function deleteAutomation(page, origin, href) {
   await page.goto(`${origin}/automations`);
@@ -198,7 +194,6 @@ export async function deleteAutomation(page, origin, href) {
   await page.locator(`a[href="${href}"]`).first().waitFor({ state: "detached", timeout: 20_000 });
 }
 
-
 const TEMPLATE = "Clips For Social";
 let madeFromTemplate = "";
 
@@ -215,7 +210,10 @@ async function automationsNamed(page, origin, name) {
         .map((a) => {
           const row = a.closest("li, tr") ?? a.parentElement?.parentElement;
           const power = row?.querySelector('[role="switch"]');
-          return { href: a.getAttribute("href"), on: power?.getAttribute("aria-checked") === "true" };
+          return {
+            href: a.getAttribute("href"),
+            on: power?.getAttribute("aria-checked") === "true",
+          };
         }),
     name,
   );
@@ -231,6 +229,20 @@ async function removeTemplateCopies(page, origin) {
     if (still.some((each) => each.href === madeFromTemplate))
       await deleteAutomation(page, origin, madeFromTemplate);
   }
+}
+
+let earlierRuns = [];
+
+/** Links to the Clips For Social runs listed on the Runs page. */
+async function clipRuns(page) {
+  await page.locator('main a[href*="/runs/"]').first().waitFor({ timeout: 30_000 });
+  return page
+    .locator('main a[href*="/runs/"]')
+    .evaluateAll((links) =>
+      links
+        .filter((a) => a.innerText.trim().startsWith("Clips For Social"))
+        .map((a) => a.getAttribute("href")),
+    );
 }
 
 const title = FOOTAGE[0].file.replace(/\.mp4$/, "");
@@ -307,10 +319,14 @@ export const SCENES = [
       shortClip();
       await open("/library")(page, { origin });
       await open("/runs")(page, { origin });
+      earlierRuns = await clipRuns(page);
     },
-    async run(page, { origin, ready }) {
+    async run(page, { origin, ready, mark }) {
       const clip = shortClip();
       await page.goto(`${origin}/library`);
+      const count = page.getByText(/^\d+ files$/).first();
+      await count.waitFor({ timeout: 30_000 });
+      const before = parseInt(await count.innerText(), 10);
       await ready();
       await page.mouse.move(700, 300);
       await page.waitForTimeout(1000);
@@ -321,20 +337,29 @@ export const SCENES = [
       if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 18 });
       await page.waitForTimeout(600);
       await page.getByLabel("Choose files to upload").setInputFiles(clip);
-      const title = SHORT.file.replace(/\.mp4$/, "");
+      // Repeat uploads are named "Crew interview (2)" and so on, so the count tells it arrived.
       await page
-        .getByText(new RegExp(`^(?:[A-Z]\\d+\\s+)?${title}$`))
+        .getByText(`${before + 1} files`)
         .first()
         .waitFor({ timeout: 300_000 });
       await page.waitForTimeout(1500);
       await press(page, page.getByRole("link", { name: "Runs", exact: true }).first(), {
         pause: 400,
       });
-      const row = page.getByText("Clips For Social").first();
-      await row.waitFor({ timeout: 120_000 });
       await settled(page);
-      await page.waitForTimeout(800);
-      await press(page, row, { pause: 1200 });
+      // This upload's run: the newest Clips For Social run that was not there before.
+      let fresh = "";
+      for (let i = 0; i < 120 && !fresh; i++) {
+        fresh = (await clipRuns(page)).find((href) => !earlierRuns.includes(href)) ?? "";
+        if (!fresh) await page.waitForTimeout(1000);
+      }
+      if (!fresh) throw new Error("The upload's Clips For Social run never showed on Runs.");
+      await page.waitForTimeout(600);
+      await press(page, page.locator(`a[href="${fresh}"]`).first(), { pause: 0 });
+      await page.getByText("What happened").first().waitFor({ timeout: 30_000 });
+      // The Runs card starts here, on the run as it works.
+      mark("runs");
+      await page.waitForTimeout(1200);
       await runFinishes(page, 600_000);
       await page.waitForTimeout(2500);
     },
@@ -469,9 +494,13 @@ export const SCENES = [
       await rename.press("ControlOrMeta+a");
       // The extension stays as it is; only the name is typed.
       await rename.pressSequentially(TEASER.replace(/\.mp4$/, ""), { delay: 70 });
-      await press(page, page.getByRole("dialog").getByRole("button", { name: "Rename", exact: true }), {
-        pause: 1800,
-      });
+      await press(
+        page,
+        page.getByRole("dialog").getByRole("button", { name: "Rename", exact: true }),
+        {
+          pause: 1800,
+        },
+      );
       const teaser = page.locator("tr", { hasText: TEASER });
       await press(page, teaser.getByRole("button").last(), { pause: 600 });
       await press(page, page.getByRole("menuitem", { name: "Move to…" }), { pause: 900 });
@@ -517,7 +546,9 @@ export const SCENES = [
         });
         await page.locator('[data-entry="post"]', { hasText: name }).waitFor({ timeout: 15_000 });
         await page.waitForTimeout(1000);
-        await press(page, page.locator("main").getByRole("button", { name: "Back" }), { pause: 700 });
+        await press(page, page.locator("main").getByRole("button", { name: "Back" }), {
+          pause: 700,
+        });
       }
       // Move the second post from its Monday to the Wednesday of the same week.
       const post = page.locator('[data-entry="post"]', { hasText: POSTS[1] });

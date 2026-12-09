@@ -35,11 +35,16 @@ async function record(browser, scene) {
     recordVideo: { dir: RAW, size },
   });
   let readyAt = 0;
+  // A mark starts a second video cut from the same take, such as the Runs card from live-run.
+  const marks = {};
   await scene.run(page, {
     origin: app.origin,
     ready: async () => {
       await settled(page);
       readyAt = Date.now();
+    },
+    mark: (name) => {
+      marks[name] = Date.now();
     },
   });
   await page.waitForTimeout(1200);
@@ -57,6 +62,16 @@ async function record(browser, scene) {
   execFileSync("ffmpeg", encodeArgs(join(RAW, raw), out, (readyAt - startedAt) / 1000), {
     stdio: "inherit",
   });
+  for (const [name, at] of Object.entries(marks)) {
+    execFileSync(
+      "ffmpeg",
+      encodeArgs(join(RAW, raw), join(OUT, `${name}.mp4`), (at - startedAt) / 1000),
+      {
+        stdio: "inherit",
+      },
+    );
+    console.log(`${name}: cut from ${scene.name}`);
+  }
   renameSync(join(RAW, raw), join(OUT, `${scene.name}.webm`));
   console.log(`${scene.name}: ${out}`);
 }
