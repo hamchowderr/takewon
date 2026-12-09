@@ -9,7 +9,6 @@ import {
   GOOGLE,
   GOOGLE_PORT,
   GOOGLE_USER,
-  codeNamedEvent,
   codeNamedRecording,
   driveFile,
   driveFiles,
@@ -19,7 +18,7 @@ import {
 } from "./google-meet-data.mjs";
 
 const SCOPES =
-  "openid email profile https://www.googleapis.com/auth/drive.meet.readonly https://www.googleapis.com/auth/calendar.events.owned.readonly https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file";
+  "openid email profile https://www.googleapis.com/auth/drive.meet.readonly https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file";
 const FOLDER = "application/vnd.google-apps.folder";
 
 function read(request) {
@@ -152,11 +151,6 @@ const server = createServer(async (request, response) => {
     if (folder) return send(response, 200, { mimeType: FOLDER, trashed: false, ...folder });
     const found = [...files(), ...drive].find((one) => one.id === file[1]);
     return found ? send(response, 200, found) : send(response, 404, {});
-  }
-  // The calendar: the one event that names the code-named recording. Every month asked
-  // gets it, which is all the browser tests need.
-  if (url.pathname === "/calendar/v3/calendars/primary/events") {
-    return send(response, 200, { items: [codeNamedEvent()] });
   }
   if (url.pathname === "/health") return send(response, 200, { ok: true });
   send(response, 404, { message: "unknown" });

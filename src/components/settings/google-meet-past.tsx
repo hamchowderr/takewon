@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { useAction, useMutation } from "convex/react";
+import { useAction } from "convex/react";
 import { ChevronRight, ExternalLink, Search, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -63,11 +63,6 @@ function plural(count: number, one: string) {
   return `${count.toLocaleString()} ${one}${count === 1 ? "" : "s"}`;
 }
 
-/** A recording Meet saved under its meeting code, because the call had no title. */
-function isCode(topic: string) {
-  return /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(topic);
-}
-
 function isShort(one: Past) {
   return one.minutes !== null && one.minutes < SHORT_MINUTES;
 }
@@ -86,18 +81,16 @@ function byYear(list: Past[]): [number, Past[]][] {
  * Every Meet recording in the person's Drive, found in one go: how many there are, which
  * are already in the Library, and the rest ticked, ready to bring over with one press. Like a
  * migration screen: look through it all, untick what you do not want, bring the rest.
- * Each row has Drive's picture of the video, which opens it to watch; meetings with no
- * title are named from the person's calendar; recordings someone shared say who.
+ * Each row has Drive's picture of the video, which opens it to watch; recordings someone
+ * shared say who.
  */
 export function MeetPastRecordings({ organizationId }: { organizationId: string }) {
   const scan = useAction(api.googleMeet.pastRecordings);
   const bringIn = useAction(api.googleMeet.bringIn);
   const fetchPictures = useAction(api.googleMeet.thumbnails);
-  const startLink = useMutation(api.googleMeet.startLink);
-  const [busy, setBusy] = useState<"scan" | "bring" | "connect" | null>(null);
+  const [busy, setBusy] = useState<"scan" | "bring" | null>(null);
   const [past, setPast] = useState<Past[] | null>(null);
   const [complete, setComplete] = useState(true);
-  const [names, setNames] = useState(true);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const [whose, setWhose] = useState<Whose>("all");
@@ -126,7 +119,6 @@ export function MeetPastRecordings({ organizationId }: { organizationId: string 
   const shownPicked = shownFresh.filter((one) => picked.has(one.driveFileId)).length;
   const groups = byYear(shown);
   const isOpen = (year: number) => filtering || openYears.has(year);
-  const unnamed = all.some((one) => isCode(one.topic));
   const shortLeft = fresh.some(isShort);
 
   // Drive's pictures, for the rows that are showing, a few at a time.
@@ -159,7 +151,6 @@ export function MeetPastRecordings({ organizationId }: { organizationId: string 
       const found = await scan({ organizationId });
       setPast(found.recordings);
       setComplete(found.complete);
-      setNames(found.names);
       // Everything not in yet is ticked, so one press brings it all over; very short
       // recordings are left out, as they are nearly always false starts.
       setPicked(
@@ -176,16 +167,6 @@ export function MeetPastRecordings({ organizationId }: { organizationId: string 
     } catch (caught) {
       toast.error(errorMessage(caught, "Google could not be asked. Try again."));
     } finally {
-      setBusy(null);
-    }
-  }
-
-  async function connectAgain() {
-    setBusy("connect");
-    try {
-      window.location.assign(await startLink({ organizationId }));
-    } catch (caught) {
-      toast.error(errorMessage(caught, "Google could not be opened. Try again."));
       setBusy(null);
     }
   }
@@ -253,18 +234,6 @@ export function MeetPastRecordings({ organizationId }: { organizationId: string 
           {busy === "scan" ? "Looking through Drive" : past ? "Look Again" : "Find Recordings"}
         </Button>
       </div>
-
-      {past !== null && !names && unnamed && (
-        <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-lg px-3 py-2">
-          <p className="text-muted-foreground text-sm">
-            Meetings with no title show Google&apos;s meeting code. Connect Google again to name
-            them from your calendar.
-          </p>
-          <Button size="sm" variant="ghost" disabled={busy !== null} onClick={connectAgain}>
-            Use Calendar Names
-          </Button>
-        </div>
-      )}
 
       {past !== null && past.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">

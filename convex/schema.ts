@@ -2125,8 +2125,8 @@ export default defineSchema({
     // Set while recordings other people share with this account come in by themselves
     // too: those Meet saves after this time.
     sharedFrom: v.optional(v.number()),
-    // True when Google let the dashboard read calendar events, to name recordings Meet
-    // saved under a meeting code. Missing on accounts connected before it asked.
+    // No longer set: the dashboard stopped reading calendars (Google review, 2026-12-09).
+    // Older rows keep it until their owner connects again.
     calendar: v.optional(v.boolean()),
     // Set when Google stopped accepting the sign-in (taken back, or run out).
     signInLostAt: v.optional(v.number()),

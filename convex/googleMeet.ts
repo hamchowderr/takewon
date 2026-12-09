@@ -18,24 +18,17 @@ import {
 import { isMember, requireMember } from "./lib/authz";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import {
-  CALENDAR_EVENT_FIELDS,
-  type CalendarEvent,
   DRIVE_FILE_FIELDS,
   DRIVE_RECORDINGS_QUERY,
   type DriveFile,
-  eventMeetCode,
   GOOGLE_MEET_SCOPES,
   googleUrls,
   grantedAll,
-  grantedCalendar,
   isDriveFileId,
-  meetCodeOf,
   meetingTitle,
   minutesOfFile,
-  monthsOf,
   sharedByOf,
   timeOf,
-  titleFromEvent,
 } from "./lib/googleMeet";
 import { addUploadToLibrary } from "./lib/library";
 import { enqueueJob } from "./lib/queue";
@@ -140,7 +133,6 @@ export const forTeam = query({
             connectedAt: mine.connectedAt,
             autoImport: mine.autoImport,
             includeShared: mine.sharedFrom !== undefined,
-            calendar: mine.calendar === true,
             signInLost: mine.signInLostAt !== undefined,
           }
         : null,
@@ -297,7 +289,6 @@ export const saveConnection = internalMutation({
     accessTokenCipher: v.string(),
     refreshTokenCipher: v.string(),
     expiresAt: v.number(),
-    calendar: v.boolean(),
   },
   returns: v.string(),
   handler: async (ctx, args) => {
@@ -389,7 +380,6 @@ export const finishLink = internalAction({
         accessTokenCipher: await encryptSecret(token.access_token),
         refreshTokenCipher: await encryptSecret(token.refresh_token),
         expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-        calendar: grantedCalendar(token.scope),
       });
       return settingsUrl(result);
     } catch {
@@ -595,63 +585,6 @@ async function sharedSince(token: string, since: number): Promise<FoundRecording
     if (!pageToken) break;
   }
   return found;
-}
-
-/** How many months of calendar one naming reads at most (the newest ones). */
-const NAMING_MONTHS = 36;
-
-/** The person's calendar events in one month (UTC "YYYY-MM"), a day either side. */
-async function eventsInMonth(token: string, month: string): Promise<CalendarEvent[]> {
-  const [year, number] = month.split("-").map(Number);
-  const from = Date.UTC(year, number - 1, 1) - 24 * 60 * 60 * 1000;
-  const to = Date.UTC(year, number, 1) + 24 * 60 * 60 * 1000;
-  const events: CalendarEvent[] = [];
-  let pageToken: string | undefined;
-  for (let page = 0; page < 4; page++) {
-    const url = new URL(`${googleUrls().calendar}/calendars/primary/events`);
-    url.searchParams.set("timeMin", new Date(from).toISOString());
-    url.searchParams.set("timeMax", new Date(to).toISOString());
-    url.searchParams.set("singleEvents", "true");
-    url.searchParams.set("maxResults", "2500");
-    url.searchParams.set("fields", CALENDAR_EVENT_FIELDS);
-    if (pageToken) url.searchParams.set("pageToken", pageToken);
-    const body = await getJson<{ items?: CalendarEvent[]; nextPageToken?: string }>(url, token);
-    events.push(...(body.items ?? []));
-    pageToken = body.nextPageToken;
-    if (!pageToken) break;
-  }
-  return events;
-}
-
-/**
- * Names the recordings Meet saved under a meeting code ("abc-defg-hij") after the event
- * with that call on the person's calendar. Reads one month of the calendar at a time, only
- * for months with such a recording. Any trouble with the calendar leaves the codes as they
- * are: names are a nicety, never a reason to fail.
- */
-async function namesFromCalendar(token: string, recordings: FoundRecording[]): Promise<void> {
-  const unnamed = recordings.filter((one) => meetCodeOf(one.topic));
-  if (unnamed.length === 0) return;
-  const titles = new Map<string, string>();
-  try {
-    const months = monthsOf(unnamed.map((one) => one.startTime)).slice(0, NAMING_MONTHS);
-    for (let at = 0; at < months.length; at += 4) {
-      const batches = await Promise.all(
-        months.slice(at, at + 4).map((month) => eventsInMonth(token, month)),
-      );
-      for (const event of batches.flat()) {
-        const code = eventMeetCode(event);
-        const title = code ? titleFromEvent(event) : null;
-        if (code && title && !titles.has(code)) titles.set(code, title);
-      }
-    }
-  } catch {
-    // Keep whatever was found before the trouble.
-  }
-  for (const one of unnamed) {
-    const title = titles.get(one.topic);
-    if (title) one.topic = title;
-  }
 }
 
 /**
@@ -891,7 +824,7 @@ export const mine = internalQuery({
         message: "Connect your Google account first.",
       });
     }
-    return { connectionId: row._id, calendar: row.calendar === true };
+    return { connectionId: row._id };
   },
 });
 
@@ -944,11 +877,8 @@ export interface PastRecording {
  */
 export const pastRecordings = action({
   args: { organizationId: v.string() },
-  handler: async (
-    ctx,
-    args,
-  ): Promise<{ recordings: PastRecording[]; complete: boolean; names: boolean }> => {
-    const { connectionId, calendar } = await ctx.runQuery(internal.googleMeet.mine, {
+  handler: async (ctx, args): Promise<{ recordings: PastRecording[]; complete: boolean }> => {
+    const { connectionId } = await ctx.runQuery(internal.googleMeet.mine, {
       organizationId: args.organizationId,
     });
     const found: FoundRecording[] = [];
@@ -961,7 +891,6 @@ export const pastRecordings = action({
         pageToken = one.nextPageToken;
         if (!pageToken) break;
       }
-      if (calendar) await namesFromCalendar(token, found);
     } catch (error) {
       throw asConvexError(error);
     }
@@ -988,7 +917,6 @@ export const pastRecordings = action({
         sharedBy: one.sharedBy ?? null,
       })),
       complete: pageToken === null,
-      names: calendar,
     };
   },
 });
@@ -1068,7 +996,7 @@ export interface BroughtOver {
 export const bringIn = action({
   args: { organizationId: v.string(), driveFileIds: v.array(v.string()) },
   handler: async (ctx, args): Promise<BroughtOver> => {
-    const { connectionId, calendar } = await ctx.runQuery(internal.googleMeet.mine, {
+    const { connectionId } = await ctx.runQuery(internal.googleMeet.mine, {
       organizationId: args.organizationId,
     });
     if (args.driveFileIds.length > BRING_MAX) {
@@ -1107,9 +1035,7 @@ export const bringIn = action({
       );
       looked.push(...files);
     }
-    // Named as in the list, so the upload gets the meeting's name rather than its code.
     const named = looked.filter((one): one is FoundRecording => one !== null);
-    if (calendar) await namesFromCalendar(token, named);
     counts.missing += looked.length - named.length;
     for (const recording of named) {
       const outcome = await ctx.runMutation(internal.googleMeet.startImport, {
@@ -1156,7 +1082,6 @@ export const toCheck = internalQuery({
     return {
       watchFrom: row.watchFrom,
       sharedFrom: row.sharedFrom ?? null,
-      calendar: row.calendar === true,
       seen: await broughtFiles(ctx, row.organizationId, { failed: true }),
     };
   },
@@ -1180,12 +1105,6 @@ export const checkOne = internalAction({
       if (state.sharedFrom !== null) {
         found.push(
           ...(await sharedSince(token, Math.max(state.sharedFrom, Date.now() - CHECK_WINDOW_MS))),
-        );
-      }
-      if (state.calendar) {
-        await namesFromCalendar(
-          token,
-          found.filter((one) => !state.seen.includes(one.driveFileId)),
         );
       }
     } catch {

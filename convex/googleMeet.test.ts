@@ -1,14 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import {
-  CALENDAR_SCOPE,
-  grantedAll,
-  grantedCalendar,
-  GOOGLE_MEET_SCOPES,
-  meetingTitle,
-  titleFromEvent,
-} from "./lib/googleMeet";
+import { grantedAll, GOOGLE_MEET_SCOPES, meetingTitle } from "./lib/googleMeet";
 import { addPerson, addTeam, backend } from "./test.setup";
 import { connectToolkit } from "./test.toolkit";
 
@@ -31,9 +24,8 @@ let conferences: { name: string; startTime: string; endTime?: string }[] = [];
 let recordings: Record<string, unknown[]> = {};
 let driveFiles: Record<string, Record<string, unknown>> = {};
 let driveLists: URLSearchParams[] = [];
-let calendarEvents: { at: number; event: Record<string, unknown> }[] = [];
-let calendarAsks: URLSearchParams[] = [];
-let calendarWorks = true;
+// Any request to Google Calendar: there should never be one.
+let calendarAsks: string[] = [];
 const PICTURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
 beforeEach(() => {
@@ -56,9 +48,7 @@ beforeEach(() => {
   recordings = {};
   driveFiles = {};
   driveLists = [];
-  calendarEvents = [];
   calendarAsks = [];
-  calendarWorks = true;
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const headers = new Headers(init?.headers);
@@ -146,17 +136,9 @@ beforeEach(() => {
         ? Response.json(driveFiles[file[1]])
         : new Response("no", { status: 404 });
     }
-    if (url.pathname === "/calendar/v3/calendars/primary/events") {
-      // Google's answer when the Calendar API is not switched on for the app.
-      if (!calendarWorks) return new Response("off", { status: 403 });
-      calendarAsks.push(url.searchParams);
-      const from = Date.parse(url.searchParams.get("timeMin") ?? "");
-      const to = Date.parse(url.searchParams.get("timeMax") ?? "");
-      return Response.json({
-        items: calendarEvents
-          .filter((one) => one.at >= from && one.at < to)
-          .map((one) => one.event),
-      });
+    if (url.pathname.startsWith("/calendar/")) {
+      calendarAsks.push(url.pathname);
+      return new Response("no", { status: 403 });
     }
     const picture = /^\/thumb\/([^/]+)$/.exec(url.pathname);
     if (picture) {
@@ -279,19 +261,15 @@ describe("reading Google's answers", () => {
     );
   });
 
-  test("asks Google only for Meet's own files in Drive and the person's own calendar", () => {
+  test("asks Google only for Meet's own files in Drive, and nothing on the calendar", () => {
     expect(GOOGLE_MEET_SCOPES).toEqual([
       "openid",
       "email",
       "profile",
       "https://www.googleapis.com/auth/drive.meet.readonly",
-      "https://www.googleapis.com/auth/calendar.events.owned.readonly",
     ]);
     expect(GOOGLE_MEET_SCOPES.join(" ")).not.toContain("meetings.space");
-    // The wider calendar permission earlier sign-ins gave no longer counts: they connect again.
-    expect(grantedCalendar("https://www.googleapis.com/auth/calendar.events.readonly")).toBe(false);
-    expect(grantedCalendar(CALENDAR_SCOPE)).toBe(true);
-    expect(grantedCalendar("openid email")).toBe(false);
+    expect(GOOGLE_MEET_SCOPES.join(" ")).not.toContain("calendar");
   });
 });
 
@@ -876,112 +854,32 @@ function codeNamedInDrive(id: string, code: string, daysAgo: number) {
   return saved - 40 * 60 * 1000;
 }
 
-describe("naming recordings from the calendar", () => {
-  test("an event gives its title, or else who was invited", () => {
-    expect(titleFromEvent({ summary: " Weekly Sync " })).toBe("Weekly Sync");
-    expect(
-      titleFromEvent({
-        attendees: [
-          { displayName: "Jordan Lee", self: true },
-          { displayName: "Andrew Fink" },
-          { email: "pat@example.test" },
-          { displayName: "Room 4", resource: true },
-        ],
-      }),
-    ).toBe("Call with Andrew Fink and pat");
-    expect(
-      titleFromEvent({
-        attendees: [{ displayName: "A" }, { displayName: "B" }, { displayName: "C" }],
-      }),
-    ).toBe("Call with A, B and 1 more");
-    expect(titleFromEvent({})).toBeNull();
-    expect(grantedCalendar(GOOGLE_MEET_SCOPES.join(" "))).toBe(true);
-    expect(grantedAll(GOOGLE_MEET_SCOPES.filter((one) => one !== CALENDAR_SCOPE).join(" "))).toBe(
-      true,
-    );
-  });
-
-  test("meetings saved under their code take the name of their calendar event", async () => {
+describe("recordings of calls with no title", () => {
+  test("keep Meet's meeting code as their name, and no calendar is read", async () => {
     const setup = await setUp();
-    await connect(setup);
-    const startA = codeNamedInDrive("codeNamedFileA1", "yhf-hxfg-gcu", 20);
-    const startB = codeNamedInDrive("codeNamedFileB1", "wqi-eiwh-ktu", 25);
-    codeNamedInDrive("codeNamedFileC1", "xst-rhwx-jkx", 400);
+    // An account that still carries a calendar grant from before changes nothing.
+    granted = `${GOOGLE_MEET_SCOPES.join(" ")} https://www.googleapis.com/auth/calendar.events.owned.readonly`;
+    expect(await connect(setup)).toBe("connected");
+    expect(grantedAll(granted)).toBe(true);
+    expect((await connectionOf(setup)).calendar).toBeUndefined();
+    codeNamedInDrive("codeNamedFileA1", "yhf-hxfg-gcu", 20);
     oldRecordingInDrive("oldRecordingFile30", 30);
-    calendarEvents.push(
-      {
-        at: startA,
-        event: {
-          summary: "Pricing review",
-          conferenceData: { conferenceId: "yhf-hxfg-gcu" },
-        },
-      },
-      {
-        at: startB,
-        event: {
-          hangoutLink: "https://meet.google.com/wqi-eiwh-ktu",
-          attendees: [{ displayName: "Jordan Lee", self: true }, { displayName: "Andrew Fink" }],
-        },
-      },
-      // Another call that day, not the one recorded.
-      { at: startA, event: { summary: "Lunch", conferenceData: { conferenceId: "aaa-bbbb-ccc" } } },
-    );
 
     const found = await setup.owner.as.action(api.googleMeet.pastRecordings, {
       organizationId: setup.team,
     });
-    expect(found.names).toBe(true);
-    expect(found.recordings.map((one) => one.topic)).toEqual([
-      "Pricing review",
-      "Call with Andrew Fink",
-      "Client Call 30",
-      // No event on the calendar for it: it keeps its code.
-      "xst-rhwx-jkx",
-    ]);
-    // One read of the calendar per month that has an unnamed recording, at most.
-    expect(calendarAsks.length).toBeLessThanOrEqual(3);
-    expect(calendarAsks[0].get("singleEvents")).toBe("true");
+    expect(found).not.toHaveProperty("names");
+    expect(found.recordings.map((one) => one.topic)).toEqual(["yhf-hxfg-gcu", "Client Call 30"]);
 
-    // Brought over, the upload is named after the meeting too.
     await setup.owner.as.action(api.googleMeet.bringIn, {
       organizationId: setup.team,
       driveFileIds: ["codeNamedFileA1"],
     });
     const uploads = await setup.t.run((ctx) => ctx.db.query("uploads").collect());
     expect(uploads.map((one) => one.fileName)).toEqual([
-      expect.stringMatching(/^Pricing review \d{4}-\d{2}-\d{2}\.mp4$/),
+      expect.stringMatching(/^yhf-hxfg-gcu \d{4}-\d{2}-\d{2}\.mp4$/),
     ]);
-  });
-
-  test("without calendar access, or with the calendar unreachable, the codes stay and nothing fails", async () => {
-    const setup = await setUp();
-    granted = GOOGLE_MEET_SCOPES.filter((one) => one !== CALENDAR_SCOPE).join(" ");
-    expect(await connect(setup)).toBe("connected");
-    const view = await setup.owner.as.query(api.googleMeet.forTeam, {
-      organizationId: setup.team,
-    });
-    expect(view?.me?.calendar).toBe(false);
-    const start = codeNamedInDrive("codeNamedFileA2", "yhf-hxfg-gcu", 20);
-    calendarEvents.push({
-      at: start,
-      event: { summary: "Pricing review", conferenceData: { conferenceId: "yhf-hxfg-gcu" } },
-    });
-    const found = await setup.owner.as.action(api.googleMeet.pastRecordings, {
-      organizationId: setup.team,
-    });
-    expect(found.names).toBe(false);
-    expect(found.recordings[0].topic).toBe("yhf-hxfg-gcu");
     expect(calendarAsks).toEqual([]);
-
-    // Connecting again with the calendar allowed turns names on.
-    granted = GOOGLE_MEET_SCOPES.join(" ");
-    await connect(setup);
-    expect((await connectionOf(setup)).calendar).toBe(true);
-    calendarWorks = false;
-    const still = await setup.owner.as.action(api.googleMeet.pastRecordings, {
-      organizationId: setup.team,
-    });
-    expect(still.recordings[0].topic).toBe("yhf-hxfg-gcu");
   });
 });
 
