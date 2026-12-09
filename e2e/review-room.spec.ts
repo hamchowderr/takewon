@@ -440,6 +440,9 @@ test("the client approves, and the team sees it before making the call", async (
 
 test("approving the room lets the automation finish", async () => {
   await jordan.getByRole("button", { name: "Approve", exact: true }).click();
+  // Comments are still open, so approving asks first.
+  const ask = jordan.getByRole("alertdialog", { name: /still open\?$/ });
+  await ask.getByRole("button", { name: "Approve anyway" }).click();
   await expect(jordan.getByText("Approved by Jordan Lee")).toBeVisible();
   await expect(maya.getByText("Approved by Jordan Lee")).toBeVisible();
   // An approved review closes the link the team shared by hand.

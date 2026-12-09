@@ -20,6 +20,16 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { fileNameOf, isVideoUrl } from "@/components/jobs/media-preview";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { StartPageTour } from "@/components/tours/page-tour";
 import { Button } from "@/components/ui/button";
@@ -593,6 +603,7 @@ function OpenRoom({
   // The version on screen for each clip; the newest until someone picks another.
   const [versions, setVersions] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const narrow = useNarrow();
 
   if (review === undefined) return <Skeleton className="h-[70svh] rounded-xl" />;
@@ -615,6 +626,11 @@ function OpenRoom({
         person.typing.version === version,
     )
     .map((person) => ({ id: person.id, name: person.name, threadId: person.typing!.threadId }));
+
+  // Comments still open across every clip: approving with them is allowed, but asked first.
+  const stillOpen = review.clips.reduce((sum, each) => sum + each.open, 0);
+  const approve = () =>
+    act(() => decide({ reviewId, approved: true }), "The approval could not be saved.");
 
   async function act(run: () => Promise<unknown>, fallback: string) {
     setBusy(true);
@@ -649,13 +665,28 @@ function OpenRoom({
           size={narrow ? "lg" : "sm"}
           className={cn(narrow && "h-11")}
           disabled={busy}
-          onClick={() =>
-            act(() => decide({ reviewId, approved: true }), "The approval could not be saved.")
-          }
+          onClick={() => (stillOpen > 0 ? setConfirming(true) : approve())}
         >
           <Check />
           Approve
         </Button>
+        <AlertDialog open={confirming} onOpenChange={setConfirming}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Approve with {stillOpen} {stillOpen === 1 ? "comment" : "comments"} still open?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                The open {stillOpen === 1 ? "comment stays" : "comments stay"} in the room, and you
+                can still resolve {stillOpen === 1 ? "it" : "them"} after approving.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
+              <AlertDialogAction onClick={() => void approve()}>Approve anyway</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     ) : null;
 
@@ -711,6 +742,7 @@ function OpenRoom({
                 {review.status === "approved" && <Check />}
                 {statusLabel(review.status)}
                 {decider ? ` by ${decider.name}` : ""}
+                {stillOpen > 0 && ` · ${stillOpen} open`}
               </Badge>
             )}
             <DropdownMenu>

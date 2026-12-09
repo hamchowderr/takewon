@@ -310,7 +310,9 @@ describe("the review room", () => {
 
 describe("deciding a review", () => {
   test("Approve and Ask for changes send the decision", async () => {
-    const { user } = open();
+    const { user } = open(
+      room({ clips: room().clips.map((each: Record<string, unknown>) => ({ ...each, open: 0 })) }),
+    );
     await user.click(screen.getByRole("button", { name: "Approve" }));
     expect(mutationOf(api.reviews.decide)).toHaveBeenLastCalledWith({
       reviewId: REVIEW,
@@ -323,13 +325,42 @@ describe("deciding a review", () => {
     });
   });
 
+  test("approving with comments still open asks first", async () => {
+    const { user } = open();
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    const ask = await screen.findByRole("alertdialog", {
+      name: "Approve with 2 comments still open?",
+    });
+    expect(mutationOf(api.reviews.decide)).not.toHaveBeenCalled();
+    await user.click(within(ask).getByRole("button", { name: "Keep reviewing" }));
+    expect(mutationOf(api.reviews.decide)).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await user.click(await screen.findByRole("button", { name: "Approve anyway" }));
+    expect(mutationOf(api.reviews.decide)).toHaveBeenLastCalledWith({
+      reviewId: REVIEW,
+      approved: true,
+    });
+  });
+
+  test("a review approved with comments open says how many are open", () => {
+    open(room({ status: "approved", decidedBy: "u2" }));
+    expect(screen.getByText("Approved by Maya Ortiz · 2 open")).toBeInTheDocument();
+  });
+
   test("says when an automation is waiting on the decision", () => {
     open(room({ holdsRun: true, fromRun: true }));
     expect(screen.getByText(/An automation is paused on this review/)).toBeInTheDocument();
   });
 
   test("a decided review shows who decided, and can be put back", async () => {
-    const { user } = open(room({ status: "approved", decidedBy: "u2" }));
+    const { user } = open(
+      room({
+        status: "approved",
+        decidedBy: "u2",
+        clips: room().clips.map((each: Record<string, unknown>) => ({ ...each, open: 0 })),
+      }),
+    );
     expect(screen.getByText("Approved by Maya Ortiz")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "More" }));
