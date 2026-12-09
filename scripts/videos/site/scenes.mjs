@@ -239,6 +239,33 @@ export const SCENES = [
     },
   },
   {
+    // Feature card "Library": what was said is searchable; the result opens the video at that
+    // moment, then it gets five stars and two tags.
+    name: "library",
+    prepare: open("/library"),
+    async run(page, { origin, ready }) {
+      await page.goto(`${origin}/library`);
+      await ready();
+      const search = page.getByPlaceholder(/Search what was said/);
+      await press(page, search, { pause: 300 });
+      await search.pressSequentially("oceanography", { delay: 90 });
+      await page.waitForTimeout(2500);
+      await press(page, page.locator('a[href*="?q=oceanography"]').first(), { pause: 2500 });
+      await settled(page);
+      await page.waitForTimeout(1500);
+      await press(page, page.getByRole("tab", { name: "Details" }), { pause: 1000 });
+      await press(page, page.getByRole("radio", { name: "5 stars" }), { pause: 1000 });
+      const tag = page.getByPlaceholder("Add a tag and press Enter");
+      for (const word of ["crew", "science"]) {
+        await press(page, tag, { pause: 200 });
+        await tag.pressSequentially(word, { delay: 90 });
+        await tag.press("Enter");
+        await page.waitForTimeout(900);
+      }
+      await page.waitForTimeout(1800);
+    },
+  },
+  {
     // Effects: one library of motion graphics, transitions, captions, looks, sounds,
     // edit styles and kits, Takewon's own beside the team's.
     name: "effects",
