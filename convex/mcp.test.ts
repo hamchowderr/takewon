@@ -887,6 +887,72 @@ describe("the MCP server in ChatGPT", () => {
     expect(refused.text).toContain("only be run in takewon");
   });
 
+  test("publishes or switches on only automations and workflows of editing steps", async () => {
+    const { t, team, owner, automationId, key } = await chatgpt();
+    const withS3 = [
+      {
+        id: "trim",
+        kind: "step" as const,
+        stepId: "video-trim",
+        input: {},
+        position: { x: 0, y: 0 },
+      },
+      {
+        id: "s3",
+        kind: "step" as const,
+        stepId: "storage-upload-s3",
+        input: {},
+        position: { x: 300, y: 0 },
+      },
+    ];
+    const edges = [{ id: "e1", source: "trim", target: "s3" }];
+    await t.run((ctx) =>
+      ctx.db.patch(automationId, {
+        nodes: withS3,
+        edges,
+        draft: {
+          name: "Weekly clips",
+          trigger: { kind: "upload", fileType: "video" },
+          nodes: withS3,
+          edges,
+          updatedBy: owner.id,
+          updatedAt: Date.now(),
+        },
+      }),
+    );
+
+    const published = await call(t, key, "publish_automation", { automation_id: automationId });
+    expect(published.isError).toBe(true);
+    expect(published.text).toContain("only be published in takewon");
+    const switched = await call(t, key, "switch_automation", {
+      automation_id: automationId,
+      on: true,
+    });
+    expect(switched.isError).toBe(true);
+    expect(switched.text).toContain("Upload to S3");
+    expect(switched.text).toContain("only be switched on in takewon");
+    expect((await t.run((ctx) => ctx.db.get(automationId)))?.enabled).toBe(false);
+
+    const workflowId = await t.run((ctx) =>
+      ctx.db.insert("workflows", {
+        organizationId: team,
+        name: "Chain",
+        kind: "own",
+        automationIds: [automationId],
+        review: { on: false, reviewers: [] },
+        createdBy: owner.id,
+        updatedAt: Date.now(),
+      }),
+    );
+    const workflow = await call(t, key, "switch_workflow", { workflow_id: workflowId, on: true });
+    expect(workflow.isError).toBe(true);
+    expect(workflow.text).toContain("only be switched on in takewon");
+
+    // Switching off is always fine.
+    const off = await call(t, key, "switch_automation", { automation_id: automationId, on: false });
+    expect(off.isError).toBe(false);
+  });
+
   test("gets a tool for each editing step, with the step's settings as its inputs", async () => {
     const { t, key } = await chatgpt();
     const { body } = await rpc(t, key, "tools/list");

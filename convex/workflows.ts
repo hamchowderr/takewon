@@ -12,6 +12,7 @@ import {
   workflowReview,
   type WorkflowReview,
   chainIds,
+  getNodeType,
 } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -24,6 +25,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { switchAutomation } from "./automations";
+import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "./lib/mcpChatgpt";
 import { membersOf } from "./lib/members";
 import { requireMember } from "./lib/authz";
 import {
@@ -559,12 +561,34 @@ export const listForAgent = query({
 });
 
 export const switchAs = internalMutation({
-  args: { organizationId: v.string(), workflowId: v.string(), on: v.boolean() },
+  args: {
+    organizationId: v.string(),
+    workflowId: v.string(),
+    on: v.boolean(),
+    /** ChatGPT: switched on only when every automation in it has editing steps only. */
+    editingOnly: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     const id = ctx.db.normalizeId("workflows", args.workflowId);
     const workflow = id ? await ctx.db.get(id) : null;
     if (!workflow || workflow.organizationId !== args.organizationId) {
       said("There is no workflow with that id on this team. list_workflows gives the ids.");
+    }
+    if (args.editingOnly && args.on) {
+      for (const automation of await Promise.all(
+        workflow.automationIds.map((each) => ctx.db.get(each)),
+      )) {
+        if (!automation) continue;
+        const others = stepsNotForChatgpt(
+          automation.nodes,
+          (type) => getNodeType(type)?.title ?? type,
+        );
+        if (others.length > 0) {
+          said(
+            `${NOT_IN_CHATGPT} "${automation.name}" in this workflow also has ${others.join(", ")}, so it can only be switched on in takewon.`,
+          );
+        }
+      }
     }
     await switchWorkflow(ctx, workflow, args.on);
     return { workflow_id: workflow._id, on: args.on };
