@@ -465,11 +465,8 @@ async function startNode(
 
   // A step that is turned off does none of its work and hands its files straight on, and
   // so does Follow the speaker when the Clips step before it already followed each clip.
-  const edges = run.edges as AutomationEdge[];
-  const followedBefore = upstreamOf(node.id, edges).some(
-    (id) => followedInClips(id, run.nodes as AutomationNode[], edges)?.id === node.id,
-  );
-  if ((node.off && node.kind !== "if") || followedBefore) {
+  const doneBefore = [...byNode.values()].some((other) => other.doneFor?.includes(node.id));
+  if ((node.off && node.kind !== "if") || doneBefore) {
     await ctx.db.patch(step._id, {
       status: "done",
       outputs: incomingFiles(node, run, byNode),
@@ -1237,7 +1234,13 @@ async function cutClips(
     await failStep(ctx, run, step, byNode, queued.message);
     return;
   }
-  await ctx.db.patch(step._id, { stage: "cut", jobIds: queued.jobIds, plan, sources });
+  await ctx.db.patch(step._id, {
+    stage: "cut",
+    jobIds: queued.jobIds,
+    plan,
+    sources,
+    ...(follow ? { doneFor: [follow.id] } : {}),
+  });
 }
 
 /**
