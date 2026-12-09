@@ -5,7 +5,14 @@ import assert from "node:assert/strict";
 
 import { appFrom, tileMatches } from "./app.mjs";
 import { SCENES } from "./scenes.mjs";
-import { encodeArgs, FAST_SECONDS, SITE_SIZE, videoFilter, viewportFor } from "./video.mjs";
+import {
+  encodeArgs,
+  FAST_SECONDS,
+  SITE_SIZE,
+  timeline,
+  videoFilter,
+  viewportFor,
+} from "./video.mjs";
 
 test("records the app at its own size and encodes to the site's 1600x1000", () => {
   const { viewport, size } = viewportFor();
@@ -87,19 +94,24 @@ test("records the carousel kit beside effects and thumbnails", () => {
 });
 
 test("plays a wait fast and the rest at normal speed", () => {
-  assert.equal(videoFilter()[0], "-vf");
-  const [flag, graph, map, out] = videoFilter([[10, 70]]);
-  assert.equal(flag, "-filter_complex");
-  assert.deepEqual([map, out], ["-map", "[v]"]);
-  assert.match(graph, /trim=start=0:end=10,setpts=\(PTS-STARTPTS\)\/1\.000\[p0\]/);
+  assert.deepEqual(videoFilter(), ["-vf", "scale=1600:1000:flags=lanczos,fps=30,format=yuv420p"]);
+  const parts = timeline([[10, 70]]);
+  assert.deepEqual(
+    parts.map(({ start, end, at }) => [start, end, at]),
+    [
+      [0, 10, 0],
+      [10, 70, 10],
+      [70, null, 10 + FAST_SECONDS],
+    ],
+  );
   // Sixty seconds of waiting last FAST_SECONDS.
+  assert.equal(parts[1].speed, 60 / FAST_SECONDS);
+  const [flag, graph] = videoFilter([[10, 70]]);
+  assert.equal(flag, "-vf");
   assert.match(
     graph,
-    new RegExp(
-      `trim=start=10:end=70,setpts=\\(PTS-STARTPTS\\)/${(60 / FAST_SECONDS).toFixed(3).replace(".", "\\.")}\\[p1\\]`,
-    ),
+    /^setpts='\(if\(lt\(T,10\.000\),0\.000\+\(T-0\.000\)\/1\.000,if\(lt\(T,70\.000\)/,
   );
-  assert.match(graph, /trim=start=70,setpts/);
-  assert.match(graph, /concat=n=3:v=1:a=0,scale=1600:1000/);
-  assert.ok(encodeArgs("in.webm", "out.mp4", 1, [[10, 70]]).includes("-filter_complex"));
+  assert.match(graph, /,scale=1600:1000/);
+  assert.ok(!encodeArgs("in.webm", "out.mp4", 1, [[10, 70]]).includes("-filter_complex"));
 });

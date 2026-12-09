@@ -731,8 +731,12 @@ export const SCENES = [
       await page.goto(await footageUrl(page, origin, NEWS));
       await settled(page);
       earlierFailing = await runsOnFile(page, FAILING);
+      // Earlier takes' failures are marked seen, so this one shows as new.
       await page.goto(`${origin}/inbox`);
       await settled(page);
+      const seen = page.getByRole("button", { name: "Mark all as seen" });
+      if (await seen.isEnabled().catch(() => false)) await seen.click();
+      await page.waitForTimeout(1500);
     },
     async run(page, { origin, ready, fast }) {
       await page.goto(await footageUrl(page, origin, NEWS));

@@ -16,26 +16,42 @@ export function viewportFor() {
 export const FAST_SECONDS = 3;
 
 /**
- * The video filter: scale to the site size at 30 fps, with each wait in `fast` (start and end
- * seconds, counted from `from`) played fast so it lasts FAST_SECONDS.
+ * The parts of a take: each wait in `fast` (start and end seconds) plays fast so it lasts
+ * FAST_SECONDS; the rest plays at normal speed. `at` is where a part starts in the finished video.
+ */
+export function timeline(fast = []) {
+  const parts = [];
+  let from = 0;
+  let at = 0;
+  for (const [start, end] of fast) {
+    parts.push({ start: from, end: start, speed: 1, at });
+    at += start - from;
+    const speed = Math.max(1, (end - start) / FAST_SECONDS);
+    parts.push({ start, end, speed, at });
+    at += (end - start) / speed;
+    from = end;
+  }
+  parts.push({ start: from, end: null, speed: 1, at });
+  return parts;
+}
+
+/**
+ * The video filter: scale to the site size at 30 fps, with each wait in `fast` played fast.
+ * One setpts expression retimes the single stream, and fps=30 drops the frames a fast part
+ * squeezes together, so nothing is buffered (trimming the input into parts held a whole
+ * ten-minute take in memory and ran out of it).
  */
 export function videoFilter(fast = []) {
   const look = `scale=${SITE_SIZE.width}:${SITE_SIZE.height}:flags=lanczos,fps=30,format=yuv420p`;
   if (fast.length === 0) return ["-vf", look];
-  const parts = [];
-  let at = 0;
-  for (const [start, end] of fast) {
-    parts.push({ start: at, end: start, speed: 1 });
-    parts.push({ start, end, speed: Math.max(1, (end - start) / FAST_SECONDS) });
-    at = end;
+  const parts = timeline(fast);
+  const piece = ({ start, speed, at }) =>
+    `${at.toFixed(3)}+(T-${start.toFixed(3)})/${speed.toFixed(3)}`;
+  let expr = piece(parts.at(-1));
+  for (const part of parts.slice(0, -1).reverse()) {
+    expr = `if(lt(T,${part.end.toFixed(3)}),${piece(part)},${expr})`;
   }
-  parts.push({ start: at, end: null, speed: 1 });
-  const chains = parts.map(({ start, end, speed }, i) => {
-    const range = end === null ? `start=${start}` : `start=${start}:end=${end}`;
-    return `[0:v]trim=${range},setpts=(PTS-STARTPTS)/${speed.toFixed(3)}[p${i}]`;
-  });
-  const joined = `${parts.map((_, i) => `[p${i}]`).join("")}concat=n=${parts.length}:v=1:a=0,${look}[v]`;
-  return ["-filter_complex", [...chains, joined].join(";"), "-map", "[v]"];
+  return ["-vf", `setpts='(${expr})/TB',${look}`];
 }
 
 /** ffmpeg arguments: cut from `from` seconds, scale to the site size, H.264, faststart. */
