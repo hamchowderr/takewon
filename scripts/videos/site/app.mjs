@@ -56,6 +56,8 @@ export const LAUNCH = { args: ["--disable-web-security"] };
 export async function signedInContext(browser, app, options = {}) {
   const session = join(OUT, "session.json");
   const context = await browser.newContext({
+    // Times in the app read as the team's own, not the server's UTC.
+    timezoneId: "America/Los_Angeles",
     ...options,
     ...(existsSync(session) ? { storageState: session } : {}),
   });

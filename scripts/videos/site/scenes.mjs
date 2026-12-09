@@ -97,6 +97,53 @@ async function resetFiles(page, origin) {
   }
 }
 
+
+const POSTS = ["Crew interview teaser", "Meet Zena Cardman short"];
+
+/** Empties the calendar: no posts, no repeating slots. */
+async function resetCalendar(page, origin) {
+  await page.goto(`${origin}/calendar`);
+  await settled(page);
+  await page.waitForTimeout(2000);
+  const posts = page.locator('[data-entry="post"]');
+  while (await posts.count()) {
+    const before = await posts.count();
+    await posts.first().click();
+    await page.locator("main").getByRole("button", { name: "Remove", exact: true }).click();
+    await page.waitForFunction(
+      (n) => document.querySelectorAll('[data-entry="post"]').length < n,
+      before,
+      { timeout: 15_000 },
+    );
+  }
+  await page.getByRole("button", { name: "Repeating Slots" }).click();
+  await page.getByRole("button", { name: "Add Slot" }).waitFor();
+  await page.waitForTimeout(800);
+  const slots = page.getByRole("button", { name: /^Remove .* at / });
+  while (await slots.count()) {
+    const before = await slots.count();
+    await slots.first().click();
+    await page.waitForFunction(
+      (n) => [...document.querySelectorAll("button[aria-label^='Remove ']")].length < n,
+      before,
+      { timeout: 15_000 },
+    );
+  }
+}
+
+/** Drags with the pointer, so the recording shows the post travel. */
+async function drag(page, from, to) {
+  const a = await from.boundingBox();
+  const b = await to.boundingBox();
+  if (!a || !b) throw new Error("Nothing to drag.");
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2, { steps: 18 });
+  await page.waitForTimeout(300);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 30 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+}
+
 const title = FOOTAGE[0].file.replace(/\.mp4$/, "");
 const footage = (page, origin) => footageUrl(page, origin, title);
 const carousel = (page, origin) => footageUrl(page, origin, `${title} carousel slides`);
@@ -353,6 +400,47 @@ export const SCENES = [
       await folder.dblclick();
       await page.locator("tr", { hasText: TEASER }).waitFor({ timeout: 20_000 });
       await page.waitForTimeout(2500);
+    },
+  },
+  {
+    // Feature card "Calendar": a repeating Monday slot for Instagram is added, two posts are
+    // queued into the next free slots, one is dragged to Wednesday, and the week view opens.
+    name: "calendar",
+    async prepare(page, { origin }) {
+      await resetCalendar(page, origin);
+    },
+    async run(page, { origin, ready }) {
+      await page.goto(`${origin}/calendar`);
+      await settled(page);
+      await page.getByRole("button", { name: "Repeating Slots" }).waitFor({ timeout: 30_000 });
+      await ready();
+      await page.waitForTimeout(1200);
+      await press(page, page.getByRole("button", { name: "Repeating Slots" }), { pause: 1200 });
+      await press(page, page.getByRole("button", { name: "Add Slot" }), { pause: 1800 });
+      await press(page, page.getByRole("button", { name: "Not Scheduled" }), { pause: 900 });
+      for (const name of POSTS) {
+        await press(page, page.getByRole("button", { name: "Add Post" }), { pause: 800 });
+        const field = page.getByPlaceholder("Episode 12 teaser");
+        await press(page, field, { pause: 200 });
+        await field.pressSequentially(name, { delay: 60 });
+        await press(page, page.locator("main").getByRole("button", { name: "Add Post" }).last(), {
+          pause: 600,
+        });
+        await page.locator('[data-entry="post"]', { hasText: name }).waitFor({ timeout: 15_000 });
+        await page.waitForTimeout(1000);
+        await press(page, page.locator("main").getByRole("button", { name: "Back" }), { pause: 700 });
+      }
+      // Move the second post from its Monday to the Wednesday of the same week.
+      const post = page.locator('[data-entry="post"]', { hasText: POSTS[1] });
+      const day = await post.evaluate((e) => e.closest("[data-day]").getAttribute("data-day"));
+      const wednesday = new Date(`${day}T12:00:00Z`);
+      wednesday.setUTCDate(wednesday.getUTCDate() + 2);
+      const target = page.locator(`[data-day="${wednesday.toISOString().slice(0, 10)}"]`);
+      await drag(page, post, target);
+      await target.locator('[data-entry="post"]').waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(1500);
+      await press(page, page.getByRole("button", { name: "Week", exact: true }), { pause: 1200 });
+      await press(page, page.getByRole("button", { name: /next/i }).first(), { pause: 2500 });
     },
   },
   {

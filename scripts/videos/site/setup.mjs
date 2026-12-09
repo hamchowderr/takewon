@@ -57,6 +57,19 @@ for (const path of TOUR_PAGES) {
   await page.waitForTimeout(1500);
 }
 
+// The demo person's time zone, so calendar and schedule times read as Pacific.
+await page.goto(`${app.origin}/settings/account`);
+await settled(page);
+const zone = page.locator("#profile-time-zone");
+await zone.waitFor({ timeout: 30_000 });
+if (!/Los Angeles/.test(await zone.innerText())) {
+  await zone.click();
+  await page.getByPlaceholder("Search cities").fill("Los Angeles");
+  await page.getByRole("option", { name: /Los Angeles/ }).first().click();
+  await page.getByRole("button", { name: "Save Work Details" }).click();
+  await page.waitForTimeout(2000);
+}
+
 // The team's brand kit: its logo and main colour, on the Brand page.
 await page.goto(`${app.origin}/brand`);
 await settled(page);
