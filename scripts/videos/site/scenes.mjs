@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { footageUrl, OUT, settled } from "./app.mjs";
-import { FOOTAGE, SHORT } from "./demo.mjs";
+import { FOOTAGE, SHORT, TEAM } from "./demo.mjs";
 
 /** Moves the pointer to an element and clicks it, the way a person would. */
 async function press(page, locator, { pause = 700 } = {}) {
@@ -202,6 +202,40 @@ export const SCENES = [
       await press(page, page.getByRole("tab", { name: "Claude", exact: true }), { pause: 1500 });
       await glide(page, 300);
       await page.waitForTimeout(1500);
+    },
+  },
+  {
+    // Feature card "Brand": the team's brand kit is set once, then an Add a logo step
+    // shows the logo is handled for it.
+    name: "brand",
+    prepare: async (page, { origin }) => {
+      await open("/brand")(page, { origin });
+      await open("/automations")(page, { origin });
+    },
+    async run(page, { origin, ready }) {
+      await page.goto(`${origin}/brand`);
+      await ready();
+      await page.mouse.move(600, 300);
+      await page.waitForTimeout(1200);
+      await press(page, page.getByText(TEAM.name).last(), { pause: 1500 });
+      await settled(page);
+      await glide(page, 500, 30);
+      await page.waitForTimeout(1200);
+      await glide(page, 500, 30);
+      await page.waitForTimeout(1500);
+      await press(page, page.getByRole("link", { name: "Automations", exact: true }).first(), {
+        pause: 800,
+      });
+      await settled(page);
+      await press(page, page.getByText("Brand Every Clip", { exact: true }).first(), {
+        pause: 1500,
+      });
+      await settled(page);
+      await press(page, page.locator(".react-flow__node", { hasText: "Add a logo" }), {
+        pause: 2500,
+      });
+      await glide(page, 200);
+      await page.waitForTimeout(2000);
     },
   },
   {
