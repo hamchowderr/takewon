@@ -144,6 +144,41 @@ async function drag(page, from, to) {
   await page.mouse.up();
 }
 
+
+const SCHEDULED = "Carousel From A Video";
+
+/** Opens an automation of the team's by name, with its trigger selected. */
+async function openAutomation(page, origin, name) {
+  await page.goto(`${origin}/automations`);
+  await settled(page);
+  await page.getByRole("link", { name }).first().click();
+  await page.waitForURL(/\/automations\/[a-z0-9]{20,}/);
+  await settled(page);
+  await page.locator(".react-flow__node").first().waitFor({ timeout: 30_000 });
+}
+
+/** Puts the scheduled automation back on uploads, switched off, so nothing runs each day. */
+async function unschedule(page, origin) {
+  await openAutomation(page, origin, SCHEDULED);
+  // Switched off first: while it is on, a change is a draft that needs publishing.
+  const power = page.locator("main").getByRole("switch").first();
+  if ((await power.getAttribute("aria-checked")) === "true") {
+    await power.click();
+    await page.waitForFunction(
+      (el) => el.getAttribute("aria-checked") === "false",
+      await power.elementHandle(),
+      { timeout: 15_000 },
+    );
+  }
+  await page.locator(".react-flow__node").first().click();
+  if (/Schedule/.test(await page.locator("#trigger-kind").innerText())) {
+    await page.locator("#trigger-kind").click();
+    await page.getByRole("option", { name: /^New upload/ }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Saved" }).waitFor({ timeout: 20_000 });
+  }
+}
+
 const title = FOOTAGE[0].file.replace(/\.mp4$/, "");
 const footage = (page, origin) => footageUrl(page, origin, title);
 const carousel = (page, origin) => footageUrl(page, origin, `${title} carousel slides`);
@@ -441,6 +476,30 @@ export const SCENES = [
       await page.waitForTimeout(1500);
       await press(page, page.getByRole("button", { name: "Week", exact: true }), { pause: 1200 });
       await press(page, page.getByRole("button", { name: /next/i }).first(), { pause: 2500 });
+    },
+  },
+  {
+    // Feature card "Schedule": an automation's trigger becomes a Schedule, every day at 09:00
+    // Los Angeles time, and it is switched on. Cleanup puts it back afterwards.
+    name: "schedule",
+    async prepare(page, { origin }) {
+      await unschedule(page, origin);
+    },
+    async run(page, { origin, ready }) {
+      await openAutomation(page, origin, SCHEDULED);
+      await ready();
+      await page.waitForTimeout(1200);
+      await press(page, page.locator(".react-flow__node").first(), { pause: 1000 });
+      await press(page, page.locator("#trigger-kind"), { pause: 900 });
+      await press(page, page.getByRole("option", { name: /^Schedule/ }), { pause: 1200 });
+      await press(page, page.getByRole("radio", { name: "Every day" }), { pause: 1800 });
+      await press(page, page.getByRole("button", { name: "Save", exact: true }), { pause: 600 });
+      await page.getByRole("button", { name: "Saved" }).waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(800);
+      await press(page, page.locator("main").getByRole("switch").first(), { pause: 2500 });
+    },
+    async cleanup(page, { origin }) {
+      await unschedule(page, origin);
     },
   },
   {
