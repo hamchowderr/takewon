@@ -96,6 +96,30 @@ async function runFinishes(page, timeout) {
     .waitFor({ timeout });
 }
 
+/**
+ * A preview shows its own preview-* addresses; the site shows the addresses customers use.
+ * Rewrites only the text on screen, on every change, from before the page draws.
+ */
+async function liveAddresses(page) {
+  await page.addInitScript(() => {
+    const swap = (text) => text.replace(/preview-(mcp|api)\.takewon\.com/g, "$1.takewon.com");
+    const fix = (root) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.nodeValue?.includes("preview-")) n.nodeValue = swap(n.nodeValue);
+      }
+      for (const el of root.querySelectorAll?.("input, textarea") ?? []) {
+        if (el.value.includes("preview-")) el.value = swap(el.value);
+      }
+    };
+    new MutationObserver(() => fix(document.body)).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+}
+
 export const SCENES = [
   {
     // Hero, "It Runs by Itself": a new upload starts Clips For Social, and each step lights
@@ -159,6 +183,25 @@ export const SCENES = [
       await press(page, page.getByText(/^Made along the way/).first(), { pause: 1200 });
       await glide(page, 320);
       await page.waitForTimeout(2000);
+    },
+  },
+  {
+    // Feature card "MCP": the server address and the steps for each AI app.
+    name: "mcp",
+    prepare: open("/settings/integrations/mcp"),
+    async run(page, { origin, ready }) {
+      await liveAddresses(page);
+      await page.goto(`${origin}/settings/integrations/mcp`);
+      await page.getByRole("tab", { name: "Claude", exact: true }).waitFor({ timeout: 30_000 });
+      await ready();
+      await page.mouse.move(700, 320);
+      await page.waitForTimeout(1500);
+      for (const app of ["ChatGPT", "Cursor", "Claude Code", "n8n", "Other Apps"]) {
+        await press(page, page.getByRole("tab", { name: app, exact: true }), { pause: 1700 });
+      }
+      await press(page, page.getByRole("tab", { name: "Claude", exact: true }), { pause: 1500 });
+      await glide(page, 300);
+      await page.waitForTimeout(1500);
     },
   },
   {

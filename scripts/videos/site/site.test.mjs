@@ -66,6 +66,6 @@ test("finds a Library tile by its title, with or without the short ID in front",
 test("records the carousel kit beside effects and thumbnails", () => {
   assert.deepEqual(
     SCENES.map((scene) => scene.name),
-    ["live-run", "recently-made", "effects", "thumbnails", "carousels"],
+    ["live-run", "recently-made", "mcp", "effects", "thumbnails", "carousels"],
   );
 });
