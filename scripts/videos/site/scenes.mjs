@@ -334,6 +334,121 @@ async function liveAddresses(page) {
   });
 }
 
+/** The demo team's own automations. Anything else on the team was made by an agent take. */
+const KEEP = [
+  "Clips To Our n8n",
+  "Vertical That Follows The Speaker",
+  "Brand Every Clip",
+  "Clips For Social",
+  "Branded Thumbnails For Finished Videos",
+  "Carousel From A Video",
+  "Coaching Session Pack",
+];
+
+/** Deletes the automations an agent take made, so each take starts from the same list. */
+async function removeAgentMade(page, origin) {
+  await page.goto(`${origin}/automations`);
+  await settled(page);
+  await page.locator('a[href^="/automations/"]').first().waitFor({ timeout: 30_000 });
+  const made = await page.locator('a[href^="/automations/"]').evaluateAll(
+    (links, keep) =>
+      links
+        .filter((a) => /^\/automations\/[a-z0-9]{20,}$/.test(a.getAttribute("href") ?? ""))
+        .filter((a) => !keep.includes(a.innerText.split("\n")[0].trim()))
+        .map((a) => a.getAttribute("href")),
+    KEEP,
+  );
+  for (const href of made) await deleteAutomation(page, origin, href);
+}
+
+/** Deletes the team's own steps a take saved, through the demo person's own session. */
+async function removeTeamSteps(page, origin) {
+  await page.goto(`${origin}/steps`);
+  await settled(page);
+  const left = await page.evaluate(async () => {
+    const { token } = await fetch("/api/auth/convex/token").then((r) => r.json());
+    const org = await fetch("/api/auth/organization/get-full-organization").then((r) => r.json());
+    const convex = document.querySelector("meta[name=convex-url]")?.content;
+    return { token, organizationId: org.id, convex };
+  });
+  const url = left.convex ?? process.env.CONVEX_URL ?? "https://preview-api.takewon.com";
+  const call = (kind, path, args) =>
+    fetch(`${url}/api/${kind}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${left.token}` },
+      body: JSON.stringify({ path, args, format: "json" }),
+    }).then((r) => r.json());
+  const args = { organizationId: left.organizationId };
+  const list = await call("query", "teamSteps:list", args);
+  for (const step of list.value ?? []) {
+    await call("mutation", "teamSteps:remove", { ...args, stepId: step.stepId });
+  }
+}
+
+/** Opens the agent on a fresh chat: the panel otherwise reopens the last conversation. */
+async function openAgent(page) {
+  await page.evaluate(() => window.localStorage.removeItem("takewon.agent.last-chat"));
+  await press(page, page.getByRole("button", { name: "Open the agent" }), { pause: 1500 });
+}
+
+/**
+ * Types a request to the agent in its side panel and approves each change it asks about,
+ * the way a person would. Thinking and working time is marked fast. Ends once the agent has
+ * answered and nothing is waiting on a yes.
+ */
+async function askAgent(page, request, fast) {
+  const box = page.getByPlaceholder("Describe an automation, or a change to this one");
+  await press(page, box, { pause: 400 });
+  await page.keyboard.type(request, { delay: 28 });
+  await page.waitForTimeout(700);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(1500);
+  const approve = page.getByRole("button", { name: "Approve", exact: true });
+  const stop = page.getByRole("button", { name: /stop/i });
+  const question = page.getByText("Question", { exact: true }).last();
+  fast(true);
+  let idle = 0;
+  const until = Date.now() + 600_000;
+  while (idle < 4 && Date.now() < until) {
+    await page.waitForTimeout(500);
+    if (await approve.isVisible().catch(() => false)) {
+      fast(false);
+      await page.waitForTimeout(1200);
+      await press(page, approve, { pause: 900 });
+      fast(true);
+      idle = 0;
+    } else if (await question.isVisible().catch(() => false)) {
+      // A question with choices: the first is picked, as the request already says what it wants.
+      fast(false);
+      await page.waitForTimeout(1500);
+      await press(
+        page,
+        question.locator("xpath=ancestor::*[.//button][1]").getByRole("button").first(),
+        { pause: 900 },
+      );
+      fast(true);
+      idle = 0;
+    } else if (await stop.isVisible().catch(() => false)) idle = 0;
+    else idle++;
+  }
+  fast(false);
+  if (Date.now() >= until) throw new Error("The agent never finished.");
+}
+
+/** Glides the agent panel back up so its answer is read from the top, then down again. */
+async function readAnswer(page, up) {
+  const panel = page.getByRole("button", { name: "Close the agent" });
+  const box = await panel.boundingBox();
+  if (box) await page.mouse.move(box.x - 200, 360, { steps: 14 });
+  await glide(page, -up, 24);
+  await page.waitForTimeout(2500);
+  await glide(page, up, 36);
+  await page.waitForTimeout(2000);
+}
+
+const MOMENTS = "Coaching Session Pack";
+let earlierMoments = [];
+
 export const SCENES = [
   {
     // Hero, "It Runs by Itself": a new upload starts Clips For Social, and each step lights
@@ -831,6 +946,127 @@ export const SCENES = [
       await page.waitForTimeout(600);
       await page.mouse.move(470, 640, { steps: 18 });
       await page.waitForTimeout(1800);
+    },
+  },
+  {
+    // Hero "Or Build Your Own": a job is described to the agent, it builds the automation from
+    // plain steps (each change approved), tries it on an upload and says how it went.
+    name: "agent-builds",
+    async prepare(page, { origin }) {
+      await removeAgentMade(page, origin);
+    },
+    async run(page, { origin, ready, fast }) {
+      await page.goto(`${origin}/automations`);
+      await settled(page);
+      await ready();
+      await page.waitForTimeout(1500);
+      await openAgent(page);
+      await askAgent(
+        page,
+        "When an interview is uploaded, cut clips for TikTok, caption them and put our logo on them. Test it on Meet Zena Cardman.",
+        fast,
+      );
+      await readAnswer(page, 500);
+      const open = page.getByRole("link", { name: /^Open the automation/ }).last();
+      if (await open.isVisible().catch(() => false)) {
+        await press(page, open, { pause: 0 });
+        await page.locator(".react-flow__node").first().waitFor({ timeout: 30_000 });
+        await page.waitForTimeout(3500);
+      }
+    },
+    async cleanup(page, { origin }) {
+      await removeAgentMade(page, origin);
+    },
+  },
+  {
+    // Feature card "Steps": the agent writes a step the team does not have, tries it on an
+    // upload, saves it for the team and puts it in an automation.
+    name: "steps",
+    async prepare(page, { origin }) {
+      await removeAgentMade(page, origin);
+      await removeTeamSteps(page, origin);
+      await page.goto(`${origin}/steps`);
+      await settled(page);
+    },
+    async run(page, { origin, ready, fast }) {
+      await page.goto(`${origin}/steps`);
+      await settled(page);
+      await ready();
+      await page.waitForTimeout(1500);
+      await glide(page, 300);
+      await page.waitForTimeout(800);
+      await openAgent(page);
+      // Two requests: a step saved in one turn is only offered to automations from the next.
+      await askAgent(
+        page,
+        "Write a new step for us: a thin frame in our brand colour, #FF6F61, around the whole video. Try it on Crew interview, then save it for the team.",
+        fast,
+      );
+      await readAnswer(page, 400);
+      await askAgent(
+        page,
+        "Now make an automation I run by hand that captions a video, then adds that frame.",
+        fast,
+      );
+      await readAnswer(page, 300);
+      const open = page.getByRole("link", { name: /^Open / }).last();
+      if (await open.isVisible().catch(() => false)) {
+        await press(page, open, { pause: 0 });
+        await page.locator(".react-flow__node").first().waitFor({ timeout: 30_000 });
+        await page.waitForTimeout(3500);
+      }
+    },
+    async cleanup(page, { origin }) {
+      await removeAgentMade(page, origin);
+      await removeTeamSteps(page, origin);
+    },
+  },
+  {
+    // Feature card "Best moments": Coaching Session Pack runs on the 3-minute interview and
+    // comes back with chapters, show notes and captioned clips of the best moments.
+    name: "moments",
+    async prepare(page, { origin }) {
+      await page.goto(`${origin}/automations`);
+      await settled(page);
+      await page.locator('a[href^="/automations/"]').first().waitFor({ timeout: 30_000 });
+      const has = await page.getByText(MOMENTS, { exact: true }).count();
+      if (!has) {
+        await page.goto(`${origin}/automations/new`);
+        await settled(page);
+        await page.getByText(MOMENTS, { exact: true }).first().click();
+        await page.waitForURL(/\/automations\/[a-z0-9]{20,}/, { timeout: 30_000 });
+        await page.locator(".react-flow__node").first().waitFor({ timeout: 30_000 });
+      }
+      await page.goto(await footage(page, origin));
+      await settled(page);
+      earlierMoments = await runsOnFile(page, MOMENTS);
+    },
+    async run(page, { origin, ready, fast }) {
+      await page.goto(await footage(page, origin));
+      await settled(page);
+      await showFrame(page, 3);
+      await ready();
+      await page.waitForTimeout(1500);
+      await press(page, page.getByRole("button", { name: "Run an automation" }), { pause: 700 });
+      await press(page, page.getByRole("menuitem", { name: MOMENTS }), { pause: 1500 });
+      let fresh = "";
+      for (let i = 0; i < 30 && !fresh; i++) {
+        fresh =
+          (await runsOnFile(page, MOMENTS)).find((href) => !earlierMoments.includes(href)) ?? "";
+        if (!fresh) await page.waitForTimeout(1000);
+      }
+      if (!fresh) throw new Error("The Coaching Session Pack run never showed on the Runs tab.");
+      await press(page, page.locator(`a[href="${fresh}"]`).first(), { pause: 0 });
+      await page.getByText("What happened").first().waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(2500);
+      fast(true);
+      await runFinishes(page, 900_000);
+      fast(false);
+      await page.waitForTimeout(2000);
+      for (let i = 0; i < 4; i++) {
+        await glide(page, 380, 30);
+        await page.waitForTimeout(1800);
+      }
     },
   },
 ];

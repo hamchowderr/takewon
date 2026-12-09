@@ -89,6 +89,9 @@ test("records the carousel kit beside effects and thumbnails", () => {
       "effects",
       "thumbnails",
       "carousels",
+      "agent-builds",
+      "steps",
+      "moments",
     ],
   );
 });
