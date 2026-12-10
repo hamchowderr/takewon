@@ -2,21 +2,19 @@
 
 import { api } from "@convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
-import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { MeetPastRecordings } from "./google-meet-past";
 import { BroughtInMeetings } from "./meeting-recordings";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
+import { useCardActions } from "./use-card-actions";
 
 /** What Settings says when Google sends someone back, by the result in the address. */
 const MEET_RESULTS: SignInResults = {
@@ -50,33 +48,19 @@ export function GoogleMeetCard() {
   const disconnect = useMutation(api.googleMeet.disconnect);
   const setAutoImport = useMutation(api.googleMeet.setAutoImport);
   const setIncludeShared = useMutation(api.googleMeet.setIncludeShared);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run, openSignIn } = useCardActions();
 
   useSignInResult("meet", MEET_RESULTS);
 
   if (meet === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (meet === null) return null;
 
-  async function connect() {
-    setBusy("connect");
-    try {
-      window.location.assign(await startLink({ organizationId: team.id }));
-    } catch (caught) {
-      toast.error(errorMessage(caught, "Google could not be opened. Try again."));
-      setBusy(null);
-    }
-  }
-
-  async function run(key: string, work: () => Promise<unknown>, done?: string) {
-    setBusy(key);
-    try {
-      await work();
-      if (done) toast.success(done);
-    } catch (caught) {
-      toast.error(errorMessage(caught, "That did not work. Try again."));
-    } finally {
-      setBusy(null);
-    }
+  function connect() {
+    return openSignIn(
+      "connect",
+      () => startLink({ organizationId: team.id }),
+      "Google could not be opened. Try again.",
+    );
   }
 
   if (!meet.ready) {

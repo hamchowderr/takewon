@@ -4,7 +4,6 @@ import { api } from "@convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { Building2, User } from "lucide-react";
-import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,12 +19,12 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
-import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { BroughtInMeetings, PastRecordings } from "./meeting-recordings";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
+import { useCardActions } from "./use-card-actions";
 
 /** What Settings says when Zoom sends someone back, by the result in the address. */
 const ZOOM_RESULTS: SignInResults = {
@@ -76,7 +75,7 @@ export function ZoomCard() {
   const setAutoImport = useMutation(api.zoom.setAutoImport);
   const listPast = useAction(api.zoom.pastRecordings);
   const bringIn = useAction(api.zoom.bringIn);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run, openSignIn } = useCardActions();
   const [past, setPast] = useState<Past[] | null>(null);
 
   useSignInResult("zoom", ZOOM_RESULTS);
@@ -84,31 +83,12 @@ export function ZoomCard() {
   if (zoom === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (zoom === null) return null;
 
-  async function connect(wholeAccount = false) {
-    setBusy(wholeAccount ? "connect-account" : "connect");
-    try {
-      window.location.assign(
-        await startLink({
-          organizationId: team.id,
-          ...(wholeAccount ? { wholeAccount: true } : {}),
-        }),
-      );
-    } catch (caught) {
-      toast.error(errorMessage(caught, "Zoom could not be opened. Try again."));
-      setBusy(null);
-    }
-  }
-
-  async function run(key: string, work: () => Promise<unknown>, done?: string) {
-    setBusy(key);
-    try {
-      await work();
-      if (done) toast.success(done);
-    } catch (caught) {
-      toast.error(errorMessage(caught, "That did not work. Try again."));
-    } finally {
-      setBusy(null);
-    }
+  function connect(wholeAccount = false) {
+    return openSignIn(
+      wholeAccount ? "connect-account" : "connect",
+      () => startLink({ organizationId: team.id, ...(wholeAccount ? { wholeAccount: true } : {}) }),
+      "Zoom could not be opened. Try again.",
+    );
   }
 
   if (!zoom.ready) {

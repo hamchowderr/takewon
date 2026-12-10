@@ -3,20 +3,19 @@
 import { api } from "@convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
-import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { ChannelMeetings } from "./microsoft-channels";
 import { BroughtInMeetings, PastRecordings } from "./meeting-recordings";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
+import { useCardActions } from "./use-card-actions";
 
 /** What Settings says when Microsoft sends someone back, by the result in the address. */
 const MICROSOFT_RESULTS: SignInResults = {
@@ -61,7 +60,7 @@ export function MicrosoftCard() {
   const setIncludeShared = useMutation(api.microsoft.setIncludeShared);
   const listPast = useAction(api.microsoft.pastRecordings);
   const bringIn = useAction(api.microsoft.bringIn);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run, openSignIn } = useCardActions();
   const [past, setPast] = useState<Past[] | null>(null);
 
   useSignInResult("microsoft", MICROSOFT_RESULTS);
@@ -69,32 +68,17 @@ export function MicrosoftCard() {
   if (ms === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (ms === null) return null;
 
-  async function connect(kind: "connect" | "shared" | "channels" = "connect") {
-    setBusy(kind);
-    try {
-      window.location.assign(
-        await startLink({
+  function connect(kind: "connect" | "shared" | "channels" = "connect") {
+    return openSignIn(
+      kind,
+      () =>
+        startLink({
           organizationId: team.id,
           ...(kind === "shared" ? { shared: true } : {}),
           ...(kind === "channels" ? { channels: true } : {}),
         }),
-      );
-    } catch (caught) {
-      toast.error(errorMessage(caught, "Microsoft could not be opened. Try again."));
-      setBusy(null);
-    }
-  }
-
-  async function run(key: string, work: () => Promise<unknown>, done?: string) {
-    setBusy(key);
-    try {
-      await work();
-      if (done) toast.success(done);
-    } catch (caught) {
-      toast.error(errorMessage(caught, "That did not work. Try again."));
-    } finally {
-      setBusy(null);
-    }
+      "Microsoft could not be opened. Try again.",
+    );
   }
 
   if (!ms.ready) {

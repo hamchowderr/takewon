@@ -3,15 +3,13 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { useCallback, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { useCallback, useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
-import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
@@ -19,6 +17,7 @@ import { filesTabs } from "./files-tabs";
 import { ImportList, SendList } from "./cloud-activity";
 import { CloudFolderPicker, type FolderRow, parentOf } from "./cloud-folders";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
+import { useCardActions } from "./use-card-actions";
 
 /** What Settings says when Dropbox sends someone back, by the result in the address. */
 const DROPBOX_RESULTS: SignInResults = {
@@ -48,33 +47,19 @@ export function DropboxCard() {
   const disconnect = useMutation(api.dropbox.disconnect);
   const setAutoImport = useMutation(api.dropbox.setAutoImport);
   const sendAgain = useMutation(api.dropbox.sendAgain);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run, openSignIn } = useCardActions();
 
   useSignInResult("dropbox", DROPBOX_RESULTS);
 
   if (box === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (box === null) return null;
 
-  async function connect() {
-    setBusy("connect");
-    try {
-      window.location.assign(await startLink({ organizationId: team.id }));
-    } catch (caught) {
-      toast.error(errorMessage(caught, "Dropbox could not be opened. Try again."));
-      setBusy(null);
-    }
-  }
-
-  async function run(key: string, work: () => Promise<unknown>, done?: string) {
-    setBusy(key);
-    try {
-      await work();
-      if (done) toast.success(done);
-    } catch (caught) {
-      toast.error(errorMessage(caught, "That did not work. Try again."));
-    } finally {
-      setBusy(null);
-    }
+  function connect() {
+    return openSignIn(
+      "connect",
+      () => startLink({ organizationId: team.id }),
+      "Dropbox could not be opened. Try again.",
+    );
   }
 
   if (!box.ready) {

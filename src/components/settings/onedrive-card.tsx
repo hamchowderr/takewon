@@ -2,21 +2,19 @@
 
 import { api } from "@convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { TabsContent } from "@/components/ui/tabs";
-import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { OneDriveFolders, OneDriveImports, OneDriveSends } from "./onedrive-folders";
 import { filesTabs } from "./files-tabs";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
+import { useCardActions } from "./use-card-actions";
 
 /** What the OneDrive page says when Microsoft sends someone back, by the result in the address. */
 const ONEDRIVE_RESULTS: SignInResults = {
@@ -45,33 +43,19 @@ export function OneDriveCard() {
   const startLink = useMutation(api.oneDrive.startLink);
   const disconnect = useMutation(api.oneDrive.disconnect);
   const setAutoImport = useMutation(api.oneDrive.setAutoImport);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run, openSignIn } = useCardActions();
 
   useSignInResult("onedrive", ONEDRIVE_RESULTS);
 
   if (drive === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (drive === null) return null;
 
-  async function connect() {
-    setBusy("connect");
-    try {
-      window.location.assign(await startLink({ organizationId: team.id }));
-    } catch (caught) {
-      toast.error(errorMessage(caught, "Microsoft could not be opened. Try again."));
-      setBusy(null);
-    }
-  }
-
-  async function run(key: string, work: () => Promise<unknown>, done?: string) {
-    setBusy(key);
-    try {
-      await work();
-      if (done) toast.success(done);
-    } catch (caught) {
-      toast.error(errorMessage(caught, "That did not work. Try again."));
-    } finally {
-      setBusy(null);
-    }
+  function connect() {
+    return openSignIn(
+      "connect",
+      () => startLink({ organizationId: team.id }),
+      "Microsoft could not be opened. Try again.",
+    );
   }
 
   if (!drive.ready) {
