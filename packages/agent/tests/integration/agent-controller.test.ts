@@ -228,6 +228,29 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     expect(events.some((e) => e.type === "mode_changed" && e.modeId === "plan")).toBe(true);
   });
 
+  // The Agent page's Try It chat switches its Session to the `try` mode on every turn
+  // (routes/controller.ts), so the mode must exist and offer only the try tools.
+  it("has the try mode the Try It chat switches to, with only the try tools", async () => {
+    const { TRY_MODE_TOOLS } = await import("../../src/mastra/lib/tool-categories");
+    const controller = createChatAgentController({
+      storage: new InMemoryStore(),
+      resourceId: "u-ac-try#try",
+      browser: null,
+    });
+    await controller.init();
+
+    const tryMode = controller.listModes().find((m) => m.id === "try");
+    expect(tryMode?.availableTools).toEqual([...TRY_MODE_TOOLS]);
+    expect(tryMode?.availableTools).not.toContain("create_automation");
+    expect(tryMode?.instructions).toContain("would_do");
+
+    const session = await controller.createSession({ resourceId: "u-ac-try#try" });
+    await session.thread.create({ title: "try" });
+    await session.mode.switch({ modeId: "try" });
+    expect(session.mode.get()).toBe("try");
+    await controller.destroy();
+  });
+
   // Goals: the agent's native objective mechanism (the /agent-controller/goal routes drive exactly
   // this). Set an objective on the active thread via the mode-backing agent, read it back
   // from the durable thread-state, then clear it. Uses `controller.getCurrentAgent` — the
