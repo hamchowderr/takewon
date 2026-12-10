@@ -70,7 +70,6 @@ const OVER_LIMIT = [
   "convex/http.ts",
   "convex/jobs.ts",
   "convex/library.test.ts",
-  "convex/library.ts",
   "convex/mcp.test.ts",
   "convex/microsoft.test.ts",
   "convex/microsoftTeams.test.ts",

@@ -1295,7 +1295,7 @@ export const keepFinished = internalAction({
         }
       }
     }
-    await ctx.runMutation(internal.library.addFinished, { runId: args.runId, kept: placed });
+    await ctx.runMutation(internal.libraryJobs.addFinished, { runId: args.runId, kept: placed });
     await ctx.runMutation(internal.alerts.runFinished, {
       runId: args.runId,
       count: placed.length,

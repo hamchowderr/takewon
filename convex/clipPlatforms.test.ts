@@ -111,7 +111,7 @@ describe("clips say which platform they were made for", () => {
 
   test("finished clips keep their platform in the library and in Files", async () => {
     const { t, teamId, olu, runId } = await team();
-    await t.mutation(internal.library.addFinished, {
+    await t.mutation(internal.libraryJobs.addFinished, {
       runId,
       kept: [
         { link: captioned(0), key: "Finished/Shorts/Claude interview TikTok clip 1 captioned.mp4" },
@@ -139,7 +139,7 @@ describe("clips say which platform they were made for", () => {
 
   test("another team's file at the same place is not looked at", async () => {
     const { t, runId } = await team();
-    await t.mutation(internal.library.addFinished, {
+    await t.mutation(internal.libraryJobs.addFinished, {
       runId,
       kept: [{ link: captioned(0), key: "Finished/Shorts/a.mp4" }],
     });

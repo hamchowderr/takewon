@@ -494,3 +494,15 @@ export const storedOnValidator = v.object({
   bucket: v.string(),
   endpoint: v.union(v.null(), v.string()),
 });
+
+/**
+ * One piece of a transcript: what was said between start and end (seconds), and each word
+ * with when it is said (text, start, end), for subtitles. Words are missing on a transcript
+ * made before words were kept, and on a caption file.
+ */
+export const transcriptPieceFields = {
+  start: v.number(),
+  end: v.number(),
+  text: v.string(),
+  words: v.optional(v.array(v.object({ t: v.string(), s: v.number(), e: v.number() }))),
+};

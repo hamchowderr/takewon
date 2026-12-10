@@ -1,6 +1,11 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { fileDetailsValidator, libraryKindValidator, storedOnValidator } from "./validators";
+import {
+  fileDetailsValidator,
+  libraryKindValidator,
+  storedOnValidator,
+  transcriptPieceFields,
+} from "./validators";
 
 export const libraryTables = {
   // The content library: one row per file the team has, whether someone uploaded it or an
@@ -116,12 +121,7 @@ export const libraryTables = {
   transcriptPieces: defineTable({
     organizationId: v.string(),
     itemId: v.id("libraryItems"),
-    start: v.number(),
-    end: v.number(),
-    text: v.string(),
-    // Each word with when it is said (text, start, end), for subtitles. Missing on a
-    // transcript made before words were kept, and on a caption file.
-    words: v.optional(v.array(v.object({ t: v.string(), s: v.number(), e: v.number() }))),
+    ...transcriptPieceFields,
   })
     .index("by_item_and_start", ["itemId", "start"])
     .index("by_organization", ["organizationId"])

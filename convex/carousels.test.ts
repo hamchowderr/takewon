@@ -261,7 +261,7 @@ describe("Carousel From A Video", () => {
     expect(step.outputs).toHaveLength(7);
 
     // Kept in the library, its slides, PDF and zip are one carousel.
-    await t.mutation(internal.library.addFinished, { runId, kept: [] });
+    await t.mutation(internal.libraryJobs.addFinished, { runId, kept: [] });
     const items = await t.run((ctx) =>
       ctx.db
         .query("libraryItems")
@@ -325,7 +325,7 @@ describe("carousels outside a run", () => {
     const { t, maya, start } = await setUp();
     const runId = await start();
     await settled(t);
-    await t.mutation(internal.library.addFinished, { runId, kept: [] });
+    await t.mutation(internal.libraryJobs.addFinished, { runId, kept: [] });
     const slide = (
       await t.run((ctx) =>
         ctx.db

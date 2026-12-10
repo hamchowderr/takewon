@@ -102,7 +102,7 @@ function fail(code: string, message: string): never {
 export const lookAt = internalAction({
   args: { itemId: v.id("libraryItems") },
   handler: async (ctx, args) => {
-    const item = await ctx.runQuery(internal.library.loadInternal, args);
+    const item = await ctx.runQuery(internal.libraryTranscripts.loadInternal, args);
     if (!item || item.kind !== "video") return;
     const url = await readLink(ctx, item);
     if (!url) return;

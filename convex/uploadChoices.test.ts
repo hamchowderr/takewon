@@ -119,7 +119,7 @@ describe("automations on a file", () => {
     ]);
 
     // Pressing Run starts it on this file, recorded against the upload.
-    const runId = await maya.as.mutation(internal.library.startRunOn, {
+    const runId = await maya.as.mutation(internal.libraryJobs.startRunOn, {
       itemId: item._id,
       automationId: made.automationId!,
       fileUrl: "https://r2.example/session.mp4",
