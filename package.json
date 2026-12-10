@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "dead-code": "fallow dead-code",
     "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p convex && pnpm --filter @takewon/agent typecheck && pnpm --filter @takewon/desktop typecheck",
     "test": "pnpm test:packages && pnpm test:convex && pnpm test:screens && pnpm test:scripts",
     "test:packages": "pnpm -r test",
