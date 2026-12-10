@@ -113,7 +113,6 @@ const OVER_LIMIT = [
   "src/components/library/library-view.tsx",
   "src/components/library/library.test.tsx",
   "src/components/onboarding/content-goals-flow.tsx",
-  "src/components/review/review-room.tsx",
   "src/components/settings/captions-card.tsx",
   "src/components/storyboard/storyboard-view.tsx",
   "src/components/support/help-view.tsx",
