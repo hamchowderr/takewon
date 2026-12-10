@@ -1,4 +1,3 @@
-import { teamFolder } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -20,8 +19,7 @@ import {
   type PickedOneDriveFile,
   pickOneDriveFile,
 } from "./lib/oneDrive";
-import { enqueueJob, pump } from "./lib/queue";
-import { freeUploadKey } from "./lib/uploadKeys";
+import { startCloudImport } from "./lib/cloudImport";
 import { accessTokenFor, graphBase, OneDriveSignInError } from "./oneDrive";
 
 /**
@@ -386,80 +384,23 @@ export const startImport = internalMutation({
         .take(10)
     ).find((one) => one.contentHash === file.contentHash);
     if (before && before.status !== "failed") return "already";
-    const fields = {
-      organizationId,
-      connectionId: connection._id,
-      itemId: file.itemId,
-      path: file.path,
-      name: file.name,
-      contentHash: file.contentHash,
-      size: file.size,
-      modifiedAt: file.modifiedAt,
-    };
-    if (file.contentHash) {
-      const same = (
-        await ctx.db
-          .query("oneDriveImports")
-          .withIndex("by_hash", (q) =>
-            q.eq("organizationId", organizationId).eq("contentHash", file.contentHash),
-          )
-          .take(10)
-      ).find((one) => one.status === "done" || one.status === "importing");
-      if (same) {
-        const duplicate = {
-          ...fields,
-          status: "duplicate" as const,
-          ...(same.uploadId ? { uploadId: same.uploadId } : {}),
-          error: undefined,
-        };
-        if (before) await ctx.db.patch(before._id, duplicate);
-        else await ctx.db.insert("oneDriveImports", duplicate);
-        return "duplicate";
-      }
-    }
-
-    const key = await freeUploadKey(ctx, organizationId, "Uploads/OneDrive/", file.name);
-    const importId =
-      before?._id ?? (await ctx.db.insert("oneDriveImports", { ...fields, status: "importing" }));
-    const queued = await enqueueJob(ctx, {
-      organizationId,
-      stepId: "storage-upload-s3",
-      input: {
-        file_url: fileAddress(file.itemId),
-        // The toolkit names files by their key in the bucket: the team's own folder.
-        filename: `${teamFolder(organizationId)}${key}`,
+    return await startCloudImport(ctx, {
+      table: "oneDriveImports",
+      before,
+      fields: {
+        organizationId,
+        connectionId: connection._id,
+        itemId: file.itemId,
+        path: file.path,
+        name: file.name,
+        contentHash: file.contentHash,
+        size: file.size,
+        modifiedAt: file.modifiedAt,
       },
-      createdBy: connection.userId,
-    });
-    if (!queued.ok) {
-      await ctx.db.patch(importId, {
-        status: "failed",
-        error:
-          queued.code === "no_toolkit"
-            ? "Connect your toolkit first, so there is somewhere for files to go."
-            : queued.message,
-      });
-      return "no_toolkit";
-    }
-    const uploadId = await ctx.db.insert("uploads", {
-      organizationId,
-      key,
-      fileName: file.name,
       contentType: file.contentType,
-      size: file.size,
-      status: "uploading",
+      fileUrl: fileAddress(file.itemId),
       createdBy: connection.userId,
-      source: "onedrive",
     });
-    await ctx.db.patch(queued.jobId, { oneDriveImportId: importId });
-    await ctx.db.patch(importId, {
-      status: "importing",
-      uploadId,
-      jobId: queued.jobId,
-      error: undefined,
-    });
-    await pump(ctx, organizationId);
-    return "started";
   },
 });
 

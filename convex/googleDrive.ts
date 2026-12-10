@@ -1,4 +1,3 @@
-import { teamFolder } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -42,8 +41,7 @@ import {
 } from "./lib/googleDrive";
 import { googleUrls } from "./lib/googleMeet";
 import { addUploadToLibrary } from "./lib/library";
-import { enqueueJob, pump } from "./lib/queue";
-import { freeUploadKey } from "./lib/uploadKeys";
+import { startCloudImport } from "./lib/cloudImport";
 import { redirectUri } from "./googleMeet";
 
 /**
@@ -814,78 +812,22 @@ export const startImport = internalMutation({
         .take(10)
     ).find((one) => one.contentHash === file.contentHash);
     if (before && before.status !== "failed") return "already";
-    const base = {
-      organizationId,
-      connectionId: connection._id,
-      fileId: file.fileId,
-      name: file.name,
-      contentHash: file.contentHash,
-      size: file.size,
-      modifiedAt: file.modifiedAt,
-    };
-    if (file.contentHash) {
-      const same = (
-        await ctx.db
-          .query("googleDriveImports")
-          .withIndex("by_hash", (q) =>
-            q.eq("organizationId", organizationId).eq("contentHash", file.contentHash),
-          )
-          .take(10)
-      ).find((one) => one.status === "done" || one.status === "importing");
-      if (same) {
-        const fields = {
-          ...base,
-          status: "duplicate" as const,
-          ...(same.uploadId ? { uploadId: same.uploadId } : {}),
-          error: undefined,
-        };
-        if (before) await ctx.db.patch(before._id, fields);
-        else await ctx.db.insert("googleDriveImports", fields);
-        return "duplicate";
-      }
-    }
-    const key = await freeUploadKey(ctx, organizationId, "Uploads/Google Drive/", file.name);
-    const importId =
-      before?._id ?? (await ctx.db.insert("googleDriveImports", { ...base, status: "importing" }));
-    const queued = await enqueueJob(ctx, {
-      organizationId,
-      stepId: "storage-upload-s3",
-      input: {
-        file_url: downloadUrl(file.fileId),
-        // The toolkit names files by their key in the bucket: the team's own folder.
-        filename: `${teamFolder(organizationId)}${key}`,
+    return await startCloudImport(ctx, {
+      table: "googleDriveImports",
+      before,
+      fields: {
+        organizationId,
+        connectionId: connection._id,
+        fileId: file.fileId,
+        name: file.name,
+        contentHash: file.contentHash,
+        size: file.size,
+        modifiedAt: file.modifiedAt,
       },
-      createdBy: connection.userId,
-    });
-    if (!queued.ok) {
-      await ctx.db.patch(importId, {
-        status: "failed",
-        error:
-          queued.code === "no_toolkit"
-            ? "Connect your toolkit first, so there is somewhere for files to go."
-            : queued.message,
-      });
-      return "no_toolkit";
-    }
-    const uploadId = await ctx.db.insert("uploads", {
-      organizationId,
-      key,
-      fileName: file.name,
       contentType: file.contentType,
-      size: file.size,
-      status: "uploading",
+      fileUrl: downloadUrl(file.fileId),
       createdBy: connection.userId,
-      source: "google_drive",
     });
-    await ctx.db.patch(queued.jobId, { googleDriveImportId: importId });
-    await ctx.db.patch(importId, {
-      status: "importing",
-      uploadId,
-      jobId: queued.jobId,
-      error: undefined,
-    });
-    await pump(ctx, organizationId);
-    return "started";
   },
 });
 
