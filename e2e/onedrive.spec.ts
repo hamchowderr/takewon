@@ -139,7 +139,7 @@ test("finds OneDrive under Files, connects it, and brings in the folders ticked"
   await send.click();
   await expect(send).toBeChecked();
   await page
-    .locator("[data-onedrive-send]")
+    .locator('[data-drive-send="onedrive"]')
     .getByRole("button", { name: /^\/takewon\// })
     .click();
   const folder = page.getByRole("textbox", { name: "OneDrive folder for finished files" });

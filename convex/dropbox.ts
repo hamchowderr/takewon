@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
+import { sendSwitch, setSendSwitch } from "./lib/driveSend";
 import { bucketOf, presign } from "./lib/bucket";
 import { beginLink, importShown, othersOnTeam, sendShown } from "./lib/connections";
 import { decryptSecret } from "./lib/crypto";
@@ -435,23 +436,12 @@ export const sweep = internalAction({
 /** What an automation's "Send to Dropbox" switch shows. */
 export const forAutomation = query({
   args: { automationId: v.id("automations") },
-  handler: async (ctx, args) => {
-    const automation = await ctx.db.get(args.automationId);
-    if (!automation) return null;
-    if (!(await isMember(ctx, automation.organizationId))) return null;
-    const { userId } = await requireMember(ctx, automation.organizationId);
-    const mineRow = await findMine(ctx, automation.organizationId, userId);
-    const send = automation.dropboxSend;
-    const target = send ? await ctx.db.get(send.connectionId) : null;
-    if (!ready() || (!mineRow && !target)) return null;
-    return {
-      on: Boolean(send && target),
-      canSwitch: Boolean(mineRow) || Boolean(target && target.userId === userId),
-      account: target?.name ?? mineRow?.name ?? "",
-      mine: target ? target.userId === userId : true,
-      folder: sendFolderOf(send?.folder, automation.name),
-    };
-  },
+  handler: async (ctx, args) =>
+    ready()
+      ? await sendSwitch(ctx, "dropbox", args.automationId, (picked, automation) =>
+          sendFolderOf(picked, automation.name),
+        )
+      : null,
 });
 
 /**
@@ -464,30 +454,7 @@ export const setSend = mutation({
     on: v.boolean(),
     folder: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    const automation = await ctx.db.get(args.automationId);
-    if (!automation)
-      throw new ConvexError({ code: "not_found", message: "That automation is gone." });
-    const { userId } = await requireMember(ctx, automation.organizationId);
-    if (!args.on) {
-      await ctx.db.patch(automation._id, { dropboxSend: undefined });
-      return;
-    }
-    const mineRow = await findMine(ctx, automation.organizationId, userId);
-    if (!mineRow) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Dropbox in Settings first.",
-      });
-    }
-    const folder = args.folder?.trim().replace(/\/+$/, "");
-    if (folder !== undefined && folder !== "" && !folder.startsWith("/")) {
-      throw new ConvexError({ code: "bad_folder", message: "A Dropbox folder starts with /." });
-    }
-    await ctx.db.patch(automation._id, {
-      dropboxSend: { connectionId: mineRow._id, by: userId, ...(folder ? { folder } : {}) },
-    });
-  },
+  handler: async (ctx, args) => await setSendSwitch(ctx, "dropbox", args),
 });
 
 /** Sends a failed file to Dropbox again, from the start. */

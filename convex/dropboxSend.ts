@@ -2,25 +2,16 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { storageConnection } from "./lib/bucket";
+import { runToSend } from "./lib/driveSend";
 import { dropboxName, sendFolderOf } from "./lib/dropbox";
 
 /** After a run's files are kept: one send for each, when its automation is switched on. */
 export const queueSends = internalMutation({
   args: { runId: v.id("runs"), keys: v.array(v.string()) },
   handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId);
-    if (!run || run.status !== "done" || args.keys.length === 0) return;
-    const automation = await ctx.db.get(run.automationId);
-    const send = automation?.dropboxSend;
-    if (!automation || !send) return;
-    const target = await ctx.db.get(send.connectionId);
-    if (!target || target.organizationId !== run.organizationId) return;
-    // A run's files are sent once, even if they are kept again later.
-    const before = await ctx.db
-      .query("dropboxSends")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .first();
-    if (before) return;
+    const found = await runToSend(ctx, "dropbox", args);
+    if (!found) return;
+    const { run, automation, send, target } = found;
     const folder = sendFolderOf(send.folder, automation.name);
     for (const key of [...new Set(args.keys)].slice(0, 100)) {
       const name = dropboxName(key.split("/").pop() ?? "", "File");

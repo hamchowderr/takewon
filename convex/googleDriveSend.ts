@@ -1,5 +1,5 @@
 import { PRODUCT_NAME } from "@takewon/automation-core";
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -11,6 +11,7 @@ import {
 } from "./_generated/server";
 import { accessTokenFor, DriveSignInError } from "./googleDrive";
 import { isMember, requireMember } from "./lib/authz";
+import { runToSend, sendSwitch, setSendSwitch } from "./lib/driveSend";
 import { bucketOf, presign, storageConnection } from "./lib/bucket";
 import { readPiece, SendError, sizeOf } from "./lib/bucketPieces";
 import { dropboxName, nextPiece, PIECES_PER_TURN } from "./lib/dropbox";
@@ -31,59 +32,19 @@ const MAX_PER_RUN = 100;
 /** What an automation's "Send to Google Drive" switch shows. */
 export const forAutomation = query({
   args: { automationId: v.id("automations") },
-  handler: async (ctx, args) => {
-    const automation = await ctx.db.get(args.automationId);
-    if (!automation) return null;
-    if (!(await isMember(ctx, automation.organizationId))) return null;
-    const { userId } = await requireMember(ctx, automation.organizationId);
-    const mine = await ctx.db
-      .query("googleDriveConnections")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", automation.organizationId).eq("userId", userId),
-      )
-      .unique();
-    const send = automation.googleDriveSend;
-    const target = send ? await ctx.db.get(send.connectionId) : null;
-    if (!mine && !target) return null;
-    return {
-      on: Boolean(send && target),
-      canSwitch: Boolean(mine) || Boolean(target && target.userId === userId),
-      account: target?.googleName ?? mine?.googleName ?? "",
-      mine: target ? target.userId === userId : true,
-      folder: `${PRODUCT_NAME}/${dropboxName(automation.name)}`,
-    };
-  },
+  handler: async (ctx, args) =>
+    await sendSwitch(
+      ctx,
+      "googleDrive",
+      args.automationId,
+      (_picked, automation) => `${PRODUCT_NAME}/${dropboxName(automation.name)}`,
+    ),
 });
 
 /** Switches an automation's finished files going to the caller's Google Drive on or off. */
 export const setSend = mutation({
   args: { automationId: v.id("automations"), on: v.boolean() },
-  handler: async (ctx, args) => {
-    const automation = await ctx.db.get(args.automationId);
-    if (!automation) {
-      throw new ConvexError({ code: "not_found", message: "That automation is gone." });
-    }
-    const { userId } = await requireMember(ctx, automation.organizationId);
-    if (!args.on) {
-      await ctx.db.patch(automation._id, { googleDriveSend: undefined });
-      return;
-    }
-    const mine = await ctx.db
-      .query("googleDriveConnections")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", automation.organizationId).eq("userId", userId),
-      )
-      .unique();
-    if (!mine) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Google Drive in Settings first.",
-      });
-    }
-    await ctx.db.patch(automation._id, {
-      googleDriveSend: { connectionId: mine._id, by: userId },
-    });
-  },
+  handler: async (ctx, args) => await setSendSwitch(ctx, "googleDrive", args),
 });
 
 /** The team's latest sends, for Settings. */
@@ -112,19 +73,9 @@ export const recent = query({
 export const queueSends = internalMutation({
   args: { runId: v.id("runs"), keys: v.array(v.string()) },
   handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId);
-    if (!run || run.status !== "done" || args.keys.length === 0) return;
-    const automation = await ctx.db.get(run.automationId);
-    const send = automation?.googleDriveSend;
-    if (!automation || !send) return;
-    const target = await ctx.db.get(send.connectionId);
-    if (!target || target.organizationId !== run.organizationId) return;
-    // A run's files are sent once, even if they are kept again later.
-    const before = await ctx.db
-      .query("googleDriveSends")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .first();
-    if (before) return;
+    const found = await runToSend(ctx, "googleDrive", args);
+    if (!found) return;
+    const { run, automation, target } = found;
     for (const key of [...new Set(args.keys)].slice(0, MAX_PER_RUN)) {
       const sendId = await ctx.db.insert("googleDriveSends", {
         organizationId: run.organizationId,
