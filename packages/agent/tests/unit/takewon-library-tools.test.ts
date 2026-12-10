@@ -4,7 +4,11 @@ import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
 import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
 import { findInLibrary, libraryFile, runOnLibraryFile } from "../../src/mastra/takewon/library";
 import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
-import { TAKEWON_INSTRUCTIONS, TAKEWON_READ_TOOLS, takewonTools } from "../../src/mastra/takewon/tools";
+import {
+  TAKEWON_INSTRUCTIONS,
+  TAKEWON_READ_TOOLS,
+  takewonTools,
+} from "../../src/mastra/takewon/tools";
 
 /**
  * The agent's way into the content library: find a file by what was said, its name or its

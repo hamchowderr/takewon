@@ -1,4 +1,4 @@
-import type { ChatFeatures } from '../lib/features';
+import type { ChatFeatures } from "../lib/features";
 
 /**
  * What this agent server has switched on, for Settings → Agent in the dashboard: the page
@@ -12,7 +12,7 @@ export type AgentProfile = {
   /** Firecrawl search and scrape. */
   webSearch: boolean;
   /** A browser it can open pages in, or false. */
-  browser: 'viewer' | 'firecrawl' | false;
+  browser: "viewer" | "firecrawl" | false;
   /** The specialists it can hand part of a job to, by the names the page shows. */
   helpers: string[];
   /** It can make pictures. */
@@ -29,12 +29,12 @@ export type AgentProfile = {
   builtInSkills: Array<{ name: string; description: string }>;
 };
 
-const HELPER_NAMES: Record<keyof ChatFeatures['subagents'], string> = {
-  research: 'Research',
-  writer: 'Writer',
-  review: 'Review',
-  code: 'Code',
-  data: 'Data',
+const HELPER_NAMES: Record<keyof ChatFeatures["subagents"], string> = {
+  research: "Research",
+  writer: "Writer",
+  review: "Review",
+  code: "Code",
+  data: "Data",
 };
 
 export function agentProfile(
@@ -49,13 +49,14 @@ export function agentProfile(
     builtInSkills?: Array<{ name: string; description: string }>;
   },
 ): AgentProfile {
-  const helpers = (Object.keys(HELPER_NAMES) as (keyof ChatFeatures['subagents'])[])
+  const helpers = (Object.keys(HELPER_NAMES) as (keyof ChatFeatures["subagents"])[])
     .filter((name) => features.subagents[name])
     .map((name) => HELPER_NAMES[name]);
   return {
     defaultModel,
     webSearch: features.firecrawl,
-    browser: features.browser === 'viewer' || features.browser === 'firecrawl' ? features.browser : false,
+    browser:
+      features.browser === "viewer" || features.browser === "firecrawl" ? features.browser : false,
     helpers,
     pictures: features.generateImage,
     knowledge: features.knowledge,

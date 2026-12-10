@@ -46,8 +46,8 @@ export function PastRunPicker({
         <DialogHeader>
           <DialogTitle>Test this step with a past run</DialogTitle>
           <DialogDescription>
-            This step reads what that run, or a test of an earlier step, made before it. Nothing before it runs again, and
-            nothing after it runs.
+            This step reads what that run, or a test of an earlier step, made before it. Nothing
+            before it runs again, and nothing after it runs.
           </DialogDescription>
         </DialogHeader>
         <ul aria-label="Past runs" className="-mx-2 flex flex-col">

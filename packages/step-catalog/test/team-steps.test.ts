@@ -16,8 +16,22 @@ const LOGO: TeamStepTemplate = {
   blanks: [
     { name: "video_url", label: "Video", kind: "file" },
     { name: "logo_url", label: "Logo", kind: "file" },
-    { name: "size", label: "Logo width", kind: "number", default: 200, min: 40, max: 800, whole: true },
-    { name: "corner", label: "Corner", kind: "choice", options: ["10:10", "W-w-10:10"], default: "10:10" },
+    {
+      name: "size",
+      label: "Logo width",
+      kind: "number",
+      default: 200,
+      min: 40,
+      max: 800,
+      whole: true,
+    },
+    {
+      name: "corner",
+      label: "Corner",
+      kind: "choice",
+      options: ["10:10", "W-w-10:10"],
+      default: "10:10",
+    },
     { name: "tag", label: "Words at the bottom", kind: "text", default: "Salt House" },
   ],
   primary: "video_url",
@@ -40,14 +54,20 @@ describe("checking a team step before it is saved", () => {
   });
 
   it("names a {{setting}} the request uses that does not exist", () => {
-    const broken = { ...LOGO, request: { ...LOGO.request, filters: [{ filter: "scale={{width}}:-1" }] } };
+    const broken = {
+      ...LOGO,
+      request: { ...LOGO.request, filters: [{ filter: "scale={{width}}:-1" }] },
+    };
     expect(teamStepProblem(broken)).toMatch(/\{\{width\}\}/);
   });
 
   it("wants each file setting to be a whole input link", () => {
     const broken = {
       ...LOGO,
-      request: { ...LOGO.request, inputs: [{ file_url: "https://x.example/{{video_url}}" }, { file_url: "{{logo_url}}" }] },
+      request: {
+        ...LOGO.request,
+        inputs: [{ file_url: "https://x.example/{{video_url}}" }, { file_url: "{{logo_url}}" }],
+      },
     };
     expect(teamStepProblem(broken)).toMatch(/whole file_url/);
   });

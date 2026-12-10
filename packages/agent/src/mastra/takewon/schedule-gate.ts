@@ -1,6 +1,6 @@
-import { env } from '../../lib/env';
-import { personOf, sessionOf } from './session-store';
-import { convexSiteUrl, dashboardSecret, signForDashboard } from './slack';
+import { env } from "../../lib/env";
+import { personOf, sessionOf } from "./session-store";
+import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
 
 /**
  * The agent's own schedules ("every morning, check my uploads") fire with nobody
@@ -31,10 +31,10 @@ const askDashboard: Ask = async (owner) => {
   if (!site || !secret) return null;
   try {
     const response = await fetch(`${site}/agent/scheduled-turn`, {
-      method: 'POST',
+      method: "POST",
       headers: {
         authorization: `Bearer ${await signForDashboard(secret)}`,
-        'content-type': 'application/json',
+        "content-type": "application/json",
       },
       body: JSON.stringify(owner),
       signal: AbortSignal.timeout(15_000),
@@ -42,7 +42,7 @@ const askDashboard: Ask = async (owner) => {
     if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
     return (await response.json()) as Answer;
   } catch (error) {
-    console.error('[schedules] could not reach the dashboard', error);
+    console.error("[schedules] could not reach the dashboard", error);
     return null;
   }
 };
@@ -56,10 +56,10 @@ export function useDashboardForTests(answer?: Ask): void {
 
 function ownerFromMetadata(metadata: unknown): ScheduleOwner | null {
   const data = (metadata ?? {}) as Record<string, unknown>;
-  if (typeof data.organizationId !== 'string' || !data.organizationId) return null;
+  if (typeof data.organizationId !== "string" || !data.organizationId) return null;
   return {
     organizationId: data.organizationId,
-    ...(typeof data.userId === 'string' && data.userId ? { userId: data.userId } : {}),
+    ...(typeof data.userId === "string" && data.userId ? { userId: data.userId } : {}),
   };
 }
 
@@ -73,7 +73,8 @@ export async function mayFire(schedule: { [key: string]: unknown }): Promise<boo
   if (!owner) return true;
   const answer = await ask(owner);
   if (!answer) return false;
-  if (!answer.ok) console.info(`[schedules] skipped for ${owner.organizationId}: ${answer.message}`);
+  if (!answer.ok)
+    console.info(`[schedules] skipped for ${owner.organizationId}: ${answer.message}`);
   return answer.ok;
 }
 

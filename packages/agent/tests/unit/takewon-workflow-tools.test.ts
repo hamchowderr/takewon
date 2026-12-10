@@ -49,7 +49,10 @@ describe("workflow tools", () => {
 
   it("sets one up with only what was given", async () => {
     answer = { made: true, workflow_id: "w1" };
-    await run(setUpWorkflow, { kind: "ugc", review: { reviewers: ["u2"], timeLimit: 2, timeLimitUnit: "days" } });
+    await run(setUpWorkflow, {
+      kind: "ugc",
+      review: { reviewers: ["u2"], timeLimit: 2, timeLimitUnit: "days" },
+    });
     expect(calls).toEqual([
       {
         name: "workflows:setUp",
@@ -67,7 +70,10 @@ describe("workflow tools", () => {
 
   it("switches a whole workflow, and passes on why it cannot", async () => {
     answer = null;
-    expect(await run(switchWorkflow, { workflowId: "w1", on: true })).toEqual({ workflowId: "w1", on: true });
+    expect(await run(switchWorkflow, { workflowId: "w1", on: true })).toEqual({
+      workflowId: "w1",
+      on: true,
+    });
     expect(calls).toEqual([{ name: "workflows:setOn", args: { workflowId: "w1", on: true } }]);
     answer = new Error("Thumbnail: A step has no action chosen.");
     await expect(run(switchWorkflow, { workflowId: "w1", on: true })).rejects.toThrow(/Thumbnail/);

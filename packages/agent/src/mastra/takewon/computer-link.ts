@@ -242,7 +242,9 @@ export const computerChooseFiles = createTool({
       .string()
       .max(200)
       .optional()
-      .describe('A folder inside Uploads to put them in, such as "Interviews". Leave out for Uploads itself.'),
+      .describe(
+        'A folder inside Uploads to put them in, such as "Interviews". Leave out for Uploads itself.',
+      ),
   }),
   outputSchema: z.object({ sent: z.array(sent), failed: z.array(z.string()) }),
   execute: async ({ folder }, ctx) =>

@@ -1,6 +1,7 @@
 ---
 description: Where the agent keeps what it is told about a team, a client or a person, and who sees it.
 ---
+
 # What the agent keeps
 
 The agent keeps pages of notes, and each page belongs to one place:

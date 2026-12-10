@@ -1,4 +1,24 @@
 pnpm-lock.yaml
 .next
 convex/_generated
+convex/betterAuth/_generated
 packages/*/src/component/_generated
+
+# Installed agent skills and registry code, kept exactly as they ship.
+.agents
+.claude
+src/components/ui
+src/components/ai-elements
+src/components/kibo-ui
+src/components/chat
+src/components/chat-panel
+src/components/auth/*
+!src/components/auth/accept-invitation.tsx
+!src/components/auth/auth-card.tsx
+!src/components/auth/auth-view.tsx
+!src/components/auth/connect-agent.tsx
+!src/components/auth/connect-agent.test.tsx
+!src/components/auth/sign-up-note.tsx
+src/lib/agent-controller
+src/lib/auth
+packages/step-catalog/test/toolkit-schemas.json

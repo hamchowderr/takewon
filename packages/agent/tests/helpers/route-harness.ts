@@ -1,4 +1,4 @@
-import type { ChatServerDeps } from '../../src/mastra/routes/types';
+import type { ChatServerDeps } from "../../src/mastra/routes/types";
 
 /**
  * Calls route handlers without Hono or a server: a fake context carrying only
@@ -33,7 +33,7 @@ export function ctx(
         raw: { signal: opts.signal },
       },
       get: (key: string) => {
-        if (key === 'requestContext') {
+        if (key === "requestContext") {
           return opts.resourceId ? { get: () => opts.resourceId } : undefined;
         }
         throw new Error('handler reached for c.get("mastra") — not expected in this test');
@@ -45,16 +45,16 @@ export function ctx(
 /** A deps object with nothing wired up; individual tests override what they need. */
 export function deps(over: Partial<ChatServerDeps> = {}): ChatServerDeps {
   return {
-    getSession: () => Promise.reject(new Error('getSession not stubbed')),
-    getAgentController: () => Promise.reject(new Error('getAgentController not stubbed')),
-    agentId: 'chat',
+    getSession: () => Promise.reject(new Error("getSession not stubbed")),
+    getAgentController: () => Promise.reject(new Error("getAgentController not stubbed")),
+    agentId: "chat",
     workspace: {
-      root: '/tmp/workspace',
+      root: "/tmp/workspace",
       readTree: () => Promise.resolve([]),
       readFile: () => Promise.resolve(null),
     },
     getImage: () => undefined,
-    getBrowser: () => Promise.reject(new Error('getBrowser not stubbed')),
+    getBrowser: () => Promise.reject(new Error("getBrowser not stubbed")),
     modelAllowlist: new Set<string>(),
     ...over,
   } as ChatServerDeps;
@@ -71,7 +71,7 @@ export const find = <R extends Routes>(routes: R, path: string, method: string) 
   // `handler`. Every route here uses the plain-handler form, so narrow rather
   // than casting blindly: if that ever changes, this throws instead of passing
   // a test that silently stopped invoking anything.
-  if (!('handler' in r) || typeof r.handler !== 'function') {
+  if (!("handler" in r) || typeof r.handler !== "function") {
     throw new Error(`route ${method} ${path} has no direct handler to invoke`);
   }
   return r as R[number] & { handler: (c: unknown) => Promise<unknown> };

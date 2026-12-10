@@ -21,44 +21,44 @@
  * (set server-side), never from the request: `chatKnowledgeScopes` replaces whatever
  * scopes a run arrives with, keeping only Memory's own resource and thread.
  */
-import { knowledgeMemoryScopes } from '@mastra/core/knowledge';
-import { fastembed } from '@mastra/fastembed';
-import { env } from '../../lib/env';
-import { dash, dashFor, NotConnected } from '../takewon/convex';
-import { screenKey } from '../takewon/screen';
-import { type DashSession, sessionOf } from '../takewon/session-store';
-import { createChatKnowledge, folderSource, syncNotes } from './knowledge';
-import { getSharedStore, getSharedVector } from './memory';
-import { TURN_USER_KEY } from './turn-user';
+import { knowledgeMemoryScopes } from "@mastra/core/knowledge";
+import { fastembed } from "@mastra/fastembed";
+import { env } from "../../lib/env";
+import { dash, dashFor, NotConnected } from "../takewon/convex";
+import { screenKey } from "../takewon/screen";
+import { type DashSession, sessionOf } from "../takewon/session-store";
+import { createChatKnowledge, folderSource, syncNotes } from "./knowledge";
+import { getSharedStore, getSharedVector } from "./memory";
+import { TURN_USER_KEY } from "./turn-user";
 
 /** The Takewon guide every run reads, where the synced pages live. */
-export const GUIDE_SCOPE = 'docs:takewon';
+export const GUIDE_SCOPE = "docs:takewon";
 
 export const teamScope = (teamId: string) => `team:${teamId}`;
 export const clientScope = (teamId: string, clientId: string) => `client:${teamId}:${clientId}`;
 
 /** What Takewon's Knowledge knows: Memory's scopes under the team, the guide, and clients. */
 export const CHAT_KNOWLEDGE_SCOPES = {
-  ...knowledgeMemoryScopes({ org: 'team:$teamId' }),
-  'docs:$guide': {
-    description: 'The takewon guide: how the dashboard, automations and the toolkit work.',
-    displayLabel: 'takewon guide',
-    access: [{ principal: 'self', role: 'viewer' as const }],
+  ...knowledgeMemoryScopes({ org: "team:$teamId" }),
+  "docs:$guide": {
+    description: "The takewon guide: how the dashboard, automations and the toolkit work.",
+    displayLabel: "takewon guide",
+    access: [{ principal: "self", role: "viewer" as const }],
   },
-  'client:$teamId:$clientId': {
+  "client:$teamId:$clientId": {
     description:
-      'One client of the team: their brief, what they like and do not like, and notes from past work for them.',
-    displayLabel: 'Client',
-    belongsTo: 'team:$teamId',
-    access: [{ principal: 'self', role: 'editor' as const }],
+      "One client of the team: their brief, what they like and do not like, and notes from past work for them.",
+    displayLabel: "Client",
+    belongsTo: "team:$teamId",
+    access: [{ principal: "self", role: "editor" as const }],
     pages: [
       {
-        key: 'brief',
-        name: 'Client brief',
-        description: 'Who the client is, what they want from their videos, and what to avoid.',
+        key: "brief",
+        name: "Client brief",
+        description: "Who the client is, what they want from their videos, and what to avoid.",
       },
     ],
-    pinnedContext: ['client:$teamId:$clientId#brief'],
+    pinnedContext: ["client:$teamId:$clientId#brief"],
   },
 };
 
@@ -103,7 +103,7 @@ const KNOWN_MS = 60_000;
 
 async function clientOnScreen(resourceId: string, session: DashSession): Promise<string | null> {
   const key = screenKey(session);
-  if (key === 'none') return null;
+  if (key === "none") return null;
   const kept = known.get(key);
   if (kept && Date.now() - kept.at < KNOWN_MS) return kept.clientId;
   try {
@@ -112,17 +112,17 @@ async function clientOnScreen(resourceId: string, session: DashSession): Promise
     return clientId;
   } catch (caught) {
     // No client pages this turn rather than no turn at all.
-    if (!(caught instanceof NotConnected)) console.warn('[knowledge] client lookup failed', caught);
+    if (!(caught instanceof NotConnected)) console.warn("[knowledge] client lookup failed", caught);
     return null;
   }
 }
 
 /** Memory's own scopes (`resource:` / `thread:`), which every run keeps. */
 const isIdentityScope = (scope: string) =>
-  scope.startsWith('resource:') || scope.startsWith('thread:');
+  scope.startsWith("resource:") || scope.startsWith("thread:");
 
 /** A team or client id usable inside a scope address: no `:` (the address separator). */
-const plainId = (id: string) => id.length > 0 && !id.includes(':');
+const plainId = (id: string) => id.length > 0 && !id.includes(":");
 
 /**
  * The scopes a chat run holds (the chat agent's `scopes`): Memory's own resource and
@@ -139,7 +139,7 @@ export async function chatKnowledgeScopes({
 }): Promise<string[]> {
   const held = [...scopes.filter(isIdentityScope), GUIDE_SCOPE];
   const resourceId = requestContext.get(TURN_USER_KEY);
-  const session = typeof resourceId === 'string' ? sessionOf(resourceId) : undefined;
+  const session = typeof resourceId === "string" ? sessionOf(resourceId) : undefined;
   const teamId = session?.organizationId;
   if (!session || !teamId || !plainId(teamId)) return held;
   held.push(teamScope(teamId));

@@ -11,34 +11,34 @@
  * Cost controls: four short turns, output capped per call, thread titling off, and
  * NODE_ENV=test, which turns off observational memory and the agent workspace.
  */
-import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 // Environment BEFORE any app module loads: src/lib/env.ts validates at import.
-const scratch = mkdtempSync(path.join(tmpdir(), 'chat-kit-cache-'));
-process.env.NODE_ENV = 'test';
-process.env.USE_AIMOCK = 'false';
-process.env.CHAT_MODEL ??= 'vercel/anthropic/claude-haiku-4.5';
-process.env.TURSO_DATABASE_URL = `file:${path.join(scratch, 'cache.db').replace(/\\/g, '/')}`;
-process.env.APP_SECRET ??= randomBytes(32).toString('hex');
+const scratch = mkdtempSync(path.join(tmpdir(), "chat-kit-cache-"));
+process.env.NODE_ENV = "test";
+process.env.USE_AIMOCK = "false";
+process.env.CHAT_MODEL ??= "vercel/anthropic/claude-haiku-4.5";
+process.env.TURSO_DATABASE_URL = `file:${path.join(scratch, "cache.db").replace(/\\/g, "/")}`;
+process.env.APP_SECRET ??= randomBytes(32).toString("hex");
 
 const model = process.env.CHAT_MODEL;
-if (model.startsWith('vercel/') && !process.env.AI_GATEWAY_API_KEY?.startsWith('vck_')) {
+if (model.startsWith("vercel/") && !process.env.AI_GATEWAY_API_KEY?.startsWith("vck_")) {
   console.error(
-    'AI_GATEWAY_API_KEY is missing or is not a Vercel AI Gateway key. Run this through `infisical run` (see header).',
+    "AI_GATEWAY_API_KEY is missing or is not a Vercel AI Gateway key. Run this through `infisical run` (see header).",
   );
   process.exit(1);
 }
 
-const TURNS = (process.env.CACHE_TURNS ?? "What's the weather in Paris?|And in Rome?").split('|');
+const TURNS = (process.env.CACHE_TURNS ?? "What's the weather in Paris?|And in Rome?").split("|");
 const MAX_OUTPUT_TOKENS = 512;
 
-const { Mastra } = await import('@mastra/core/mastra');
-const { InMemoryStore } = await import('@mastra/core/storage');
-const { createChatAgent } = await import('../src/mastra/agents/chat');
-const { features } = await import('../src/mastra/lib/features');
+const { Mastra } = await import("@mastra/core/mastra");
+const { InMemoryStore } = await import("@mastra/core/storage");
+const { createChatAgent } = await import("../src/mastra/agents/chat");
+const { features } = await import("../src/mastra/lib/features");
 
 type Row = Record<string, string | number>;
 
@@ -60,7 +60,7 @@ function row(label: string, usage: Record<string, unknown>, meta?: Record<string
 async function conversation(promptCache: boolean): Promise<Row[]> {
   const agent = createChatAgent({ ...features, generateImage: false, promptCache });
   const mastra = new Mastra({ agents: { chat: agent }, storage: new InMemoryStore() });
-  const chat = mastra.getAgent('chat');
+  const chat = mastra.getAgent("chat");
   const thread = randomUUID();
   const rows: Row[] = [];
   for (const [t, prompt] of TURNS.entries()) {
@@ -84,12 +84,12 @@ async function conversation(promptCache: boolean): Promise<Row[]> {
 function total(rows: Row[]): Row {
   const sum = (k: string) => rows.reduce((n, r) => n + Number(r[k]), 0);
   return {
-    call: 'total',
-    input: sum('input'),
-    cacheWrite: sum('cacheWrite'),
-    cacheRead: sum('cacheRead'),
-    output: sum('output'),
-    cost: Number(sum('cost').toFixed(6)),
+    call: "total",
+    input: sum("input"),
+    cacheWrite: sum("cacheWrite"),
+    cacheRead: sum("cacheRead"),
+    output: sum("output"),
+    cost: Number(sum("cost").toFixed(6)),
   };
 }
 

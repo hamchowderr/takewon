@@ -4,7 +4,7 @@
  * (work-threads.ts) so both it and the steering tools can use them.
  */
 
-import { threadLink, type WorkThreadTask } from './work-thread-info';
+import { threadLink, type WorkThreadTask } from "./work-thread-info";
 
 /** The longest excerpt of a thread's last reply a report carries. */
 export const REPORT_EXCERPT_CHARS = 600;
@@ -13,15 +13,15 @@ export const REPORT_EXCERPT_CHARS = 600;
 export function reportText(
   title: string,
   threadId: string,
-  status: 'done' | 'needs_you' | 'failed',
+  status: "done" | "needs_you" | "failed",
   detail?: string,
 ): string {
   const link = threadLink(threadId, title);
-  if (status === 'done') {
+  if (status === "done") {
     return detail ? `${link} is done.\n\n${excerpt(detail)}` : `${link} is done.`;
   }
-  if (status === 'needs_you') return `${link} needs you: ${detail ?? 'open it to continue.'}`;
-  return `${link} stopped with an error${detail ? `: ${excerpt(detail)}` : '.'}`;
+  if (status === "needs_you") return `${link} needs you: ${detail ?? "open it to continue."}`;
+  return `${link} stopped with an error${detail ? `: ${excerpt(detail)}` : "."}`;
 }
 
 export function excerpt(text: string): string {
@@ -37,16 +37,16 @@ export function line(text: string): string {
   const first =
     text
       .trim()
-      .split('\n')
-      .find((l) => l.trim()) ?? '';
-  const t = first.replace(/^[#>*\-\s]+/, '').trim();
+      .split("\n")
+      .find((l) => l.trim()) ?? "";
+  const t = first.replace(/^[#>*\-\s]+/, "").trim();
   return t.length <= LATEST_CHARS ? t : `${t.slice(0, LATEST_CHARS - 1).trimEnd()}…`;
 }
 
 /** What a thread waits on, as its latest line ("it asked …" reads "Asked …"). */
 export function waitingLine(waitingOn: string | undefined): string {
-  if (!waitingOn) return 'Waiting for your answer';
-  const t = waitingOn.replace(/^it (is )?/, '').replace(/\.$/, '');
+  if (!waitingOn) return "Waiting for your answer";
+  const t = waitingOn.replace(/^it (is )?/, "").replace(/\.$/, "");
   return line(t.charAt(0).toUpperCase() + t.slice(1));
 }
 
@@ -56,8 +56,8 @@ export function tasksOf(tasks: unknown): WorkThreadTask[] {
   return tasks
     .filter(
       (t): t is WorkThreadTask =>
-        typeof t?.content === 'string' &&
-        ['pending', 'in_progress', 'completed'].includes(t?.status),
+        typeof t?.content === "string" &&
+        ["pending", "in_progress", "completed"].includes(t?.status),
     )
     .slice(0, 20)
     .map((t) => ({ content: t.content.slice(0, 200), status: t.status }));
@@ -66,11 +66,11 @@ export function tasksOf(tasks: unknown): WorkThreadTask[] {
 /** The text of an assistant message, or '' when it has none. */
 export function messageText(message: unknown): string {
   const m = message as { role?: string; content?: unknown } | undefined;
-  if (m?.role !== 'assistant') return '';
+  if (m?.role !== "assistant") return "";
   const content = m.content as { parts?: Array<{ type?: string; text?: string }> } | undefined;
   return (content?.parts ?? [])
-    .filter((p) => p.type === 'text' && typeof p.text === 'string')
+    .filter((p) => p.type === "text" && typeof p.text === "string")
     .map((p) => p.text)
-    .join('')
+    .join("")
     .trim();
 }

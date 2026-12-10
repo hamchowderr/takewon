@@ -1,4 +1,4 @@
-import { MASTRA_RESOURCE_ID_KEY } from '@mastra/core/request-context';
+import { MASTRA_RESOURCE_ID_KEY } from "@mastra/core/request-context";
 
 /**
  * The resource id (user) a request is for, or undefined for the one shared user.
@@ -11,8 +11,8 @@ import { MASTRA_RESOURCE_ID_KEY } from '@mastra/core/request-context';
 // biome-ignore lint/suspicious/noExplicitAny: the Hono context type is Mastra-internal
 export function resourceIdOf(c: any): string | undefined {
   try {
-    const id = c.get('requestContext')?.get(MASTRA_RESOURCE_ID_KEY);
-    return typeof id === 'string' && id ? id : undefined;
+    const id = c.get("requestContext")?.get(MASTRA_RESOURCE_ID_KEY);
+    return typeof id === "string" && id ? id : undefined;
   } catch {
     return undefined;
   }

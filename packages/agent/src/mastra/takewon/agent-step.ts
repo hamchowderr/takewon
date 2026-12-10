@@ -323,7 +323,13 @@ export const agentStepAgent = new Agent({
   model: ({ requestContext }) => [
     { id: "team", model: modelOf(requestContext, STEP_MODEL, env.CHAT_MODEL), maxRetries: 1 },
     ...(typeof requestContext.get(STEP_FALLBACK) === "string"
-      ? [{ id: "fallback", model: modelOf(requestContext, STEP_FALLBACK, env.CHAT_MODEL), maxRetries: 1 }]
+      ? [
+          {
+            id: "fallback",
+            model: modelOf(requestContext, STEP_FALLBACK, env.CHAT_MODEL),
+            maxRetries: 1,
+          },
+        ]
       : []),
   ],
   // read_skill, then the tools the dashboard carries out for this step.

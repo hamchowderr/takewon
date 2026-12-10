@@ -1,6 +1,6 @@
-import { createTool } from '@mastra/core/tools';
-import { z } from 'zod';
-import { ownerOf } from '../takewon/schedule-gate';
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+import { ownerOf } from "../takewon/schedule-gate";
 
 /**
  * # Recurring schedules (controller parity)
@@ -27,14 +27,14 @@ import { ownerOf } from '../takewon/schedule-gate';
  */
 
 /** Agent id the schedules target — must match the key `chatAgent` is registered under in index.ts. */
-const AGENT_ID = 'chat';
+const AGENT_ID = "chat";
 
 /** Flat, JSON-safe view of an agent schedule for tool output + the schedules panel. */
 const scheduleView = z.object({
   id: z.string(),
   cron: z.string(),
   prompt: z.string(),
-  status: z.enum(['active', 'paused']),
+  status: z.enum(["active", "paused"]),
   /** Epoch ms of the next planned fire (0 when paused/unknown). */
   nextFireAt: z.number(),
   name: z.string().optional(),
@@ -44,17 +44,17 @@ type ScheduleView = z.infer<typeof scheduleView>;
 // biome-ignore lint/suspicious/noExplicitAny: AgentSchedule from mastra.schedules (flat view)
 function toView(s: any): ScheduleView {
   return {
-    id: String(s?.id ?? ''),
-    cron: String(s?.cron ?? ''),
-    prompt: String(s?.prompt ?? ''),
-    status: s?.status === 'paused' ? 'paused' : 'active',
-    nextFireAt: typeof s?.nextFireAt === 'number' ? s.nextFireAt : 0,
+    id: String(s?.id ?? ""),
+    cron: String(s?.cron ?? ""),
+    prompt: String(s?.prompt ?? ""),
+    status: s?.status === "paused" ? "paused" : "active",
+    nextFireAt: typeof s?.nextFireAt === "number" ? s.nextFireAt : 0,
     ...(s?.name ? { name: String(s.name) } : {}),
   };
 }
 
 export const startSchedule = createTool({
-  id: 'start_schedule',
+  id: "start_schedule",
   description:
     'Create a recurring schedule that runs a prompt on a cron cadence and posts the result into THIS conversation. Call this when the user wants something to happen repeatedly on a timer — "every morning…", "remind me every hour…", "check X daily…". Returns a schedule id the user can later pause with stop_schedule.',
   inputSchema: z.object({
@@ -65,8 +65,8 @@ export const startSchedule = createTool({
       ),
     prompt: z
       .string()
-      .describe('The instruction to run each time the schedule fires (what the agent should do).'),
-    name: z.string().optional().describe('Optional short label to distinguish this schedule.'),
+      .describe("The instruction to run each time the schedule fires (what the agent should do)."),
+    name: z.string().optional().describe("Optional short label to distinguish this schedule."),
   }),
   outputSchema: scheduleView,
   execute: async ({ cron, prompt, name }, ctx) => {
@@ -74,10 +74,10 @@ export const startSchedule = createTool({
     const threadId = ctx?.agent?.threadId;
     const resourceId = ctx?.agent?.resourceId;
     if (!schedules) {
-      throw new Error('Scheduling is unavailable in this context (no Mastra instance).');
+      throw new Error("Scheduling is unavailable in this context (no Mastra instance).");
     }
     if (!threadId || !resourceId) {
-      throw new Error('A conversation thread is required to create a schedule.');
+      throw new Error("A conversation thread is required to create a schedule.");
     }
     // The team (and person) it is for, so each fire can ask the dashboard first
     // (takewon/schedule-gate.ts): none once the trial is over or the team is blocked.
@@ -96,17 +96,17 @@ export const startSchedule = createTool({
 });
 
 export const stopSchedule = createTool({
-  id: 'stop_schedule',
+  id: "stop_schedule",
   description:
-    'Pause a recurring schedule by id (from start_schedule or list_schedules). The schedule stops firing but is kept, so it can be resumed later. Call this when the user wants to stop or cancel a scheduled task.',
+    "Pause a recurring schedule by id (from start_schedule or list_schedules). The schedule stops firing but is kept, so it can be resumed later. Call this when the user wants to stop or cancel a scheduled task.",
   inputSchema: z.object({
-    scheduleId: z.string().describe('The schedule id to pause.'),
+    scheduleId: z.string().describe("The schedule id to pause."),
   }),
   outputSchema: scheduleView,
   execute: async ({ scheduleId }, ctx) => {
     const schedules = ctx?.mastra?.schedules;
     if (!schedules) {
-      throw new Error('Scheduling is unavailable in this context (no Mastra instance).');
+      throw new Error("Scheduling is unavailable in this context (no Mastra instance).");
     }
     const paused = await schedules.pause(scheduleId);
     return toView(paused);
@@ -114,7 +114,7 @@ export const stopSchedule = createTool({
 });
 
 export const listSchedules = createTool({
-  id: 'list_schedules',
+  id: "list_schedules",
   description:
     "List the recurring schedules currently set up in this app, with their ids, cron cadence, prompt, and status. Read-only — use it to tell the user what's scheduled or to find a schedule id to pause.",
   inputSchema: z.object({}),

@@ -28,10 +28,7 @@ export function screenKey(session: Pick<DashSession, "organizationId" | "screen"
   return `${session.organizationId}/${screen.kind}/${screen.id}`;
 }
 
-type Describe = (
-  resourceId: string,
-  session: DashSession,
-) => Promise<string | null>;
+type Describe = (resourceId: string, session: DashSession) => Promise<string | null>;
 
 const describeFromDashboard: Describe = async (resourceId, session) => {
   if (!session.screen || !session.organizationId) return null;
@@ -50,10 +47,7 @@ export function useScreenDescriptionForTests(answer?: Describe): void {
   describe = answer ?? describeFromDashboard;
 }
 
-type ScreenArgs = Pick<
-  ComputeStateSignalArgs,
-  "resourceId" | "contextWindow" | "tracking"
->;
+type ScreenArgs = Pick<ComputeStateSignalArgs, "resourceId" | "contextWindow" | "tracking">;
 
 /** The state signal for this step, or nothing when the model already has the current one. */
 export async function screenSignal({ resourceId, contextWindow, tracking }: ScreenArgs) {

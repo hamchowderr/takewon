@@ -20,7 +20,9 @@ const option = z.object({
 const blank = z.object({
   name: z
     .string()
-    .describe('Lowercase letters, digits and _, such as "video_url" or "blur_amount". Written as {{name}} in the request.'),
+    .describe(
+      'Lowercase letters, digits and _, such as "video_url" or "blur_amount". Written as {{name}} in the request.',
+    ),
   label: z.string().describe("What it is, in a few plain words, for the person filling it in."),
   kind: z
     .enum(["file", "text", "number", "color", "choice"])
@@ -31,21 +33,31 @@ const blank = z.object({
   min: z.number().optional(),
   max: z.number().optional(),
   whole: z.boolean().optional().describe("For a number that must be whole."),
-  options: z.array(z.string()).optional().describe("For a choice: 2 to 20 values FFmpeg takes as they are."),
+  options: z
+    .array(z.string())
+    .optional()
+    .describe("For a choice: 2 to 20 values FFmpeg takes as they are."),
 });
 
 const template = z.object({
-  title: z.string().describe('Short, plain and specific, such as "Blur the background behind a vertical video".'),
+  title: z
+    .string()
+    .describe('Short, plain and specific, such as "Blur the background behind a vertical video".'),
   description: z.string().describe("One or two sentences on what it makes, for the step list."),
   blanks: z.array(blank).max(12),
   primary: z
     .string()
     .nullable()
-    .describe("The file setting that takes the file from the step before, usually the video. null when none should."),
+    .describe(
+      "The file setting that takes the file from the step before, usually the video. null when none should.",
+    ),
   request: z
     .object({
       inputs: z.array(
-        z.object({ file_url: z.string().describe("{{a file setting}}"), options: z.array(option).optional() }),
+        z.object({
+          file_url: z.string().describe("{{a file setting}}"),
+          options: z.array(option).optional(),
+        }),
       ),
       filters: z.array(z.object({ filter: z.string() })).optional(),
       outputs: z.array(z.object({ options: z.array(option) })),
@@ -151,7 +163,10 @@ export const saveTeamStep = createTool({
     "Save an FFmpeg step you wrote and tried as one of the team's own steps. It can then be added to any automation as step:<stepId>; people see it only inside the automations that use it. Pass stepId to change one already saved.",
   inputSchema: z.object({
     step: template,
-    stepId: z.string().optional().describe("A saved team step's id, to change it rather than add one."),
+    stepId: z
+      .string()
+      .optional()
+      .describe("A saved team step's id, to change it rather than add one."),
   }),
   outputSchema: z.object({ stepId: z.string(), title: z.string(), type: z.string() }),
   execute: async ({ step, stepId }, ctx) => {

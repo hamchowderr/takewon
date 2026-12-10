@@ -103,11 +103,7 @@
       "name": "frame",
       "label": "Size of the result",
       "kind": "choice",
-      "options": [
-        "1920x1080",
-        "1080x1920",
-        "1080x1080"
-      ],
+      "options": ["1920x1080", "1080x1920", "1080x1080"],
       "default": "1920x1080"
     },
     {

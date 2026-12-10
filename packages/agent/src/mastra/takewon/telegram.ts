@@ -1,12 +1,16 @@
-import { createTelegramAdapter } from '@chat-adapter/telegram';
-import type { ActionChannelHandler, ChannelHandler, SlashCommandChannelHandler } from '@mastra/core/channels';
-import type { Message } from 'chat';
-import { env } from '../../lib/env';
-import { LONG_CACHE_KEY } from '../lib/cost';
-import { TURN_USER_KEY } from '../lib/turn-user';
-import { rememberSession } from './session-store';
-import { convexSiteUrl, dashboardSecret, signForDashboard } from './slack';
-import { plainToolCards } from './tool-cards';
+import { createTelegramAdapter } from "@chat-adapter/telegram";
+import type {
+  ActionChannelHandler,
+  ChannelHandler,
+  SlashCommandChannelHandler,
+} from "@mastra/core/channels";
+import type { Message } from "chat";
+import { env } from "../../lib/env";
+import { LONG_CACHE_KEY } from "../lib/cost";
+import { TURN_USER_KEY } from "../lib/turn-user";
+import { rememberSession } from "./session-store";
+import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
+import { plainToolCards } from "./tool-cards";
 
 /**
  * The agent in Telegram, on the dashboard's ONE Telegram bot (TELEGRAM_BOT_TOKEN and
@@ -24,13 +28,21 @@ import { plainToolCards } from './tool-cards';
 
 export type TelegramPerson =
   | { ok: true; userId: string; name: string; organizationId: string; convexToken: string }
-  | { ok: false; reason: 'not_connected' }
+  | { ok: false; reason: "not_connected" }
   // `connectUrl`: where they link their Telegram to their account in one go.
-  | { ok: false; reason: 'not_linked'; connectUrl?: string }
-  | { ok: false; reason: 'refused'; message: string };
+  | { ok: false; reason: "not_linked"; connectUrl?: string }
+  | { ok: false; reason: "refused"; message: string };
 
 export type LinkAnswer = {
-  result: 'linked' | 'added' | 'expired' | 'not_member' | 'not_manager' | 'taken' | 'use_in_group' | 'use_in_private';
+  result:
+    | "linked"
+    | "added"
+    | "expired"
+    | "not_member"
+    | "not_manager"
+    | "taken"
+    | "use_in_group"
+    | "use_in_private";
   teamName: string | null;
 };
 
@@ -44,10 +56,10 @@ const askDashboard: Ask = async <T>(path: string, body: Record<string, string>) 
   if (!site || !secret) return null;
   try {
     const response = await fetch(`${site}${path}`, {
-      method: 'POST',
+      method: "POST",
       headers: {
         authorization: `Bearer ${await signForDashboard(secret)}`,
-        'content-type': 'application/json',
+        "content-type": "application/json",
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
@@ -55,7 +67,7 @@ const askDashboard: Ask = async <T>(path: string, body: Record<string, string>) 
     if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
     return (await response.json()) as T;
   } catch (error) {
-    console.error('[telegram] could not reach the dashboard', error);
+    console.error("[telegram] could not reach the dashboard", error);
     return null;
   }
 };
@@ -72,50 +84,51 @@ export function useDashboardForTests(answer?: Ask): void {
  * `telegram:{chatId}:{topicId}`. Groups have ids that start with "-".
  */
 export function chatOfThread(threadId: string): { chatId: string; isGroup: boolean } | null {
-  const [platform, chatId] = threadId.split(':');
-  if (platform !== 'telegram' || !chatId || chatId === 'biz') return null;
-  return { chatId, isGroup: chatId.startsWith('-') };
+  const [platform, chatId] = threadId.split(":");
+  if (platform !== "telegram" || !chatId || chatId === "biz") return null;
+  return { chatId, isGroup: chatId.startsWith("-") };
 }
 
-const SETTINGS_HINT = 'Open Settings in the dashboard, go to Telegram and press "Link my Telegram".';
+const SETTINGS_HINT =
+  'Open Settings in the dashboard, go to Telegram and press "Link my Telegram".';
 
 /** What someone the agent cannot help is told, where they wrote. */
 export function refusalText(person: TelegramPerson | null): string {
   if (!person) return "I can't reach the dashboard right now. Try again in a minute.";
-  if (person.ok) return '';
+  if (person.ok) return "";
   switch (person.reason) {
-    case 'refused':
+    case "refused":
       return person.message;
-    case 'not_linked':
+    case "not_linked":
       return person.connectUrl
         ? `I don't know who you are on the team yet. Connect your Telegram here, then write to me again: ${person.connectUrl}`
         : `I only work for people on the team who linked their Telegram. ${SETTINGS_HINT}`;
     default:
-      return 'This group is not linked to a team in the dashboard. A team owner can add me from Settings, under Telegram.';
+      return "This group is not linked to a team in the dashboard. A team owner can add me from Settings, under Telegram.";
   }
 }
 
 /** What the bot says after someone sends it a code from Settings. */
 export function linkText(answer: LinkAnswer | null): string {
   if (!answer) return "I can't reach the dashboard right now. Try again in a minute.";
-  const team = answer.teamName ? ` on ${answer.teamName}` : '';
+  const team = answer.teamName ? ` on ${answer.teamName}` : "";
   switch (answer.result) {
-    case 'linked':
+    case "linked":
       return `You're linked${team}. Ask me anything about your automations, uploads and runs. Alerts you switched on in Settings will come here too.`;
-    case 'added':
+    case "added":
       return `I'm in this group now${team}. Tag me to ask for something. Only people who linked their Telegram in Settings can use me here.`;
-    case 'expired':
-      return 'That link has expired or was already used. Make a new one in Settings, under Telegram.';
-    case 'not_member':
-      return 'You are no longer on that team, so nothing was linked.';
-    case 'not_manager':
-      return 'Only a team owner or admin can add me to a group.';
-    case 'taken':
-      return 'This group is already linked to another team.';
-    case 'use_in_group':
-      return 'That link is for adding me to a group. Open it again and pick a group.';
+    case "expired":
+      return "That link has expired or was already used. Make a new one in Settings, under Telegram.";
+    case "not_member":
+      return "You are no longer on that team, so nothing was linked.";
+    case "not_manager":
+      return "Only a team owner or admin can add me to a group.";
+    case "taken":
+      return "This group is already linked to another team.";
+    case "use_in_group":
+      return "That link is for adding me to a group. Open it again and pick a group.";
     default:
-      return 'That link is for your own chat with me. Open it from Settings on your phone or computer, not in a group.';
+      return "That link is for your own chat with me. Open it from Settings on your phone or computer, not in a group.";
   }
 }
 
@@ -130,7 +143,7 @@ export const asTheTelegramWriter: ChannelHandler = async (thread, message: Messa
   // A reply in a group to one of the bot's posts about a review goes into the review room.
   if (chat?.isGroup && (await asReviewReply(thread, message, chat.chatId))) return;
   const person = chat
-    ? await ask<TelegramPerson>('/telegram/person', {
+    ? await ask<TelegramPerson>("/telegram/person", {
         chatId: chat.chatId,
         telegramUserId: message.author.userId,
         isGroup: String(chat.isGroup),
@@ -161,11 +174,15 @@ type RawMessage = { message_id?: number; reply_to_message?: { message_id?: numbe
  * writes it into the review as the linked teammate's reply. Returns whether it was one,
  * so the agent does not also answer it.
  */
-async function asReviewReply(thread: { post: (text: string) => Promise<unknown> }, message: Message, chatId: string) {
+async function asReviewReply(
+  thread: { post: (text: string) => Promise<unknown> },
+  message: Message,
+  chatId: string,
+) {
   const raw = (message.raw ?? {}) as RawMessage;
   const replyTo = raw.reply_to_message?.message_id;
   if (replyTo === undefined || raw.message_id === undefined) return false;
-  const answer = await ask<ReviewReplyAnswer>('/telegram/review-reply', {
+  const answer = await ask<ReviewReplyAnswer>("/telegram/review-reply", {
     chatId,
     replyTo: String(replyTo),
     messageId: String(raw.message_id),
@@ -189,37 +206,42 @@ type RawCommand = {
  */
 export const onTelegramCommand: SlashCommandChannelHandler = async (event) => {
   const raw = (event.raw ?? {}) as RawCommand;
-  const chat = raw.chat?.id !== undefined ? String(raw.chat.id) : chatOfThread(event.channel.id)?.chatId;
+  const chat =
+    raw.chat?.id !== undefined ? String(raw.chat.id) : chatOfThread(event.channel.id)?.chatId;
   const from = raw.from;
-  if (event.command === '/start' && event.text.trim() && chat && from?.id !== undefined) {
-    const isGroup = raw.chat?.type ? raw.chat.type !== 'private' : chat.startsWith('-');
-    const name = [from.first_name, from.last_name].filter(Boolean).join(' ').trim();
-    const answer = await ask<LinkAnswer>('/telegram/link', {
+  if (event.command === "/start" && event.text.trim() && chat && from?.id !== undefined) {
+    const isGroup = raw.chat?.type ? raw.chat.type !== "private" : chat.startsWith("-");
+    const name = [from.first_name, from.last_name].filter(Boolean).join(" ").trim();
+    const answer = await ask<LinkAnswer>("/telegram/link", {
       code: event.text.trim().split(/\s+/)[0],
       chatId: chat,
       telegramUserId: String(from.id),
       isGroup: String(isGroup),
-      telegramName: name || from.username || 'Telegram account',
+      telegramName: name || from.username || "Telegram account",
       ...(from.username ? { username: from.username } : {}),
       ...(raw.chat?.title ? { chatTitle: raw.chat.title.slice(0, 64) } : {}),
     });
     await event.channel.post(linkText(answer));
     return;
   }
-  if (event.command === '/start') {
+  if (event.command === "/start") {
     await event.channel.post(
       `Hi! I'm the agent from your team's dashboard. To use me, link your Telegram first. ${SETTINGS_HINT}`,
     );
     return;
   }
-  await event.channel.post('Just write to me in plain words, or tag me in a group, and I will help.');
+  await event.channel.post(
+    "Just write to me in plain words, or tag me in a group, and I will help.",
+  );
 };
 
 /** What pressing Approve or Send back on an alert sends: the decision and the step. */
-export function readDecision(actionId: string): { decision: 'approve' | 'send_back'; runStepId: string } | null {
+export function readDecision(
+  actionId: string,
+): { decision: "approve" | "send_back"; runStepId: string } | null {
   for (const [prefix, decision] of [
-    ['takewon_approve:', 'approve'],
-    ['takewon_send_back:', 'send_back'],
+    ["takewon_approve:", "approve"],
+    ["takewon_send_back:", "send_back"],
   ] as const) {
     if (actionId.startsWith(prefix) && actionId.length > prefix.length) {
       return { decision, runStepId: actionId.slice(prefix.length) };
@@ -237,14 +259,16 @@ export function readDecision(actionId: string): { decision: 'approve' | 'send_ba
 export const onTelegramAction: ActionChannelHandler = async (event, defaultHandler) => {
   const pressed = readDecision(event.actionId);
   if (!pressed) return await defaultHandler();
-  const answer = await ask<Decided>('/telegram/decide', {
+  const answer = await ask<Decided>("/telegram/decide", {
     runStepId: pressed.runStepId,
     telegramUserId: event.user.userId,
     decision: pressed.decision,
   });
   // A decision that went through is shown on the alert itself, by the dashboard.
   if (answer?.ok) return;
-  await event.thread?.post(answer?.message ?? "I can't reach the dashboard right now. Try again in a minute.");
+  await event.thread?.post(
+    answer?.message ?? "I can't reach the dashboard right now. Try again in a minute.",
+  );
 };
 
 /** Whether this server has the dashboard's Telegram bot set up. */
@@ -258,17 +282,19 @@ export function telegramAdapter() {
   return {
     adapter: createTelegramAdapter({
       botToken: env.TELEGRAM_BOT_TOKEN,
-      ...(env.TELEGRAM_BOT_USERNAME ? { userName: env.TELEGRAM_BOT_USERNAME.replace(/^@/, '') } : {}),
+      ...(env.TELEGRAM_BOT_USERNAME
+        ? { userName: env.TELEGRAM_BOT_USERNAME.replace(/^@/, "") }
+        : {}),
       ...(env.TELEGRAM_API_URL ? { apiUrl: env.TELEGRAM_API_URL } : {}),
       // This server stays up, so it asks Telegram for new messages: no webhook address.
-      mode: 'polling',
+      mode: "polling",
       // In a group, replying to the bot counts as talking to it.
       mentionOnReply: true,
-      longMessages: 'split',
+      longMessages: "split",
     }),
     toolDisplay: plainToolCards,
     formatError: () => ({
-      markdown: 'Something went wrong on my side and I stopped. Try asking again.',
+      markdown: "Something went wrong on my side and I stopped. Try asking again.",
     }),
   };
 }

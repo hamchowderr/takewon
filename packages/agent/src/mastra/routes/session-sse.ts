@@ -1,4 +1,4 @@
-import type { Session } from '@mastra/core/agent-controller';
+import type { Session } from "@mastra/core/agent-controller";
 
 /**
  * Stream a Session's events to the client as SSE while `run` drives it, then close
@@ -60,7 +60,7 @@ export function sessionEventStream({
       let ended = false;
       let onEnd: (() => void) | null = null;
       const unsubscribe = session.subscribe((event) => {
-        if (event.type === 'agent_end' || event.type === 'error') {
+        if (event.type === "agent_end" || event.type === "error") {
           ended = true;
           onEnd?.();
         }
@@ -73,7 +73,7 @@ export function sessionEventStream({
         });
       });
       // On client disconnect: stop forwarding, drop the subscription, abort the run.
-      signal?.addEventListener('abort', () => {
+      signal?.addEventListener("abort", () => {
         closed = true;
         unsubscribe();
         session.abort();
@@ -87,18 +87,18 @@ export function sessionEventStream({
         if (untilRunEnds && !ended && session.run.isRunning()) {
           await new Promise<void>((resolve) => {
             onEnd = resolve;
-            signal?.addEventListener('abort', () => resolve(), { once: true });
+            signal?.addEventListener("abort", () => resolve(), { once: true });
             if (ended || signal?.aborted || !session.run.isRunning()) resolve();
           });
         }
       } catch (err) {
         // After the events already on their way.
         await sending;
-        send({ type: 'error', error: err instanceof Error ? err.message : String(err) });
+        send({ type: "error", error: err instanceof Error ? err.message : String(err) });
       } finally {
         unsubscribe();
         await sending;
-        send({ type: '__done__' });
+        send({ type: "__done__" });
         if (!closed) {
           try {
             controller.close();
@@ -112,9 +112,9 @@ export function sessionEventStream({
 
   return new Response(stream, {
     headers: {
-      'content-type': 'text/event-stream',
-      'cache-control': 'no-cache, no-transform',
-      connection: 'keep-alive',
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache, no-transform",
+      connection: "keep-alive",
     },
   });
 }

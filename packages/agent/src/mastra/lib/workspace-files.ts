@@ -8,19 +8,19 @@
  * that resolves outside it (path-traversal guard).
  */
 
-import { readdir, readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { WORKSPACE_ROOT } from './agent-controller';
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { WORKSPACE_ROOT } from "./agent-controller";
 
 export type FileNode = {
   name: string;
   /** Path relative to WORKSPACE_ROOT, forward-slashed. */
   path: string;
-  type: 'file' | 'dir';
+  type: "file" | "dir";
   children?: FileNode[];
 };
 
-const IGNORE = new Set(['.git', 'node_modules', '.DS_Store']);
+const IGNORE = new Set([".git", "node_modules", ".DS_Store"]);
 const MAX_NODES = 2000;
 const MAX_FILE_BYTES = 200_000;
 
@@ -46,17 +46,17 @@ export async function readWorkspaceTree(root: string = WORKSPACE_ROOT): Promise<
         nodes.push({
           name: e.name,
           path: rel,
-          type: 'dir',
+          type: "dir",
           children: await walk(path.join(absDir, e.name), rel),
         });
       } else if (e.isFile()) {
-        nodes.push({ name: e.name, path: rel, type: 'file' });
+        nodes.push({ name: e.name, path: rel, type: "file" });
       }
     }
     return nodes;
   }
 
-  return walk(root, '');
+  return walk(root, "");
 }
 
 /**
@@ -67,15 +67,15 @@ export async function readWorkspaceFile(
   relPath: string,
   root: string = WORKSPACE_ROOT,
 ): Promise<{ path: string; content: string; truncated: boolean } | null> {
-  const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const normalized = relPath.replace(/\\/g, "/").replace(/^\/+/, "");
   const abs = path.resolve(root, normalized);
   // Path-traversal guard: the resolved path must stay within the root.
   const rel = path.relative(root, abs);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  if (rel.startsWith("..") || path.isAbsolute(rel)) return null;
   try {
     // `utf8` yields a string at runtime; this @types/node overload widens it to
     // `string | Buffer`, so narrow it back.
-    const raw = (await readFile(abs, 'utf8')) as string;
+    const raw = (await readFile(abs, "utf8")) as string;
     const truncated = raw.length > MAX_FILE_BYTES;
     return {
       path: normalized,

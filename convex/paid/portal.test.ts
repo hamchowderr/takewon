@@ -104,9 +104,9 @@ describe("a client's portal", () => {
     expect(await t.query(api.paid.portal.view, { token: "short" })).toBeNull();
     await owner.as.mutation(api.paid.portal.stop, { clientId: acme });
     expect(await t.query(api.paid.portal.view, { token })).toBeNull();
-    await expect(t.mutation(api.paid.portal.openReview, { token, projectId: other })).rejects.toThrow(
-      /no longer shared/,
-    );
+    await expect(
+      t.mutation(api.paid.portal.openReview, { token, projectId: other }),
+    ).rejects.toThrow(/no longer shared/);
   });
 
   test("opens a project's review room with the portal's settings", async () => {
@@ -116,9 +116,9 @@ describe("a client's portal", () => {
       allowVerdict: false,
       showTeamComments: true,
     });
-    await expect(t.mutation(api.paid.portal.openReview, { token, projectId: episode })).rejects.toThrow(
-      /Nothing is ready/,
-    );
+    await expect(
+      t.mutation(api.paid.portal.openReview, { token, projectId: episode }),
+    ).rejects.toThrow(/Nothing is ready/);
     const project = (await owner.as.query(api.projects.get, { projectId: episode }))!;
     await owner.as.mutation(api.projects.addVersion, {
       deliverableId: project.slots[0]._id,
@@ -134,7 +134,9 @@ describe("a client's portal", () => {
     const share = await t.run((ctx) => ctx.db.query("reviewShares").first());
     expect(share).toMatchObject({ allowVerdict: false, showTeamComments: true });
     // Opening it again uses the same link.
-    expect(await t.mutation(api.paid.portal.openReview, { token, projectId: episode })).toBe(shareToken);
+    expect(await t.mutation(api.paid.portal.openReview, { token, projectId: episode })).toBe(
+      shareToken,
+    );
   });
 
   test("a portal's review rooms never run out and stay open once approved", async () => {
@@ -169,8 +171,13 @@ describe("a client's portal", () => {
       deliverableId: project.slots[0]._id,
       url: VIDEO,
     });
-    const oldRoom = await t.mutation(api.paid.portal.openReview, { token: old, projectId: episode });
-    await expect(outsider.as.mutation(api.paid.portal.newLink, { clientId: acme })).rejects.toThrow();
+    const oldRoom = await t.mutation(api.paid.portal.openReview, {
+      token: old,
+      projectId: episode,
+    });
+    await expect(
+      outsider.as.mutation(api.paid.portal.newLink, { clientId: acme }),
+    ).rejects.toThrow();
 
     const fresh = await owner.as.mutation(api.paid.portal.newLink, { clientId: acme });
     expect(fresh).toMatch(/^[a-f0-9]{64}$/);
@@ -184,7 +191,10 @@ describe("a client's portal", () => {
       allowVerdict: true,
       showTeamComments: false,
     });
-    const newRoom = await t.mutation(api.paid.portal.openReview, { token: fresh, projectId: episode });
+    const newRoom = await t.mutation(api.paid.portal.openReview, {
+      token: fresh,
+      projectId: episode,
+    });
     expect(newRoom).not.toBe(oldRoom);
     expect(await t.query(api.paid.sharedReview.room, { token: newRoom })).not.toBeNull();
   });

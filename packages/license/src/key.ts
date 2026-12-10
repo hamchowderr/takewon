@@ -61,7 +61,8 @@ export type Licence = Omit<LicencePayload, "features"> & { features: Feature[] }
 
 export type KeyProblem = "malformed" | "unknown_kid" | "bad_signature" | "issued_in_future";
 
-export type KeyCheck = { ok: true; licence: Licence } | { ok: false; problem: KeyProblem; message: string };
+export type KeyCheck =
+  { ok: true; licence: Licence } | { ok: false; problem: KeyProblem; message: string };
 
 export const KEY_MESSAGES: Record<KeyProblem, string> = {
   malformed: "This isn't a takewon licence key. Paste the whole key, starting with TKW1.",
@@ -174,7 +175,8 @@ function open(prefix: string, text: string, publicKeys: PublicKeys, nowSeconds: 
   }
   if (!valid) return { ok: false, problem: "bad_signature" };
 
-  if (fields.iat > nowSeconds + MAX_CLOCK_SKEW_SECONDS) return { ok: false, problem: "issued_in_future" };
+  if (fields.iat > nowSeconds + MAX_CLOCK_SKEW_SECONDS)
+    return { ok: false, problem: "issued_in_future" };
   return { ok: true, payload: fields };
 }
 
@@ -205,12 +207,15 @@ export function verifyKey(
   nowSeconds: number = nowInSeconds(),
 ): KeyCheck {
   const opened = open(KEY_PREFIX, text, publicKeys, nowSeconds);
-  if (!opened.ok) return { ok: false, problem: opened.problem, message: KEY_MESSAGES[opened.problem] };
+  if (!opened.ok)
+    return { ok: false, problem: opened.problem, message: KEY_MESSAGES[opened.problem] };
   if (!isLicencePayload(opened.payload)) {
     return { ok: false, problem: "malformed", message: KEY_MESSAGES.malformed };
   }
   const payload = opened.payload;
-  const features = payload.features.filter((f): f is Feature => (FEATURES as readonly string[]).includes(f));
+  const features = payload.features.filter((f): f is Feature =>
+    (FEATURES as readonly string[]).includes(f),
+  );
   return { ok: true, licence: { ...payload, features } };
 }
 
@@ -232,8 +237,7 @@ export type RefundListPayload = {
 };
 
 export type RefundListCheck =
-  | { ok: true; iat: number; revoked: ReadonlySet<string> }
-  | { ok: false; problem: KeyProblem };
+  { ok: true; iat: number; revoked: ReadonlySet<string> } | { ok: false; problem: KeyProblem };
 
 /** Signs a refund list into a TKWR1 document. */
 export function signRefundList(payload: RefundListPayload, privateKeyHex: string): string {

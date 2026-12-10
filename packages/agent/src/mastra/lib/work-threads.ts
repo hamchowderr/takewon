@@ -21,20 +21,20 @@
  * a restart a thread that was working is marked `stopped` the next time it is opened.
  */
 
-import type { AgentController, AgentControllerEvent, Session } from '@mastra/core/agent-controller';
-import { RequestContext } from '@mastra/core/request-context';
-import type { MastraStorage } from '@mastra/core/storage';
-import { createTool } from '@mastra/core/tools';
-import { z } from 'zod';
+import type { AgentController, AgentControllerEvent, Session } from "@mastra/core/agent-controller";
+import { RequestContext } from "@mastra/core/request-context";
+import type { MastraStorage } from "@mastra/core/storage";
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
 import {
   START_THREAD_TOOL,
   WORK_THREAD_KEY,
   type WorkThreadInfo,
   type WorkThreadStatus,
   workThreadOf,
-} from './work-thread-info';
-import { createSteeringTools } from './work-thread-steering';
-import { excerpt, line, messageText, reportText, tasksOf, waitingLine } from './work-thread-text';
+} from "./work-thread-info";
+import { createSteeringTools } from "./work-thread-steering";
+import { excerpt, line, messageText, reportText, tasksOf, waitingLine } from "./work-thread-text";
 
 /**
  * The run's request context for the thread: everything the starting run carried (the
@@ -45,7 +45,7 @@ function carriedContext(from: RequestContext | undefined): RequestContext {
   const into = new RequestContext();
   if (!from) return into;
   for (const [key, value] of from.entries()) {
-    if (!String(key).startsWith('mastra__')) into.set(key, value);
+    if (!String(key).startsWith("mastra__")) into.set(key, value);
   }
   return into;
 }
@@ -204,8 +204,8 @@ export function createWorkThreads(config: WorkThreadsConfig) {
   const idleMs = config.idleMs ?? 60_000;
   const closeSession = config.closeSession ?? closeWorkSession;
   const memory = async () => {
-    const store = await config.storage.getStore('memory');
-    if (!store) throw new Error('work threads need a memory store');
+    const store = await config.storage.getStore("memory");
+    if (!store) throw new Error("work threads need a memory store");
     return store;
   };
 
@@ -250,7 +250,7 @@ export function createWorkThreads(config: WorkThreadsConfig) {
   /** Whether a resource has a free slot for one more working thread. */
   async function hasSlot(resourceId: string): Promise<boolean> {
     if (!config.maxWorking) return true;
-    const working = (await threadsOf(resourceId)).filter((t) => t.info.status === 'working');
+    const working = (await threadsOf(resourceId)).filter((t) => t.info.status === "working");
     return working.length < config.maxWorking;
   }
 
@@ -288,7 +288,7 @@ export function createWorkThreads(config: WorkThreadsConfig) {
         >;
         const next: Record<string, unknown> = { ...raw, ...change };
         // A thread that works or waits is never filed under Resolved.
-        if (change.status === 'working' || change.status === 'needs_you') delete next.resolved;
+        if (change.status === "working" || change.status === "needs_you") delete next.resolved;
         for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
         if (JSON.stringify(next) === JSON.stringify(raw)) return undefined;
         if (change.status && change.status !== info.status) changed = change.status;
@@ -305,7 +305,7 @@ export function createWorkThreads(config: WorkThreadsConfig) {
   /** Saves a report into the main chat's thread, as the agent's own message. */
   async function report(
     threadId: string,
-    status: 'done' | 'needs_you' | 'failed',
+    status: "done" | "needs_you" | "failed",
     detail?: string,
     /** The reported run's messages, as the Session showed them. */
     runMessages: unknown[] = [],
@@ -317,18 +317,18 @@ export function createWorkThreads(config: WorkThreadsConfig) {
     const words = config.reportsWords?.({ threadId, thread: info, runMessages }) ?? true;
     const kept = words ? detail : undefined;
     const said = kept && config.screenReport ? config.screenReport(kept, info) : kept;
-    const text = reportText(info.title || 'A thread', threadId, status, said);
+    const text = reportText(info.title || "A thread", threadId, status, said);
     await store.saveMessages({
       messages: [
         {
           id: globalThis.crypto.randomUUID(),
-          role: 'assistant',
+          role: "assistant",
           threadId: info.parentThreadId,
           resourceId: thread.resourceId,
           createdAt: new Date(),
           content: {
             format: 2,
-            parts: [{ type: 'text', text }],
+            parts: [{ type: "text", text }],
             content: text,
             metadata: { [WORK_THREAD_KEY]: { threadId, status } },
           },
@@ -369,7 +369,7 @@ export function createWorkThreads(config: WorkThreadsConfig) {
       background: false,
       pending: [],
       runMessages: [],
-      lastReply: '',
+      lastReply: "",
       waitingOn: undefined,
     };
     // Reports and saves happen in order, one after another.
@@ -381,9 +381,9 @@ export function createWorkThreads(config: WorkThreadsConfig) {
     };
     tracked.unsubscribe = session.subscribe((event: AgentControllerEvent) => {
       switch (event.type) {
-        case 'agent_start': {
+        case "agent_start": {
           clearTimeout(idleTimers.get(threadId));
-          tracked.lastReply = '';
+          tracked.lastReply = "";
           tracked.waitingOn = undefined;
           // A run the kit queued (a brief, a message from the main chat) is reported.
           tracked.runMessages = [];
@@ -402,13 +402,13 @@ export function createWorkThreads(config: WorkThreadsConfig) {
             );
           }
           // A new run takes the thread out of Resolved, and what it waited on is past.
-          later(() => save(threadId, { status: 'working', latest: undefined }));
+          later(() => save(threadId, { status: "working", latest: undefined }));
           break;
         }
-        case 'task_updated': {
+        case "task_updated": {
           const tasks = tasksOf(event.tasks);
           const doing = (event.tasks as Array<{ status?: string; activeForm?: string }>).find(
-            (t) => t.status === 'in_progress',
+            (t) => t.status === "in_progress",
           );
           later(() =>
             save(threadId, {
@@ -418,7 +418,7 @@ export function createWorkThreads(config: WorkThreadsConfig) {
           );
           break;
         }
-        case 'message_end': {
+        case "message_end": {
           // The display state still holds the finished message here.
           const finished = session.displayState.get().currentMessage;
           if (finished) tracked.runMessages.push(finished);
@@ -426,51 +426,51 @@ export function createWorkThreads(config: WorkThreadsConfig) {
           if (text) tracked.lastReply = text;
           break;
         }
-        case 'tool_end':
+        case "tool_end":
           // A call it waited on was decided and ran: it is working again.
           if (tracked.waitingOn) {
             tracked.waitingOn = undefined;
-            later(() => save(threadId, { status: 'working', latest: undefined }));
+            later(() => save(threadId, { status: "working", latest: undefined }));
           }
           break;
-        case 'tool_approval_required':
+        case "tool_approval_required":
           tracked.waitingOn = `it is waiting for your OK to run ${event.toolName}.`;
           later(async () => {
-            await setStatus(threadId, 'needs_you', `Waiting for your OK to run ${event.toolName}`);
+            await setStatus(threadId, "needs_you", `Waiting for your OK to run ${event.toolName}`);
             if (tracked.background) {
-              await report(threadId, 'needs_you', tracked.waitingOn, [...tracked.runMessages]);
+              await report(threadId, "needs_you", tracked.waitingOn, [...tracked.runMessages]);
             }
             await drain(resourceId);
           });
           break;
-        case 'tool_suspended': {
+        case "tool_suspended": {
           const question = (event.suspendPayload as { question?: unknown } | undefined)?.question;
           tracked.waitingOn =
-            typeof question === 'string' && question
+            typeof question === "string" && question
               ? `it asked "${excerpt(question)}"`
-              : 'it is waiting for your answer.';
+              : "it is waiting for your answer.";
           break;
         }
-        case 'agent_end': {
+        case "agent_end": {
           const reason = event.reason;
-          if (reason === 'suspended') {
+          if (reason === "suspended") {
             // A question ends the run; the answer resumes it from the thread itself.
             const waitingOn = tracked.waitingOn;
             const { background } = tracked;
             const seen = [...tracked.runMessages];
             tracked.background = false;
             later(async () => {
-              await setStatus(threadId, 'needs_you', waitingLine(waitingOn));
-              if (background) await report(threadId, 'needs_you', waitingOn, seen);
+              await setStatus(threadId, "needs_you", waitingLine(waitingOn));
+              if (background) await report(threadId, "needs_you", waitingOn, seen);
               await drain(resourceId);
             });
-          } else if (reason === 'error') {
+          } else if (reason === "error") {
             const { background } = tracked;
             const seen = [...tracked.runMessages];
             tracked.background = false;
             later(async () => {
-              await setStatus(threadId, 'failed', 'Stopped with an error');
-              if (background) await report(threadId, 'failed', undefined, seen);
+              await setStatus(threadId, "failed", "Stopped with an error");
+              if (background) await report(threadId, "failed", undefined, seen);
               await drain(resourceId);
             });
           } else {
@@ -479,15 +479,15 @@ export function createWorkThreads(config: WorkThreadsConfig) {
             const reply = tracked.lastReply;
             tracked.background = false;
             // A Stop stops what the kit queued behind the run too.
-            if (reason === 'aborted') tracked.pending = [];
+            if (reason === "aborted") tracked.pending = [];
             later(async () => {
-              if (reason === 'aborted') await setStatus(threadId, 'stopped', 'Stopped');
-              else await setStatus(threadId, 'done', reply ? line(reply) : 'Done');
-              if (background && reason !== 'aborted') await report(threadId, 'done', reply, seen);
+              if (reason === "aborted") await setStatus(threadId, "stopped", "Stopped");
+              else await setStatus(threadId, "done", reply ? line(reply) : "Done");
+              if (background && reason !== "aborted") await report(threadId, "done", reply, seen);
               await drain(resourceId);
             });
           }
-          if (reason !== 'suspended') releaseWhenIdle(threadId, resourceId, tracked);
+          if (reason !== "suspended") releaseWhenIdle(threadId, resourceId, tracked);
           break;
         }
         default:
@@ -522,9 +522,9 @@ export function createWorkThreads(config: WorkThreadsConfig) {
 
   /** Marks a thread failed, reports it to the main chat and frees its slot. */
   async function failed(threadId: string, resourceId: string, err: unknown) {
-    await setStatus(threadId, 'failed', 'Stopped with an error').catch(() => undefined);
+    await setStatus(threadId, "failed", "Stopped with an error").catch(() => undefined);
     const why = err instanceof Error ? err.message : String(err);
-    await report(threadId, 'failed', why).catch(() => undefined);
+    await report(threadId, "failed", why).catch(() => undefined);
     // Not awaited: this can run inside a start or queue decision.
     void drain(resourceId).catch(() => undefined);
   }
@@ -578,7 +578,7 @@ export function createWorkThreads(config: WorkThreadsConfig) {
         const waiting = queued.get(thread.id);
         if (!waiting) continue;
         queued.delete(thread.id);
-        await save(thread.id, { status: 'working', latest: undefined });
+        await save(thread.id, { status: "working", latest: undefined });
         await run(thread.id, resourceId, waiting.info, waiting.brief, waiting.requestContext);
       }
     });
@@ -609,12 +609,12 @@ export function createWorkThreads(config: WorkThreadsConfig) {
     const untrusted = config.startsUntrusted?.(requestContext) ?? false;
     const runs = agent ?? config.agents?.[0];
     return inTurn(resourceId, async () => {
-      const status: WorkThreadStatus = (await hasSlot(resourceId)) ? 'working' : 'queued';
+      const status: WorkThreadStatus = (await hasSlot(resourceId)) ? "working" : "queued";
       const info: WorkThreadInfo = {
         parentThreadId,
         title,
         status,
-        ...(status === 'queued' ? { latest: 'Waiting for another thread to finish' } : {}),
+        ...(status === "queued" ? { latest: "Waiting for another thread to finish" } : {}),
         ...(untrusted ? { untrusted } : {}),
         ...(runs ? { agent: { id: runs.id, name: runs.name } } : {}),
       };
@@ -635,8 +635,8 @@ export function createWorkThreads(config: WorkThreadsConfig) {
         },
       });
       let result: WorkThreadStatus = status;
-      if (status === 'queued') queued.set(threadId, { info, brief, requestContext });
-      else if (!(await run(threadId, resourceId, info, brief, requestContext))) result = 'failed';
+      if (status === "queued") queued.set(threadId, { info, brief, requestContext });
+      else if (!(await run(threadId, resourceId, info, brief, requestContext))) result = "failed";
       return { threadId, title, status: result, ...(runs ? { agent: runs.name } : {}) };
     });
   }
@@ -660,8 +660,8 @@ export function createWorkThreads(config: WorkThreadsConfig) {
         const tracked = track(threadId, resourceId, session);
         // Nothing runs on a Session just opened: a thread left working or waiting by a
         // run in an earlier process is stopped (its approval gates went with that process).
-        if (info.status === 'working' || info.status === 'needs_you') {
-          await setStatus(threadId, 'stopped', 'Stopped when the server restarted');
+        if (info.status === "working" || info.status === "needs_you") {
+          await setStatus(threadId, "stopped", "Stopped when the server restarted");
           void drain(resourceId).catch(() => undefined);
         }
         releaseWhenIdle(threadId, resourceId, tracked);
@@ -685,10 +685,10 @@ export function createWorkThreads(config: WorkThreadsConfig) {
     for (const thread of threads) {
       const info = workThreadOf(thread);
       if (!info || live.has(thread.id)) continue;
-      if (info.status === 'working' || info.status === 'needs_you') {
-        await setStatus(thread.id, 'stopped', 'Stopped when the server restarted');
-      } else if (info.status === 'queued' && !queued.has(thread.id)) {
-        await setStatus(thread.id, 'stopped', 'Stopped when the server restarted, before it began');
+      if (info.status === "working" || info.status === "needs_you") {
+        await setStatus(thread.id, "stopped", "Stopped when the server restarted");
+      } else if (info.status === "queued" && !queued.has(thread.id)) {
+        await setStatus(thread.id, "stopped", "Stopped when the server restarted, before it began");
       }
     }
   }
@@ -739,10 +739,10 @@ export function createWorkThreads(config: WorkThreadsConfig) {
   }): Promise<{ running: boolean }> {
     const session = await sessionForThread(threadId, resourceId);
     const tracked = await live.get(threadId);
-    if (!session || !tracked) throw new Error('That thread could not be opened.');
+    if (!session || !tracked) throw new Error("That thread could not be opened.");
     if (config.startsUntrusted?.(requestContext)) await save(threadId, { untrusted: true });
     const info = await threadInfo(threadId);
-    if (!info) throw new Error('That thread could not be opened.');
+    if (!info) throw new Error("That thread could not be opened.");
     // A run is going, or one the kit queued has yet to start: this one waits for it.
     const running = session.displayState.get().isRunning || tracked.pending.length > 0;
     send(threadId, resourceId, tracked, text, contextFor(requestContext, info));
@@ -764,7 +764,7 @@ export function createWorkThreads(config: WorkThreadsConfig) {
             .enum(agentIds)
             .optional()
             .describe(
-              `Who does the work. ${agents.map((a) => `${a.id}: ${a.description}`).join(' ')} Default ${agents[0]?.id}.`,
+              `Who does the work. ${agents.map((a) => `${a.id}: ${a.description}`).join(" ")} Default ${agents[0]?.id}.`,
             ),
         }
       : {};
@@ -774,7 +774,7 @@ export function createWorkThreads(config: WorkThreadsConfig) {
     description:
       "Start a separate thread for one piece of work, so it runs on its own while this chat stays free for the user. Hand off every task that takes more than a couple of tool calls: a change to many records, a cleanup, research across several sources, anything the user will want to follow up on. Answer a quick question, or make one small change, yourself. Give the thread a short title and a brief with everything it needs, in the user's words where possible: the thread does not see this chat. Then tell the user in a sentence what the thread will do, and do not do the work here as well. The thread reports back here when it finishes or needs the user. To check on a thread or change its plan later, use list_threads, read_thread and message_thread rather than starting another. Only the main chat starts threads: inside a thread, do the work yourself.",
     inputSchema: z.object({
-      title: z.string().min(1).max(80).describe('A few words naming the work.'),
+      title: z.string().min(1).max(80).describe("A few words naming the work."),
       brief: z
         .string()
         .min(1)
@@ -794,12 +794,12 @@ export function createWorkThreads(config: WorkThreadsConfig) {
       const parentThreadId = ctx?.agent?.threadId;
       const resourceId = ctx?.agent?.resourceId;
       if (!parentThreadId || !resourceId) {
-        throw new Error('Threads can only be started from a conversation.');
+        throw new Error("Threads can only be started from a conversation.");
       }
       // A thread never starts threads of its own: reports go to the main chat only.
       const store = await memory();
       if (workThreadOf(await store.getThreadById({ threadId: parentThreadId }))) {
-        throw new Error('Threads can only be started from the main chat.');
+        throw new Error("Threads can only be started from the main chat.");
       }
       return start({
         resourceId,

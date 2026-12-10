@@ -38,6 +38,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
+      - run: pnpm format:check
       # Fails only on dead code, duplication or complexity the PR adds (.fallowrc.json).
       - name: Fallow audit
         if: github.event_name == 'pull_request'

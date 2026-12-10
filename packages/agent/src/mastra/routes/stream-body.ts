@@ -7,23 +7,23 @@
 // file must be an inline `data:` URL, of a media type the models read, under a size
 // cap, and the route's whole body is capped too.
 
-import type { registerApiRoute } from '@mastra/core/server';
-import { bodyLimit } from 'hono/body-limit';
-import { z } from 'zod';
-import { readConnectorsOff } from '../lib/connectors-off';
-import { isTimeZone } from '../lib/time-zone';
-import { parseTry } from '../lib/try-it';
+import type { registerApiRoute } from "@mastra/core/server";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import { readConnectorsOff } from "../lib/connectors-off";
+import { isTimeZone } from "../lib/time-zone";
+import { parseTry } from "../lib/try-it";
 
 /** The media types a composer attachment may have: images, PDFs and plain text. */
 export const ATTACHMENT_MEDIA_TYPES = [
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-  'application/pdf',
-  'text/plain',
-  'text/markdown',
-  'text/csv',
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
 ] as const;
 
 /** At most this many files per message. */
@@ -41,7 +41,7 @@ export const STREAM_BODY_LIMIT =
 
 /** The middleware type registerApiRoute takes, from the hono copy @mastra/core uses. */
 type RouteMiddleware = Exclude<
-  NonNullable<Parameters<typeof registerApiRoute>[1]['middleware']>,
+  NonNullable<Parameters<typeof registerApiRoute>[1]["middleware"]>,
   unknown[]
 >;
 
@@ -62,12 +62,12 @@ type RouteMiddleware = Exclude<
  */
 export const streamBodyLimit = bodyLimit({
   maxSize: STREAM_BODY_LIMIT,
-  onError: (c) => c.json({ error: 'Request body too large' }, 413),
+  onError: (c) => c.json({ error: "Request body too large" }, 413),
 }) as unknown as RouteMiddleware;
 
 /** The decoded size of a base64 payload. */
 function base64Bytes(payload: string): number {
-  const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+  const padding = payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0;
   return Math.floor((payload.length * 3) / 4) - padding;
 }
 
@@ -79,20 +79,20 @@ const attachment = z
   .object({
     // Only `data:<type>;base64,<payload>`. No http(s), blob:, file: or any other scheme.
     url: z.string().regex(/^data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/]*={0,2}$/i, {
-      message: 'url must be a base64 data: URL',
+      message: "url must be a base64 data: URL",
     }),
     mediaType: z.enum(ATTACHMENT_MEDIA_TYPES),
     filename: absent(z.string().max(255)),
   })
   .superRefine((file, ctx) => {
-    const comma = file.url.indexOf(',');
+    const comma = file.url.indexOf(",");
     // The data URL's own type must be the declared one.
-    if (file.url.slice('data:'.length, file.url.indexOf(';')).toLowerCase() !== file.mediaType) {
-      ctx.addIssue({ code: 'custom', message: 'the data URL type does not match mediaType' });
+    if (file.url.slice("data:".length, file.url.indexOf(";")).toLowerCase() !== file.mediaType) {
+      ctx.addIssue({ code: "custom", message: "the data URL type does not match mediaType" });
     }
     if (base64Bytes(file.url.slice(comma + 1)) > MAX_ATTACHMENT_BYTES) {
       ctx.addIssue({
-        code: 'custom',
+        code: "custom",
         message: `a file may be at most ${MAX_ATTACHMENT_BYTES} bytes`,
       });
     }
@@ -129,10 +129,10 @@ export const streamBodySchema = z
     try: z.unknown().optional().transform(parseTry),
   })
   // Whitespace-only text is no text; real text is passed on as typed.
-  .transform((body) => ({ ...body, text: body.text?.trim() ? body.text : '' }))
+  .transform((body) => ({ ...body, text: body.text?.trim() ? body.text : "" }))
   // An attachment alone is a message too (the composer sends an image with no text).
-  .refine((body) => body.text !== '' || (body.files?.length ?? 0) > 0, {
-    message: 'text or files is required',
+  .refine((body) => body.text !== "" || (body.files?.length ?? 0) > 0, {
+    message: "text or files is required",
   });
 
 export type StreamBody = z.infer<typeof streamBodySchema>;

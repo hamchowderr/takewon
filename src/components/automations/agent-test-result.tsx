@@ -70,7 +70,9 @@ export function AgentTestResult({
       )}
       {sent.length > 0 && (
         <section aria-label="Not sent in a test" className="flex flex-col gap-1.5">
-          <h4 className="text-muted-foreground text-xs font-medium">Not Sent, Because This Is a Test</h4>
+          <h4 className="text-muted-foreground text-xs font-medium">
+            Not Sent, Because This Is a Test
+          </h4>
           {sent.map((call, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: calls are kept in order and never move.
             <div key={index} className="flex flex-col gap-1">

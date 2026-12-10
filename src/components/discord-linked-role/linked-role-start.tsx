@@ -55,7 +55,10 @@ export function LinkedRoleStart() {
       <h1 className="text-lg font-semibold">Connect takewon to Discord</h1>
       {said ? (
         <>
-          <p className="text-sm text-muted-foreground" role={result === "beta" ? "status" : "alert"}>
+          <p
+            className="text-sm text-muted-foreground"
+            role={result === "beta" ? "status" : "alert"}
+          >
             {said}
           </p>
           {again ? (

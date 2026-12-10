@@ -1,7 +1,7 @@
-import type { Session } from '@mastra/core/agent-controller';
-import { parseTry } from '../lib/try-it';
-import { ownsThread } from './threads';
-import type { ChatServerDeps } from './types';
+import type { Session } from "@mastra/core/agent-controller";
+import { parseTry } from "../lib/try-it";
+import { ownsThread } from "./threads";
+import type { ChatServerDeps } from "./types";
 
 /**
  * The Session a request about `threadId` drives: the thread's own when it is a work
@@ -14,7 +14,7 @@ export async function sessionForThread(
   threadId: unknown,
 ): Promise<{ session: Session; work: boolean } | null> {
   const own = await deps.getSession(resourceId);
-  if (typeof threadId !== 'string' || !threadId || !deps.getThreadSession) {
+  if (typeof threadId !== "string" || !threadId || !deps.getThreadSession) {
     return { session: own, work: false };
   }
   if (!(await ownsThread(own, threadId))) return null;
@@ -37,7 +37,7 @@ export async function sessionForRequest(
     return sessionForThread(deps, resourceId, threadId);
   }
   const session = await deps.getTrySession(resourceId);
-  if (typeof threadId === 'string' && threadId && !(await ownsThread(session, threadId))) {
+  if (typeof threadId === "string" && threadId && !(await ownsThread(session, threadId))) {
     return null;
   }
   return { session, work: false };

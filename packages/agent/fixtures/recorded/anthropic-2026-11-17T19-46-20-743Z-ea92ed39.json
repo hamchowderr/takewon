@@ -22,19 +22,7 @@
       },
       "recordedTimings": {
         "ttftMs": 1406,
-        "interChunkDelaysMs": [
-          0,
-          0,
-          0,
-          3,
-          0,
-          0,
-          0,
-          0,
-          13,
-          0,
-          0
-        ],
+        "interChunkDelaysMs": [0, 0, 0, 3, 0, 0, 0, 0, 13, 0, 0],
         "totalDurationMs": 1422
       },
       "metadata": {

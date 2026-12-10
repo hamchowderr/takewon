@@ -164,9 +164,7 @@ async function drawCarousels(
     }
   }
   const nodeType = getNodeType("carousel");
-  const brand = nodeType
-    ? withBrand(nodeType, {}, await brandOfRun(ctx, run))
-    : {};
+  const brand = nodeType ? withBrand(nodeType, {}, await brandOfRun(ctx, run)) : {};
   const wanted = plan.map(({ source, slides }) => ({
     stepId: CAROUSEL_STEP,
     input: carouselBlanks(

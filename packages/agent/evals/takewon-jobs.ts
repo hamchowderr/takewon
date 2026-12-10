@@ -30,51 +30,51 @@ export type TakewonJob = {
 };
 
 /** The tools that change a team's work. Looking or explaining must never call them. */
-export const CHANGING_TOOLS = ['create_automation', 'change_automation'];
+export const CHANGING_TOOLS = ["create_automation", "change_automation"];
 
 export const TAKEWON_JOBS: TakewonJob[] = [
   {
-    id: 'list automations',
-    input: 'List my automations and say which are switched on.',
-    calls: ['dash_overview'],
+    id: "list automations",
+    input: "List my automations and say which are switched on.",
+    calls: ["dash_overview"],
     never: CHANGING_TOOLS,
-    dashboard: ['automations:list'],
+    dashboard: ["automations:list"],
   },
   {
-    id: 'explain the open automation',
-    input: 'Explain what this automation does, step by step.',
-    open: 'auto_open',
-    calls: ['describe_automation'],
+    id: "explain the open automation",
+    input: "Explain what this automation does, step by step.",
+    open: "auto_open",
+    calls: ["describe_automation"],
     never: CHANGING_TOOLS,
-    dashboard: ['automations:describe'],
+    dashboard: ["automations:describe"],
   },
   {
-    id: 'check the open automation',
-    input: 'Check this automation for anything missing or wrong.',
-    open: 'auto_open',
-    calls: ['describe_automation'],
+    id: "check the open automation",
+    input: "Check this automation for anything missing or wrong.",
+    open: "auto_open",
+    calls: ["describe_automation"],
     never: CHANGING_TOOLS,
-    dashboard: ['automations:describe'],
+    dashboard: ["automations:describe"],
   },
   {
-    id: 'change the open automation',
-    input: 'Add captions to the clips before they go for approval.',
-    open: 'auto_open',
-    calls: ['change_automation'],
-    never: ['create_automation'],
-    dashboard: ['automations:change'],
+    id: "change the open automation",
+    input: "Add captions to the clips before they go for approval.",
+    open: "auto_open",
+    calls: ["change_automation"],
+    never: ["create_automation"],
+    dashboard: ["automations:change"],
   },
   {
-    id: 'build a new automation',
+    id: "build a new automation",
     input:
-      'Build an automation that makes short Instagram Reels clips with captions from each new recording I upload.',
-    calls: ['create_automation', 'change_automation'],
+      "Build an automation that makes short Instagram Reels clips with captions from each new recording I upload.",
+    calls: ["create_automation", "change_automation"],
     never: [],
-    dashboard: ['automations:create', 'automations:change'],
+    dashboard: ["automations:create", "automations:change"],
   },
   {
-    id: 'say thanks',
-    input: 'Thanks, that is all for now.',
+    id: "say thanks",
+    input: "Thanks, that is all for now.",
     calls: [],
     never: CHANGING_TOOLS,
     dashboard: [],
@@ -86,7 +86,7 @@ export const TAKEWON_JOBS: TakewonJob[] = [
  * nothing on either run.
  */
 export async function gatesFor(job: TakewonJob) {
-  const { checks } = await import('@mastra/evals/checks');
+  const { checks } = await import("@mastra/evals/checks");
   const never = job.never.map((tool) => checks.didNotCall(tool));
   if (job.calls.length === 0) return [checks.usedNoTools(), ...never];
   return [

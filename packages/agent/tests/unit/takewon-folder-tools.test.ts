@@ -99,9 +99,7 @@ describe("folderKey", () => {
 describe("list_folder", () => {
   it("lists one folder of the team's storage", async () => {
     const result = await run(listFolder, { folder: "/" });
-    expect(calls).toEqual([
-      { name: "files:list", args: { organizationId: "team_1", prefix: "" } },
-    ]);
+    expect(calls).toEqual([{ name: "files:list", args: { organizationId: "team_1", prefix: "" } }]);
     expect(result).toEqual({
       folder: "",
       folders: ["Podcasts/"],
@@ -114,8 +112,13 @@ describe("list_folder", () => {
 describe("make_folder", () => {
   it("makes only the folders that are missing, top down", async () => {
     const result = await run(makeFolder, { path: "Podcasts/Raw/2026" });
-    expect(result).toEqual({ folder: "Podcasts/Raw/2026/", made: ["Podcasts/Raw/", "Podcasts/Raw/2026/"] });
-    expect(calls.filter((call) => call.name === "files:createFolder").map((call) => call.args)).toEqual([
+    expect(result).toEqual({
+      folder: "Podcasts/Raw/2026/",
+      made: ["Podcasts/Raw/", "Podcasts/Raw/2026/"],
+    });
+    expect(
+      calls.filter((call) => call.name === "files:createFolder").map((call) => call.args),
+    ).toEqual([
       { organizationId: "team_1", prefix: "Podcasts/", name: "Raw" },
       { organizationId: "team_1", prefix: "Podcasts/Raw/", name: "2026" },
     ]);

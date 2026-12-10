@@ -1,6 +1,6 @@
-import { Mastra } from '@mastra/core/mastra';
-import { InMemoryStore } from '@mastra/core/storage';
-import { chatAgent } from '../../src/mastra/agents/chat';
+import { Mastra } from "@mastra/core/mastra";
+import { InMemoryStore } from "@mastra/core/storage";
+import { chatAgent } from "../../src/mastra/agents/chat";
 
 /**
  * Tier-1 in-memory Mastra. Registering the agent here gives its Memory a
@@ -12,4 +12,4 @@ export const testMastra = new Mastra({
   storage: new InMemoryStore(),
 });
 
-export const testChatAgent = testMastra.getAgent('chat');
+export const testChatAgent = testMastra.getAgent("chat");

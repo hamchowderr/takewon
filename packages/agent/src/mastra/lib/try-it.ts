@@ -13,11 +13,11 @@
  */
 
 /** The request-context key for the version being tried: "draft", or a version number. */
-export const TRY_KEY = 'turn.trying';
+export const TRY_KEY = "turn.trying";
 
-export type Trying = 'draft' | number;
+export type Trying = "draft" | number;
 
-const SUFFIX = '#try';
+const SUFFIX = "#try";
 
 /** The resource id the try chat of a person runs under. */
 export function tryResourceOf(resourceId: string): string {
@@ -33,18 +33,20 @@ export function realResourceOf(resourceId: string | undefined): string | undefin
 
 /** What a request body's `try` field asks for, or undefined when it is not trying. */
 export function parseTry(value: unknown): Trying | undefined {
-  if (value === 'draft') return 'draft';
-  if (typeof value === 'number' && Number.isInteger(value) && value > 0) return value;
+  if (value === "draft") return "draft";
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) return value;
   return undefined;
 }
 
 /** What the version being tried is, from a turn's request context. */
-export function tryingOf(requestContext: { get(key: string): unknown } | undefined): Trying | undefined {
+export function tryingOf(
+  requestContext: { get(key: string): unknown } | undefined,
+): Trying | undefined {
   return parseTry(requestContext?.get(TRY_KEY));
 }
 
 /** The tool that says what the agent would have made, in place of making it. */
-export const WOULD_DO_TOOL = 'would_do';
+export const WOULD_DO_TOOL = "would_do";
 
 /** Try mode's extra instructions. */
 export const TRY_MODE_INSTRUCTIONS = `You are being TRIED: a person on the team is chatting with this version of the agent before anyone else gets it. Answer and work exactly as you would for real, with the team's instructions and skills, but make nothing outside this chat: no automations, workflows, folders, runs, posts, schedules or files. Where you would make or change one, call ${WOULD_DO_TOOL} with what you would do and how, then carry on as if it were done. The tools that look are all here, so look things up for real.

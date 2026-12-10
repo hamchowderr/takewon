@@ -343,10 +343,7 @@
                         "type": "step:video-trim",
                         "name": "trim_video",
                         "whenToUse": "To cut the clip down to the moment you picked.",
-                        "decides": [
-                          "start",
-                          "end"
-                        ],
+                        "decides": ["start", "end"],
                         "maxUses": 2
                       }
                     ]

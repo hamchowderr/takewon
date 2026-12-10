@@ -28,11 +28,11 @@
  *   await agent.stream(msgs, { memory: { thread: threadId, resource: userId } });
  */
 
-import { fastembed } from '@mastra/fastembed';
-import { LibSQLStore, LibSQLVector } from '@mastra/libsql';
-import { Memory } from '@mastra/memory';
-import { env } from '../../lib/env';
-import { cheapModelFor } from './cost';
+import { fastembed } from "@mastra/fastembed";
+import { LibSQLStore, LibSQLVector } from "@mastra/libsql";
+import { Memory } from "@mastra/memory";
+import { env } from "../../lib/env";
+import { cheapModelFor } from "./cost";
 
 // ONE shared libSQL store instance for the whole server — the Mastra instance,
 // every agent's Memory, AND the AgentController all use THIS so
@@ -45,7 +45,7 @@ let sharedStore: LibSQLStore | null = null;
 export function getSharedStore(): LibSQLStore {
   if (!sharedStore) {
     sharedStore = new LibSQLStore({
-      id: 'mastra-storage',
+      id: "mastra-storage",
       url: env.TURSO_DATABASE_URL,
       ...(env.TURSO_AUTH_TOKEN ? { authToken: env.TURSO_AUTH_TOKEN } : {}),
     });
@@ -74,7 +74,7 @@ let sharedVector: LibSQLVector | null = null;
 export function getSharedVector(): LibSQLVector {
   if (!sharedVector) {
     sharedVector = new LibSQLVector({
-      id: 'mastra-vector',
+      id: "mastra-vector",
       url: env.TURSO_DATABASE_URL,
       ...(env.TURSO_AUTH_TOKEN ? { authToken: env.TURSO_AUTH_TOKEN } : {}),
     });
@@ -86,7 +86,7 @@ export function getSharedVector(): LibSQLVector {
  * The PgVector index name Mastra uses for message embeddings with the fastembed
  * `bge-small` model (384 dims). The chat-search route queries this directly.
  */
-export const MESSAGE_VECTOR_INDEX = 'memory_messages_384';
+export const MESSAGE_VECTOR_INDEX = "memory_messages_384";
 
 /**
  * Pure provider-derivation for the auto-title model id (`provider/model` router form).
@@ -120,7 +120,7 @@ export function createDefaultMemory(template: string = DEFAULT_WORKING_MEMORY_TE
     options: {
       workingMemory: {
         enabled: true,
-        scope: 'resource',
+        scope: "resource",
         template,
       },
       // Recall relevant earlier turns within the conversation; also powers the
@@ -149,13 +149,13 @@ export function createDefaultMemory(template: string = DEFAULT_WORKING_MEMORY_TE
       // tool calls back — failed observations persisted mid-demo. Off under the mock, the
       // Memory panel shows its empty state instead. Emits the om_* events the controller
       // forwards (Memory panel).
-      ...(env.NODE_ENV !== 'test' && !env.USE_AIMOCK
+      ...(env.NODE_ENV !== "test" && !env.USE_AIMOCK
         ? {
             observationalMemory: {
               // A cheap model from the same provider (lib/cost.ts): writing notes is a
               // summary, and on Sonnet it was a third of what a session cost.
               model: cheapModelFor(env.CHAT_MODEL),
-              scope: 'resource' as const,
+              scope: "resource" as const,
               observation: {
                 // Tokens of unobserved messages before the notes replace them in the
                 // prompt (OM_MESSAGE_TOKENS, default 30,000). Each time they do, the
@@ -203,13 +203,13 @@ export function createAutomationMemory(): Memory {
       // Not `false`: Mastra saves a run's messages only while history is on (the
       // MessageHistory processor, @mastra/core run-registry), and recall needs them saved.
       lastMessages: 1,
-      workingMemory: { enabled: true, scope: 'resource', template: AUTOMATION_NOTES_TEMPLATE },
+      workingMemory: { enabled: true, scope: "resource", template: AUTOMATION_NOTES_TEMPLATE },
       semanticRecall: {
         topK: 3,
         messageRange: 0,
-        scope: 'resource',
+        scope: "resource",
         // Each vector row carries its message's role, so only past answers come back.
-        filter: { role: { $eq: 'assistant' } },
+        filter: { role: { $eq: "assistant" } },
       },
       generateTitle: false,
     },

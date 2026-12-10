@@ -99,7 +99,10 @@ describe("review rooms opened from a client's portal", () => {
       allowVerdict: true,
       showTeamComments: false,
     });
-    const reopened = await t.mutation(api.paid.portal.openReview, { token: again, projectId: episode });
+    const reopened = await t.mutation(api.paid.portal.openReview, {
+      token: again,
+      projectId: episode,
+    });
     expect(reopened).not.toBe(share);
     expect(await t.query(api.paid.sharedReview.room, { token: share })).toBeNull();
   });
@@ -197,7 +200,11 @@ describe("downloading finished pieces from the portal", () => {
     ).toBeNull();
 
     await owner.as.mutation(api.projects.setStatus, { deliverableId: slotId, status: "approved" });
-    const link = await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId });
+    const link = await t.action(api.paid.portal.downloadLink, {
+      token,
+      projectId: episode,
+      slotId,
+    });
     const url = new URL(link!);
     expect(url.searchParams.get("download")).toBe("Full video.mp4");
     expect(decodeURIComponent(url.pathname)).toContain("Finished/render-123.mp4");
@@ -209,9 +216,9 @@ describe("downloading finished pieces from the portal", () => {
     const elsewhere = "https://cdn.example/episode-12.mp4";
     const slotId = await readyForReview(world, episode, elsewhere);
     await owner.as.mutation(api.projects.setStatus, { deliverableId: slotId, status: "published" });
-    expect(await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId })).toBe(
-      elsewhere,
-    );
+    expect(
+      await t.action(api.paid.portal.downloadLink, { token, projectId: episode, slotId }),
+    ).toBe(elsewhere);
   });
 
   test("never another client's piece, and nothing through a stopped portal", async () => {

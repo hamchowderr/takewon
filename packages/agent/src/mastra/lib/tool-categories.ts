@@ -1,17 +1,17 @@
-import type { ToolCategory } from '@mastra/core/agent-controller';
-import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
-import { TEAM_AGENT_TOOLS } from '../takewon/team-agent-tools';
-import { COMPUTER_READ_TOOLS } from '../takewon/computer-link';
-import { TAKEWON_EDIT_TOOLS, TAKEWON_READ_TOOLS } from '../takewon/tools';
-import { WOULD_DO_TOOL } from './try-it';
-import { FIRECRAWL_TOOLS } from './firecrawl';
-import { START_THREAD_TOOL } from './work-thread-info';
+import type { ToolCategory } from "@mastra/core/agent-controller";
+import { WORKSPACE_TOOLS } from "@mastra/core/workspace";
+import { TEAM_AGENT_TOOLS } from "../takewon/team-agent-tools";
+import { COMPUTER_READ_TOOLS } from "../takewon/computer-link";
+import { TAKEWON_EDIT_TOOLS, TAKEWON_READ_TOOLS } from "../takewon/tools";
+import { WOULD_DO_TOOL } from "./try-it";
+import { FIRECRAWL_TOOLS } from "./firecrawl";
+import { START_THREAD_TOOL } from "./work-thread-info";
 import {
   LIST_THREADS_TOOL,
   MESSAGE_THREAD_TOOL,
   READ_THREAD_TOOL,
   SUGGEST_THREADS_TOOL,
-} from './work-thread-steering';
+} from "./work-thread-steering";
 
 const { FILESYSTEM, SANDBOX, SEARCH, LSP } = WORKSPACE_TOOLS;
 
@@ -25,12 +25,12 @@ const { FILESYSTEM, SANDBOX, SEARCH, LSP } = WORKSPACE_TOOLS;
  * page, as firecrawl_scrape does) but is not auto-allowed, so opening a new site asks.
  */
 export const BROWSER_READ_TOOLS = [
-  'browser_goto',
-  'browser_back',
-  'browser_snapshot',
-  'browser_screenshot',
-  'browser_scroll',
-  'browser_wait',
+  "browser_goto",
+  "browser_back",
+  "browser_snapshot",
+  "browser_screenshot",
+  "browser_scroll",
+  "browser_wait",
 ] as const;
 
 /**
@@ -39,12 +39,12 @@ export const BROWSER_READ_TOOLS = [
  * session, or reopen one after the run that had it ended, with no card.
  */
 export const BROWSER_AUTO_ALLOWED_TOOLS = [
-  'browser_back',
-  'browser_snapshot',
-  'browser_screenshot',
-  'browser_scroll',
-  'browser_wait',
-  'browser_close',
+  "browser_back",
+  "browser_snapshot",
+  "browser_screenshot",
+  "browser_scroll",
+  "browser_wait",
+  "browser_close",
 ] as const;
 
 /**
@@ -53,14 +53,14 @@ export const BROWSER_AUTO_ALLOWED_TOOLS = [
  * the page, is not offered at all: the provider is built with `excludeTools`.)
  */
 export const BROWSER_ACTION_TOOLS = [
-  'browser_click',
-  'browser_type',
-  'browser_press',
-  'browser_select',
-  'browser_hover',
-  'browser_dialog',
-  'browser_drag',
-  'browser_tabs',
+  "browser_click",
+  "browser_type",
+  "browser_press",
+  "browser_select",
+  "browser_hover",
+  "browser_dialog",
+  "browser_drag",
+  "browser_tabs",
 ] as const;
 
 /**
@@ -92,57 +92,57 @@ const CATEGORIES: Record<string, ToolCategory> = {
   // The dashboard (takewon/tools.ts): reads look, edits change an automation's design.
   // switch_automation, switch_workflow, move_files and rename_file have no category, so switching an
   // automation on or off, and moving or renaming the team's files, ask every time.
-  ...Object.fromEntries(TAKEWON_READ_TOOLS.map((name) => [name, 'read' as const])),
-  ...Object.fromEntries(TAKEWON_EDIT_TOOLS.map((name) => [name, 'edit' as const])),
+  ...Object.fromEntries(TAKEWON_READ_TOOLS.map((name) => [name, "read" as const])),
+  ...Object.fromEntries(TAKEWON_EDIT_TOOLS.map((name) => [name, "edit" as const])),
   // The person's computer (takewon/computer-link.ts): computer_status only says whether the
   // desktop app is connected. The rest (pick files, watch a folder, save for an editor,
   // open a saved file) act on their computer, have no category, and ask every time.
-  ...Object.fromEntries(COMPUTER_READ_TOOLS.map((name) => [name, 'read' as const])),
+  ...Object.fromEntries(COMPUTER_READ_TOOLS.map((name) => [name, "read" as const])),
   // Read: looks things up, changes nothing.
-  getWeather: 'read',
+  getWeather: "read",
   // Knowledge (lib/chat-knowledge.ts): searching, reading and listing pages change nothing.
-  knowledge_search: 'read',
-  knowledge_read: 'read',
-  knowledge_list: 'read',
+  knowledge_search: "read",
+  knowledge_read: "read",
+  knowledge_list: "read",
   // Skills (lib/agent-skills.ts): loading and reading the agent's own skill files.
-  skill: 'read',
-  skill_search: 'read',
-  skill_read: 'read',
-  list_schedules: 'read',
-  doltQuery: 'read',
-  doltHistory: 'read',
+  skill: "read",
+  skill_search: "read",
+  skill_read: "read",
+  list_schedules: "read",
+  doltQuery: "read",
+  doltHistory: "read",
   // Firecrawl (lib/firecrawl.ts): searches the web and reads pages, changes nothing.
   // Also auto-allowed (AUTO_ALLOWED_TOOLS), so they never show an approval card.
-  firecrawl_search: 'read',
-  firecrawl_scrape: 'read',
+  firecrawl_search: "read",
+  firecrawl_scrape: "read",
   // The Firecrawl browser: open a page, go back, look at it, scroll, wait. browser_goto
   // still asks before each new site unless reads are always allowed; the others are also
   // auto-allowed.
-  ...Object.fromEntries(BROWSER_READ_TOOLS.map((name) => [name, 'read' as const])),
-  [FILESYSTEM.READ_FILE]: 'read',
-  [FILESYSTEM.LIST_FILES]: 'read',
-  [FILESYSTEM.FILE_STAT]: 'read',
-  [FILESYSTEM.GREP]: 'read',
-  [SEARCH.SEARCH]: 'read',
-  [LSP.LSP_INSPECT]: 'read',
-  [SANDBOX.GET_PROCESS_OUTPUT]: 'read',
+  ...Object.fromEntries(BROWSER_READ_TOOLS.map((name) => [name, "read" as const])),
+  [FILESYSTEM.READ_FILE]: "read",
+  [FILESYSTEM.LIST_FILES]: "read",
+  [FILESYSTEM.FILE_STAT]: "read",
+  [FILESYSTEM.GREP]: "read",
+  [SEARCH.SEARCH]: "read",
+  [LSP.LSP_INSPECT]: "read",
+  [SANDBOX.GET_PROCESS_OUTPUT]: "read",
 
   // Edit: changes files or data, but runs nothing.
-  doltWrite: 'edit',
+  doltWrite: "edit",
   // Adds, restamps or removes a note on a Knowledge page.
-  knowledge_note: 'edit',
-  [FILESYSTEM.WRITE_FILE]: 'edit',
-  [FILESYSTEM.EDIT_FILE]: 'edit',
-  [FILESYSTEM.AST_EDIT]: 'edit',
-  [FILESYSTEM.MKDIR]: 'edit',
-  [SEARCH.INDEX]: 'edit',
+  knowledge_note: "edit",
+  [FILESYSTEM.WRITE_FILE]: "edit",
+  [FILESYSTEM.EDIT_FILE]: "edit",
+  [FILESYSTEM.AST_EDIT]: "edit",
+  [FILESYSTEM.MKDIR]: "edit",
+  [SEARCH.INDEX]: "edit",
 
   // Execute: runs or stops processes in the sandbox.
-  [SANDBOX.EXECUTE_COMMAND]: 'execute',
-  [SANDBOX.KILL_PROCESS]: 'execute',
+  [SANDBOX.EXECUTE_COMMAND]: "execute",
+  [SANDBOX.KILL_PROCESS]: "execute",
 
   // Other: creates something for the user outside the workspace.
-  generateImage: 'other',
+  generateImage: "other",
 };
 
 export function resolveToolCategory(toolName: string): ToolCategory | null {
@@ -154,7 +154,7 @@ export const CATEGORIZED_TOOLS: readonly string[] = Object.keys(CATEGORIES);
 
 /** Every tool in the `read` category: it looks things up and changes nothing. */
 export const READ_TOOLS: readonly string[] = Object.keys(CATEGORIES).filter(
-  (name) => CATEGORIES[name] === 'read',
+  (name) => CATEGORIES[name] === "read",
 );
 
 /**
@@ -166,7 +166,7 @@ export const READ_TOOLS: readonly string[] = Object.keys(CATEGORIES).filter(
 export const PLAN_MODE_TOOLS: readonly string[] = [
   ...READ_TOOLS,
   FILESYSTEM.WRITE_FILE,
-  'submit_plan',
+  "submit_plan",
 ];
 
 /**
@@ -195,13 +195,13 @@ export const PLAN_MODE_TOOLS: readonly string[] = [
  * drive a session with the same grants.
  */
 export const AUTO_ALLOWED_TOOLS = [
-  'ask_user',
-  'submit_plan',
-  'task_write',
-  'task_update',
-  'task_complete',
-  'task_check',
-  'list_schedules',
+  "ask_user",
+  "submit_plan",
+  "task_write",
+  "task_update",
+  "task_complete",
+  "task_check",
+  "list_schedules",
   // Suggest, start, read or message a thread and change nothing; the thread's own tools still ask.
   SUGGEST_THREADS_TOOL,
   START_THREAD_TOOL,
@@ -215,12 +215,12 @@ export const AUTO_ALLOWED_TOOLS = [
   // Nor does asking whether the desktop app is connected.
   ...COMPUTER_READ_TOOLS,
   // Nor does looking in Knowledge or loading one of the agent's skills.
-  'knowledge_search',
-  'knowledge_read',
-  'knowledge_list',
-  'skill',
-  'skill_search',
-  'skill_read',
+  "knowledge_search",
+  "knowledge_read",
+  "knowledge_list",
+  "skill",
+  "skill_search",
+  "skill_read",
   // The team's own skills change only the draft, which nobody gets until it is published
   // on the Agent page: publishing is the gate (takewon/team-agent-tools.ts).
   ...TEAM_AGENT_TOOLS,
@@ -236,12 +236,12 @@ export const AUTO_ALLOWED_TOOLS = [
  */
 export const TRY_MODE_TOOLS: readonly string[] = [
   ...new Set<string>([
-    ...READ_TOOLS.filter((name) => name !== 'browser_goto'),
-    'ask_user',
-    'task_write',
-    'task_update',
-    'task_complete',
-    'task_check',
+    ...READ_TOOLS.filter((name) => name !== "browser_goto"),
+    "ask_user",
+    "task_write",
+    "task_update",
+    "task_complete",
+    "task_check",
     ...TEAM_AGENT_TOOLS,
     WOULD_DO_TOOL,
   ]),
@@ -258,6 +258,6 @@ export const TRY_MODE_TOOLS: readonly string[] = [
 export const FORKED_RUN_TOOLS: readonly string[] = [
   ...new Set<string>([
     ...AUTO_ALLOWED_TOOLS,
-    ...READ_TOOLS.filter((name) => name !== 'browser_goto'),
+    ...READ_TOOLS.filter((name) => name !== "browser_goto"),
   ]),
 ];

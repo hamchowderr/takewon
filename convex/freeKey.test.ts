@@ -110,11 +110,14 @@ describe("Send Me a Free Key", () => {
     const { rosa } = await copy();
     reply = {
       status: 400,
-      body: { outcome: "invalid", message: "Use an email address you keep: the key is sent there." },
+      body: {
+        outcome: "invalid",
+        message: "Use an email address you keep: the key is sent there.",
+      },
     };
-    await expect(rosa.as.action(api.freeKey.send, { email: "rosa@mailinator.com" })).rejects.toThrow(
-      /Use an email address you keep/,
-    );
+    await expect(
+      rosa.as.action(api.freeKey.send, { email: "rosa@mailinator.com" }),
+    ).rejects.toThrow(/Use an email address you keep/);
     expect(await rosa.as.query(api.freeKey.offer, {})).toMatchObject({ prompt: true });
   });
 
@@ -123,16 +126,16 @@ describe("Send Me a Free Key", () => {
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("fetch failed");
     });
-    await expect(rosa.as.action(api.freeKey.send, { email: "rosa@saltwater.test" })).rejects.toThrow(
-      /couldn't be reached/,
-    );
+    await expect(
+      rosa.as.action(api.freeKey.send, { email: "rosa@saltwater.test" }),
+    ).rejects.toThrow(/couldn't be reached/);
   });
 
   test("only the owner can ask", async () => {
     const { maya } = await copy();
-    await expect(maya.as.action(api.freeKey.send, { email: "maya@saltwater.test" })).rejects.toThrow(
-      /Only the person/,
-    );
+    await expect(
+      maya.as.action(api.freeKey.send, { email: "maya@saltwater.test" }),
+    ).rejects.toThrow(/Only the person/);
     expect(calls).toHaveLength(0);
   });
 });

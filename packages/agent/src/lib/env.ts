@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
-import { z } from 'zod';
-import { cheapModelFor, GATEWAY_KEYS, throughGateway } from './model-provider';
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import { cheapModelFor, GATEWAY_KEYS, throughGateway } from "./model-provider";
 
 /**
  * Resolve a relative `file:` libSQL URL to an ABSOLUTE path at load time. Under
@@ -11,10 +11,10 @@ import { cheapModelFor, GATEWAY_KEYS, throughGateway } from './model-provider';
  * and the sidebar reads the other. Pinning it absolute keeps every op on one DB.
  */
 function absoluteFileUrl(url: string): string {
-  if (!url.startsWith('file:')) return url;
-  const p = url.slice('file:'.length);
-  if (p.startsWith('/') || path.isAbsolute(p)) return url;
-  return `file:${path.resolve(process.cwd(), p.replace(/^\.\//, '')).replace(/\\/g, '/')}`;
+  if (!url.startsWith("file:")) return url;
+  const p = url.slice("file:".length);
+  if (p.startsWith("/") || path.isAbsolute(p)) return url;
+  return `file:${path.resolve(process.cwd(), p.replace(/^\.\//, "")).replace(/\\/g, "/")}`;
 }
 
 /**
@@ -27,17 +27,17 @@ function absoluteFileUrl(url: string): string {
 export function packageRelative(p: string, cwd = process.cwd()): string {
   if (path.isAbsolute(p)) return p;
   for (let dir = cwd; ; dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, 'package.json'))) return path.resolve(dir, p);
+    if (existsSync(path.join(dir, "package.json"))) return path.resolve(dir, p);
     if (path.dirname(dir) === dir) return path.resolve(cwd, p);
   }
 }
 
 const boolish = z
-  .union([z.literal('true'), z.literal('false'), z.literal('1'), z.literal('0')])
-  .transform((v) => v === 'true' || v === '1');
+  .union([z.literal("true"), z.literal("false"), z.literal("1"), z.literal("0")])
+  .transform((v) => v === "true" || v === "1");
 
 /** `*_API_KEY` vars that unlock a tool, not a model, so they don't satisfy the model-key check. */
-const NON_MODEL_KEYS = new Set(['FIRECRAWL_API_KEY']);
+const NON_MODEL_KEYS = new Set(["FIRECRAWL_API_KEY"]);
 
 /** A gateway setting: blank counts as unset. */
 const gatewayKey = z
@@ -47,36 +47,39 @@ const gatewayKey = z
 
 const envSchema = z
   .object({
-    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 
     // Traces, logs and metrics (what Studio's Traces/Logs/Metrics show) live in a DuckDB
     // file. Keep it on a volume: the image sets /data/observability.duckdb. A relative path
     // resolves against this package. TRACE_RETENTION is how long they stay (e.g. 14d, 72h);
     // OBSERVABILITY_LOG_LEVEL is the lowest server log level stored alongside them.
-    OBSERVABILITY_DB_PATH: z.string().default('./mastra.duckdb').transform((p) => packageRelative(p)),
+    OBSERVABILITY_DB_PATH: z
+      .string()
+      .default("./mastra.duckdb")
+      .transform((p) => packageRelative(p)),
     TRACE_RETENTION: z
       .string()
-      .regex(/^\d+(ms|s|m|h|d|w)$/, 'TRACE_RETENTION must look like 14d, 72h or 2w')
-      .default('14d')
-      .transform((v) => v as `${number}${'ms' | 's' | 'm' | 'h' | 'd' | 'w'}`),
-    OBSERVABILITY_LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+      .regex(/^\d+(ms|s|m|h|d|w)$/, "TRACE_RETENTION must look like 14d, 72h or 2w")
+      .default("14d")
+      .transform((v) => v as `${number}${"ms" | "s" | "m" | "h" | "d" | "w"}`),
+    OBSERVABILITY_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
     // Optional: also send each agent run to PostHog (its AI view). The project token
     // (phc_...) and, for the EU cloud or your own PostHog, its address.
     POSTHOG_API_KEY: z.string().optional(),
     POSTHOG_HOST: z.string().url().optional(),
-    APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 chars'),
+    APP_SECRET: z.string().min(32, "APP_SECRET must be at least 32 chars"),
 
     // Storage + vectors run on libSQL/Turso. Local dev uses a file: DB (no
     // server, no Docker); prod points at a libsql:// Turso URL with an auth
     // token. To switch the whole kit back to Postgres, see docs/postgres.md.
-    TURSO_DATABASE_URL: z.string().default('file:./mastra.db').transform(absoluteFileUrl),
+    TURSO_DATABASE_URL: z.string().default("file:./mastra.db").transform(absoluteFileUrl),
     TURSO_AUTH_TOKEN: z.string().optional(),
 
     // Root dir the controller agent's workspace (filesystem + shell sandbox) works
     // in — it reads/writes files and runs commands here. Set an absolute path for
     // a stable location; a relative path is resolved to absolute at load.
-    WORKSPACE_ROOT: z.string().default('./agent-workspace'),
+    WORKSPACE_ROOT: z.string().default("./agent-workspace"),
 
     // Browser slot for the controller workspace (@mastra/browser-viewer). It manages
     // a Playwright-driven Chrome and injects its CDP URL into the CLI the agent
@@ -84,8 +87,8 @@ const envSchema = z
     // browser the native browser tools drive. Launch is lazy (nothing spawns at
     // boot), so this is safe to leave on under AIMock/tests.
     BROWSER_CLI: z
-      .enum(['agent-browser', 'browser-use', 'browse', 'browse-cli'])
-      .default('agent-browser'),
+      .enum(["agent-browser", "browser-use", "browse", "browse-cli"])
+      .default("agent-browser"),
     // Headless by default: the live browser panel screencasts frames into the UI
     // (P3), so a visible OS window isn't needed. Set false to pop a real window.
     BROWSER_HEADLESS: boolish.default(true),
@@ -111,7 +114,7 @@ const envSchema = z
     // `firecrawl` when the key is set and the sandbox is off, otherwise `viewer` when the
     // sandbox is on, otherwise no browser.
     BROWSER_PROVIDER: z
-      .union([z.enum(['viewer', 'firecrawl']), z.literal('')])
+      .union([z.enum(["viewer", "firecrawl"]), z.literal("")])
       .optional()
       .transform((v) => v || undefined),
     // The specialist subagents the chat agent may delegate to. `data` also needs Dolt.
@@ -139,7 +142,7 @@ const envSchema = z
     // that does not exist syncs nothing.
     KNOWLEDGE_DIR: z
       .string()
-      .default('./knowledge')
+      .default("./knowledge")
       .transform((p) => packageRelative(p)),
     // Anthropic prompt caching (lib/turn-context.ts): cache breakpoints after the tools and
     // instructions, after the stable turn-context sections, and on the conversation tail.
@@ -147,7 +150,7 @@ const envSchema = z
     PROMPT_CACHE: boolish.default(true),
     // What a turn costs (src/mastra/lib/cost.ts). How hard the building model thinks:
     // medium suits multistep tool use on Claude Sonnet 5.5 and costs far less than high.
-    CHAT_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+    CHAT_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
     // The model for a turn that only asks something or says thanks, when neither the team
     // nor the composer picked one. Unset: a small model from CHAT_MODEL's provider (Claude
     // Haiku 5.5 for Anthropic). Empty turns this off (every turn on CHAT_MODEL).
@@ -169,10 +172,10 @@ const envSchema = z
       .transform((v) => v?.trim() || undefined),
     // The MCP endpoint those tools come from. The default is Firecrawl's hosted server;
     // override it for a self-hosted `firecrawl-mcp` (HTTP_STREAMABLE_SERVER=true) or a mock.
-    FIRECRAWL_MCP_URL: z.string().url().default('https://mcp.firecrawl.dev/v2/mcp'),
+    FIRECRAWL_MCP_URL: z.string().url().default("https://mcp.firecrawl.dev/v2/mcp"),
     // The Firecrawl API the `firecrawl` browser provider creates its sessions on. Override
     // it for a self-hosted Firecrawl or a mock (scripts/firecrawl-browser-mock.ts).
-    FIRECRAWL_API_URL: z.string().url().default('https://api.firecrawl.dev'),
+    FIRECRAWL_API_URL: z.string().url().default("https://api.firecrawl.dev"),
     // Caps on each hosted browser session, in seconds: Firecrawl's `ttl` (total lifetime,
     // 30-3600) and `activityTtl` (idle time, 10-3600). Sessions are closed when the run
     // ends; these bound one left open, e.g. while a run waits on an approval.
@@ -181,7 +184,7 @@ const envSchema = z
     // The time zone for a turn whose browser sent none (a scheduled run, an old client):
     // an IANA name such as `America/New_York`. The agent reads today's date in it
     // (src/mastra/lib/turn-context.ts). An unknown name falls back to UTC.
-    DEFAULT_TIMEZONE: z.string().default('UTC'),
+    DEFAULT_TIMEZONE: z.string().default("UTC"),
 
     // Dolt (versioned business data) — the compose `dolt` service. Optional so
     // the app boots without Dolt; the Dolt tools error clearly if it's missing.
@@ -193,7 +196,7 @@ const envSchema = z
 
     // Where a model on a team's ChatGPT plan (`chatgpt/<model>`, takewon/chatgpt-plan.ts) is
     // called: OpenAI's API, with the plan's access token. Override only for a stand-in.
-    CHATGPT_API_URL: z.string().url().default('https://api.openai.com/v1'),
+    CHATGPT_API_URL: z.string().url().default("https://api.openai.com/v1"),
 
     ANTHROPIC_API_KEY: z.string().optional(),
     OPENAI_API_KEY: z.string().optional(),
@@ -217,7 +220,7 @@ const envSchema = z
     // `provider/model` form, resolved by Mastra's model router — set it to any provider
     // (see mastra.ai/models). Thread auto-titles derive a cheap model from this same
     // provider automatically (lib/memory.ts). Override to run a cheap model in dev.
-    CHAT_MODEL: z.string().default('anthropic/claude-sonnet-4-6'),
+    CHAT_MODEL: z.string().default("anthropic/claude-sonnet-4-6"),
     // Optional: a model that watches video, for Copy its look (takewon/look.ts), such as
     // `vercel/google/gemini-3.8-flash` with AI_GATEWAY_API_KEY. It watches a small copy of
     // the sample instead of reading six frames. Unset: CHAT_MODEL reads the frames.
@@ -252,7 +255,7 @@ const envSchema = z
     // The bot's name in Teams (the Teams app's name), so a tag of it is taken out of replies.
     TEAMS_APP_NAME: z.string().optional(),
     // The public site the agent sends people to in Teams: help, getting access, support.
-    PRODUCT_SITE_URL: z.string().url().default('https://takewon.com'),
+    PRODUCT_SITE_URL: z.string().url().default("https://takewon.com"),
     // The dashboard's one Telegram bot (BotFather: the token, and its @name without the
     // @). Left out, the agent is not in Telegram. The bot asks Telegram for new messages
     // itself, so no public address is needed.
@@ -262,7 +265,7 @@ const envSchema = z
     TELEGRAM_API_URL: z.string().url().optional(),
 
     USE_AIMOCK: boolish.default(false),
-    AIMOCK_URL: z.string().url().default('http://localhost:4010'),
+    AIMOCK_URL: z.string().url().default("http://localhost:4010"),
 
     E2E_BASE_URL: z.string().url().optional(),
 
@@ -275,8 +278,11 @@ const envSchema = z
     // HS256-safe (>=32 chars). The web proxy signs its requests with the same
     // secret, and the token's `sub` (the signed-in user) picks that user's Session,
     // so each user gets their own threads. Unset = one shared Session.
-    MASTRA_JWT_SECRET: z.string().min(32, 'MASTRA_JWT_SECRET must be at least 32 chars').optional(),
-    AGENT_CONVEX_SECRET: z.string().min(32, 'AGENT_CONVEX_SECRET must be at least 32 chars').optional(),
+    MASTRA_JWT_SECRET: z.string().min(32, "MASTRA_JWT_SECRET must be at least 32 chars").optional(),
+    AGENT_CONVEX_SECRET: z
+      .string()
+      .min(32, "AGENT_CONVEX_SECRET must be at least 32 chars")
+      .optional(),
   })
   .refine(
     // Provider-agnostic. `CHAT_MODEL` is resolved by Mastra's model router, which derives
@@ -290,13 +296,11 @@ const envSchema = z
         ([k, v]) =>
           Boolean(v) &&
           !NON_MODEL_KEYS.has(k) &&
-          (k.endsWith('_API_KEY') ||
-            k === 'MASTRA_CLOUD_ACCESS_TOKEN' ||
-            GATEWAY_KEYS.includes(k)),
+          (k.endsWith("_API_KEY") || k === "MASTRA_CLOUD_ACCESS_TOKEN" || GATEWAY_KEYS.includes(k)),
       ),
     {
       message:
-        'Set a key for your CHAT_MODEL provider or a gateway (e.g. OPENROUTER_API_KEY, AI_GATEWAY_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, …). See https://mastra.ai/models/gateways.',
+        "Set a key for your CHAT_MODEL provider or a gateway (e.g. OPENROUTER_API_KEY, AI_GATEWAY_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, …). See https://mastra.ai/models/gateways.",
     },
   )
   .transform((e) => {
@@ -312,14 +316,14 @@ const envSchema = z
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('❌ Invalid environment variables:\n');
+  console.error("❌ Invalid environment variables:\n");
   for (const [key, errors] of Object.entries(parsed.error.flatten().fieldErrors)) {
-    console.error(`  ${key}: ${(errors as string[]).join(', ')}`);
+    console.error(`  ${key}: ${(errors as string[]).join(", ")}`);
   }
   for (const err of parsed.error.flatten().formErrors) {
     console.error(`  ${err}`);
   }
-  console.error('\nSee .env.example for the full list of required variables.');
+  console.error("\nSee .env.example for the full list of required variables.");
   process.exit(1);
 }
 

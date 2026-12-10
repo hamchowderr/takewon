@@ -1,12 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { runOutputNames } from "../src/output-names";
-import {
-  platformApp,
-  platformsThatFit,
-  runPlatforms,
-  suitsPlatform,
-} from "../src/platform-labels";
+import { platformApp, platformsThatFit, runPlatforms, suitsPlatform } from "../src/platform-labels";
 import { getPlatform, PLATFORMS } from "../src/clips";
 
 const JOB = "ca4934e3-5b1f-4c3e-9a77-0d2f1b6e8a10";

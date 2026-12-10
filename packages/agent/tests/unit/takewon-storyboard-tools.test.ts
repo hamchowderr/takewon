@@ -10,7 +10,11 @@ import {
   storyboardFromUpload,
   writeStoryboard,
 } from "../../src/mastra/takewon/storyboard";
-import { TAKEWON_INSTRUCTIONS, TAKEWON_READ_TOOLS, takewonTools } from "../../src/mastra/takewon/tools";
+import {
+  TAKEWON_INSTRUCTIONS,
+  TAKEWON_READ_TOOLS,
+  takewonTools,
+} from "../../src/mastra/takewon/tools";
 
 /**
  * The agent's storyboard tools: read a project's storyboard, write it from a script or from

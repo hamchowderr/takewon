@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
-import { type MastraScorer, runEvals } from '@mastra/core/evals';
-import { checks } from '@mastra/evals/checks';
-import { describe, expect, it } from 'vitest';
-import { testChatAgent } from '../helpers/test-mastra';
+import { randomUUID } from "node:crypto";
+import { type MastraScorer, runEvals } from "@mastra/core/evals";
+import { checks } from "@mastra/evals/checks";
+import { describe, expect, it } from "vitest";
+import { testChatAgent } from "../helpers/test-mastra";
 
 /**
  * Mastra's Quick Checks (@mastra/evals/checks) as runEvals GATES, against AIMock.
@@ -22,41 +22,41 @@ async function verdict(input: string, gates: MastraScorer<any, any, any, any>[])
   const result = await runEvals({
     data: [{ input }],
     target: testChatAgent,
-    targetOptions: { memory: { resource: 'u-quick-checks', thread: randomUUID() } },
+    targetOptions: { memory: { resource: "u-quick-checks", thread: randomUUID() } },
     gates,
   });
   return result.verdict;
 }
 
-describe('Quick Check gates (AIMock)', () => {
-  it('weather: calls getWeather, no tool errors, answers from the result', async () => {
+describe("Quick Check gates (AIMock)", () => {
+  it("weather: calls getWeather, no tool errors, answers from the result", async () => {
     expect(
       await verdict("What's the weather in Los Angeles?", [
-        checks.calledTool('getWeather'),
+        checks.calledTool("getWeather"),
         checks.noToolErrors(),
-        checks.includes('looks clear'),
+        checks.includes("looks clear"),
       ]),
-    ).toBe('passed');
+    ).toBe("passed");
   });
 
-  it('how-to: calls knowledge_search and not getWeather', async () => {
+  it("how-to: calls knowledge_search and not getWeather", async () => {
     expect(
-      await verdict('How do I use Mastra memory?', [
-        checks.calledTool('knowledge_search'),
-        checks.didNotCall('getWeather'),
+      await verdict("How do I use Mastra memory?", [
+        checks.calledTool("knowledge_search"),
+        checks.didNotCall("getWeather"),
         checks.noToolErrors(),
       ]),
-    ).toBe('passed');
+    ).toBe("passed");
   });
 
-  it('greeting: uses no tools', async () => {
-    expect(await verdict('Hello', [checks.usedNoTools(), checks.includes('How can I help')])).toBe(
-      'passed',
+  it("greeting: uses no tools", async () => {
+    expect(await verdict("Hello", [checks.usedNoTools(), checks.includes("How can I help")])).toBe(
+      "passed",
     );
   });
 
   // The gates are not vacuous: demanding a tool the greeting never calls fails.
-  it('fails the verdict when a gate is not met', async () => {
-    expect(await verdict('Hello', [checks.calledTool('getWeather')])).toBe('failed');
+  it("fails the verdict when a gate is not met", async () => {
+    expect(await verdict("Hello", [checks.calledTool("getWeather")])).toBe("failed");
   });
 });

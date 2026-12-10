@@ -1,6 +1,6 @@
-import { stableSection, TURN_USER_KEY, type TurnContextSection } from '../lib/turn-context';
-import { tryingOf, type Trying } from '../lib/try-it';
-import { dash, dashFor, NotConnected } from './convex';
+import { stableSection, TURN_USER_KEY, type TurnContextSection } from "../lib/turn-context";
+import { tryingOf, type Trying } from "../lib/try-it";
+import { dash, dashFor, NotConnected } from "./convex";
 
 /**
  * The team's agent: the model it runs on, what it is told on every turn (house rules,
@@ -47,7 +47,7 @@ export async function teamBriefFor(
   }
   const { client, session } = found;
   if (!session.organizationId) return null;
-  const key = `${userId}:${session.organizationId}:${trying ?? 'published'}`;
+  const key = `${userId}:${session.organizationId}:${trying ?? "published"}`;
   const kept = briefs.get(key);
   const fresh = trying === undefined ? FRESH_MS : TRY_FRESH_MS;
   if (kept && Date.now() - kept.at < fresh) return kept.brief;
@@ -79,7 +79,7 @@ type Context = { get(key: string): unknown } | undefined;
 
 function userOf(requestContext: Context): string | undefined {
   const userId = requestContext?.get(TURN_USER_KEY);
-  return typeof userId === 'string' ? userId : undefined;
+  return typeof userId === "string" ? userId : undefined;
 }
 
 /** The team's house rules and default platforms, on every turn, cached apart from the date. */
