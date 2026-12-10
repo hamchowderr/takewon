@@ -1,10 +1,10 @@
 import { api } from "@convex/_generated/api";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { actionOf, answerQuery, mutationOf } from "@/test/convex";
+import { actionOf, answerQuery, mutationOf, toastPlain } from "@/test/convex";
 
 import { SharedReview } from "./shared-review.paid";
 
@@ -166,6 +166,10 @@ describe("a review shared with a client", () => {
       1,
     );
     await user.click(within(comments).getByRole("button", { name: "Delete your comment" }));
+    expect(within(comments).queryByText("Bigger logo please")).toBeNull();
+    expect(mutationOf(api.paid.sharedReview.removeComment)).not.toHaveBeenCalled();
+    const [, options] = toastPlain.mock.lastCall as [string, { onAutoClose: () => void }];
+    act(() => options.onAutoClose());
     expect(mutationOf(api.paid.sharedReview.removeComment)).toHaveBeenCalledWith({
       token: TOKEN,
       guestId: "riley-browser-0001",

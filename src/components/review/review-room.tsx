@@ -59,6 +59,7 @@ import { CompareButton, CompareStage } from "./compare-stage";
 import type { RoomData, Typing } from "@convex/lib/typing";
 
 import { CommentPanel } from "./comment-panel";
+import { useUndoableDelete } from "./undo-delete";
 import { MarkTools, useFrameDrawing } from "./frame-drawing";
 import { type Typist, useTypingSignal } from "./typing";
 import { AGENT_PERSON, Face, type Person } from "./person";
@@ -268,6 +269,10 @@ function ClipWorkspace({
   const comment = useMutation(api.reviews.comment);
   const resolve = useMutation(api.reviews.resolve);
   const removeComment = useMutation(api.reviews.removeComment);
+  const undoable = useUndoableDelete(
+    (id) => removeComment({ commentId: id as Id<"reviewComments"> }),
+    (error) => toast.error(errorMessage(error, "The comment could not be deleted.")),
+  );
   const askAgentAgain = useMutation(api.reviews.askAgentAgain);
   const sayTyping = useMutation(api.presence.typing);
   const signal = useTypingSignal(
@@ -277,7 +282,9 @@ function ClipWorkspace({
   const [comparing, setComparing] = useState(false);
   const url = clip.versions[version - 1].url;
   const timed = !isStill(url);
-  const threads = threadComments((all ?? []).filter((entry) => entry.version === version));
+  const threads = threadComments(
+    (all ?? []).filter((entry) => entry.version === version && !undoable.hidden.has(entry.id)),
+  );
   const marks: Mark[] = threads.map(({ root }) => ({
     id: root.id,
     time: root.time,
@@ -440,11 +447,7 @@ function ClipWorkspace({
             toast.error(errorMessage(error, "That could not be saved.")),
           )
         }
-        onDelete={(id) =>
-          void removeComment({ commentId: id as Id<"reviewComments"> }).catch((error) =>
-            toast.error(errorMessage(error, "The comment could not be deleted.")),
-          )
-        }
+        onDelete={(id) => undoable.deleteComment(id)}
         onAskAgain={(id) =>
           void askAgentAgain({ commentId: id as Id<"reviewComments"> }).catch((error) =>
             toast.error(errorMessage(error, "The agent could not be asked again.")),
