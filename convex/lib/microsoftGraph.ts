@@ -17,9 +17,6 @@ import { type DriveItem, looksLikeTeamsRecording, pickRecording, sharedFileOf } 
  * any other. A check every 15 minutes catches anything a notice missed.
  */
 
-/** A Microsoft sign-in started from Settings must come back within this long. */
-export const START_TTL_MS = 15 * 60 * 1000;
-
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
 

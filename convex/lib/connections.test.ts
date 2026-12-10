@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { addPerson, addTeam, backend } from "../test.setup";
-import { beginLink, importShown, othersOnTeam, sendShown, takeLinkStart } from "./connections";
+import {
+  beginLink,
+  importShown,
+  othersOnTeam,
+  sendShown,
+  spendLinkStart,
+  takeLinkStart,
+  unlinkMember,
+} from "./connections";
 
 // What the integrations a member connects from Settings share: starting a sign-in, using
 // it up, and how teammates and files are listed.
@@ -50,6 +58,48 @@ describe("starting a sign-in", () => {
     );
     expect(await t.run((ctx) => takeLinkStart(ctx, "googleMeetLinkStarts", "old"))).toBeNull();
     expect(await t.run((ctx) => ctx.db.query("googleMeetLinkStarts").collect())).toEqual([]);
+  });
+});
+
+describe("a sign-in started for something", () => {
+  test("comes back whole, so the caller knows what it was for", async () => {
+    const { t, team, owner } = await setUp();
+    await t.run((ctx) =>
+      ctx.db.insert("teamsLinkStarts", {
+        nonce: "n1",
+        organizationId: team,
+        userId: owner.id,
+        kind: "organization",
+        createdAt: Date.now(),
+      }),
+    );
+    const row = await t.run((ctx) => spendLinkStart(ctx, "teamsLinkStarts", "n1"));
+    expect(row).toMatchObject({ organizationId: team, userId: owner.id, kind: "organization" });
+    expect(await t.run((ctx) => spendLinkStart(ctx, "teamsLinkStarts", "n1"))).toBeNull();
+  });
+});
+
+describe("unlinking a chat account", () => {
+  test("forgets only the caller's own link", async () => {
+    const { t, team, owner, member } = await setUp();
+    for (const [userId, chatId] of [
+      [owner.id, "c-1"],
+      [member.id, "c-2"],
+    ]) {
+      await t.run((ctx) =>
+        ctx.db.insert("telegramPeople", {
+          organizationId: team,
+          userId,
+          telegramUserId: chatId,
+          chatId,
+          telegramName: "Someone",
+          linkedAt: 0,
+        }),
+      );
+    }
+    await member.as.run((ctx) => unlinkMember(ctx, "telegramPeople", team));
+    const left = await t.run((ctx) => ctx.db.query("telegramPeople").collect());
+    expect(left.map((one) => one.userId)).toEqual([owner.id]);
   });
 });
 

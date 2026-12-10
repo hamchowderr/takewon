@@ -11,6 +11,7 @@ import {
 } from "./_generated/server";
 import { createAuth } from "./auth";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { spendLinkStart, unlinkMember } from "./lib/connections";
 import { connectPageUrl } from "./lib/chatConnect";
 import { randomHex } from "./lib/crypto";
 
@@ -25,8 +26,6 @@ import { randomHex } from "./lib/crypto";
 /** A sign-in the agent uses is made for a day and replaced when it has under an hour left. */
 const SESSION_MS = 24 * 60 * 60 * 1000;
 const RENEW_MS = 60 * 60 * 1000;
-/** A Discord sign-in started from Settings must come back within this long. */
-const START_TTL_MS = 15 * 60 * 1000;
 
 /**
  * What the bot may do in a server: see channels, read history, send messages and
@@ -173,30 +172,17 @@ export const removeServer = mutation({
 /** Forgets the caller's own Discord account on this team. */
 export const unlinkMe = mutation({
   args: { organizationId: v.string() },
-  handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await ctx.db
-      .query("discordPeople")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", args.organizationId).eq("userId", userId),
-      )
-      .unique();
-    if (row) await ctx.db.delete(row._id);
-  },
+  handler: async (ctx, args) => await unlinkMember(ctx, "discordPeople", args.organizationId),
 });
 
 /** Uses up a started sign-in. Null when it is unknown or too old. */
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("discordLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return { organizationId: row.organizationId, userId: row.userId, kind: row.kind as Kind };
+    const row = await spendLinkStart(ctx, "discordLinkStarts", args.nonce);
+    return (
+      row && { organizationId: row.organizationId, userId: row.userId, kind: row.kind as Kind }
+    );
   },
 });
 

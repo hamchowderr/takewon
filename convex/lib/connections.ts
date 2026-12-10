@@ -15,6 +15,17 @@ import { randomHex } from "./crypto";
 type LinkStartTable =
   "googleMeetLinkStarts" | "googleDriveLinkStarts" | "dropboxLinkStarts" | "oneDriveLinkStarts";
 
+/** Every started-sign-in table found by its nonce, some with what the sign-in was for. */
+type NonceStartTable =
+  | LinkStartTable
+  | "discordLinkStarts"
+  | "teamsLinkStarts"
+  | "zoomLinkStarts"
+  | "microsoftLinkStarts";
+
+/** The tables of chat accounts members link to themselves, one per member. */
+type PersonTable = "discordPeople" | "teamsPeople" | "telegramPeople";
+
 /** How long a started sign-in can be finished. */
 const START_TTL_MS = 15 * 60 * 1000;
 
@@ -40,8 +51,13 @@ export async function beginLink(
   return nonce;
 }
 
-/** Uses up a started sign-in. Null when it is unknown or too old. */
-export async function takeLinkStart(ctx: MutationCtx, table: LinkStartTable, nonce: string) {
+/** Uses up a started sign-in and returns its row. Null when it is unknown or too old. */
+export async function spendLinkStart<T extends NonceStartTable>(
+  ctx: MutationCtx,
+  table: T,
+  nonce: string,
+): Promise<Doc<T> | null>;
+export async function spendLinkStart(ctx: MutationCtx, table: NonceStartTable, nonce: string) {
   const row = await ctx.db
     .query(table)
     .withIndex("by_nonce", (q) => q.eq("nonce", nonce))
@@ -49,7 +65,24 @@ export async function takeLinkStart(ctx: MutationCtx, table: LinkStartTable, non
   if (!row) return null;
   await ctx.db.delete(row._id);
   if (Date.now() - row.createdAt > START_TTL_MS) return null;
-  return { organizationId: row.organizationId, userId: row.userId };
+  return row;
+}
+
+/** Uses up a started sign-in. Null when it is unknown or too old. */
+export async function takeLinkStart(ctx: MutationCtx, table: LinkStartTable, nonce: string) {
+  const row = await spendLinkStart(ctx, table, nonce);
+  return row && { organizationId: row.organizationId, userId: row.userId };
+}
+
+/** Forgets the calling member's own linked chat account on a team. */
+export async function unlinkMember(ctx: MutationCtx, table: PersonTable, organizationId: string) {
+  const { userId } = await requireMember(ctx, organizationId);
+  const anyTable: PersonTable = table;
+  const row = await ctx.db
+    .query(anyTable)
+    .withIndex("by_member", (q) => q.eq("organizationId", organizationId).eq("userId", userId))
+    .unique();
+  if (row) await ctx.db.delete(row._id);
 }
 
 /** Everyone else on the team who connected, with what to show of theirs and their name. */

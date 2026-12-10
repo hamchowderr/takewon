@@ -3,10 +3,10 @@ import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { requireMember } from "./lib/authz";
+import { spendLinkStart } from "./lib/connections";
 import { encryptSecret } from "./lib/crypto";
 import {} from "./lib/microsoft";
 import {
-  START_TTL_MS,
   findMine,
   forgetChannels,
   graphBase,
@@ -23,19 +23,15 @@ import {
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("microsoftLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return {
-      organizationId: row.organizationId,
-      userId: row.userId,
-      shared: row.shared ?? false,
-      channels: row.channels ?? false,
-    };
+    const row = await spendLinkStart(ctx, "microsoftLinkStarts", args.nonce);
+    return (
+      row && {
+        organizationId: row.organizationId,
+        userId: row.userId,
+        shared: row.shared ?? false,
+        channels: row.channels ?? false,
+      }
+    );
   },
 });
 

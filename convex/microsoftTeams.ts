@@ -11,6 +11,7 @@ import {
   type ActionCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { spendLinkStart, unlinkMember } from "./lib/connections";
 import { getEdition } from "./lib/edition";
 import { formAnswer } from "./lib/chatAlerts/toolAnswers";
 import { randomHex } from "./lib/crypto";
@@ -32,8 +33,6 @@ import { randomHex } from "./lib/crypto";
  * MICROSOFT_CLIENT_SECRET) and come back to /microsoft/callback with a "teams." state.
  */
 
-/** A Microsoft sign-in started from Settings must come back within this long. */
-const START_TTL_MS = 15 * 60 * 1000;
 /** What a Teams link sign-in asks for: only who you are and your organization. */
 export const TEAMS_SIGN_IN_SCOPES = "openid profile User.Read";
 /** Sign-ins for Teams carry this before their nonce, so /microsoft/callback can tell. */
@@ -244,30 +243,17 @@ export const removeOrganization = mutation({
 /** Forgets the caller's own Microsoft account for Teams on this team. */
 export const unlinkMe = mutation({
   args: { organizationId: v.string() },
-  handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await ctx.db
-      .query("teamsPeople")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", args.organizationId).eq("userId", userId),
-      )
-      .unique();
-    if (row) await ctx.db.delete(row._id);
-  },
+  handler: async (ctx, args) => await unlinkMember(ctx, "teamsPeople", args.organizationId),
 });
 
 /** Uses up a started sign-in. Null when it is unknown or too old. */
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("teamsLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return { organizationId: row.organizationId, userId: row.userId, kind: row.kind as Kind };
+    const row = await spendLinkStart(ctx, "teamsLinkStarts", args.nonce);
+    return (
+      row && { organizationId: row.organizationId, userId: row.userId, kind: row.kind as Kind }
+    );
   },
 });
 

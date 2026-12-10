@@ -15,6 +15,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
+import { spendLinkStart } from "./lib/connections";
 import { decryptSecret, encryptSecret, randomHex } from "./lib/crypto";
 import { addUploadToLibrary } from "./lib/library";
 import { enqueueJob, pump } from "./lib/queue";
@@ -43,8 +44,6 @@ import {
  * the whole Zoom account once and every host's recordings in it come to the team.
  */
 
-/** A Zoom sign-in started from Settings must come back within this long. */
-const START_TTL_MS = 15 * 60 * 1000;
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
 /** Zoom's download token is good for a day; past this, the account's sign-in is used. */
@@ -316,18 +315,14 @@ export const revoke = internalAction({
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("zoomLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return {
-      organizationId: row.organizationId,
-      userId: row.userId,
-      wholeAccount: row.wholeAccount ?? false,
-    };
+    const row = await spendLinkStart(ctx, "zoomLinkStarts", args.nonce);
+    return (
+      row && {
+        organizationId: row.organizationId,
+        userId: row.userId,
+        wholeAccount: row.wholeAccount ?? false,
+      }
+    );
   },
 });
 
