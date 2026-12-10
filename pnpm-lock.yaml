@@ -263,6 +263,9 @@ importers:
       eslint-config-next:
         specifier: 16.4.6
         version: 16.4.6(@typescript-eslint/parser@8.72.2(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
+      fallow:
+        specifier: 3.56.0
+        version: 3.56.0
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@noble/hashes@2.4.0)
@@ -1817,6 +1820,46 @@ packages:
 
   '@expo/sudo-prompt@9.3.2':
     resolution: {integrity: sha512-HHQigo3rQWKMDzYDLkubN5WQOYXJJE2eNqIQC2axC2iO3mHdwnIR7FgZVvHWtBwAdzBgAP0ECp8KqS8TiMKvgw==}
+
+  '@fallow-cli/darwin-arm64@3.56.0':
+    resolution: {integrity: sha512-W05YDwl/mC0+4riyEVjkwkZ5yvg9sxTXk5fiKvW6z/sVgeqnb1e7P/XMYYDb7vBlNj/cXDKmgHF9df3RMdJGVQ==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@fallow-cli/darwin-x64@3.56.0':
+    resolution: {integrity: sha512-FwotlKqdJfCpzyKVHmHR9ZsN3FzDfux6gFs+N7OejeweMsh3lh28R9+6jNlJr6psSdpuBTYcmq/Ns/ZZbSHqbw==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@fallow-cli/linux-arm64-gnu@3.56.0':
+    resolution: {integrity: sha512-vnw/vWPtEkijxv+KKAfFi/eY0r+Geh3NXRQzfBFaRz5+JUjJGm0aIWrOUxciTdzxYOa3z7FbpNsnxrHPGOfNsg==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@fallow-cli/linux-arm64-musl@3.56.0':
+    resolution: {integrity: sha512-y7EchfIP3X1tm2rJKTO5W3bdmDiDIoGPUZ0FzJqTISEzjNJ42ip65ccsjZCwmTF2UvhLve7iEsBfY0CeiTKOCA==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@fallow-cli/linux-x64-gnu@3.56.0':
+    resolution: {integrity: sha512-F6AxFB2M7KeyaNklk6BGX2DZMLLpQpV4048CAfSghgmnnGq47LfRTU7rVHHkT04yWUSa0RvTLHnNti7CZcsBQw==}
+    cpu: [x64]
+    os: [linux]
+
+  '@fallow-cli/linux-x64-musl@3.56.0':
+    resolution: {integrity: sha512-n1cXVIY4ykahqWmGS9w2QPKkJCmS8f0c2Fcfc1cDb6rl7+irhFmW2MuoFfPF3TnpiJWy4t+1/+xfZCMQ1p4jaQ==}
+    cpu: [x64]
+    os: [linux]
+
+  '@fallow-cli/win32-arm64-msvc@3.56.0':
+    resolution: {integrity: sha512-rLQm+naJ45KVTP7WAZrdXgtlYw2rdr2AIPLIyeb0SsnQr1mXS6XlFEXq8TLT2qmtkYSHRXmFTAoz+VCPUZzuww==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@fallow-cli/win32-x64-msvc@3.56.0':
+    resolution: {integrity: sha512-YFrIRcb1gceI7JrYYj8kHYtylmyLET3aDBMAUm4ph34a9Z8nWwaprP6/Nt1x7ducTVYqV0UbiCyHB4pE5u7xhw==}
+    cpu: [x64]
+    os: [win32]
 
   '@floating-ui/core@1.8.0':
     resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
@@ -5982,6 +6025,11 @@ packages:
   extract-zip@2.0.1:
     resolution: {integrity: sha512-GDhU9ntwuKyGXdZBUgTIe+vXnWj0fppUEtMDL0+idd5Sta8TGpHssn/eusA9mrPr9qNDym6SxAYZjNvCn/9RBg==}
     engines: {node: '>= 10.17.0'}
+    hasBin: true
+
+  fallow@3.56.0:
+    resolution: {integrity: sha512-Abd9zCIPpWCS0h98aJUTueWnzRl1bEtwyKPklSyQrRti/g2ZNwZlhIMgSaUBemYBlEtUMd5mR3lNg2sLNQPUoQ==}
+    engines: {node: '>=22'}
     hasBin: true
 
   fast-copy@4.3.1:
@@ -10636,6 +10684,30 @@ snapshots:
 
   '@expo/sudo-prompt@9.3.2': {}
 
+  '@fallow-cli/darwin-arm64@3.56.0':
+    optional: true
+
+  '@fallow-cli/darwin-x64@3.56.0':
+    optional: true
+
+  '@fallow-cli/linux-arm64-gnu@3.56.0':
+    optional: true
+
+  '@fallow-cli/linux-arm64-musl@3.56.0':
+    optional: true
+
+  '@fallow-cli/linux-x64-gnu@3.56.0':
+    optional: true
+
+  '@fallow-cli/linux-x64-musl@3.56.0':
+    optional: true
+
+  '@fallow-cli/win32-arm64-msvc@3.56.0':
+    optional: true
+
+  '@fallow-cli/win32-x64-msvc@3.56.0':
+    optional: true
+
   '@floating-ui/core@1.8.0':
     dependencies:
       '@floating-ui/utils': 0.2.12
@@ -15150,6 +15222,19 @@ snapshots:
       '@types/yauzl': 2.10.3
     transitivePeerDependencies:
       - supports-color
+
+  fallow@3.56.0:
+    dependencies:
+      detect-libc: 2.1.2
+    optionalDependencies:
+      '@fallow-cli/darwin-arm64': 3.56.0
+      '@fallow-cli/darwin-x64': 3.56.0
+      '@fallow-cli/linux-arm64-gnu': 3.56.0
+      '@fallow-cli/linux-arm64-musl': 3.56.0
+      '@fallow-cli/linux-x64-gnu': 3.56.0
+      '@fallow-cli/linux-x64-musl': 3.56.0
+      '@fallow-cli/win32-arm64-msvc': 3.56.0
+      '@fallow-cli/win32-x64-msvc': 3.56.0
 
   fast-copy@4.3.1: {}
 

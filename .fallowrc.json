@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "entry": [
+    "packages/agent/src/mastra/index.ts",
+    "packages/agent/scripts/**/*.{ts,mjs}",
+    "scripts/**/*.mjs",
+    "public/sw.js"
+  ],
+  "ignorePatterns": [
+    ".agents/**",
+    ".claude/**",
+    "convex/_generated/**",
+    "convex/betterAuth/_generated/**",
+    "packages/support-tickets/src/component/_generated/**"
+  ],
+  "ignoreBinaries": ["tauri-driver", "xmllint"],
+  "workspaces": {
+    "patterns": ["packages/*", "apps/*"]
+  },
+  "ignoreFindings": [
+    "src/components/ui/**",
+    "src/components/ai-elements/**",
+    "src/components/kibo-ui/**",
+    "src/components/chat/**",
+    "src/components/chat-panel/**",
+    "src/components/auth/**",
+    "src/lib/agent-controller/**",
+    "src/lib/auth/**"
+  ]
+}
