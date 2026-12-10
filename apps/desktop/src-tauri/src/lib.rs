@@ -16,10 +16,12 @@ pub mod awake;
 pub mod backups;
 pub mod browser;
 pub mod closing;
+pub mod cloudflare_login;
 pub mod dashboard;
 pub mod exports;
 pub mod links;
 pub mod machine;
+pub mod r2;
 pub mod saved;
 pub mod sources;
 pub mod stack;
@@ -1078,6 +1080,9 @@ struct StackSaved {
     uses_tunnel: bool,
     /// The AI gateway it has a key for.
     gateway: Option<stack::Gateway>,
+    /// Its bucket, without the keys, and whether the keys are saved.
+    storage: stack::Storage,
+    has_storage_keys: bool,
 }
 
 #[tauri::command]
@@ -1103,6 +1108,14 @@ fn stack_saved(
             toolkit: get("TOOLKIT_URL"),
         },
         has_admin_key: !get("CONVEX_ADMIN_KEY").is_empty(),
+        storage: stack::Storage {
+            endpoint: get("S3_ENDPOINT_URL"),
+            bucket: get("S3_BUCKET_NAME"),
+            region: get("S3_REGION"),
+            public_url: get("S3_PUBLIC_URL"),
+            ..Default::default()
+        },
+        has_storage_keys: !get("S3_ACCESS_KEY").is_empty() && !get("S3_SECRET_KEY").is_empty(),
         last_backup: backups.first().cloned(),
         backups,
         backups_folder: backups_folder(&app)
@@ -1204,15 +1217,85 @@ fn back_up_daily(app: AppHandle) {
     });
 }
 
+/// The token from "Connect Cloudflare", kept in memory for this run of the app only.
+#[derive(Default)]
+struct CloudflareLogin(std::sync::Mutex<Option<String>>);
+
+impl CloudflareLogin {
+    /// A token the person pasted wins; else the one from signing in.
+    fn token(&self, pasted: &str) -> String {
+        if !pasted.trim().is_empty() {
+            return pasted.trim().to_string();
+        }
+        self.0.lock().unwrap().clone().unwrap_or_default()
+    }
+}
+
+/// Opens Cloudflare's sign-in in the browser and waits for the person to click Allow.
+#[tauri::command]
+async fn connect_cloudflare(
+    app: AppHandle,
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
+) -> Result<(), String> {
+    from_home(&window, &places)?;
+    let token = cloudflare_login::sign_in(|url| {
+        app.opener().open_url(url, None::<&str>).map_err(|_| {
+            format!("{NAME} couldn't open your browser. Enter the keys yourself instead.")
+        })
+    })
+    .await?;
+    *login.0.lock().unwrap() = Some(token);
+    Ok(())
+}
+
+/// Makes the bucket and its keys on the connected Cloudflare account.
+#[tauri::command]
+async fn cloudflare_bucket(
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
+    name: String,
+    existing: String,
+) -> Result<stack::Storage, String> {
+    from_home(&window, &places)?;
+    let cloudflare = connected(&login)?;
+    let account = r2::account(&cloudflare).await?;
+    r2::make(&cloudflare, &account, &name, Some(&existing)).await
+}
+
+/// The buckets already in the connected Cloudflare account.
+#[tauri::command]
+async fn cloudflare_buckets(
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
+) -> Result<Vec<String>, String> {
+    from_home(&window, &places)?;
+    let cloudflare = connected(&login)?;
+    let account = r2::account(&cloudflare).await?;
+    r2::buckets(&cloudflare, &account).await
+}
+
+fn connected(login: &CloudflareLogin) -> Result<tunnel::Cloudflare, String> {
+    let token = login.token("");
+    if token.is_empty() {
+        return Err("Connect Cloudflare first.".into());
+    }
+    tunnel::Cloudflare::new(tunnel::API, &token)
+}
+
 /// The domains a Cloudflare token can give addresses on.
 #[tauri::command]
 async fn cloudflare_domains(
     window: WebviewWindow,
     places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
     token: String,
 ) -> Result<Vec<tunnel::Domain>, String> {
     from_home(&window, &places)?;
-    tunnel::Cloudflare::new(tunnel::API, &token)?
+    tunnel::Cloudflare::new(tunnel::API, &login.token(&token))?
         .domains()
         .await
 }
@@ -1224,13 +1307,14 @@ async fn make_tunnel(
     app: AppHandle,
     window: WebviewWindow,
     places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
     token: String,
     domain: tunnel::Domain,
     name: String,
 ) -> Result<stack::Addresses, String> {
     from_home(&window, &places)?;
     let folder = stack_folder(&app)?;
-    let cloudflare = tunnel::Cloudflare::new(tunnel::API, &token)?;
+    let cloudflare = tunnel::Cloudflare::new(tunnel::API, &login.token(&token))?;
     let before = tunnel::load(&folder);
     let (saved, run_token) = tunnel::make(&cloudflare, &domain, &name, before.as_ref()).await?;
     stack::Stack::new(&folder, "docker".into()).keep_tunnel_token(&run_token)?;
@@ -1349,6 +1433,7 @@ pub fn run() {
         ))
         .manage(uploads::Allowed::default())
         .manage(ChosenFolders::default())
+        .manage(CloudflareLogin::default())
         .manage(updates::Ready::default())
         .invoke_handler(tauri::generate_handler![
             saved_servers,
@@ -1376,6 +1461,9 @@ pub fn run() {
             watch_source,
             check_machine,
             stack_saved,
+            connect_cloudflare,
+            cloudflare_bucket,
+            cloudflare_buckets,
             cloudflare_domains,
             make_tunnel,
             back_up_stack,

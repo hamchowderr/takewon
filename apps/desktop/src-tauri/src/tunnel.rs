@@ -174,7 +174,7 @@ impl Cloudflare {
         })
     }
 
-    async fn call<T: DeserializeOwned>(
+    pub(crate) async fn call<T: DeserializeOwned>(
         &self,
         method: reqwest::Method,
         path: &str,
@@ -392,17 +392,17 @@ pub fn keep(folder: &Path, saved: &Saved) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
-    type Log = Arc<Mutex<Vec<String>>>;
+    pub(crate) type Log = Arc<Mutex<Vec<String>>>;
 
     /// A stand-in for Cloudflare's API: `answer` gets "METHOD /path" and the body, and
     /// gives back the status and JSON. Every request is logged as "METHOD /path body".
-    async fn fake(answer: fn(&str, &Value) -> (u16, Value)) -> (String, Log) {
+    pub(crate) async fn fake(answer: fn(&str, &Value) -> (u16, Value)) -> (String, Log) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let log: Log = Arc::default();
@@ -467,7 +467,7 @@ mod tests {
         (format!("http://{address}"), log)
     }
 
-    fn ok(result: Value) -> (u16, Value) {
+    pub(crate) fn ok(result: Value) -> (u16, Value) {
         (
             200,
             json!({ "success": true, "errors": [], "result": result }),

@@ -37,6 +37,14 @@ const NOTHING: StackSaved = {
   tunnel: null,
   usesTunnel: false,
   gateway: null,
+  storage: { endpoint: "", bucket: "", accessKey: "", secretKey: "", region: "", publicUrl: "" },
+  hasStorageKeys: false,
+};
+const BUCKET: Record<string, string> = {
+  endpoint: "https://acct.r2.cloudflarestorage.com",
+  bucket: "videos",
+  accessKey: "access",
+  secretKey: "secret",
 };
 const DOMAIN: Domain = { id: "zone1", name: "example.com", account: "acct1" };
 const MADE = {
@@ -61,6 +69,16 @@ function fakeApi(over: Partial<RunApi> = {}) {
       ran.push(step);
     }),
     open: vi.fn(async () => {}),
+    connectCloudflare: vi.fn(async () => {}),
+    cloudflareBuckets: vi.fn(async (): Promise<string[]> => []),
+    cloudflareBucket: vi.fn(async (name: string, existing: string) => ({
+      endpoint: "https://acct.r2.cloudflarestorage.com",
+      bucket: existing || `${name || "takewon"}-videos`,
+      accessKey: "token-id",
+      secretKey: "hashed",
+      region: "",
+      publicUrl: "",
+    })),
     ...over,
   };
   return { api, ran };
@@ -76,10 +94,10 @@ async function render(api: RunApi, back = vi.fn()) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const $ = <T extends Element>(root: Element, selector: string) => root.querySelector<T>(selector)!;
 
-/** The model key, and (unless `cloudflare`) addresses of the person's own. */
+/** The bucket, the model key, and (unless `cloudflare`) addresses of the person's own. */
 function fill(root: Element, { cloudflare = false } = {}) {
   if (!cloudflare) choose(root, "own");
-  const values: Record<string, string> = { modelKey: "sk-or-key" };
+  const values: Record<string, string> = { ...BUCKET, modelKey: "sk-or-key" };
   if (!cloudflare) Object.assign(values, OWN);
   for (const [name, value] of Object.entries(values)) {
     $<HTMLInputElement>(root, `[name=${name}]`).value = value;
@@ -88,8 +106,8 @@ function fill(root: Element, { cloudflare = false } = {}) {
 }
 
 /** Presses Next until a step shows, as a person would. */
-function goTo(root: Element, step: "check" | "model" | "addresses") {
-  for (let tries = 0; tries < 3 && $<HTMLElement>(root, `[data-step=${step}]`).hidden; tries++) {
+function goTo(root: Element, step: "check" | "storage" | "model" | "addresses") {
+  for (let tries = 0; tries < 4 && $<HTMLElement>(root, `[data-step=${step}]`).hidden; tries++) {
     $<HTMLFormElement>(root, ".settings").requestSubmit();
   }
 }
@@ -117,8 +135,9 @@ describe("the setup's layout", () => {
     const parts = [...root.querySelectorAll<HTMLElement>(".parts [data-part]")];
     expect(parts.map((part) => part.textContent?.replace(/\s+/g, " ").trim())).toEqual([
       "1This computer",
-      "2AI model",
-      "3Addresses",
+      "2Storage",
+      "3AI model",
+      "4Addresses",
     ]);
     for (const part of parts) {
       expect(root.querySelector(`#part-${part.dataset.part}`)).not.toBeNull();
@@ -135,6 +154,12 @@ describe("the setup's layout", () => {
     // Steps not reached yet can't be skipped to.
     expect($<HTMLButtonElement>(root, "[data-part=addresses] button").disabled).toBe(true);
 
+    goTo(root, "storage");
+    expect(showing()).toEqual(["storage"]);
+    expect($(root, "[data-step=storage] .step-count").textContent).toBe("Step 2 of 4");
+    for (const [name, value] of Object.entries(BUCKET)) {
+      $<HTMLInputElement>(root, `[name=${name}]`).value = value;
+    }
     goTo(root, "model");
     expect(showing()).toEqual(["model"]);
     expect(current().dataset.part).toBe("model");
@@ -156,6 +181,9 @@ describe("the setup's layout", () => {
 
   test("goes on from the model only with its key", async () => {
     const { root } = await render(fakeApi().api);
+    for (const [name, value] of Object.entries(BUCKET)) {
+      $<HTMLInputElement>(root, `[name=${name}]`).value = value;
+    }
     goTo(root, "model");
     $<HTMLFormElement>(root, ".settings").requestSubmit();
     expect($(root, ".settings .error").textContent).toBe("Enter the OpenRouter key.");
@@ -171,30 +199,28 @@ describe("the setup's layout", () => {
     expect($<HTMLElement>(blocked.root, "[data-part=check]").dataset.state).toBe("blocked");
   });
 
-  test("asks nothing about the toolkit or its storage, which the dashboard connects", async () => {
+  test("asks for the bucket the toolkit keeps videos in, and sends it", async () => {
     const { api } = fakeApi();
     const { root } = await render(api);
-    const form = $<HTMLFormElement>(root, ".settings");
-    for (const name of [
-      "toolkitWhere",
-      "toolkit",
-      "endpoint",
-      "name",
-      "region",
-      "accessKey",
-      "secretKey",
-      "publicUrl",
-    ]) {
-      expect(form.querySelector(`[name=${name}]`)).toBeNull();
-    }
-    expect(form.textContent).not.toMatch(/bucket|toolkit/i);
+    goTo(root, "storage");
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    expect($(root, ".settings .error").textContent).toBe("Enter the bucket endpoint.");
+    $<HTMLInputElement>(root, "[name=endpoint]").value = BUCKET.endpoint;
+    $<HTMLInputElement>(root, "[name=bucket]").value = BUCKET.bucket;
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    expect($(root, ".settings .error").textContent).toBe("Enter the access key.");
+    expect($<HTMLElement>(root, "[data-step=storage]").hidden).toBe(false);
+    expect($<HTMLInputElement>(root, "[name=secretKey]").type).toBe("password");
+    expect($<HTMLElement>(root, ".keys-kept").hidden).toBe(true);
+
     fill(root);
-    form.requestSubmit();
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
     await vi.waitFor(() => expect(api.save).toHaveBeenCalled());
-    const sent = vi.mocked(api.save).mock.calls[0][0];
-    expect(sent).not.toHaveProperty("bucket");
-    expect(sent).not.toHaveProperty("toolkitHere");
-    expect(sent.addresses.toolkit).toBe("");
+    expect(vi.mocked(api.save).mock.calls[0][0].storage).toEqual({
+      ...BUCKET,
+      region: "",
+      publicUrl: "",
+    });
   });
 
   test("puts the save button after every section", async () => {
@@ -257,7 +283,7 @@ describe("running it on this computer", () => {
     await flush();
     expect(next.disabled).toBe(false);
     next.click();
-    expect($<HTMLElement>(root, "[data-step=model]").hidden).toBe(false);
+    expect($<HTMLElement>(root, "[data-step=storage]").hidden).toBe(false);
   });
 
   test("asks for each setting it lacks", async () => {
@@ -402,12 +428,24 @@ describe("running it on this computer", () => {
       tunnel: null,
       usesTunnel: false,
       gateway: "openrouter",
+      storage: { ...NOTHING.storage, endpoint: BUCKET.endpoint, bucket: "videos", region: "auto" },
+      hasStorageKeys: true,
     };
-    const { root } = await render(fakeApi({ saved: async () => saved }).api);
+    const { api } = fakeApi({ saved: async () => saved });
+    const { root } = await render(api);
     expect($<HTMLInputElement>(root, "[name=way][value=own]").checked).toBe(true);
     expect($<HTMLElement>(root, ".own").hidden).toBe(false);
     expect($<HTMLInputElement>(root, "[name=agent]").value).toBe("https://agent.example.com");
     expect($<HTMLInputElement>(root, "[name=modelKey]").value).toBe("");
+    expect($<HTMLInputElement>(root, "[name=bucket]").value).toBe("videos");
+    expect($<HTMLInputElement>(root, "[name=secretKey]").value).toBe("");
+    // The keys are saved, so they can stay empty.
+    expect($<HTMLElement>(root, ".keys-kept").hidden).toBe(false);
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "sk-or-key";
+    goTo(root, "addresses");
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await vi.waitFor(() => expect(api.save).toHaveBeenCalled());
+    expect(vi.mocked(api.save).mock.calls[0][0].storage.secretKey).toBe("");
   });
 
   test("makes the addresses with Cloudflare unless told otherwise", async () => {
@@ -460,7 +498,9 @@ describe("running it on this computer", () => {
     fill(root, { cloudflare: true });
     $<HTMLFormElement>(root, ".settings").requestSubmit();
     await flush();
-    expect($(root, ".settings .error").textContent).toBe("Enter your Cloudflare token.");
+    expect($(root, ".settings .error").textContent).toBe(
+      "Connect Cloudflare on the Storage step, or enter your Cloudflare token.",
+    );
     expect(document.activeElement).toBe($(root, "[name=cfToken]"));
 
     $<HTMLInputElement>(root, "[name=cfToken]").value = "cf-token";
@@ -469,6 +509,96 @@ describe("running it on this computer", () => {
     expect($(root, ".settings .error").textContent).toBe("Find your domains and pick one.");
     expect(api.tunnel).not.toHaveBeenCalled();
     expect(api.save).not.toHaveBeenCalled();
+  });
+
+  test("Connect Cloudflare makes the bucket, fills its keys, and needs no token for the addresses", async () => {
+    const { api, ran } = fakeApi();
+    const { root } = await render(api);
+    goTo(root, "storage");
+    $<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect").click();
+    await vi.waitFor(() =>
+      expect($(root, ".cf-status").textContent).toBe(
+        `Connected. Your bucket ${NAME.toLowerCase()}-videos and its keys are ready.`,
+      ),
+    );
+    expect(api.connectCloudflare).toHaveBeenCalledTimes(1);
+    expect(api.cloudflareBucket).toHaveBeenCalledWith(NAME.toLowerCase(), "");
+    expect($<HTMLInputElement>(root, "[name=endpoint]").value).toBe(
+      "https://acct.r2.cloudflarestorage.com",
+    );
+    expect($<HTMLInputElement>(root, "[name=accessKey]").value).toBe("token-id");
+    expect($<HTMLDetailsElement>(root, ".own-keys").open).toBe(false);
+    expect($<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect").textContent).toBe(
+      "Connected",
+    );
+    expect($<HTMLElement>(root, "[name=cfToken]").closest<HTMLElement>(".field")!.hidden).toBe(
+      true,
+    );
+
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "sk-or-key";
+    goTo(root, "addresses");
+    $<HTMLButtonElement>(root, ".find-domains").click();
+    await vi.waitFor(() =>
+      expect($<HTMLSelectElement>(root, "[name=domain]").disabled).toBe(false),
+    );
+    expect(api.domains).toHaveBeenCalledWith("");
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await vi.waitFor(() => expect(api.open).toHaveBeenCalledWith(MADE.dashboard));
+    expect(api.tunnel).toHaveBeenCalledWith("", DOMAIN, NAME.toLowerCase());
+    expect(ran).toEqual(STEPS.map(({ step }) => step));
+  });
+
+  test("after Connect Cloudflare, the person picks one of their buckets and types nothing", async () => {
+    const { api } = fakeApi({ cloudflareBuckets: vi.fn(async () => ["archive", "podcast"]) });
+    const { root } = await render(api);
+    goTo(root, "storage");
+    const connect = $<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect");
+    connect.click();
+    await vi.waitFor(() => expect(connect.textContent).toBe("Use this bucket"));
+    expect(api.cloudflareBucket).not.toHaveBeenCalled();
+    expect($<HTMLElement>(root, ".cf-pick").hidden).toBe(false);
+    const pick = $<HTMLSelectElement>(root, "[name=cfBucket]");
+    expect([...pick.options].map((o) => o.textContent)).toEqual([
+      "archive",
+      "podcast",
+      "Make a new bucket",
+    ]);
+    pick.value = "podcast";
+    connect.click();
+    await vi.waitFor(() => expect(connect.textContent).toBe("Connected"));
+    expect(api.connectCloudflare).toHaveBeenCalledTimes(1);
+    expect(api.cloudflareBucket).toHaveBeenCalledWith(NAME.toLowerCase(), "podcast");
+    expect($<HTMLInputElement>(root, "[name=bucket]").value).toBe("podcast");
+    expect($<HTMLElement>(root, ".cf-pick").hidden).toBe(true);
+  });
+
+  test("Make a new bucket still makes one when the person has others", async () => {
+    const { api } = fakeApi({ cloudflareBuckets: vi.fn(async () => ["archive"]) });
+    const { root } = await render(api);
+    goTo(root, "storage");
+    const connect = $<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect");
+    connect.click();
+    await vi.waitFor(() => expect(connect.textContent).toBe("Use this bucket"));
+    $<HTMLSelectElement>(root, "[name=cfBucket]").value = "";
+    connect.click();
+    await vi.waitFor(() => expect(connect.textContent).toBe("Connected"));
+    expect(api.cloudflareBucket).toHaveBeenCalledWith(NAME.toLowerCase(), "");
+  });
+
+  test("says why Cloudflare didn't connect and lets the person try again", async () => {
+    const { api } = fakeApi({
+      cloudflareBucket: vi.fn(async () => {
+        throw "Cloudflare didn't make the bucket. Turn on R2 in your Cloudflare dashboard.";
+      }),
+    });
+    const { root } = await render(api);
+    goTo(root, "storage");
+    const connect = $<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect");
+    connect.click();
+    await vi.waitFor(() => expect(connect.disabled).toBe(false));
+    expect($(root, ".settings .error").textContent).toContain("Turn on R2");
+    expect(connect.textContent).toBe("Make the bucket again");
+    expect($<HTMLInputElement>(root, "[name=endpoint]").value).toBe("");
   });
 
   test("says what Cloudflare said, and saves nothing when the tunnel can't be made", async () => {
