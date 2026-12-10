@@ -1,13 +1,23 @@
 "use client";
 
 import { formatMoment, momentPercent } from "@takewon/review-core";
-import { Pause, Play } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Keyboard, Pause, Play } from "lucide-react";
+import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-import { DrawingLayer, DrawingTools, type StageDrawing } from "./frame-drawing";
+import { DrawingLayer, type StageDrawing } from "./frame-drawing";
 import { Face } from "./person";
+import { keyBelongsElsewhere, PLAYER_KEYS, playerAction } from "./player-keys";
+
+/** Arrow keys show as icons, so a screen reader hears their names. */
+const ARROW_NAMES: Record<string, string | undefined> = { "←": "Left arrow", "→": "Right arrow" };
+
+/** The comment box for the moment on screen, which C goes to. */
+const COMMENT_BOX = 'section[aria-label="Comments"] textarea[aria-label^="Comment"]';
 
 const IMAGE = /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i;
 
@@ -46,6 +56,7 @@ export function ClipStage({
   onSeek,
   onMark,
   drawing = null,
+  footer,
 }: {
   url: string;
   video: RefObject<HTMLVideoElement | null>;
@@ -62,6 +73,8 @@ export function ClipStage({
   onMark: (mark: Mark) => void;
   /** Marks over the picture: a saved drawing, or one being made. */
   drawing?: StageDrawing | null;
+  /** Under the timeline, such as the tools for marking the frame. */
+  footer?: ReactNode;
 }) {
   const still = isStill(url);
   const picture = useRef<HTMLImageElement>(null);
@@ -109,6 +122,37 @@ export function ClipStage({
     if (player.paused) void player.play().catch(() => {});
     else player.pause();
   }
+
+  const [helpOpen, setHelpOpen] = useState(false);
+  const keys = useRef({ toggle, onSeek });
+  useEffect(() => {
+    keys.current = { toggle, onSeek };
+  });
+
+  useEffect(() => {
+    if (still) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const action = playerAction(event.key, event.shiftKey);
+      if (!action || keyBelongsElsewhere(event.target, event.key)) return;
+      const player = video.current;
+      if (!player) return;
+      event.preventDefault();
+      if (action.kind === "toggle") keys.current.toggle();
+      else if (action.kind === "help") setHelpOpen(true);
+      else if (action.kind === "comment") {
+        player.pause();
+        document.querySelector<HTMLTextAreaElement>(COMMENT_BOX)?.focus();
+      } else {
+        // A frame step stops the clip on that frame; a jump keeps it playing.
+        if (Math.abs(action.seconds) < 1) player.pause();
+        const end = Number.isFinite(player.duration) ? player.duration : Infinity;
+        keys.current.onSeek(Math.min(end, Math.max(0, player.currentTime + action.seconds)));
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [still, video]);
 
   return (
     <section
@@ -160,87 +204,116 @@ export function ClipStage({
         )}
       </div>
 
-      {editing ? (
-        <DrawingTools
-          tool={editing.tool}
-          color={editing.color}
-          count={drawing?.shapes.length ?? 0}
-          onTool={editing.onTool}
-          onColor={editing.onColor}
-          onUndo={editing.onUndo}
-          onClear={editing.onClear}
-          onDone={editing.onDone}
-        />
-      ) : (
-        !still && (
-          <div className="flex items-center gap-3 px-4 pt-7 pb-4">
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={playing ? "Pause" : "Play"}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white pointer-coarse:size-11 text-zinc-950 outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-white/50 active:scale-95"
-            >
-              {playing ? (
-                <Pause className="size-4 fill-current" />
-              ) : (
-                <Play className="size-4 translate-x-px fill-current" />
-              )}
-            </button>
+      {!still && (
+        <div className="flex items-center gap-3 px-4 pt-7 pb-4">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={toggle}
+                aria-label={playing ? "Pause" : "Play"}
+                aria-keyshortcuts="Space K"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white pointer-coarse:size-11 text-zinc-950 outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-white/50 active:scale-95"
+              >
+                {playing ? (
+                  <Pause className="size-4 fill-current" />
+                ) : (
+                  <Play className="size-4 translate-x-px fill-current" />
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              {playing ? "Pause" : "Play"} <Kbd>Space</Kbd>
+            </TooltipContent>
+          </Tooltip>
 
-            {/* A finger needs a taller strip to land on than a pointer does. */}
-            <div className="relative h-5 min-w-0 flex-1 pointer-coarse:h-10">
-              <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/20">
-                <div
-                  className="h-full rounded-full bg-white"
-                  style={{ width: `${momentPercent(time, duration)}%` }}
-                />
-              </div>
-              <input
-                type="range"
-                aria-label="Position in the clip"
-                aria-valuetext={`${formatMoment(time)} of ${formatMoment(duration)}`}
-                min={0}
-                max={duration > 0 ? duration : 0}
-                step={0.05}
-                value={Math.min(time, duration > 0 ? duration : 0)}
-                onChange={(event) => onSeek(Number(event.target.value))}
-                className="absolute inset-0 w-full cursor-pointer opacity-0"
-              />
+          {/* A finger needs a taller strip to land on than a pointer does. */}
+          <div className="relative h-5 min-w-0 flex-1 pointer-coarse:h-10">
+            <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/20">
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 h-3.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
-                style={{ left: `${momentPercent(time, duration)}%` }}
+                className="h-full rounded-full bg-white"
+                style={{ width: `${momentPercent(time, duration)}%` }}
               />
-              {duration > 0 &&
-                marks.map((mark) => (
-                  <button
-                    key={mark.id}
-                    type="button"
-                    onClick={() => onMark(mark)}
-                    aria-label={`${mark.authorName}'s comment at ${formatMoment(mark.time)}`}
-                    className={cn(
-                      "absolute -top-6 -translate-x-1/2 rounded-full outline-none transition-transform hover:z-10 hover:scale-110 focus-visible:ring-3 focus-visible:ring-white/60",
-                      mark.resolved && "opacity-45",
-                      activeMark === mark.id && "z-10 scale-110 ring-2 ring-white",
-                    )}
-                    style={{ left: `${momentPercent(mark.time, duration)}%` }}
-                  >
-                    <Face
-                      id={mark.authorId}
-                      name={mark.authorName}
-                      className="size-5 text-[0.5rem]"
-                    />
-                  </button>
-                ))}
             </div>
-
-            <span className="shrink-0 font-mono text-xs text-zinc-300 tabular-nums">
-              {formatMoment(time)} / {formatMoment(duration)}
-            </span>
+            <input
+              type="range"
+              aria-label="Position in the clip"
+              aria-valuetext={`${formatMoment(time)} of ${formatMoment(duration)}`}
+              min={0}
+              max={duration > 0 ? duration : 0}
+              step={0.05}
+              value={Math.min(time, duration > 0 ? duration : 0)}
+              onChange={(event) => onSeek(Number(event.target.value))}
+              className="peer absolute inset-0 w-full cursor-pointer opacity-0"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 h-3.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white peer-focus-visible:ring-3 peer-focus-visible:ring-white/60"
+              style={{ left: `${momentPercent(time, duration)}%` }}
+            />
+            {duration > 0 &&
+              marks.map((mark) => (
+                <button
+                  key={mark.id}
+                  type="button"
+                  onClick={() => onMark(mark)}
+                  aria-label={`${mark.authorName}'s comment at ${formatMoment(mark.time)}`}
+                  className={cn(
+                    "absolute -top-6 -translate-x-1/2 rounded-full outline-none transition-transform before:absolute before:-inset-1.5 hover:z-10 hover:scale-110 focus-visible:ring-3 focus-visible:ring-white/60 motion-reduce:hover:scale-100 pointer-coarse:before:-inset-3",
+                    mark.resolved && "opacity-45",
+                    activeMark === mark.id && "z-10 scale-110 ring-2 ring-white",
+                  )}
+                  style={{ left: `${momentPercent(mark.time, duration)}%` }}
+                >
+                  <Face
+                    id={mark.authorId}
+                    name={mark.authorName}
+                    className="size-5 text-[0.5rem]"
+                  />
+                </button>
+              ))}
           </div>
-        )
+
+          <span className="shrink-0 font-mono text-xs text-zinc-300 tabular-nums">
+            {formatMoment(time)} / {formatMoment(duration)}
+          </span>
+
+          {/* A phone has no keyboard, so the list only shows where one is likely. */}
+          <Popover open={helpOpen} onOpenChange={setHelpOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label="Keyboard shortcuts"
+                aria-keyshortcuts="?"
+                className="-mx-1 flex size-7 shrink-0 items-center justify-center rounded-md text-zinc-400 outline-none hover:bg-white/10 hover:text-zinc-50 focus-visible:ring-3 focus-visible:ring-white/50 pointer-coarse:hidden"
+              >
+                <Keyboard className="size-4" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="end" className="w-auto">
+              <p className="font-medium">Keyboard shortcuts</p>
+              <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+                {PLAYER_KEYS.map((entry) => (
+                  <Fragment key={entry.does}>
+                    <dt>
+                      <KbdGroup>
+                        {entry.keys.map((key) => (
+                          <Kbd key={key} aria-label={ARROW_NAMES[key]}>
+                            {key === "←" ? <ArrowLeft /> : key === "→" ? <ArrowRight /> : key}
+                          </Kbd>
+                        ))}
+                      </KbdGroup>
+                    </dt>
+                    <dd className="text-muted-foreground">{entry.does}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </PopoverContent>
+          </Popover>
+        </div>
       )}
-      {still && !editing && <div className="h-4" />}
+      {footer}
+      {still && !footer && <div className="h-4" />}
     </section>
   );
 }

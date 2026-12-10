@@ -1,10 +1,10 @@
 import { api } from "@convex/_generated/api";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { actionOf, answerQuery, mutationOf } from "@/test/convex";
+import { actionOf, answerQuery, mutationOf, toastPlain } from "@/test/convex";
 
 import { SharedReview } from "./shared-review.paid";
 
@@ -166,6 +166,10 @@ describe("a review shared with a client", () => {
       1,
     );
     await user.click(within(comments).getByRole("button", { name: "Delete your comment" }));
+    expect(within(comments).queryByText("Bigger logo please")).toBeNull();
+    expect(mutationOf(api.paid.sharedReview.removeComment)).not.toHaveBeenCalled();
+    const [, options] = toastPlain.mock.lastCall as [string, { onAutoClose: () => void }];
+    act(() => options.onAutoClose());
     expect(mutationOf(api.paid.sharedReview.removeComment)).toHaveBeenCalledWith({
       token: TOKEN,
       guestId: "riley-browser-0001",
@@ -228,19 +232,18 @@ describe("a shared review in the team's look", () => {
 });
 
 describe("drawing on the frame from a share link", () => {
-  test("the client pauses, draws, and the drawing goes with the comment", async () => {
+  test("the client picks a tool under the clip, marks it, and the mark goes with the comment", async () => {
     signedAs();
     const { user, container } = open();
     const player = container.querySelector("video")!;
     await player.play();
     Object.defineProperty(player, "currentTime", { value: 3, writable: true });
 
-    await user.click(screen.getByRole("button", { name: "Draw on the frame" }));
-    expect(player.paused).toBe(true);
-    const tools = screen.getByRole("toolbar", { name: "Drawing tools" });
-    // The tools take the timeline's place, so nothing sits on top of the clip.
-    expect(screen.queryByRole("slider")).toBeNull();
+    // The tools are always there, under the timeline, which stays in place.
+    const tools = screen.getByRole("toolbar", { name: "Mark the frame" });
+    expect(screen.getByRole("slider", { name: "Position in the clip" })).toBeInTheDocument();
     await user.click(within(tools).getByRole("button", { name: "Box" }));
+    expect(player.paused).toBe(true);
     await user.click(within(tools).getByRole("button", { name: "Blue" }));
     expect(within(tools).getByRole("button", { name: "Blue" })).toHaveAttribute(
       "aria-pressed",
@@ -255,14 +258,13 @@ describe("drawing on the frame from a share link", () => {
     fire("pointerdown", 10, 20);
     fire("pointermove", 40, 60);
     fire("pointerup", 40, 60);
-    await user.click(within(tools).getByRole("button", { name: "Done" }));
 
-    expect(screen.queryByRole("toolbar", { name: "Drawing tools" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Draw on the frame" })).toHaveTextContent("1 mark");
-    await user.type(
-      screen.getByRole("textbox", { name: "Comment at this moment" }),
-      "Logo goes here{Enter}",
-    );
+    // The comment box takes the cursor and names what was marked.
+    const box = screen.getByRole("textbox", { name: "Comment at this moment" });
+    expect(box).toHaveFocus();
+    const comments = screen.getByRole("region", { name: "Comments" });
+    expect(within(comments).getByText("Box")).toBeInTheDocument();
+    await user.type(box, "Logo goes here{Enter}");
     expect(mutationOf(api.paid.sharedReview.comment)).toHaveBeenCalledWith(
       expect.objectContaining({
         body: "Logo goes here",
@@ -270,15 +272,36 @@ describe("drawing on the frame from a share link", () => {
         drawing: [{ tool: "box", color: "blue", points: [0.1, 0.2, 0.4, 0.6] }],
       }),
     );
-    expect(screen.getByRole("button", { name: "Draw on the frame" })).not.toHaveTextContent("mark");
+    expect(within(comments).queryByText("Box")).not.toBeInTheDocument();
+    expect(within(tools).getByRole("button", { name: "Box" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 
-  test("undo, clear and remove take marks back before sending", async () => {
+  test("a spot is one click, numbered on the frame", async () => {
+    signedAs();
+    const { user, container } = open();
+    const tools = screen.getByRole("toolbar", { name: "Mark the frame" });
+    await user.click(within(tools).getByRole("button", { name: "Spot" }));
+    expect(within(tools).getByRole("status")).toHaveTextContent("Click the frame");
+    const area = screen.getByRole("img", { name: /click the picture to mark a spot/ });
+    for (const x of [10, 50]) {
+      fireEvent(area, new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: x }));
+    }
+    const spots = container.querySelectorAll('[data-shape="spot"]');
+    expect([...spots].map((spot) => spot.textContent)).toEqual(["1", "2"]);
+    expect(
+      within(screen.getByRole("region", { name: "Comments" })).getByText("2 marks"),
+    ).toBeInTheDocument();
+  });
+
+  test("undo, clear and remove take marks back before sending, and Escape stops marking", async () => {
     signedAs();
     const { user } = open();
-    await user.click(screen.getByRole("button", { name: "Draw on the frame" }));
-    const tools = screen.getByRole("toolbar", { name: "Drawing tools" });
-    expect(within(tools).getByRole("button", { name: "Undo" })).toBeDisabled();
+    const tools = screen.getByRole("toolbar", { name: "Mark the frame" });
+    expect(within(tools).queryByRole("button", { name: "Undo" })).toBeNull();
+    await user.click(within(tools).getByRole("button", { name: "Pen" }));
     const area = screen.getByRole("img", { name: /Drawing area/ });
     const line = () => {
       for (const [type, x] of [
@@ -293,10 +316,13 @@ describe("drawing on the frame from a share link", () => {
     line();
     line();
     await user.click(within(tools).getByRole("button", { name: "Undo" }));
-    await user.click(within(tools).getByRole("button", { name: "Done" }));
-    expect(screen.getByRole("button", { name: "Draw on the frame" })).toHaveTextContent("2 marks");
-    await user.click(screen.getByRole("button", { name: "Remove the drawing" }));
-    expect(screen.getByRole("button", { name: "Draw on the frame" })).not.toHaveTextContent("mark");
+    const comments = screen.getByRole("region", { name: "Comments" });
+    expect(within(comments).getByText("2 marks")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("img", { name: /Drawing area/ })).toBeNull();
+    await user.click(within(comments).getByRole("button", { name: "Remove the marks" }));
+    expect(within(comments).queryByText(/marks/)).toBeNull();
+    expect(within(tools).queryByRole("button", { name: "Clear" })).toBeNull();
   });
 
   test("a thread with a drawing shows it over the clip when picked", async () => {
