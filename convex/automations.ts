@@ -68,6 +68,7 @@ import { isMember, requireMember } from "./lib/authz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
 import { startRun, startedForUpload } from "./lib/runner";
 import { withTeamSteps } from "./lib/teamSteps";
+import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "./lib/mcpChatgpt";
 import { deleteVersions, recordVersion } from "./lib/versions";
 import { deleteNotes, notesOf } from "./notes";
 import { bucketForFile, presign, storageConnection } from "./lib/bucket";
@@ -1034,9 +1035,21 @@ export const setUpFollowOnAs = internalMutation({
     userId: v.string(),
     automationId: v.string(),
     starterId: v.string(),
+    /** ChatGPT: only a follow-on made of editing steps is set up (it starts switched on). */
+    editingOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const automation = await teamAutomation(ctx, args.organizationId, args.automationId);
+    const starter = STARTERS.find((each) => each.id === args.starterId);
+    if (args.editingOnly && starter) {
+      const others = stepsNotForChatgpt(starter.nodes, (type) => getNodeType(type)?.title ?? type);
+      if (others.length > 0) {
+        fail(
+          "invalid_input",
+          `${NOT_IN_CHATGPT} "${starter.name}" also has ${others.join(", ")}, so it can only be set up in takewon.`,
+        );
+      }
+    }
     return await makeFollowOn(ctx, automation, args.userId, args.starterId);
   },
 });

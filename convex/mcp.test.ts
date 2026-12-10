@@ -953,6 +953,27 @@ describe("the MCP server in ChatGPT", () => {
     expect(off.isError).toBe(false);
   });
 
+  test("offers and sets up only follow-ons made of editing steps", async () => {
+    const { t, owner, team: teamId, automationId, key } = await chatgpt();
+    const elsewhere = await call(t, await agentToken(t, owner, teamId), "describe_automation", {
+      automation_id: automationId,
+    });
+    expect((elsewhere.data.followOns as { id: string }[]).map((each) => each.id)).toContain(
+      "ready-to-post",
+    );
+    const described = await call(t, key, "describe_automation", { automation_id: automationId });
+    const ids = (described.data.followOns as { id: string }[]).map((each) => each.id);
+    expect(ids).not.toContain("ready-to-post");
+    const refused = await call(t, key, "set_up_follow_on", {
+      automation_id: automationId,
+      follow_on: "ready-to-post",
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("only be set up in takewon");
+    const team = await t.run((ctx) => ctx.db.query("automations").collect());
+    expect(team).toHaveLength(1);
+  });
+
   test("gets a tool for each editing step, with the step's settings as its inputs", async () => {
     const { t, key } = await chatgpt();
     const { body } = await rpc(t, key, "tools/list");
