@@ -84,6 +84,14 @@ describe("Make A Spotify Canvas", () => {
     expect(quietestStart([1, 3], 12, 9)).toBe(3);
   });
 
+  it("skips opening titles and end credits in a long video", () => {
+    // 300 s video: a 70 s uncut credit roll from 230 s, a 50 s shot from 60 s.
+    const start = quietestStart([20, 60, 110, 140, 170, 200, 230], 300, 9);
+    expect(start).toBeCloseTo(60 + (50 - 9) / 2);
+    // No cuts: the middle of the searched part, never the credits.
+    expect(quietestStart([], 300, 9)).toBeCloseTo((30 + 255 - 9) / 2);
+  });
+
   it("starts where it is told, inside the video", () => {
     expect(timeOf("1:05")).toBe(65);
     expect(timeOf("abc")).toBeUndefined();

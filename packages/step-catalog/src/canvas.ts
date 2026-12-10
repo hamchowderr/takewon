@@ -77,10 +77,21 @@ const blendOf = (length: number) => Math.min(1, length / 4);
  * camera cuts, so the Canvas has no cut of its own. With no cuts read, the middle of the
  * video. Always leaves room for `needed` seconds.
  */
+const LONG_VIDEO = 60;
+
 export function quietestStart(cuts: number[], length: number, needed: number): number {
-  const marks = [0, ...cuts.filter((at) => at > 0 && at < length).sort((a, b) => a - b), length];
-  let from = 0;
-  let to = length;
+  // In a long video the opening titles and end credits are often its longest uncut
+  // shots, so only the part between the first tenth and the last 15% is searched.
+  const long = length >= LONG_VIDEO;
+  const first = long ? length * 0.1 : 0;
+  const last = long ? length * 0.85 : length;
+  const marks = [
+    first,
+    ...cuts.filter((at) => at > first && at < last).sort((a, b) => a - b),
+    last,
+  ];
+  let from = first;
+  let to = last;
   if (cuts.length > 0) {
     let longest = -1;
     for (let index = 1; index < marks.length; index += 1) {
