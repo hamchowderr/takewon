@@ -3,7 +3,7 @@ import { components, internal } from "./_generated/api";
 import { internalAction, internalMutation, mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
-import { encryptSecret } from "./lib/crypto";
+import { encryptSecret, randomHex } from "./lib/crypto";
 import { slackApiBase } from "./lib/slackApi";
 import {
   SLACK_BOT_SCOPES,
@@ -55,8 +55,7 @@ export const start = mutation({
         message: "Your team hasn't added Slack yet. Ask a team owner to add it in Settings.",
       });
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const nonce = randomHex();
     await ctx.db.insert("slackLinkStarts", {
       code: nonce,
       kind: args.kind,

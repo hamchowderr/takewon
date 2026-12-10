@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { decryptSecret } from "./lib/crypto";
+import { decryptSecret, randomHex } from "./lib/crypto";
 import { type DriveItem, pickRecording, RENEW_WATCH_MS, WATCH_MS } from "./lib/microsoft";
 import {
   GRACE_MS,
@@ -20,7 +20,6 @@ import {
   loginBase,
   mineFor,
   pastRecordingsOf,
-  randomText,
   ready,
   recordingsIn,
   redirectUri,
@@ -109,7 +108,7 @@ export const startLink = mutation({
         message: "Microsoft 365 is not set up on this dashboard yet.",
       });
     }
-    const nonce = randomText();
+    const nonce = randomHex();
     await ctx.db.insert("microsoftLinkStarts", {
       nonce,
       organizationId: args.organizationId,
@@ -372,7 +371,7 @@ export const watch = internalAction({
       }
     }
     if (!row.subscriptionId) {
-      const clientState = randomText();
+      const clientState = randomHex();
       // Microsoft checks the address answers before it agrees (see http.ts).
       const made = await graph(token, "/subscriptions", {
         method: "POST",

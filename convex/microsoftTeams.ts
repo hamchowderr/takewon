@@ -13,6 +13,7 @@ import {
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
 import { getEdition } from "./lib/edition";
 import { formAnswer } from "./lib/chatAlerts/toolAnswers";
+import { randomHex } from "./lib/crypto";
 
 /**
  * The agent in Microsoft Teams, and alerts posted to a Teams channel.
@@ -197,8 +198,7 @@ export const startLink = mutation({
         message: "Microsoft Teams is not set up on this dashboard yet.",
       });
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const nonce = randomHex();
     await ctx.db.insert("teamsLinkStarts", {
       nonce,
       organizationId: args.organizationId,

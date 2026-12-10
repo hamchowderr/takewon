@@ -12,7 +12,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { decryptSecret, encryptSecret } from "./lib/crypto";
+import { decryptSecret, encryptSecret, randomHex } from "./lib/crypto";
 import { foldersOf, forgetFolders } from "./oneDriveFiles";
 
 /**
@@ -68,11 +68,6 @@ export function ready(): boolean {
 export function settingsUrl(result: string): string {
   const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
   return `${base}/settings/integrations/onedrive?onedrive=${encodeURIComponent(result)}`;
-}
-
-function randomText(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userId: string) {
@@ -161,7 +156,7 @@ export const startLink = mutation({
         message: "OneDrive is not set up on this dashboard yet.",
       });
     }
-    const nonce = randomText();
+    const nonce = randomHex();
     await ctx.db.insert("oneDriveLinkStarts", {
       nonce,
       organizationId: args.organizationId,

@@ -16,7 +16,14 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { decryptSecret, encryptSecret } from "./lib/crypto";
+import { randomHex } from "./lib/crypto";
+import {
+  finishGoogleSignIn,
+  googleAuthorizeUrl,
+  googleReady,
+  renewGoogleToken,
+  revokeGoogleToken,
+} from "./lib/googleOAuth";
 import {
   DRIVE_FILE_FIELDS,
   DRIVE_RECORDINGS_QUERY,
@@ -84,22 +91,10 @@ export function redirectUri(): string {
   return `${site()}/google-meet/callback`;
 }
 
-/** Whether this dashboard has a Google app set up. */
-function ready(): boolean {
-  return Boolean(process.env.GOOGLE_MEET_CLIENT_ID && process.env.GOOGLE_MEET_CLIENT_SECRET);
-}
-
 /** Back to Settings, saying how the Google sign-in went. */
 export function settingsUrl(result: string): string {
   const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
   return `${base}/settings/integrations/google-meet?meet=${encodeURIComponent(result)}`;
-}
-
-function clientFields() {
-  return {
-    client_id: process.env.GOOGLE_MEET_CLIENT_ID ?? "",
-    client_secret: process.env.GOOGLE_MEET_CLIENT_SECRET ?? "",
-  };
 }
 
 /** What Settings shows about Google Meet: the viewer's account, the team's, what came in. */
@@ -125,7 +120,7 @@ export const forTeam = query({
       .order("desc")
       .take(20);
     return {
-      ready: ready(),
+      ready: googleReady(),
       me: mine
         ? {
             googleName: mine.googleName,
@@ -154,31 +149,20 @@ export const startLink = mutation({
   returns: v.string(),
   handler: async (ctx, args) => {
     const { userId } = await requireMember(ctx, args.organizationId);
-    if (!ready()) {
+    if (!googleReady()) {
       throw new ConvexError({
         code: "not_ready",
         message: "Google Meet is not set up on this dashboard yet.",
       });
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const nonce = randomHex();
     await ctx.db.insert("googleMeetLinkStarts", {
       nonce,
       organizationId: args.organizationId,
       userId,
       createdAt: Date.now(),
     });
-    const url = new URL(googleUrls().authorize);
-    url.searchParams.set("response_type", "code");
-    url.searchParams.set("client_id", process.env.GOOGLE_MEET_CLIENT_ID!);
-    url.searchParams.set("redirect_uri", redirectUri());
-    url.searchParams.set("scope", GOOGLE_MEET_SCOPES.join(" "));
-    // A refresh token, so recordings keep coming in after the first hour.
-    url.searchParams.set("access_type", "offline");
-    url.searchParams.set("prompt", "consent");
-    url.searchParams.set("include_granted_scopes", "true");
-    url.searchParams.set("state", nonce);
-    return url.toString();
+    return googleAuthorizeUrl(GOOGLE_MEET_SCOPES, nonce, redirectUri());
   },
 });
 
@@ -247,18 +231,7 @@ export const disconnect = mutation({
 
 export const revoke = internalAction({
   args: { tokenCipher: v.string() },
-  handler: async (_ctx, args) => {
-    try {
-      const token = await decryptSecret(args.tokenCipher);
-      await fetch(googleUrls().revoke, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ token }).toString(),
-      });
-    } catch {
-      // The person can also remove the app from their Google account's settings.
-    }
-  },
+  handler: async (_ctx, args) => await revokeGoogleToken(args.tokenCipher),
 });
 
 // Signing in.
@@ -328,13 +301,6 @@ export const saveConnection = internalMutation({
   },
 });
 
-interface GoogleTokens {
-  access_token: string;
-  refresh_token?: string;
-  expires_in: number;
-  scope?: string;
-}
-
 /** Finishes a Google sign-in: trades the code for tokens, finds the account, saves it. */
 export const finishLink = internalAction({
   args: { code: v.string(), state: v.string() },
@@ -342,44 +308,16 @@ export const finishLink = internalAction({
   handler: async (ctx, args): Promise<string> => {
     const start = await ctx.runMutation(internal.googleMeet.takeStart, { nonce: args.state });
     if (!start) return settingsUrl("expired");
-    if (!ready()) return settingsUrl("not_ready");
+    if (!googleReady()) return settingsUrl("not_ready");
     try {
-      const urls = googleUrls();
-      const tokenResponse = await fetch(urls.token, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          ...clientFields(),
-          grant_type: "authorization_code",
-          code: args.code,
-          redirect_uri: redirectUri(),
-        }).toString(),
-      });
-      if (!tokenResponse.ok) return settingsUrl("refused");
-      const token = (await tokenResponse.json()) as Partial<GoogleTokens>;
-      if (!token.access_token || !token.refresh_token) return settingsUrl("refused");
-      // Google lets people untick what the app asks for; without these it cannot work.
-      if (!grantedAll(token.scope)) {
-        await ctx.runAction(internal.googleMeet.revoke, {
-          tokenCipher: await encryptSecret(token.refresh_token),
-        });
-        return settingsUrl("missing_access");
-      }
-      const meResponse = await fetch(urls.userinfo, {
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-      if (!meResponse.ok) return settingsUrl("refused");
-      const me = (await meResponse.json()) as { sub?: string; email?: string; name?: string };
-      if (!me.sub) return settingsUrl("refused");
+      const account = await finishGoogleSignIn(args.code, redirectUri(), grantedAll);
+      if (typeof account === "string") return settingsUrl(account);
+      const { name, ...signIn } = account;
       const result = await ctx.runMutation(internal.googleMeet.saveConnection, {
         organizationId: start.organizationId,
         userId: start.userId,
-        googleUserId: me.sub,
-        googleEmail: me.email ?? "",
-        googleName: me.name || me.email || "Google account",
-        accessTokenCipher: await encryptSecret(token.access_token),
-        refreshTokenCipher: await encryptSecret(token.refresh_token),
-        expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
+        ...signIn,
+        googleName: name ?? "Google account",
       });
       return settingsUrl(result);
     } catch {
@@ -439,35 +377,16 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new GoogleSignInError("This Google account is no longer connected.");
-  if (row.expiresAt - Date.now() > freshFor) return await decryptSecret(row.accessTokenCipher);
-  const response = await fetch(googleUrls().token, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      ...clientFields(),
-      grant_type: "refresh_token",
-      refresh_token: await decryptSecret(row.refreshTokenCipher),
-    }).toString(),
+  const token = await renewGoogleToken(row, freshFor, {
+    lost: () => ctx.runMutation(internal.googleMeet.markSignInLost, { connectionId }),
+    save: (tokens) => ctx.runMutation(internal.googleMeet.saveTokens, { connectionId, ...tokens }),
   });
-  const token = (response.ok ? await response.json() : {}) as Partial<GoogleTokens>;
-  if (!token.access_token) {
-    // A 400 or 401 means the sign-in was taken back (or ran out); anything else may pass.
-    if (response.status === 400 || response.status === 401) {
-      await ctx.runMutation(internal.googleMeet.markSignInLost, { connectionId });
-    }
+  if (token === null) {
     throw new GoogleSignInError(
       "Google no longer accepts this account's sign-in. Connect Google Meet again in Settings.",
     );
   }
-  await ctx.runMutation(internal.googleMeet.saveTokens, {
-    connectionId,
-    accessTokenCipher: await encryptSecret(token.access_token),
-    ...(token.refresh_token
-      ? { refreshTokenCipher: await encryptSecret(token.refresh_token) }
-      : {}),
-    expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-  });
-  return token.access_token;
+  return token;
 }
 
 export const importForJob = internalQuery({

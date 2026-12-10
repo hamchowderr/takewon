@@ -12,6 +12,7 @@ import {
 import { createAuth } from "./auth";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
 import { connectPageUrl } from "./lib/chatConnect";
+import { randomHex } from "./lib/crypto";
 
 /**
  * The agent in Discord. The dashboard has ONE Discord bot, set up once by whoever runs
@@ -132,8 +133,7 @@ export const startLink = mutation({
         message: "Discord is not set up on this dashboard yet.",
       });
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const nonce = randomHex();
     await ctx.db.insert("discordLinkStarts", {
       nonce,
       organizationId: args.organizationId,

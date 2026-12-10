@@ -15,7 +15,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
-import { decryptSecret, encryptSecret } from "./lib/crypto";
+import { decryptSecret, encryptSecret, randomHex } from "./lib/crypto";
 import { addUploadToLibrary } from "./lib/library";
 import { enqueueJob, pump } from "./lib/queue";
 import {
@@ -236,8 +236,7 @@ export const startLink = mutation({
           : "Zoom is not set up on this dashboard yet.",
       });
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const nonce = randomHex();
     await ctx.db.insert("zoomLinkStarts", {
       nonce,
       organizationId: args.organizationId,

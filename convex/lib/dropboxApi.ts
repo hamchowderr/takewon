@@ -73,11 +73,6 @@ export function settingsUrl(result: string): string {
   return `${siteUrl}/settings/integrations/dropbox?dropbox=${encodeURIComponent(result)}`;
 }
 
-export function randomText(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 export async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userId: string) {
   return await ctx.db
     .query("dropboxConnections")

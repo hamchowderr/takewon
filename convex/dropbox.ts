@@ -3,7 +3,7 @@ import { components, internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
 import { bucketOf, presign } from "./lib/bucket";
-import { decryptSecret } from "./lib/crypto";
+import { decryptSecret, randomHex } from "./lib/crypto";
 import {
   type DropboxEntry,
   nextPiece,
@@ -34,7 +34,6 @@ import {
   folderOfFile,
   foldersOf,
   latestCursor,
-  randomText,
   ready,
   redirectUri,
   refused,
@@ -122,7 +121,7 @@ export const startLink = mutation({
         message: "Dropbox is not set up on this dashboard yet.",
       });
     }
-    const nonce = randomText();
+    const nonce = randomHex();
     await ctx.db.insert("dropboxLinkStarts", {
       nonce,
       organizationId: args.organizationId,
