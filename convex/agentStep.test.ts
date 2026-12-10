@@ -919,7 +919,7 @@ describe("testing an Agent step", () => {
     vi.useFakeTimers();
     agentAnswers({ text: "A short post." });
     const { t, maya, automationId } = await setUp({ prompt: "Write a post." });
-    const runId = await maya.as.mutation(api.automations.testStep, {
+    const runId = await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: {
         id: "agent",
@@ -961,7 +961,7 @@ describe("testing a step from a past run", () => {
       [past._id, "interview cut.mp4"],
     ]);
 
-    const runId = await maya.as.mutation(api.automations.testStepFromRun, {
+    const runId = await maya.as.mutation(api.automationTries.testStepFromRun, {
       automationId,
       node: edited,
       runId: past._id,
@@ -1004,7 +1004,7 @@ describe("testing a step from a past run", () => {
     });
     await start();
     await t.finishAllScheduledFunctions(vi.runAllTimers);
-    const runId = await maya.as.mutation(api.automations.testStepFromRun, {
+    const runId = await maya.as.mutation(api.automationTries.testStepFromRun, {
       automationId,
       node: edited,
       runId: (await state()).run._id,
@@ -1033,14 +1033,14 @@ describe("testing a step from a past run", () => {
       [],
     );
     await expect(
-      maya.as.mutation(api.automations.testStepFromRun, {
+      maya.as.mutation(api.automationTries.testStepFromRun, {
         automationId,
         node: edited,
         runId: past._id,
       }),
     ).rejects.toThrow("That run did not finish the steps before this one.");
     await expect(
-      maya.as.mutation(api.automations.testStepFromRun, {
+      maya.as.mutation(api.automationTries.testStepFromRun, {
         automationId,
         node: { id: "agent", kind: "agent", input: { prompt: "x" }, position: { x: 0, y: 0 } },
         runId: past._id,
@@ -1058,7 +1058,7 @@ describe("testing a step from a past run", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const other = await addPerson(t, "Lee Park", [await addTeam(t, "Other Team")]);
     await expect(
-      other.as.mutation(api.automations.testStepFromRun, {
+      other.as.mutation(api.automationTries.testStepFromRun, {
         automationId,
         node: edited,
         runId: (await state()).run._id,
@@ -1078,7 +1078,7 @@ describe("keeping an Agent step's test answer", () => {
       prompt: "Shorten this: {{steps.agent.result.text}}",
     });
     agentAnswers({ text: "A tested post." });
-    await maya.as.mutation(api.automations.testStep, {
+    await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: {
         id: "agent",
@@ -1108,7 +1108,7 @@ describe("keeping an Agent step's test answer", () => {
     const { t, maya, automationId } = await setUp({ prompt: "Write a post." }, true, {
       prompt: "Shorten this: {{steps.agent.result.text}}",
     });
-    const tested = await maya.as.mutation(api.automations.testStep, {
+    const tested = await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: {
         id: "agent",
@@ -1121,7 +1121,7 @@ describe("keeping an Agent step's test answer", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const offered = await maya.as.query(api.runs.reachedStep, { automationId, nodeId: "after" });
     expect(offered.map((one) => [one.runId, one.testOf])).toEqual([[tested, "Agent"]]);
-    const runId = await maya.as.mutation(api.automations.testStepFromRun, {
+    const runId = await maya.as.mutation(api.automationTries.testStepFromRun, {
       automationId,
       node: {
         id: "after",

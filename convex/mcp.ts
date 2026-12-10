@@ -12,7 +12,6 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import { CHATGPT_EDITS, CHATGPT_STEPS, NOT_IN_CHATGPT } from "./lib/mcpChatgpt";
 import { membersOf } from "./lib/members";
 
-import { createAutomation, publishDraft, switchAutomation } from "./automations";
 import { brandOf } from "./lib/queue";
 import { cancelRun } from "./runs";
 import { withTeamSteps } from "./lib/teamSteps";
@@ -33,6 +32,9 @@ import {
 } from "./lib/mcpViews";
 import { decideApproval } from "./lib/runFinish";
 import { startRun } from "./lib/runStart";
+import { createAutomation } from "./lib/automationEdits";
+import { publishDraft } from "./lib/automationEdits";
+import { switchAutomation } from "./lib/automationEdits";
 
 export const automations = internalQuery({
   args: { organizationId: v.string() },

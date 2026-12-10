@@ -57,7 +57,6 @@ const OVER_LIMIT = [
   "apps/desktop/src/run.test.ts",
   "apps/desktop/src/run.ts",
   "convex/agentStep.test.ts",
-  "convex/automations.ts",
   "convex/betterAuth/pluginTables.ts",
   "convex/broadcasts.ts",
   "convex/broll.test.ts",

@@ -186,7 +186,7 @@ export function dataFor(ctx: ActionCtx, caller: Caller): McpData {
       try {
         if (uri.startsWith(AUTOMATION_URI)) {
           const automationId = decodeURIComponent(uri.slice(AUTOMATION_URI.length));
-          const described = await ctx.runQuery(internal.automations.describeAs, {
+          const described = await ctx.runQuery(internal.automationsForAgent.describeAs, {
             organizationId,
             automationId,
           });

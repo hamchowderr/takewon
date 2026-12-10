@@ -92,7 +92,7 @@ export async function callTool(
       case "list_automations":
         return await ctx.runQuery(internal.mcp.automations, { organizationId });
       case "describe_automation": {
-        const described = await ctx.runQuery(internal.automations.describeAs, {
+        const described = await ctx.runQuery(internal.automationsForAgent.describeAs, {
           organizationId,
           automationId: automation(),
         });
@@ -110,7 +110,7 @@ export async function callTool(
         };
       }
       case "list_step_types": {
-        const listed = await ctx.runQuery(internal.automations.nodeTypesAs, {
+        const listed = await ctx.runQuery(internal.automationsForAgent.nodeTypesAs, {
           organizationId,
           type: "",
         });
@@ -124,12 +124,15 @@ export async function callTool(
         if (caller.chatgpt && !allowedInChatgpt(type)) {
           throw new ToolSaid(`${NOT_IN_CHATGPT} ${type} is not one of them.`);
         }
-        return await ctx.runQuery(internal.automations.nodeTypesAs, { organizationId, type });
+        return await ctx.runQuery(internal.automationsForAgent.nodeTypesAs, {
+          organizationId,
+          type,
+        });
       }
       case "create_automation": {
         const named = text(args.name);
         if (!named) throw new ToolSaid("Give the automation a name.");
-        const id = await ctx.runMutation(internal.automations.createAs, {
+        const id = await ctx.runMutation(internal.automationsForAgent.createAs, {
           organizationId,
           userId,
           name: named,
@@ -139,7 +142,7 @@ export async function callTool(
       case "set_up_follow_on": {
         const followOn = text(args.follow_on);
         if (!followOn) throw new ToolSaid("follow_on is needed. describe_automation lists them.");
-        const made = await ctx.runMutation(internal.automations.setUpFollowOnAs, {
+        const made = await ctx.runMutation(internal.automationFollowOns.setUpFollowOnAs, {
           organizationId,
           userId,
           automationId: automation(),
@@ -170,7 +173,7 @@ export async function callTool(
             );
           }
         }
-        const changed = await ctx.runMutation(internal.automations.changeAs, {
+        const changed = await ctx.runMutation(internal.automationsForAgent.changeAs, {
           organizationId,
           userId,
           automationId: id,
