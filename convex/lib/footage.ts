@@ -19,6 +19,7 @@ import { triggersOfKind } from "./triggers";
 import { enqueueAll } from "./runToolkitStep";
 import { failStep } from "./runNodes";
 import { filesFor, incomingFiles } from "./runStart";
+import { stepsByNode } from "./runSteps";
 
 /**
  * The Check Footage step in a run. Each video reaching it, and for a creator's folder every
@@ -153,11 +154,7 @@ export async function finishFootageCheck(
   step: Doc<"runSteps">,
   jobs: Doc<"jobs">[],
 ) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, run._id);
   const node = (run.nodes as AutomationNode[]).find((other) => other.id === step.nodeId);
   if (!node) return;
   // When the toolkit could check none of them, it is the toolkit, not the footage.

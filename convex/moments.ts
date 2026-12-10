@@ -35,6 +35,7 @@ import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
 import { signAgentToken } from "./reviewAgent";
 import { failStep } from "./lib/runNodes";
+import { stepsByNode } from "./lib/runSteps";
 
 /**
  * The "pick" stage of the Best Moments and Chapters steps (see lib/moments.ts): gets each
@@ -197,17 +198,8 @@ export const finishPick = internalMutation({
       if (await bookAgentRetry(ctx, run, step, args.error, "pick")) return;
     }
     if (args.error !== undefined) {
-      const steps = await ctx.db
-        .query("runSteps")
-        .withIndex("by_run", (q) => q.eq("runId", run._id))
-        .take(200);
-      await failStep(
-        ctx,
-        run,
-        step,
-        new Map(steps.map((other) => [other.nodeId, other])),
-        args.error,
-      );
+      const byNode = await stepsByNode(ctx, run._id);
+      await failStep(ctx, run, step, byNode, args.error);
       await advance(ctx, run._id);
       return;
     }

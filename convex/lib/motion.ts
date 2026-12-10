@@ -38,6 +38,7 @@ import { advance } from "./runner";
 import { startStageWork } from "../stages";
 import { enqueueAll } from "./runToolkitStep";
 import { failStep } from "./runNodes";
+import { stepsByNode } from "./runSteps";
 
 /**
  * The Add Motion Graphics and Add Sound Effects steps in a run. Both start like Best
@@ -166,11 +167,7 @@ function chaptersOf(byNode: Map<string, Doc<"runSteps">>, url: string): Chapter[
  * queues one render per video. The words were saved by convex/motion.ts.
  */
 export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Doc<"runSteps">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, run._id);
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
   if (!node) return;
   const jobs = (await Promise.all(step.jobIds.map((id) => ctx.db.get(id)))).filter(

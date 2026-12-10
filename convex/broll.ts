@@ -49,6 +49,7 @@ import { enqueueJob, pump } from "./lib/queue";
 import { mayPass, PickError, wordsOfVideo } from "./moments";
 import { enqueueAll } from "./lib/runToolkitStep";
 import { failStep } from "./lib/runNodes";
+import { stepsByNode } from "./lib/runSteps";
 
 /**
  * B-Roll (automation-core broll.ts has the rules).
@@ -557,14 +558,6 @@ interface WorkVideo {
   stock: Record<string, StockHit[]>;
 }
 
-async function stepsMap(ctx: QueryCtx, run: Doc<"runs">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  return new Map(steps.map((other) => [other.nodeId, other]));
-}
-
 async function loadStep(ctx: QueryCtx, runStepId: Id<"runSteps">, stage: "match" | "look") {
   const step = await ctx.db.get(runStepId);
   if (!step || step.status !== "running" || step.stage !== stage) return null;
@@ -591,7 +584,7 @@ export const loadMatch = internalQuery({
       nodes,
       run.edges as AutomationEdge[],
     );
-    const planStep = planNode ? (await stepsMap(ctx, run)).get(planNode.id) : undefined;
+    const planStep = planNode ? (await stepsByNode(ctx, run._id)).get(planNode.id) : undefined;
     const plan = Array.isArray(planStep?.aiPlan)
       ? (planStep.aiPlan as { source: string; cutaways: BrollMoment[] }[])
       : null;
@@ -700,7 +693,13 @@ export const stop = internalMutation({
       const ask = args.stage === "match" ? "match" : "choose";
       if (await bookAgentRetry(ctx, loaded.run, loaded.step, args.error, ask)) return;
     }
-    await failStep(ctx, loaded.run, loaded.step, await stepsMap(ctx, loaded.run), args.error);
+    await failStep(
+      ctx,
+      loaded.run,
+      loaded.step,
+      await stepsByNode(ctx, loaded.run._id),
+      args.error,
+    );
     await advance(ctx, loaded.run._id);
   },
 });
@@ -746,7 +745,7 @@ export const startLooking = internalMutation({
       })),
     ]);
     if (!queued.ok) {
-      await failStep(ctx, run, step, await stepsMap(ctx, run), queued.message);
+      await failStep(ctx, run, step, await stepsByNode(ctx, run._id), queued.message);
       await advance(ctx, run._id);
       return;
     }
@@ -997,7 +996,7 @@ export const lay = internalMutation({
       }));
     const queued = await enqueueAll(ctx, run, step, wanted);
     if (!queued.ok) {
-      await failStep(ctx, run, step, await stepsMap(ctx, run), queued.message);
+      await failStep(ctx, run, step, await stepsByNode(ctx, run._id), queued.message);
       await advance(ctx, run._id);
       return;
     }

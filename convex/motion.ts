@@ -8,6 +8,7 @@ import { heardFrom, MAX_WORDS, wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
 import { readWordsFile } from "./moments";
 import { failStep } from "./lib/runNodes";
+import { stepsByNode } from "./lib/runSteps";
 
 /**
  * The "place" stage of Add Motion Graphics and Add Sound Effects (see lib/motion.ts):
@@ -50,17 +51,8 @@ export const finishPlace = internalMutation({
     const run = await ctx.db.get(step.runId);
     if (!run || (run.status !== "running" && run.status !== "waiting")) return;
     if (args.error !== undefined) {
-      const steps = await ctx.db
-        .query("runSteps")
-        .withIndex("by_run", (q) => q.eq("runId", run._id))
-        .take(200);
-      await failStep(
-        ctx,
-        run,
-        step,
-        new Map(steps.map((other) => [other.nodeId, other])),
-        args.error,
-      );
+      const byNode = await stepsByNode(ctx, run._id);
+      await failStep(ctx, run, step, byNode, args.error);
       await advance(ctx, run._id);
       return;
     }

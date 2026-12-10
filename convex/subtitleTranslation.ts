@@ -8,19 +8,14 @@ import {
 } from "@takewon/automation-core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import {
-  internalAction,
-  internalMutation,
-  internalQuery,
-  type MutationCtx,
-} from "./_generated/server";
+import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { TranslateError, translateVideo } from "./captionTranslation";
 import { BucketError, bucketOf, putText } from "./lib/bucket";
 import { wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
 import { finishSubtitles } from "./lib/subtitles";
 import { failStep } from "./lib/runNodes";
+import { stepsByNode } from "./lib/runSteps";
 
 /**
  * The "translate" stage of a Translate Subtitles step (see lib/subtitles.ts): each video's
@@ -82,7 +77,7 @@ export const done = internalMutation({
           ? "No speech was heard in 1 video, so it has no subtitles."
           : `No speech was heard in ${args.silent} videos, so they have no subtitles.`
         : null;
-    await finishSubtitles(ctx, run, step, await stepsOf(ctx, run._id), args.subtitles, note);
+    await finishSubtitles(ctx, run, step, await stepsByNode(ctx, run._id), args.subtitles, note);
     await advance(ctx, run._id);
   },
 });
@@ -94,18 +89,10 @@ export const fail = internalMutation({
     if (!step || step.status !== "running" || step.stage !== "translate") return;
     const run = await ctx.db.get(step.runId);
     if (!run) return;
-    await failStep(ctx, run, step, await stepsOf(ctx, run._id), args.message);
+    await failStep(ctx, run, step, await stepsByNode(ctx, run._id), args.message);
     await advance(ctx, run._id);
   },
 });
-
-async function stepsOf(ctx: MutationCtx, runId: Id<"runs">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", runId))
-    .take(200);
-  return new Map(steps.map((other) => [other.nodeId, other]));
-}
 
 /** The address a file in the bucket is opened by, the way the toolkit links its results. */
 export function linkOfKey(

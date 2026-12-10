@@ -22,7 +22,6 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
-  type MutationCtx,
 } from "./_generated/server";
 import { holdSpend, settleSpend } from "./aiSpend";
 import { BucketError, bucketOf, presign, putText } from "./lib/bucket";
@@ -32,6 +31,7 @@ import { usageOf } from "./moments";
 import { signAgentToken } from "./reviewAgent";
 import { enqueueAll } from "./lib/runToolkitStep";
 import { failStep } from "./lib/runNodes";
+import { stepsByNode } from "./lib/runSteps";
 
 /**
  * The "translate" stage of "Caption video" with a caption language (see automation-core
@@ -140,7 +140,7 @@ export const burn = internalMutation({
       })),
     );
     if (!queued.ok) {
-      await failStep(ctx, run, step, await stepsOf(ctx, run._id), queued.message);
+      await failStep(ctx, run, step, await stepsByNode(ctx, run._id), queued.message);
     } else {
       await ctx.db.patch(step._id, { stage: "render", jobIds: queued.jobIds });
     }
@@ -155,7 +155,7 @@ export const fail = internalMutation({
     if (!step || step.status !== "running" || step.stage !== "translate") return;
     const run = await ctx.db.get(step.runId);
     if (!run) return;
-    await failStep(ctx, run, step, await stepsOf(ctx, run._id), args.message);
+    await failStep(ctx, run, step, await stepsByNode(ctx, run._id), args.message);
     await advance(ctx, run._id);
   },
 });
@@ -171,14 +171,6 @@ export const settle = internalMutation({
     await settleSpend(ctx, args.runStepId, args.micros);
   },
 });
-
-async function stepsOf(ctx: MutationCtx, runId: Id<"runs">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", runId))
-    .take(200);
-  return new Map(steps.map((other) => [other.nodeId, other]));
-}
 
 export class TranslateError extends Error {}
 

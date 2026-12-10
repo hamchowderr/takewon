@@ -194,6 +194,7 @@ import type * as lib_runFinish from "../lib/runFinish.js";
 import type * as lib_runLimit from "../lib/runLimit.js";
 import type * as lib_runNodes from "../lib/runNodes.js";
 import type * as lib_runStart from "../lib/runStart.js";
+import type * as lib_runSteps from "../lib/runSteps.js";
 import type * as lib_runToolkitStep from "../lib/runToolkitStep.js";
 import type * as lib_runner from "../lib/runner.js";
 import type * as lib_send from "../lib/send.js";
@@ -525,6 +526,7 @@ declare const fullApi: ApiFromModules<{
   "lib/runLimit": typeof lib_runLimit;
   "lib/runNodes": typeof lib_runNodes;
   "lib/runStart": typeof lib_runStart;
+  "lib/runSteps": typeof lib_runSteps;
   "lib/runToolkitStep": typeof lib_runToolkitStep;
   "lib/runner": typeof lib_runner;
   "lib/send": typeof lib_send;
