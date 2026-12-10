@@ -229,8 +229,8 @@ describe("the ready-made list", () => {
   });
 
   it("has every ready-made step and the researched workflows", () => {
-    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(45);
-    expect(STARTERS.filter((starter) => starter.group === "recipe")).toHaveLength(48);
+    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(46);
+    expect(STARTERS.filter((starter) => starter.group === "recipe")).toHaveLength(49);
   });
 
   it("starts audio-only automations from audio uploads", () => {

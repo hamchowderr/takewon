@@ -5,6 +5,8 @@ import {
   beatRecipes,
   editingRecipes,
   micRecipes,
+  SPOTIFY_CANVAS_STEP,
+  spotifyCanvasStep,
   moreRecipes,
   recipes,
   SEPARATE_MIC_STEP,
@@ -695,6 +697,17 @@ const WORKFLOWS: Starter[] = [
     ],
     edges: chain("teasers_1", "cover_1"),
   },
+  {
+    id: "spotify-canvas-from-cover-art",
+    category: "music",
+    name: "Spotify Canvas From Cover Art",
+    description:
+      "Upload your cover art. It comes back as an 8 second Spotify Canvas: the art kept whole over a soft blurred copy of itself, slowly zooming in and back out so it loops without a jump. Sized to Spotify's rules, ready to add in Spotify for Artists.",
+    group: "workflow",
+    trigger: { kind: "upload", fileType: "image" },
+    nodes: [step("canvas_1", SPOTIFY_CANVAS_STEP, 0)],
+    edges: [],
+  },
 ];
 
 /** Starts once a run of the automation it is set up after ends; that one is picked later. */
@@ -909,6 +922,7 @@ const RECIPE_CATEGORY: Record<string, StarterCategory> = {
   "recipe-opening-lines": "variants",
   "recipe-variant-music": "variants",
   "recipe-song-teasers": "music",
+  [SPOTIFY_CANVAS_STEP]: "music",
   "recipe-beat-cut": "music",
   "recipe-split-shots": "clips",
   "recipe-progress-bar": "clips",
@@ -923,6 +937,7 @@ const RECIPES: Starter[] = [
   ...variantRecipes,
   ...beatRecipes,
   ...micRecipes,
+  spotifyCanvasStep,
 ].map((recipe) => {
   // Cut To The Beat runs on an upload: the video is split at its own camera cuts first,
   // and those shots are what it cuts to the music.
@@ -955,7 +970,7 @@ const RECIPES: Starter[] = [
     recipe.id === SEPARATE_MIC_STEP;
   return {
     id: recipe.id,
-    name: recipe.title,
+    name: recipe.id === SPOTIFY_CANVAS_STEP ? "Spotify Canvas From A Music Video" : recipe.title,
     description: recipe.description,
     group: "recipe" as const,
     // Every other recipe writes text on a picture or video.
@@ -964,13 +979,16 @@ const RECIPES: Starter[] = [
       ? { kind: "manual" as const }
       : {
           kind: "upload" as const,
+          // A Canvas from cover art has its own ready-made, Spotify Canvas From Cover Art.
           fileType: IMAGE_FIRST.has(recipe.primaryInput ?? "")
             ? ("image" as const)
-            : recipe.id === "recipe-voice-master" || recipe.primaryInput === "media_url"
-              ? ("any" as const)
-              : recipe.primaryInput === "audio_url"
-                ? ("audio" as const)
-                : ("video" as const),
+            : recipe.id === SPOTIFY_CANVAS_STEP
+              ? ("video" as const)
+              : recipe.id === "recipe-voice-master" || recipe.primaryInput === "media_url"
+                ? ("any" as const)
+                : recipe.primaryInput === "audio_url"
+                  ? ("audio" as const)
+                  : ("video" as const),
         },
     nodes: [step(`${recipe.id.replace(/^recipe-/, "").replace(/-/g, "_")}_1`, recipe.id, 0)],
     edges: [],
