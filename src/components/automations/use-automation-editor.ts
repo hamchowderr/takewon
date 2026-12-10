@@ -41,17 +41,7 @@ import { downloadJson } from "@/lib/download";
 import { copiedSteps, holdSteps } from "@/lib/step-clipboard";
 import { useActiveTeam } from "@/lib/team-context";
 
-import {
-  canvasEdge,
-  FIT_VIEW,
-  flowEdge,
-  type FlowNode,
-  lastNodeIds,
-  openWaysOf,
-  savedEdge,
-  type StepFlowNode,
-  triggerEdges,
-} from "./flow-nodes";
+import { type FlowNode, type StepFlowNode } from "./flow-nodes";
 import { useCanvasNotes } from "./canvas-notes";
 import { useChainView } from "./chain-view";
 import { useLiveRun } from "./live-run";
@@ -67,6 +57,13 @@ import {
   triggerSetOf,
 } from "./editor-triggers";
 import { useEditorActions } from "./use-editor-actions";
+import { canvasEdge } from "./flow-layout";
+import { FIT_VIEW } from "./flow-edge";
+import { flowEdge } from "./flow-layout";
+import { lastNodeIds } from "./flow-layout";
+import { openWaysOf } from "./flow-layout";
+import { savedEdge } from "./flow-layout";
+import { triggerEdges } from "./flow-layout";
 
 const EMPTY_BRAND: Brand = {};
 const EMPTY_MUSIC: { name: string; file: string }[] = [];

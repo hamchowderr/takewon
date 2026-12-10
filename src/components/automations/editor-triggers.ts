@@ -5,12 +5,8 @@ import {
   startsByTrigger,
   triggersOf,
 } from "@takewon/automation-core";
-import {
-  type FlowNode,
-  type StepFlowNode,
-  type TriggerFlowNode,
-  triggerPositions,
-} from "./flow-nodes";
+import { type FlowNode, type StepFlowNode, type TriggerFlowNode } from "./flow-nodes";
+import { triggerPositions } from "./flow-layout";
 
 /** True when the keyboard is in something that has its own undo, such as a text box. */
 export function isTyping(target: EventTarget | null): boolean {

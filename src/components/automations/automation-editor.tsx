@@ -33,16 +33,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { nodeTitle } from "@/lib/automations";
 import { cn } from "@/lib/utils";
 
-import {
-  AddAfterContext,
-  BrandContext,
-  CANVAS_LINES,
-  edgeTypes,
-  FIT_VIEW,
-  type FlowNode,
-  InsertOnEdgeContext,
-  nodeTypes,
-} from "./flow-nodes";
+import { AddAfterContext, BrandContext, type FlowNode, nodeTypes } from "./flow-nodes";
 import { isNoteId, notePlace } from "./canvas-notes";
 import { ChainView } from "./chain-view";
 import { ClientPicker } from "./client-picker";
@@ -64,6 +55,10 @@ import { StepPalette } from "./step-palette";
 import { EditorHeader } from "./editor-header";
 import { StepSettings } from "./step-settings";
 import { FIT } from "./use-automation-editor";
+import { CANVAS_LINES } from "./flow-edge";
+import { edgeTypes } from "./flow-edge";
+import { FIT_VIEW } from "./flow-edge";
+import { InsertOnEdgeContext } from "./flow-edge";
 
 /** Steps and the team's notes, side by side on one canvas. */
 const canvasNodeTypes = { ...nodeTypes, ...noteNodeTypes };

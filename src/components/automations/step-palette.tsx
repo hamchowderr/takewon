@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { pickerGroups } from "@/lib/step-picker";
 
-import { GROUP_ICONS } from "./flow-nodes";
 import { STEP_ICONS } from "./step-icons";
+import { GROUP_ICONS } from "./node-look";
 
 /** The step list's entry for another trigger, found by any of these words. */
 const ANOTHER_TRIGGER = {

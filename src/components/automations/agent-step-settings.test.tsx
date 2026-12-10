@@ -9,8 +9,8 @@ import { api } from "@convex/_generated/api";
 import { answerQuery } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import { nodeLook } from "./flow-nodes";
 import { NodePanel } from "./node-panel";
+import { nodeLook } from "./node-look";
 
 type PanelNode = Parameters<typeof NodePanel>[0]["node"];
 

@@ -9,9 +9,9 @@ import { toast } from "sonner";
 
 import { errorMessage } from "@/lib/catalog";
 
-import { TRIGGER_ID } from "./flow-nodes";
 import { type TriggerSet } from "./editor-triggers";
 import type { Loaded } from "./use-automation-editor";
+import { TRIGGER_ID } from "./node-look";
 
 /** What the editor's Save, Publish, Discard, the on/off switch and Run now do. */
 export function useEditorActions({

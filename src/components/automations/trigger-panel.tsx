@@ -19,11 +19,13 @@ import { hookUrl, type Trigger, TRIGGER_LABELS, type TriggerKind } from "@/lib/a
 
 import { AutomationPicker } from "./automation-picker";
 import { RunsAtOnce } from "./runs-at-once";
-import { TRIGGER_ICONS, TRIGGER_TINT } from "./flow-nodes";
+
 import { TimeZonePicker, zoneCity } from "./time-zone-picker";
 import { LocalFolder } from "./local-folder";
 import { WatchedFolder } from "./watched-folder";
 import { myTimeZone } from "@/lib/time-zone";
+import { TRIGGER_ICONS } from "./node-look";
+import { TRIGGER_TINT } from "./node-look";
 
 const UNITS = { minutes: 1, hours: 60, days: 1440 } as const;
 
