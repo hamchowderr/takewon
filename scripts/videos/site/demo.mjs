@@ -48,4 +48,8 @@ export const SHORT = { file: "Crew interview.mp4", from: 60, seconds: 30 };
  * its clips to an address that does not exist, so its runs fail the way a server that is down
  * fails them; it starts only by hand.
  */
-export const IMPORTS = [{ name: "Clips To Our n8n", file: "send-clips.automation.json" }];
+export const IMPORTS = [
+  { name: "Clips To Our n8n", file: "send-clips.automation.json" },
+  // Waits for a yes on its captioned clips: the review videos open one of its reviews.
+  { name: "Clips For Approval", file: "clips-for-approval.automation.json" },
+];

@@ -343,6 +343,7 @@ const KEEP = [
   "Branded Thumbnails For Finished Videos",
   "Carousel From A Video",
   "Coaching Session Pack",
+  "Clips For Approval",
 ];
 
 /** Deletes the automations an agent take made, so each take starts from the same list. */
@@ -448,6 +449,36 @@ async function readAnswer(page, up) {
 
 const MOMENTS = "Coaching Session Pack";
 let earlierMoments = [];
+
+const REVIEWED = "Clips For Approval";
+
+/** The Review list's card for a Clips For Approval review still waiting for a decision. */
+const waitingReview = (page) =>
+  page.locator('a[href^="/review/"]').filter({ hasText: REVIEWED }).filter({ hasText: "In review" });
+
+/**
+ * Makes sure a review of Clips For Approval is waiting: runs it by hand on the interview when
+ * none is, then waits for its clips to reach the Approval step. Approving in a take finishes
+ * that run, so each take starts a fresh one.
+ */
+async function reviewWaiting(page, origin) {
+  const card = waitingReview(page);
+  await page.goto(`${origin}/review`);
+  await settled(page);
+  if (await card.count()) return;
+  await page.goto(await footage(page, origin));
+  await settled(page);
+  await page.getByRole("button", { name: "Run an automation" }).click();
+  await page.getByRole("menuitem", { name: REVIEWED }).click();
+  const until = Date.now() + 900_000;
+  while (Date.now() < until) {
+    await page.waitForTimeout(15_000);
+    await page.goto(`${origin}/review`);
+    await settled(page);
+    if (await card.count()) return;
+  }
+  throw new Error("No review of Clips For Approval came in.");
+}
 
 export const SCENES = [
   {
@@ -1067,6 +1098,42 @@ export const SCENES = [
         await glide(page, 380, 30);
         await page.waitForTimeout(1800);
       }
+    },
+  },
+  {
+    // Hero tab "Review" and feature card "Approve before anything goes out": a review of the
+    // clips an automation made, a comment pinned to the paused moment, then Approve.
+    name: "review",
+    async prepare(page, { origin }) {
+      await reviewWaiting(page, origin);
+    },
+    async run(page, { origin, ready }) {
+      await page.goto(`${origin}/review`);
+      await settled(page);
+      await ready();
+      await page.waitForTimeout(2000);
+      // The room's three columns need the width: with the sidebar open it scrolls sideways
+      // at this size (dash-m18k). It folds on camera, so the video opens on the team logo.
+      await press(page, page.getByRole("button", { name: "Toggle Sidebar" }), { pause: 1000 });
+      await press(page, waitingReview(page).first(), { pause: 0 });
+      await page.getByRole("button", { name: "Approve" }).waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(2500);
+      // The second clip opens on a captioned frame.
+      await press(page, page.getByText(/clip 2 captioned/).first(), { pause: 1500 });
+      const play = page.getByRole("button", { name: "Play" });
+      await press(page, play, { pause: 0 });
+      await page.waitForTimeout(4500);
+      await press(page, page.getByRole("button", { name: "Pause" }), { pause: 1200 });
+      await press(page, page.getByPlaceholder("Leave a comment…"), { pause: 300 });
+      await page.keyboard.type("Move the captions up a little here so they clear the desk.", {
+        delay: 35,
+      });
+      await page.waitForTimeout(800);
+      await press(page, page.getByRole("button", { name: "Send comment" }), { pause: 2500 });
+      await press(page, page.getByRole("button", { name: "Approve" }), { pause: 1500 });
+      const confirm = page.getByRole("alertdialog").getByRole("button", { name: /Approve/ });
+      if (await confirm.isVisible().catch(() => false)) await press(page, confirm, { pause: 0 });
+      await page.waitForTimeout(3500);
     },
   },
 ];
