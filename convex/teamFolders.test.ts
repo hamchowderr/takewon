@@ -259,7 +259,7 @@ describe("a finished run's files", () => {
     const { t, salt, pine, runId } = await finishedRun();
     const theirs = `${LINK}/teams/${pine}/talk.mp4`;
     await t.run((ctx) => ctx.db.patch(runId, { trigger: { file_url: theirs } }));
-    await t.mutation(internal.files.followLinks, {
+    await t.mutation(internal.fileRecords.followLinks, {
       organizationId: salt,
       moves: [{ from: "talk.mp4", to: "renamed.mp4" }],
       folders: [],

@@ -257,7 +257,7 @@ describe("Clean Up Pauses And Retakes", () => {
     expect(run.status).toBe("done");
     const step = run.steps.find((one) => one.nodeId === "cleanup")!;
     expect(step.cleaned![0]).toMatchObject({ creator: "Sam Lee", hooks: 2 });
-    const kept = await t.query(internal.files.finishedOfRun, { runId });
+    const kept = await t.query(internal.fileRecords.finishedOfRun, { runId });
     expect(kept?.creator).toBe("Sam Lee");
   });
 

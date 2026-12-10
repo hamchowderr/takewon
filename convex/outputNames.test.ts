@@ -166,7 +166,7 @@ describe("renaming a file on the Files page", () => {
 
     const renamed = `${BUCKET}/Space%20interviews%20clip%201.mp4`;
     const sourceAfter = `${BUCKET}/uploads/space%20interviews%20final.mp4`;
-    await t.mutation(internal.files.followLinks, {
+    await t.mutation(internal.fileRecords.followLinks, {
       organizationId: teamId,
       moves: [
         { from: `${JOB}0_captioned.mp4`, to: "Space interviews clip 1.mp4" },
@@ -200,7 +200,7 @@ describe("renaming a file on the Files page", () => {
       const step = (await ctx.db.get(okStep))!;
       await openReviewForApproval(ctx, run, step, [captioned(0)]);
     });
-    await t.mutation(internal.files.followLinks, {
+    await t.mutation(internal.fileRecords.followLinks, {
       organizationId: teamId,
       moves: [{ from: `${JOB}0_captioned.mp4`, to: null }],
       folders: [],

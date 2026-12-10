@@ -125,7 +125,7 @@ describe("clips say which platform they were made for", () => {
       "Claude interview TikTok clip 2 captioned",
     ]);
 
-    const found = await t.query(internal.files.platformsAt, {
+    const found = await t.query(internal.fileRecords.platformsAt, {
       organizationId: teamId,
       keys: [
         "Finished/Shorts/Claude interview TikTok clip 1 captioned.mp4",
@@ -145,7 +145,7 @@ describe("clips say which platform they were made for", () => {
     });
     const other = await addTeam(t, "Pine Studio");
     expect(
-      await t.query(internal.files.platformsAt, {
+      await t.query(internal.fileRecords.platformsAt, {
         organizationId: other,
         keys: ["Finished/Shorts/a.mp4"],
       }),

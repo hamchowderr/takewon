@@ -484,12 +484,12 @@ describe("files follow the Files page", () => {
     const { t, team, upload, itemOf } = await studio();
     const episode = await upload("episode.mp4");
     const item = await itemOf(episode);
-    await t.mutation(internal.files.followRecords, {
+    await t.mutation(internal.fileRecords.followRecords, {
       organizationId: team,
       moves: [{ from: item.key!, to: "shows/episode.mp4", etag: "e" }],
     });
     expect((await t.run((ctx) => ctx.db.get(item._id)))?.key).toBe("shows/episode.mp4");
-    await t.mutation(internal.files.followRecords, {
+    await t.mutation(internal.fileRecords.followRecords, {
       organizationId: team,
       moves: [{ from: "shows/episode.mp4", to: null, etag: "" }],
     });
@@ -1106,7 +1106,7 @@ describe("renaming an upload renames what was made from it", () => {
 
   test("renaming the upload on the Files page carries over the same way", async () => {
     const { t, team, parent, made } = await madeFromUpload();
-    await t.mutation(internal.files.followRecords, {
+    await t.mutation(internal.fileRecords.followRecords, {
       organizationId: team,
       moves: [{ from: parent.key!, to: "uploads/x/moon-interview.mp4", etag: "e" }],
     });
