@@ -2,7 +2,7 @@
 
 import { api } from "@convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -12,13 +12,14 @@ import { Switch } from "@/components/ui/switch";
 import { TabsContent } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
+import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { OneDriveFolders, OneDriveImports, OneDriveSends } from "./onedrive-folders";
 import { filesTabs } from "./files-tabs";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What the OneDrive page says when Microsoft sends someone back, by the result in the address. */
-const ONEDRIVE_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const ONEDRIVE_RESULTS: SignInResults = {
   connected: { ok: true, text: "Your OneDrive is connected." },
   cancelled: { ok: false, text: "Nothing changed: Microsoft was closed before it finished." },
   expired: { ok: false, text: "That took too long. Press the button again." },
@@ -46,17 +47,7 @@ export function OneDriveCard() {
   const setAutoImport = useMutation(api.oneDrive.setAutoImport);
   const [busy, setBusy] = useState<string | null>(null);
 
-  // Coming back from Microsoft: say how it went once, then tidy the address.
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const result = url.searchParams.get("onedrive");
-    if (!result) return;
-    const said = ONEDRIVE_RESULTS[result] ?? ONEDRIVE_RESULTS.refused;
-    if (said.ok) toast.success(said.text);
-    else toast.error(said.text);
-    url.searchParams.delete("onedrive");
-    window.history.replaceState(null, "", url.toString());
-  }, []);
+  useSignInResult("onedrive", ONEDRIVE_RESULTS);
 
   if (drive === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (drive === null) return null;

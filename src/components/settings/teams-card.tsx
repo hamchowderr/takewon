@@ -19,11 +19,12 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
+import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { SettingsSection } from "./settings-shell";
 
 /** What Settings says when Microsoft sends someone back, by the result in the address. */
-export const TEAMS_RESULTS: Record<string, { ok: boolean; text: string }> = {
+export const TEAMS_RESULTS: SignInResults = {
   added: { ok: true, text: "Your Microsoft organization is linked" },
   linked: { ok: true, text: "Your Microsoft account is linked" },
   cancelled: { ok: false, text: "Nothing changed: Microsoft was closed before it finished." },
@@ -168,17 +169,7 @@ export function TeamsCard() {
   const unlinkMe = useMutation(api.microsoftTeams.unlinkMe);
   const [busy, setBusy] = useState<string | null>(null);
 
-  // Coming back from Microsoft: say how it went once, then tidy the address.
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const result = url.searchParams.get("teams");
-    if (!result) return;
-    const said = TEAMS_RESULTS[result] ?? TEAMS_RESULTS.refused;
-    if (said.ok) toast.success(said.text);
-    else toast.error(said.text);
-    url.searchParams.delete("teams");
-    window.history.replaceState(null, "", url.toString());
-  }, []);
+  useSignInResult("teams", TEAMS_RESULTS);
 
   if (teams === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (teams === null) return null;

@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 import { createSlackAppUrl, slackManifest } from "@/lib/slack-manifest";
 import { useActiveTeam } from "@/lib/team-context";
+import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { SettingsSection } from "./settings-shell";
 
@@ -57,7 +58,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 const NONE = "none";
 
-const RESULTS: Record<string, { ok: boolean; text: string }> = {
+const RESULTS: SignInResults = {
   added: { ok: true, text: "Slack is connected" },
   linked: { ok: true, text: "Your Slack account is connected" },
   cancelled: { ok: false, text: "Slack was not connected" },
@@ -79,16 +80,7 @@ const RESULTS: Record<string, { ok: boolean; text: string }> = {
 
 /** Says how adding the app or connecting an account went, once, when Slack sends them back. */
 function useSlackResult() {
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const result = url.searchParams.get("slack");
-    if (!result) return;
-    const found = RESULTS[result] ?? RESULTS.refused;
-    if (found.ok) toast.success(found.text);
-    else toast.error(found.text);
-    url.searchParams.delete("slack");
-    window.history.replaceState(null, "", url.toString());
-  }, []);
+  useSignInResult("slack", RESULTS);
 }
 
 type Channel = { id: string; name: string; private: boolean };

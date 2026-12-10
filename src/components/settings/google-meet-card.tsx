@@ -1,10 +1,8 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import type { Id } from "@convex/_generated/dataModel";
 import { useMutation, useQuery } from "convex/react";
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,12 +12,14 @@ import { TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
+import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
-import { MeetPastRecordings, when } from "./google-meet-past";
+import { MeetPastRecordings } from "./google-meet-past";
+import { BroughtInMeetings } from "./meeting-recordings";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Google sends someone back, by the result in the address. */
-const MEET_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const MEET_RESULTS: SignInResults = {
   connected: { ok: true, text: "Your Google Meet is connected" },
   cancelled: { ok: false, text: "Nothing changed: Google was closed before it finished." },
   expired: { ok: false, text: "That took too long. Press the button again." },
@@ -38,13 +38,6 @@ const MEET_RESULTS: Record<string, { ok: boolean; text: string }> = {
   unreachable: { ok: false, text: "Google could not be reached. Try again in a minute." },
 };
 
-const STATUS_TEXT = {
-  importing: "Coming In",
-  done: "In the Library",
-  failed: "Did Not Come In",
-  duplicate: "Already in the Library",
-} as const;
-
 /**
  * Google Meet recordings, brought in by themselves. Each person who organizes meetings
  * connects their own Google account once; recordings Meet saves to their Drive then land
@@ -59,17 +52,7 @@ export function GoogleMeetCard() {
   const setIncludeShared = useMutation(api.googleMeet.setIncludeShared);
   const [busy, setBusy] = useState<string | null>(null);
 
-  // Coming back from Google: say how it went once, then tidy the address.
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const result = url.searchParams.get("meet");
-    if (!result) return;
-    const said = MEET_RESULTS[result] ?? MEET_RESULTS.refused;
-    if (said.ok) toast.success(said.text);
-    else toast.error(said.text);
-    url.searchParams.delete("meet");
-    window.history.replaceState(null, "", url.toString());
-  }, []);
+  useSignInResult("meet", MEET_RESULTS);
 
   if (meet === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (meet === null) return null;
@@ -228,51 +211,9 @@ export function GoogleMeetCard() {
         <TabsContent value="recordings" className="flex flex-col gap-8">
           {meet.me && <MeetPastRecordings organizationId={team.id} />}
 
-          {meet.imports.length > 0 && (
-            <section className="flex flex-col gap-3" aria-label="Brought in from Google Meet">
-              <p className="text-sm font-medium">Brought in from Google Meet</p>
-              <ul className="flex flex-col gap-2 text-sm">
-                {meet.imports.map((one: MeetImportRow) => (
-                  <li key={one._id} className="flex flex-col gap-0.5">
-                    <span className="flex items-center justify-between gap-3">
-                      <span className="min-w-0">
-                        <span className="font-medium">{one.topic}</span>
-                        <span className="text-muted-foreground"> · {when(one.startTime)}</span>
-                      </span>
-                      <span
-                        className={
-                          one.status === "failed"
-                            ? "text-destructive shrink-0"
-                            : "text-muted-foreground shrink-0"
-                        }
-                      >
-                        {one.status === "done" ? (
-                          <Link href="/library" className="underline-offset-4 hover:underline">
-                            {STATUS_TEXT.done}
-                          </Link>
-                        ) : (
-                          STATUS_TEXT[one.status]
-                        )}
-                      </span>
-                    </span>
-                    {one.status === "failed" && one.error && (
-                      <span className="text-muted-foreground">{one.error}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <BroughtInMeetings service="Google Meet" imports={meet.imports} />
         </TabsContent>
       </SettingsTabs>
     </SettingsSection>
   );
 }
-
-type MeetImportRow = {
-  _id: Id<"googleMeetImports">;
-  topic: string;
-  startTime: number;
-  status: "importing" | "done" | "failed" | "duplicate";
-  error: string | null;
-};

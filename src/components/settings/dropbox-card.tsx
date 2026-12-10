@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
+import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
 import { filesTabs } from "./files-tabs";
 import { ImportList, SendList } from "./cloud-activity";
@@ -20,7 +21,7 @@ import { CloudFolderPicker, type FolderRow, parentOf } from "./cloud-folders";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Dropbox sends someone back, by the result in the address. */
-const DROPBOX_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const DROPBOX_RESULTS: SignInResults = {
   connected: { ok: true, text: "Your Dropbox is connected. Tick the folders to bring in." },
   cancelled: { ok: false, text: "Nothing changed: Dropbox was closed before it finished." },
   expired: { ok: false, text: "That took too long. Press the button again." },
@@ -49,17 +50,7 @@ export function DropboxCard() {
   const sendAgain = useMutation(api.dropbox.sendAgain);
   const [busy, setBusy] = useState<string | null>(null);
 
-  // Coming back from Dropbox: say how it went once, then tidy the address.
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const result = url.searchParams.get("dropbox");
-    if (!result) return;
-    const said = DROPBOX_RESULTS[result] ?? DROPBOX_RESULTS.refused;
-    if (said.ok) toast.success(said.text);
-    else toast.error(said.text);
-    url.searchParams.delete("dropbox");
-    window.history.replaceState(null, "", url.toString());
-  }, []);
+  useSignInResult("dropbox", DROPBOX_RESULTS);
 
   if (box === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (box === null) return null;
