@@ -1202,6 +1202,23 @@ export const uploads = internalQuery({
   },
 });
 
+/**
+ * ChatGPT: an automation with steps outside the editing list (lib/mcpChatgpt.ts) is not
+ * run, published or switched on from there, so nothing ChatGPT starts sends or uploads.
+ */
+export function editingStepsOnly(
+  name: string,
+  nodes: { kind: string; stepId?: string; label?: string }[],
+  doing: "run" | "published" | "switched on",
+): void {
+  const others = stepsNotForChatgpt(nodes, (type) => getNodeType(type)?.title ?? type);
+  if (others.length > 0) {
+    said(
+      `${NOT_IN_CHATGPT} "${name}" also has ${others.join(", ")}, so it can only be ${doing} in takewon.`,
+    );
+  }
+}
+
 export const start = internalMutation({
   args: {
     organizationId: v.string(),
@@ -1220,13 +1237,11 @@ export const start = internalMutation({
     }
     await withTeamSteps(ctx, args.organizationId);
     if (args.editingOnly) {
-      const nodes = args.draft && automation.draft ? automation.draft.nodes : automation.nodes;
-      const others = stepsNotForChatgpt(nodes, (type) => getNodeType(type)?.title ?? type);
-      if (others.length > 0) {
-        said(
-          `${NOT_IN_CHATGPT} "${automation.name}" also has ${others.join(", ")}, so it can only be run in takewon.`,
-        );
-      }
+      editingStepsOnly(
+        automation.name,
+        args.draft && automation.draft ? automation.draft.nodes : automation.nodes,
+        "run",
+      );
     }
     const fileUrl = await fileOfRun(ctx, args.organizationId, args.uploadId, args.fileUrl);
     const started = await startRun(
@@ -1469,11 +1484,17 @@ export const decide = internalMutation({
 });
 
 export const publish = internalMutation({
-  args: { organizationId: v.string(), userId: v.string(), automationId: v.string() },
+  args: {
+    organizationId: v.string(),
+    userId: v.string(),
+    automationId: v.string(),
+    editingOnly: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     const automation = await ownAutomation(ctx, args.organizationId, args.automationId);
     if (!automation.draft) said("This automation has no draft to publish.");
     await withTeamSteps(ctx, args.organizationId);
+    if (args.editingOnly) editingStepsOnly(automation.name, automation.draft.nodes, "published");
     await publishDraft(ctx, automation, args.userId);
     return {
       automation_id: automation._id,
@@ -1485,10 +1506,18 @@ export const publish = internalMutation({
 });
 
 export const setOn = internalMutation({
-  args: { organizationId: v.string(), automationId: v.string(), on: v.boolean() },
+  args: {
+    organizationId: v.string(),
+    automationId: v.string(),
+    on: v.boolean(),
+    editingOnly: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     const automation = await ownAutomation(ctx, args.organizationId, args.automationId);
     await withTeamSteps(ctx, args.organizationId);
+    if (args.editingOnly && args.on) {
+      editingStepsOnly(automation.name, automation.nodes, "switched on");
+    }
     await switchAutomation(ctx, automation, args.on);
     return { automation_id: automation._id, on: args.on, address: automationLink(automation._id) };
   },
@@ -1832,6 +1861,7 @@ async function callTool(
           organizationId,
           userId,
           automationId: automation(),
+          editingOnly: caller.chatgpt === true,
         });
       case "switch_automation": {
         if (typeof args.on !== "boolean") throw new ToolSaid("on is needed: true or false.");
@@ -1860,6 +1890,7 @@ async function callTool(
           organizationId,
           automationId: id,
           on: args.on,
+          editingOnly: caller.chatgpt === true,
         });
       }
       case "list_approvals":
@@ -2296,6 +2327,7 @@ async function callTool(
           organizationId,
           workflowId,
           on: args.on,
+          editingOnly: caller.chatgpt === true,
         });
       }
       default: {
