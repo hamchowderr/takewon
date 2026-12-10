@@ -17,8 +17,7 @@ import { testChatAgent } from "../helpers/test-mastra";
 // shape is identical (a predicate over `{ steps }`), so this is a stale `.d.ts` in
 // Mastra rather than a real mismatch; drop the cast once core's types catch up to
 // ai v7. Declared once here instead of at all three call sites.
-// biome-ignore lint/suspicious/noExplicitAny: upstream StopCondition arity skew, see above
-const stopAfter5Steps = stepCountIs(5) as any;
+const stopAfter5Steps = stepCountIs(5) as never;
 
 type ToolChunk = {
   toolName?: string;

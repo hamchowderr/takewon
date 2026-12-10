@@ -1,3 +1,4 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
 import type { AgentController, Session } from "@mastra/core/agent-controller";
 import { Mastra } from "@mastra/core/mastra";
 import { InMemoryStore } from "@mastra/core/storage";
@@ -76,8 +77,7 @@ async function runFlow(prompt: string, decision: "approve" | "decline" = "approv
   const session: Session = await controller.createSession({ resourceId: USER });
   for (const tool of autoAllowed) session.grantTool(tool);
   const asked: string[] = [];
-  // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide
-  const events: any[] = [];
+  const events: AgentControllerEvent[] = [];
   const unsubscribe = session.subscribe((event) => {
     events.push(event);
     if (event.type === "tool_approval_required") {

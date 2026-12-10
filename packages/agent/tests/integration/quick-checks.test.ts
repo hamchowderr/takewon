@@ -13,8 +13,7 @@ import { testChatAgent } from "../helpers/test-mastra";
  * the plumbing (tools are wired, run without errors, answers come back) — not the
  * model's judgment. `pnpm eval` runs the same kind of gates against a real model.
  */
-
-// biome-ignore lint/suspicious/noExplicitAny: runEvals declares gates as MastraScorer<any, any, any, any>[]
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- runEvals takes scorers of any type
 async function verdict(input: string, gates: MastraScorer<any, any, any, any>[]) {
   // chatAgent's task tracker needs memory with a resource AND thread. The runEvals
   // JSDoc says it injects a thread per item, but on core 1.52.1 a single-`input`

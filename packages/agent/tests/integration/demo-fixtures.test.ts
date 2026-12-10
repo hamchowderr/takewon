@@ -1,3 +1,4 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -89,8 +90,7 @@ async function runFlow(
   for (const tool of AUTO_ALLOWED_TOOLS) {
     session.grantTool(tool);
   }
-  // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide
-  const events: any[] = [];
+  const events: AgentControllerEvent[] = [];
   let suspended: { toolName: string; toolCallId: string } | null = null;
   const unsubscribe = session.subscribe((event) => {
     events.push(event);
@@ -241,8 +241,9 @@ describe("demo flows resolve to their own fixtures (docs/demo.md)", () => {
     expectNoFallThrough(journal);
     expectHops(journal, ["toolu_demo_schedule"]);
     const rows = await mastra.schedules.list({ agentId: "chat" });
-    // biome-ignore lint/suspicious/noExplicitAny: AnySchedule union
-    expect(rows.some((s: any) => s.cron === "0 9 * * 1-5" && s.status === "active")).toBe(true);
+    expect(rows.some((s) => "cron" in s && s.cron === "0 9 * * 1-5" && s.status === "active")).toBe(
+      true,
+    );
   });
 
   it("6. research: two searches and a cited answer, no network", async () => {

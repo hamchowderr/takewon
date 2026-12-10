@@ -22,6 +22,15 @@ import {
  * which lists the tools a real firecrawl-mcp server lists. No model, no Firecrawl.
  */
 
+/** The search tool's execute, called with only an input and an empty context. */
+type Search = {
+  inputSchema: unknown;
+  execute: (
+    input: unknown,
+    ctx: unknown,
+  ) => Promise<{ error?: boolean; content: Array<{ text: string }> } | undefined>;
+};
+
 let fc: FirecrawlMock;
 beforeAll(async () => {
   fc = await startFirecrawlMock();
@@ -61,19 +70,17 @@ describe("Firecrawl tools from the MCP server", () => {
   it("a search returns what Firecrawl returned", async () => {
     const mcp = client();
     const tools = await loadFirecrawlTools(mcp);
-    // biome-ignore lint/suspicious/noExplicitAny: MCP tool results are untyped
-    const search = tools.firecrawl_search as any;
+    const search = tools.firecrawl_search as unknown as Search;
     const result = await search.execute({ query: "latest Mastra release", sources: ["web"] }, {});
     await mcp.disconnect();
     expect(JSON.stringify(result)).toContain(MOCK_RESULT.url);
-    expect(JSON.parse(result.content[0].text)).toEqual(searchResponse());
+    expect(JSON.parse(result?.content[0]?.text ?? "")).toEqual(searchResponse());
   });
-
-  // biome-ignore lint/suspicious/noExplicitAny: MCP tool schemas and results are untyped
-  const offered = async (): Promise<Record<string, any>> => {
+  const offered = async () => {
     const mcp = client();
     const tools = await loadFirecrawlTools(mcp);
-    return { ...tools, disconnect: () => mcp.disconnect() };
+    const named = tools as unknown as Record<(typeof FIRECRAWL_TOOLS)[number], Search>;
+    return { ...named, disconnect: () => mcp.disconnect() };
   };
 
   it("the offered schemas carry no paid, page-acting or Alexandria inputs", async () => {
@@ -143,8 +150,7 @@ describe("Firecrawl tools from the MCP server", () => {
     const mcp = client();
     try {
       const tools = await loadFirecrawlTools(mcp);
-      // biome-ignore lint/suspicious/noExplicitAny: MCP tool results are untyped
-      const search = tools.firecrawl_search as any;
+      const search = tools.firecrawl_search as unknown as Search;
       await expect(search.execute({ query: "x", sources: ["web"] }, {})).rejects.toThrow(
         "Insufficient credits",
       );

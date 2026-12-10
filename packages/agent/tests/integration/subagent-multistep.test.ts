@@ -1,3 +1,4 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -55,8 +56,7 @@ afterAll(async () => {
 describe("non-forked subagent, several steps (live wiring)", () => {
   it("lists the workspace, then reports — no state-signal throw", async () => {
     const session = await controller.createSession({ resourceId: "u-multistep" });
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
       if (event.type === "tool_approval_required") {

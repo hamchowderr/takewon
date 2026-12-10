@@ -91,6 +91,10 @@ const OVER_LIMIT = [
   "convex/zoom.test.ts",
   "convex/zoom.ts",
   "e2e/stand-ins.mjs",
+  "packages/agent/src/mastra/lib/work-threads.ts",
+  "packages/agent/src/mastra/takewon/page-recording.ts",
+  "packages/agent/src/mastra/takewon/routes.ts",
+  "packages/agent/src/mastra/takewon/tools.ts",
   "packages/automation-core/src/cleanup.ts",
   "packages/automation-core/src/motion.ts",
   "packages/automation-core/src/operations.ts",
@@ -165,6 +169,8 @@ const eslintConfig = defineConfig([
     rules: { "max-lines": ["error", { max: 600, skipBlankLines: true, skipComments: true }] },
   },
   { files: OVER_LIMIT, rules: { "max-lines": "warn" } },
+  // The agent server has no React: its `use…ForTests` helpers are test stand-ins, not hooks.
+  { files: ["packages/agent/**"], rules: { "react-hooks/rules-of-hooks": "off" } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -182,8 +188,6 @@ const eslintConfig = defineConfig([
     "apps/desktop/src-tauri/target/**",
     "apps/desktop/src-tauri/gen/**",
     "apps/desktop/dist/**",
-    // The agent server follows the chat kit's own conventions and has its own typecheck.
-    "packages/agent/**",
     // The chat panel, installed as it ships from the mastra-chat-kit registry.
     "src/components/ai-elements/**",
     "src/components/chat/**",

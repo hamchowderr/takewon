@@ -146,7 +146,7 @@ export function costOf(model: string, u: Usage): number {
 // By a path held in a variable, so the agent's typecheck does not take in the package
 // (it is the dashboard's, outside this one); tsx loads it all the same.
 const corePath = "../../automation-core/src/index.ts";
-// biome-ignore lint/suspicious/noExplicitAny: loaded untyped, see above
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- loaded by path so this typecheck skips the package
 const core: any = await import(corePath);
 const { getFunctionName } = await import("convex/server");
 const { useDashClientForTests } = await import("../src/mastra/takewon/convex");
@@ -171,7 +171,7 @@ function described(id: string) {
   };
 }
 
-function answer(name: string, args: Record<string, any>): unknown {
+function answer(name: string, args: Record<string, unknown>): unknown {
   switch (name) {
     case "teamSettings:agentBrief":
       return { model: null, text: "" };
@@ -201,16 +201,16 @@ function answer(name: string, args: Record<string, any>): unknown {
       return id;
     }
     case "automations:describe":
-      return described(args.automationId);
+      return described(String(args.automationId));
     case "automations:change": {
-      const a = automations.get(args.automationId);
+      const a = automations.get(String(args.automationId));
       if (!a) throw new Error("There is no such automation.");
       a.draft = core.applyOperations(a.draft, args.operations);
-      return described(args.automationId);
+      return described(String(args.automationId));
     }
     case "automations:setEnabled": {
-      const a = automations.get(args.automationId);
-      if (a) a.enabled = args.enabled;
+      const a = automations.get(String(args.automationId));
+      if (a) a.enabled = args.enabled === true;
       return null;
     }
     case "storage:listUploads":

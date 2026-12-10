@@ -40,9 +40,20 @@ const scheduleView = z.object({
   name: z.string().optional(),
 });
 type ScheduleView = z.infer<typeof scheduleView>;
+/** A stored schedule, as far as the view reads it. */
+type ScheduleRow = {
+  id?: unknown;
+  agentId?: unknown;
+  cron?: unknown;
+  prompt?: unknown;
+  status?: unknown;
+  nextFireAt?: unknown;
+  lastFireAt?: unknown;
+  name?: unknown;
+} | null;
+export type { ScheduleRow };
 
-// biome-ignore lint/suspicious/noExplicitAny: AgentSchedule from mastra.schedules (flat view)
-function toView(s: any): ScheduleView {
+function toView(s: ScheduleRow): ScheduleView {
   return {
     id: String(s?.id ?? ""),
     cron: String(s?.cron ?? ""),
@@ -128,8 +139,7 @@ export const listSchedules = createTool({
     // list() returns the mixed union; agent schedules carry an `agentId`.
     return {
       schedules: (Array.isArray(rows) ? rows : [])
-        // biome-ignore lint/suspicious/noExplicitAny: AnySchedule union
-        .filter((s: any) => s?.agentId)
+        .filter((s: ScheduleRow) => s?.agentId)
         .map(toView),
     };
   },

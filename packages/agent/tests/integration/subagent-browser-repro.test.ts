@@ -1,3 +1,4 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
 import { AgentController } from "@mastra/core/agent-controller";
 import { InMemoryStore } from "@mastra/core/storage";
 import { LocalFilesystem, LocalSandbox, Workspace } from "@mastra/core/workspace";
@@ -53,8 +54,7 @@ async function runDelegation(opts: { forked: boolean; withBrowser: boolean; reso
   const controller = makeController(opts);
   await controller.init();
   const session = await controller.createSession({ resourceId: opts.resourceId });
-  // biome-ignore lint/suspicious/noExplicitAny: wide event union
-  const events: any[] = [];
+  const events: AgentControllerEvent[] = [];
   const unsubscribe = session.subscribe((event) => {
     events.push(event);
     if (event.type === "tool_approval_required") {

@@ -1,3 +1,5 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
+import { eventsOf } from "../helpers/events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -89,8 +91,7 @@ async function turn(
 ) {
   const session: Session = await controller.createSession({ resourceId: "u-fc-browser" });
   for (const tool of AUTO_ALLOWED_TOOLS) session.grantTool(tool);
-  // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide; we assert on .type
-  const events: any[] = [];
+  const events: AgentControllerEvent[] = [];
   const approvals: string[] = [];
   const unsubscribe = session.subscribe((e) => {
     events.push(e);
@@ -110,10 +111,10 @@ async function turn(
   }
   // The tools that really ran: ended without being denied at the approval gate.
   const names = new Map<string, string>(
-    events.filter((e) => e.type === "tool_start").map((e) => [e.toolCallId, e.toolName]),
+    eventsOf(events, "tool_start").map((e) => [e.toolCallId, e.toolName]),
   );
-  const ran = events
-    .filter((e) => e.type === "tool_end" && !e.denied)
+  const ran = eventsOf(events, "tool_end")
+    .filter((e) => !e.denied)
     .map((e) => names.get(e.toolCallId));
   // What each tool returned and how the run ended, for the failure message: a tool that
   // ran but returned an error (a page that did not load) shows up here, not in `ran`.
@@ -122,7 +123,9 @@ async function turn(
     .map((e) =>
       e.type === "tool_end"
         ? `${names.get(e.toolCallId)} → ${JSON.stringify(e.result).slice(0, 300)}`
-        : `${e.type} ${e.reason ?? JSON.stringify(e.error ?? "")}`,
+        : e.type === "agent_end"
+          ? `${e.type} ${e.reason ?? ""}`
+          : `${e.type} ${JSON.stringify(e.error ?? "")}`,
     )
     .join("\n");
   return { events, approvals, ran, trail, threadId: thread.id, blob: JSON.stringify(events) };
@@ -177,8 +180,8 @@ describe("Firecrawl hosted browser (AIMock + mocked Firecrawl browser API, sandb
       "browser_snapshot",
     ]);
     // The last snapshot is of the real page after the click.
-    const check = events.filter((e) => e.type === "tool_end").at(-1);
-    expect(JSON.stringify(check.result)).toContain("Signed up");
+    const check = eventsOf(events, "tool_end").at(-1);
+    expect(JSON.stringify(check?.result)).toContain("Signed up");
     expect(blob).toContain("the page now says **Signed up**");
     expect(browserMock.open()).toEqual([]);
   });

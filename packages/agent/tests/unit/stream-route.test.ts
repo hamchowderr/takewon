@@ -10,9 +10,7 @@ import { ctx, deps, find } from "../helpers/route-harness";
  * with the composer's model pick and Search toggle, what it adds to the events it
  * forwards, and that a closed tab stops the run. No model, no network.
  */
-
-// biome-ignore lint/suspicious/noExplicitAny: fake Session events are loose by design
-type AnyEvent = any;
+type AnyEvent = Record<string, unknown>;
 
 function fakeSession(sendMessage: (args: AnyEvent) => Promise<void> = async () => {}) {
   let listener: ((e: AnyEvent) => void) | null = null;
@@ -360,9 +358,11 @@ describe("/agent-controller/answer", () => {
 
   it("keeps the connectors turned off for this chat off in the resumed run", async () => {
     const session = fakeSession();
-    const respondToToolSuspension = vi.fn(async (_args: AnyEvent) => {
-      session.emit({ type: "agent_end", reason: "complete" });
-    });
+    const respondToToolSuspension = vi.fn(
+      async (_args: { requestContext: Map<string, unknown> }) => {
+        session.emit({ type: "agent_end", reason: "complete" });
+      },
+    );
     const withResume = { ...session, respondToToolSuspension };
 
     const { c } = ctx({ body: { answer: "yes", connectorsOff: ["slack"] } });
@@ -374,9 +374,11 @@ describe("/agent-controller/answer", () => {
 
   it("resumes in the user's time zone, so the resumed run knows today's date", async () => {
     const session = fakeSession();
-    const respondToToolSuspension = vi.fn(async (_args: AnyEvent) => {
-      session.emit({ type: "agent_end", reason: "complete" });
-    });
+    const respondToToolSuspension = vi.fn(
+      async (_args: { requestContext: Map<string, unknown> }) => {
+        session.emit({ type: "agent_end", reason: "complete" });
+      },
+    );
     const withResume = { ...session, respondToToolSuspension };
 
     const known = ctx({ body: { answer: "yes", timeZone: "Asia/Tokyo" } });

@@ -4,18 +4,27 @@ import { START_THREAD_TOOL } from "./work-thread-info";
  * Helpers for the chat-history sidebar thread routes. Mastra message content is
  * heterogeneous (string | { parts } | array), so these normalize it for display.
  */
+/** One part of a stored message, as far as these helpers read it. */
+type MessagePart = { type?: string; text?: unknown; data?: { contents?: unknown } } | undefined;
+/** A stored Mastra message: its content may be a string, `{ parts }` or an array of parts. */
+type StoredMessage = {
+  id?: unknown;
+  threadId?: unknown;
+  createdAt?: unknown;
+  role?: unknown;
+  content?: unknown;
+};
 
-// biome-ignore lint/suspicious/noExplicitAny: Mastra message content is heterogeneous
-export function messageText(m: any): string {
-  const content = m?.content;
+export function messageText(m: StoredMessage | undefined): string {
+  const content = m?.content as
+    string | MessagePart[] | { parts?: MessagePart[]; text?: unknown } | undefined;
   if (typeof content === "string") {
     return content;
   }
-  // biome-ignore lint/suspicious/noExplicitAny: part union
-  const parts: any[] | undefined = Array.isArray(content?.parts)
-    ? content.parts
-    : Array.isArray(content)
-      ? content
+  const parts: MessagePart[] | undefined = Array.isArray(content)
+    ? content
+    : Array.isArray(content?.parts)
+      ? content.parts
       : undefined;
   if (parts) {
     return parts
@@ -33,15 +42,17 @@ export function messageText(m: any): string {
       .join(" ")
       .trim();
   }
-  if (typeof content?.text === "string") {
+  if (content && !Array.isArray(content) && typeof content.text === "string") {
     return content.text;
   }
   return "";
 }
 
 /** Thread display title: explicit title → first user message snippet → "New chat". */
-// biome-ignore lint/suspicious/noExplicitAny: StorageThreadType
-export function threadTitle(thread: any, firstUserMessage?: string): string {
+export function threadTitle(
+  thread: { title?: unknown } | null | undefined,
+  firstUserMessage?: string,
+): string {
   const title = typeof thread?.title === "string" ? thread.title.trim() : "";
   if (title) {
     return title;
@@ -71,16 +82,18 @@ type SuggestionsPart = {
  * it started it, and one `data-thread-suggestions` part per `suggest_threads` card. Other
  * tool calls are not restored.
  */
-// biome-ignore lint/suspicious/noExplicitAny: MastraDBMessage
-export function toUIMessage(m: any): {
+export function toUIMessage(m: StoredMessage | undefined): {
   id: string;
   role: "user" | "assistant";
   parts: Array<{ type: "text"; text: string } | WorkThreadPart | SuggestionsPart>;
 } {
   return {
-    id: String(m?.id ?? `${m?.threadId ?? "t"}-${m?.createdAt ?? Math.random()}`),
+    id: String(m?.id ?? `${String(m?.threadId ?? "t")}-${String(m?.createdAt ?? Math.random())}`),
     role: m?.role === "assistant" ? "assistant" : "user",
-    parts: [{ type: "text", text: messageText(m) }, ...threadParts(m)],
+    parts: [
+      { type: "text", text: messageText(m) },
+      ...threadParts(m as { content?: { parts?: unknown } } | undefined),
+    ],
   };
 }
 

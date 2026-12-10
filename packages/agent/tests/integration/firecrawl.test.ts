@@ -1,3 +1,5 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
+import { eventOf } from "../helpers/events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -72,8 +74,7 @@ function spyOnOfferedTools() {
 async function turn(content: string, threadTitle: string) {
   const session: Session = await controller.createSession({ resourceId: "u-firecrawl" });
   for (const tool of AUTO_ALLOWED_TOOLS) session.grantTool(tool);
-  // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide; we assert on .type
-  const events: any[] = [];
+  const events: AgentControllerEvent[] = [];
   const approvals: string[] = [];
   const unsubscribe = session.subscribe((e) => {
     events.push(e);
@@ -109,7 +110,7 @@ describe("Firecrawl web search (AIMock + mocked Firecrawl MCP, sandbox off)", ()
 
     // Ran without a gate, and Firecrawl's result went back to the model.
     expect(approvals).toEqual([]);
-    const end = events.find((e) => e.type === "tool_end");
+    const end = eventOf(events, "tool_end");
     expect(end.isError).toBe(false);
     expect(JSON.stringify(end.result)).toContain(MOCK_RESULT.url);
     // The answer fixture only matches when the tool result carries the mocked URL.
@@ -122,7 +123,7 @@ describe("Firecrawl web search (AIMock + mocked Firecrawl MCP, sandbox off)", ()
     });
     try {
       const { events, blob } = await turn("Search the web for Firecrawl's pricing page.", "error");
-      const end = events.find((e) => e.type === "tool_end");
+      const end = eventOf(events, "tool_end");
       expect(end.isError).toBe(true);
       expect(JSON.stringify(end.result)).toContain("Insufficient credits");
       expect(blob).toContain("Firecrawl reports the account is out of credits");
@@ -141,11 +142,11 @@ describe("Firecrawl web search (AIMock + mocked Firecrawl MCP, sandbox off)", ()
 
     // Delegating is still gated; the specialist's Firecrawl calls run inside it.
     expect(approvals).toEqual(["subagent"]);
-    const sub = events.find((e) => e.type === "subagent_tool_end");
+    const sub = eventOf(events, "subagent_tool_end");
     expect(sub.subToolName).toBe("firecrawl_search");
     expect(sub.isError).toBe(false);
     expect(JSON.stringify(sub.subToolResult)).toContain(MOCK_RESULT.url);
-    expect(events.find((e) => e.type === "subagent_end").isError).toBe(false);
+    expect(eventOf(events, "subagent_end").isError).toBe(false);
     expect(blob).toContain("The research subagent found that Mastra 1.70");
 
     // The specialist's own request offered Firecrawl (through allowedControllerTools).

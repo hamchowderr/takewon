@@ -9,8 +9,7 @@ import { resourceIdOf } from "./resource";
 import type { ChatServerDeps } from "./types";
 
 export const createWorkspaceRoutes = (deps: ChatServerDeps) => {
-  // biome-ignore lint/suspicious/noExplicitAny: the Hono context type is Mastra-internal
-  const rootOf = (c: any): string | null =>
+  const rootOf = (c: Parameters<typeof resourceIdOf>[0]): string | null =>
     deps.workspace.rootFor ? deps.workspace.rootFor(resourceIdOf(c)) : deps.workspace.root;
   return [
     // Serves a generated image's bytes by id (the generateImage tool stashes them

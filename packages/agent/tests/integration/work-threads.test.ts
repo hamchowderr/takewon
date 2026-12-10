@@ -300,8 +300,7 @@ describe("work threads (AIMock)", () => {
     const tools = workThreads.steering;
     const ctx = { agent: { threadId: mainThreadId, resourceId } };
     // Called as the controller calls them: the input, then the run's context.
-    // biome-ignore lint/suspicious/noExplicitAny: each tool's result is read loosely here
-    type Execute = (input: unknown, c: unknown) => Promise<Record<string, any>>;
+    type Execute = (input: unknown, c: unknown) => Promise<Record<string, unknown>>;
     const call = (id: keyof typeof tools, input: unknown, c: unknown = ctx) =>
       (tools[id].execute as unknown as Execute)(input, c);
 
@@ -328,7 +327,7 @@ describe("work threads (AIMock)", () => {
       ],
     });
     const read = await call(READ_THREAD_TOOL, { threadId });
-    expect(read.messages.at(-1)).toEqual({
+    expect((read.messages as unknown[]).at(-1)).toEqual({
       from: "thread",
       text: expect.stringContaining("Subject: Spring is here."),
     });
@@ -371,8 +370,7 @@ describe("work threads (AIMock)", () => {
     });
     const tainted = new RequestContext();
     tainted.set("tainted", true);
-    // biome-ignore lint/suspicious/noExplicitAny: the tool's result is read loosely here
-    type Execute = (input: unknown, c: unknown) => Promise<Record<string, any>>;
+    type Execute = (input: unknown, c: unknown) => Promise<Record<string, unknown>>;
     const suggest = workThreads.steering[SUGGEST_THREADS_TOOL].execute as unknown as Execute;
     const offer = { threads: [{ title: "Summer plan", why: "Next season.", brief: "Plan it." }] };
     const agent = { threadId: mainThreadId, resourceId };

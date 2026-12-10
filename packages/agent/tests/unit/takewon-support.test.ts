@@ -31,9 +31,7 @@ const client = {
     throw new Error(`No answer for ${name}`);
   },
 };
-
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; this tool reads only agent.resourceId
-const ctx = { agent: { resourceId: USER } } as any;
+const ctx = { agent: { resourceId: USER } } as never;
 
 beforeEach(() => {
   calls = [];

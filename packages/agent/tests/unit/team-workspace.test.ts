@@ -1,3 +1,4 @@
+import { find } from "../helpers/route-harness";
 import path from "node:path";
 import { MASTRA_RESOURCE_ID_KEY, RequestContext } from "@mastra/core/request-context";
 import { describe, expect, it } from "vitest";
@@ -63,8 +64,8 @@ describe("workspace per team", () => {
         },
       }),
     );
-    const files = routes.find((r) => r.path === "/workspace/files")!;
-    const file = routes.find((r) => r.path === "/workspace/file")!;
+    const files = find(routes, "/workspace/files", "GET");
+    const file = find(routes, "/workspace/file", "GET");
     const call = async (route: typeof files, resourceId: string | undefined, query = {}) => {
       let out: { body: unknown; status: number } = { body: null, status: 200 };
       const ctx = new RequestContext();
@@ -77,8 +78,7 @@ describe("workspace per team", () => {
           return out;
         },
       };
-      // biome-ignore lint/suspicious/noExplicitAny: minimal Hono context
-      await (route as any).handler(c);
+      await route.handler(c);
       return out;
     };
 

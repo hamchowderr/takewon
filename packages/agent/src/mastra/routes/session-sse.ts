@@ -1,4 +1,4 @@
-import type { Session } from "@mastra/core/agent-controller";
+import type { AgentControllerEvent, Session } from "@mastra/core/agent-controller";
 
 /**
  * Stream a Session's events to the client as SSE while `run` drives it, then close
@@ -21,18 +21,15 @@ export function sessionEventStream({
   session,
   signal,
   run,
-  // biome-ignore lint/suspicious/noExplicitAny: SSE payloads are heterogeneous AgentControllerEvents
-  decorate = (event: any) => event,
+  decorate = (event: AgentControllerEvent): unknown => event,
   prelude = [],
   untilRunEnds = false,
 }: {
   session: Session;
   signal?: AbortSignal;
   run: () => Promise<unknown>;
-  // biome-ignore lint/suspicious/noExplicitAny: see above
-  decorate?: (event: any) => any | Promise<any>;
-  // biome-ignore lint/suspicious/noExplicitAny: see above
-  prelude?: any[];
+  decorate?: (event: AgentControllerEvent) => unknown;
+  prelude?: unknown[];
   untilRunEnds?: boolean;
 }): Response {
   const encoder = new TextEncoder();
@@ -42,8 +39,7 @@ export function sessionEventStream({
       // closes, but the session keeps emitting events for a few ticks while the
       // run finalizes — enqueueing then throws "Controller is already closed".
       let closed = false;
-      // biome-ignore lint/suspicious/noExplicitAny: see above
-      const send = (obj: any) => {
+      const send = (obj: unknown) => {
         if (closed) {
           return;
         }

@@ -1,10 +1,11 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
+import { eventOf } from "../helpers/events";
 import { InMemoryStore } from "@mastra/core/storage";
 import { describe, expect, it } from "vitest";
 import { createBrowser, createChatAgentController } from "../../src/mastra/lib/agent-controller";
 
 /** The id of the latest parked approval gate: `respondToToolApproval` answers only the gate it names. */
-// biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide
-function lastApprovalId(events: any[]): string {
+function lastApprovalId(events: AgentControllerEvent[]): string {
   const gate = events.filter((e) => e.type === "tool_approval_required").at(-1);
   if (typeof gate?.toolCallId !== "string") throw new Error("no tool_approval_required event");
   return gate.toolCallId;
@@ -24,9 +25,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     });
     await controller.init();
     const session = await controller.createSession({ resourceId: "u-ac-greeting" });
-
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide; we assert on .type
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
     });
@@ -55,9 +54,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     });
     await controller.init();
     const session = await controller.createSession({ resourceId: "u-ac-weather" });
-
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide; we assert on .type
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
     });
@@ -95,9 +92,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     });
     await controller.init();
     const session = await controller.createSession({ resourceId: "u-ac-decline" });
-
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide; we assert on .type
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
     });
@@ -129,9 +124,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     });
     await controller.init();
     const session = await controller.createSession({ resourceId: "u-ac-always" });
-
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide; we assert on .type
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
     });
@@ -174,9 +167,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     });
     await controller.init();
     const session = await controller.createSession({ resourceId: "u-ac-subagent" });
-
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
       // The subagent tool (and any nested tool) is approval-gated by default — approve
@@ -221,8 +212,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     expect(ids).toContain("plan");
 
     const session = await controller.createSession({ resourceId: "u-ac-modes" });
-    // biome-ignore lint/suspicious/noExplicitAny: wide event union
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
     });
@@ -288,9 +278,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     });
     await controller.init();
     const session = await controller.createSession({ resourceId: "u-ac-tasks" });
-
-    // biome-ignore lint/suspicious/noExplicitAny: wide event union
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
       // Approve any OTHER gated tool; the task tools are granted below so they never gate.
@@ -336,9 +324,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     });
     await controller.init();
     const session = await controller.createSession({ resourceId: "u-ac-askuser" });
-
-    // biome-ignore lint/suspicious/noExplicitAny: wide event union
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
       // Approve any OTHER gated tool; ask_user is granted below so it never gates.
@@ -358,7 +344,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
 
     // The run suspends on ask_user, carrying the question in the suspend payload.
     await waitFor(() => events.some((e) => e.type === "tool_suspended"), 20_000);
-    const suspend = events.find((e) => e.type === "tool_suspended");
+    const suspend = eventOf(events, "tool_suspended");
     expect(suspend.toolName).toBe("ask_user");
     expect((suspend.suspendPayload as { question?: string }).question).toContain("environment");
     // The grant worked: ask_user reached suspend WITHOUT a redundant approval gate.
@@ -394,9 +380,7 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     });
     await controller.init();
     const session = await controller.createSession({ resourceId: "u-ac-setgoal" });
-
-    // biome-ignore lint/suspicious/noExplicitAny: wide event union
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
       if (event.type === "tool_approval_required") {

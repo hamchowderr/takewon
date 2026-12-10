@@ -116,8 +116,7 @@ describe("the team brief a try turn reads", () => {
 
 describe("would_do", () => {
   const run = (requestContext: Map<string, unknown>) =>
-    // biome-ignore lint/suspicious/noExplicitAny: the tool's execute context is loose here
-    (teamAgentTools.would_do.execute as any)(
+    (teamAgentTools.would_do.execute as unknown as Execute)(
       { kind: "automation", summary: "Captions on every upload" },
       { requestContext },
     );
@@ -151,17 +150,16 @@ describe("save_team_skill", () => {
     );
     rememberSession("u1~team", { convexToken: "t", organizationId: "team", automationId: null });
     const skill = { name: "hook-ideas", description: "For hooks.", instructions: "Write three." };
-    // biome-ignore lint/suspicious/noExplicitAny: the tool's execute context is loose here
-    const out = await (teamAgentTools.save_team_skill.execute as any)(skill, {
+    const out = await (teamAgentTools.save_team_skill.execute as unknown as Execute)(skill, {
       agent: { resourceId: "u1~team#try" },
     });
     expect(out).toMatchObject({ made: true, level: "passed" });
     expect(calls).toEqual([{ organizationId: "team", skill }]);
   });
 });
-
-// biome-ignore lint/suspicious/noExplicitAny: fake Session events are loose by design
-type AnyEvent = any;
+/** A tool's execute, called with only the context fields these tools read. */
+type Execute = (input: unknown, ctx: unknown) => Promise<unknown>;
+type AnyEvent = Record<string, unknown>;
 
 function fakeSession(id: string) {
   return {

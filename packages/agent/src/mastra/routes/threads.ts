@@ -115,8 +115,7 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
       // Best (highest-ranked) hit per thread → snippet from the matched message.
       const seen = new Map<string, { snippet: string; score: number }>();
       for (const h of hits) {
-        // biome-ignore lint/suspicious/noExplicitAny: vector metadata
-        const md = (h.metadata ?? {}) as any;
+        const md = (h.metadata ?? {}) as { thread_id?: string; content?: unknown };
         const tid = md.thread_id as string | undefined;
         if (tid && !seen.has(tid)) {
           seen.set(tid, {

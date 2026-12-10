@@ -1,3 +1,5 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
+import { eventOf, eventsOf } from "../helpers/events";
 import type { AgentController } from "@mastra/core/agent-controller";
 import { Mastra } from "@mastra/core/mastra";
 import { InMemoryStore } from "@mastra/core/storage";
@@ -39,8 +41,7 @@ afterAll(async () => {
 describe("research subagent + Knowledge (AIMock)", () => {
   it("finds the synced Tool approvals page with the parent run’s guide scope", async () => {
     const session = await controller.createSession({ resourceId: "u-research-kb" });
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
       if (event.type === "tool_approval_required") {
@@ -53,12 +54,12 @@ describe("research subagent + Knowledge (AIMock)", () => {
     });
     unsubscribe();
 
-    const search = events.find(
-      (e) => e.type === "subagent_tool_end" && e.subToolName === "knowledge_search",
+    const search = eventsOf(events, "subagent_tool_end").find(
+      (e) => e.subToolName === "knowledge_search",
     );
     expect(search?.isError).not.toBe(true);
     expect(JSON.stringify(search?.subToolResult)).toContain("docs:takewon#guides/tool-approvals");
-    const end = events.find((e) => e.type === "subagent_end");
+    const end = eventOf(events, "subagent_end");
     expect(end?.result).toContain("Tool approvals");
   });
 });

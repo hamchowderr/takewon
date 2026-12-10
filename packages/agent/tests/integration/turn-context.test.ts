@@ -1,3 +1,4 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
 import { RequestContext } from "@mastra/core/request-context";
 import { InMemoryStore } from "@mastra/core/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -137,8 +138,7 @@ describe("today's date in subagents (AIMock)", () => {
     });
     await controller.init();
     const session = await controller.createSession({ resourceId });
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
       if (event.type === "tool_approval_required") {

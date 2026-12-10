@@ -1,3 +1,5 @@
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
+import { eventOf } from "../helpers/events";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -70,9 +72,7 @@ describe("plan mode in the full workspace (AIMock)", () => {
       }
       return realFetch(input, init);
     });
-
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide; we assert on .type
-    const events: any[] = [];
+    const events: AgentControllerEvent[] = [];
     const approvals: string[] = [];
     const unsubscribe = session.subscribe((e) => {
       events.push(e);
@@ -126,7 +126,7 @@ describe("plan mode in the full workspace (AIMock)", () => {
     // The plan went through the workspace's own write tool (after its approval card),
     // then submit_plan parked the run on that file.
     expect(approvals).toEqual(["mastra_workspace_write_file"]);
-    const suspended = events.find((e) => e.type === "tool_suspended");
+    const suspended = eventOf(events, "tool_suspended");
     expect(suspended.toolName).toBe("submit_plan");
     expect(JSON.stringify(suspended)).toContain("plans/grant-application.md");
     const file = path.join(root, "plans/grant-application.md");

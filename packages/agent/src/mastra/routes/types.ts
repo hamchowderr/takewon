@@ -46,8 +46,9 @@ export type ScreencastBrowser = {
     maxWidth: number;
     maxHeight: number;
   }): Promise<{
-    // biome-ignore lint/suspicious/noExplicitAny: heterogeneous frame/url/error/stop payloads
-    on(event: string, cb: (arg: any) => void): unknown;
+    on(event: "frame", cb: (frame: { data: string; viewport: unknown }) => void): unknown;
+    on(event: "url" | "stop", cb: (value: string) => void): unknown;
+    on(event: "error", cb: (error: Error) => void): unknown;
     stop(): Promise<unknown>;
   }>;
 };

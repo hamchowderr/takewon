@@ -8,8 +8,9 @@ import { MASTRA_RESOURCE_ID_KEY } from "@mastra/core/request-context";
  * token's `sub`, and `mapUserToResourceId` (lib/auth.ts) turns that into the resource
  * id. Without auth nothing sets it, and every route serves the shared Session.
  */
-// biome-ignore lint/suspicious/noExplicitAny: the Hono context type is Mastra-internal
-export function resourceIdOf(c: any): string | undefined {
+export function resourceIdOf(c: {
+  get(key: "requestContext"): { get(key: string): unknown } | undefined;
+}): string | undefined {
   try {
     const id = c.get("requestContext")?.get(MASTRA_RESOURCE_ID_KEY);
     return typeof id === "string" && id ? id : undefined;

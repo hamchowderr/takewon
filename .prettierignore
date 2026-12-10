@@ -7,6 +7,7 @@ packages/*/src/component/_generated
 # Installed agent skills and registry code, kept exactly as they ship.
 .agents
 .claude
+.beads
 src/components/ui
 src/components/ai-elements
 src/components/kibo-ui

@@ -10,6 +10,7 @@
 // calling the built-in submit_plan.
 // ──────────────────────────────────────────────────────────────────────────
 
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
 import { RequestContext } from "@mastra/core/request-context";
 import { registerApiRoute } from "@mastra/core/server";
 import { CONNECTORS_OFF_KEY, readConnectorsOff } from "../lib/connectors-off";
@@ -19,6 +20,7 @@ import { resourceIdOf } from "./resource";
 import { sessionEventStream } from "./session-sse";
 import { streamBodyLimit, streamBodySchema, timeZone } from "./stream-body";
 import { sessionForRequest } from "./thread-session";
+import type { ScheduleRow } from "../tools/schedule";
 import { parseTry, TRY_KEY, type Trying } from "../lib/try-it";
 import type { ChatServerDeps } from "./types";
 import { MODEL_PICKED_KEY } from "../lib/cost";
@@ -69,8 +71,7 @@ export function approvalDecorator(
   getController: () => Promise<{ getToolCategory: (opts: { toolName: string }) => string | null }>,
   resourceId?: string,
 ) {
-  // biome-ignore lint/suspicious/noExplicitAny: SSE payloads are heterogeneous AgentControllerEvents
-  return async (event: any) => {
+  return async (event: AgentControllerEvent): Promise<unknown> => {
     if (event.type !== "tool_approval_required") return event;
     const decorated = {
       ...event,
@@ -445,10 +446,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
     handler: async (c) => {
       const rows = await c.get("mastra").schedules.list({ agentId: deps.agentId });
       const schedules = rows
-        // biome-ignore lint/suspicious/noExplicitAny: AnySchedule union — agent schedules carry agentId
-        .filter((s: any) => s?.agentId)
-        // biome-ignore lint/suspicious/noExplicitAny: flat AgentSchedule view
-        .map((s: any) => ({
+        .filter((s: ScheduleRow) => s?.agentId)
+        .map((s: NonNullable<ScheduleRow>) => ({
           id: String(s.id),
           cron: String(s.cron ?? ""),
           prompt: String(s.prompt ?? ""),
