@@ -6,6 +6,7 @@ import {
   OperationError,
   PRODUCT_NAME,
   readShortId,
+  STARTERS,
 } from "@takewon/automation-core";
 import {
   CAROUSEL_LAYOUT_IDS,
@@ -1782,11 +1783,24 @@ async function callTool(
     switch (name) {
       case "list_automations":
         return await ctx.runQuery(internal.mcp.automations, { organizationId });
-      case "describe_automation":
-        return await ctx.runQuery(internal.automations.describeAs, {
+      case "describe_automation": {
+        const described = await ctx.runQuery(internal.automations.describeAs, {
           organizationId,
           automationId: automation(),
         });
+        if (!caller.chatgpt) return described;
+        // ChatGPT is offered only the follow-ons made of editing steps.
+        return {
+          ...described,
+          followOns: (described.followOns ?? []).filter((each: { id: string }) => {
+            const starter = STARTERS.find((one) => one.id === each.id);
+            return (
+              starter !== undefined &&
+              stepsNotForChatgpt(starter.nodes, (type) => type).length === 0
+            );
+          }),
+        };
+      }
       case "list_step_types": {
         const listed = await ctx.runQuery(internal.automations.nodeTypesAs, {
           organizationId,
@@ -1822,6 +1836,7 @@ async function callTool(
           userId,
           automationId: automation(),
           starterId: followOn,
+          editingOnly: caller.chatgpt === true,
         });
         return {
           automation_id: made.automationId,
