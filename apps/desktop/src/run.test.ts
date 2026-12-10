@@ -69,6 +69,15 @@ function fakeApi(over: Partial<RunApi> = {}) {
       ran.push(step);
     }),
     open: vi.fn(async () => {}),
+    connectCloudflare: vi.fn(async () => {}),
+    cloudflareBucket: vi.fn(async (name: string) => ({
+      endpoint: "https://acct.r2.cloudflarestorage.com",
+      bucket: `${name || "takewon"}-videos`,
+      accessKey: "token-id",
+      secretKey: "hashed",
+      region: "",
+      publicUrl: "",
+    })),
     ...over,
   };
   return { api, ran };
@@ -488,7 +497,9 @@ describe("running it on this computer", () => {
     fill(root, { cloudflare: true });
     $<HTMLFormElement>(root, ".settings").requestSubmit();
     await flush();
-    expect($(root, ".settings .error").textContent).toBe("Enter your Cloudflare token.");
+    expect($(root, ".settings .error").textContent).toBe(
+      "Connect Cloudflare on the Storage step, or enter your Cloudflare token.",
+    );
     expect(document.activeElement).toBe($(root, "[name=cfToken]"));
 
     $<HTMLInputElement>(root, "[name=cfToken]").value = "cf-token";
@@ -497,6 +508,59 @@ describe("running it on this computer", () => {
     expect($(root, ".settings .error").textContent).toBe("Find your domains and pick one.");
     expect(api.tunnel).not.toHaveBeenCalled();
     expect(api.save).not.toHaveBeenCalled();
+  });
+
+  test("Connect Cloudflare makes the bucket, fills its keys, and needs no token for the addresses", async () => {
+    const { api, ran } = fakeApi();
+    const { root } = await render(api);
+    goTo(root, "storage");
+    $<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect").click();
+    await vi.waitFor(() =>
+      expect($(root, ".cf-status").textContent).toBe(
+        `Connected. Your bucket ${NAME.toLowerCase()}-videos and its keys are ready.`,
+      ),
+    );
+    expect(api.connectCloudflare).toHaveBeenCalledTimes(1);
+    expect(api.cloudflareBucket).toHaveBeenCalledWith(NAME.toLowerCase());
+    expect($<HTMLInputElement>(root, "[name=endpoint]").value).toBe(
+      "https://acct.r2.cloudflarestorage.com",
+    );
+    expect($<HTMLInputElement>(root, "[name=accessKey]").value).toBe("token-id");
+    expect($<HTMLDetailsElement>(root, ".own-keys").open).toBe(false);
+    expect($<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect").textContent).toBe(
+      "Connected",
+    );
+    expect($<HTMLElement>(root, "[name=cfToken]").closest<HTMLElement>(".field")!.hidden).toBe(
+      true,
+    );
+
+    $<HTMLInputElement>(root, "[name=modelKey]").value = "sk-or-key";
+    goTo(root, "addresses");
+    $<HTMLButtonElement>(root, ".find-domains").click();
+    await vi.waitFor(() =>
+      expect($<HTMLSelectElement>(root, "[name=domain]").disabled).toBe(false),
+    );
+    expect(api.domains).toHaveBeenCalledWith("");
+    $<HTMLFormElement>(root, ".settings").requestSubmit();
+    await vi.waitFor(() => expect(api.open).toHaveBeenCalledWith(MADE.dashboard));
+    expect(api.tunnel).toHaveBeenCalledWith("", DOMAIN, NAME.toLowerCase());
+    expect(ran).toEqual(STEPS.map(({ step }) => step));
+  });
+
+  test("says why Cloudflare didn't connect and lets the person try again", async () => {
+    const { api } = fakeApi({
+      cloudflareBucket: vi.fn(async () => {
+        throw "Cloudflare didn't make the bucket. Turn on R2 in your Cloudflare dashboard.";
+      }),
+    });
+    const { root } = await render(api);
+    goTo(root, "storage");
+    const connect = $<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect");
+    connect.click();
+    await vi.waitFor(() => expect(connect.disabled).toBe(false));
+    expect($(root, ".settings .error").textContent).toContain("Turn on R2");
+    expect(connect.textContent).toBe("Make the bucket again");
+    expect($<HTMLInputElement>(root, "[name=endpoint]").value).toBe("");
   });
 
   test("says what Cloudflare said, and saves nothing when the tunnel can't be made", async () => {

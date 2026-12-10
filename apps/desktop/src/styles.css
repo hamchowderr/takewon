@@ -370,6 +370,34 @@ button:focus-visible {
   width: 100%;
   height: 38px;
 }
+.connect-cloudflare {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.connect-cloudflare .cf-connect {
+  height: 40px;
+  padding: 0 22px;
+}
+.connect-cloudflare .hint {
+  margin: 0;
+}
+.own-keys {
+  margin: 0 0 16px;
+}
+.own-keys summary {
+  cursor: pointer;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  padding: 4px 0;
+}
+.own-keys summary:hover {
+  color: var(--foreground);
+}
+.own-keys[open] summary {
+  margin-bottom: 12px;
+}
 .with-button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

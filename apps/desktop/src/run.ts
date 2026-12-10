@@ -111,7 +111,11 @@ export type RunApi = {
   check: () => Promise<Check>;
   saved: () => Promise<StackSaved>;
   save: (settings: Settings) => Promise<void>;
-  /** The domains a Cloudflare token can give addresses on. */
+  /** Signs in to Cloudflare in the browser and waits for Allow (cloudflare_login.rs). */
+  connectCloudflare: () => Promise<void>;
+  /** Makes the bucket and its keys on the connected Cloudflare account (r2.rs). */
+  cloudflareBucket: (name: string) => Promise<Storage>;
+  /** The domains a Cloudflare token (or the connected account, when empty) can use. */
   domains: (token: string) => Promise<Domain[]>;
   /** Makes the tunnel and the names, and gives back the addresses. */
   tunnel: (token: string, domain: Domain, name: string) => Promise<Settings["addresses"]>;
@@ -258,24 +262,36 @@ export async function startRun(
           >
             <p class="step-count" aria-hidden="true"></p>
             <h2 id="storage-title">Storage</h2>
-            <p class="hint">
-              ${NAME} works on your videos here and keeps them in your own bucket: Cloudflare R2,
-              AWS S3, Backblaze B2 or any S3-style storage.
-            </p>
-            ${field(
-              "endpoint",
-              "Bucket endpoint",
-              "For R2: https://&lt;account id&gt;.r2.cloudflarestorage.com",
-            )}
-            <div class="row">
-              ${field("bucket", "Bucket name")} ${field("region", "Region", "Leave empty for R2.")}
+            <p class="hint">${NAME} works on your videos here and keeps them in your own bucket.</p>
+            <div class="connect-cloudflare">
+              <button type="button" class="primary cf-connect">Connect Cloudflare</button>
+              <p class="hint cf-status" role="status">
+                Sign in to Cloudflare and click Allow. ${NAME} makes an R2 bucket and its keys, and
+                later your addresses. R2 needs a card on your Cloudflare account, even for the free
+                10 GB.
+              </p>
             </div>
-            <div class="row">
-              ${field("accessKey", "Access key", "", "password")}
-              ${field("secretKey", "Secret key", "", "password")}
-            </div>
-            <p class="hint keys-kept" hidden>The keys are saved. Leave them empty to keep them.</p>
-            ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
+            <details class="own-keys">
+              <summary>Enter keys myself</summary>
+              <p class="hint">Cloudflare R2, AWS S3, Backblaze B2 or any S3-style storage.</p>
+              ${field(
+                "endpoint",
+                "Bucket endpoint",
+                "For R2: https://&lt;account id&gt;.r2.cloudflarestorage.com",
+              )}
+              <div class="row">
+                ${field("bucket", "Bucket name")}
+                ${field("region", "Region", "Leave empty for R2.")}
+              </div>
+              <div class="row">
+                ${field("accessKey", "Access key", "", "password")}
+                ${field("secretKey", "Secret key", "", "password")}
+              </div>
+              <p class="hint keys-kept" hidden>
+                The keys are saved. Leave them empty to keep them.
+              </p>
+              ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
+            </details>
           </section>
 
           <section
@@ -601,8 +617,11 @@ export async function startRun(
     ) {
       return saved.addresses;
     }
-    if (!token) {
-      showError(formError, "Enter your Cloudflare token.");
+    if (!token && !cloudflareConnected) {
+      showError(
+        formError,
+        "Connect Cloudflare on the Storage step, or enter your Cloudflare token.",
+      );
       input("cfToken").focus();
       return null;
     }
@@ -720,6 +739,44 @@ export async function startRun(
     await run();
   });
 
+  // "Connect Cloudflare": sign in, then make the bucket and fill in its fields.
+  let cloudflareConnected = false;
+  const connectButton = form.querySelector<HTMLButtonElement>(".connect-cloudflare .cf-connect")!;
+  const cfStatus = form.querySelector<HTMLElement>(".cf-status")!;
+  const ownKeys = form.querySelector<HTMLDetailsElement>(".own-keys")!;
+  connectButton.addEventListener("click", async () => {
+    showError(formError, null);
+    connectButton.disabled = true;
+    try {
+      if (!cloudflareConnected) {
+        connectButton.textContent = "Waiting for Cloudflare…";
+        cfStatus.textContent = "Finish in your browser: sign in and click Allow.";
+        await api.connectCloudflare();
+        cloudflareConnected = true;
+      }
+      connectButton.textContent = "Making the bucket…";
+      const made = await api.cloudflareBucket(input("tunnelName").value.trim());
+      input("endpoint").value = made.endpoint;
+      input("bucket").value = made.bucket;
+      input("region").value = made.region;
+      input("accessKey").value = made.accessKey;
+      input("secretKey").value = made.secretKey;
+      cfStatus.textContent = `Connected. Your bucket ${made.bucket} and its keys are ready.`;
+      connectButton.textContent = "Connected";
+      connectButton.classList.replace("primary", "secondary");
+      ownKeys.open = false;
+      input("cfToken").closest<HTMLElement>(".field")!.hidden = true;
+    } catch (problem) {
+      showError(formError, message(problem));
+      cfStatus.textContent = cloudflareConnected
+        ? "Cloudflare is connected, but the bucket isn't made yet. Fix what it says, then try again."
+        : "Cloudflare isn't connected. Try again, or enter the keys yourself.";
+      connectButton.textContent = cloudflareConnected
+        ? "Make the bucket again"
+        : "Connect Cloudflare";
+      connectButton.disabled = false;
+    }
+  });
   findDomains.addEventListener("click", async () => {
     showError(formError, null);
     findDomains.disabled = true;
@@ -835,6 +892,8 @@ export async function startRun(
       input(name).value = saved.storage?.[name] ?? "";
     }
     root.querySelector<HTMLElement>(".keys-kept")!.hidden = !saved.hasStorageKeys;
+    // A bucket is saved: show its fields, the way they were entered.
+    if (saved.storage?.endpoint) form.querySelector<HTMLDetailsElement>(".own-keys")!.open = true;
     if (saved.gateway) {
       gatewaySelect.value = saved.gateway;
       showGateway();

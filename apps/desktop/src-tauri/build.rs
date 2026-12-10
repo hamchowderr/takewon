@@ -39,6 +39,8 @@ fn main() {
             "watch_source",
             "check_machine",
             "stack_saved",
+            "connect_cloudflare",
+            "cloudflare_bucket",
             "cloudflare_domains",
             "make_tunnel",
             "back_up_stack",
