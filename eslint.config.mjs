@@ -62,7 +62,6 @@ const OVER_LIMIT = [
   "convex/broll.test.ts",
   "convex/broll.ts",
   "convex/dropbox.test.ts",
-  "convex/dropbox.ts",
   "convex/email.ts",
   "convex/files.ts",
   "convex/googleDrive.ts",

@@ -21,7 +21,7 @@ import { settingsUrl as microsoftSettingsUrl } from "./microsoft";
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "./microsoftTeams";
 import { logRefusal, ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
 import { DEFAULT_BOT_NAME, teamsAppPackage } from "./lib/teamsApp";
-import { settingsUrl as dropboxSettingsUrl } from "./dropbox";
+
 import { settingsUrl as zoomSettingsUrl } from "./zoom";
 import { preflight, protectedResource } from "./oauth";
 import { hasBetaSecret, readBetaSignUp } from "./lib/betaSignUp";
@@ -29,6 +29,7 @@ import { slackSettingsUrl } from "./lib/slackApp";
 import { canIssue } from "./licenceIssuing";
 import { revocationsList } from "./licenceRevocations";
 import { stripeInvoicePaid } from "./licenceStripe";
+import { settingsUrl as dropboxSettingsUrl } from "./lib/dropboxApi";
 
 const http = httpRouter();
 
@@ -984,7 +985,7 @@ http.route({
     const state = url.searchParams.get("state");
     const location =
       code && state
-        ? await ctx.runAction(internal.dropbox.finishLink, { code, state })
+        ? await ctx.runAction(internal.dropboxLink.finishLink, { code, state })
         : dropboxSettingsUrl(
             url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
           );
@@ -1012,7 +1013,7 @@ http.route({
   handler: httpAction(async (ctx, request) => {
     const body = await request.text();
     if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
-    const answer = await ctx.runAction(internal.dropbox.takeEvent, {
+    const answer = await ctx.runAction(internal.dropboxFolders.takeEvent, {
       body,
       signature: request.headers.get("x-dropbox-signature") ?? "",
     });

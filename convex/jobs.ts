@@ -47,11 +47,7 @@ import {
   onGoogleMeetJobFinished,
 } from "./googleMeet";
 import { downloadUrlFor, MicrosoftSignInError, onMicrosoftJobFinished } from "./microsoft";
-import {
-  downloadUrlFor as dropboxDownloadUrlFor,
-  DropboxSignInError,
-  onDropboxJobFinished,
-} from "./dropbox";
+
 import {
   DriveSignInError,
   googleDriveDownloadHeaders,
@@ -61,6 +57,9 @@ import { downloadUrlFor as oneDriveDownloadUrlFor, onOneDriveJobFinished } from 
 import { OneDriveSignInError } from "./oneDrive";
 import { downloadHeadersFor, onZoomJobFinished, ZoomSignInError } from "./zoom";
 import { onJobFinished } from "./lib/runFinish";
+import { downloadUrlFor as dropboxDownloadUrlFor } from "./lib/dropboxApi";
+import { DropboxSignInError } from "./lib/dropboxApi";
+import { onDropboxJobFinished } from "./lib/dropboxApi";
 
 // A Convex document holds at most 1 MB, so a larger result is kept as its links only.
 const MAX_RESULT_CHARS = 700_000;
