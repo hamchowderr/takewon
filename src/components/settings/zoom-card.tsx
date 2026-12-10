@@ -5,9 +5,19 @@ import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Building2, User } from "lucide-react";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
@@ -148,33 +158,55 @@ export function ZoomCard() {
             : []),
         ]}
       >
-        <TabsContent value="connection" className="flex flex-col gap-8">
-          <section className="flex flex-col gap-3" aria-label="Your Zoom">
-            {zoom.me ? (
-              <>
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span>
-                    Connected as <span className="font-medium">{zoom.me.zoomName}</span>
-                    {zoom.me.zoomEmail && (
-                      <span className="text-muted-foreground"> · {zoom.me.zoomEmail}</span>
+        <TabsContent value="connection">
+          <div className="divide-border flex flex-col divide-y rounded-lg border">
+            <section aria-label="Your Zoom" className="flex flex-col gap-3 p-4">
+              <Item className="p-0">
+                <ItemMedia className="bg-muted text-foreground size-9 rounded-md">
+                  <User className="size-4" />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle className="flex-wrap">
+                    Your Zoom
+                    {zoom.me && <Badge variant="secondary">Connected</Badge>}
+                  </ItemTitle>
+                  <ItemDescription className="line-clamp-none">
+                    {zoom.me ? (
+                      <>
+                        Connected as{" "}
+                        <span className="text-foreground font-medium">{zoom.me.zoomName}</span>
+                        {zoom.me.zoomEmail && <> · {zoom.me.zoomEmail}</>}
+                      </>
+                    ) : (
+                      "Cloud recordings of meetings you host come into the Library by themselves."
                     )}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      run(
-                        "disconnect",
-                        () => disconnect({ organizationId: team.id }),
-                        "Your Zoom is disconnected",
-                      )
-                    }
-                  >
-                    Disconnect
-                  </Button>
-                </div>
-                <div className="flex items-start gap-3">
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions className="basis-full pl-[2.875rem] sm:basis-auto sm:pl-0">
+                  {zoom.me ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy !== null}
+                      onClick={() =>
+                        run(
+                          "disconnect",
+                          () => disconnect({ organizationId: team.id }),
+                          "Your Zoom is disconnected",
+                        )
+                      }
+                    >
+                      Disconnect
+                    </Button>
+                  ) : (
+                    <Button size="sm" disabled={busy !== null} onClick={() => connect()}>
+                      {busy === "connect" ? "Opening Zoom" : "Connect Zoom"}
+                    </Button>
+                  )}
+                </ItemActions>
+              </Item>
+              {zoom.me && (
+                <div className="bg-muted/50 flex items-start gap-3 rounded-md p-3">
                   <Switch
                     id="zoom-auto"
                     checked={zoom.me.autoImport}
@@ -193,76 +225,68 @@ export function ZoomCard() {
                     </p>
                   </div>
                 </div>
-              </>
-            ) : (
-              <>
+              )}
+              {zoom.others.length > 0 && (
                 <p className="text-muted-foreground text-sm">
-                  Connect the Zoom account you host meetings with. Its cloud recordings then come
-                  into the Library by themselves, ready to clip and caption.
+                  Also connected on this team:{" "}
+                  {zoom.others
+                    .map((one) =>
+                      one.memberName ? `${one.memberName} (${one.zoomName})` : one.zoomName,
+                    )
+                    .join(", ")}
+                  .
                 </p>
-                <div>
-                  <Button size="sm" disabled={busy !== null} onClick={() => connect()}>
-                    {busy === "connect" ? "Opening Zoom" : "Connect Zoom"}
-                  </Button>
-                </div>
-              </>
-            )}
-            {zoom.others.length > 0 && (
-              <p className="text-muted-foreground text-sm">
-                Also connected on this team:{" "}
-                {zoom.others
-                  .map((one) =>
-                    one.memberName ? `${one.memberName} (${one.zoomName})` : one.zoomName,
-                  )
-                  .join(", ")}
-                .
-              </p>
-            )}
-          </section>
+              )}
+            </section>
 
-          {zoom.accountReady && (
-            <section className="flex flex-col gap-3" aria-label="Whole Zoom Account (Admin)">
-              <p className="text-sm font-medium">Whole Zoom Account (Admin)</p>
-              {zoom.wholeAccount ? (
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span>
-                    Every host&apos;s recordings come in, connected by{" "}
-                    <span className="font-medium">
-                      {zoom.wholeAccount.memberName ?? zoom.wholeAccount.zoomName}
-                    </span>
-                    {zoom.wholeAccount.zoomEmail && (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {zoom.wholeAccount.zoomEmail}
-                      </span>
-                    )}
-                  </span>
-                  {(zoom.canManage || zoom.wholeAccount.mine) && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy !== null}
-                      onClick={() =>
-                        run(
-                          "disconnect-account",
-                          () => disconnect({ organizationId: team.id, wholeAccount: true }),
-                          "The whole Zoom account is disconnected",
-                        )
-                      }
-                    >
-                      Disconnect
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <p className="text-muted-foreground text-sm">
-                    A Zoom account admin can connect the whole Zoom account once, through the
-                    takewon for Admins app in Zoom. Then the cloud recordings of every host in it
-                    come into the Library, without each person connecting.
-                  </p>
-                  {zoom.canManage ? (
-                    <div>
+            {zoom.accountReady && (
+              <section aria-label="Whole Zoom Account (Admin)" className="flex flex-col gap-3 p-4">
+                <Item className="p-0">
+                  <ItemMedia className="bg-muted text-foreground size-9 rounded-md">
+                    <Building2 className="size-4" />
+                  </ItemMedia>
+                  <ItemContent>
+                    <ItemTitle className="flex-wrap">
+                      Whole Zoom Account
+                      <Badge variant="outline">Admin</Badge>
+                      {zoom.wholeAccount && <Badge variant="secondary">Connected</Badge>}
+                    </ItemTitle>
+                    <ItemDescription className="line-clamp-none">
+                      {zoom.wholeAccount ? (
+                        <>
+                          Every host&apos;s recordings come in. Connected by{" "}
+                          <span className="text-foreground font-medium">
+                            {zoom.wholeAccount.memberName ?? zoom.wholeAccount.zoomName}
+                          </span>
+                          {zoom.wholeAccount.zoomEmail && <> · {zoom.wholeAccount.zoomEmail}</>}
+                        </>
+                      ) : (
+                        <>
+                          Every host&apos;s recordings come in, once a Zoom admin connects the
+                          takewon for Admins app in Zoom.
+                        </>
+                      )}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions className="basis-full pl-[2.875rem] sm:basis-auto sm:pl-0">
+                    {zoom.wholeAccount ? (
+                      (zoom.canManage || zoom.wholeAccount.mine) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy !== null}
+                          onClick={() =>
+                            run(
+                              "disconnect-account",
+                              () => disconnect({ organizationId: team.id, wholeAccount: true }),
+                              "The whole Zoom account is disconnected",
+                            )
+                          }
+                        >
+                          Disconnect
+                        </Button>
+                      )
+                    ) : zoom.canManage ? (
                       <Button
                         size="sm"
                         variant="outline"
@@ -271,16 +295,16 @@ export function ZoomCard() {
                       >
                         {busy === "connect-account" ? "Opening Zoom" : "Connect Whole Zoom Account"}
                       </Button>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">
-                      Ask a team owner or admin to connect it.
-                    </p>
-                  )}
-                </>
-              )}
-            </section>
-          )}
+                    ) : (
+                      <span className="text-muted-foreground text-sm">
+                        Ask a team owner or admin to connect it.
+                      </span>
+                    )}
+                  </ItemActions>
+                </Item>
+              </section>
+            )}
+          </div>
         </TabsContent>
         <TabsContent value="recordings" className="flex flex-col gap-8">
           {(zoom.me || zoom.wholeAccount) && (

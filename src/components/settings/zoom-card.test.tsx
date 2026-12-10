@@ -63,6 +63,8 @@ describe("the Zoom card", () => {
     answerQuery(api.zoom.forTeam, empty);
     renderInApp(<ZoomCard />);
     expect(screen.queryByRole("tablist")).toBeNull();
+    // Your own Zoom has its own heading, like the admin part below it.
+    expect(screen.getByRole("region", { name: "Your Zoom" })).toHaveTextContent(/^Your Zoom/);
   });
 
   test("connecting opens Zoom", async () => {
@@ -190,8 +192,11 @@ describe("the Zoom card", () => {
       } as Location);
       renderInApp(<ZoomCard />);
       const region = screen.getByRole("region", { name: "Whole Zoom Account (Admin)" });
-      expect(region).toHaveTextContent(/every host in it\s+come into the Library/);
-      expect(region).toHaveTextContent(/takewon for Admins app in Zoom/);
+      expect(region).toHaveTextContent(/every host.s recordings come in/i);
+      expect(region).toHaveTextContent(/the takewon for Admins app in Zoom/);
+      // The admin row is marked as one, and nothing says connected yet.
+      expect(region).toHaveTextContent(/^Whole Zoom AccountAdmin/);
+      expect(region).not.toHaveTextContent(/Connected/);
       const user = userEvent.setup();
       await user.click(screen.getByRole("button", { name: "Connect Whole Zoom Account" }));
       expect(start).toHaveBeenCalledWith({ organizationId: TEAM.id, wholeAccount: true });
@@ -215,7 +220,8 @@ describe("the Zoom card", () => {
       const disconnect = mutationOf(api.zoom.disconnect);
       renderInApp(<ZoomCard />);
       const region = screen.getByRole("region", { name: "Whole Zoom Account (Admin)" });
-      expect(region).toHaveTextContent(/Every host's recordings come in, connected by Jordan Lee/);
+      expect(region).toHaveTextContent(/^Whole Zoom AccountAdminConnected/);
+      expect(region).toHaveTextContent(/Every host's recordings come in\. Connected by Jordan Lee/);
       // Past recordings can be listed from the whole account without a Zoom of one's own.
       await openTab("Past Recordings");
       expect(screen.getByRole("button", { name: "Show the Last 30 Days" })).toBeInTheDocument();
