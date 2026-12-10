@@ -11,7 +11,7 @@
     ".claude/**",
     "convex/_generated/**",
     "convex/betterAuth/_generated/**",
-    "packages/support-tickets/src/component/_generated/**"
+    "packages/*/src/component/_generated/**"
   ],
   "ignoreBinaries": ["tauri-driver", "xmllint"],
   "workspaces": {

@@ -2,7 +2,7 @@ import type { FunctionHandle } from "convex/server";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api.js";
-import type { Doc, Id } from "./_generated/dataModel.js";
+import type { Doc } from "./_generated/dataModel.js";
 import { internalMutation, mutation, type MutationCtx, query } from "./_generated/server.js";
 
 // The most items one transaction starts; the rest start in the next one, scheduled at once.
@@ -222,5 +222,3 @@ export const status = query({
     };
   },
 });
-
-export type ItemId = Id<"items">;
