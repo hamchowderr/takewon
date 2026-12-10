@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
+import { requireConnection } from "./lib/connections";
 import { decryptSecret, randomHex } from "./lib/crypto";
 import { type DriveItem, pickRecording, RENEW_WATCH_MS, WATCH_MS } from "./lib/microsoft";
 import {
@@ -141,14 +142,7 @@ export const startLink = mutation({
 export const setAutoImport = mutation({
   args: { organizationId: v.string(), autoImport: v.boolean() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const mine = await findMine(ctx, args.organizationId, userId);
-    if (!mine) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Microsoft account first.",
-      });
-    }
+    const mine = await requireConnection(ctx, "microsoftConnections", args.organizationId);
     // Switched back on: only recordings from now on come in by themselves.
     await ctx.db.patch(mine._id, {
       autoImport: args.autoImport,
@@ -164,14 +158,7 @@ export const setAutoImport = mutation({
 export const setIncludeShared = mutation({
   args: { organizationId: v.string(), includeShared: v.boolean() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const mine = await findMine(ctx, args.organizationId, userId);
-    if (!mine) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Microsoft account first.",
-      });
-    }
+    const mine = await requireConnection(ctx, "microsoftConnections", args.organizationId);
     if (args.includeShared && !mine.sharedGranted) {
       throw new ConvexError({
         code: "needs_permission",

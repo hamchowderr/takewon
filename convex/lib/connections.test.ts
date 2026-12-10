@@ -3,7 +3,10 @@ import { addPerson, addTeam, backend } from "../test.setup";
 import {
   beginLink,
   importShown,
+  myConnection,
   othersOnTeam,
+  refuseAccount,
+  requireConnection,
   sendShown,
   spendLinkStart,
   takeLinkStart,
@@ -154,5 +157,55 @@ describe("listing what the team connected", () => {
       status: "sending",
       error: null,
     });
+  });
+});
+
+describe("the caller's own connection", () => {
+  test("found by member on the team; refused with what to connect when there is none", async () => {
+    const { t, team, owner, member } = await setUp();
+    const id = await t.run((ctx) =>
+      ctx.db.insert("oneDriveConnections", {
+        organizationId: team,
+        userId: owner.id,
+        msUserId: "ms-1",
+        email: "jordan@studio.test",
+        name: "Jordan Lee",
+        accessTokenCipher: "x",
+        refreshTokenCipher: "x",
+        expiresAt: 0,
+        connectedAt: 0,
+        autoImport: true,
+      }),
+    );
+    const mine = await owner.as.run((ctx) => requireConnection(ctx, "oneDriveConnections", team));
+    expect(mine._id).toBe(id);
+    expect(await member.as.run((ctx) => myConnection(ctx, "oneDriveConnections", team))).toBeNull();
+    await expect(
+      member.as.run((ctx) => requireConnection(ctx, "oneDriveConnections", team)),
+    ).rejects.toThrow("Connect your OneDrive first.");
+    await expect(
+      member.as.run((ctx) => requireConnection(ctx, "microsoftConnections", team)),
+    ).rejects.toThrow("Connect your Microsoft account first.");
+  });
+});
+
+describe("saving an account that just signed in", () => {
+  test("refused when the member left, or the account is held elsewhere", async () => {
+    const { t, team, owner, member } = await setUp();
+    const otherTeam = await addTeam(t, "Elsewhere");
+    const args = { organizationId: team, userId: owner.id };
+    expect(await t.run((ctx) => refuseAccount(ctx, args, []))).toBeNull();
+    expect(await t.run((ctx) => refuseAccount(ctx, args, [args]))).toBeNull();
+    expect(
+      await t.run((ctx) =>
+        refuseAccount(ctx, args, [{ organizationId: otherTeam, userId: owner.id }]),
+      ),
+    ).toBe("taken");
+    expect(
+      await t.run((ctx) => refuseAccount(ctx, args, [{ organizationId: team, userId: member.id }])),
+    ).toBe("taken_here");
+    expect(
+      await t.run((ctx) => refuseAccount(ctx, { organizationId: otherTeam, userId: owner.id }, [])),
+    ).toBe("not_member");
   });
 });

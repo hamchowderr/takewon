@@ -1,5 +1,5 @@
-import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   type ActionCtx,
@@ -12,7 +12,15 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { beginLink, importShown, othersOnTeam, sendShown, takeLinkStart } from "./lib/connections";
+import {
+  beginLink,
+  importShown,
+  othersOnTeam,
+  sendShown,
+  takeLinkStart,
+  requireConnection,
+  refuseAccount,
+} from "./lib/connections";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { foldersOf, forgetFolders } from "./oneDriveFiles";
 
@@ -150,11 +158,7 @@ export const startLink = mutation({
 export const setAutoImport = mutation({
   args: { organizationId: v.string(), autoImport: v.boolean() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const mine = await findMine(ctx, args.organizationId, userId);
-    if (!mine) {
-      throw new ConvexError({ code: "not_connected", message: "Connect your OneDrive first." });
-    }
+    const mine = await requireConnection(ctx, "oneDriveConnections", args.organizationId);
     await ctx.db.patch(mine._id, { autoImport: args.autoImport });
     // Switched back on: what was added meanwhile comes in now, not at the next sweep.
     if (args.autoImport && !mine.autoImport) {
@@ -257,20 +261,15 @@ export const saveConnection = internalMutation({
   },
   returns: v.string(),
   handler: async (ctx, args) => {
-    const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
-      userId: args.userId,
-      organizationId: args.organizationId,
-    });
-    if (!role) return "not_member";
-    // One OneDrive belongs to one team, so each file has one home.
-    const elsewhere = await ctx.db
-      .query("oneDriveConnections")
-      .withIndex("by_ms_user", (q) => q.eq("msUserId", args.msUserId))
-      .take(10);
-    for (const one of elsewhere) {
-      if (one.organizationId !== args.organizationId) return "taken";
-      if (one.userId !== args.userId) return "taken_here";
-    }
+    const refused = await refuseAccount(
+      ctx,
+      args,
+      await ctx.db
+        .query("oneDriveConnections")
+        .withIndex("by_ms_user", (q) => q.eq("msUserId", args.msUserId))
+        .take(10),
+    );
+    if (refused) return refused;
     const mine = await findMine(ctx, args.organizationId, args.userId);
     // The same account signing in again keeps what it had; another one starts over.
     if (mine && mine.msUserId === args.msUserId) {

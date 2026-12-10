@@ -11,6 +11,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { requireMember } from "./lib/authz";
+import { requireConnection } from "./lib/connections";
 import { addUploadToLibrary } from "./lib/library";
 import {
   folderPathOf,
@@ -87,16 +88,7 @@ export const removeFolder = mutation({
 export const mine = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await ctx.db
-      .query("oneDriveConnections")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", args.organizationId).eq("userId", userId),
-      )
-      .unique();
-    if (!row) {
-      throw new ConvexError({ code: "not_connected", message: "Connect your OneDrive first." });
-    }
+    const row = await requireConnection(ctx, "oneDriveConnections", args.organizationId);
     return { row, folders: await foldersOf(ctx, row._id) };
   },
 });

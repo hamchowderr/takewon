@@ -125,3 +125,73 @@ export function sendShown<T extends Doc<"dropboxSends"> | Doc<"oneDriveSends">>(
     error: one.error ?? null,
   };
 }
+
+/** Tables of accounts each member connects for themselves, found by member. */
+type MemberConnectionTable =
+  | "dropboxConnections"
+  | "oneDriveConnections"
+  | "googleDriveConnections"
+  | "microsoftConnections"
+  | "googleMeetConnections";
+
+/** What a member is told when they have not connected that account yet. */
+const CONNECT_FIRST: Record<MemberConnectionTable, string> = {
+  dropboxConnections: "Connect your Dropbox first.",
+  oneDriveConnections: "Connect your OneDrive first.",
+  googleDriveConnections: "Connect your Google Drive first.",
+  microsoftConnections: "Connect your Microsoft account first.",
+  googleMeetConnections: "Connect your Google account first.",
+};
+
+/** The calling member's own connection on the team, or null when they have none. */
+export async function myConnection<T extends MemberConnectionTable>(
+  ctx: QueryCtx,
+  table: T,
+  organizationId: string,
+): Promise<Doc<T> | null>;
+export async function myConnection(
+  ctx: QueryCtx,
+  table: MemberConnectionTable,
+  organizationId: string,
+) {
+  const { userId } = await requireMember(ctx, organizationId);
+  return await ctx.db
+    .query(table)
+    .withIndex("by_member", (q) => q.eq("organizationId", organizationId).eq("userId", userId))
+    .unique();
+}
+
+/** The calling member's own connection on the team; refuses when they have not connected. */
+export async function requireConnection<T extends MemberConnectionTable>(
+  ctx: QueryCtx,
+  table: T,
+  organizationId: string,
+): Promise<Doc<T>> {
+  const row = await myConnection(ctx, table, organizationId);
+  if (!row) throw new ConvexError({ code: "not_connected", message: CONNECT_FIRST[table] });
+  return row;
+}
+
+/**
+ * Whether an account that just signed in may be saved for this member, as the result
+ * Settings shows: "not_member" when they left the team, "taken" when the account is
+ * connected on another team, "taken_here" when a teammate has it. Null: go ahead.
+ * `holders` are the connections already made with the same account.
+ */
+export async function refuseAccount(
+  ctx: Pick<MutationCtx, "runQuery">,
+  args: { organizationId: string; userId: string },
+  holders: { organizationId: string; userId: string }[],
+): Promise<"not_member" | "taken" | "taken_here" | null> {
+  const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
+    userId: args.userId,
+    organizationId: args.organizationId,
+  });
+  if (!role) return "not_member";
+  // One account belongs to one team, so each file or recording has one home.
+  for (const one of holders) {
+    if (one.organizationId !== args.organizationId) return "taken";
+    if (one.userId !== args.userId) return "taken_here";
+  }
+  return null;
+}

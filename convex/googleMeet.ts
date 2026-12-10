@@ -16,7 +16,13 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { beginLink, othersOnTeam, takeLinkStart } from "./lib/connections";
+import {
+  beginLink,
+  othersOnTeam,
+  myConnection,
+  requireConnection,
+  takeLinkStart,
+} from "./lib/connections";
 import {
   finishGoogleLink,
   googleAccountRefusal,
@@ -159,28 +165,11 @@ export const startLink = mutation({
   },
 });
 
-async function myConnection(
-  ctx: MutationCtx,
-  organizationId: string,
-): Promise<Doc<"googleMeetConnections"> | null> {
-  const { userId } = await requireMember(ctx, organizationId);
-  return await ctx.db
-    .query("googleMeetConnections")
-    .withIndex("by_member", (q) => q.eq("organizationId", organizationId).eq("userId", userId))
-    .unique();
-}
-
 /** Whether new recordings of the caller's meetings come in by themselves. */
 export const setAutoImport = mutation({
   args: { organizationId: v.string(), autoImport: v.boolean() },
   handler: async (ctx, args) => {
-    const mine = await myConnection(ctx, args.organizationId);
-    if (!mine) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Google account first.",
-      });
-    }
+    const mine = await requireConnection(ctx, "googleMeetConnections", args.organizationId);
     // Switched back on: from now, not every recording made while it was off.
     await ctx.db.patch(mine._id, {
       autoImport: args.autoImport,
@@ -193,13 +182,7 @@ export const setAutoImport = mutation({
 export const setIncludeShared = mutation({
   args: { organizationId: v.string(), includeShared: v.boolean() },
   handler: async (ctx, args) => {
-    const mine = await myConnection(ctx, args.organizationId);
-    if (!mine) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Google account first.",
-      });
-    }
+    const mine = await requireConnection(ctx, "googleMeetConnections", args.organizationId);
     // From now on: switching it on does not pull in everything ever shared. Those are
     // in "Find recordings".
     await ctx.db.patch(mine._id, {
@@ -212,7 +195,7 @@ export const setIncludeShared = mutation({
 export const disconnect = mutation({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const mine = await myConnection(ctx, args.organizationId);
+    const mine = await myConnection(ctx, "googleMeetConnections", args.organizationId);
     if (!mine) return;
     await ctx.db.delete(mine._id);
     // Google is told too, so the app no longer has the account's sign-in.
@@ -668,19 +651,7 @@ async function broughtFiles(
 export const mine = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await ctx.db
-      .query("googleMeetConnections")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", args.organizationId).eq("userId", userId),
-      )
-      .unique();
-    if (!row) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Google account first.",
-      });
-    }
+    const row = await requireConnection(ctx, "googleMeetConnections", args.organizationId);
     return { connectionId: row._id };
   },
 });

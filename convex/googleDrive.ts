@@ -13,7 +13,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { beginLink, othersOnTeam, takeLinkStart } from "./lib/connections";
+import { beginLink, othersOnTeam, takeLinkStart, requireConnection } from "./lib/connections";
 import {
   finishGoogleLink,
   googleAccountRefusal,
@@ -348,11 +348,7 @@ async function listAll(
 export const mine = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await findMine(ctx, args.organizationId, userId);
-    if (!row) {
-      throw new ConvexError({ code: "not_connected", message: "Connect your Google Drive first." });
-    }
+    const row = await requireConnection(ctx, "googleDriveConnections", args.organizationId);
     return { row, folders: await foldersOf(ctx, row._id) };
   },
 });
@@ -660,11 +656,7 @@ export const removeFolder = mutation({
 export const setAutoImport = mutation({
   args: { organizationId: v.string(), autoImport: v.boolean() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await findMine(ctx, args.organizationId, userId);
-    if (!row) {
-      throw new ConvexError({ code: "not_connected", message: "Connect your Google Drive first." });
-    }
+    const row = await requireConnection(ctx, "googleDriveConnections", args.organizationId);
     // Switched back on: from now, not everything added while it was off. The next check
     // starts Drive's changes afresh.
     await ctx.db.patch(row._id, {

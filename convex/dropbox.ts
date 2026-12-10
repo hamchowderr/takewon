@@ -4,7 +4,13 @@ import { action, internalAction, mutation, query } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
 import { sendSwitch, setSendSwitch } from "./lib/driveSend";
 import { bucketOf, presign } from "./lib/bucket";
-import { beginLink, importShown, othersOnTeam, sendShown } from "./lib/connections";
+import {
+  beginLink,
+  importShown,
+  othersOnTeam,
+  sendShown,
+  requireConnection,
+} from "./lib/connections";
 import { decryptSecret } from "./lib/crypto";
 import {
   type DropboxEntry,
@@ -115,11 +121,7 @@ export const startLink = mutation({
 export const setAutoImport = mutation({
   args: { organizationId: v.string(), autoImport: v.boolean() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const mine = await findMine(ctx, args.organizationId, userId);
-    if (!mine) {
-      throw new ConvexError({ code: "not_connected", message: "Connect your Dropbox first." });
-    }
+    const mine = await requireConnection(ctx, "dropboxConnections", args.organizationId);
     await ctx.db.patch(mine._id, { autoImport: args.autoImport });
     // Switched back on: what was added while it was off waits to be brought in by hand.
     if (args.autoImport && !mine.autoImport) {

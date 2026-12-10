@@ -1,9 +1,8 @@
-import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { requireMember } from "./lib/authz";
-import { spendLinkStart } from "./lib/connections";
+import { spendLinkStart, requireConnection, refuseAccount } from "./lib/connections";
 import { encryptSecret } from "./lib/crypto";
 import {} from "./lib/microsoft";
 import {
@@ -53,20 +52,15 @@ export const saveConnection = internalMutation({
   },
   returns: v.string(),
   handler: async (ctx, args) => {
-    const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
-      userId: args.userId,
-      organizationId: args.organizationId,
-    });
-    if (!role) return "not_member";
-    // One Microsoft account belongs to one team, so each recording has one home.
-    const elsewhere = await ctx.db
-      .query("microsoftConnections")
-      .withIndex("by_ms_user", (q) => q.eq("msUserId", args.msUserId))
-      .take(10);
-    for (const one of elsewhere) {
-      if (one.organizationId !== args.organizationId) return "taken";
-      if (one.userId !== args.userId) return "taken_here";
-    }
+    const refused = await refuseAccount(
+      ctx,
+      args,
+      await ctx.db
+        .query("microsoftConnections")
+        .withIndex("by_ms_user", (q) => q.eq("msUserId", args.msUserId))
+        .take(10),
+    );
+    if (refused) return refused;
     const mine = await findMine(ctx, args.organizationId, args.userId);
     // The same account signing in again keeps its watch and folder; another starts over.
     const same = mine?.msUserId === args.msUserId ? mine : null;
@@ -192,19 +186,7 @@ export const patchConnection = internalMutation({
 export const mine = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await ctx.db
-      .query("microsoftConnections")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", args.organizationId).eq("userId", userId),
-      )
-      .unique();
-    if (!row) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Microsoft account first.",
-      });
-    }
+    const row = await requireConnection(ctx, "microsoftConnections", args.organizationId);
     const imports = await ctx.db
       .query("microsoftImports")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
