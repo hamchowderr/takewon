@@ -67,7 +67,6 @@ const OVER_LIMIT = [
   "convex/googleDrive.ts",
   "convex/googleMeet.test.ts",
   "convex/googleMeet.ts",
-  "convex/http.ts",
   "convex/jobs.ts",
   "convex/library.test.ts",
   "convex/mcp.test.ts",
