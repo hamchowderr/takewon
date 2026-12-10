@@ -70,9 +70,10 @@ function fakeApi(over: Partial<RunApi> = {}) {
     }),
     open: vi.fn(async () => {}),
     connectCloudflare: vi.fn(async () => {}),
-    cloudflareBucket: vi.fn(async (name: string) => ({
+    cloudflareBuckets: vi.fn(async (): Promise<string[]> => []),
+    cloudflareBucket: vi.fn(async (name: string, existing: string) => ({
       endpoint: "https://acct.r2.cloudflarestorage.com",
-      bucket: `${name || "takewon"}-videos`,
+      bucket: existing || `${name || "takewon"}-videos`,
       accessKey: "token-id",
       secretKey: "hashed",
       region: "",
@@ -521,7 +522,7 @@ describe("running it on this computer", () => {
       ),
     );
     expect(api.connectCloudflare).toHaveBeenCalledTimes(1);
-    expect(api.cloudflareBucket).toHaveBeenCalledWith(NAME.toLowerCase());
+    expect(api.cloudflareBucket).toHaveBeenCalledWith(NAME.toLowerCase(), "");
     expect($<HTMLInputElement>(root, "[name=endpoint]").value).toBe(
       "https://acct.r2.cloudflarestorage.com",
     );
@@ -545,6 +546,43 @@ describe("running it on this computer", () => {
     await vi.waitFor(() => expect(api.open).toHaveBeenCalledWith(MADE.dashboard));
     expect(api.tunnel).toHaveBeenCalledWith("", DOMAIN, NAME.toLowerCase());
     expect(ran).toEqual(STEPS.map(({ step }) => step));
+  });
+
+  test("after Connect Cloudflare, the person picks one of their buckets and types nothing", async () => {
+    const { api } = fakeApi({ cloudflareBuckets: vi.fn(async () => ["archive", "podcast"]) });
+    const { root } = await render(api);
+    goTo(root, "storage");
+    const connect = $<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect");
+    connect.click();
+    await vi.waitFor(() => expect(connect.textContent).toBe("Use this bucket"));
+    expect(api.cloudflareBucket).not.toHaveBeenCalled();
+    expect($<HTMLElement>(root, ".cf-pick").hidden).toBe(false);
+    const pick = $<HTMLSelectElement>(root, "[name=cfBucket]");
+    expect([...pick.options].map((o) => o.textContent)).toEqual([
+      "archive",
+      "podcast",
+      "Make a new bucket",
+    ]);
+    pick.value = "podcast";
+    connect.click();
+    await vi.waitFor(() => expect(connect.textContent).toBe("Connected"));
+    expect(api.connectCloudflare).toHaveBeenCalledTimes(1);
+    expect(api.cloudflareBucket).toHaveBeenCalledWith(NAME.toLowerCase(), "podcast");
+    expect($<HTMLInputElement>(root, "[name=bucket]").value).toBe("podcast");
+    expect($<HTMLElement>(root, ".cf-pick").hidden).toBe(true);
+  });
+
+  test("Make a new bucket still makes one when the person has others", async () => {
+    const { api } = fakeApi({ cloudflareBuckets: vi.fn(async () => ["archive"]) });
+    const { root } = await render(api);
+    goTo(root, "storage");
+    const connect = $<HTMLButtonElement>(root, ".connect-cloudflare .cf-connect");
+    connect.click();
+    await vi.waitFor(() => expect(connect.textContent).toBe("Use this bucket"));
+    $<HTMLSelectElement>(root, "[name=cfBucket]").value = "";
+    connect.click();
+    await vi.waitFor(() => expect(connect.textContent).toBe("Connected"));
+    expect(api.cloudflareBucket).toHaveBeenCalledWith(NAME.toLowerCase(), "");
   });
 
   test("says why Cloudflare didn't connect and lets the person try again", async () => {

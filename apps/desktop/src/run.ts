@@ -114,7 +114,9 @@ export type RunApi = {
   /** Signs in to Cloudflare in the browser and waits for Allow (cloudflare_login.rs). */
   connectCloudflare: () => Promise<void>;
   /** Makes the bucket and its keys on the connected Cloudflare account (r2.rs). */
-  cloudflareBucket: (name: string) => Promise<Storage>;
+  cloudflareBucket: (name: string, existing: string) => Promise<Storage>;
+  /** The R2 buckets already in the connected Cloudflare account (r2.rs). */
+  cloudflareBuckets: () => Promise<string[]>;
   /** The domains a Cloudflare token (or the connected account, when empty) can use. */
   domains: (token: string) => Promise<Domain[]>;
   /** Makes the tunnel and the names, and gives back the addresses. */
@@ -264,11 +266,15 @@ export async function startRun(
             <h2 id="storage-title">Storage</h2>
             <p class="hint">${NAME} works on your videos here and keeps them in your own bucket.</p>
             <div class="connect-cloudflare">
+              <label class="field cf-pick" hidden>
+                <span>Bucket for your videos</span>
+                <select name="cfBucket"></select>
+              </label>
               <button type="button" class="primary cf-connect">Connect Cloudflare</button>
               <p class="hint cf-status" role="status">
-                Sign in to Cloudflare and click Allow. ${NAME} makes an R2 bucket and its keys, and
-                later your addresses. R2 needs a card on your Cloudflare account, even for the free
-                10 GB.
+                Sign in to Cloudflare and click Allow. ${NAME} uses one of your R2 buckets or makes
+                one, makes its keys, and later your addresses. R2 needs a card on your Cloudflare
+                account, even for the free 10 GB.
               </p>
             </div>
             <details class="own-keys">
@@ -739,10 +745,13 @@ export async function startRun(
     await run();
   });
 
-  // "Connect Cloudflare": sign in, then make the bucket and fill in its fields.
+  // "Connect Cloudflare": sign in, pick one of the person's buckets or make one, then
+  // make its keys and fill in the fields.
   let cloudflareConnected = false;
   const connectButton = form.querySelector<HTMLButtonElement>(".connect-cloudflare .cf-connect")!;
   const cfStatus = form.querySelector<HTMLElement>(".cf-status")!;
+  const cfPick = form.querySelector<HTMLElement>(".cf-pick")!;
+  const cfBucket = form.querySelector<HTMLSelectElement>("[name=cfBucket]")!;
   const ownKeys = form.querySelector<HTMLDetailsElement>(".own-keys")!;
   connectButton.addEventListener("click", async () => {
     showError(formError, null);
@@ -753,9 +762,28 @@ export async function startRun(
         cfStatus.textContent = "Finish in your browser: sign in and click Allow.";
         await api.connectCloudflare();
         cloudflareConnected = true;
+        const theirs = await api.cloudflareBuckets();
+        if (theirs.length > 0) {
+          cfBucket.replaceChildren(
+            ...theirs.map((name) =>
+              Object.assign(document.createElement("option"), { value: name, textContent: name }),
+            ),
+            Object.assign(document.createElement("option"), {
+              value: "",
+              textContent: "Make a new bucket",
+            }),
+          );
+          cfPick.hidden = false;
+          cfStatus.textContent =
+            "Connected. Pick the bucket for your videos, or make a new one. Files already in it stay as they are.";
+          connectButton.textContent = "Use this bucket";
+          connectButton.disabled = false;
+          return;
+        }
       }
-      connectButton.textContent = "Making the bucket…";
-      const made = await api.cloudflareBucket(input("tunnelName").value.trim());
+      const existing = cfPick.hidden ? "" : cfBucket.value;
+      connectButton.textContent = existing ? "Setting up the bucket…" : "Making the bucket…";
+      const made = await api.cloudflareBucket(input("tunnelName").value.trim(), existing);
       input("endpoint").value = made.endpoint;
       input("bucket").value = made.bucket;
       input("region").value = made.region;
@@ -764,16 +792,19 @@ export async function startRun(
       cfStatus.textContent = `Connected. Your bucket ${made.bucket} and its keys are ready.`;
       connectButton.textContent = "Connected";
       connectButton.classList.replace("primary", "secondary");
+      cfPick.hidden = true;
       ownKeys.open = false;
       input("cfToken").closest<HTMLElement>(".field")!.hidden = true;
     } catch (problem) {
       showError(formError, message(problem));
       cfStatus.textContent = cloudflareConnected
-        ? "Cloudflare is connected, but the bucket isn't made yet. Fix what it says, then try again."
+        ? "Cloudflare is connected, but the bucket isn't ready yet. Fix what it says, then try again."
         : "Cloudflare isn't connected. Try again, or enter the keys yourself.";
-      connectButton.textContent = cloudflareConnected
-        ? "Make the bucket again"
-        : "Connect Cloudflare";
+      connectButton.textContent = !cloudflareConnected
+        ? "Connect Cloudflare"
+        : cfPick.hidden
+          ? "Make the bucket again"
+          : "Use this bucket";
       connectButton.disabled = false;
     }
   });

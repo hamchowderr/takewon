@@ -1257,15 +1257,33 @@ async fn cloudflare_bucket(
     places: State<'_, Places>,
     login: State<'_, CloudflareLogin>,
     name: String,
+    existing: String,
 ) -> Result<stack::Storage, String> {
     from_home(&window, &places)?;
+    let cloudflare = connected(&login)?;
+    let account = r2::account(&cloudflare).await?;
+    r2::make(&cloudflare, &account, &name, Some(&existing)).await
+}
+
+/// The buckets already in the connected Cloudflare account.
+#[tauri::command]
+async fn cloudflare_buckets(
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
+) -> Result<Vec<String>, String> {
+    from_home(&window, &places)?;
+    let cloudflare = connected(&login)?;
+    let account = r2::account(&cloudflare).await?;
+    r2::buckets(&cloudflare, &account).await
+}
+
+fn connected(login: &CloudflareLogin) -> Result<tunnel::Cloudflare, String> {
     let token = login.token("");
     if token.is_empty() {
         return Err("Connect Cloudflare first.".into());
     }
-    let cloudflare = tunnel::Cloudflare::new(tunnel::API, &token)?;
-    let account = r2::account(&cloudflare).await?;
-    r2::make(&cloudflare, &account, &name).await
+    tunnel::Cloudflare::new(tunnel::API, &token)
 }
 
 /// The domains a Cloudflare token can give addresses on.
@@ -1445,6 +1463,7 @@ pub fn run() {
             stack_saved,
             connect_cloudflare,
             cloudflare_bucket,
+            cloudflare_buckets,
             cloudflare_domains,
             make_tunnel,
             back_up_stack,

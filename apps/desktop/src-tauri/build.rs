@@ -41,6 +41,7 @@ fn main() {
             "stack_saved",
             "connect_cloudflare",
             "cloudflare_bucket",
+            "cloudflare_buckets",
             "cloudflare_domains",
             "make_tunnel",
             "back_up_stack",

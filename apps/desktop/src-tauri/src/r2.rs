@@ -1,6 +1,6 @@
 //! Makes the bucket the toolkit keeps videos in, on the person's own Cloudflare account,
 //! after they connect Cloudflare (cloudflare_login.rs): an R2 bucket, browser uploads
-//! allowed on it (CORS), unfinished uploads cleaned up after a day, and keys that can
+//! allowed on it (CORS), unfinished uploads cleaned up after 7 days, and keys that can
 //! reach only this bucket. The keys are an account token: its id is the access key and the
 //! SHA-256 of its value is the secret key, as Cloudflare documents for R2.
 
@@ -24,6 +24,62 @@ struct Account {
 struct Group {
     id: String,
     name: String,
+}
+
+#[derive(Deserialize)]
+struct Bucket {
+    name: String,
+    #[serde(default)]
+    jurisdiction: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Buckets {
+    #[serde(default)]
+    buckets: Vec<Bucket>,
+}
+
+#[derive(Deserialize, Default)]
+struct Rules {
+    #[serde(default)]
+    rules: Vec<Value>,
+}
+
+/// Lets browsers send files straight to the bucket (the dashboard's uploads).
+fn upload_rule() -> Value {
+    json!({
+        "allowed": {
+            "methods": ["GET", "PUT", "POST", "HEAD"],
+            "origins": ["*"],
+            "headers": ["*"],
+        },
+        "exposeHeaders": ["ETag"],
+        "maxAgeSeconds": 3600,
+    })
+}
+
+const CLEANUP: &str = "Clean up unfinished uploads";
+
+fn cleanup_rule() -> Value {
+    json!({
+        "id": CLEANUP,
+        "enabled": true,
+        "conditions": { "prefix": "" },
+        "abortMultipartUploadsTransition": {
+            // 7 days, so "Carry on" in the Library can still finish a stopped upload.
+            "condition": { "type": "Age", "maxAge": 604800 },
+        },
+    })
+}
+
+/// A rule already there that lets browsers upload from anywhere.
+fn allows_uploads(rule: &Value) -> bool {
+    let has = |list: &str, item: &str| {
+        rule["allowed"][list]
+            .as_array()
+            .is_some_and(|items| items.iter().any(|value| value == item))
+    };
+    has("methods", "PUT") && has("origins", "*")
 }
 
 #[derive(Deserialize)]
@@ -77,65 +133,104 @@ pub async fn account(cloudflare: &Cloudflare) -> Result<String, String> {
         .ok_or_else(|| "This Cloudflare login has no account to make the bucket in.".into())
 }
 
-/// Makes the bucket (or uses it again), sets it up, and makes keys for it.
-pub async fn make(cloudflare: &Cloudflare, account: &str, name: &str) -> Result<Storage, String> {
-    let bucket = bucket_name(name);
+/// The buckets already in the account, so the person can pick one. Buckets kept in a
+/// jurisdiction (such as the EU) have another address and are left out.
+pub async fn buckets(cloudflare: &Cloudflare, account: &str) -> Result<Vec<String>, String> {
+    let list: Buckets = cloudflare
+        .call(
+            reqwest::Method::GET,
+            &format!("/accounts/{account}/r2/buckets?per_page=1000"),
+            None,
+        )
+        .await
+        .map_err(|_| {
+            "Cloudflare didn't list your buckets. Turn on R2 in your Cloudflare dashboard (it asks for a card, even for the free 10 GB), then try again.".to_string()
+        })?;
+    let mut names: Vec<String> = list
+        .buckets
+        .into_iter()
+        .filter(|bucket| {
+            matches!(
+                bucket.jurisdiction.as_deref(),
+                None | Some("default") | Some("")
+            )
+        })
+        .map(|bucket| bucket.name)
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
+/// Rules already on the bucket, or none when it has none yet.
+async fn rules(cloudflare: &Cloudflare, path: &str) -> Rules {
+    cloudflare
+        .call(reqwest::Method::GET, path, None)
+        .await
+        .unwrap_or_default()
+}
+
+/// Uses the bucket the person picked (`existing`), or makes one named after the copy (or
+/// uses it again), sets it up, and makes keys for it. Rules already on a bucket are kept:
+/// the upload and cleanup rules are added beside them.
+pub async fn make(
+    cloudflare: &Cloudflare,
+    account: &str,
+    name: &str,
+    existing: Option<&str>,
+) -> Result<Storage, String> {
     let buckets = format!("/accounts/{account}/r2/buckets");
-    let made: Result<Value, String> = cloudflare
-        .call(
-            reqwest::Method::POST,
-            &buckets,
-            Some(json!({ "name": bucket })),
-        )
-        .await;
-    if let Err(problem) = made {
-        // Made on an earlier try: use it again. Anything else (R2 not turned on yet, no
-        // card on the account) is what Cloudflare said.
-        let there: Result<Value, String> = cloudflare
-            .call(reqwest::Method::GET, &format!("{buckets}/{bucket}"), None)
-            .await;
-        if there.is_err() {
-            let said = problem
-                .strip_prefix("Cloudflare said: ")
-                .unwrap_or("")
-                .trim();
-            return Err(format!(
-                "Cloudflare didn't make the bucket.{}{} Turn on R2 in your Cloudflare dashboard (it asks for a card, even for the free 10 GB), then try again.",
-                if said.is_empty() { "" } else { " It said: " },
-                said
-            ));
+    let bucket = match existing.map(str::trim).filter(|picked| !picked.is_empty()) {
+        Some(picked) => picked.to_string(),
+        None => {
+            let bucket = bucket_name(name);
+            let made: Result<Value, String> = cloudflare
+                .call(
+                    reqwest::Method::POST,
+                    &buckets,
+                    Some(json!({ "name": bucket })),
+                )
+                .await;
+            if let Err(problem) = made {
+                // Made on an earlier try: use it again. Anything else (R2 not turned on
+                // yet, no card on the account) is what Cloudflare said.
+                let there: Result<Value, String> = cloudflare
+                    .call(reqwest::Method::GET, &format!("{buckets}/{bucket}"), None)
+                    .await;
+                if there.is_err() {
+                    let said = problem
+                        .strip_prefix("Cloudflare said: ")
+                        .unwrap_or("")
+                        .trim();
+                    return Err(format!(
+                        "Cloudflare didn't make the bucket.{}{} Turn on R2 in your Cloudflare dashboard (it asks for a card, even for the free 10 GB), then try again.",
+                        if said.is_empty() { "" } else { " It said: " },
+                        said
+                    ));
+                }
+            }
+            bucket
         }
+    };
+    let cors = format!("{buckets}/{bucket}/cors");
+    let mut kept = rules(cloudflare, &cors).await.rules;
+    if !kept.iter().any(allows_uploads) {
+        kept.push(upload_rule());
+        let _: Value = cloudflare
+            .call(reqwest::Method::PUT, &cors, Some(json!({ "rules": kept })))
+            .await?;
     }
-    let _: Value = cloudflare
-        .call(
-            reqwest::Method::PUT,
-            &format!("{buckets}/{bucket}/cors"),
-            Some(json!({ "rules": [{
-                "allowed": {
-                    "methods": ["GET", "PUT", "POST", "HEAD"],
-                    "origins": ["*"],
-                    "headers": ["*"],
-                },
-                "exposeHeaders": ["ETag"],
-                "maxAgeSeconds": 3600,
-            }] })),
-        )
-        .await?;
-    let _: Value = cloudflare
-        .call(
-            reqwest::Method::PUT,
-            &format!("{buckets}/{bucket}/lifecycle"),
-            Some(json!({ "rules": [{
-                "id": "Clean up unfinished uploads",
-                "enabled": true,
-                "conditions": { "prefix": "" },
-                "abortMultipartUploadsTransition": {
-                    // 7 days, so "Carry on" in the Library can still finish a stopped upload.
-                    "condition": { "type": "Age", "maxAge": 604800 },
-                },
-            }] })),
-        )
-        .await?;
+    let lifecycle = format!("{buckets}/{bucket}/lifecycle");
+    let mut kept = rules(cloudflare, &lifecycle).await.rules;
+    if !kept.iter().any(|rule| rule["id"] == CLEANUP) {
+        kept.push(cleanup_rule());
+        let _: Value = cloudflare
+            .call(
+                reqwest::Method::PUT,
+                &lifecycle,
+                Some(json!({ "rules": kept })),
+            )
+            .await?;
+    }
     let groups: Vec<Group> = cloudflare
         .call(
             reqwest::Method::GET,
@@ -219,7 +314,7 @@ mod tests {
         let (base, log) = fake(cloudflare_side).await;
         let cloudflare = Cloudflare::new(&base, "cf-token").unwrap();
         let account = account(&cloudflare).await.unwrap();
-        let storage = make(&cloudflare, &account, "Studio").await.unwrap();
+        let storage = make(&cloudflare, &account, "Studio", None).await.unwrap();
         assert_eq!(
             storage,
             Storage {
@@ -262,7 +357,7 @@ mod tests {
     async fn uses_the_bucket_again_when_it_was_made_before() {
         let (base, _) = fake(already_made).await;
         let cloudflare = Cloudflare::new(&base, "cf-token").unwrap();
-        let storage = make(&cloudflare, "acc1", "Studio").await.unwrap();
+        let storage = make(&cloudflare, "acc1", "Studio", None).await.unwrap();
         assert_eq!(storage.bucket, "studio-videos");
     }
 
@@ -280,7 +375,65 @@ mod tests {
     async fn says_to_turn_on_r2_when_the_account_has_not() {
         let (base, _) = fake(no_r2).await;
         let cloudflare = Cloudflare::new(&base, "cf-token").unwrap();
-        let problem = make(&cloudflare, "acc1", "Studio").await.unwrap_err();
+        let problem = make(&cloudflare, "acc1", "Studio", None).await.unwrap_err();
         assert!(problem.contains("Turn on R2"), "{problem}");
+    }
+
+    fn has_buckets(request: &str, body: &Value) -> (u16, Value) {
+        match request {
+            "GET /accounts/acc1/r2/buckets?per_page=1000" => ok(json!({ "buckets": [
+                { "name": "podcast", "creation_date": "2026-01-01" },
+                { "name": "archive", "creation_date": "2026-01-02", "jurisdiction": "default" },
+                { "name": "eu-files", "creation_date": "2026-01-03", "jurisdiction": "eu" },
+            ] })),
+            "GET /accounts/acc1/r2/buckets/podcast/cors" => ok(json!({ "rules": [{
+                "allowed": { "methods": ["GET"], "origins": ["https://mysite.com"] },
+            }] })),
+            "PUT /accounts/acc1/r2/buckets/podcast/cors" => ok(json!({})),
+            "GET /accounts/acc1/r2/buckets/podcast/lifecycle" => ok(json!({ "rules": [
+                { "id": "Clean up unfinished uploads", "enabled": true },
+            ] })),
+            r if r.starts_with("POST /accounts/acc1/r2/buckets") => {
+                panic!("made a bucket when one was picked")
+            }
+            _ => cloudflare_side(request, body),
+        }
+    }
+
+    #[tokio::test]
+    async fn lists_the_buckets_already_there_except_other_jurisdictions() {
+        let (base, _) = fake(has_buckets).await;
+        let cloudflare = Cloudflare::new(&base, "cf-token").unwrap();
+        assert_eq!(
+            buckets(&cloudflare, "acc1").await.unwrap(),
+            vec!["archive".to_string(), "podcast".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn uses_the_picked_bucket_and_keeps_its_rules() {
+        let (base, log) = fake(has_buckets).await;
+        let cloudflare = Cloudflare::new(&base, "cf-token").unwrap();
+        let storage = make(&cloudflare, "acc1", "Studio", Some("podcast"))
+            .await
+            .unwrap();
+        assert_eq!(storage.bucket, "podcast");
+        assert_eq!(storage.access_key, "key-id");
+        let log = log.lock().unwrap().join("\n");
+        // The person's own rule stays, and the upload rule is added beside it.
+        assert!(log.contains("https://mysite.com"), "{log}");
+        assert!(
+            log.contains(r#""methods":["GET","PUT","POST","HEAD"]"#),
+            "{log}"
+        );
+        // The cleanup rule was there already: the lifecycle isn't touched.
+        assert!(
+            !log.contains("PUT /accounts/acc1/r2/buckets/podcast/lifecycle"),
+            "{log}"
+        );
+        assert!(
+            log.contains(r#""com.cloudflare.edge.r2.bucket.acc1_default_podcast":"*""#),
+            "{log}"
+        );
     }
 }
