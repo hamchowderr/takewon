@@ -14,8 +14,10 @@ import {
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { reportRunEnd } from "./hooks";
-import { advance, failStep, startRun } from "./runner";
+import { advance } from "./runner";
 import { teamEnabledWithTrigger, triggersOfKind } from "./triggers";
+import { failStep } from "./runNodes";
+import { startRun } from "./runStart";
 
 /** The automations that led to a run, itself last. Older runs only know themselves. */
 export function chainOf(run: Doc<"runs">): Id<"automations">[] {

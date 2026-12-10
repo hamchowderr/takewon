@@ -3,9 +3,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Doc } from "./_generated/dataModel";
 import { itemKind } from "./lib/items";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
 import { connectToolkit } from "./test.toolkit";
+import { startRun } from "./lib/runStart";
 
 type Node = Doc<"automations">["nodes"][number];
 

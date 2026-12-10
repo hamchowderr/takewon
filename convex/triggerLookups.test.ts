@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { startRun } from "./lib/runner";
+
 import { teamEnabledWithTrigger } from "./lib/triggers";
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 type Node = Doc<"automations">["nodes"][number];
 type Trigger = Doc<"automations">["trigger"];

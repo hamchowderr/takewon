@@ -2,9 +2,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Doc } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import { fileNames, nowIn } from "./agentStep";
-import { templateSteps } from "./lib/runner";
+
 import { isStuck, STUCK_AFTER_MS } from "./stuck";
 import { addPerson, addTeam, backend } from "./test.setup";
+import { templateSteps } from "./lib/runNodes";
 
 type Node = Doc<"automations">["nodes"][number];
 

@@ -5,8 +5,9 @@ import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { finishPlacing, isPlaceKind } from "./lib/motion";
 import { heardFrom, MAX_WORDS, wordsFor } from "./lib/moments";
-import { advance, failStep } from "./lib/runner";
+import { advance } from "./lib/runner";
 import { readWordsFile } from "./moments";
+import { failStep } from "./lib/runNodes";
 
 /**
  * The "place" stage of Add Motion Graphics and Add Sound Effects (see lib/motion.ts):

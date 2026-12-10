@@ -34,7 +34,7 @@ import { collectUrls, handOutputNames, outputNamesOf } from "./lib/outputs";
 import { brandOf, enqueueJob, pump, releaseEndedJob, startJob, waitReason } from "./lib/queue";
 import { toolkitPool } from "./lib/pools";
 import { vStartArgs } from "convex-fair-queue";
-import { onJobFinished } from "./lib/runner";
+
 import { COULD_NOT_BRING_IN, onLinkJobFinished, shownFailure, siteOf } from "./links";
 import { onLookJobFinished } from "./looks";
 import { onStylePreviewJob } from "./stylePreviews";
@@ -60,6 +60,7 @@ import {
 import { downloadUrlFor as oneDriveDownloadUrlFor, onOneDriveJobFinished } from "./oneDriveFiles";
 import { OneDriveSignInError } from "./oneDrive";
 import { downloadHeadersFor, onZoomJobFinished, ZoomSignInError } from "./zoom";
+import { onJobFinished } from "./lib/runFinish";
 
 // A Convex document holds at most 1 MB, so a larger result is kept as its links only.
 const MAX_RESULT_CHARS = 700_000;

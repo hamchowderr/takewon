@@ -12,9 +12,10 @@ import {
   STATUSES,
 } from "./lib/packages";
 import { projectOf, putInSlot, slotMoved } from "./lib/projects";
-import { startRun } from "./lib/runner";
+
 import { removeStoryboard } from "./lib/storyboards";
 import { deliverableKindValidator, deliverableStatusValidator } from "./tables/validators";
+import { startRun } from "./lib/runStart";
 
 /** The most projects a team's list shows, and the longest name one can have. */
 const LISTED = 200;

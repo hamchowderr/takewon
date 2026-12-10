@@ -66,7 +66,7 @@ import { FEATURE_LABELS, type Feature } from "@takewon/license";
 import { planFor } from "./lib/plan";
 import { isMember, requireMember } from "./lib/authz";
 import { brandAndMusicOf, brandOf } from "./lib/queue";
-import { startRun, startedForUpload } from "./lib/runner";
+
 import { withTeamSteps } from "./lib/teamSteps";
 import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "./lib/mcpChatgpt";
 import { deleteVersions, recordVersion } from "./lib/versions";
@@ -89,6 +89,7 @@ import {
   triggersOfKind,
   watchStartOf,
 } from "./lib/triggers";
+import { startRun, startedForUpload } from "./lib/runStart";
 
 const READ_LINK_SECONDS = 7 * 24 * 60 * 60;
 

@@ -157,7 +157,7 @@ describe("automations on a file", () => {
 
     // A run another one started counts as run on the file too.
     const child = await t.run(async (ctx) => {
-      const { startRun } = await import("./lib/runner");
+      const { startRun } = await import("./lib/runStart");
       const automation = (await ctx.db.get(made.automationId!))!;
       const started = await startRun(ctx, automation, "finished", {}, null, {
         parent: { runId, chain: [automation._id] },

@@ -7,9 +7,10 @@ import { notify } from "./alerts";
 import { finishedFilesOf } from "./chain";
 import { type DeliverableKind, type DeliverableStatus, fileKindOf, slotProblem } from "./packages";
 import { CLIP_LIMIT, VERSION_LIMIT } from "./reviews";
-import { startRun } from "./runner";
+
 import { teamEnabledWithTrigger, triggersOfKind } from "./triggers";
 import { toReviewChannels } from "./reviewChannels";
+import { startRun } from "./runStart";
 
 /** The project's review room, opened the first time a slot gets a version. */
 async function roomFor(ctx: MutationCtx, project: Doc<"projects">): Promise<Doc<"reviews">> {

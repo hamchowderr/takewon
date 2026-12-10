@@ -6,7 +6,7 @@ import type { QueryCtx } from "../_generated/server";
 import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "./mcpChatgpt";
 import { approvalView } from "./approvals.paid";
 import { membersOf, type TeamMembers } from "./members";
-import { incomingFiles } from "./runner";
+import { incomingFiles } from "./runStart";
 
 /**
  * The dashboard as an MCP server, at <Convex site>/mcp. An agent signs in with OAuth as a

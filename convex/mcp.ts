@@ -11,7 +11,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { CHATGPT_EDITS, CHATGPT_STEPS, NOT_IN_CHATGPT } from "./lib/mcpChatgpt";
 import { membersOf } from "./lib/members";
-import { decideApproval, startRun } from "./lib/runner";
+
 import { createAutomation, publishDraft, switchAutomation } from "./automations";
 import { brandOf } from "./lib/queue";
 import { cancelRun } from "./runs";
@@ -31,6 +31,8 @@ import {
   storyboardLink,
   waitingApproval,
 } from "./lib/mcpViews";
+import { decideApproval } from "./lib/runFinish";
+import { startRun } from "./lib/runStart";
 
 export const automations = internalQuery({
   args: { organizationId: v.string() },

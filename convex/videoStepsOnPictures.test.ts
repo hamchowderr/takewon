@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import { encryptSecret } from "./lib/crypto";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 // Found while recording the explainer videos (2026-11-22): "Caption Every New Upload" run by
 // hand on a PNG tried three times over 2.5 minutes, then failed in the toolkit's words.

@@ -3,9 +3,10 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { adFolder, takeFolder } from "./lib/adFiles";
 import { encryptSecret } from "./lib/crypto";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
 import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
+import { startRun } from "./lib/runStart";
 
 const TOOLKIT = "https://toolkit.example";
 const FILE = "https://files.example/uploads/boots-raw.mp4";

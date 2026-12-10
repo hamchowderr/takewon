@@ -8,7 +8,8 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { nodeOfStep } from "./lib/agentFiles";
-import { advance, failStep } from "./lib/runner";
+import { advance } from "./lib/runner";
+import { failStep } from "./lib/runNodes";
 
 /** A step with nothing in flight and no news for this long has stopped moving. */
 export const STUCK_AFTER_MS = 60 * 60 * 1000;

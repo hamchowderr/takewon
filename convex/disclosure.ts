@@ -2,9 +2,10 @@ import { type Word, wordsFromSegments } from "@takewon/automation-core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { finishHearing } from "./lib/runner";
+
 import { heardFrom, MAX_WORDS, wordsFor } from "./lib/moments";
 import { readWordsFile } from "./moments";
+import { finishHearing } from "./lib/runToolkitStep";
 
 /**
  * The "hear" stage of a step that keeps a paid creator's ad disclosure in every cut (see

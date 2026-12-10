@@ -59,8 +59,9 @@ import { libraryKindValidator } from "./tables/validators";
 import { outputNamesOf, outputPlatformsOf } from "./lib/outputs";
 import { enqueueJob } from "./lib/queue";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
-import { startRun } from "./lib/runner";
+
 import { teamEnabledWithTrigger, triggersOfKind } from "./lib/triggers";
+import { startRun } from "./lib/runStart";
 
 // Links the library plays and shows files from: long enough for a working session.
 const PREVIEW_LINK_SECONDS = 6 * 60 * 60;
