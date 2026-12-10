@@ -3,7 +3,12 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
 import { changesBetween, runsTheSame, VERSIONS_KEPT } from "./lib/versions";
-import { edgeValidator, moreTriggersValidator, nodeValidator, triggerValidator } from "./schema";
+import {
+  edgeValidator,
+  moreTriggersValidator,
+  nodeValidator,
+  triggerValidator,
+} from "./tables/validators";
 
 function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });

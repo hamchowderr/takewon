@@ -72,7 +72,7 @@ import { followLibraryKey } from "./lib/library";
 import { followStartRename } from "./lib/followRename";
 import { outputNamesOf, outputPlatformsOf } from "./lib/outputs";
 import { hasTriggerOf } from "./lib/triggers";
-import { fileDetailsValidator } from "./schema";
+import { fileDetailsValidator } from "./tables/validators";
 import { checkUploadSize, prepareSend, sendPlanValidator } from "./storage";
 
 const VIEW_LINK_SECONDS = 60 * 60;

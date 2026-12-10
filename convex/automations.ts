@@ -78,7 +78,7 @@ import {
   nodeValidator,
   operationValidator,
   triggerValidator,
-} from "./schema";
+} from "./tables/validators";
 import { sameSecret } from "./lib/hmac";
 import { HOOK_KEY_MS, hookTrigger, readHookCall } from "./lib/hooks";
 import {

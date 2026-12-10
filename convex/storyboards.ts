@@ -47,7 +47,7 @@ import {
   type TakeFiles,
   writeScript,
 } from "./lib/storyboard";
-import { cutValidator, sceneValidator, takePartValidator } from "./schema";
+import { cutValidator, sceneValidator, takePartValidator } from "./tables/validators";
 
 const fail = (code: string, message: string): never => {
   throw new ConvexError({ code, message });

@@ -25,7 +25,7 @@ import { motionSetupOf } from "./lib/motion";
 import { outboundProblem } from "./lib/outbound";
 import { DEFAULT_PARALLEL_JOBS } from "./lib/queue";
 import { beginStudy } from "./looks";
-import { captionLookValidator } from "./schema";
+import { captionLookValidator } from "./tables/validators";
 
 /**
  * The style setup: reads a team's website (or a guide it pastes, read in the browser) and

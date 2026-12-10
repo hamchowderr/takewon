@@ -51,7 +51,7 @@ import {
   editorValidator,
   motionSetupValidator,
   agentSkillValidator,
-} from "./schema";
+} from "./tables/validators";
 
 export const get = query({
   args: { organizationId: v.string() },

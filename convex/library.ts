@@ -55,7 +55,7 @@ import {
   startingItemOf,
 } from "./lib/library";
 import { startingFiles } from "./lib/chain";
-import { libraryKindValidator } from "./schema";
+import { libraryKindValidator } from "./tables/validators";
 import { outputNamesOf, outputPlatformsOf } from "./lib/outputs";
 import { enqueueJob } from "./lib/queue";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";

@@ -14,7 +14,7 @@ import {
 import { projectOf, putInSlot, slotMoved } from "./lib/projects";
 import { startRun } from "./lib/runner";
 import { removeStoryboard } from "./lib/storyboards";
-import { deliverableKindValidator, deliverableStatusValidator } from "./schema";
+import { deliverableKindValidator, deliverableStatusValidator } from "./tables/validators";
 
 /** The most projects a team's list shows, and the longest name one can have. */
 const LISTED = 200;
