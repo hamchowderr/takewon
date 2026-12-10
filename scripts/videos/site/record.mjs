@@ -5,7 +5,7 @@
 //   node scripts/videos/site/record.mjs [scene …]
 //
 // Each scene first runs its `prepare` in an unrecorded browser, to warm the pages and leave
-// the team as the scene needs it, then `run` in a recorded one. The recording is cut to start
+// the team as the scene needs it, then `run` in a recorded one, then `cleanup` if it has one. The recording is cut to start
 // where the scene calls ready(), so every file opens on the whole app window, and is encoded
 // at 1600x1000 for the site.
 import { execFileSync } from "node:child_process";
@@ -35,22 +35,52 @@ async function record(browser, scene) {
     recordVideo: { dir: RAW, size },
   });
   let readyAt = 0;
+  // A mark starts a second video cut from the same take, such as the Runs card from live-run.
+  const marks = {};
+  const waits = [];
   await scene.run(page, {
     origin: app.origin,
     ready: async () => {
       await settled(page);
       readyAt = Date.now();
     },
+    mark: (name) => {
+      marks[name] = Date.now();
+    },
+    // fast(true) at the start of a long wait and fast(false) at its end play it sped up.
+    fast: (on) => {
+      if (on) waits.push([Date.now()]);
+      else waits.at(-1)?.push(Date.now());
+    },
   });
   await page.waitForTimeout(1200);
   await context.close();
+  // Undo what the scene changed that would otherwise keep running, such as a schedule.
+  if (scene.cleanup) {
+    const after = await signedInContext(browser, app, shape);
+    await scene.cleanup(after.page, { origin: app.origin });
+    await after.context.close();
+  }
   if (!readyAt) throw new Error(`${scene.name} never called ready().`);
 
   const [raw] = readdirSync(RAW).filter((f) => f.endsWith(".webm"));
   const out = join(OUT, `${scene.name}.mp4`);
-  execFileSync("ffmpeg", encodeArgs(join(RAW, raw), out, (readyAt - startedAt) / 1000), {
+  const fast = waits
+    .filter((wait) => wait.length === 2)
+    .map(([start, end]) => [(start - readyAt) / 1000, (end - readyAt) / 1000]);
+  execFileSync("ffmpeg", encodeArgs(join(RAW, raw), out, (readyAt - startedAt) / 1000, fast), {
     stdio: "inherit",
   });
+  for (const [name, at] of Object.entries(marks)) {
+    execFileSync(
+      "ffmpeg",
+      encodeArgs(join(RAW, raw), join(OUT, `${name}.mp4`), (at - startedAt) / 1000),
+      {
+        stdio: "inherit",
+      },
+    );
+    console.log(`${name}: cut from ${scene.name}`);
+  }
   renameSync(join(RAW, raw), join(OUT, `${scene.name}.webm`));
   console.log(`${scene.name}: ${out}`);
 }

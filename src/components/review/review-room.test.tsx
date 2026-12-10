@@ -1,10 +1,17 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { answerQuery, mutationOf, present, pushed, toastError } from "@/test/convex";
+import {
+  answerQuery,
+  mutationOf,
+  present,
+  pushed,
+  toastError,
+  toastPlain,
+} from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { ReviewRoom } from "./review-room";
@@ -73,6 +80,14 @@ const NOTES: Record<string, unknown[]> = {
   ],
 };
 
+/** The options the Undo toast is shown with. */
+type UndoToast = {
+  duration: number;
+  action: { label: string; onClick: () => void };
+  onAutoClose: () => void;
+  onDismiss: () => void;
+};
+
 function open(review: unknown = room(), focus?: { clip?: string; comment?: string }) {
   answerQuery(api.reviews.get, review);
   answerQuery(api.reviews.people, { me: "u1", people });
@@ -120,7 +135,7 @@ describe("the review room", () => {
       "true",
     );
     await waitFor(() => expect(video(container).currentTime).toBe(2));
-    expect(container.querySelector("#thread-n1")).toHaveClass("bg-muted/60");
+    expect(container.querySelector("#thread-n1")).toHaveClass("ring-2");
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     NOTES.clip_b.pop();
   });
@@ -255,7 +270,38 @@ describe("the review room", () => {
       resolved: true,
     });
     await user.click(screen.getByRole("button", { name: "Delete your comment" }));
+    // The comment goes at once, and the delete waits until the Undo is over.
+    expect(screen.queryByText("My note")).toBeNull();
+    expect(mutationOf(api.reviews.removeComment)).not.toHaveBeenCalled();
+    const [, options] = toastPlain.mock.lastCall as [string, UndoToast];
+    act(() => options.onAutoClose());
     expect(mutationOf(api.reviews.removeComment)).toHaveBeenCalledWith({ commentId: "mine" });
+    NOTES.clip_a = [];
+  });
+
+  test("a deleted comment can be brought back with Undo", async () => {
+    NOTES.clip_a = [note({ id: "mine", time: 4, body: "My note", authorId: "u1", mine: true })];
+    const { user, unmount } = open();
+    await user.click(screen.getByRole("button", { name: "Delete your comment" }));
+    const [message, options] = toastPlain.mock.lastCall as [string, UndoToast];
+    expect(message).toBe("Comment deleted");
+    expect(options.duration).toBe(6000);
+    expect(options.action.label).toBe("Undo");
+    act(() => options.action.onClick());
+    expect(screen.getByText("My note")).toBeVisible();
+    // Undone, so neither the toast closing nor leaving the room deletes it.
+    act(() => options.onDismiss());
+    unmount();
+    expect(mutationOf(api.reviews.removeComment)).not.toHaveBeenCalled();
+    NOTES.clip_a = [];
+  });
+
+  test("leaving the room while the Undo shows still deletes the comment", async () => {
+    NOTES.clip_a = [note({ id: "mine", time: 4, body: "My note", authorId: "u1", mine: true })];
+    const { user, unmount } = open();
+    await user.click(screen.getByRole("button", { name: "Delete your comment" }));
+    unmount();
+    expect(mutationOf(api.reviews.removeComment)).toHaveBeenCalledTimes(1);
     NOTES.clip_a = [];
   });
 
@@ -310,7 +356,9 @@ describe("the review room", () => {
 
 describe("deciding a review", () => {
   test("Approve and Ask for changes send the decision", async () => {
-    const { user } = open();
+    const { user } = open(
+      room({ clips: room().clips.map((each: Record<string, unknown>) => ({ ...each, open: 0 })) }),
+    );
     await user.click(screen.getByRole("button", { name: "Approve" }));
     expect(mutationOf(api.reviews.decide)).toHaveBeenLastCalledWith({
       reviewId: REVIEW,
@@ -323,13 +371,42 @@ describe("deciding a review", () => {
     });
   });
 
+  test("approving with comments still open asks first", async () => {
+    const { user } = open();
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    const ask = await screen.findByRole("alertdialog", {
+      name: "Approve with 2 comments still open?",
+    });
+    expect(mutationOf(api.reviews.decide)).not.toHaveBeenCalled();
+    await user.click(within(ask).getByRole("button", { name: "Keep reviewing" }));
+    expect(mutationOf(api.reviews.decide)).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await user.click(await screen.findByRole("button", { name: "Approve anyway" }));
+    expect(mutationOf(api.reviews.decide)).toHaveBeenLastCalledWith({
+      reviewId: REVIEW,
+      approved: true,
+    });
+  });
+
+  test("a review approved with comments open says how many are open", () => {
+    open(room({ status: "approved", decidedBy: "u2" }));
+    expect(screen.getByText("Approved by Maya Ortiz · 2 open")).toBeInTheDocument();
+  });
+
   test("says when an automation is waiting on the decision", () => {
     open(room({ holdsRun: true, fromRun: true }));
     expect(screen.getByText(/An automation is paused on this review/)).toBeInTheDocument();
   });
 
   test("a decided review shows who decided, and can be put back", async () => {
-    const { user } = open(room({ status: "approved", decidedBy: "u2" }));
+    const { user } = open(
+      room({
+        status: "approved",
+        decidedBy: "u2",
+        clips: room().clips.map((each: Record<string, unknown>) => ({ ...each, open: 0 })),
+      }),
+    );
     expect(screen.getByText("Approved by Maya Ortiz")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "More" }));

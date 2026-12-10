@@ -160,6 +160,9 @@ importers:
       fflate:
         specifier: 0.8.3
         version: 0.8.3
+      flag-icons:
+        specifier: 7.8.0
+        version: 7.8.0
       jose:
         specifier: 6.2.17
         version: 6.2.17
@@ -6083,6 +6086,9 @@ packages:
   firecrawl@4.54.0:
     resolution: {integrity: sha512-r5Jc8ustGrZJQ+plOFJ+X9c7KHXHCMUqoH0j8oWpfeYHoiuZDctXq0U4nx0JnscHGCfIyFd9aj8BJ5B2CKbpFQ==}
     engines: {node: '>=18.0.0'}
+
+  flag-icons@7.8.0:
+    resolution: {integrity: sha512-L0rpufvED300v7VkecumqIHAy9/tSKOzOIkg1QLkuhx+lZ2hCvmZwxAzdPO6pug4bXpYp0Eo0sWU/ztEk/CYhw==}
 
   flat-cache@4.0.1:
     resolution: {integrity: sha512-f7ccFPK3SXFHpx15UIGyRJ/FJQctuKZ0zVuN3frBo4HnK3cay9VEW0R6yPYFHC0AgqhukPzKjq22t5DmAyqGyw==}
@@ -15256,6 +15262,8 @@ snapshots:
     transitivePeerDependencies:
       - debug
       - supports-color
+
+  flag-icons@7.8.0: {}
 
   flat-cache@4.0.1:
     dependencies:

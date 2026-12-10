@@ -5,7 +5,14 @@ import assert from "node:assert/strict";
 
 import { appFrom, tileMatches } from "./app.mjs";
 import { SCENES } from "./scenes.mjs";
-import { encodeArgs, SITE_SIZE, viewportFor } from "./video.mjs";
+import {
+  encodeArgs,
+  FAST_SECONDS,
+  SITE_SIZE,
+  timeline,
+  videoFilter,
+  viewportFor,
+} from "./video.mjs";
 
 test("records the app at its own size and encodes to the site's 1600x1000", () => {
   const { viewport, size } = viewportFor();
@@ -52,7 +59,12 @@ test("every scene has a unique name and a recorded part", () => {
 
 test("finds a Library tile by its title, with or without the short ID in front", () => {
   assert.ok(tileMatches("Meet Zena Cardman\nVideo", "Meet Zena Cardman"));
-  assert.ok(tileMatches("F2 Meet Zena Cardman carousel slides\nMade by Carousel From A Video", "Meet Zena Cardman carousel slides"));
+  assert.ok(
+    tileMatches(
+      "F2 Meet Zena Cardman carousel slides\nMade by Carousel From A Video",
+      "Meet Zena Cardman carousel slides",
+    ),
+  );
   // The video's own title must not pick its carousel, and the other way round.
   assert.ok(!tileMatches("F2 Meet Zena Cardman carousel slides", "Meet Zena Cardman"));
   assert.ok(!tileMatches("V2 Meet Zena Cardman", "Meet Zena Cardman carousel slides"));
@@ -61,6 +73,49 @@ test("finds a Library tile by its title, with or without the short ID in front",
 test("records the carousel kit beside effects and thumbnails", () => {
   assert.deepEqual(
     SCENES.map((scene) => scene.name),
-    ["effects", "thumbnails", "carousels"],
+    [
+      "live-run",
+      "recently-made",
+      "mcp",
+      "brand",
+      "library",
+      "files",
+      "calendar",
+      "schedule",
+      "templates",
+      "follow",
+      "editors",
+      "alerts",
+      "effects",
+      "thumbnails",
+      "carousels",
+      "agent-builds",
+      "steps",
+      "moments",
+      "review",
+    ],
   );
+});
+
+test("plays a wait fast and the rest at normal speed", () => {
+  assert.deepEqual(videoFilter(), ["-vf", "scale=1600:1000:flags=lanczos,fps=30,format=yuv420p"]);
+  const parts = timeline([[10, 70]]);
+  assert.deepEqual(
+    parts.map(({ start, end, at }) => [start, end, at]),
+    [
+      [0, 10, 0],
+      [10, 70, 10],
+      [70, null, 10 + FAST_SECONDS],
+    ],
+  );
+  // Sixty seconds of waiting last FAST_SECONDS.
+  assert.equal(parts[1].speed, 60 / FAST_SECONDS);
+  const [flag, graph] = videoFilter([[10, 70]]);
+  assert.equal(flag, "-vf");
+  assert.match(
+    graph,
+    /^setpts='\(if\(lt\(T,10\.000\),0\.000\+\(T-0\.000\)\/1\.000,if\(lt\(T,70\.000\)/,
+  );
+  assert.match(graph, /,scale=1600:1000/);
+  assert.ok(!encodeArgs("in.webm", "out.mp4", 1, [[10, 70]]).includes("-filter_complex"));
 });

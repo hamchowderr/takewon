@@ -15,6 +15,7 @@ pub mod address;
 pub mod awake;
 pub mod backups;
 pub mod browser;
+pub mod closing;
 pub mod dashboard;
 pub mod exports;
 pub mod links;
@@ -30,7 +31,9 @@ pub mod watches;
 use std::sync::Mutex;
 
 use tauri::ipc::CapabilityBuilder;
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+#[cfg(target_os = "macos")]
+use tauri::menu::Submenu;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::webview::NewWindowResponse;
 use tauri::{
@@ -50,6 +53,7 @@ const OPEN_AT_LOGIN: &str = "open-at-login";
 const BACK_UP: &str = "back-up";
 const SHOW_BACKUPS: &str = "show-backups";
 const UPDATE: &str = "update";
+const KEEP_RUNNING: &str = "keep-running";
 /// Opening at sign-in starts the app in the tray, without the window.
 const HIDDEN: &str = "--hidden";
 const TRAY: &str = "tray";
@@ -763,6 +767,14 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         )?)?;
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&CheckMenuItem::with_id(
+        app,
+        KEEP_RUNNING,
+        "Keep running when the window is closed",
+        true,
+        closing_prefs(app).keep_running,
+        None::<&str>,
+    )?)?;
     menu.append(&quit)?;
     Ok(menu)
 }
@@ -834,6 +846,44 @@ fn toggle(app: &AppHandle, which: &str) {
     }
 }
 
+fn closing_folder(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path().app_config_dir().ok()
+}
+
+fn closing_prefs(app: &AppHandle) -> closing::Prefs {
+    closing_folder(app)
+        .map(|folder| closing::load(&folder))
+        .unwrap_or_default()
+}
+
+fn toggle_keep_running(app: &AppHandle) {
+    if let Some(folder) = closing_folder(app) {
+        let mut prefs = closing::load(&folder);
+        prefs.keep_running = !prefs.keep_running;
+        let _ = closing::save(&folder, prefs);
+    }
+    refresh_tray(app);
+}
+
+/// Closing the window: hide it to the tray (saying so the first time), or quit if the
+/// person turned that off in the tray menu.
+fn close_window(app: &AppHandle, window: &WebviewWindow) {
+    let (action, prefs) = closing::on_close(closing_prefs(app));
+    match action {
+        closing::Close::Quit => app.exit(0),
+        closing::Close::Hide { tell } => {
+            let _ = window.hide();
+            if tell {
+                if let Some(folder) = closing_folder(app) {
+                    let _ = closing::save(&folder, prefs);
+                }
+                let (title, body) = closing::notice();
+                let _ = app.notification().builder().title(title).body(body).show();
+            }
+        }
+    }
+}
+
 /// The tray icon. Closing the window keeps the app here, so alerts keep coming.
 fn tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
     let menu = tray_menu(app)?;
@@ -870,6 +920,7 @@ fn go_home(app: &AppHandle) {
     let _ = window.navigate(home);
 }
 
+#[cfg(target_os = "macos")]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let switch = MenuItem::with_id(
         app,
@@ -1335,11 +1386,16 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             refresh_open_at_login(&handle);
+            // A menu bar is a Mac convention, and the Mac needs one for Quit, copy and
+            // paste. Windows and Linux apps like Slack, Discord and Linear have none: the
+            // tray menu has Switch and Quit, and copy, paste and reload keys work anyway.
+            #[cfg(target_os = "macos")]
             app.set_menu(menu(&handle)?)?;
             app.on_menu_event(|app, event| match event.id().as_ref() {
                 SWITCH => go_home(app),
                 SHOW => show_window(app),
                 KEEP_AWAKE | OPEN_AT_LOGIN => toggle(app, event.id().as_ref()),
+                KEEP_RUNNING => toggle_keep_running(app),
                 UPDATE => {
                     if let Err(why) = updates::install(app) {
                         let _ = app
@@ -1374,13 +1430,14 @@ pub fn run() {
                 _ => {}
             });
             let window = main_window(&handle)?;
-            // Closing the window hides it; the app stays in the tray and alerts keep coming.
-            // Quit is in the menu and the tray.
-            let hide = window.clone();
+            // Closing the window hides it; the app stays in the tray and alerts keep coming,
+            // unless the person turned that off in the tray menu (see closing.rs).
+            let closed = window.clone();
+            let closer = handle.clone();
             window.on_window_event(move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
-                    let _ = hide.hide();
+                    close_window(&closer, &closed);
                 }
             });
             app.manage(awake::Awake::start());

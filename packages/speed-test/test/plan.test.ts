@@ -27,9 +27,22 @@ describe("planRuns", () => {
     }
   });
 
-  it("has a 40 s, an 81 s and a long video, each a public address", () => {
-    expect(DEFAULT_CLIPS.map((clip) => clip.seconds)).toEqual([40, 81, 480]);
+  it("has short and long videos, each a public address", () => {
+    expect(DEFAULT_CLIPS.map((clip) => clip.seconds)).toEqual([40, 81, 480, 60, 180, 856, 1800]);
     for (const clip of DEFAULT_CLIPS) expect(clip.url).toMatch(/^https:\/\/.+\.mp4$/);
+  });
+
+  it("covers the kinds of files people upload, each with ready-mades to run", () => {
+    const ids = DEFAULT_CLIPS.map((clip) => clip.id);
+    for (const kind of ["phone-vertical-hevc60", "conversation-4k60", "podcast", "webinar"]) {
+      expect(
+        ids.some((id) => id.startsWith(kind)),
+        kind,
+      ).toBe(true);
+    }
+    for (const clip of DEFAULT_CLIPS)
+      expect(DEFAULT_PLAN[clip.id]?.length, clip.id).toBeGreaterThan(0);
+    expect(DEFAULT_PLAN["podcast-14min-wide"]).toContain("clips-follow-speaker");
   });
 
   it("narrows to the videos and ready-mades asked for", () => {

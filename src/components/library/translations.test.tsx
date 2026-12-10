@@ -73,7 +73,10 @@ describe("translating a file", () => {
     expect(screen.queryByLabelText("Language")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Translate" }));
     await user.type(screen.getByLabelText("Find a language"), "span");
-    await user.click(await screen.findByRole("option", { name: "Spanish" }));
+    const spanish = await screen.findByRole("option", { name: "Spanish" });
+    // Each language has its flag next to its name.
+    expect(spanish.querySelector("[data-flag]")?.getAttribute("data-flag")).toBe("es");
+    await user.click(spanish);
     await waitFor(() =>
       expect(mutationOf(api.translations.start)).toHaveBeenCalledWith({
         itemId: "i1",

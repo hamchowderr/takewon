@@ -40,6 +40,8 @@ export const toastError = vi.fn();
 export const toastInfo = vi.fn();
 export const toastSuccess = vi.fn();
 export const toastDismiss = vi.fn();
+/** A plain toast(message, options), such as the one that offers Undo. */
+export const toastPlain = vi.fn();
 /** Who the presence hook says is in the room. */
 export const present: {
   userId: string;
@@ -60,6 +62,7 @@ export function resetConvex() {
   toastInfo.mockReset();
   toastSuccess.mockReset();
   toastDismiss.mockReset();
+  toastPlain.mockReset();
   present.length = 0;
   for (const key of Object.keys(routeParams)) delete routeParams[key];
 }
@@ -140,5 +143,10 @@ export const nextNavigation = {
   useSearchParams: () => new URLSearchParams(place.search),
 };
 export const sonner = {
-  toast: { error: toastError, info: toastInfo, success: toastSuccess, dismiss: toastDismiss },
+  toast: Object.assign(toastPlain, {
+    error: toastError,
+    info: toastInfo,
+    success: toastSuccess,
+    dismiss: toastDismiss,
+  }),
 };

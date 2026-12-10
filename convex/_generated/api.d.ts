@@ -128,6 +128,7 @@ import type * as lib_limits from "../lib/limits.js";
 import type * as lib_logic from "../lib/logic.js";
 import type * as lib_looks from "../lib/looks.js";
 import type * as lib_masks from "../lib/masks.js";
+import type * as lib_mcpChatgpt from "../lib/mcpChatgpt.js";
 import type * as lib_mcpContent from "../lib/mcpContent.js";
 import type * as lib_mcpIcons from "../lib/mcpIcons.js";
 import type * as lib_mcpServer from "../lib/mcpServer.js";
@@ -396,6 +397,7 @@ declare const fullApi: ApiFromModules<{
   "lib/logic": typeof lib_logic;
   "lib/looks": typeof lib_looks;
   "lib/masks": typeof lib_masks;
+  "lib/mcpChatgpt": typeof lib_mcpChatgpt;
   "lib/mcpContent": typeof lib_mcpContent;
   "lib/mcpIcons": typeof lib_mcpIcons;
   "lib/mcpServer": typeof lib_mcpServer;

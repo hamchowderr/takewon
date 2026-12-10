@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { actionOf, answerQuery, mutationOf, toastError } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
+import { FilesPage } from "@/components/files/files-page";
 import { LibraryView } from "@/components/library/library-view";
+import { place } from "@/test/convex";
 import { emptyLibrary } from "@/test/library";
 
 // Files are brought in on the Library page; it starts empty here.
@@ -184,5 +186,42 @@ describe("uploading in the desktop app", () => {
     const clicked = vi.spyOn(input, "click");
     fireEvent.click(screen.getByRole("button", { name: "Choose files" }));
     await waitFor(() => expect(clicked).toHaveBeenCalled());
+  });
+
+  test("the Files page's Upload sends from disk too, into the folder that's open", async () => {
+    place.pathname = "/files";
+    place.search = "";
+    answerQuery(api.files.detailsIn, []);
+    answerQuery(api.files.savedListing, null);
+    actionOf(api.files.list).mockResolvedValue({
+      bucket: "takewon",
+      folders: [],
+      files: [],
+      next: null,
+    });
+    answerQuery(api.automations.list, []);
+    answerQuery(api.outputs.byRun, []);
+    answerQuery(api.outputs.byHand, []);
+    answerQuery(api.storage.listUploads, [row("u9", "Keynote.mov", "uploading")]);
+    actionOf(api.files.startUpload).mockResolvedValue({
+      uploadId: "u9",
+      uploadUrl: null,
+      parts: PLAN,
+    });
+    const record = { ...CHOSEN, uploadId: "u9", plan: PLAN, parts: [] as unknown[] };
+    const invoke = inApp((command, args) => {
+      if (command === "choose_files") return [CHOSEN];
+      if (command === "begin_upload") return record;
+      if (command === "send_part") return `"e${String(args.partNumber)}"`;
+      return null;
+    });
+    renderInApp(<FilesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Upload" }));
+
+    await waitFor(() =>
+      expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "u9" }),
+    );
+    expect(invoke.mock.calls.some(([command]) => command === "choose_files")).toBe(true);
+    expect(invoke.mock.calls.filter(([command]) => command === "send_part")).toHaveLength(4);
   });
 });

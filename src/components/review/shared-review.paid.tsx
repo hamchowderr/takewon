@@ -22,7 +22,8 @@ import { cn } from "@/lib/utils";
 import { ClipStage, isStill, type Mark } from "./clip-stage";
 import { CompareButton, CompareStage } from "./compare-stage";
 import { CommentPanel } from "./comment-panel";
-import { useFrameDrawing } from "./frame-drawing";
+import { MarkTools, useFrameDrawing } from "./frame-drawing";
+import { useUndoableDelete } from "./undo-delete";
 import { ClipList, type Here, HereNow } from "./review-room";
 import { type Typist, useTypingSignal } from "./typing";
 import { readStored, writeStored } from "@/lib/stored";
@@ -206,6 +207,10 @@ function Workspace({
   });
   const comment = useMutation(api.paid.sharedReview.comment);
   const removeComment = useMutation(api.paid.sharedReview.removeComment);
+  const undoable = useUndoableDelete(
+    (id) => removeComment({ token, guestId: guest.id, commentId: id as Id<"reviewComments"> }),
+    (error) => toast.error(errorMessage(error, "The comment could not be deleted.")),
+  );
   const sayTyping = useMutation(api.paid.sharedPresence.typing);
   const signal = useTypingSignal(
     (place) =>
@@ -215,7 +220,9 @@ function Workspace({
   const [comparing, setComparing] = useState(false);
   const url = clip.versions[version - 1].url;
   const timed = !isStill(url);
-  const threads = threadComments((all ?? []).filter((entry) => entry.version === version));
+  const threads = threadComments(
+    (all ?? []).filter((entry) => entry.version === version && !undoable.hidden.has(entry.id)),
+  );
   const marks: Mark[] = threads.map(({ root }) => ({
     id: root.id,
     time: root.time,
@@ -237,7 +244,7 @@ function Workspace({
   function pick(id: string | null) {
     setActive(id);
     const root = threads.find((thread) => thread.root.id === id)?.root;
-    if (root?.drawing && !sketch.composer.drawing) {
+    if (root?.drawing && !sketch.marking) {
       video.current?.pause();
       seek(root.time);
     }
@@ -272,6 +279,7 @@ function Workspace({
         onPlaying={setPlaying}
         onSeek={seek}
         drawing={sketch.stage}
+        footer={<MarkTools {...sketch.tools} />}
         onMark={(mark) => {
           video.current?.pause();
           seek(mark.time);
@@ -356,13 +364,7 @@ function Workspace({
             return false;
           }
         }}
-        onDelete={(id) =>
-          void removeComment({
-            token,
-            guestId: guest.id,
-            commentId: id as Id<"reviewComments">,
-          }).catch((error) => toast.error(errorMessage(error, "The comment could not be deleted.")))
-        }
+        onDelete={(id) => undoable.deleteComment(id)}
       />
     </div>
   );

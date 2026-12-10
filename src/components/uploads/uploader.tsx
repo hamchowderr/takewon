@@ -25,7 +25,13 @@ import {
   inDesktopApp,
   stoppedDiskUploads,
 } from "@/lib/desktop";
-import { type StartedUpload, StoppedUpload, useSendFile, useSendFromDisk } from "@/lib/send-file";
+import {
+  type Sendable,
+  type StartedUpload,
+  StoppedUpload,
+  useSendFile,
+  useSendFromDisk,
+} from "@/lib/send-file";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
@@ -44,12 +50,6 @@ import { UploadPanel } from "./upload-panel";
  */
 
 type InFlight = { name: string; percent: number };
-type Sendable = {
-  name: string;
-  type: string;
-  size: number;
-  go: (started: StartedUpload, onProgress: (percent: number) => void) => Promise<void>;
-};
 
 const posthogConfigured = Boolean(
   process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST,

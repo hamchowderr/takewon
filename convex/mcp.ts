@@ -1,4 +1,13 @@
-import { PRODUCT_NAME, readShortId } from "@takewon/automation-core";
+import {
+  applyOperations,
+  type AutomationDraft,
+  draftProblems,
+  getNodeType,
+  OperationError,
+  PRODUCT_NAME,
+  readShortId,
+  STARTERS,
+} from "@takewon/automation-core";
 import {
   CAROUSEL_LAYOUT_IDS,
   CAROUSEL_LAYOUTS,
@@ -25,6 +34,16 @@ import {
   internalQuery,
   type QueryCtx,
 } from "./_generated/server";
+import {
+  allowedInChatgpt,
+  CHATGPT_EDITS,
+  CHATGPT_STEPS,
+  chatgptIndex,
+  chatgptStepTools,
+  NOT_IN_CHATGPT,
+  stepOfTool,
+  stepsNotForChatgpt,
+} from "./lib/mcpChatgpt";
 import { APPS, OPERATION_SCHEMA, RUN_APP_URI, SKILLS } from "./lib/mcpContent";
 import { icon } from "./lib/mcpIcons";
 import { SUPPORT_CATEGORIES, SUPPORT_CATEGORY_IDS } from "./lib/supportCategories";
@@ -37,7 +56,6 @@ import {
   type McpEventOccurrence,
   type McpEvents,
   type McpForm,
-  type McpLink,
   type McpPrompt,
   type McpTask,
   type McpTasks,
@@ -52,7 +70,8 @@ import { mcpResource } from "./lib/agentSignIn";
 import { approvalView } from "./lib/approvals.paid";
 import { membersOf, type TeamMembers } from "./lib/members";
 import { decideApproval, incomingFiles, startRun } from "./lib/runner";
-import { publishDraft, switchAutomation } from "./automations";
+import { createAutomation, publishDraft, switchAutomation } from "./automations";
+import { brandOf } from "./lib/queue";
 import { cancelRun } from "./runs";
 import { withTeamSteps } from "./lib/teamSteps";
 
@@ -105,6 +124,8 @@ const APPROVAL = shape({
   when_time_up: textOrNull,
   files,
 });
+
+const STEP_TOOLS = chatgptStepTools();
 
 const TOOLS: McpTool[] = [
   {
@@ -291,7 +312,7 @@ const TOOLS: McpTool[] = [
     name: "start_automation",
     title: "Start an automation",
     description:
-      'Starts one run of one of the team\'s automations now, whether it is on or off, on one file: an upload (upload_id from list_uploads) or a file link (file_url). Given neither, the run starts without a file, except in chat apps that show forms, where the person picks the file before it starts. It runs the published version; pass version "draft" to try unpublished changes. Returns the run, for check_run.',
+      'Starts one run of one of the team\'s automations now, whether it is on or off, on one file: an upload (upload_id from list_uploads) or a file link (file_url). Given neither, the run starts without a file, except in chat apps that show forms, where the person picks the file before it starts. It runs the published version; pass version "draft" to try unpublished changes. In ChatGPT it runs only automations made of editing steps that have their own tool here. Returns the run, for check_run.',
     inputSchema: {
       type: "object",
       properties: {
@@ -323,7 +344,7 @@ const TOOLS: McpTool[] = [
     name: "check_run",
     title: "Check a run",
     description:
-      "How a run is going: running, waiting (for an approval), done, failed or cancelled; each step; and links to the files it finished.",
+      "How a run is going: running, waiting (for an approval), done, failed or cancelled; each step; and the names of the files it finished, which open in takewon at its address.",
     inputSchema: {
       type: "object",
       properties: { run_id: { type: "string" } },
@@ -371,7 +392,7 @@ const TOOLS: McpTool[] = [
     name: "list_approvals",
     title: "List approvals",
     description:
-      "Runs waiting at an Approval step or a workflow's review: which automation, since when, who is asked, whether the person you act for may decide, and the files to look at.",
+      "Runs waiting at an Approval step or a workflow's review: which automation, since when, who is asked, whether the person you act for may decide, and the names of the files to look at, which open in takewon at its address.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     readOnly: true,
     appUri: RUN_APP_URI,
@@ -803,7 +824,6 @@ const TOOLS: McpTool[] = [
     outputSchema: shape({
       id: { type: "string" },
       status: { type: "string", enum: ["none", "working", "ready", "failed"] },
-      video: { type: "string" },
       on: { type: "string" },
       error: { type: "string" },
       address: { type: "string" },
@@ -965,7 +985,7 @@ const PROMPTS: McpPrompt[] = [
   {
     name: "whats_waiting",
     title: "What's waiting for me",
-    description: "Runs waiting for an approval, with the files to look at.",
+    description: "Runs waiting for an approval, with the names of the files to look at.",
     icons: icon("inbox"),
     text: () =>
       "Show me what's waiting in takewon for an approval. For each one, say which automation, since when, who is asked and what the files are. Don't decide any yourself: I'll say which to approve or send back.",
@@ -1006,70 +1026,22 @@ const PROMPTS: McpPrompt[] = [
   },
 ];
 
-const MIME_TYPES: Record<string, string> = {
-  mp4: "video/mp4",
-  m4v: "video/mp4",
-  mov: "video/quicktime",
-  webm: "video/webm",
-  mp3: "audio/mpeg",
-  m4a: "audio/mp4",
-  wav: "audio/wav",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-  gif: "image/gif",
-  srt: "application/x-subrip",
-  vtt: "text/vtt",
-  txt: "text/plain",
-  json: "application/json",
-  zip: "application/zip",
-  pdf: "application/pdf",
-};
-
-/** A file link as a resource link: named after its last part, typed from its ending. */
-export function fileLink(address: string): McpLink | null {
-  let url: URL;
+/**
+ * A file by its name only. Finished files sit behind links that let whoever holds them
+ * download the file, so those links never go to a chat: the person opens the files in
+ * takewon, at the run's address, where they are signed in.
+ */
+export function fileNameOf(address: string): string {
+  const path = address.split(/[?#]/)[0];
+  const last = path.split("/").filter(Boolean).pop() ?? path;
   try {
-    url = new URL(address);
+    return decodeURIComponent(last);
   } catch {
-    return null;
+    return last;
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  const last = url.pathname.split("/").filter(Boolean).pop() ?? url.hostname;
-  let name = last;
-  try {
-    name = decodeURIComponent(last);
-  } catch {
-    // Keep it as written.
-  }
-  const ending = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
-  return { uri: address, name, ...(MIME_TYPES[ending] ? { mimeType: MIME_TYPES[ending] } : {}) };
 }
 
-/** The files a tool's result names: a run's finished files, and those to review. */
-export function linksOf(result: unknown): McpLink[] {
-  if (!result || typeof result !== "object") return [];
-  const found: string[] = [];
-  const take = (value: unknown) => {
-    if (Array.isArray(value))
-      for (const each of value) if (typeof each === "string") found.push(each);
-  };
-  const record = result as { files?: unknown; approval?: unknown; approvals?: unknown };
-  take(record.files);
-  if (record.approval && typeof record.approval === "object") {
-    take((record.approval as { files?: unknown }).files);
-  }
-  if (Array.isArray(record.approvals)) {
-    for (const each of record.approvals) {
-      if (each && typeof each === "object") take((each as { files?: unknown }).files);
-    }
-  }
-  return [...new Set(found)]
-    .slice(0, 50)
-    .map(fileLink)
-    .filter((link): link is McpLink => link !== null);
-}
+const fileNames = (addresses: string[]) => [...new Set(addresses)].map(fileNameOf);
 
 const site = () => (process.env.SITE_URL ?? "").replace(/\/+$/, "");
 /** An effect's page in the Style Library. */
@@ -1231,6 +1203,23 @@ export const uploads = internalQuery({
   },
 });
 
+/**
+ * ChatGPT: an automation with steps outside the editing list (lib/mcpChatgpt.ts) is not
+ * run, published or switched on from there, so nothing ChatGPT starts sends or uploads.
+ */
+export function editingStepsOnly(
+  name: string,
+  nodes: { kind: string; stepId?: string; label?: string }[],
+  doing: "run" | "published" | "switched on",
+): void {
+  const others = stepsNotForChatgpt(nodes, (type) => getNodeType(type)?.title ?? type);
+  if (others.length > 0) {
+    said(
+      `${NOT_IN_CHATGPT} "${name}" also has ${others.join(", ")}, so it can only be ${doing} in takewon.`,
+    );
+  }
+}
+
 export const start = internalMutation({
   args: {
     organizationId: v.string(),
@@ -1239,6 +1228,8 @@ export const start = internalMutation({
     uploadId: v.optional(v.string()),
     fileUrl: v.optional(v.string()),
     draft: v.optional(v.boolean()),
+    /** ChatGPT: only an automation made of editing steps runs (lib/mcpChatgpt.ts). */
+    editingOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const automation = await ownAutomation(ctx, args.organizationId, args.automationId);
@@ -1246,22 +1237,14 @@ export const start = internalMutation({
       said("This automation has no draft. Leave version out to run the published version.");
     }
     await withTeamSteps(ctx, args.organizationId);
-    let fileUrl: string | null = null;
-    if (args.uploadId) {
-      const id = ctx.db.normalizeId("uploads", args.uploadId);
-      const upload = id ? await ctx.db.get(id) : null;
-      if (!upload || upload.organizationId !== args.organizationId || upload.status !== "ready") {
-        said("There is no upload with that id on this team. list_uploads gives the ids.");
-      }
-      // Swapped for a signed link to the file when each job is sent (storage.ts).
-      fileUrl = `upload:${upload._id}`;
-    } else if (args.fileUrl) {
-      const link = args.fileUrl.trim();
-      if (!/^https?:\/\//.test(link) || link.length > 2000) {
-        said("file_url must be a link starting with https:// or http://.");
-      }
-      fileUrl = link;
+    if (args.editingOnly) {
+      editingStepsOnly(
+        automation.name,
+        args.draft && automation.draft ? automation.draft.nodes : automation.nodes,
+        "run",
+      );
     }
+    const fileUrl = await fileOfRun(ctx, args.organizationId, args.uploadId, args.fileUrl);
     const started = await startRun(
       ctx,
       args.draft && automation.draft ? { ...automation, ...automation.draft } : automation,
@@ -1273,6 +1256,100 @@ export const start = internalMutation({
     return {
       run_id: started.runId,
       automation: automation.name,
+      status: "running",
+      address: runLink(automation._id, started.runId),
+    };
+  },
+});
+
+/** The file a run starts on: an upload of the team's, a link, or none. */
+async function fileOfRun(
+  ctx: QueryCtx,
+  organizationId: string,
+  uploadId: string | undefined,
+  fileUrl: string | undefined,
+): Promise<string | null> {
+  if (uploadId) {
+    const id = ctx.db.normalizeId("uploads", uploadId);
+    const upload = id ? await ctx.db.get(id) : null;
+    if (!upload || upload.organizationId !== organizationId || upload.status !== "ready") {
+      said("There is no upload with that id on this team. list_uploads gives the ids.");
+    }
+    // Swapped for a signed link to the file when each job is sent (storage.ts).
+    return `upload:${upload._id}`;
+  }
+  if (fileUrl) {
+    const link = fileUrl.trim();
+    if (!/^https?:\/\//.test(link) || link.length > 2000) {
+      said("file_url must be a link starting with https:// or http://.");
+    }
+    return link;
+  }
+  return null;
+}
+
+/**
+ * ChatGPT's step tools: does one editing step on one file now. The run is kept under the
+ * team's "Edits From ChatGPT" automation (made, switched off, on first use) and named
+ * after the step, so it shows with the team's other runs.
+ */
+export const startStep = internalMutation({
+  args: {
+    organizationId: v.string(),
+    startedBy: v.string(),
+    type: v.string(),
+    settings: v.record(v.string(), v.any()),
+    uploadId: v.optional(v.string()),
+    fileUrl: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const nodeType = getNodeType(args.type);
+    if (!nodeType || !CHATGPT_STEPS.some((step) => step.type === args.type)) {
+      said(`${NOT_IN_CHATGPT} ${args.type} is not one of them.`);
+    }
+    await withTeamSteps(ctx, args.organizationId);
+    const fileUrl = await fileOfRun(ctx, args.organizationId, args.uploadId, args.fileUrl);
+    if (!fileUrl) said("Give it a file: upload_id from list_uploads, or file_url.");
+    let draft: AutomationDraft;
+    try {
+      draft = applyOperations(
+        { name: nodeType.title, trigger: { kind: "manual" }, nodes: [], edges: [] },
+        [{ op: "add", type: args.type, id: "step", settings: args.settings }],
+      );
+    } catch (caught) {
+      if (caught instanceof OperationError) said(caught.message);
+      throw caught;
+    }
+    const kept = await ctx.db
+      .query("automations")
+      .withIndex("by_organization_and_enabled_and_trigger_kind", (q) =>
+        q
+          .eq("organizationId", args.organizationId)
+          .eq("enabled", false)
+          .eq("trigger.kind", "manual"),
+      )
+      .filter((q) => q.eq(q.field("name"), CHATGPT_EDITS))
+      .first();
+    const automationId =
+      kept?._id ??
+      (await createAutomation(ctx, args.organizationId, args.startedBy, CHATGPT_EDITS));
+    const automation = (await ctx.db.get(automationId))!;
+    const problem = draftProblems(
+      draft,
+      await brandOf(ctx, args.organizationId, automation.clientId, args.startedBy),
+    )[0];
+    if (problem) said(problem.message);
+    const started = await startRun(
+      ctx,
+      { ...automation, name: nodeType.title, nodes: draft.nodes, edges: draft.edges },
+      "manual",
+      { file_url: fileUrl },
+      args.startedBy,
+    );
+    if (!started.ok) said(started.message);
+    return {
+      run_id: started.runId,
+      automation: nodeType.title,
       status: "running",
       address: runLink(automation._id, started.runId),
     };
@@ -1311,7 +1388,7 @@ export const run = internalQuery({
           files: step?.outputs.length ?? 0,
         };
       }),
-      files: [...new Set(files)].slice(0, 100),
+      files: fileNames(files).slice(0, 100),
       approval: await waitingApproval(ctx, found, steps, args.userId ?? ""),
     };
   },
@@ -1335,7 +1412,7 @@ function approvalLine(
     you_may_decide: view.mayDecide,
     decide_by: view.decideBy ? new Date(view.decideBy).toISOString() : null,
     when_time_up: view.decideBy ? view.whenTimeUp : null,
-    files: node ? [...new Set(incomingFiles(node, run, byNode))].slice(0, 50) : [],
+    files: node ? fileNames(incomingFiles(node, run, byNode)).slice(0, 50) : [],
   };
 }
 
@@ -1408,11 +1485,17 @@ export const decide = internalMutation({
 });
 
 export const publish = internalMutation({
-  args: { organizationId: v.string(), userId: v.string(), automationId: v.string() },
+  args: {
+    organizationId: v.string(),
+    userId: v.string(),
+    automationId: v.string(),
+    editingOnly: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     const automation = await ownAutomation(ctx, args.organizationId, args.automationId);
     if (!automation.draft) said("This automation has no draft to publish.");
     await withTeamSteps(ctx, args.organizationId);
+    if (args.editingOnly) editingStepsOnly(automation.name, automation.draft.nodes, "published");
     await publishDraft(ctx, automation, args.userId);
     return {
       automation_id: automation._id,
@@ -1424,10 +1507,18 @@ export const publish = internalMutation({
 });
 
 export const setOn = internalMutation({
-  args: { organizationId: v.string(), automationId: v.string(), on: v.boolean() },
+  args: {
+    organizationId: v.string(),
+    automationId: v.string(),
+    on: v.boolean(),
+    editingOnly: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     const automation = await ownAutomation(ctx, args.organizationId, args.automationId);
     await withTeamSteps(ctx, args.organizationId);
+    if (args.editingOnly && args.on) {
+      editingStepsOnly(automation.name, automation.nodes, "switched on");
+    }
     await switchAutomation(ctx, automation, args.on);
     return { automation_id: automation._id, on: args.on, address: automationLink(automation._id) };
   },
@@ -1571,7 +1662,7 @@ export const finishedRuns = internalQuery({
         return {
           ...runLine(run),
           finished: run.finishedAt ?? 0,
-          files: [...new Set(files)].slice(0, 50),
+          files: fileNames(files).slice(0, 50),
         };
       }),
     );
@@ -1607,7 +1698,8 @@ const count = (value: unknown, fallback: number, most: number) =>
     : fallback;
 
 /** Who is asking: a person on a team (OAuth), or a team key acting as its maker. */
-type Caller = { organizationId: string; userId: string };
+/** Who is calling: the person, their team, and whether the app is ChatGPT (lib/mcpChatgpt.ts). */
+type Caller = { organizationId: string; userId: string; chatgpt?: boolean };
 
 type Brief = {
   name: string;
@@ -1691,16 +1783,39 @@ async function callTool(
     switch (name) {
       case "list_automations":
         return await ctx.runQuery(internal.mcp.automations, { organizationId });
-      case "describe_automation":
-        return await ctx.runQuery(internal.automations.describeAs, {
+      case "describe_automation": {
+        const described = await ctx.runQuery(internal.automations.describeAs, {
           organizationId,
           automationId: automation(),
         });
-      case "list_step_types":
-        return await ctx.runQuery(internal.automations.nodeTypesAs, { organizationId, type: "" });
+        if (!caller.chatgpt) return described;
+        // ChatGPT is offered only the follow-ons made of editing steps.
+        return {
+          ...described,
+          followOns: (described.followOns ?? []).filter((each: { id: string }) => {
+            const starter = STARTERS.find((one) => one.id === each.id);
+            return (
+              starter !== undefined &&
+              stepsNotForChatgpt(starter.nodes, (type) => type).length === 0
+            );
+          }),
+        };
+      }
+      case "list_step_types": {
+        const listed = await ctx.runQuery(internal.automations.nodeTypesAs, {
+          organizationId,
+          type: "",
+        });
+        return caller.chatgpt && typeof listed.index === "string"
+          ? { index: chatgptIndex(listed.index) }
+          : listed;
+      }
       case "describe_step_type": {
         const type = text(args.type);
         if (!type) throw new ToolSaid("type is needed. list_step_types names every kind.");
+        if (caller.chatgpt && !allowedInChatgpt(type)) {
+          throw new ToolSaid(`${NOT_IN_CHATGPT} ${type} is not one of them.`);
+        }
         return await ctx.runQuery(internal.automations.nodeTypesAs, { organizationId, type });
       }
       case "create_automation": {
@@ -1721,6 +1836,7 @@ async function callTool(
           userId,
           automationId: automation(),
           starterId: followOn,
+          editingOnly: caller.chatgpt === true,
         });
         return {
           automation_id: made.automationId,
@@ -1732,6 +1848,20 @@ async function callTool(
       case "change_automation": {
         const id = automation();
         const operations = Array.isArray(args.operations) ? args.operations : [];
+        if (caller.chatgpt) {
+          const added = operations
+            .map((each) =>
+              each && typeof each === "object" ? (each as Record<string, unknown>) : {},
+            )
+            .filter((each) => each.op === "add" && typeof each.type === "string")
+            .map((each) => each.type as string)
+            .filter((type) => !allowedInChatgpt(type));
+          if (added.length > 0) {
+            throw new ToolSaid(
+              `${NOT_IN_CHATGPT} Nothing was changed: ${[...new Set(added)].join(", ")} can be added in takewon itself.`,
+            );
+          }
+        }
         const changed = await ctx.runMutation(internal.automations.changeAs, {
           organizationId,
           userId,
@@ -1746,6 +1876,7 @@ async function callTool(
           organizationId,
           userId,
           automationId: automation(),
+          editingOnly: caller.chatgpt === true,
         });
       case "switch_automation": {
         if (typeof args.on !== "boolean") throw new ToolSaid("on is needed: true or false.");
@@ -1774,6 +1905,7 @@ async function callTool(
           organizationId,
           automationId: id,
           on: args.on,
+          editingOnly: caller.chatgpt === true,
         });
       }
       case "list_approvals":
@@ -1847,6 +1979,7 @@ async function callTool(
           uploadId,
           fileUrl,
           draft: args.version === "draft",
+          editingOnly: caller.chatgpt === true,
         });
         // An app showing the run page follows the run there; one that follows tasks gets one.
         if (context.tasks && !context.apps) {
@@ -2068,7 +2201,6 @@ async function callTool(
           id,
           status: preview.status,
           on: preview.sourceName,
-          ...(preview.videoUrl ? { video: preview.videoUrl } : {}),
           ...(preview.error ? { error: preview.error } : {}),
           address: effectLink(id),
         };
@@ -2210,10 +2342,22 @@ async function callTool(
           organizationId,
           workflowId,
           on: args.on,
+          editingOnly: caller.chatgpt === true,
         });
       }
-      default:
-        throw new ToolSaid(`There is no tool called ${name}.`);
+      default: {
+        const type = caller.chatgpt ? stepOfTool(name) : undefined;
+        if (!type) throw new ToolSaid(`There is no tool called ${name}.`);
+        const { upload_id, file_url, ...settings } = args;
+        return await ctx.runMutation(internal.mcp.startStep, {
+          organizationId,
+          startedBy: userId,
+          type,
+          settings,
+          uploadId: text(upload_id),
+          fileUrl: text(file_url),
+        });
+      }
     }
   } catch (caught) {
     if (caught instanceof ConvexError) {
@@ -2685,7 +2829,10 @@ export async function answerMcp(
     );
   }
   // Nothing new for a team whose trial is over or that is blocked, and no floods.
-  const allowed = await ctx.runMutation(internal.access.mcpCall, caller);
+  const allowed = await ctx.runMutation(internal.access.mcpCall, {
+    organizationId: caller.organizationId,
+    userId: caller.userId,
+  });
   if (!allowed.ok) {
     const id =
       message && typeof message === "object" && "id" in message
@@ -2696,22 +2843,15 @@ export async function answerMcp(
       { status: allowed.reason === "rate_limited" ? 429 : 403, headers: CORS },
     );
   }
-  const method =
-    message && typeof message === "object" && "method" in message
-      ? (message as { method: unknown }).method
-      : null;
   const reply = await handleMcp(message, request.headers, {
     info: SERVER_INFO,
     instructions: INSTRUCTIONS,
-    tools: TOOLS,
-    apps:
-      method === "resources/read" || method === "resources/list"
-        ? appsFor(await ctx.runQuery(internal.mcp.fileOrigins, caller))
-        : APPS,
+    // ChatGPT also gets a tool for each editing step (lib/mcpChatgpt.ts).
+    tools: caller.chatgpt ? [...TOOLS, ...STEP_TOOLS] : TOOLS,
+    apps: APPS,
     skills: SKILLS,
     prompts: PROMPTS,
     call: (name, args, context) => callTool(ctx, caller, name, args, context),
-    links: linksOf,
     tasks: tasksFor(ctx, caller),
     data: dataFor(ctx, caller),
     complete: completeFor(ctx, caller),
@@ -2719,51 +2859,6 @@ export async function answerMcp(
   });
   if (!reply.body) return new Response(null, { status: 202, headers: CORS });
   return Response.json(reply.body, { status: reply.status, headers: CORS });
-}
-
-/**
- * The addresses a team's finished files come from: its toolkit's storage, as the toolkit
- * reported it. The run page may load media from these, so clips play in the chat.
- */
-export const fileOrigins = internalQuery({
-  args: { organizationId: v.string(), userId: v.string() },
-  handler: async (ctx, args) => {
-    const connections = await ctx.db
-      .query("toolkitConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(10);
-    const origins = new Set<string>();
-    for (const connection of connections) {
-      for (const address of [connection.storage?.publicUrl, connection.storage?.endpoint]) {
-        const origin = httpsOrigin(address);
-        if (origin) origins.add(origin);
-      }
-    }
-    return [...origins];
-  },
-});
-
-/** The origin of an https address, or null for anything else. */
-export function httpsOrigin(address: string | null | undefined): string | null {
-  if (!address) return null;
-  try {
-    const url = new URL(address);
-    return url.protocol === "https:" ? url.origin : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The apps, each allowed to load media from the team's storage. */
-function appsFor(origins: string[]): typeof APPS {
-  if (origins.length === 0) return APPS;
-  return APPS.map((app) => {
-    const ui = (app._meta?.ui ?? {}) as { csp?: Record<string, unknown> };
-    return {
-      ...app,
-      _meta: { ...app._meta, ui: { ...ui, csp: { ...ui.csp, resourceDomains: origins } } },
-    };
-  });
 }
 
 /** GET /mcp: this server keeps no stream open, as the MCP spec allows. */
