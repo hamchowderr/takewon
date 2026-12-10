@@ -12,7 +12,7 @@ import { decryptSecret } from "./lib/crypto";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
 import { hookTokenOf, MAX_HOOK_KEY } from "./lib/hooks";
 import { getTicket, listTickets, ticketFixed } from "./factoryHttp";
-import { noStream, openaiAppsChallenge, serverCard } from "./mcp";
+import { noStream, openaiAppsChallenge, serverCard } from "./lib/mcpAnswer";
 import { authorizationServer, serve } from "./mcpHttp";
 import { settingsUrl as googleMeetSettingsUrl } from "./googleMeet";
 import { settingsUrl as googleDriveSettingsUrl } from "./googleDrive";

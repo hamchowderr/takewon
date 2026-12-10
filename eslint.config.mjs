@@ -7,7 +7,7 @@ const TESTS = ["**/*.test.*", "**/test/**", "**/e2e/**"];
 // The core files allowed to import paid code (docs/paid-code.md, "Seams").
 const SEAMS = [
   "convex/clients.ts",
-  "convex/mcp.ts",
+  "convex/lib/mcpViews.ts",
   "convex/runs.ts",
   "packages/automation-core/src/index.ts",
   "packages/automation-core/src/logic.ts",
@@ -75,7 +75,6 @@ const OVER_LIMIT = [
   "convex/library.test.ts",
   "convex/library.ts",
   "convex/mcp.test.ts",
-  "convex/mcp.ts",
   "convex/microsoft.test.ts",
   "convex/microsoft.ts",
   "convex/microsoftTeams.test.ts",
