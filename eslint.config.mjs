@@ -103,7 +103,6 @@ const OVER_LIMIT = [
   "src/components/agent-page/agent-view.test.tsx",
   "src/components/agent-page/skills-tab.tsx",
   "src/components/agent/tool-words.ts",
-  "src/components/automations/automation-editor.tsx",
   "src/components/automations/automations-view.tsx",
   "src/components/automations/flow-nodes.tsx",
   "src/components/automations/node-panel.tsx",
