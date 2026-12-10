@@ -258,6 +258,28 @@ test("only the author can delete a comment", async () => {
   await expect(comments(maya).getByText("fixing it now")).toBeHidden({ timeout: 15_000 });
 });
 
+test("the player answers to the keyboard", async () => {
+  await maya.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const position = stage(maya).getByRole("slider", { name: "Position in the clip" });
+  await seek(maya, 0);
+  await maya.keyboard.press("l");
+  await expect(position).toHaveAttribute("aria-valuetext", /^0:05 of /);
+  await maya.keyboard.press("j");
+  await expect(position).toHaveAttribute("aria-valuetext", /^0:00 of /);
+
+  await maya.keyboard.press("Shift+?");
+  const list = maya.getByRole("dialog");
+  await expect(list).toContainText("Keyboard shortcuts");
+  await expect(list).toContainText("Ten frames back or forward");
+  await maya.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+
+  await maya.keyboard.press("c");
+  await expect(commentBox(maya)).toBeFocused();
+  await maya.keyboard.press("Escape");
+  await commentBox(maya).blur();
+});
+
 test("tagging @Agent gets the agent's answer in the thread, for everyone", async () => {
   // Another clip, so the threads above stay as they were.
   await maya
