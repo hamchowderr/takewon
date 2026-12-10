@@ -33,7 +33,7 @@ export function takeList(numbers: number[]): string {
 }
 
 /** What happened to the takes that were not made as planned. */
-export function videoNotes(video: Pick<Video, "skipped" | "plain">): string[] {
+function videoNotes(video: Pick<Video, "skipped" | "plain">): string[] {
   const notes: string[] = [];
   if (video.skipped.length > 0) {
     notes.push(`Left out ${takeList(video.skipped)}: waiting for your take or its file.`);

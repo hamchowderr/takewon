@@ -26,12 +26,12 @@ type FollowOns = {
 };
 
 /** The ready-made follow-ons named by id, in the order given. */
-export function suggestedStartersOf(ids: string[]): Starter[] {
+function suggestedStartersOf(ids: string[]): Starter[] {
   return ids.flatMap((id) => STARTERS.find((starter) => starter.id === id) ?? []);
 }
 
 /** What goes on after an automation, or undefined while it loads. */
-export function useFollowOns(automationId: Id<"automations">): FollowOns | undefined {
+function useFollowOns(automationId: Id<"automations">): FollowOns | undefined {
   return useQuery(api.automations.followOns, { automationId });
 }
 

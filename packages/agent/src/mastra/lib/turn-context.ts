@@ -58,7 +58,7 @@ export function resolveTimeZone(requestContext?: Pick<RequestContext, "get">): s
 }
 
 /** What a section gets: the turn's request context and the moment the step runs. */
-export type TurnContextArgs = { requestContext?: Pick<RequestContext, "get">; now: Date };
+type TurnContextArgs = { requestContext?: Pick<RequestContext, "get">; now: Date };
 
 /**
  * One part of the turn context. Return nothing to leave it out for this turn. A `stable`
@@ -147,7 +147,7 @@ async function joinSections(
 }
 
 /** The turn context in two parts: the stable sections, and the others. */
-export async function turnContextParts(
+async function turnContextParts(
   sections: readonly TurnContextSection[],
   args: TurnContextArgs,
 ): Promise<{ stable?: string; volatile?: string }> {

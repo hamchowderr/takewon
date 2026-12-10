@@ -14,7 +14,7 @@
  * fixtures/chat.json; a new case needs fixtures there too.
  */
 
-export type TakewonJob = {
+type TakewonJob = {
   /** Short name, shown in the results. */
   id: string;
   /** What the person types. */
@@ -30,7 +30,7 @@ export type TakewonJob = {
 };
 
 /** The tools that change a team's work. Looking or explaining must never call them. */
-export const CHANGING_TOOLS = ["create_automation", "change_automation"];
+const CHANGING_TOOLS = ["create_automation", "change_automation"];
 
 export const TAKEWON_JOBS: TakewonJob[] = [
   {

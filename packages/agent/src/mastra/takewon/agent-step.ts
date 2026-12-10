@@ -55,7 +55,7 @@ const dashboardToolSpec = z.object({
   inputs: z.array(answerField).max(12).default([]),
 });
 
-export type DashboardToolSpec = z.infer<typeof dashboardToolSpec>;
+type DashboardToolSpec = z.infer<typeof dashboardToolSpec>;
 
 export const agentStepRequest = z.object({
   team: z.string().max(200),
@@ -124,7 +124,7 @@ export function agentStepTracing(request: AgentStepRequest) {
   };
 }
 
-export type AgentStepRequest = z.infer<typeof agentStepRequest>;
+type AgentStepRequest = z.infer<typeof agentStepRequest>;
 
 /** Picking up a paused run: the same request, plus the run and what the dashboard got. */
 export const agentStepResume = agentStepRequest.extend({
@@ -264,7 +264,7 @@ export const STEP_SKILLS = "agentStepSkills";
 export const STEP_TOOLS = "agentStepTools";
 
 /** The team's own skill pages, read only when the agent asks for one. */
-export const readSkill = createTool({
+const readSkill = createTool({
   id: "read_skill",
   description: "Reads one of the team's skills: its instructions and any pages it brings.",
   inputSchema: z.object({ name: z.string().describe("The skill's name, as listed.") }),
@@ -280,7 +280,7 @@ export const readSkill = createTool({
  * One dashboard tool. It does no work here: called, it pauses the run with what the agent
  * asked for; resumed, it hands the agent the result the dashboard sent back.
  */
-export function dashboardTool(spec: DashboardToolSpec) {
+function dashboardTool(spec: DashboardToolSpec) {
   return createTool({
     id: spec.name,
     description: spec.description,

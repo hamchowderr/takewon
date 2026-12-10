@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/catalog";
 
 /** The longest brief kept, in letters (MAX_BRIEF in convex/lib/library.ts). */
-export const MAX_BRIEF = 2000;
+const MAX_BRIEF = 2000;
 
 /**
  * A video's own brief: how it should be paced and cut. The AI planning steps follow it on

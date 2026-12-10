@@ -22,17 +22,9 @@ const PIECE_TYPES = [
   "ransom",
   "waveform",
 ] as const;
-export const ZOOM_STYLES = [
-  "punch",
-  "through",
-  "dolly",
-  "pop",
-  "inset",
-  "paper",
-  "pullout",
-] as const;
-export const SPEAKER_STYLES = ["echo", "focus", "lineup", "layers", "double"] as const;
-export const DOODLE_SHAPES = ["crown", "star", "heart", "arrow", "burst", "circle"] as const;
+const ZOOM_STYLES = ["punch", "through", "dolly", "pop", "inset", "paper", "pullout"] as const;
+const SPEAKER_STYLES = ["echo", "focus", "lineup", "layers", "double"] as const;
+const DOODLE_SHAPES = ["crown", "star", "heart", "arrow", "burst", "circle"] as const;
 const window = { start: z.number().min(0).optional(), duration: z.number().positive().optional() };
 // In the order the toolkit lists them.
 /**

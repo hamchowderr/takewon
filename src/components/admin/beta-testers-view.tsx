@@ -27,7 +27,7 @@ import { OperatorOnly } from "./operator-only";
 type Status = "applied" | "invited" | "joined";
 type Filter = Status | "all";
 
-export const BETA_STATUS: Record<Status, { label: string; dot: "green" | "amber" | "grey" }> = {
+const BETA_STATUS: Record<Status, { label: string; dot: "green" | "amber" | "grey" }> = {
   applied: { label: "Waiting for an invite", dot: "amber" },
   invited: { label: "Invited", dot: "grey" },
   joined: { label: "Joined", dot: "green" },

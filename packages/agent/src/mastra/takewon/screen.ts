@@ -17,7 +17,7 @@ import { type DashSession, sessionOf } from "./session-store";
  * stays warm. Chats in Slack, Discord, Teams and Telegram have no screen, so they get
  * none.
  */
-export const SCREEN_STATE_ID = "screen";
+const SCREEN_STATE_ID = "screen";
 
 const NOTHING_OPEN = "none";
 
@@ -40,12 +40,7 @@ const describeFromDashboard: Describe = async (resourceId, session) => {
   })) as string | null;
 };
 
-let describe: Describe = describeFromDashboard;
-
-/** For tests: answer the description without a dashboard. Pass nothing to undo. */
-export function useScreenDescriptionForTests(answer?: Describe): void {
-  describe = answer ?? describeFromDashboard;
-}
+const describe: Describe = describeFromDashboard;
 
 type ScreenArgs = Pick<ComputeStateSignalArgs, "resourceId" | "contextWindow" | "tracking">;
 

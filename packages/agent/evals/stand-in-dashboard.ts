@@ -9,7 +9,7 @@ import type { TeamBrief } from "../src/mastra/takewon/team-brief";
  * team.
  */
 
-export type DashCall = {
+type DashCall = {
   kind: "query" | "mutation" | "action";
   name: string;
   args: Record<string, unknown>;

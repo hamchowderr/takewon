@@ -8,7 +8,7 @@ import type { ChatServerDeps } from "./types";
  * thread (`deps.getThreadSession`), else the user's. Null when the request names a
  * thread that is not this user's. No thread named: the user's Session.
  */
-export async function sessionForThread(
+async function sessionForThread(
   deps: ChatServerDeps,
   resourceId: string | undefined,
   threadId: unknown,

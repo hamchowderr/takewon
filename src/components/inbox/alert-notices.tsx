@@ -12,7 +12,7 @@ import { useActiveTeam } from "@/lib/team-context";
 import { alertDetail, alertTitle, LOOK } from "./alert-look";
 
 /** The Inbox page: news there is already in front of the person. */
-export const INBOX = "/inbox";
+const INBOX = "/inbox";
 
 /**
  * Pops up a notice the moment a run fails, an approval starts waiting for the person or

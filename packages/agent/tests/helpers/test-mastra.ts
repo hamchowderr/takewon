@@ -7,7 +7,7 @@ import { chatAgent } from "../../src/mastra/agents/chat";
  * zero-dependency storage backend, so Agent-mode tests run with no Postgres,
  * no Docker, no external services — fully deterministic alongside AIMock.
  */
-export const testMastra = new Mastra({
+const testMastra = new Mastra({
   agents: { chat: chatAgent },
   storage: new InMemoryStore(),
 });

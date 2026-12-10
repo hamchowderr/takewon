@@ -51,7 +51,7 @@ function when(at: number): string {
 }
 
 /** The time chip: the theme colour, faint behind and full in front, readable in light and dark. */
-export const MOMENT =
+const MOMENT =
   "bg-accent text-accent-foreground hover:bg-selected focus-visible:ring-ring/50 mr-1.5 inline-flex rounded-md px-1.5 py-px align-baseline font-mono text-xs font-medium tabular-nums outline-none focus-visible:ring-3";
 
 function Body({ text, people, moment }: { text: string; people: Person[]; moment?: ReactNode }) {

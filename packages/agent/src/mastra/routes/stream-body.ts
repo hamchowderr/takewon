@@ -15,7 +15,7 @@ import { isTimeZone } from "../lib/time-zone";
 import { parseTry } from "../lib/try-it";
 
 /** The media types a composer attachment may have: images, PDFs and plain text. */
-export const ATTACHMENT_MEDIA_TYPES = [
+const ATTACHMENT_MEDIA_TYPES = [
   "image/png",
   "image/jpeg",
   "image/gif",
@@ -134,5 +134,3 @@ export const streamBodySchema = z
   .refine((body) => body.text !== "" || (body.files?.length ?? 0) > 0, {
     message: "text or files is required",
   });
-
-export type StreamBody = z.infer<typeof streamBodySchema>;

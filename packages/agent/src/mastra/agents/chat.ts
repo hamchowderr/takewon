@@ -140,7 +140,7 @@ export const generateImage = createTool({
  * Resolves the runtime agent (with the controller storage propagated) from the tool
  * context, falling back to the module singleton.
  */
-export const setGoal = createTool({
+const setGoal = createTool({
   id: "setGoal",
   description:
     'Set a persistent objective to work toward over multiple turns. Call this when the user asks you to keep working until something is achieved, gives you a standing goal, or wants iterative refinement ("keep going until…", "your goal is…", "don\'t stop until…", "iterate until it\'s good"). Do NOT call it for one-shot requests. After calling it, start working — a judge scores each turn and you keep going until the goal is met.',

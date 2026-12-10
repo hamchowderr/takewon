@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineStep } from "../../define";
 
-export const ffmpegOption = z.object({
+const ffmpegOption = z.object({
   option: z.string().describe("A setting such as -c:v"),
   argument: z.union([z.string(), z.number(), z.null()]).optional().describe("Its value"),
 });

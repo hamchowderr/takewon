@@ -6,7 +6,7 @@ import { expect, type Page } from "@playwright/test";
 
 const TOOLKIT = "http://127.0.0.1:8767";
 
-export type CustomerType = {
+type CustomerType = {
   /** The tag: `@<id>`. */
   id: string;
   /** Who it is, for the test's title. */

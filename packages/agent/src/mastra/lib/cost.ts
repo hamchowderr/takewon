@@ -31,7 +31,7 @@ export const MODEL_PICKED_KEY = "modelPicked";
 /** Request-context key, set for the turn: 'build' or 'simple'. */
 export const ROUTE_KEY = "costRoute";
 
-export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** Anthropic's cache breakpoint for this turn, as AI SDK provider options. */
 export function cacheBreakpoint(requestContext?: Pick<RequestContext, "get">) {

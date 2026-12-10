@@ -23,7 +23,7 @@ import type { Board, Take } from "./types";
 type Where = { boardId: Board["_id"]; organizationId: string };
 
 /** The soft colour each part's chip wears, so a row reads at a glance. */
-export const PART_TONE: Record<Part, string> = {
+const PART_TONE: Record<Part, string> = {
   you: "bg-amber-50 text-amber-900",
   graphic: "bg-violet-50 text-violet-900",
   recording: "bg-sky-50 text-sky-900",

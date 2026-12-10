@@ -1,4 +1,3 @@
-import { env } from "../../lib/env";
 import { personOf, sessionOf } from "./session-store";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
 
@@ -10,7 +9,7 @@ import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
  * knowing its team (and person, in the dashboard), kept in its metadata.
  */
 
-export type ScheduleOwner = { organizationId: string; userId?: string };
+type ScheduleOwner = { organizationId: string; userId?: string };
 
 /** Who a new schedule belongs to, from the sign-in the turn that made it is using. */
 export function ownerOf(resourceId: string): ScheduleOwner | null {
@@ -22,7 +21,7 @@ export function ownerOf(resourceId: string): ScheduleOwner | null {
   return userId ? { organizationId, userId } : { organizationId };
 }
 
-export type Answer = { ok: true } | { ok: false; message: string };
+type Answer = { ok: true } | { ok: false; message: string };
 type Ask = (owner: ScheduleOwner) => Promise<Answer | null>;
 
 const askDashboard: Ask = async (owner) => {

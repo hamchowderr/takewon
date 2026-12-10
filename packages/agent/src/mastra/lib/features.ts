@@ -18,7 +18,7 @@ import { doltConfigured } from "./dolt";
  *   the provider's own browser_* tools (lib/firecrawl-browser.ts). Needs FIRECRAWL_API_KEY,
  *   not the sandbox.
  */
-export type BrowserProvider = "viewer" | "firecrawl";
+type BrowserProvider = "viewer" | "firecrawl";
 
 export type ChatFeatures = {
   /** Shell sandbox (execute_command). */

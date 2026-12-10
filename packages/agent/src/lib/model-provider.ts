@@ -8,7 +8,7 @@
  * model's own provider.
  */
 
-export type ProviderKeys = Readonly<Record<string, unknown>>;
+type ProviderKeys = Readonly<Record<string, unknown>>;
 
 type Gateway = {
   id: string;

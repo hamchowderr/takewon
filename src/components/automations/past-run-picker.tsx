@@ -14,7 +14,7 @@ import {
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export type PastRun = {
+type PastRun = {
   runId: Id<"runs">;
   startedAt: number;
   startedWith: string | null;

@@ -51,7 +51,7 @@ export interface NoteSource {
 
 // ── Knowledge instance ────────────────────────────────────────────────────────
 
-export type ChatKnowledgeConfig = {
+type ChatKnowledgeConfig = {
   /**
    * Its own store, so the agent works without being registered on a Mastra instance
    * (tests build agents on an in-memory Mastra).
@@ -171,7 +171,7 @@ export function folderSource(root: string, id = "folder"): NoteSource {
 
 // ── Sync ──────────────────────────────────────────────────────────────────────
 
-export type SyncCounts = { created: number; updated: number; unchanged: number; removed: number };
+type SyncCounts = { created: number; updated: number; unchanged: number; removed: number };
 
 /** Paths (`a/b`) of the pages in `scope` that `author` created. */
 async function pagesCreatedBy(

@@ -23,12 +23,12 @@ export const MESSAGE_THREAD_TOOL = "message_thread";
 export const SUGGEST_THREADS_TOOL = "suggest_threads";
 
 /** How many threads one `suggest_threads` card offers at most. */
-export const MAX_SUGGESTIONS = 6;
+const MAX_SUGGESTIONS = 6;
 
 /** How many of a thread's latest messages `read_thread` returns. */
-export const READ_MESSAGES = 12;
+const READ_MESSAGES = 12;
 
-export type SteeringDeps = {
+type SteeringDeps = {
   storage: MastraStorage;
   /** Sends a work thread a message, running it now or once the run in progress ends. */
   message: (input: {
@@ -253,5 +253,3 @@ export function createSteeringTools(deps: SteeringDeps) {
     [MESSAGE_THREAD_TOOL]: messageThread,
   };
 }
-
-export type SteeringTools = ReturnType<typeof createSteeringTools>;

@@ -26,5 +26,7 @@
     "src/components/auth/**",
     "src/lib/agent-controller/**",
     "src/lib/auth/**"
-  ]
+  ],
+  "ignoreDependencies": ["@tailwindcss/turbopack"],
+  "usedClassMembers": ["id", "description"]
 }

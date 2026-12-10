@@ -30,7 +30,7 @@ export function excerpt(text: string): string {
 }
 
 /** The longest latest line a thread keeps for its row in the list. */
-export const LATEST_CHARS = 140;
+const LATEST_CHARS = 140;
 
 /** The first line of some text, cut to `LATEST_CHARS`: a thread's latest line. */
 export function line(text: string): string {

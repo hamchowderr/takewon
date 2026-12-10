@@ -22,7 +22,7 @@ const config = {
 export const doltConfigured = Boolean(process.env.DOLT_HOST || process.env.DOLT_PORT);
 
 let _pool: mysql.Pool | null = null;
-export function pool(): mysql.Pool {
+function pool(): mysql.Pool {
   if (!_pool) _pool = mysql.createPool({ ...config, connectionLimit: 4 });
   return _pool;
 }
@@ -40,7 +40,7 @@ export async function select<T = Record<string, unknown>>(
   return query<T[]>(sql, params);
 }
 
-export interface CommitMeta {
+interface CommitMeta {
   /** "Agent Name <agent@you>" — drives dolt_log.committer + dolt_blame. */
   author?: string;
   directedBy?: string;

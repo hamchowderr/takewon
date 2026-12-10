@@ -22,7 +22,7 @@ const MIB = 1024 * 1024;
  * file passes through this server). Teams takes files from a bot only through SharePoint,
  * so it gets the link.
  */
-export const ATTACH_LIMITS: Record<string, number> = {
+const ATTACH_LIMITS: Record<string, number> = {
   slack: 100 * MIB,
   discord: 10 * MIB,
   telegram: 50 * MIB,

@@ -12,7 +12,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { WORKSPACE_ROOT } from "./agent-controller";
 
-export type FileNode = {
+type FileNode = {
   name: string;
   /** Path relative to WORKSPACE_ROOT, forward-slashed. */
   path: string;

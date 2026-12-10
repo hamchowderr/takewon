@@ -12,7 +12,7 @@ type AgentTestStep = {
 };
 
 /** A value from the agent's answer as plain words, not code. */
-export function answerText(value: unknown): string {
+function answerText(value: unknown): string {
   if (value === null || value === undefined) return "Nothing";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "string" || typeof value === "number") return String(value);

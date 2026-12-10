@@ -25,7 +25,7 @@ function zoneRegion(zone: string) {
 }
 
 /** The zone's offset from UTC right now, such as "GMT-5". */
-export function zoneOffset(zone: string, at = new Date()) {
+function zoneOffset(zone: string, at = new Date()) {
   try {
     const part = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" })
       .formatToParts(at)

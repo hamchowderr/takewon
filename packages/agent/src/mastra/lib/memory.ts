@@ -54,7 +54,7 @@ export function getSharedStore(): LibSQLStore {
 }
 
 /** Default working-memory scratchpad. Short, focused labels per Mastra's guidance. */
-export const DEFAULT_WORKING_MEMORY_TEMPLATE = `# User Profile
+const DEFAULT_WORKING_MEMORY_TEMPLATE = `# User Profile
 
 ## Identity
 - Name:
@@ -102,7 +102,7 @@ export function deriveTitleModelId(chatModelId: string): string {
 }
 
 /** The auto-title model id, derived from CHAT_MODEL's provider. */
-export function resolveTitleModelId(): string {
+function resolveTitleModelId(): string {
   return deriveTitleModelId(env.CHAT_MODEL);
 }
 
@@ -171,7 +171,7 @@ export function createDefaultMemory(template: string = DEFAULT_WORKING_MEMORY_TE
 }
 
 /** The notes an automation's Agent step keeps between runs (working memory). */
-export const AUTOMATION_NOTES_TEMPLATE = `# Notes for this automation
+const AUTOMATION_NOTES_TEMPLATE = `# Notes for this automation
 
 ## What worked
 -

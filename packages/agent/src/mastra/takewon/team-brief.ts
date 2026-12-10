@@ -13,7 +13,7 @@ import { dash, dashFor, NotConnected } from "./convex";
  * draft shows on the next message.
  */
 /** A skill the team gave its agent, as the agent gets it. */
-export type TeamSkill = {
+type TeamSkill = {
   name: string;
   description: string;
   instructions: string;

@@ -18,13 +18,13 @@ export type AgentPage = {
   updatedAt: number;
 };
 
-export type AgentKnowledge = {
+type AgentKnowledge = {
   team: AgentPage[];
   clients: Array<{ clientId: string; pages: number; hasBrief: boolean }>;
 };
 
 /** What the Knowledge store gives this module: a narrow seam, so tests can stand in for it. */
-export type KnowledgeReader = {
+type KnowledgeReader = {
   pagesOf(scope: string): Promise<AgentPage[] | null>;
   childScopesOf(scope: string): Promise<string[]>;
 };

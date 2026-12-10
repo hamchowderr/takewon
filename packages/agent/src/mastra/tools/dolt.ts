@@ -16,7 +16,7 @@ const PERSONA = process.env.AGENT_PERSONA || "Mastra Agent <agent@otaku.local>";
 const DIRECTOR = process.env.DIRECTOR || "operator";
 const ATTRIBUTION = { author: PERSONA, directedBy: DIRECTOR, autonomy: "directed" as const };
 
-export const doltQuery = createTool({
+const doltQuery = createTool({
   id: "doltQuery",
   description: "Run a read-only SQL SELECT against the versioned Dolt database. Returns rows.",
   inputSchema: z.object({
@@ -31,7 +31,7 @@ export const doltQuery = createTool({
   },
 });
 
-export const doltWrite = createTool({
+const doltWrite = createTool({
   id: "doltWrite",
   description:
     "Run a write SQL statement (INSERT/UPDATE/DELETE/DDL) against the Dolt database and record it as one attributed Dolt commit (versioned, auditable, reversible). Provide a short human summary for the commit message.",
@@ -51,7 +51,7 @@ export const doltWrite = createTool({
   },
 });
 
-export const doltHistory = createTool({
+const doltHistory = createTool({
   id: "doltHistory",
   description: "Show recent commit history of the database (who changed what, when, why).",
   inputSchema: z.object({ limit: z.number().min(1).max(50).default(10) }),

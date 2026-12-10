@@ -12,7 +12,7 @@ import { TEAM_MEMBER_WORDS } from "@/lib/auth-words";
 
 import { roleNames } from "./team-card";
 
-export type TeamPerson = {
+type TeamPerson = {
   id: string;
   userId: string;
   role: string;

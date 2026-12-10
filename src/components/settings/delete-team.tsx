@@ -60,7 +60,7 @@ export function DeleteTeam() {
   );
 }
 
-export function DeleteTeamDialog({
+function DeleteTeamDialog({
   open,
   onOpenChange,
   team,

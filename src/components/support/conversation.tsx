@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
-export type ShownMessage = {
+type ShownMessage = {
   id: string;
   at: number;
   from: "customer" | "staff";

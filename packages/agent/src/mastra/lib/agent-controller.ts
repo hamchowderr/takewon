@@ -38,13 +38,8 @@ import type { ScreencastBrowser } from "../routes/types";
 import { type ChatFeatures, features as defaultFeatures } from "./features";
 import { DISCOVERY_BACKOFF_MS, disconnectFirecrawl, getFirecrawlTools } from "./firecrawl";
 import { createDefaultMemory, getSharedStore } from "./memory";
-import {
-  AUTO_ALLOWED_TOOLS,
-  PLAN_MODE_TOOLS,
-  resolveToolCategory,
-  TRY_MODE_TOOLS,
-} from "./tool-categories";
-import { TRY_MODE_INSTRUCTIONS, tryResourceOf } from "./try-it";
+import { AUTO_ALLOWED_TOOLS, PLAN_MODE_TOOLS, resolveToolCategory } from "./tool-categories";
+import { tryResourceOf } from "./try-it";
 import { withTurnContext } from "./turn-context";
 import { createWorkThreads, openWorkSession, type WorkThreads } from "./work-threads";
 import {
@@ -52,7 +47,6 @@ import {
   createChatWorkspace,
   chatWorkspaceFor,
   getChatBrowserInstance,
-  getChatWorkspace,
   WORKSPACE_ROOT,
 } from "./workspace";
 

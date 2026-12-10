@@ -30,7 +30,7 @@ const UNSET = "__unset__";
  * Draws a button that fills an address from one of the team's uploads. `label` names what
  * it fills, for screen readers. Not given where addresses can hold {{placeholders}}.
  */
-export type PickFile = (args: {
+type PickFile = (args: {
   onPick: (url: string) => void;
   label: string;
   text?: string;

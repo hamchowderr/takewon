@@ -33,7 +33,7 @@ export type TelegramPerson =
   | { ok: false; reason: "not_linked"; connectUrl?: string }
   | { ok: false; reason: "refused"; message: string };
 
-export type LinkAnswer = {
+type LinkAnswer = {
   result:
     | "linked"
     | "added"
@@ -46,7 +46,7 @@ export type LinkAnswer = {
   teamName: string | null;
 };
 
-export type Decided = { ok: boolean; message: string };
+type Decided = { ok: boolean; message: string };
 
 type Ask = <T>(path: string, body: Record<string, string>) => Promise<T | null>;
 
@@ -165,7 +165,7 @@ export const asTheTelegramWriter: ChannelHandler = async (thread, message: Messa
   await next(thread, message);
 };
 
-export type ReviewReplyAnswer = { handled: boolean; message: string | null };
+type ReviewReplyAnswer = { handled: boolean; message: string | null };
 
 type RawMessage = { message_id?: number; reply_to_message?: { message_id?: number } };
 

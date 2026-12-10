@@ -8,25 +8,6 @@ import {
 import { parseTry } from "../lib/try-it";
 import { teamBriefFor } from "./team-brief";
 
-/**
- * The team's tool settings from the Agent page's Tools tab (automation-core
- * agent-tool-settings.ts), turned into Mastra permission rules on the Session before each
- * turn. Each tool id there names a group of the agent's real tools:
- *
- * - `tools` follow the setting: `allow` runs them with no card, `ask` shows one, `off`
- *   denies them, which also hides them from the model.
- * - `companions` only look (searching Knowledge, a browser screenshot). They run with no
- *   card as usual, and are denied only when the group is off.
- *
- * The agent's own workings (reading, helpers, Knowledge notes, background threads) are
- * not settings and keep Mastra's usual behaviour.
- *
- * Mastra checks a per-tool rule before any grant, so `ask` is written as a rule only for
- * tools that would otherwise run unasked. For the rest, `ask` leaves no rule, so an
- * "Always allow" on a card in the chat still works.
- */
-export type ToolSetting = "allow" | "ask" | "off";
-
 type Group = { tools: readonly string[]; companions?: readonly string[] };
 
 export const TOOL_GROUPS: Record<string, Group> = {

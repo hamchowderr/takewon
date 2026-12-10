@@ -6,7 +6,7 @@ import { CAROUSEL_LAYOUTS } from "@takewon/step-catalog";
  * What the agent's dashboard tools are doing, in plain words. The chat shows these in
  * place of tool names and raw settings, both while a tool runs and when it asks first.
  */
-export type ToolWords = {
+type ToolWords = {
   /** What the tool is doing, e.g. "Changing the automation". */
   title: string;
   /** The question on the card that asks first. */

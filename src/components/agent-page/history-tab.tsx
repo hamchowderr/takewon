@@ -122,7 +122,7 @@ function Changes({ number, published }: { number: number; published: number | nu
 }
 
 /** What putting `older` back would change, compared with the version in use. */
-export function differences(
+function differences(
   older: TeamAgentContent | null,
   current: TeamAgentContent | null,
   published: number | null,

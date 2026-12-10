@@ -11,7 +11,7 @@ import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
 import type { RunDetails } from "./run-steps";
 import { RunStatusBadge, shownStatus } from "./run-status";
 
-export type AgentFile = NonNullable<RunDetails["steps"][number]["files"]>[number];
+type AgentFile = NonNullable<RunDetails["steps"][number]["files"]>[number];
 
 /** How far an Agent step set to once per file has got, as one line under its name. */
 export function agentFilesSentence(files: AgentFile[], status: string): string {

@@ -38,7 +38,7 @@ type Logger = {
 };
 
 /** How often old traces and logs are trimmed. Hourly keeps each prune small. */
-export const PRUNE_EVERY_MS = 60 * 60 * 1000;
+const PRUNE_EVERY_MS = 60 * 60 * 1000;
 
 /**
  * How long after start the first trim waits. Mastra makes the tables as the server starts,
@@ -46,7 +46,7 @@ export const PRUNE_EVERY_MS = 60 * 60 * 1000;
  * exist"). Making the tables from here instead raced Mastra's own setup and crashed the
  * server with a DuckDB write-write conflict, so the first trim just waits.
  */
-export const PRUNE_FIRST_AFTER_MS = 60 * 1000;
+const PRUNE_FIRST_AFTER_MS = 60 * 1000;
 
 /**
  * Trim old observability rows `firstAfterMs` after start and then every `everyMs`. The

@@ -60,7 +60,7 @@ export function describeBrowser(userAgent: string): string | undefined {
 }
 
 /** Where a request stands, in the person's words, and the tone of its dot. */
-export function requestStatus(request: Pick<Request, "fixed" | "status" | "answered" | "unread">): {
+function requestStatus(request: Pick<Request, "fixed" | "status" | "answered" | "unread">): {
   label: string;
   tone: "new" | "waiting" | "answered" | "done";
 } {

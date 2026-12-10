@@ -18,7 +18,7 @@
 import type { AgentController, Session } from "@mastra/core/agent-controller";
 
 /** A file or directory in the workspace tree the Files panel renders. */
-export type WorkspaceNode = {
+type WorkspaceNode = {
   name: string;
   path: string;
   type: "file" | "dir";
@@ -54,7 +54,7 @@ export type ScreencastBrowser = {
 };
 
 /** One hit from the message vector index, as `/threads/search` reads it. */
-export type SearchHit = {
+type SearchHit = {
   metadata?: Record<string, unknown>;
   score?: number;
 };

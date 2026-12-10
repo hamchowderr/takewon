@@ -12,16 +12,16 @@ export function dayKey(at: number | Date): string {
 }
 
 /** Local midnight of the given day. */
-export function startOfDay(date: Date): Date {
+function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-export function addDays(date: Date, days: number): Date {
+function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
 /** The Sunday that starts the week holding `date`. */
-export function startOfWeek(date: Date): Date {
+function startOfWeek(date: Date): Date {
   const day = startOfDay(date);
   return addDays(day, -day.getDay());
 }

@@ -18,7 +18,7 @@ function teamOf(ctx: ToolCtx) {
 }
 
 /** The kinds of entry, as the library names them (packages/style-library STYLE_KINDS). */
-export const STYLE_KIND_WORDS = {
+const STYLE_KIND_WORDS = {
   piece: "motion graphics such as lower thirds, stat cards and callouts",
   transition: "moves from one shot to the next",
   camera_move: "zooms and pushes on the video",

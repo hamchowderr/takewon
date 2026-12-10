@@ -54,7 +54,7 @@ function carriedContext(from: RequestContext | undefined): RequestContext {
  * A specialist a work thread can run as: one of the controller's modes, which carries its own
  * instructions and tools. The main chat's agent picks one per thread from their descriptions.
  */
-export type ThreadAgent = {
+type ThreadAgent = {
   id: string;
   name: string;
   /** What it does and when to pick it, for the main chat's agent. */
@@ -63,7 +63,7 @@ export type ThreadAgent = {
   modeId: string;
 };
 
-export type WorkThreadsConfig = {
+type WorkThreadsConfig = {
   getController: () => Promise<AgentController>;
   /** The controller's own store: threads' metadata and the reports are written to it. */
   storage: MastraStorage;
@@ -185,7 +185,7 @@ export function openWorkSession(
 }
 
 /** Deletes the Session `openWorkSession` opened. */
-export function closeWorkSession(
+function closeWorkSession(
   controller: AgentController,
   { resourceId, threadId }: { resourceId: string; threadId: string },
 ): Promise<unknown> {

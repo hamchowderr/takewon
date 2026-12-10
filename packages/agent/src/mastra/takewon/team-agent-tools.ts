@@ -30,7 +30,7 @@ const reference = z.object({
   content: z.string().describe("The page itself, in Markdown."),
 });
 
-export const teamAgentDraft = createTool({
+const teamAgentDraft = createTool({
   id: "team_agent_draft",
   description:
     "The team's agent as it is in the draft: its instructions and every skill, with each skill's check. Read it before changing a skill.",
@@ -45,7 +45,7 @@ export const teamAgentDraft = createTool({
   },
 });
 
-export const saveTeamSkill = createTool({
+const saveTeamSkill = createTool({
   id: "save_team_skill",
   description:
     "Save a skill to the team's draft: a new one, or a whole new version of one with the same name. Only owners and admins can. Returns what the skill check found.",
@@ -72,7 +72,7 @@ export const saveTeamSkill = createTool({
   },
 });
 
-export const removeTeamSkill = createTool({
+const removeTeamSkill = createTool({
   id: "remove_team_skill",
   description: "Take a skill out of the team's draft. Only owners and admins can.",
   inputSchema: z.object({ name: z.string() }),
@@ -88,7 +88,7 @@ export const removeTeamSkill = createTool({
 });
 
 /** While trying (lib/try-it.ts): says what the agent would have made, and makes nothing. */
-export const wouldDo = createTool({
+const wouldDo = createTool({
   id: WOULD_DO_TOOL,
   description:
     "Only while the person is trying the agent: what you would make or change for real (an automation, a workflow, a run, a folder, a post), in place of doing it.",

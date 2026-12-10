@@ -6,7 +6,7 @@ import type { ChatFeatures } from "../lib/features";
  * the agent itself is built from (lib/features.ts), so the page never claims a piece the
  * agent does not have. Names only: no keys, addresses or instructions.
  */
-export type AgentProfile = {
+type AgentProfile = {
   /** The model a team on "Default" gets (CHAT_MODEL). */
   defaultModel: string;
   /** Firecrawl search and scrape. */

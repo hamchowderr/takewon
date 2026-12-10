@@ -63,7 +63,7 @@ export const REMOVED_INPUTS = [
  * "authenticated sessions default to web + alexandria"). So `sources` is narrowed to
  * these and made required: no call can reach Alexandria, by choice or by default.
  */
-export const SEARCH_SOURCES = ["web", "news", "images"] as const;
+const SEARCH_SOURCES = ["web", "news", "images"] as const;
 
 /**
  * How long tool discovery may take before a run goes ahead without the tools. The
@@ -144,7 +144,7 @@ function onlySearchSources(schema: JsonSchema): JsonSchema {
  * false`, so a removed input is not just hidden from the model: a call that still sends
  * one fails the tool's input validation and never reaches Firecrawl.
  */
-export function restrictDefinition(definition: Definition): Definition {
+function restrictDefinition(definition: Definition): Definition {
   const schema = withoutRemovedInputs(definition.inputSchema as JsonSchema);
   const properties = schema.properties ?? {};
   if (definition.name === "firecrawl_scrape") {
