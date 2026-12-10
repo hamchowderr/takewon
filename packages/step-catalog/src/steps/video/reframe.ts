@@ -13,7 +13,7 @@ export const videoReframe = defineStep({
   output: "file",
   primaryInput: "video_url",
   // Filled in by the runner when Clips follows each clip straight from its stretch.
-  keptFields: ["start", "end"],
+  keptFields: ["start", "end", "subtitles_url"],
   input: z.object({
     video_url: z.string().url().describe("The video to reframe"),
     aspect: z
@@ -93,6 +93,11 @@ export const videoReframe = defineStep({
       .positive()
       .optional()
       .describe("Second of the video to stop at; the rest after it is left out"),
+    subtitles_url: z
+      .string()
+      .url()
+      .optional()
+      .describe("ASS caption file burned into the result in the same save"),
     webhook_url: z.string().url().optional().describe("Webhook URL for async notification"),
     id: z.string().optional().describe("Custom job ID"),
   }),

@@ -2069,6 +2069,10 @@
       "id": {
         "type": "string"
       },
+      "subtitles_url": {
+        "type": "string",
+        "format": "uri"
+      },
       "start": {
         "type": "number",
         "minimum": 0

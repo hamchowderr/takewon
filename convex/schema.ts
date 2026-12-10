@@ -1193,9 +1193,12 @@ export default defineSchema({
     // "Caption video" with a caption language hears its videos too, then has the words
     // translated and timed and the caption files written ("translate"), then burns them in
     // ("render"). Translate Subtitles hears and translates the same way, then is done.
+    // A "clips" step whose clips go straight to Caption video writes each clip's caption
+    // file first ("words"), then cuts the clips with the captions burned in ("cut").
     stage: v.optional(
       v.union(
         v.literal("probe"),
+        v.literal("words"),
         v.literal("cut"),
         v.literal("check"),
         v.literal("wait"),
