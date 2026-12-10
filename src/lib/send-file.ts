@@ -4,10 +4,14 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { partRange, type PartsPlan } from "@takewon/automation-core";
 import { useAction } from "convex/react";
-import { useCallback, useMemo } from "react";
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from "react";
+import { toast } from "sonner";
+
+import { errorMessage } from "@/lib/catalog";
 
 import {
   beginDiskUpload,
+  chooseFilesOnDesktop,
   type DiskFile,
   type DiskUpload,
   forgetDiskUpload,
@@ -300,4 +304,89 @@ export function useSendFromDisk() {
         carryOnFromDisk(record, onProgress, calls),
     };
   }, [signParts, completeParts, cancel]);
+}
+
+/** Files picked in the page, ready to send through the browser. */
+export function pageSendables(files: FileList | File[], sendFile: ReturnType<typeof useSendFile>) {
+  return Array.from(files).map((file): Sendable => ({
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    go: (started, onProgress) => sendFile(started, file, onProgress),
+  }));
+}
+
+/**
+ * Asks for files: the desktop app's own picker, sending from disk, when there is one;
+ * otherwise opens the page's file input and gives back null, as its change event sends them.
+ */
+export async function pickSendables(
+  desktop: boolean,
+  input: RefObject<HTMLInputElement | null>,
+  fromDisk: ReturnType<typeof useSendFromDisk>,
+): Promise<Sendable[] | null> {
+  const chosen = desktop ? await chooseFilesOnDesktop() : null;
+  // Outside the app, or an app too old to have its own picker: the page's file input.
+  if (chosen === null) {
+    input.current?.click();
+    return null;
+  }
+  return chosen.map((file): Sendable => ({
+    name: file.name,
+    type: file.contentType,
+    size: file.size,
+    go: (started, onProgress) => fromDisk.send(started, file, onProgress),
+  }));
+}
+
+/** Progress by upload, without the one that has finished. */
+export function withoutUpload<T>(inFlight: Record<string, T>, id: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(inFlight).filter(([key]) => key !== id));
+}
+
+type InFlight = Record<string, { name: string; percent: number }>;
+
+/** How a screen sends files: its own start and finish calls, and what it says afterwards. */
+export type SendSteps = {
+  start: (file: Sendable) => Promise<StartedUpload>;
+  finish: (uploadId: Id<"uploads">) => Promise<unknown>;
+  remove: (uploadId: Id<"uploads">) => Promise<unknown>;
+  setInFlight: Dispatch<SetStateAction<InFlight>>;
+  onSent: () => void;
+  // Stopped part way from disk: the upload is kept, to carry on from where it got to.
+  onStopped: (name: string) => void;
+};
+
+/** Sends files one at a time, showing each one's progress until it is done. */
+export async function sendEach(files: Sendable[], steps: SendSteps) {
+  for (const file of files) await sendOne(file, steps);
+}
+
+async function sendOne(file: Sendable, steps: SendSteps) {
+  let uploadId: Id<"uploads"> | null = null;
+  const show = (id: string, percent: number) =>
+    steps.setInFlight((current) => ({ ...current, [id]: { name: file.name, percent } }));
+  try {
+    const started = await steps.start(file);
+    const id = (uploadId = started.uploadId);
+    show(id, 0);
+    await file.go(started, (percent) => show(id, percent));
+    await steps.finish(id);
+    steps.onSent();
+  } catch (caught) {
+    if (caught instanceof StoppedUpload) {
+      steps.onStopped(file.name);
+      return;
+    }
+    if (uploadId) await steps.remove(uploadId);
+    toast.error(
+      errorMessage(
+        caught,
+        `${file.name} did not upload. Check your bucket's CORS rule allows PUT from this site.`,
+      ),
+    );
+  } finally {
+    const id = uploadId;
+    if (id) steps.setInFlight((current) => withoutUpload(current, id));
+  }
 }

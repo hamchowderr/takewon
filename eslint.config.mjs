@@ -110,7 +110,6 @@ const OVER_LIMIT = [
   "src/components/automations/run-steps.tsx",
   "src/components/brand/kit-editor.tsx",
   "src/components/calendar/side-panel.tsx",
-  "src/components/files/files-view.tsx",
   "src/components/library/library-item-view.tsx",
   "src/components/library/library-view.tsx",
   "src/components/library/library.test.tsx",
