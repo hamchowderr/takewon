@@ -5,11 +5,10 @@ import {
   googleAccountRefusal,
   markGoogleSignInLost,
   saveGoogleTokens,
-  takeLinkStart,
 } from "./googleLink";
 
-// Connecting a Google account, the part Google Meet and Google Drive share: the started
-// sign-in, who may connect which account, and keeping its tokens.
+// Connecting a Google account, the part Google Meet and Google Drive share: who may
+// connect which account, and keeping its tokens.
 
 const ACCOUNT = {
   googleUserId: "g-1",
@@ -38,28 +37,6 @@ async function setUp() {
   const member = await addPerson(t, "Sam Park", [team]);
   return { t, team, owner, member };
 }
-
-describe("a started Google sign-in", () => {
-  test("is used once, and not at all once it is too old", async () => {
-    const { t, team, owner } = await setUp();
-    const start = { organizationId: team, userId: owner.id, createdAt: Date.now() };
-    await t.run((ctx) => ctx.db.insert("googleDriveLinkStarts", { ...start, nonce: "fresh" }));
-    await t.run((ctx) =>
-      ctx.db.insert("googleMeetLinkStarts", {
-        ...start,
-        nonce: "old",
-        createdAt: Date.now() - 16 * 60 * 1000,
-      }),
-    );
-    expect(await t.run((ctx) => takeLinkStart(ctx, "googleDriveLinkStarts", "fresh"))).toEqual({
-      organizationId: team,
-      userId: owner.id,
-    });
-    expect(await t.run((ctx) => takeLinkStart(ctx, "googleDriveLinkStarts", "fresh"))).toBeNull();
-    expect(await t.run((ctx) => takeLinkStart(ctx, "googleMeetLinkStarts", "old"))).toBeNull();
-    expect(await t.run((ctx) => ctx.db.query("googleMeetLinkStarts").collect())).toEqual([]);
-  });
-});
 
 describe("who may connect a Google account", () => {
   test("a member, once per account, on one team", async () => {

@@ -1,0 +1,108 @@
+import { describe, expect, test } from "vitest";
+import { addPerson, addTeam, backend } from "../test.setup";
+import { beginLink, importShown, othersOnTeam, sendShown, takeLinkStart } from "./connections";
+
+// What the integrations a member connects from Settings share: starting a sign-in, using
+// it up, and how teammates and files are listed.
+
+async function setUp() {
+  const t = backend();
+  const team = await addTeam(t, "Studio");
+  const owner = await addPerson(t, "Jordan Lee", [team], "owner");
+  const member = await addPerson(t, "Sam Park", [team]);
+  return { t, team, owner, member };
+}
+
+describe("starting a sign-in", () => {
+  test("a member gets a nonce that is used once; a stranger or an unset service is refused", async () => {
+    const { t, team, owner } = await setUp();
+    const stranger = await addPerson(t, "Ana Ruiz");
+    const ready = { name: "Dropbox", ready: true };
+
+    await expect(
+      stranger.as.run((ctx) => beginLink(ctx, "dropboxLinkStarts", team, ready)),
+    ).rejects.toThrow();
+    await expect(
+      owner.as.run((ctx) =>
+        beginLink(ctx, "dropboxLinkStarts", team, { name: "Dropbox", ready: false }),
+      ),
+    ).rejects.toThrow("Dropbox is not set up on this dashboard yet.");
+
+    const nonce = await owner.as.run((ctx) => beginLink(ctx, "dropboxLinkStarts", team, ready));
+    expect(nonce).toMatch(/^[0-9a-f]+$/);
+    expect(await t.run((ctx) => takeLinkStart(ctx, "oneDriveLinkStarts", nonce))).toBeNull();
+    expect(await t.run((ctx) => takeLinkStart(ctx, "dropboxLinkStarts", nonce))).toEqual({
+      organizationId: team,
+      userId: owner.id,
+    });
+    expect(await t.run((ctx) => takeLinkStart(ctx, "dropboxLinkStarts", nonce))).toBeNull();
+  });
+
+  test("a sign-in started over 15 minutes ago is not finished, and is cleared", async () => {
+    const { t, team, owner } = await setUp();
+    await t.run((ctx) =>
+      ctx.db.insert("googleMeetLinkStarts", {
+        nonce: "old",
+        organizationId: team,
+        userId: owner.id,
+        createdAt: Date.now() - 16 * 60 * 1000,
+      }),
+    );
+    expect(await t.run((ctx) => takeLinkStart(ctx, "googleMeetLinkStarts", "old"))).toBeNull();
+    expect(await t.run((ctx) => ctx.db.query("googleMeetLinkStarts").collect())).toEqual([]);
+  });
+});
+
+describe("listing what the team connected", () => {
+  test("teammates show with their own name, never the viewer", async () => {
+    const { t, owner, member } = await setUp();
+    const connections = [
+      { userId: owner.id, name: "Jordan's Dropbox" },
+      { userId: member.id, name: "Sam's Dropbox" },
+    ];
+    const others = await t.run((ctx) =>
+      othersOnTeam(ctx, connections, owner.id, (one) => ({ name: one.name })),
+    );
+    expect(others).toEqual([{ name: "Sam's Dropbox", memberName: "Sam Park" }]);
+  });
+
+  test("files in and out keep only what Settings shows", () => {
+    const shown = importShown({
+      _id: "i1",
+      organizationId: "team",
+      fileId: "id:1",
+      contentHash: "h",
+      name: "talk.mp4",
+      path: "/talk.mp4",
+      status: "failed",
+      error: "Too big",
+    } as never);
+    expect(shown).toEqual({
+      _id: "i1",
+      name: "talk.mp4",
+      path: "/talk.mp4",
+      status: "failed",
+      error: "Too big",
+    });
+    expect(
+      sendShown({
+        _id: "s1",
+        name: "clip.mp4",
+        automationName: "Clips",
+        folder: "/Out",
+        size: 10,
+        offset: 4,
+        status: "sending",
+      } as never),
+    ).toEqual({
+      _id: "s1",
+      name: "clip.mp4",
+      automationName: "Clips",
+      folder: "/Out",
+      size: 10,
+      offset: 4,
+      status: "sending",
+      error: null,
+    });
+  });
+});

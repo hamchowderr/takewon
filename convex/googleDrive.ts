@@ -14,16 +14,14 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { randomHex } from "./lib/crypto";
+import { beginLink, othersOnTeam, takeLinkStart } from "./lib/connections";
 import {
-  connectedOthers,
   finishGoogleLink,
   googleAccountRefusal,
   googleConnectionArgs,
   googleTokenArgs,
   markGoogleSignInLost,
   saveGoogleTokens,
-  takeLinkStart,
 } from "./lib/googleLink";
 import {
   googleAuthorizeUrl,
@@ -84,7 +82,9 @@ export const forTeam = query({
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .take(50);
     const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = await connectedOthers(ctx, connections, userId);
+    const others = await othersOnTeam(ctx, connections, userId, (one) => ({
+      googleName: one.googleName,
+    }));
     const imports = await ctx.db
       .query("googleDriveImports")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
@@ -125,19 +125,9 @@ export const startLink = mutation({
   args: { organizationId: v.string() },
   returns: v.string(),
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    if (!googleReady()) {
-      throw new ConvexError({
-        code: "not_ready",
-        message: "Google Drive is not set up on this dashboard yet.",
-      });
-    }
-    const nonce = randomHex();
-    await ctx.db.insert("googleDriveLinkStarts", {
-      nonce,
-      organizationId: args.organizationId,
-      userId,
-      createdAt: Date.now(),
+    const nonce = await beginLink(ctx, "googleDriveLinkStarts", args.organizationId, {
+      name: "Google Drive",
+      ready: googleReady(),
     });
     return googleAuthorizeUrl(GOOGLE_DRIVE_SCOPES, `${DRIVE_STATE_PREFIX}${nonce}`, redirectUri());
   },

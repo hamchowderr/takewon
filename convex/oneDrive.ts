@@ -12,7 +12,8 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
-import { decryptSecret, encryptSecret, randomHex } from "./lib/crypto";
+import { beginLink, importShown, othersOnTeam, sendShown, takeLinkStart } from "./lib/connections";
+import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { foldersOf, forgetFolders } from "./oneDriveFiles";
 
 /**
@@ -25,8 +26,6 @@ import { foldersOf, forgetFolders } from "./oneDriveFiles";
  * their own.
  */
 
-/** A sign-in started from the OneDrive page must come back within this long. */
-const START_TTL_MS = 15 * 60 * 1000;
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
 
@@ -88,12 +87,7 @@ export const forTeam = query({
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .take(50);
     const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = [];
-    for (const one of connections) {
-      if (one.userId === userId) continue;
-      const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
-      others.push({ name: one.name, memberName: by?.name ?? null });
-    }
+    const others = await othersOnTeam(ctx, connections, userId, (one) => ({ name: one.name }));
     const imports = await ctx.db
       .query("oneDriveImports")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
@@ -121,24 +115,11 @@ export const forTeam = query({
           }
         : null,
       others,
-      imports: imports.map((one) => ({
-        _id: one._id,
-        name: one.name,
-        path: one.path,
-        status: one.status,
-        error: one.error ?? null,
-      })),
+      imports: imports.map(importShown),
       sends: sends.map((one) => ({
-        _id: one._id,
-        name: one.name,
-        automationName: one.automationName,
-        folder: one.folder,
+        ...sendShown(one),
         oneDrivePath: one.oneDrivePath ?? null,
         webUrl: one.webUrl ?? null,
-        size: one.size,
-        offset: one.offset,
-        status: one.status,
-        error: one.error ?? null,
       })),
     };
   },
@@ -149,19 +130,9 @@ export const startLink = mutation({
   args: { organizationId: v.string() },
   returns: v.string(),
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    if (!ready()) {
-      throw new ConvexError({
-        code: "not_ready",
-        message: "OneDrive is not set up on this dashboard yet.",
-      });
-    }
-    const nonce = randomHex();
-    await ctx.db.insert("oneDriveLinkStarts", {
-      nonce,
-      organizationId: args.organizationId,
-      userId,
-      createdAt: Date.now(),
+    const nonce = await beginLink(ctx, "oneDriveLinkStarts", args.organizationId, {
+      name: "OneDrive",
+      ready: ready(),
     });
     const url = new URL(`${loginBase()}/oauth2/v2.0/authorize`);
     url.searchParams.set("client_id", process.env.MICROSOFT_CLIENT_ID!);
@@ -269,16 +240,7 @@ export async function tokens(form: Record<string, string>): Promise<MicrosoftTok
 /** Uses up a started sign-in. Null when it is unknown or too old. */
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
-  handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("oneDriveLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return { organizationId: row.organizationId, userId: row.userId };
-  },
+  handler: async (ctx, args) => await takeLinkStart(ctx, "oneDriveLinkStarts", args.nonce),
 });
 
 /** Saves a OneDrive a member connected. Returns how it went, for the OneDrive page. */

@@ -20,9 +20,6 @@ import { SendError } from "./bucketPieces";
  * files to a Dropbox folder, in pieces for big files.
  */
 
-/** A Dropbox sign-in started from Settings must come back within this long. */
-export const START_TTL_MS = 15 * 60 * 1000;
-
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
 

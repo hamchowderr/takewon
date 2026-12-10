@@ -11,10 +11,6 @@ import { finishGoogleSignIn, googleReady, type GoogleAccount } from "./googleOAu
  */
 
 type ConnectionTable = "googleMeetConnections" | "googleDriveConnections";
-type StartTable = "googleMeetLinkStarts" | "googleDriveLinkStarts";
-
-/** How long a started sign-in can be finished. */
-const START_TTL_MS = 15 * 60 * 1000;
 
 /** What a finished sign-in hands to `saveConnection`. */
 export const googleConnectionArgs = {
@@ -34,18 +30,6 @@ export const googleTokenArgs = {
   refreshTokenCipher: v.optional(v.string()),
   expiresAt: v.number(),
 };
-
-/** Uses up a started sign-in. Null when it is unknown or too old. */
-export async function takeLinkStart(ctx: MutationCtx, table: StartTable, nonce: string) {
-  const row = await ctx.db
-    .query(table)
-    .withIndex("by_nonce", (q) => q.eq("nonce", nonce))
-    .unique();
-  if (!row) return null;
-  await ctx.db.delete(row._id);
-  if (Date.now() - row.createdAt > START_TTL_MS) return null;
-  return { organizationId: row.organizationId, userId: row.userId };
-}
 
 /**
  * Why this member cannot connect this Google account here, or null when they can. One
@@ -70,21 +54,6 @@ export async function googleAccountRefusal(
     if (one.userId !== args.userId) return "taken_here";
   }
   return null;
-}
-
-/** Everyone else on the team who connected an account, by name, for Settings. */
-export async function connectedOthers(
-  ctx: QueryCtx,
-  connections: { userId: string; googleName: string }[],
-  userId: string,
-) {
-  const others = [];
-  for (const one of connections) {
-    if (one.userId === userId) continue;
-    const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
-    others.push({ googleName: one.googleName, memberName: by?.name ?? null });
-  }
-  return others;
 }
 
 /** Keeps a renewed token. A sign-in that works again is no longer lost. */

@@ -3,9 +3,8 @@ import { components, internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { encryptSecret } from "./lib/crypto";
-import {} from "./lib/dropbox";
+import { takeLinkStart } from "./lib/connections";
 import {
-  START_TTL_MS,
   apiBase,
   findMine,
   foldersOf,
@@ -20,16 +19,7 @@ import {
 /** Uses up a started sign-in. Null when it is unknown or too old. */
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
-  handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("dropboxLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return { organizationId: row.organizationId, userId: row.userId };
-  },
+  handler: async (ctx, args) => await takeLinkStart(ctx, "dropboxLinkStarts", args.nonce),
 });
 
 /** Saves a Dropbox a member connected. Returns how it went, for Settings. */

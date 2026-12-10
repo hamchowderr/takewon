@@ -1,9 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
 import { isMember, requireMember } from "./lib/authz";
 import { bucketOf, presign } from "./lib/bucket";
-import { decryptSecret, randomHex } from "./lib/crypto";
+import { beginLink, importShown, othersOnTeam, sendShown } from "./lib/connections";
+import { decryptSecret } from "./lib/crypto";
 import {
   type DropboxEntry,
   nextPiece,
@@ -53,12 +54,7 @@ export const forTeam = query({
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .take(50);
     const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = [];
-    for (const one of connections) {
-      if (one.userId === userId) continue;
-      const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
-      others.push({ name: one.name, memberName: by?.name ?? null });
-    }
+    const others = await othersOnTeam(ctx, connections, userId, (one) => ({ name: one.name }));
     const imports = await ctx.db
       .query("dropboxImports")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
@@ -87,24 +83,8 @@ export const forTeam = query({
           }
         : null,
       others,
-      imports: imports.map((one) => ({
-        _id: one._id,
-        name: one.name,
-        path: one.path,
-        status: one.status,
-        error: one.error ?? null,
-      })),
-      sends: sends.map((one) => ({
-        _id: one._id,
-        name: one.name,
-        automationName: one.automationName,
-        folder: one.folder,
-        dropboxPath: one.dropboxPath ?? null,
-        size: one.size,
-        offset: one.offset,
-        status: one.status,
-        error: one.error ?? null,
-      })),
+      imports: imports.map(importShown),
+      sends: sends.map((one) => ({ ...sendShown(one), dropboxPath: one.dropboxPath ?? null })),
     };
   },
 });
@@ -114,19 +94,9 @@ export const startLink = mutation({
   args: { organizationId: v.string() },
   returns: v.string(),
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    if (!ready()) {
-      throw new ConvexError({
-        code: "not_ready",
-        message: "Dropbox is not set up on this dashboard yet.",
-      });
-    }
-    const nonce = randomHex();
-    await ctx.db.insert("dropboxLinkStarts", {
-      nonce,
-      organizationId: args.organizationId,
-      userId,
-      createdAt: Date.now(),
+    const nonce = await beginLink(ctx, "dropboxLinkStarts", args.organizationId, {
+      name: "Dropbox",
+      ready: ready(),
     });
     const url = new URL(`${authBase()}/oauth2/authorize`);
     url.searchParams.set("client_id", process.env.DROPBOX_APP_KEY!);

@@ -108,6 +108,7 @@ import type * as lib_chatgptPlan from "../lib/chatgptPlan.js";
 import type * as lib_cleanup from "../lib/cleanup.js";
 import type * as lib_clientIp from "../lib/clientIp.js";
 import type * as lib_clients from "../lib/clients.js";
+import type * as lib_connections from "../lib/connections.js";
 import type * as lib_cookiesTxt from "../lib/cookiesTxt.js";
 import type * as lib_creatorRights from "../lib/creatorRights.js";
 import type * as lib_crypto from "../lib/crypto.js";
@@ -437,6 +438,7 @@ declare const fullApi: ApiFromModules<{
   "lib/cleanup": typeof lib_cleanup;
   "lib/clientIp": typeof lib_clientIp;
   "lib/clients": typeof lib_clients;
+  "lib/connections": typeof lib_connections;
   "lib/cookiesTxt": typeof lib_cookiesTxt;
   "lib/creatorRights": typeof lib_creatorRights;
   "lib/crypto": typeof lib_crypto;
