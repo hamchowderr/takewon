@@ -1,6 +1,5 @@
 import { registerApiRoute } from "@mastra/core/server";
 import type { Context } from "hono";
-import { RequestContext } from "@mastra/core/request-context";
 import { z } from "zod";
 import { env } from "../../lib/env";
 import { resourceIdOf } from "../routes/resource";
@@ -65,7 +64,16 @@ import {
   translateWordsPrompt,
   translateWordsRequest,
 } from "./translate";
-import { TEAM_KEY, teamKey } from "./team-key";
+import { teamKey } from "./team-key";
+import {
+  askRoute,
+  fetchClip,
+  fetchStill,
+  organizationOf,
+  readRequest,
+  teamContext,
+  unsigned,
+} from "./route-kit";
 import { features } from "../lib/features";
 import { agentProfile } from "./profile";
 import { personOf, rememberSession, SCREEN_KINDS, sessionOf } from "./session-store";
@@ -86,11 +94,6 @@ const body = z.object({
  * can only ever set their own session. That needs MASTRA_JWT_SECRET: without it there
  * is no trusted way to know who a request is for, and the route refuses.
  */
-/** The team a request from the dashboard is for, when it says. */
-function organizationOf(body: unknown): string | undefined {
-  const id = (body as { organizationId?: unknown } | undefined)?.organizationId;
-  return typeof id === "string" && id.length > 0 && id.length <= 200 ? id : undefined;
-}
 
 /**
  * Runs or resumes an Agent step. A finished run answers `{ answer }`; a run that called
@@ -101,17 +104,11 @@ async function agentStepHandler(
   c: Context,
   schema: typeof agentStepRequest | typeof agentStepResume,
 ) {
-  if (!resourceIdOf(c)) {
-    return c.json({ error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." }, 401);
-  }
-  const body = await c.req.json().catch(() => undefined);
-  const parsed = schema.safeParse(body);
-  if (!parsed.success) return c.json({ error: "invalid body" }, 400);
-  const request = parsed.data;
+  const read = await readRequest(c, schema);
+  if ("refusal" in read) return read.refusal;
+  const { body, data: request } = read;
   try {
-    const requestContext = new RequestContext();
-    const key = await teamKey(organizationOf(body));
-    if (key) requestContext.set(TEAM_KEY, key);
+    const requestContext = await teamContext(body);
     const model =
       request.model && MODEL_ALLOWLIST.has(request.model) ? request.model : env.CHAT_MODEL;
     requestContext.set(STEP_MODEL, model);
@@ -240,15 +237,9 @@ export const createTakewonRoutes = () => [
   registerApiRoute("/takewon/review-reply", {
     method: "POST",
     handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const parsed = reviewQuestion.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
-      const { question, still, frames = null, sense = null } = parsed.data;
+      const read = await readRequest(c, reviewQuestion);
+      if ("refusal" in read) return read.refusal;
+      const { question, still, frames = null, sense = null } = read.data;
       // The still is fetched here and sent as bytes: a toolkit's bucket can be private or
       // on a local network that the model provider cannot reach by URL.
       const [image, sheet] = await Promise.all([
@@ -284,41 +275,13 @@ export const createTakewonRoutes = () => [
   // POST /takewon/moments: Convex asks for the best moments of a transcript, or its chapters,
   // for the Best Moments and Chapters steps. Signed like the rest; the model's answer goes
   // back as text, which the dashboard reads and checks against the transcript itself.
-  registerApiRoute("/takewon/moments", {
-    method: "POST",
-    handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const body = await c.req.json().catch(() => undefined);
-      const parsed = momentsRequest.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
-      try {
-        // The team's own Anthropic key, when the dashboard says which team and it has one.
-        const requestContext = new RequestContext();
-        const key = await teamKey(organizationOf(body));
-        if (key) requestContext.set(TEAM_KEY, key);
-        // The model the team picked in Settings > Agent, when picks can run on it.
-        const model = pickModel(parsed.data.model, MODEL_ALLOWLIST);
-        requestContext.set(PICK_MODEL, model);
-        const result = await momentsAgent.generate([momentsMessage(parsed.data)], {
-          requestContext,
-        });
-        const answer = result.text.trim();
-        if (!answer) return c.json({ error: "empty answer" }, 502);
-        // What it used, so the dashboard can keep the run under its AI limit.
-        return c.json({
-          answer,
-          model,
-          usage: dashboardUsage(result.usage, result.providerMetadata),
-        });
-      } catch {
-        return c.json({ error: "The model did not answer." }, 502);
-      }
-    },
+  askRoute("/takewon/moments", {
+    request: momentsRequest,
+    agent: momentsAgent,
+    messages: (data) => [momentsMessage(data)],
+    // The model the team picked in Settings > Agent, when picks can run on it.
+    model: (data) => pickModel(data.model, MODEL_ALLOWLIST),
+    prepare: (context, model) => context.set(PICK_MODEL, model),
   }),
   // POST /takewon/agent-step: Convex runs an automation's Agent step. The run's context,
   // the team's instructions and skills and the step's settings all come in the request;
@@ -337,37 +300,11 @@ export const createTakewonRoutes = () => [
   // POST /takewon/scenes: Convex asks, when someone presses "Suggest scenes" on a storyboard,
   // which lines are better shown another way than Full Screen, and a name for each chapter.
   // The answer goes back as text; the dashboard checks it against the storyboard itself.
-  registerApiRoute("/takewon/scenes", {
-    method: "POST",
-    handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const body = await c.req.json().catch(() => undefined);
-      const parsed = scenesRequest.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
-      try {
-        const requestContext = new RequestContext();
-        const key = await teamKey(organizationOf(body));
-        if (key) requestContext.set(TEAM_KEY, key);
-        const result = await scenesAgent.generate(
-          [{ role: "user", content: scenesPrompt(parsed.data) }],
-          { requestContext },
-        );
-        const answer = result.text.trim();
-        if (!answer) return c.json({ error: "empty answer" }, 502);
-        return c.json({
-          answer,
-          model: env.CHAT_MODEL,
-          usage: dashboardUsage(result.usage, result.providerMetadata),
-        });
-      } catch {
-        return c.json({ error: "The model did not answer." }, 502);
-      }
-    },
+  askRoute("/takewon/scenes", {
+    request: scenesRequest,
+    agent: scenesAgent,
+    messages: (data) => [{ role: "user", content: scenesPrompt(data) }],
+    model: () => env.CHAT_MODEL,
   }),
   // POST /takewon/record: Convex asks for one take of a storyboard line marked "Page
   // recording" (./page-recording.ts). With no click path the agent works one out first;
@@ -377,18 +314,12 @@ export const createTakewonRoutes = () => [
   registerApiRoute("/takewon/record", {
     method: "POST",
     handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const parsed = takeRequest.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
+      const read = await readRequest(c, takeRequest);
+      if ("refusal" in read) return read.refusal;
       try {
         const take = await makeTake(
-          parsed.data,
-          await teamKey(parsed.data.organizationId),
+          read.data,
+          await teamKey(read.data.organizationId),
           personOf(resourceIdOf(c) ?? ""),
         );
         return c.json(take);
@@ -410,19 +341,13 @@ export const createTakewonRoutes = () => [
   registerApiRoute("/takewon/find-page", {
     method: "POST",
     handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const parsed = findRequest.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
+      const read = await readRequest(c, findRequest);
+      if ("refusal" in read) return read.refusal;
       try {
         return c.json(
           await findPage(
-            parsed.data,
-            await teamKey(parsed.data.organizationId),
+            read.data,
+            await teamKey(read.data.organizationId),
             personOf(resourceIdOf(c) ?? ""),
           ),
         );
@@ -475,10 +400,7 @@ export const createTakewonRoutes = () => [
     handler: async (c) => {
       const resourceId = resourceIdOf(c);
       if (!resourceId) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
+        return unsigned(c);
       }
       const parsed = siteRequest.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) return c.json({ error: "invalid body" }, 400);
@@ -496,16 +418,10 @@ export const createTakewonRoutes = () => [
   registerApiRoute("/takewon/sign-in/start", {
     method: "POST",
     handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const parsed = startSignInRequest.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
+      const read = await readRequest(c, startSignInRequest);
+      if ("refusal" in read) return read.refusal;
       try {
-        return c.json(await startSignIn(parsed.data));
+        return c.json(await startSignIn(read.data));
       } catch (caught) {
         const message =
           caught instanceof SignInProblem ? caught.message : "Firecrawl did not open a browser.";
@@ -516,16 +432,10 @@ export const createTakewonRoutes = () => [
   registerApiRoute("/takewon/sign-in/finish", {
     method: "POST",
     handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const parsed = finishSignInRequest.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
+      const read = await readRequest(c, finishSignInRequest);
+      if ("refusal" in read) return read.refusal;
       try {
-        await finishSignIn(parsed.data);
+        await finishSignIn(read.data);
         return c.json({ ok: true });
       } catch (caught) {
         const message =
@@ -537,72 +447,20 @@ export const createTakewonRoutes = () => [
   // POST /takewon/translate: Convex asks for a batch of a video's subtitle lines in another
   // language, once per video and language. The lines go back as the model wrote them;
   // the dashboard checks there is one for each line it sent.
-  registerApiRoute("/takewon/translate", {
-    method: "POST",
-    handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const body = await c.req.json().catch(() => undefined);
-      const parsed = translateRequest.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
-      try {
-        const requestContext = new RequestContext();
-        const key = await teamKey(organizationOf(body));
-        if (key) requestContext.set(TEAM_KEY, key);
-        const result = await translateAgent.generate(
-          [{ role: "user", content: translatePrompt(parsed.data) }],
-          { requestContext },
-        );
-        const answer = result.text.trim();
-        if (!answer) return c.json({ error: "empty answer" }, 502);
-        return c.json({
-          answer,
-          model: translateModel(),
-          usage: dashboardUsage(result.usage, result.providerMetadata),
-        });
-      } catch {
-        return c.json({ error: "The model did not answer." }, 502);
-      }
-    },
+  askRoute("/takewon/translate", {
+    request: translateRequest,
+    agent: translateAgent,
+    messages: (data) => [{ role: "user", content: translatePrompt(data) }],
+    model: translateModel,
   }),
   // POST /takewon/translate-words: Convex asks, once per video and language, for translated
   // captions where each translated word names the spoken words it stands for, so the
   // dashboard can light it up as the speaker says it (Caption video with a language).
-  registerApiRoute("/takewon/translate-words", {
-    method: "POST",
-    handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const body = await c.req.json().catch(() => undefined);
-      const parsed = translateWordsRequest.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
-      try {
-        const requestContext = new RequestContext();
-        const key = await teamKey(organizationOf(body));
-        if (key) requestContext.set(TEAM_KEY, key);
-        const result = await translateWordsAgent.generate(
-          [{ role: "user", content: translateWordsPrompt(parsed.data) }],
-          { requestContext },
-        );
-        const answer = result.text.trim();
-        if (!answer) return c.json({ error: "empty answer" }, 502);
-        return c.json({
-          answer,
-          model: translateModel(),
-          usage: dashboardUsage(result.usage, result.providerMetadata),
-        });
-      } catch {
-        return c.json({ error: "The model did not answer." }, 502);
-      }
-    },
+  askRoute("/takewon/translate-words", {
+    request: translateWordsRequest,
+    agent: translateWordsAgent,
+    messages: (data) => [{ role: "user", content: translateWordsPrompt(data) }],
+    model: translateModel,
   }),
   // POST /takewon/look: Convex asks, once, what a sample video looks like, for Settings →
   // Looks. The sheet of frames is fetched here and sent as bytes, like a review still.
@@ -610,25 +468,15 @@ export const createTakewonRoutes = () => [
   registerApiRoute("/takewon/look", {
     method: "POST",
     handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
-      const body = await c.req.json().catch(() => undefined);
-      const parsed = lookRequest.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
+      const read = await readRequest(c, lookRequest);
+      if ("refusal" in read) return read.refusal;
       // A model that watches video gets the small copy; without one, or without the copy,
       // the model reads the sheet of frames.
-      const video =
-        lookWatchesVideo() && parsed.data.video ? await fetchClip(parsed.data.video) : null;
-      const sheet = video ? null : await fetchStill(parsed.data.sheet);
+      const video = lookWatchesVideo() && read.data.video ? await fetchClip(read.data.video) : null;
+      const sheet = video ? null : await fetchStill(read.data.sheet);
       if (!video && !sheet) return c.json({ error: "The frames could not be fetched." }, 502);
       try {
-        const requestContext = new RequestContext();
-        const key = await teamKey(organizationOf(body));
-        if (key) requestContext.set(TEAM_KEY, key);
+        const requestContext = await teamContext(read.body);
         if (video) requestContext.set(LOOK_WATCHES, true);
         const seen = video
           ? { type: "file" as const, data: video, mediaType: "video/mp4" }
@@ -637,7 +485,7 @@ export const createTakewonRoutes = () => [
           [
             {
               role: "user",
-              content: [{ type: "text", text: lookPrompt(parsed.data, Boolean(video)) }, seen],
+              content: [{ type: "text", text: lookPrompt(read.data, Boolean(video)) }, seen],
             },
           ],
           { requestContext },
@@ -656,20 +504,13 @@ export const createTakewonRoutes = () => [
   registerApiRoute("/takewon/moments/batch", {
     method: "POST",
     handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
+      const read = await readRequest(c, batchSubmission);
+      if ("refusal" in read) return read.refusal;
       const model = batchModel();
       if (!model) return c.json({ error: "This agent server cannot send batches." }, 409);
-      const body = await c.req.json().catch(() => undefined);
-      const parsed = batchSubmission.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
       try {
-        const key = await teamKey(organizationOf(body));
-        return c.json({ batchId: await submitBatch(model, parsed.data.requests, key) });
+        const key = await teamKey(organizationOf(read.body));
+        return c.json({ batchId: await submitBatch(model, read.data.requests, key) });
       } catch {
         return c.json({ error: "The batch could not be sent." }, 502);
       }
@@ -680,20 +521,13 @@ export const createTakewonRoutes = () => [
   registerApiRoute("/takewon/moments/batch/answers", {
     method: "POST",
     handler: async (c) => {
-      if (!resourceIdOf(c)) {
-        return c.json(
-          { error: "Set MASTRA_JWT_SECRET on the agent server and the dashboard." },
-          401,
-        );
-      }
+      const read = await readRequest(c, batchCheck);
+      if ("refusal" in read) return read.refusal;
       if (!batchModel()) return c.json({ error: "This agent server cannot send batches." }, 409);
-      const body = await c.req.json().catch(() => undefined);
-      const parsed = batchCheck.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid body" }, 400);
       try {
         // Read with the key it was sent with: the team's own, when it has one.
-        const key = await teamKey(organizationOf(body));
-        const answers = await batchAnswers(parsed.data.batchId, key);
+        const key = await teamKey(organizationOf(read.body));
+        const answers = await batchAnswers(read.data.batchId, key);
         return c.json(answers ? { answers } : { pending: true });
       } catch {
         return c.json({ error: "The batch could not be read." }, 502);
@@ -701,38 +535,3 @@ export const createTakewonRoutes = () => [
     },
   }),
 ];
-
-const STILL_LIMIT = 5_000_000;
-/** The copy the toolkit makes is a few megabytes; a model takes up to 20 inline. */
-const CLIP_LIMIT = 20_000_000;
-
-/** The small copy of a sample as bytes, or null, and then the sheet is read instead. */
-async function fetchClip(url: string): Promise<Uint8Array | null> {
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-    const type = response.headers.get("content-type")?.split(";")[0].trim() ?? "";
-    if (
-      !response.ok ||
-      !/^(video\/mp4|application\/octet-stream|binary\/octet-stream)$/.test(type)
-    ) {
-      return null;
-    }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    return bytes.length > 0 && bytes.length <= CLIP_LIMIT ? bytes : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The still as bytes, or null when it cannot be had; the answer can do without it. */
-async function fetchStill(url: string): Promise<{ bytes: Uint8Array; mediaType: string } | null> {
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-    const mediaType = response.headers.get("content-type")?.split(";")[0].trim() ?? "";
-    if (!response.ok || !/^image\/(jpeg|png|webp|gif)$/.test(mediaType)) return null;
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    return bytes.length > 0 && bytes.length <= STILL_LIMIT ? { bytes, mediaType } : null;
-  } catch {
-    return null;
-  }
-}

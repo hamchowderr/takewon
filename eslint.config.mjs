@@ -84,7 +84,6 @@ const OVER_LIMIT = [
   "e2e/stand-ins.mjs",
   "packages/agent/src/mastra/lib/work-threads.ts",
   "packages/agent/src/mastra/takewon/page-recording.ts",
-  "packages/agent/src/mastra/takewon/routes.ts",
   "packages/agent/src/mastra/takewon/tools.ts",
   "packages/automation-core/src/cleanup.ts",
   "packages/automation-core/src/motion.ts",
