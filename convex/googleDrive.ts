@@ -28,7 +28,7 @@ import {
 } from "./lib/googleDrive";
 import { googleUrls } from "./lib/googleMeet";
 import { addUploadToLibrary } from "./lib/library";
-import { enqueueJob, pump } from "./lib/queue";
+import { enqueueJob } from "./lib/queue";
 import { freeUploadKey } from "./lib/uploadKeys";
 import { redirectUri } from "./googleMeet";
 
@@ -257,9 +257,7 @@ export const saveConnection = internalMutation({
       }
       await ctx.db.replace(mine._id, fields);
     }
-    const connectionId = mine
-      ? mine._id
-      : await ctx.db.insert("googleDriveConnections", fields);
+    const connectionId = mine ? mine._id : await ctx.db.insert("googleDriveConnections", fields);
     await ctx.scheduler.runAfter(0, internal.googleDrive.scanLater, { connectionId });
     return "connected";
   },
@@ -1029,7 +1027,9 @@ export const startImport = internalMutation({
       jobId: queued.jobId,
       error: undefined,
     });
-    await pump(ctx, organizationId);
+    // Sent on separately, so bringing in several files never clashes with jobs other
+    // work on the team is starting or finishing at the same moment.
+    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, { organizationId });
     return "started";
   },
 });

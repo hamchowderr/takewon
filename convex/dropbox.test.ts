@@ -496,6 +496,28 @@ describe("watching folders", () => {
     expect(await uploads(setup.t)).toHaveLength(2);
   });
 
+  test("bringing a file in leaves the team's job queue to its own step", async () => {
+    const setup = await watching();
+    const connectionId = await setup.t.run(
+      async (ctx) => (await ctx.db.query("dropboxConnections").first())!._id,
+    );
+    const started = await setup.t.mutation(internal.dropbox.startImport, {
+      connectionId,
+      file: pickFile(file("/Raw footage/Interview.mov"))!,
+    });
+    expect(started).toBe("started");
+    // The import does not put its job in line itself, so it never writes the queue rows
+    // other work is writing at the same moment: a separate step does, right after.
+    const job = await setup.t.run(async (ctx) => (await ctx.db.query("jobs").first())!);
+    expect(job.queueItemId).toBeUndefined();
+    const next = await setup.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    expect(next.map((one) => one.name)).toContain("jobs:pumpTeam");
+    await runScheduled(setup.t);
+    expect(toolkitCalls.map((one) => one.body.file_url)).toContain(
+      `https://dl.dropbox.test/${encodeURIComponent("id:/Raw footage/Interview.mov")}`,
+    );
+  });
+
   test("the job finishing makes the upload ready; a failed one says why", async () => {
     const setup = await watching();
     pending = [file("/Raw footage/a.mp4"), file("/Raw footage/b.mp4")];
