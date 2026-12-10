@@ -1078,6 +1078,9 @@ struct StackSaved {
     uses_tunnel: bool,
     /// The AI gateway it has a key for.
     gateway: Option<stack::Gateway>,
+    /// Its bucket, without the keys, and whether the keys are saved.
+    storage: stack::Storage,
+    has_storage_keys: bool,
 }
 
 #[tauri::command]
@@ -1103,6 +1106,14 @@ fn stack_saved(
             toolkit: get("TOOLKIT_URL"),
         },
         has_admin_key: !get("CONVEX_ADMIN_KEY").is_empty(),
+        storage: stack::Storage {
+            endpoint: get("S3_ENDPOINT_URL"),
+            bucket: get("S3_BUCKET_NAME"),
+            region: get("S3_REGION"),
+            public_url: get("S3_PUBLIC_URL"),
+            ..Default::default()
+        },
+        has_storage_keys: !get("S3_ACCESS_KEY").is_empty() && !get("S3_SECRET_KEY").is_empty(),
         last_backup: backups.first().cloned(),
         backups,
         backups_folder: backups_folder(&app)

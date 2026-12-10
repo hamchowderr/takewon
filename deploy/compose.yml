@@ -161,6 +161,9 @@ services:
       AGENT_URL: ${AGENT_URL:-}
       MASTRA_JWT_SECRET: ${MASTRA_JWT_SECRET:?set MASTRA_JWT_SECRET}
       SIGN_UPS: ${SIGN_UPS:-}
+      # A toolkit every team uses by itself (the desktop app lends the one beside it).
+      HOSTED_TOOLKIT_URL: ${HOSTED_TOOLKIT_URL:-}
+      HOSTED_TOOLKIT_API_KEY: ${HOSTED_TOOLKIT_API_KEY:-}
     depends_on:
       convex:
         condition: service_healthy

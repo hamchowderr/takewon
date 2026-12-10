@@ -123,7 +123,7 @@ esac`,
           .split("\n")
           .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
       );
-    return { run, values, log: () => readFileSync(join(dir, "log"), "utf8") };
+    return { run, values, bin, log: () => readFileSync(join(dir, "log"), "utf8") };
   }
 
   test("gives Convex its settings and pushes the backend", () => {
@@ -152,6 +152,29 @@ esac`,
     assert.equal(again.SIGN_UPS, "invite-only");
     assert.equal(again.SITE_URL, "https://new.example.com");
     assert.match(said, /Kept the CONNECTIONS_SECRET/);
+  });
+
+  test("lends the toolkit beside it to every team, when given one", () => {
+    const setup = setUp();
+    setup.run();
+    assert.equal(setup.values().HOSTED_TOOLKIT_URL, undefined);
+    const said = setup.run({
+      HOSTED_TOOLKIT_URL: "http://toolkit:8080/",
+      HOSTED_TOOLKIT_API_KEY: "toolkit-key",
+    });
+    const values = setup.values();
+    assert.equal(values.HOSTED_TOOLKIT_URL, "http://toolkit:8080");
+    assert.equal(values.HOSTED_TOOLKIT_API_KEY, "toolkit-key");
+    assert.equal(values.OUTBOUND_PRIVATE, "allow");
+    assert.match(said, /Every team uses the toolkit at http:\/\/toolkit:8080/);
+  });
+
+  test("keeps a private-address choice already made", () => {
+    const setup = setUp();
+    setup.run();
+    execFileSync(join(setup.bin, "convex"), ["env", "set", "OUTBOUND_PRIVATE", "block"]);
+    setup.run({ HOSTED_TOOLKIT_URL: "http://toolkit:8080", HOSTED_TOOLKIT_API_KEY: "k" });
+    assert.equal(setup.values().OUTBOUND_PRIVATE, "block");
   });
 
   test("stops with a plain message when a setting is missing", () => {

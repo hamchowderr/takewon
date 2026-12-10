@@ -23,6 +23,19 @@ export type StackSaved = {
   usesTunnel: boolean;
   /** The AI gateway it has a key for. */
   gateway: Gateway | null;
+  /** Its bucket, without the keys, and whether the keys are saved. */
+  storage: Storage;
+  hasStorageKeys: boolean;
+};
+
+/** The S3-style bucket the toolkit keeps videos in. A blank field keeps what's saved. */
+export type Storage = {
+  endpoint: string;
+  bucket: string;
+  accessKey: string;
+  secretKey: string;
+  region: string;
+  publicUrl: string;
 };
 
 /** The AI gateways Mastra has built in, which the agent's model runs through (stack.rs). */
@@ -86,6 +99,7 @@ export type Settings = {
   /** Netlify's site, which its gateway needs beside the token. */
   siteId: string;
   addresses: { dashboard: string; api: string; site: string; agent: string; toolkit: string };
+  storage: Storage;
   /** Reached through the Cloudflare Tunnel the app made. */
   tunnel: boolean;
 };
@@ -138,6 +152,7 @@ const MARKS = { ok: "✓", warn: "!", fail: "✕" } as const;
 /** The setup's parts, listed beside the form; each scrolls to its section. */
 const PARTS = [
   { id: "check", label: "This computer" },
+  { id: "storage", label: "Storage" },
   { id: "model", label: "AI model" },
   { id: "addresses", label: "Addresses" },
 ] as const;
@@ -162,7 +177,7 @@ function field(name: string, label: string, hint = "", type = "text") {
 
 /**
  * Runs the whole of the product on this computer (in Docker, behind the scenes): checks the machine, takes
- * the model key and the addresses, then starts everything and opens it.
+ * the bucket, the model key and the addresses, then starts everything and opens it.
  */
 export async function startRun(
   root: HTMLElement,
@@ -232,6 +247,35 @@ export async function startRun(
             <p class="hint">What ${NAME} needs here, checked now.</p>
             <ul class="items" aria-live="polite"></ul>
             <button type="button" class="secondary check-again">Check again</button>
+          </section>
+
+          <section
+            class="panel step"
+            id="part-storage"
+            data-step="storage"
+            aria-labelledby="storage-title"
+            hidden
+          >
+            <p class="step-count" aria-hidden="true"></p>
+            <h2 id="storage-title">Storage</h2>
+            <p class="hint">
+              ${NAME} works on your videos here and keeps them in your own bucket: Cloudflare R2,
+              AWS S3, Backblaze B2 or any S3-style storage.
+            </p>
+            ${field(
+              "endpoint",
+              "Bucket endpoint",
+              "For R2: https://&lt;account id&gt;.r2.cloudflarestorage.com",
+            )}
+            <div class="row">
+              ${field("bucket", "Bucket name")} ${field("region", "Region", "Leave empty for R2.")}
+            </div>
+            <div class="row">
+              ${field("accessKey", "Access key", "", "password")}
+              ${field("secretKey", "Secret key", "", "password")}
+            </div>
+            <p class="hint keys-kept" hidden>The keys are saved. Leave them empty to keep them.</p>
+            ${field("publicUrl", "Public address (optional)", "Such as an R2 custom domain.")}
           </section>
 
           <section
@@ -514,6 +558,14 @@ export async function startRun(
         agent: value("agent"),
         toolkit: "",
       },
+      storage: {
+        endpoint: value("endpoint"),
+        bucket: value("bucket"),
+        accessKey: value("accessKey"),
+        secretKey: value("secretKey"),
+        region: value("region"),
+        publicUrl: value("publicUrl"),
+      },
       tunnel: way() === "cloudflare",
     };
   }
@@ -606,10 +658,33 @@ export async function startRun(
     event.preventDefault();
     showError(formError, null);
     if (step === "check") {
-      if (ready) show("model");
+      if (ready) show("storage");
       return;
     }
     const typed = settings();
+    const keysKept = Boolean(saved?.hasStorageKeys);
+    const missingStorage = (
+      [
+        ["endpoint", "the bucket endpoint"],
+        ["bucket", "the bucket name"],
+        ...(keysKept
+          ? []
+          : ([
+              ["accessKey", "the access key"],
+              ["secretKey", "the secret key"],
+            ] as const)),
+      ] as const
+    ).find(([name]) => !input(name).value.trim());
+    if (missingStorage) {
+      if (step !== "storage") show("storage");
+      showError(formError, `Enter ${missingStorage[1]}.`);
+      input(missingStorage[0]).focus();
+      return;
+    }
+    if (step === "storage") {
+      show("model");
+      return;
+    }
     const missing = (
       [
         ["modelKey", `the ${GATEWAYS[typed.gateway].key}`],
@@ -756,6 +831,10 @@ export async function startRun(
   input("tunnelName").value = saved?.tunnel?.name ?? DEFAULT_NAME;
   if (saved?.tunnel) listDomains([saved.tunnel.domain], saved.tunnel.domain.id);
   if (saved?.saved) {
+    for (const name of ["endpoint", "bucket", "region", "publicUrl"] as const) {
+      input(name).value = saved.storage?.[name] ?? "";
+    }
+    root.querySelector<HTMLElement>(".keys-kept")!.hidden = !saved.hasStorageKeys;
     if (saved.gateway) {
       gatewaySelect.value = saved.gateway;
       showGateway();
