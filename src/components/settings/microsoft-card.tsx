@@ -16,6 +16,7 @@ import { ChannelMeetings } from "./microsoft-channels";
 import { BroughtInMeetings, PastRecordings } from "./meeting-recordings";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 import { useCardActions } from "./use-card-actions";
+import { AlsoConnected, ConnectedAs, SignInLost, SwitchRow } from "./connection-parts";
 
 /** What Settings says when Microsoft sends someone back, by the result in the address. */
 const MICROSOFT_RESULTS: SignInResults = {
@@ -107,57 +108,39 @@ export function MicrosoftCard() {
           <section className="flex flex-col gap-3" aria-label="Your Microsoft Account">
             {ms.me ? (
               <>
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span>
-                    Connected as <span className="font-medium">{ms.me.msName}</span>
-                    {ms.me.msEmail && (
-                      <span className="text-muted-foreground"> · {ms.me.msEmail}</span>
-                    )}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      run(
-                        "disconnect",
-                        () => disconnect({ organizationId: team.id }),
-                        "Your Microsoft account is disconnected",
-                      )
-                    }
-                  >
-                    Disconnect
-                  </Button>
-                </div>
+                <ConnectedAs
+                  name={ms.me.msName}
+                  email={ms.me.msEmail}
+                  disabled={busy !== null}
+                  onDisconnect={() =>
+                    run(
+                      "disconnect",
+                      () => disconnect({ organizationId: team.id }),
+                      "Your Microsoft account is disconnected",
+                    )
+                  }
+                />
                 {ms.me.needsReconnect && (
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-destructive">
-                      Microsoft stopped accepting your sign-in, so nothing new comes in.
-                    </span>
-                    <Button size="sm" disabled={busy !== null} onClick={() => connect()}>
-                      Connect Again
-                    </Button>
-                  </div>
-                )}
-                <div className="flex items-start gap-3">
-                  <Switch
-                    id="microsoft-auto"
-                    checked={ms.me.autoImport}
+                  <SignInLost
+                    service="Microsoft"
                     disabled={busy !== null}
-                    onCheckedChange={(checked) =>
-                      run("auto", () =>
-                        setAutoImport({ organizationId: team.id, autoImport: checked }),
-                      )
-                    }
+                    onConnect={() => connect()}
                   />
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="microsoft-auto">Bring In New Recordings by Themselves</Label>
-                    <p className="text-muted-foreground text-sm">
-                      When Teams saves the recording of a meeting you organize to your OneDrive, it
-                      goes to the Library and starts any automation set to run on an upload.
-                    </p>
-                  </div>
-                </div>
+                )}
+                <SwitchRow
+                  id="microsoft-auto"
+                  label="Bring In New Recordings by Themselves"
+                  checked={ms.me.autoImport}
+                  disabled={busy !== null}
+                  onChange={(checked) =>
+                    run("auto", () =>
+                      setAutoImport({ organizationId: team.id, autoImport: checked }),
+                    )
+                  }
+                >
+                  When Teams saves the recording of a meeting you organize to your OneDrive, it goes
+                  to the Library and starts any automation set to run on an upload.
+                </SwitchRow>
                 <div className="flex items-start gap-3">
                   <Switch
                     id="microsoft-shared"
@@ -195,15 +178,7 @@ export function MicrosoftCard() {
                 </div>
               </>
             )}
-            {ms.others.length > 0 && (
-              <p className="text-muted-foreground text-sm">
-                Also connected on this team:{" "}
-                {ms.others
-                  .map((one) => (one.memberName ? `${one.memberName} (${one.msName})` : one.msName))
-                  .join(", ")}
-                .
-              </p>
-            )}
+            <AlsoConnected others={ms.others} account={(one) => one.msName} />
           </section>
 
           {ms.me && (

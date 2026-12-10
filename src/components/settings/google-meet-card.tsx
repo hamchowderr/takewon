@@ -4,10 +4,8 @@ import { api } from "@convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
 
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
@@ -15,6 +13,7 @@ import { MeetPastRecordings } from "./google-meet-past";
 import { BroughtInMeetings } from "./meeting-recordings";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 import { useCardActions } from "./use-card-actions";
+import { AlsoConnected, ConnectedAs, SwitchRow } from "./connection-parts";
 
 /** What Settings says when Google sends someone back, by the result in the address. */
 const MEET_RESULTS: SignInResults = {
@@ -97,28 +96,18 @@ export function GoogleMeetCard() {
           <section className="flex flex-col gap-3" aria-label="Your Google Account">
             {meet.me ? (
               <>
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span>
-                    Connected as <span className="font-medium">{meet.me.googleName}</span>
-                    {meet.me.googleEmail && (
-                      <span className="text-muted-foreground"> · {meet.me.googleEmail}</span>
-                    )}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      run(
-                        "disconnect",
-                        () => disconnect({ organizationId: team.id }),
-                        "Your Google Meet is disconnected",
-                      )
-                    }
-                  >
-                    Disconnect
-                  </Button>
-                </div>
+                <ConnectedAs
+                  name={meet.me.googleName}
+                  email={meet.me.googleEmail}
+                  disabled={busy !== null}
+                  onDisconnect={() =>
+                    run(
+                      "disconnect",
+                      () => disconnect({ organizationId: team.id }),
+                      "Your Google Meet is disconnected",
+                    )
+                  }
+                />
                 {meet.me.signInLost && (
                   <>
                     <p className="text-destructive text-sm">
@@ -128,46 +117,36 @@ export function GoogleMeetCard() {
                     {connectButton("Connect Google Meet again")}
                   </>
                 )}
-                <div className="flex items-start gap-3">
-                  <Switch
-                    id="meet-auto"
-                    checked={meet.me.autoImport}
+                <SwitchRow
+                  id="meet-auto"
+                  label="Bring In New Recordings by Themselves"
+                  checked={meet.me.autoImport}
+                  disabled={busy !== null}
+                  onChange={(checked) =>
+                    run("auto", () =>
+                      setAutoImport({ organizationId: team.id, autoImport: checked }),
+                    )
+                  }
+                >
+                  When Meet finishes saving a recording of a meeting you organize, its video goes to
+                  the Library within a few minutes and starts any automation set to run on an
+                  upload.
+                </SwitchRow>
+                {meet.me.autoImport && (
+                  <SwitchRow
+                    id="meet-shared"
+                    label="Also bring in recordings shared with you"
+                    checked={meet.me.includeShared}
                     disabled={busy !== null}
-                    onCheckedChange={(checked) =>
-                      run("auto", () =>
-                        setAutoImport({ organizationId: team.id, autoImport: checked }),
+                    onChange={(checked) =>
+                      run("shared", () =>
+                        setIncludeShared({ organizationId: team.id, includeShared: checked }),
                       )
                     }
-                  />
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="meet-auto">Bring In New Recordings by Themselves</Label>
-                    <p className="text-muted-foreground text-sm">
-                      When Meet finishes saving a recording of a meeting you organize, its video
-                      goes to the Library within a few minutes and starts any automation set to run
-                      on an upload.
-                    </p>
-                  </div>
-                </div>
-                {meet.me.autoImport && (
-                  <div className="flex items-start gap-3">
-                    <Switch
-                      id="meet-shared"
-                      checked={meet.me.includeShared}
-                      disabled={busy !== null}
-                      onCheckedChange={(checked) =>
-                        run("shared", () =>
-                          setIncludeShared({ organizationId: team.id, includeShared: checked }),
-                        )
-                      }
-                    />
-                    <div className="flex flex-col gap-1">
-                      <Label htmlFor="meet-shared">Also bring in recordings shared with you</Label>
-                      <p className="text-muted-foreground text-sm">
-                        Recordings of meetings someone else organized come in too, once they share
-                        them with your Google account.
-                      </p>
-                    </div>
-                  </div>
+                  >
+                    Recordings of meetings someone else organized come in too, once they share them
+                    with your Google account.
+                  </SwitchRow>
                 )}
               </>
             ) : (
@@ -179,17 +158,7 @@ export function GoogleMeetCard() {
                 {connectButton("Connect Google Meet")}
               </>
             )}
-            {meet.others.length > 0 && (
-              <p className="text-muted-foreground text-sm">
-                Also connected on this team:{" "}
-                {meet.others
-                  .map((one) =>
-                    one.memberName ? `${one.memberName} (${one.googleName})` : one.googleName,
-                  )
-                  .join(", ")}
-                .
-              </p>
-            )}
+            <AlsoConnected others={meet.others} account={(one) => one.googleName} />
           </section>
         </TabsContent>
         <TabsContent value="recordings" className="flex flex-col gap-8">

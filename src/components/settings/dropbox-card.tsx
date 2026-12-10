@@ -6,10 +6,8 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { useCallback, useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
@@ -18,6 +16,7 @@ import { ImportList, SendList } from "./cloud-activity";
 import { CloudFolderPicker, type FolderRow, parentOf } from "./cloud-folders";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 import { useCardActions } from "./use-card-actions";
+import { AlsoConnected, ConnectedAs, SignInLost, SwitchRow } from "./connection-parts";
 
 /** What Settings says when Dropbox sends someone back, by the result in the address. */
 const DROPBOX_RESULTS: SignInResults = {
@@ -88,56 +87,36 @@ export function DropboxCard() {
           <section className="flex flex-col gap-3" aria-label="Your Dropbox">
             {me ? (
               <>
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span>
-                    Connected as <span className="font-medium">{me.name}</span>
-                    {me.email && <span className="text-muted-foreground"> · {me.email}</span>}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      run(
-                        "disconnect",
-                        () => disconnect({ organizationId: team.id }),
-                        "Your Dropbox is disconnected",
-                      )
-                    }
-                  >
-                    Disconnect
-                  </Button>
-                </div>
+                <ConnectedAs
+                  name={me.name}
+                  email={me.email}
+                  disabled={busy !== null}
+                  onDisconnect={() =>
+                    run(
+                      "disconnect",
+                      () => disconnect({ organizationId: team.id }),
+                      "Your Dropbox is disconnected",
+                    )
+                  }
+                />
                 {me.needsReconnect && (
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-destructive">
-                      Dropbox stopped accepting your sign-in, so nothing new comes in.
-                    </span>
-                    <Button size="sm" disabled={busy !== null} onClick={connect}>
-                      Connect Again
-                    </Button>
-                  </div>
+                  <SignInLost service="Dropbox" disabled={busy !== null} onConnect={connect} />
                 )}
-                <div className="flex items-start gap-3">
-                  <Switch
-                    id="dropbox-auto"
-                    checked={me.autoImport}
-                    disabled={busy !== null}
-                    onCheckedChange={(checked) =>
-                      run("auto", () =>
-                        setAutoImport({ organizationId: team.id, autoImport: checked }),
-                      )
-                    }
-                  />
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="dropbox-auto">Bring In New Files by Themselves</Label>
-                    <p className="text-muted-foreground text-sm">
-                      When a video, sound or picture is added to a folder you watch, it goes to the
-                      Library and starts any automation set to run on an upload. Documents and other
-                      files stay in Dropbox.
-                    </p>
-                  </div>
-                </div>
+                <SwitchRow
+                  id="dropbox-auto"
+                  label="Bring In New Files by Themselves"
+                  checked={me.autoImport}
+                  disabled={busy !== null}
+                  onChange={(checked) =>
+                    run("auto", () =>
+                      setAutoImport({ organizationId: team.id, autoImport: checked }),
+                    )
+                  }
+                >
+                  When a video, sound or picture is added to a folder you watch, it goes to the
+                  Library and starts any automation set to run on an upload. Documents and other
+                  files stay in Dropbox.
+                </SwitchRow>
               </>
             ) : (
               <>
@@ -153,15 +132,7 @@ export function DropboxCard() {
                 </div>
               </>
             )}
-            {box.others.length > 0 && (
-              <p className="text-muted-foreground text-sm">
-                Also connected on this team:{" "}
-                {box.others
-                  .map((one) => (one.memberName ? `${one.memberName} (${one.name})` : one.name))
-                  .join(", ")}
-                .
-              </p>
-            )}
+            <AlsoConnected others={box.others} account={(one) => one.name} />
           </section>
         </TabsContent>
         <TabsContent value="folders" className="flex flex-col gap-8">

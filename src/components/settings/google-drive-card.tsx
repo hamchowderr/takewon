@@ -6,9 +6,7 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { useCallback, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { TabsContent } from "@/components/ui/tabs";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
@@ -18,6 +16,7 @@ import { ImportList, SendList } from "./cloud-activity";
 import { CloudFolderPicker, type FolderRow } from "./cloud-folders";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 import { useCardActions } from "./use-card-actions";
+import { AlsoConnected, ConnectedAs, SignInLost, SwitchRow } from "./connection-parts";
 
 /** What Settings says when Google sends someone back, by the result in the address. */
 const GOOGLE_DRIVE_RESULTS: SignInResults = {
@@ -105,64 +104,36 @@ export function GoogleDriveCard() {
           <section className="flex flex-col gap-3" aria-label="Your Google Drive">
             {me ? (
               <>
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="min-w-0 truncate">
-                    Connected as <span className="font-medium">{me.googleName}</span>
-                    {me.googleEmail && (
-                      <span className="text-muted-foreground"> · {me.googleEmail}</span>
-                    )}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="shrink-0"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      run(
-                        "disconnect",
-                        () => disconnect({ organizationId: team.id }),
-                        "Your Google Drive is disconnected",
-                      )
-                    }
-                  >
-                    Disconnect
-                  </Button>
-                </div>
+                <ConnectedAs
+                  name={me.googleName}
+                  email={me.googleEmail}
+                  disabled={busy !== null}
+                  onDisconnect={() =>
+                    run(
+                      "disconnect",
+                      () => disconnect({ organizationId: team.id }),
+                      "Your Google Drive is disconnected",
+                    )
+                  }
+                />
                 {me.signInLost && (
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-destructive">
-                      Google stopped accepting your sign-in, so nothing new comes in.
-                    </span>
-                    <Button
-                      size="sm"
-                      className="shrink-0"
-                      disabled={busy !== null}
-                      onClick={connect}
-                    >
-                      Connect Again
-                    </Button>
-                  </div>
+                  <SignInLost service="Google" disabled={busy !== null} onConnect={connect} />
                 )}
-                <div className="flex items-start gap-3">
-                  <Switch
-                    id="google-drive-auto"
-                    checked={me.autoImport}
-                    disabled={busy !== null}
-                    onCheckedChange={(checked) =>
-                      run("auto", () =>
-                        setAutoImport({ organizationId: team.id, autoImport: checked }),
-                      )
-                    }
-                  />
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="google-drive-auto">Bring In New Files by Themselves</Label>
-                    <p className="text-muted-foreground text-sm">
-                      When a video, sound or picture is added to a folder you watch, it goes to the
-                      Library within a few minutes and starts any automation set to run on an
-                      upload. Docs, Sheets and other files stay in Drive.
-                    </p>
-                  </div>
-                </div>
+                <SwitchRow
+                  id="google-drive-auto"
+                  label="Bring In New Files by Themselves"
+                  checked={me.autoImport}
+                  disabled={busy !== null}
+                  onChange={(checked) =>
+                    run("auto", () =>
+                      setAutoImport({ organizationId: team.id, autoImport: checked }),
+                    )
+                  }
+                >
+                  When a video, sound or picture is added to a folder you watch, it goes to the
+                  Library within a few minutes and starts any automation set to run on an upload.
+                  Docs, Sheets and other files stay in Drive.
+                </SwitchRow>
               </>
             ) : (
               <>
@@ -178,17 +149,7 @@ export function GoogleDriveCard() {
                 </div>
               </>
             )}
-            {drive.others.length > 0 && (
-              <p className="text-muted-foreground text-sm">
-                Also connected on this team:{" "}
-                {drive.others
-                  .map((one) =>
-                    one.memberName ? `${one.memberName} (${one.googleName})` : one.googleName,
-                  )
-                  .join(", ")}
-                .
-              </p>
-            )}
+            <AlsoConnected others={drive.others} account={(one) => one.googleName} />
           </section>
         </TabsContent>
         <TabsContent value="folders" className="flex flex-col gap-8">

@@ -25,6 +25,7 @@ import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 import { BroughtInMeetings, PastRecordings } from "./meeting-recordings";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 import { useCardActions } from "./use-card-actions";
+import { AlsoConnected } from "./connection-parts";
 
 /** What Settings says when Zoom sends someone back, by the result in the address. */
 const ZOOM_RESULTS: SignInResults = {
@@ -181,17 +182,7 @@ export function ZoomCard() {
                   </div>
                 </div>
               )}
-              {zoom.others.length > 0 && (
-                <p className="text-muted-foreground text-sm">
-                  Also connected on this team:{" "}
-                  {zoom.others
-                    .map((one) =>
-                      one.memberName ? `${one.memberName} (${one.zoomName})` : one.zoomName,
-                    )
-                    .join(", ")}
-                  .
-                </p>
-              )}
+              <AlsoConnected others={zoom.others} account={(one) => one.zoomName} />
             </section>
 
             {zoom.accountReady && (
