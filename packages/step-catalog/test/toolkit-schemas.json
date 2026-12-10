@@ -2068,6 +2068,14 @@
       },
       "id": {
         "type": "string"
+      },
+      "start": {
+        "type": "number",
+        "minimum": 0
+      },
+      "end": {
+        "type": "number",
+        "exclusiveMinimum": 0
       }
     },
     "required": [

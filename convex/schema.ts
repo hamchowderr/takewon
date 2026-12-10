@@ -1334,6 +1334,9 @@ export default defineSchema({
     resumeAt: v.optional(v.number()),
     // For a "Run an automation" step: the run it started.
     childRunId: v.optional(v.id("runs")),
+    // Later steps whose work this step did in its own jobs (a Clips step that followed the
+    // speaker in each clip), by node id. Those steps hand its files on without working.
+    doneFor: v.optional(v.array(v.string())),
     // The planned clips, in the same order as the cut jobs.
     plan: v.optional(
       v.array(

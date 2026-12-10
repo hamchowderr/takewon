@@ -508,4 +508,61 @@ describe("known words for clips cut in the run", () => {
     // A step that changes the timing: heard again.
     expect(found).not.toHaveProperty(["https://files.example/out/cleaned.mp4"]);
   });
+
+  test("a clip followed straight from its stretch of the upload takes that stretch's words", async () => {
+    const setup = await setUp();
+    const { t, team, owner } = setup;
+    await keepWords(setup);
+    const found = await t.run(async (ctx) => {
+      const connectionId = await ctx.db.insert("toolkitConnections", {
+        organizationId: team,
+        baseUrl: "https://toolkit.example",
+        apiKeyCipher: "x",
+        apiKeyHint: "abcd",
+        status: "ok",
+        buildNumber: null,
+        lastCheckedAt: 0,
+        lastError: null,
+        createdBy: owner.id,
+      });
+      const followed = (start: number, output: string) =>
+        ctx.db.insert("jobs", {
+          organizationId: team,
+          connectionId,
+          stepId: "video-reframe",
+          input: { video_url: FILE, start, end: start + 30 },
+          status: "done",
+          webhookToken: "w",
+          toolkitJobId: null,
+          result: output,
+          outputs: [output],
+          error: null,
+          createdBy: owner.id,
+          startedAt: 0,
+          finishedAt: 0,
+        });
+      const first = await followed(0, "https://files.example/out/followed1.mp4");
+      const second = await followed(30, "https://files.example/out/followed2.mp4");
+      const steps = [
+        {
+          status: "done",
+          jobIds: [first, second],
+          plan: [
+            { source: FILE, part: 1, parts: 2, start: 0, seconds: 30 },
+            { source: FILE, part: 2, parts: 2, start: 30, seconds: 30 },
+          ],
+        },
+        // Follow the speaker handed the same files on, with no jobs of its own.
+        { status: "done", jobIds: [] },
+      ] as unknown as Parameters<typeof knownWordsFor>[2];
+      const run = { organizationId: team } as Parameters<typeof knownWordsFor>[1];
+      return Object.fromEntries(
+        await knownWordsFor(ctx, run, steps, ["https://files.example/out/followed2.mp4"]),
+      );
+    });
+    expect(found["https://files.example/out/followed2.mp4"]).toEqual([
+      { text: "Second", start: 0.2, end: 0.6 },
+      { text: "part.", start: 0.7, end: 1 },
+    ]);
+  });
 });
