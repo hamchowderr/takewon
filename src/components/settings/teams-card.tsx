@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Download, ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -21,6 +21,7 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
+import { NONE, useAlertChannel } from "./use-alert-channel";
 import { SettingsSection } from "./settings-shell";
 
 /** What Settings says when Microsoft sends someone back, by the result in the address. */
@@ -43,8 +44,6 @@ export const TEAMS_RESULTS: SignInResults = {
   refused: { ok: false, text: "Microsoft did not finish signing you in. Try again." },
   unreachable: { ok: false, text: "Microsoft could not be reached. Try again in a minute." },
 };
-
-const NONE = "none";
 
 function day(at: number) {
   return new Date(at).toLocaleDateString(undefined, {
@@ -69,39 +68,19 @@ function AlertChannel({
   const team = useActiveTeam();
   const listChannels = useAction(api.microsoftTeams.channels);
   const setAlertChannel = useAction(api.microsoftTeams.setAlertChannel);
-  const [channels, setChannels] = useState<Channel[] | null | "failed">(null);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const seenKey = teamsSeen.join("|");
-
-  useEffect(() => {
-    if (!canEdit) return;
-    let live = true;
-    listChannels({ organizationId: team.id })
-      .then((found) => live && setChannels(found ?? "failed"))
-      .catch(() => live && setChannels("failed"));
-    return () => {
-      live = false;
-    };
-  }, [canEdit, listChannels, team.id, seenKey]);
-
-  async function onPick(value: string) {
-    setProblem(null);
-    setSaving(true);
-    try {
-      const result = await setAlertChannel({
-        organizationId: team.id,
-        channelId: value === NONE ? null : value,
-      });
-      if (result.ok) {
-        toast.success(value === NONE ? "Alerts stay in the dashboard" : "Alerts go to Teams");
-      } else setProblem(result.detail);
-    } catch (caught) {
-      setProblem(errorMessage(caught, "That could not be saved. Try again."));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const {
+    channels,
+    saving,
+    problem,
+    pick: onPick,
+  } = useAlertChannel<Channel>({
+    canEdit,
+    organizationId: team.id,
+    list: listChannels,
+    save: setAlertChannel,
+    said: { picked: "Alerts go to Teams", none: "Alerts stay in the dashboard" },
+    refresh: teamsSeen.join("|"),
+  });
 
   if (!canEdit) {
     return (

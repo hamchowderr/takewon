@@ -2,7 +2,7 @@
 
 import { api } from "@convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -22,6 +22,7 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
+import { NONE, useAlertChannel } from "./use-alert-channel";
 import { SettingsSection } from "./settings-shell";
 
 /** What Settings says when Discord sends someone back, by the result in the address. */
@@ -47,8 +48,6 @@ function day(at: number) {
   });
 }
 
-const NONE = "none";
-
 type ReviewChannel = { id: string; name: string; guildId: string; guildName: string };
 
 /**
@@ -65,42 +64,21 @@ function ReviewActivity({
   const team = useActiveTeam();
   const listChannels = useAction(api.discordReview.channels);
   const setAlertChannel = useAction(api.discordReview.setAlertChannel);
-  const [channels, setChannels] = useState<ReviewChannel[] | null | "failed">(null);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!canEdit) return;
-    let live = true;
-    listChannels({ organizationId: team.id })
-      .then((found) => live && setChannels(found ?? "failed"))
-      .catch(() => live && setChannels("failed"));
-    return () => {
-      live = false;
-    };
-  }, [canEdit, listChannels, team.id]);
-
-  async function onPick(value: string) {
-    setProblem(null);
-    setSaving(true);
-    try {
-      const result = await setAlertChannel({
-        organizationId: team.id,
-        channelId: value === NONE ? null : value,
-      });
-      if (result.ok) {
-        toast.success(
-          value === NONE
-            ? "Review activity stays in the dashboard"
-            : "Review activity goes to Discord",
-        );
-      } else setProblem(result.detail);
-    } catch (caught) {
-      setProblem(errorMessage(caught, "That could not be saved. Try again."));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const {
+    channels,
+    saving,
+    problem,
+    pick: onPick,
+  } = useAlertChannel<ReviewChannel>({
+    canEdit,
+    organizationId: team.id,
+    list: listChannels,
+    save: setAlertChannel,
+    said: {
+      picked: "Review activity goes to Discord",
+      none: "Review activity stays in the dashboard",
+    },
+  });
 
   if (!canEdit) {
     return (
