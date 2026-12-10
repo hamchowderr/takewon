@@ -245,8 +245,39 @@ test("only the author can delete a comment", async () => {
     1,
   );
   await expect(comments(maya).getByRole("button", { name: "Delete your comment" })).toHaveCount(1);
+  // Undo brings it straight back, and nothing is deleted for anyone.
   await comments(jordan).getByRole("button", { name: "Delete your comment" }).click();
-  await expect(comments(maya).getByText("fixing it now")).toBeHidden();
+  await expect(comments(jordan).getByText("fixing it now")).toBeHidden();
+  await jordan.getByRole("button", { name: "Undo" }).click();
+  await expect(comments(jordan).getByText("fixing it now")).toBeVisible();
+  await expect(comments(maya).getByText("fixing it now")).toBeVisible();
+
+  // Left alone, the Undo runs out after six seconds and the delete reaches everyone.
+  await comments(jordan).getByRole("button", { name: "Delete your comment" }).click();
+  await expect(jordan.getByText("Comment deleted").last()).toBeVisible();
+  await expect(comments(maya).getByText("fixing it now")).toBeHidden({ timeout: 15_000 });
+});
+
+test("the player answers to the keyboard", async () => {
+  await maya.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const position = stage(maya).getByRole("slider", { name: "Position in the clip" });
+  await seek(maya, 0);
+  await maya.keyboard.press("l");
+  await expect(position).toHaveAttribute("aria-valuetext", /^0:05 of /);
+  await maya.keyboard.press("j");
+  await expect(position).toHaveAttribute("aria-valuetext", /^0:00 of /);
+
+  await maya.keyboard.press("Shift+?");
+  const list = maya.getByRole("dialog");
+  await expect(list).toContainText("Keyboard shortcuts");
+  await expect(list).toContainText("Ten frames back or forward");
+  await maya.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+
+  await maya.keyboard.press("c");
+  await expect(commentBox(maya)).toBeFocused();
+  await maya.keyboard.press("Escape");
+  await commentBox(maya).blur();
 });
 
 test("tagging @Agent gets the agent's answer in the thread, for everyone", async () => {
@@ -440,6 +471,9 @@ test("the client approves, and the team sees it before making the call", async (
 
 test("approving the room lets the automation finish", async () => {
   await jordan.getByRole("button", { name: "Approve", exact: true }).click();
+  // Comments are still open, so approving asks first.
+  const ask = jordan.getByRole("alertdialog", { name: /still open\?$/ });
+  await ask.getByRole("button", { name: "Approve anyway" }).click();
   await expect(jordan.getByText("Approved by Jordan Lee")).toBeVisible();
   await expect(maya.getByText("Approved by Jordan Lee")).toBeVisible();
   // An approved review closes the link the team shared by hand.
