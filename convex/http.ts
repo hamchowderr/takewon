@@ -17,7 +17,7 @@ import { authorizationServer, serve } from "./mcpHttp";
 import { settingsUrl as googleMeetSettingsUrl } from "./googleMeet";
 import { settingsUrl as googleDriveSettingsUrl } from "./googleDrive";
 import { DRIVE_STATE_PREFIX } from "./lib/googleDrive";
-import { settingsUrl as microsoftSettingsUrl } from "./microsoft";
+
 import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "./microsoftTeams";
 import { logRefusal, ONEDRIVE_STATE_PREFIX, settingsUrl as oneDriveSettingsUrl } from "./oneDrive";
 import { DEFAULT_BOT_NAME, teamsAppPackage } from "./lib/teamsApp";
@@ -30,6 +30,7 @@ import { canIssue } from "./licenceIssuing";
 import { revocationsList } from "./licenceRevocations";
 import { stripeInvoicePaid } from "./licenceStripe";
 import { settingsUrl as dropboxSettingsUrl } from "./lib/dropboxApi";
+import { settingsUrl as microsoftSettingsUrl } from "./lib/microsoftGraph";
 
 const http = httpRouter();
 
@@ -784,7 +785,7 @@ http.route({
               code,
               nonce: state.slice(TEAMS_STATE_PREFIX.length),
             })
-          : await ctx.runAction(internal.microsoft.finishLink, { code, state })
+          : await ctx.runAction(internal.microsoftLink.finishLink, { code, state })
         : forTeams
           ? teamsSettingsUrl(failed)
           : microsoftSettingsUrl(failed);
@@ -950,7 +951,7 @@ http.route({
     }
     const body = await request.text();
     if (body.length > 1_000_000) return new Response("Body too large", { status: 413 });
-    const answer = await ctx.runAction(internal.microsoft.takeEvent, { body });
+    const answer = await ctx.runAction(internal.microsoftEvents.takeEvent, { body });
     return new Response(null, { status: answer.status });
   }),
 });
