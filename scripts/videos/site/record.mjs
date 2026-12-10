@@ -15,7 +15,10 @@ import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
 import { appFrom, LAUNCH, OUT, settled, signedInContext } from "./app.mjs";
-import { SCENES } from "./scenes.mjs";
+import { PODCAST_SCENES } from "./podcast-scenes.mjs";
+import { SCENES as APP_SCENES } from "./scenes.mjs";
+
+const SCENES = [...APP_SCENES, ...PODCAST_SCENES];
 import { encodeArgs, viewportFor } from "./video.mjs";
 
 const RAW = join(OUT, "raw");
