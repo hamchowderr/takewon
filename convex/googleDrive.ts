@@ -1,6 +1,6 @@
 import { teamFolder } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   action,
@@ -16,7 +16,16 @@ import {
 import { isMember, requireMember } from "./lib/authz";
 import { randomHex } from "./lib/crypto";
 import {
-  finishGoogleSignIn,
+  connectedOthers,
+  finishGoogleLink,
+  googleAccountRefusal,
+  googleConnectionArgs,
+  googleTokenArgs,
+  markGoogleSignInLost,
+  saveGoogleTokens,
+  takeLinkStart,
+} from "./lib/googleLink";
+import {
   googleAuthorizeUrl,
   googleReady,
   renewGoogleToken,
@@ -48,7 +57,6 @@ import { redirectUri } from "./googleMeet";
  */
 
 /** A Google sign-in started from Settings must come back within this long. */
-const START_TTL_MS = 15 * 60 * 1000;
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
 
@@ -76,12 +84,7 @@ export const forTeam = query({
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .take(50);
     const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = [];
-    for (const one of connections) {
-      if (one.userId === userId) continue;
-      const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
-      others.push({ googleName: one.googleName, memberName: by?.name ?? null });
-    }
+    const others = await connectedOthers(ctx, connections, userId);
     const imports = await ctx.db
       .query("googleDriveImports")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
@@ -175,46 +178,16 @@ export const revoke = internalAction({
 /** Uses up a started sign-in. Null when it is unknown or too old. */
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
-  handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("googleDriveLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return { organizationId: row.organizationId, userId: row.userId };
-  },
+  handler: async (ctx, args) => await takeLinkStart(ctx, "googleDriveLinkStarts", args.nonce),
 });
 
 /** Saves a Google Drive a member connected. Returns how it went, for Settings. */
 export const saveConnection = internalMutation({
-  args: {
-    organizationId: v.string(),
-    userId: v.string(),
-    googleUserId: v.string(),
-    googleEmail: v.string(),
-    googleName: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    expiresAt: v.number(),
-  },
+  args: googleConnectionArgs,
   returns: v.string(),
   handler: async (ctx, args) => {
-    const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
-      userId: args.userId,
-      organizationId: args.organizationId,
-    });
-    if (!role) return "not_member";
-    // One Drive belongs to one team, so each file has one home.
-    const elsewhere = await ctx.db
-      .query("googleDriveConnections")
-      .withIndex("by_google_user", (q) => q.eq("googleUserId", args.googleUserId))
-      .take(10);
-    for (const one of elsewhere) {
-      if (one.organizationId !== args.organizationId) return "taken";
-      if (one.userId !== args.userId) return "taken_here";
-    }
+    const refusal = await googleAccountRefusal(ctx, "googleDriveConnections", args);
+    if (refusal) return refusal;
     const mine = await findMine(ctx, args.organizationId, args.userId);
     // The same Drive signing in again keeps its place; another one starts over.
     const same = mine?.googleUserId === args.googleUserId ? mine : null;
@@ -243,25 +216,16 @@ export const saveConnection = internalMutation({
 export const finishLink = internalAction({
   args: { code: v.string(), nonce: v.string() },
   returns: v.string(),
-  handler: async (ctx, args): Promise<string> => {
-    const start = await ctx.runMutation(internal.googleDrive.takeStart, { nonce: args.nonce });
-    if (!start) return settingsUrl("expired");
-    if (!googleReady()) return settingsUrl("not_ready");
-    try {
-      const account = await finishGoogleSignIn(args.code, redirectUri(), grantedDrive);
-      if (typeof account === "string") return settingsUrl(account);
-      const { name, ...signIn } = account;
-      const result = await ctx.runMutation(internal.googleDrive.saveConnection, {
-        organizationId: start.organizationId,
-        userId: start.userId,
-        ...signIn,
-        googleName: name ?? "Google Drive",
-      });
-      return settingsUrl(result);
-    } catch {
-      return settingsUrl("unreachable");
-    }
-  },
+  handler: async (ctx, args): Promise<string> =>
+    await finishGoogleLink(ctx, {
+      code: args.code,
+      redirectUri: redirectUri(),
+      granted: grantedDrive,
+      fallbackName: "Google Drive",
+      take: () => ctx.runMutation(internal.googleDrive.takeStart, { nonce: args.nonce }),
+      save: (account) => ctx.runMutation(internal.googleDrive.saveConnection, account),
+      settingsUrl,
+    }),
 });
 
 // Tokens.
@@ -272,31 +236,15 @@ export const connection = internalQuery({
 });
 
 export const saveTokens = internalMutation({
-  args: {
-    connectionId: v.id("googleDriveConnections"),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.optional(v.string()),
-    expiresAt: v.number(),
-  },
-  handler: async (ctx, { connectionId, refreshTokenCipher, ...tokens }) => {
-    if (!(await ctx.db.get(connectionId))) return;
-    await ctx.db.patch(connectionId, {
-      ...tokens,
-      ...(refreshTokenCipher ? { refreshTokenCipher } : {}),
-      signInLostAt: undefined,
-    });
-  },
+  args: { connectionId: v.id("googleDriveConnections"), ...googleTokenArgs },
+  handler: async (ctx, { connectionId, ...tokens }) =>
+    await saveGoogleTokens(ctx, connectionId, tokens),
 });
 
 /** Google no longer accepts the account's sign-in: stop asking, and say so in Settings. */
 export const markSignInLost = internalMutation({
   args: { connectionId: v.id("googleDriveConnections") },
-  handler: async (ctx, args) => {
-    const row = await ctx.db.get(args.connectionId);
-    if (row && row.signInLostAt === undefined) {
-      await ctx.db.patch(row._id, { signInLostAt: Date.now() });
-    }
-  },
+  handler: async (ctx, args) => await markGoogleSignInLost(ctx, args.connectionId),
 });
 
 export class DriveSignInError extends Error {}

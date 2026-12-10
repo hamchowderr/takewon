@@ -1,7 +1,7 @@
 import { teamFolder } from "@takewon/automation-core";
 import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -18,7 +18,16 @@ import {
 import { isMember, requireMember } from "./lib/authz";
 import { randomHex } from "./lib/crypto";
 import {
-  finishGoogleSignIn,
+  connectedOthers,
+  finishGoogleLink,
+  googleAccountRefusal,
+  googleConnectionArgs,
+  googleTokenArgs,
+  markGoogleSignInLost,
+  saveGoogleTokens,
+  takeLinkStart,
+} from "./lib/googleLink";
+import {
   googleAuthorizeUrl,
   googleReady,
   renewGoogleToken,
@@ -63,7 +72,6 @@ import { recordingFileName } from "./lib/zoom";
  */
 
 /** A Google sign-in started from Settings must come back within this long. */
-const START_TTL_MS = 15 * 60 * 1000;
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
 /**
@@ -108,12 +116,7 @@ export const forTeam = query({
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .take(50);
     const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = [];
-    for (const one of connections) {
-      if (one.userId === userId) continue;
-      const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
-      others.push({ googleName: one.googleName, memberName: by?.name ?? null });
-    }
+    const others = await connectedOthers(ctx, connections, userId);
     const imports = await ctx.db
       .query("googleMeetImports")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
@@ -239,46 +242,16 @@ export const revoke = internalAction({
 /** Uses up a started sign-in. Null when it is unknown or too old. */
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
-  handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("googleMeetLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return { organizationId: row.organizationId, userId: row.userId };
-  },
+  handler: async (ctx, args) => await takeLinkStart(ctx, "googleMeetLinkStarts", args.nonce),
 });
 
 /** Saves a Google account a member connected. Returns how it went, for the Settings page. */
 export const saveConnection = internalMutation({
-  args: {
-    organizationId: v.string(),
-    userId: v.string(),
-    googleUserId: v.string(),
-    googleEmail: v.string(),
-    googleName: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    expiresAt: v.number(),
-  },
+  args: googleConnectionArgs,
   returns: v.string(),
   handler: async (ctx, args) => {
-    const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
-      userId: args.userId,
-      organizationId: args.organizationId,
-    });
-    if (!role) return "not_member";
-    // One Google account belongs to one team, so each recording has one home.
-    const elsewhere = await ctx.db
-      .query("googleMeetConnections")
-      .withIndex("by_google_user", (q) => q.eq("googleUserId", args.googleUserId))
-      .take(10);
-    for (const one of elsewhere) {
-      if (one.organizationId !== args.organizationId) return "taken";
-      if (one.userId !== args.userId) return "taken_here";
-    }
+    const refusal = await googleAccountRefusal(ctx, "googleMeetConnections", args);
+    if (refusal) return refusal;
     const mine = await ctx.db
       .query("googleMeetConnections")
       .withIndex("by_member", (q) =>
@@ -305,25 +278,16 @@ export const saveConnection = internalMutation({
 export const finishLink = internalAction({
   args: { code: v.string(), state: v.string() },
   returns: v.string(),
-  handler: async (ctx, args): Promise<string> => {
-    const start = await ctx.runMutation(internal.googleMeet.takeStart, { nonce: args.state });
-    if (!start) return settingsUrl("expired");
-    if (!googleReady()) return settingsUrl("not_ready");
-    try {
-      const account = await finishGoogleSignIn(args.code, redirectUri(), grantedAll);
-      if (typeof account === "string") return settingsUrl(account);
-      const { name, ...signIn } = account;
-      const result = await ctx.runMutation(internal.googleMeet.saveConnection, {
-        organizationId: start.organizationId,
-        userId: start.userId,
-        ...signIn,
-        googleName: name ?? "Google account",
-      });
-      return settingsUrl(result);
-    } catch {
-      return settingsUrl("unreachable");
-    }
-  },
+  handler: async (ctx, args): Promise<string> =>
+    await finishGoogleLink(ctx, {
+      code: args.code,
+      redirectUri: redirectUri(),
+      granted: grantedAll,
+      fallbackName: "Google account",
+      take: () => ctx.runMutation(internal.googleMeet.takeStart, { nonce: args.state }),
+      save: (account) => ctx.runMutation(internal.googleMeet.saveConnection, account),
+      settingsUrl,
+    }),
 });
 
 // Tokens.
@@ -334,31 +298,15 @@ export const connection = internalQuery({
 });
 
 export const saveTokens = internalMutation({
-  args: {
-    connectionId: v.id("googleMeetConnections"),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.optional(v.string()),
-    expiresAt: v.number(),
-  },
-  handler: async (ctx, { connectionId, refreshTokenCipher, ...tokens }) => {
-    if (!(await ctx.db.get(connectionId))) return;
-    await ctx.db.patch(connectionId, {
-      ...tokens,
-      ...(refreshTokenCipher ? { refreshTokenCipher } : {}),
-      signInLostAt: undefined,
-    });
-  },
+  args: { connectionId: v.id("googleMeetConnections"), ...googleTokenArgs },
+  handler: async (ctx, { connectionId, ...tokens }) =>
+    await saveGoogleTokens(ctx, connectionId, tokens),
 });
 
 /** Google no longer accepts the account's sign-in: stop asking, and say so in Settings. */
 export const markSignInLost = internalMutation({
   args: { connectionId: v.id("googleMeetConnections") },
-  handler: async (ctx, args) => {
-    const row = await ctx.db.get(args.connectionId);
-    if (row && row.signInLostAt === undefined) {
-      await ctx.db.patch(row._id, { signInLostAt: Date.now() });
-    }
-  },
+  handler: async (ctx, args) => await markGoogleSignInLost(ctx, args.connectionId),
 });
 
 export class GoogleSignInError extends Error {}
