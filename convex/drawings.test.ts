@@ -38,6 +38,19 @@ describe("a drawing on the frame", () => {
     ]);
   });
 
+  test("keeps a spot clicked on the frame", async () => {
+    const { maya, dev, clipId } = await room();
+    await maya.as.mutation(api.reviews.comment, {
+      clipId,
+      body: "This logo is blurry",
+      time: 2,
+      version: 1,
+      drawing: [{ tool: "spot", color: "red", points: [0.4, 0.55] }],
+    });
+    const [seen] = await dev.as.query(api.reviews.comments, { clipId });
+    expect(seen.drawing).toEqual([{ tool: "spot", color: "red", points: [0.4, 0.55] }]);
+  });
+
   test("is left off a comment without one, an empty drawing and a reply", async () => {
     const { maya, clipId } = await room();
     const root = await maya.as.mutation(api.reviews.comment, {

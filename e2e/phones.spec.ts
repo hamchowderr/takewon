@@ -174,6 +174,8 @@ test("a client decides from their own phone", async ({ browser }) => {
     "Sol Rivera approved",
   );
   await owner.locator("[data-decision-bar]").getByRole("button", { name: "Approve" }).tap();
+  // The owner's note is still open, so approving asks first.
+  await owner.getByRole("alertdialog").getByRole("button", { name: "Approve anyway" }).tap();
   await expect(owner.getByText(/Approved by Ines Duarte/)).toBeVisible();
   await expect(owner.locator("[data-decision-bar]")).toHaveCount(0);
   // An approved review closes the link the team shared by hand.
