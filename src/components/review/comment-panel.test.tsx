@@ -96,7 +96,11 @@ describe("the conversation about a clip", () => {
     ]);
     await user.click(screen.getAllByRole("button", { name: "Resolve" })[0]);
     expect(onResolve).toHaveBeenCalledWith("early", true);
-    await user.click(screen.getByRole("button", { name: "Resolved" }));
+    // Resolved threads are folded away until asked for.
+    expect(screen.queryByText("Fixed")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "1 resolved" }));
+    expect(screen.getByText("Fixed")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
     expect(onResolve).toHaveBeenCalledWith("done", false);
   });
 
@@ -141,7 +145,7 @@ describe("the conversation about a clip", () => {
     setup([], false);
     expect(screen.getByText("None on this clip yet")).toBeInTheDocument();
     expect(screen.getByText(/Write a note in the box/)).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /^Comment\. Type @/ })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Comment" })).toBeInTheDocument();
     expect(screen.queryByText("0:07")).not.toBeInTheDocument();
   });
 });
@@ -183,7 +187,7 @@ describe("the agent in a thread", () => {
     ]);
     const thread = screen.getAllByRole("listitem")[0];
     expect(within(thread).getByText("At 0:02 the logo is hard to read.")).toBeInTheDocument();
-    expect(within(thread).getByText("@Agent")).toHaveClass("text-primary");
+    expect(within(thread).getByText("@Agent")).toHaveClass("text-accent-foreground");
     expect(within(thread).queryByRole("status")).not.toBeInTheDocument();
     expect(within(thread).getByRole("button", { name: "Delete this answer" })).toBeInTheDocument();
   });
@@ -221,5 +225,69 @@ describe("the agent in a thread", () => {
     expect(options[0]).toHaveTextContent("Agent");
     await user.type(screen.getByRole("textbox", { name: /Comment at this moment/ }), "ag");
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Agent"]);
+  });
+});
+
+describe("the tidy panel", () => {
+  const RESOLVED = [
+    ...NOTES,
+    comment({ id: "done", time: 9, body: "Fixed the colour", resolved: true }),
+    comment({ id: "done-reply", parentId: "done", time: 9, body: "Thanks", createdAt: 2 }),
+  ];
+
+  function renderWith(comments: RoomComment[], over: { active?: string | null; guest?: boolean }) {
+    const handlers = { onActive: vi.fn(), onSeek: vi.fn(), onResolve: vi.fn() };
+    render(
+      <CommentPanel
+        threads={threadComments(comments)}
+        loading={false}
+        people={people}
+        timed
+        moment={7}
+        active={over.active ?? null}
+        onComposerFocus={() => {}}
+        onSend={async () => true}
+        onDelete={() => {}}
+        guest={over.guest}
+        {...handlers}
+        onResolve={over.guest ? undefined : handlers.onResolve}
+      />,
+    );
+    return { ...handlers, user: userEvent.setup() };
+  }
+
+  test("a resolved thread is one line until picked, then opens in full", async () => {
+    const { onActive, onSeek, user } = renderWith(RESOLVED, {});
+    await user.click(screen.getByRole("button", { name: "1 resolved" }));
+    const line = screen.getByRole("button", { name: /Fixed the colour/ });
+    expect(line).toHaveTextContent("1 reply");
+    expect(screen.queryByText("Thanks")).not.toBeInTheDocument();
+    await user.click(line);
+    expect(onActive).toHaveBeenCalledWith("done");
+    expect(onSeek).toHaveBeenCalledWith(9);
+  });
+
+  test("a resolved thread picked on the timeline shows open with its replies", () => {
+    renderWith(RESOLVED, { active: "done" });
+    const thread = document.getElementById("thread-done")!;
+    expect(within(thread).getByText("Thanks")).toBeInTheDocument();
+    // The label says the state, so the button is not also a pressed toggle.
+    expect(within(thread).getByRole("button", { name: "Reopen" })).not.toHaveAttribute(
+      "aria-pressed",
+    );
+  });
+
+  test("a client's comment carries a Client tag, and a client cannot resolve", () => {
+    renderWith([comment({ id: "c", body: "Shorter please", client: true })], { guest: true });
+    expect(screen.getByText("Client")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resolve" })).not.toBeInTheDocument();
+    expect(screen.getByText("Enter to send")).toBeInTheDocument();
+  });
+
+  test("the comment box shows the moment it pins to and how to tag", () => {
+    renderWith([], {});
+    expect(screen.getByTitle("The comment is pinned to this moment")).toHaveTextContent("0:07");
+    expect(screen.getByPlaceholderText("Leave a comment…")).toBeInTheDocument();
+    expect(screen.getByText("@ to tag · Enter to send")).toBeInTheDocument();
   });
 });

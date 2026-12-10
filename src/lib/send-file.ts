@@ -24,6 +24,14 @@ export interface StartedUpload {
 }
 
 /** Parts sent side by side. */
+/** A file ready to send, from the page or from disk: `go` sends it to a started upload. */
+export type Sendable = {
+  name: string;
+  type: string;
+  size: number;
+  go: (started: StartedUpload, onProgress: (percent: number) => void) => Promise<void>;
+};
+
 export const PARTS_AT_ONCE = 4;
 /** Tries for each part before the upload gives up. */
 export const TRIES_PER_PART = 3;

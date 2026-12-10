@@ -27,9 +27,7 @@ function openPage() {
 
 const steps = () => [...document.querySelectorAll("#steps li")].map((li) => li.textContent);
 const names = (scope: string) =>
-  [...document.querySelectorAll(`${scope} .file, ${scope} .clips a`)].map(
-    (node) => node.textContent,
-  );
+  [...document.querySelectorAll(`${scope} .file`)].map((node) => node.textContent);
 const files = () => names("#files");
 
 const listeners: EventListener[] = [];
@@ -100,11 +98,7 @@ describe("run page", () => {
           status: "done",
           address: "https://app.takewon.com/automations/a/runs/r2",
           steps: [{ step: "Clips for a platform", status: "done", files: 3 }],
-          files: [
-            "https://files.example.com/team/clip%201.mp4",
-            "https://files.example.com/team/clip-2.mp4?sig=x",
-            "https://files.example.com/team/clip-3.mp4",
-          ],
+          files: ["clip 1.mp4", "clip-2.mp4", "clip-3.mp4"],
         },
       },
     });
@@ -119,7 +113,7 @@ describe("run page", () => {
     expect(sent.filter((m) => m.params?.name === "check_run").length).toBe(calls);
   });
 
-  it("opens a finished file and the run through the chat", () => {
+  it("opens a finished file's run and the run through the chat", () => {
     const { sent, chat } = openPage();
     chat({
       jsonrpc: "2.0",
@@ -131,14 +125,15 @@ describe("run page", () => {
           status: "done",
           address: "https://app.takewon.com/automations/a/runs/r3",
           steps: [],
-          files: ["https://files.example.com/team/clip.mp4"],
+          files: ["clip.mp4"],
         },
       },
     });
+    // Only the file's name reaches the chat: its row opens the run in takewon.
     (document.querySelector("#files a") as HTMLAnchorElement).click();
     expect(sent.at(-1)).toMatchObject({
       method: "ui/open-link",
-      params: { url: "https://files.example.com/team/clip.mp4" },
+      params: { url: "https://app.takewon.com/automations/a/runs/r3" },
     });
     const open = document.getElementById("open") as HTMLAnchorElement;
     expect(open.textContent).toBe("Open in takewon");
@@ -164,12 +159,12 @@ describe("run page", () => {
             { step: "Cut clips", status: "done", files: 8 },
             { step: "Review before posting", status: "waiting_approval", files: 0 },
           ],
-          files: Array.from({ length: 8 }, (_, i) => `https://files.example.com/c${i}.mp4`),
+          files: Array.from({ length: 8 }, (_, i) => `c${i}.mp4`),
           approval: {
             approval_id: "s1",
             asked: ["Mara Diaz"],
             you_may_decide: false,
-            files: ["https://files.example.com/c0.mp4"],
+            files: ["c0.mp4"],
           },
         },
       },
@@ -220,7 +215,7 @@ describe("run page", () => {
             approval_id: "s5",
             asked: "anyone on the team",
             you_may_decide: true,
-            files: ["https://files.example.com/team/clip-1.mp4"],
+            files: ["clip-1.mp4"],
           },
         },
       },
@@ -296,7 +291,7 @@ describe("run page", () => {
               asked: "anyone on the team",
               you_may_decide: true,
               waiting_since: new Date().toISOString(),
-              files: ["https://f.example.com/1.mp4", "https://f.example.com/2.mp4"],
+              files: ["1.mp4", "2.mp4"],
               address: "https://app.takewon.com/automations/a/runs/r1",
             },
             {
@@ -333,8 +328,8 @@ describe("run page", () => {
     expect(blocks[0].querySelector("button")).toBeNull();
   });
 
-  it("plays finished videos in place, and falls back to a row the chat will not load", () => {
-    const { chat } = openPage();
+  it("shows finished files by name only, each opening the run in takewon", () => {
+    const { sent, chat } = openPage();
     chat({
       jsonrpc: "2.0",
       method: "ui/notifications/tool-result",
@@ -343,29 +338,18 @@ describe("run page", () => {
           run_id: "r7",
           automation: "Clips",
           status: "done",
+          address: "https://app.takewon.com/automations/a/runs/r7",
           steps: [],
-          files: [
-            "https://files.example.com/team/clip-1.mp4",
-            "https://files.example.com/team/clip-2.mp4?sig=x",
-            "https://files.example.com/team/captions.srt",
-          ],
+          files: ["clip-1.mp4", "clip-2.mp4", "captions.srt"],
         },
       },
     });
-    const videos = [...document.querySelectorAll("#files video")] as HTMLVideoElement[];
-    expect(videos.map((video) => video.getAttribute("src"))).toEqual([
-      "https://files.example.com/team/clip-1.mp4",
-      "https://files.example.com/team/clip-2.mp4?sig=x",
-    ]);
-    expect(videos[0].controls).toBe(true);
-    expect([...document.querySelectorAll("#files .file")].map((n) => n.textContent)).toEqual([
-      "captions.srt",
-    ]);
-    videos[1].dispatchEvent(new Event("error"));
-    expect([...document.querySelectorAll("#files .file")].map((n) => n.textContent)).toEqual([
-      "captions.srt",
-      "clip-2.mp4",
-    ]);
-    expect(document.querySelectorAll("#files video")).toHaveLength(1);
+    expect(document.querySelector("video")).toBeNull();
+    expect(files()).toEqual(["clip-1.mp4", "clip-2.mp4", "captions.srt"]);
+    (document.querySelectorAll("#files a")[2] as HTMLAnchorElement).click();
+    expect(sent.at(-1)).toMatchObject({
+      method: "ui/open-link",
+      params: { url: "https://app.takewon.com/automations/a/runs/r7" },
+    });
   });
 });

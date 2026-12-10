@@ -115,6 +115,21 @@ export function insideName(folder: string, root: string): string {
   return folder;
 }
 
+/**
+ * What each recording folder is called in the list. Two folders from the same app (OBS saving
+ * to Videos and to Videos\Content) would otherwise both read "OBS", so a repeated name gets
+ * its folder's own name after it: "OBS · Content".
+ */
+export function folderLabels(folders: Pick<FoundSource, "id" | "name" | "path">[]) {
+  const labels = new Map<string, string>();
+  for (const source of folders) {
+    const repeated = folders.filter((other) => other.name === source.name).length > 1;
+    const last = source.path.split(/[\\/]/).filter(Boolean).pop();
+    labels.set(source.id, repeated && last ? `${source.name} · ${last}` : source.name);
+  }
+  return labels;
+}
+
 export function useFromThisComputer() {
   const team = useActiveTeam();
   const [found, setFound] = useState<FoundSource[] | null | undefined>(undefined);
@@ -194,7 +209,15 @@ export function useFromThisComputer() {
 
 type FromThisComputer = ReturnType<typeof useFromThisComputer>;
 
-function FolderRow({ source, here }: { source: FoundSource; here: FromThisComputer }) {
+function FolderRow({
+  source,
+  label,
+  here,
+}: {
+  source: FoundSource;
+  label: string;
+  here: FromThisComputer;
+}) {
   const on = here.watchesOf(source).length > 0;
   const id = `source-${source.id}`;
   return (
@@ -202,7 +225,7 @@ function FolderRow({ source, here }: { source: FoundSource; here: FromThisComput
       <SourceTile id={source.id} />
       <div className="flex min-w-0 flex-1 flex-col">
         <label htmlFor={id} className="text-sm font-medium">
-          {source.name}
+          {label}
         </label>
         <span className="text-muted-foreground truncate text-xs" title={source.path}>
           {source.path}
@@ -213,7 +236,7 @@ function FolderRow({ source, here }: { source: FoundSource; here: FromThisComput
         id={id}
         checked={on}
         disabled={here.busy === source.id}
-        aria-label={`Bring in new files from ${source.name}`}
+        aria-label={`Bring in new files from ${label}`}
         onCheckedChange={(checked) => void here.tick(source, checked)}
       />
     </li>
@@ -305,6 +328,7 @@ export function FromThisComputerList({ here }: { here: FromThisComputer }) {
   }
   const folders = found.filter((source) => source.kind === "folder");
   const drives = found.filter((source) => source.kind === "drive");
+  const labels = folderLabels(folders);
   // min-w-0: the window is a grid, whose column otherwise grows to the longest path and
   // pushes the switches and buttons past its edge.
   return (
@@ -320,7 +344,12 @@ export function FromThisComputerList({ here }: { here: FromThisComputer }) {
           <h3 className="text-muted-foreground text-xs font-medium">Where your apps record</h3>
           <ul className={LIST_ROWS}>
             {folders.map((source) => (
-              <FolderRow key={source.id} source={source} here={here} />
+              <FolderRow
+                key={source.id}
+                source={source}
+                label={labels.get(source.id) ?? source.name}
+                here={here}
+              />
             ))}
           </ul>
         </section>

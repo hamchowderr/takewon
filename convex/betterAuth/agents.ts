@@ -61,7 +61,10 @@ export const countForTeam = query({
 /** The connection a token comes from, or null once it was disconnected. */
 export const consentFor = query({
   args: { clientId: v.string(), userId: v.string(), organizationId: v.string() },
-  returns: v.union(v.null(), v.object({ consentId: v.string(), clientName: v.string() })),
+  returns: v.union(
+    v.null(),
+    v.object({ consentId: v.string(), clientName: v.string(), redirectUris: v.array(v.string()) }),
+  ),
   handler: async (ctx, args) => {
     const consent = await ctx.db
       .query("oauthConsent")
@@ -80,6 +83,7 @@ export const consentFor = query({
     return {
       consentId: consent._id,
       clientName: client?.name || hostOf(args.clientId) || "An app",
+      redirectUris: client?.redirectUris ?? [],
     };
   },
 });

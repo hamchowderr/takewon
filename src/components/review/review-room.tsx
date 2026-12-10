@@ -20,6 +20,16 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { fileNameOf, isVideoUrl } from "@/components/jobs/media-preview";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { StartPageTour } from "@/components/tours/page-tour";
 import { Button } from "@/components/ui/button";
@@ -49,7 +59,8 @@ import { CompareButton, CompareStage } from "./compare-stage";
 import type { RoomData, Typing } from "@convex/lib/typing";
 
 import { CommentPanel } from "./comment-panel";
-import { useFrameDrawing } from "./frame-drawing";
+import { useUndoableDelete } from "./undo-delete";
+import { MarkTools, useFrameDrawing } from "./frame-drawing";
 import { type Typist, useTypingSignal } from "./typing";
 import { AGENT_PERSON, Face, type Person } from "./person";
 import { ShareDialog } from "./share-dialog.paid";
@@ -258,6 +269,10 @@ function ClipWorkspace({
   const comment = useMutation(api.reviews.comment);
   const resolve = useMutation(api.reviews.resolve);
   const removeComment = useMutation(api.reviews.removeComment);
+  const undoable = useUndoableDelete(
+    (id) => removeComment({ commentId: id as Id<"reviewComments"> }),
+    (error) => toast.error(errorMessage(error, "The comment could not be deleted.")),
+  );
   const askAgentAgain = useMutation(api.reviews.askAgentAgain);
   const sayTyping = useMutation(api.presence.typing);
   const signal = useTypingSignal(
@@ -267,7 +282,9 @@ function ClipWorkspace({
   const [comparing, setComparing] = useState(false);
   const url = clip.versions[version - 1].url;
   const timed = !isStill(url);
-  const threads = threadComments((all ?? []).filter((entry) => entry.version === version));
+  const threads = threadComments(
+    (all ?? []).filter((entry) => entry.version === version && !undoable.hidden.has(entry.id)),
+  );
   const marks: Mark[] = threads.map(({ root }) => ({
     id: root.id,
     time: root.time,
@@ -289,7 +306,7 @@ function ClipWorkspace({
   function pick(id: string | null) {
     setActive(id);
     const root = threads.find((thread) => thread.root.id === id)?.root;
-    if (root?.drawing && !sketch.composer.drawing) {
+    if (root?.drawing && !sketch.marking) {
       video.current?.pause();
       seek(root.time);
     }
@@ -344,6 +361,7 @@ function ClipWorkspace({
         onPlaying={setPlaying}
         onSeek={seek}
         drawing={sketch.stage}
+        footer={<MarkTools {...sketch.tools} />}
         onMark={(mark) => {
           video.current?.pause();
           seek(mark.time);
@@ -429,11 +447,7 @@ function ClipWorkspace({
             toast.error(errorMessage(error, "That could not be saved.")),
           )
         }
-        onDelete={(id) =>
-          void removeComment({ commentId: id as Id<"reviewComments"> }).catch((error) =>
-            toast.error(errorMessage(error, "The comment could not be deleted.")),
-          )
-        }
+        onDelete={(id) => undoable.deleteComment(id)}
         onAskAgain={(id) =>
           void askAgentAgain({ commentId: id as Id<"reviewComments"> }).catch((error) =>
             toast.error(errorMessage(error, "The agent could not be asked again.")),
@@ -592,6 +606,7 @@ function OpenRoom({
   // The version on screen for each clip; the newest until someone picks another.
   const [versions, setVersions] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const narrow = useNarrow();
 
   if (review === undefined) return <Skeleton className="h-[70svh] rounded-xl" />;
@@ -614,6 +629,11 @@ function OpenRoom({
         person.typing.version === version,
     )
     .map((person) => ({ id: person.id, name: person.name, threadId: person.typing!.threadId }));
+
+  // Comments still open across every clip: approving with them is allowed, but asked first.
+  const stillOpen = review.clips.reduce((sum, each) => sum + each.open, 0);
+  const approve = () =>
+    act(() => decide({ reviewId, approved: true }), "The approval could not be saved.");
 
   async function act(run: () => Promise<unknown>, fallback: string) {
     setBusy(true);
@@ -648,13 +668,28 @@ function OpenRoom({
           size={narrow ? "lg" : "sm"}
           className={cn(narrow && "h-11")}
           disabled={busy}
-          onClick={() =>
-            act(() => decide({ reviewId, approved: true }), "The approval could not be saved.")
-          }
+          onClick={() => (stillOpen > 0 ? setConfirming(true) : approve())}
         >
           <Check />
           Approve
         </Button>
+        <AlertDialog open={confirming} onOpenChange={setConfirming}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Approve with {stillOpen} {stillOpen === 1 ? "comment" : "comments"} still open?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                The open {stillOpen === 1 ? "comment stays" : "comments stay"} in the room, and you
+                can still resolve {stillOpen === 1 ? "it" : "them"} after approving.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
+              <AlertDialogAction onClick={() => void approve()}>Approve anyway</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     ) : null;
 
@@ -710,6 +745,7 @@ function OpenRoom({
                 {review.status === "approved" && <Check />}
                 {statusLabel(review.status)}
                 {decider ? ` by ${decider.name}` : ""}
+                {stillOpen > 0 && ` · ${stillOpen} open`}
               </Badge>
             )}
             <DropdownMenu>

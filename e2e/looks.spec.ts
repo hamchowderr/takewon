@@ -70,8 +70,10 @@ test("a look is copied from a video once, then any video is put into it", async 
   await expect(page).toHaveURL(/\/library\/[a-z0-9]+$/);
   await pause(2000);
   // The video's size is read just after it goes up; until then the study says to wait.
+  // Once a click starts the study the button is gone, so a retry only clicks it while it shows.
   await expect(async () => {
-    await page.getByRole("button", { name: "Copy its look" }).click();
+    const copy = page.getByRole("button", { name: "Copy its look" });
+    if (await copy.isVisible()) await copy.click();
     await expect(page.locator("[data-look-study]")).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 60_000 });
   await pause(1500);
