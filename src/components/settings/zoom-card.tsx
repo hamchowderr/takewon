@@ -150,6 +150,7 @@ export function ZoomCard() {
       >
         <TabsContent value="connection" className="flex flex-col gap-8">
           <section className="flex flex-col gap-3" aria-label="Your Zoom">
+            <p className="text-sm font-medium">Your Zoom</p>
             {zoom.me ? (
               <>
                 <div className="flex items-center justify-between gap-3 text-sm">
@@ -257,9 +258,8 @@ export function ZoomCard() {
               ) : (
                 <>
                   <p className="text-muted-foreground text-sm">
-                    A Zoom account admin can connect the whole Zoom account once, through the
-                    takewon for Admins app in Zoom. Then the cloud recordings of every host in it
-                    come into the Library, without each person connecting.
+                    A Zoom admin connects once, with the takewon for Admins app in Zoom, and every
+                    host&apos;s recordings come in.
                   </p>
                   {zoom.canManage ? (
                     <div>
