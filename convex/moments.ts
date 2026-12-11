@@ -2,34 +2,29 @@ import {
   type AiUsage,
   type AutomationEdge,
   type AutomationNode,
-  BROLL_GAPS,
   costOfUsage,
   guessCost,
-  brollSettings,
-  carouselAsk,
-  carouselNodeSettings,
-  chapterSettings,
-  MAX_CUTAWAYS,
-  nearestUpstreamOfKind,
   momentSettings,
-  motionPlanSettings,
   sourceKey,
-  transcriptText,
   type Word,
   wordsFromSegments,
   businessText,
 } from "@takewon/automation-core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { FunctionReturnType } from "convex/server";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
+  type QueryCtx,
 } from "./_generated/server";
 import { advance, bookAgentRetry } from "./lib/runner";
-import { finishPicking, heardFrom, MAX_WORDS, wordsFor } from "./lib/moments";
+import { heardFrom, MAX_WORDS, wordsFor } from "./lib/moments";
+import { finishPicking } from "./lib/pickFinish";
+import { carriedOutByOf, isPickKind, type PickStep, pickQuestion } from "./lib/pickAsk";
 import { motionPlanOf } from "./lib/motion";
 import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
@@ -72,90 +67,80 @@ export const loadPick = internalQuery({
     if (!found) return null;
     const { step, run } = found;
     const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
-    if (
-      !node ||
-      (node.kind !== "moments" &&
-        node.kind !== "chapters" &&
-        node.kind !== "broll-plan" &&
-        node.kind !== "motion-plan" &&
-        node.kind !== "carousel")
-    ) {
-      return null;
-    }
+    if (!node || !isPickKind(node.kind)) return null;
     const jobs = (await Promise.all(step.jobIds.map((id) => ctx.db.get(id)))).filter(
       (job) => job !== null,
     );
-    const videos = [];
-    for (const heard of heardFrom(jobs)) {
-      const known = await wordsFor(ctx, run.organizationId, heard.url);
-      const avoid =
-        node.kind === "moments" && momentSettings(node.input).skipPicked
-          ? await ctx.db
-              .query("pickedMoments")
-              .withIndex("by_source", (q) =>
-                q.eq("organizationId", run.organizationId).eq("source", sourceKey(heard.url)),
-              )
-              .take(500)
-          : [];
-      videos.push({
-        url: heard.url,
-        duration: heard.duration ?? known?.duration ?? 0,
-        wordsFile: heard.wordsFile,
-        segments: known ? null : heard.segments,
-        words: known?.words ?? null,
-        avoid: avoid.map(({ start, end }) => ({ start, end })),
-      });
-    }
+    const videos = await videosToPick(ctx, run.organizationId, node, jobs);
     const settings = await ctx.db
       .query("teamSettings")
       .withIndex("by_organization", (q) => q.eq("organizationId", run.organizationId))
       .first();
     const fileName = startingFileName(run.trigger);
-    return {
-      organizationId: run.organizationId,
+    const nodes = run.nodes as AutomationNode[];
+    const edges = run.edges as AutomationEdge[];
+    const asked: PickStep = {
       kind: node.kind,
       input: node.input,
-      // For Plan B-Roll: the settings of the Add B-Roll step that will carry the plan out.
-      carriedOutBy:
-        node.kind === "broll-plan"
-          ? ((run.nodes as AutomationNode[]).find(
-              (other) =>
-                other.kind === "broll" &&
-                nearestUpstreamOfKind(
-                  other.id,
-                  "broll-plan",
-                  run.nodes as AutomationNode[],
-                  run.edges as AutomationEdge[],
-                )?.id === node.id,
-            )?.input ?? {})
-          : {},
+      carriedOutBy: carriedOutByOf(node, nodes, edges),
       // For Plan Motion Graphics: the style of the Add Motion Graphics that will draw the plan.
       motion:
-        node.kind === "motion-plan"
-          ? await motionPlanOf(
-              ctx,
-              run,
-              node.id,
-              run.nodes as AutomationNode[],
-              run.edges as AutomationEdge[],
-            )
-          : null,
+        node.kind === "motion-plan" ? await motionPlanOf(ctx, run, node.id, nodes, edges) : null,
       title: fileName ?? run.automationName,
-      askedBy: run.startedBy ?? "automation",
-      unattended: run.startedBy === null && run.test === undefined,
-      // The house rules, then what the team said about its business.
-      houseRules: [settings?.agent?.houseRules ?? "", businessText(settings?.business) ?? ""]
-        .filter((part) => part.trim())
-        .join("\n\n"),
+      houseRules: houseRulesOf(settings),
       // The model the team picked in Settings > Agent; the agent server decides whether
       // picks can run on it.
       model: settings?.agent?.model ?? null,
       // The brief of the video the run started from (or of the file that was made from).
       brief: await briefOf(ctx, await startingItemOf(ctx, run)),
+    };
+    return {
+      ...asked,
+      organizationId: run.organizationId,
+      askedBy: run.startedBy ?? "automation",
+      unattended: run.startedBy === null && run.test === undefined,
       videos,
     };
   },
 });
+
+/** The house rules, then what the team said about its business. */
+function houseRulesOf(settings: Doc<"teamSettings"> | null) {
+  return [settings?.agent?.houseRules ?? "", businessText(settings?.business) ?? ""]
+    .filter((part) => part.trim())
+    .join("\n\n");
+}
+
+/** Each video the toolkit heard, with its words when kept, and moments already picked. */
+async function videosToPick(
+  ctx: QueryCtx,
+  organizationId: string,
+  node: AutomationNode,
+  jobs: Doc<"jobs">[],
+) {
+  const skipPicked = node.kind === "moments" && momentSettings(node.input).skipPicked;
+  const videos = [];
+  for (const heard of heardFrom(jobs)) {
+    const known = await wordsFor(ctx, organizationId, heard.url);
+    const avoid = skipPicked
+      ? await ctx.db
+          .query("pickedMoments")
+          .withIndex("by_source", (q) =>
+            q.eq("organizationId", organizationId).eq("source", sourceKey(heard.url)),
+          )
+          .take(500)
+      : [];
+    videos.push({
+      url: heard.url,
+      duration: heard.duration ?? known?.duration ?? 0,
+      wordsFile: heard.wordsFile,
+      segments: known ? null : heard.segments,
+      words: known?.words ?? null,
+      avoid: avoid.map(({ start, end }) => ({ start, end })),
+    });
+  }
+  return videos;
+}
 
 /** Keeps a video's words so it is not transcribed again. */
 export const saveWords = internalMutation({
@@ -362,22 +347,6 @@ export function mayPass(error: unknown): boolean {
   return error instanceof AgentBusyError || !(error instanceof PickError);
 }
 
-/** What Plan B-Roll asks for, from its own settings and those of the Add B-Roll after it. */
-function brollPlanSettings(
-  input: Record<string, unknown>,
-  carriedOutBy: Record<string, unknown>,
-  duration: number,
-) {
-  const add = brollSettings(carriedOutBy);
-  const gap = BROLL_GAPS[add.often];
-  return {
-    count: Math.max(1, Math.min(MAX_CUTAWAYS, Math.ceil(duration / (gap + add.seconds)))),
-    gap,
-    skipOpening: add.skipOpening,
-    lookFor: typeof input.lookFor === "string" ? input.lookFor.trim().slice(0, 1000) : "",
-  };
-}
-
 /**
  * A video's words: kept from before, or read from what "listen" heard and kept for next
  * time. Throws a PickError with a plain reason when there are none.
@@ -545,112 +514,21 @@ export const pick = internalAction({
         ...(error !== undefined ? { error } : {}),
         ...(tryAgain ? { tryAgain } : {}),
       });
-    // What the answers asked this time really cost, in micros.
-    let spent = 0;
     try {
-      const questions: { url: string; key: string; body: Record<string, unknown> }[] = [];
-      for (const video of loaded.videos) {
-        const words = await wordsOfVideo(ctx, loaded.organizationId, video);
-        if (words.length === 0) throw new PickError("No speech was heard in the video.");
-        const duration = video.duration || words[words.length - 1].end;
-        const settings =
-          loaded.kind === "broll-plan"
-            ? brollPlanSettings(loaded.input, loaded.carriedOutBy, duration)
-            : loaded.kind === "motion-plan" && loaded.motion
-              ? motionPlanSettings(loaded.motion.setup, duration, loaded.input, loaded.motion.level)
-              : loaded.kind === "carousel"
-                ? carouselAsk(carouselNodeSettings(loaded.input))
-                : loaded.kind === "moments"
-                  ? (() => {
-                      const s = momentSettings(loaded.input);
-                      return {
-                        count: s.count,
-                        minSeconds: s.minSeconds,
-                        maxSeconds: s.maxSeconds,
-                        platform: s.platform,
-                        topics: s.topics,
-                        lookFor: s.lookFor,
-                      };
-                    })()
-                  : chapterSettings(loaded.input);
-        const body = {
-          kind:
-            loaded.kind === "broll-plan"
-              ? ("broll" as const)
-              : loaded.kind === "motion-plan"
-                ? ("motion" as const)
-                : loaded.kind,
-          title: loaded.title.slice(0, 300),
-          duration,
-          transcript: transcriptText(words),
-          settings,
-          ...(loaded.kind === "moments" ? { avoid: video.avoid } : {}),
-          houseRules: loaded.houseRules.slice(0, 2000),
-          // Only when the team picked one, so saved answers made on the default still match.
-          ...(loaded.model ? { model: loaded.model } : {}),
-          ...(loaded.brief ? { brief: loaded.brief } : {}),
-        };
-        questions.push({ url: video.url, key: await questionKey(body), body });
-      }
-
-      const saved = new Map(
-        (
-          await ctx.runQuery(internal.moments.savedAnswers, {
-            organizationId: loaded.organizationId,
-            questions: questions.map(({ key }) => key),
-          })
-        ).map(({ question, answer }) => [question, answer]),
-      );
+      const questions = await pickQuestions(ctx, loaded);
+      const saved = await savedAnswersOf(ctx, loaded.organizationId, questions);
       const unanswered = questions.filter(({ key }) => !saved.has(key));
       const batching = unanswered.length > 0 && loaded.unattended && !args.live;
       // Hold a generous guess against the run's AI limit before asking anything.
       if (unanswered.length > 0) {
-        const guess = unanswered.reduce(
-          (sum, { body }) => sum + guessCost("", JSON.stringify(body).length, batching),
-          0,
-        );
         const held = await ctx.runMutation(internal.aiSpend.hold, {
           runStepId: args.runStepId,
-          micros: guess,
+          micros: guessOf(unanswered, batching),
         });
         if (!held.ok) throw new PickError(held.message);
       }
-      if (batching) {
-        const batchId = await sendBatch(unanswered, loaded.askedBy, loaded.organizationId);
-        if (batchId) {
-          await ctx.runMutation(internal.moments.waitForBatch, {
-            runStepId: args.runStepId,
-            organizationId: loaded.organizationId,
-            batchId,
-          });
-          return;
-        }
-      }
-
-      const answers: { url: string; answer: string }[] = [];
-      try {
-        for (const question of questions) {
-          let answer = saved.get(question.key);
-          if (answer === undefined) {
-            const asked = await askModel(question.body, loaded.askedBy, loaded.organizationId);
-            answer = asked.answer;
-            spent += asked.cost;
-            await ctx.runMutation(internal.moments.saveAnswers, {
-              organizationId: loaded.organizationId,
-              answers: [{ question: question.key, answer }],
-            });
-          }
-          answers.push({ url: question.url, answer });
-        }
-      } finally {
-        if (unanswered.length > 0) {
-          await ctx.runMutation(internal.aiSpend.settle, {
-            runStepId: args.runStepId,
-            micros: spent,
-          });
-        }
-      }
-      await finish(answers);
+      if (batching && (await batchOff(ctx, args.runStepId, loaded, unanswered))) return;
+      await finish(await answerAll(ctx, args.runStepId, loaded, questions, saved));
     } catch (error) {
       await finish(
         [],
@@ -660,6 +538,87 @@ export const pick = internalAction({
     }
   },
 });
+
+type LoadedPick = NonNullable<FunctionReturnType<typeof internal.moments.loadPick>>;
+type Question = { url: string; key: string; body: Record<string, unknown> };
+
+/** One question per video, each kept under its key for a saved answer. */
+async function pickQuestions(ctx: ActionCtx, loaded: LoadedPick): Promise<Question[]> {
+  const questions: Question[] = [];
+  for (const video of loaded.videos) {
+    const words = await wordsOfVideo(ctx, loaded.organizationId, video);
+    if (words.length === 0) throw new PickError("No speech was heard in the video.");
+    const body = pickQuestion(loaded, video, words);
+    questions.push({ url: video.url, key: await questionKey(body), body });
+  }
+  return questions;
+}
+
+/** Answers kept from the same questions asked before, by key. */
+async function savedAnswersOf(ctx: ActionCtx, organizationId: string, questions: Question[]) {
+  const saved = await ctx.runQuery(internal.moments.savedAnswers, {
+    organizationId,
+    questions: questions.map(({ key }) => key),
+  });
+  return new Map(saved.map(({ question, answer }) => [question, answer]));
+}
+
+function guessOf(questions: Question[], batching: boolean) {
+  return questions.reduce(
+    (sum, { body }) => sum + guessCost("", JSON.stringify(body).length, batching),
+    0,
+  );
+}
+
+/** Sends the questions as one batch; false when the agent server cannot batch them. */
+async function batchOff(
+  ctx: ActionCtx,
+  runStepId: Id<"runSteps">,
+  loaded: LoadedPick,
+  unanswered: Question[],
+) {
+  const batchId = await sendBatch(unanswered, loaded.askedBy, loaded.organizationId);
+  if (!batchId) return false;
+  await ctx.runMutation(internal.moments.waitForBatch, {
+    runStepId,
+    organizationId: loaded.organizationId,
+    batchId,
+  });
+  return true;
+}
+
+/** Each video's answer: saved, or asked now and saved; what was asked is settled. */
+async function answerAll(
+  ctx: ActionCtx,
+  runStepId: Id<"runSteps">,
+  loaded: LoadedPick,
+  questions: Question[],
+  saved: Map<string, string>,
+) {
+  // What the answers asked this time really cost, in micros.
+  let spent = 0;
+  const answers: { url: string; answer: string }[] = [];
+  try {
+    for (const question of questions) {
+      let answer = saved.get(question.key);
+      if (answer === undefined) {
+        const asked = await askModel(question.body, loaded.askedBy, loaded.organizationId);
+        answer = asked.answer;
+        spent += asked.cost;
+        await ctx.runMutation(internal.moments.saveAnswers, {
+          organizationId: loaded.organizationId,
+          answers: [{ question: question.key, answer }],
+        });
+      }
+      answers.push({ url: question.url, answer });
+    }
+  } finally {
+    if (questions.some(({ key }) => !saved.has(key))) {
+      await ctx.runMutation(internal.aiSpend.settle, { runStepId, micros: spent });
+    }
+  }
+  return answers;
+}
 
 /** Looks for a batch's answers; saves them and picks again once they are in. */
 export const checkBatch = internalAction({

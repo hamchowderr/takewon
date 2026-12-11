@@ -30,6 +30,129 @@ import { advance, bookRetry, burnCaptions, finishSizes } from "./runner";
 import { failStep } from "./runNodes";
 import { stepsByNode } from "./runSteps";
 
+type Finish = (
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  step: Doc<"runSteps">,
+  jobs: Doc<"jobs">[],
+) => Promise<unknown>;
+
+/** Waits for a stage's own finish; the run then moves on whatever it returned. */
+async function moveOnAfter(finishing: Promise<unknown>) {
+  await finishing;
+}
+
+const nodeOf = (run: Doc<"runs">, step: Doc<"runSteps">) =>
+  (run.nodes as AutomationNode[]).find((other) => other.id === step.nodeId);
+
+/** "listen": burns in a fast caption's words, or places what was said. */
+const finishWords: Finish = async (ctx, run, step, jobs) => {
+  const node = nodeOf(run, step);
+  if (node?.kind === "step" && node.stepId === "video-caption") {
+    await burnCaptions(ctx, run, step, jobs);
+  } else if (node && isPlaceKind(node.kind)) {
+    await finishMotionListening(ctx, run, step, await stepsByNode(ctx, run._id), jobs);
+  } else {
+    await finishListening(ctx, run, step, jobs);
+  }
+};
+
+/** Why hearing a step's videos failed, in plain words. */
+function hearingFailed(run: Doc<"runs">, step: Doc<"runSteps">, failed: Doc<"jobs">) {
+  const reason = failed.error ?? "the toolkit gave no reason.";
+  if (!step.heardWords) {
+    return `Could not transcribe the video to find its paid-ad disclosure: ${reason}`;
+  }
+  const what =
+    nodeOf(run, step)?.kind === "subtitles"
+      ? "translate its subtitles"
+      : "caption it in another language";
+  return `Could not transcribe the video to ${what}: ${reason}`;
+}
+
+/**
+ * "hear": the words are read in from the toolkit's transcript files, then the jobs
+ * queued. False (the run waits) unless the hearing failed.
+ */
+const finishHearing: Finish = async (ctx, run, step, jobs) => {
+  const failed = jobs.find((job) => job.status === "failed");
+  if (failed) {
+    await failStep(
+      ctx,
+      run,
+      step,
+      await stepsByNode(ctx, run._id),
+      hearingFailed(run, step, failed),
+    );
+    return true;
+  }
+  await startStageWork(ctx, internal.disclosure.hear, { runStepId: step._id }, true);
+  return false;
+};
+
+/**
+ * What finishes each stage of a step once its jobs are all done, after failed ones had
+ * their retry. The run moves on afterwards, unless the finish returns false.
+ */
+const STAGE_FINISH: Record<string, Finish> = {
+  probe: (...args) => moveOnAfter(cutClips(...args)),
+  words: (...args) => moveOnAfter(saveCaptionedClips(...args)),
+  listen: finishWords,
+  frames: async (ctx, run, step, jobs) =>
+    moveOnAfter(finishCarouselFrames(ctx, run, step, await stepsByNode(ctx, run._id), jobs)),
+  look: (...args) => moveOnAfter(finishLooking(...args)),
+  lay: (...args) => moveOnAfter(finishLaying(...args)),
+  footage: (...args) => moveOnAfter(finishFootageCheck(...args)),
+  check: (...args) => moveOnAfter(finishCheck(...args)),
+  size: (...args) => moveOnAfter(finishSizes(...args)),
+  hear: finishHearing,
+};
+
+/** The step's last jobs are done: it fails with the first failure, or keeps their files. */
+async function finishStep(
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  step: Doc<"runSteps">,
+  jobs: Doc<"jobs">[],
+) {
+  const failed = jobs.find((job) => job.status === "failed");
+  if (failed) {
+    const steps = await ctx.db
+      .query("runSteps")
+      .withIndex("by_run", (q) => q.eq("runId", run._id))
+      .take(200);
+    await failStep(
+      ctx,
+      run,
+      step,
+      new Map(steps.map((other) => [other.nodeId, other])),
+      failed.error ?? "The step failed.",
+    );
+    return;
+  }
+  const labels = await variantLabels(ctx, run, step, jobs);
+  const kind = nodeOf(run, step)?.kind;
+  // Add Motion Graphics and Add Sound Effects keep the videos that had nothing to draw,
+  // unchanged, in `outputs` while the rest render.
+  const keptAsIs = kind && isMotionKind(kind) && step.stage === "render" ? step.outputs : [];
+  const outputs = [...keptAsIs, ...jobs.flatMap((job) => job.outputs)];
+  // Clean Up Pauses And Retakes checks each file's lip sync before it is done.
+  if (
+    kind === "cleanup" &&
+    step.stage === "render" &&
+    (await startSyncChecks(ctx, run, step, jobs, { outputs, labels }))
+  ) {
+    return;
+  }
+  await ctx.db.patch(step._id, {
+    status: "done",
+    outputs,
+    finishedAt: Date.now(),
+    retryError: undefined,
+    ...(labels.length > 0 ? { labels } : {}),
+  });
+}
+
 /** Called when a job that belongs to a run reaches a final state. */
 export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">): Promise<void> {
   const step = await ctx.db.get(runStepId);
@@ -62,128 +185,9 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
   const failures = jobs.filter((job) => job.status === "failed");
   if (failures.length > 0 && (await bookRetry(ctx, run, step, failures))) return;
 
-  if (step.stage === "probe") {
-    await cutClips(ctx, run, step, jobs);
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (step.stage === "words") {
-    await saveCaptionedClips(ctx, run, step, jobs);
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (step.stage === "listen") {
-    const node = (run.nodes as AutomationNode[]).find((other) => other.id === step.nodeId);
-    if (node?.kind === "step" && node.stepId === "video-caption") {
-      await burnCaptions(ctx, run, step, jobs);
-      await advance(ctx, run._id);
-      return;
-    }
-    if (node && isPlaceKind(node.kind)) {
-      const byNode = await stepsByNode(ctx, run._id);
-      await finishMotionListening(ctx, run, step, byNode, jobs);
-    } else await finishListening(ctx, run, step, jobs);
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (step.stage === "frames") {
-    const byNode = await stepsByNode(ctx, run._id);
-    await finishCarouselFrames(ctx, run, step, byNode, jobs);
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (step.stage === "look") {
-    await finishLooking(ctx, run, step, jobs);
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (step.stage === "lay") {
-    await finishLaying(ctx, run, step, jobs);
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (step.stage === "footage") {
-    await finishFootageCheck(ctx, run, step, jobs);
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (step.stage === "check") {
-    await finishCheck(ctx, run, step, jobs);
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (step.stage === "size") {
-    await finishSizes(ctx, run, step, jobs);
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (step.stage === "hear") {
-    const failed = jobs.find((job) => job.status === "failed");
-    if (failed) {
-      const byNode = await stepsByNode(ctx, run._id);
-      await failStep(
-        ctx,
-        run,
-        step,
-        byNode,
-        step.heardWords
-          ? `Could not transcribe the video to ${(run.nodes as AutomationNode[]).find((one) => one.id === step.nodeId)?.kind === "subtitles" ? "translate its subtitles" : "caption it in another language"}: ${failed.error ?? "the toolkit gave no reason."}`
-          : `Could not transcribe the video to find its paid-ad disclosure: ${failed.error ?? "the toolkit gave no reason."}`,
-      );
-      await advance(ctx, run._id);
-      return;
-    }
-    // The words are read in from the toolkit's transcript files, then the jobs queued.
-    await startStageWork(ctx, internal.disclosure.hear, { runStepId: step._id }, true);
-    return;
-  }
-
-  const failed = jobs.find((job) => job.status === "failed");
-  if (failed) {
-    const steps = await ctx.db
-      .query("runSteps")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .take(200);
-    await failStep(
-      ctx,
-      run,
-      step,
-      new Map(steps.map((other) => [other.nodeId, other])),
-      failed.error ?? "The step failed.",
-    );
-  } else {
-    const labels = await variantLabels(ctx, run, step, jobs);
-    const kind = (run.nodes as AutomationNode[]).find((other) => other.id === step.nodeId)?.kind;
-    // Add Motion Graphics and Add Sound Effects keep the videos that had nothing to draw,
-    // unchanged, in `outputs` while the rest render.
-    const keptAsIs = kind && isMotionKind(kind) && step.stage === "render" ? step.outputs : [];
-    const outputs = [...keptAsIs, ...jobs.flatMap((job) => job.outputs)];
-    // Clean Up Pauses And Retakes checks each file's lip sync before it is done.
-    if (
-      kind === "cleanup" &&
-      step.stage === "render" &&
-      (await startSyncChecks(ctx, run, step, jobs, { outputs, labels }))
-    ) {
-      await advance(ctx, run._id);
-      return;
-    }
-    await ctx.db.patch(runStepId, {
-      status: "done",
-      outputs,
-      finishedAt: Date.now(),
-      retryError: undefined,
-      ...(labels.length > 0 ? { labels } : {}),
-    });
-  }
+  const stage = step.stage ?? "";
+  const finish = Object.hasOwn(STAGE_FINISH, stage) ? STAGE_FINISH[stage] : finishStep;
+  if ((await finish(ctx, run, step, jobs)) === false) return;
   await advance(ctx, run._id);
 }
 

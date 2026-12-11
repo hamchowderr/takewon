@@ -88,4 +88,40 @@ describe("plain tool cards in the chat apps", () => {
     ]);
     expect(askWords("switch_automation", { on: true }).question).toBe("Switch this automation on?");
   });
+
+  it("words each tool's settings exactly", () => {
+    expect(askWords("switch_automation", { on: true })).toEqual({
+      question: "Switch this automation on?",
+      lines: ["It will then start by itself, with nobody logged in."],
+    });
+    expect(askWords("switch_workflow", {}).question).toBe("Switch this whole workflow off?");
+    expect(askWords("save_team_step", { stepId: "s1", step: { title: "Trim" } })).toEqual({
+      question: "Change this step?",
+      lines: ['"Trim"', "Each run follows the same settings, with no AI."],
+    });
+    expect(
+      askWords("move_files", {
+        keys: ["a/1.mp4", "a/2.mp4", "a/3.mp4", "a/4.mp4", "a/5.mp4", "a/6.mp4"],
+        toFolder: " clips / june ",
+      }).lines,
+    ).toEqual(["1.mp4", "2.mp4", "3.mp4", "4.mp4", "5.mp4", "and 1 more", "Into clips/june"]);
+    expect(askWords("rename_file", { key: "a/talk.mp4", name: "Talk" }).lines).toEqual([
+      'talk.mp4 becomes "Talk"',
+    ]);
+    expect(askWords("change_automation", { operations: [{ op: "tidy" }] }).lines).toEqual([
+      "Tidy the canvas",
+    ]);
+    expect(
+      askWords("change_automation", {
+        operations: [
+          { op: "remove", ids: ["a", "b"] },
+          { op: "set", settings: { start: 1 } },
+          { op: "warp" },
+          null,
+        ],
+      }).lines,
+    ).toEqual(["Remove 2 steps", "Change 1 setting of a step", "Make a change", "Make a change"]);
+    expect(askWords("browser_click", null)).toEqual({ question: "Use the browser?", lines: [] });
+    expect(askWords("toString", {})).toEqual({ question: "Go ahead?", lines: [] });
+  });
 });

@@ -3,33 +3,18 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import usePresence from "@convex-dev/presence/react";
-import { statusLabel } from "@takewon/review-core";
+
 import { useMutation, useQuery } from "convex/react";
-import { Check, ChevronRight, EllipsisVertical, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { Check, ChevronRight, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { StartPageTour } from "@/components/tours/page-tour";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { errorMessage } from "@/lib/catalog";
@@ -44,6 +29,7 @@ import type { RoomData, Typing } from "@convex/lib/typing";
 import type { Typist } from "./typing";
 import { AGENT_PERSON, Face, type Person } from "./person";
 import { ShareDialog } from "./share-dialog.paid";
+import { DecisionButtons, RoomMenu, RunNote, StatusBadge } from "./room-controls";
 
 type Present = NonNullable<ReturnType<typeof usePresence>>[number];
 export type Here = Person & { client: boolean; typing: Typing };
@@ -254,12 +240,9 @@ function OpenRoom({
   reviewId: Id<"reviews">;
   focus?: { clip?: string; comment?: string };
 }) {
-  const team = useActiveTeam();
   const router = useRouter();
   const review = useQuery(api.reviews.get, { reviewId });
-  const roster = useQuery(api.reviews.people, { organizationId: team.id });
-  // The heartbeat names the signed-in person itself; this id only keys the session.
-  const present = usePresence(api.presence, reviewId, roster?.me ?? "loading");
+  const { me, people, here } = useRoomPeople(reviewId);
   const decide = useMutation(api.reviews.decide);
   const reopen = useMutation(api.reviews.reopen);
   const remove = useMutation(api.reviews.remove);
@@ -270,105 +253,35 @@ function OpenRoom({
   const [highlight, setHighlight] = useState<string | null>(null);
   // The version on screen for each clip; the newest until someone picks another.
   const [versions, setVersions] = useState<Record<string, number>>({});
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const { busy, act } = useBusyAction();
   const narrow = useNarrow();
 
   if (review === undefined) return <Skeleton className="h-[70svh] rounded-xl" />;
   if (review === null || review.clips.length === 0) return <GoneRoom />;
 
-  const index = Math.max(
-    0,
-    review.clips.findIndex((clip) => clip._id === clipId),
-  );
-  const clip = review.clips[index];
-  const version = Math.min(versions[clip._id] ?? clip.versions.length, clip.versions.length);
-  const people = roster?.people ?? [];
+  const { index, clip, version } = onScreen(review.clips, clipId, versions);
   const decider = people.find((person) => person.id === review.decidedBy);
-  const here = roster ? whoIsHere(present, people) : [];
-  const typists: Typist[] = here
-    .filter(
-      (person) =>
-        person.id !== roster?.me &&
-        person.typing?.clipId === clip._id &&
-        person.typing.version === version,
-    )
-    .map((person) => ({ id: person.id, name: person.name, threadId: person.typing!.threadId }));
+  const typists = typistsOn(here, me, clip._id, version);
 
   // Comments still open across every clip: approving with them is allowed, but asked first.
   const stillOpen = review.clips.reduce((sum, each) => sum + each.open, 0);
   const approve = () =>
     act(() => decide({ reviewId, approved: true }), "The approval could not be saved.");
 
-  async function act(run: () => Promise<unknown>, fallback: string) {
-    setBusy(true);
-    try {
-      await run();
-    } catch (error) {
-      toast.error(errorMessage(error, fallback));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const decision =
     review.status === "open" ? (
-      <div
-        className={cn("flex items-center gap-2", narrow && "grid grid-cols-2")}
-        data-tour-step-id="tour-review-decide"
-      >
-        <Button
-          variant="outline"
-          size={narrow ? "lg" : "sm"}
-          className={cn(narrow && "h-11")}
-          disabled={busy}
-          onClick={() =>
-            act(() => decide({ reviewId, approved: false }), "The decision could not be saved.")
-          }
-        >
-          <Undo2 />
-          Ask for changes
-        </Button>
-        <Button
-          size={narrow ? "lg" : "sm"}
-          className={cn(narrow && "h-11")}
-          disabled={busy}
-          onClick={() => (stillOpen > 0 ? setConfirming(true) : approve())}
-        >
-          <Check />
-          Approve
-        </Button>
-        <AlertDialog open={confirming} onOpenChange={setConfirming}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                Approve with {stillOpen} {stillOpen === 1 ? "comment" : "comments"} still open?
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                The open {stillOpen === 1 ? "comment stays" : "comments stay"} in the room, and you
-                can still resolve {stillOpen === 1 ? "it" : "them"} after approving.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
-              <AlertDialogAction onClick={() => void approve()}>Approve anyway</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
+      <DecisionButtons
+        narrow={narrow}
+        busy={busy}
+        stillOpen={stillOpen}
+        onAskChanges={() =>
+          act(() => decide({ reviewId, approved: false }), "The decision could not be saved.")
+        }
+        onApprove={approve}
+      />
     ) : null;
 
-  const runNote = review.holdsRun && (
-    <p
-      className={cn(
-        "text-muted-foreground",
-        narrow ? "text-xs" : "bg-muted/60 rounded-lg px-3 py-2 text-sm",
-      )}
-    >
-      An automation is paused on this review. Approving sends these files on to its next step;
-      asking for changes stops the run.
-    </p>
-  );
+  const runNote = review.holdsRun && <RunNote narrow={narrow} />;
 
   return (
     // Exactly the height that is left under the top bar (4rem, plus the page's 1rem bottom
@@ -381,77 +294,34 @@ function OpenRoom({
         data-room-scroll
         className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 max-lg:space-y-3 lg:contents"
       >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex min-w-0 flex-1 items-center gap-1.5 text-sm max-lg:basis-0 lg:basis-auto"
-          >
-            <Link
-              href="/review"
-              transitionTypes={["nav-back"]}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              Review
-            </Link>
-            <ChevronRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
-            <h1 className="truncate font-medium">{review.title}</h1>
-          </nav>
-
-          {roster && !narrow && <HereNow here={here} me={roster.me} />}
-
-          <div className={cn("flex items-center gap-2", narrow ? "-mr-2 gap-0" : "flex-wrap")}>
-            <StartPageTour tourId="review-room" />
-            {review.clientVerdict && !narrow && <ClientVerdict verdict={review.clientVerdict} />}
-            <ShareDialog reviewId={reviewId} compact={narrow} />
-            {review.status === "open" ? (
+        <RoomHeader
+          reviewId={reviewId}
+          title={review.title}
+          verdict={review.clientVerdict}
+          me={me}
+          here={here}
+          narrow={narrow}
+          end={
+            review.status === "open" ? (
               !narrow && decision
             ) : (
-              <Badge variant={review.status === "approved" ? "default" : "destructive"}>
-                {review.status === "approved" && <Check />}
-                {statusLabel(review.status)}
-                {decider ? ` by ${decider.name}` : ""}
-                {stillOpen > 0 && ` · ${stillOpen} open`}
-              </Badge>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size={narrow ? "icon" : "icon-sm"} aria-label="More">
-                  <EllipsisVertical />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {review.status !== "open" && (
-                  <DropdownMenuItem
-                    onSelect={() => act(() => reopen({ reviewId }), "That could not be saved.")}
-                  >
-                    <RotateCcw />
-                    Put back in review
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() =>
-                    act(async () => {
-                      await remove({ reviewId });
-                      router.push("/review", { transitionTypes: ["nav-back"] });
-                    }, "The review could not be deleted.")
-                  }
-                >
-                  <Trash2 />
-                  Delete review
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          {/* Second line on a narrow screen: who is here, and what the client said. */}
-          {narrow && (roster || review.clientVerdict) && (
-            <div className="flex basis-full flex-wrap items-center gap-2">
-              {roster && <HereNow here={here} me={roster.me} />}
-              {review.clientVerdict && <ClientVerdict verdict={review.clientVerdict} />}
-            </div>
-          )}
-        </div>
+              <StatusBadge status={review.status} decider={decider?.name} stillOpen={stillOpen} />
+            )
+          }
+          menu={
+            <RoomMenu
+              reopenable={review.status !== "open"}
+              narrow={narrow}
+              onReopen={() => act(() => reopen({ reviewId }), "That could not be saved.")}
+              onDelete={() =>
+                act(async () => {
+                  await remove({ reviewId });
+                  router.push("/review", { transitionTypes: ["nav-back"] });
+                }, "The review could not be deleted.")
+              }
+            />
+          }
+        />
 
         {!narrow && runNote}
 
@@ -494,4 +364,123 @@ function OpenRoom({
       )}
     </div>
   );
+}
+
+/** Who else is typing on the clip and version on screen. */
+function typistsOn(
+  here: ReturnType<typeof whoIsHere>,
+  me: string | undefined,
+  clipId: string,
+  version: number,
+): Typist[] {
+  return here
+    .filter(
+      (person) =>
+        person.id !== me && person.typing?.clipId === clipId && person.typing.version === version,
+    )
+    .map((person) => ({ id: person.id, name: person.name, threadId: person.typing!.threadId }));
+}
+
+/** The room's top line: where you are, who is here, sharing, the decision and the menu. */
+function RoomHeader({
+  reviewId,
+  title,
+  verdict,
+  me,
+  here,
+  narrow,
+  end,
+  menu,
+}: {
+  reviewId: Id<"reviews">;
+  title: string;
+  verdict?: { name: string; approved: boolean } | null;
+  /** Set once the roster has loaded. */
+  me?: string;
+  here: Here[];
+  narrow: boolean;
+  /** The decision buttons, or the badge with what was decided. */
+  end: ReactNode;
+  menu: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex min-w-0 flex-1 items-center gap-1.5 text-sm max-lg:basis-0 lg:basis-auto"
+      >
+        <Link
+          href="/review"
+          transitionTypes={["nav-back"]}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          Review
+        </Link>
+        <ChevronRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden="true" />
+        <h1 className="truncate font-medium">{title}</h1>
+      </nav>
+
+      {me !== undefined && !narrow && <HereNow here={here} me={me} />}
+
+      <div className={cn("flex items-center gap-2", narrow ? "-mr-2 gap-0" : "flex-wrap")}>
+        <StartPageTour tourId="review-room" />
+        {verdict && !narrow && <ClientVerdict verdict={verdict} />}
+        <ShareDialog reviewId={reviewId} compact={narrow} />
+        {end}
+        {menu}
+      </div>
+
+      {/* Second line on a narrow screen: who is here, and what the client said. */}
+      {narrow && (me !== undefined || verdict) && (
+        <div className="flex basis-full flex-wrap items-center gap-2">
+          {me !== undefined && <HereNow here={here} me={me} />}
+          {verdict && <ClientVerdict verdict={verdict} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The clip on screen (the first when none is picked) and the version shown of it. */
+function onScreen<Clip extends { _id: string; versions: unknown[] }>(
+  clips: Clip[],
+  clipId: string | null,
+  versions: Record<string, number>,
+) {
+  const index = Math.max(
+    0,
+    clips.findIndex((clip) => clip._id === clipId),
+  );
+  const clip = clips[index];
+  const version = Math.min(versions[clip._id] ?? clip.versions.length, clip.versions.length);
+  return { index, clip, version };
+}
+
+/** Runs one save at a time: busy while it runs, and a failure shows as a toast. */
+function useBusyAction() {
+  const [busy, setBusy] = useState(false);
+  async function act(run: () => Promise<unknown>, fallback: string) {
+    setBusy(true);
+    try {
+      await run();
+    } catch (error) {
+      toast.error(errorMessage(error, fallback));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, act };
+}
+
+/**
+ * The team's people and who of them is in this room now. `me` is unset until the
+ * roster loads, and nobody counts as here until then.
+ */
+function useRoomPeople(reviewId: Id<"reviews">) {
+  const team = useActiveTeam();
+  const roster = useQuery(api.reviews.people, { organizationId: team.id });
+  // The heartbeat names the signed-in person itself; this id only keys the session.
+  const present = usePresence(api.presence, reviewId, roster?.me ?? "loading");
+  if (!roster) return { me: undefined, people: [] as Person[], here: [] as Here[] };
+  return { me: roster.me, people: roster.people, here: whoIsHere(present, roster.people) };
 }

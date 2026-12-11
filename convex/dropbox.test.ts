@@ -94,6 +94,137 @@ function under(path: string, entry: DropboxEntry) {
   return p === "" || (entry.path_lower ?? "").startsWith(`${p}/`);
 }
 
+type Rpc = { path: string; body: { path: string; recursive?: boolean; cursor?: string } };
+
+const noSuchPath = (summary = "path/not_found/..") =>
+  Response.json({ error_summary: summary }, { status: 409 });
+
+/** True when `entry` sits straight inside the folder `at` (not deeper). */
+const straightInside = (at: string, entry: DropboxEntry) =>
+  !(entry.path_lower ?? "").slice(at.length + 1).includes("/");
+
+/** Dropbox's token requests: a code for tokens, or a refresh token for a new access token. */
+function tokenAnswer(form: URLSearchParams) {
+  tokenForms.push(form);
+  if (form.get("client_id") !== "dropbox-app-key" || form.get("client_secret") !== SECRET) {
+    return new Response("no", { status: 401 });
+  }
+  if (form.get("grant_type") === "refresh_token") {
+    if (refuseRefresh) return Response.json({ error: "invalid_grant" }, { status: 400 });
+    // Dropbox keeps the same refresh token and sends only a new access token.
+    return Response.json({ access_token: "access-renewed", expires_in: 14_400 });
+  }
+  const code = form.get("code") ?? "";
+  if (!codes[code] || form.get("redirect_uri") !== "https://site.test/dropbox/callback") {
+    return Response.json({ error: "invalid_grant" }, { status: 400 });
+  }
+  return Response.json({
+    access_token: `access-${code}`,
+    refresh_token: `refresh-${code}`,
+    expires_in: 14_400,
+    account_id: codes[code].account_id,
+  });
+}
+
+/** Handing out the changes made under a watch cursor since it was last read. */
+function changesSince(cursor: string) {
+  if (cursor === "watch:/stale") return noSuchPath("reset/...");
+  const flat = cursor.startsWith("watchflat:");
+  const at = cursor.replace(/^watch(flat)?:/, "").replace(/#\d+$/, "");
+  const mine = pending.filter((one) => under(at, one) && (!flat || straightInside(at, one)));
+  pending = pending.filter((one) => !mine.includes(one));
+  return Response.json({
+    entries: mine,
+    cursor: `watch${flat ? "flat" : ""}:${at}#1`,
+    has_more: false,
+  });
+}
+
+/** Dropbox's RPC calls, by name after /2/. */
+const RPC: Record<string, (body: Rpc["body"], bearer: string) => Response> = {
+  "users/get_current_account": (_, bearer) => {
+    const account = codes[bearer.replace("access-", "")] ?? Object.values(codes)[0];
+    return account ? Response.json(account) : new Response("no", { status: 401 });
+  },
+  "auth/token/revoke": () => Response.json(null),
+  "files/get_metadata": (body) => {
+    const found = tree.find((one) => one.path_lower === String(body.path).toLowerCase());
+    return found ? Response.json(found) : noSuchPath();
+  },
+  "files/list_folder": (body) => {
+    const entries = tree.filter(
+      (one) => under(body.path, one) && (body.recursive || straightInside(body.path, one)),
+    );
+    return Response.json({ entries, cursor: `list:${body.path}`, has_more: false });
+  },
+  "files/list_folder/get_latest_cursor": (body) => {
+    // A cursor from now on: changes made before it are not handed out.
+    pending = pending.filter((one) => !under(body.path, one));
+    // A folder watched on its own (not the folders inside it) gets a "flat" cursor.
+    return Response.json({ cursor: `watch${body.recursive ? "" : "flat"}:${body.path}` });
+  },
+  "files/list_folder/continue": (body) => changesSince(String(body.cursor)),
+  "files/get_temporary_link": (body) =>
+    gone.has(body.path)
+      ? noSuchPath("path/not_found/")
+      : Response.json({ link: `https://dl.dropbox.test/${encodeURIComponent(body.path)}` }),
+};
+
+/** One RPC call, signed in with an access token. */
+function rpcAnswer(url: string, init: RequestInit | undefined, headers: Headers) {
+  const bearer = String(headers.get("authorization")).replace("Bearer ", "");
+  if (!bearer.startsWith("access-")) return new Response("no", { status: 401 });
+  const path = url.slice(`${API}/2/`.length);
+  const body = init?.body ? JSON.parse(String(init.body)) : null;
+  rpcCalls.push({ path, body, root: headers.get("dropbox-api-path-root") });
+  return Object.hasOwn(RPC, path)
+    ? RPC[path](body, bearer)
+    : new Response("unknown", { status: 404 });
+}
+
+/** Sending a file in, in one go or as an upload session. */
+function contentAnswer(url: string, init: RequestInit | undefined, headers: Headers) {
+  const path = url.slice(`${CONTENT}/2/`.length);
+  const arg = JSON.parse(headers.get("dropbox-api-arg") ?? "{}");
+  const bytes = (init?.body as ArrayBuffer | undefined)?.byteLength ?? 0;
+  contentCalls.push({ path, arg, bytes, root: headers.get("dropbox-api-path-root") });
+  if (path === "files/upload_session/start") return Response.json({ session_id: "session-1" });
+  if (path === "files/upload_session/append_v2") return Response.json(null);
+  const commit = (path === "files/upload" ? arg : arg.commit) as { path: string };
+  return Response.json({ ".tag": "file", path_display: commit.path });
+}
+
+/** The team's bucket, read with a signed link, in pieces. */
+function bucketAnswer(url: string, headers: Headers) {
+  const key = decodeURIComponent(new URL(url).pathname.split("/").slice(2).join("/"));
+  const size = bucketSizes[key];
+  if (size === undefined) return new Response("no", { status: 404 });
+  const range = /bytes=(\d+)-(\d+)/.exec(headers.get("range") ?? "");
+  const start = range ? Number(range[1]) : 0;
+  const end = range ? Math.min(Number(range[2]), size - 1) : size - 1;
+  return new Response(new Uint8Array(end - start + 1), {
+    status: range ? 206 : 200,
+    headers: { "content-range": `bytes ${start}-${end}/${size}` },
+  });
+}
+
+/** Dropbox, the team's bucket and the toolkit, as the backend reaches them. */
+async function dropboxFetch(input: string | URL, init?: RequestInit) {
+  const url = String(input);
+  const headers = new Headers(init?.headers);
+  if (url === `${API}/oauth2/token`) {
+    return tokenAnswer(new URLSearchParams(String(init?.body ?? "")));
+  }
+  if (url.startsWith(`${API}/2/`)) return rpcAnswer(url, init, headers);
+  if (url.startsWith(`${CONTENT}/2/`)) return contentAnswer(url, init, headers);
+  if (url.startsWith("https://r2.example/")) return bucketAnswer(url, headers);
+  if (url.startsWith("https://toolkit.example/")) {
+    toolkitCalls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
+    return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
+  }
+  return new Response("unknown", { status: 404 });
+}
+
 beforeEach(() => {
   process.env.DROPBOX_APP_KEY = "dropbox-app-key";
   process.env.DROPBOX_APP_SECRET = SECRET;
@@ -112,122 +243,7 @@ beforeEach(() => {
   rpcCalls = [];
   contentCalls = [];
   bucketSizes = {};
-  vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
-    const url = String(input);
-    const headers = new Headers(init?.headers);
-    const bearer = String(headers.get("authorization")).replace("Bearer ", "");
-    const root = headers.get("dropbox-api-path-root");
-    if (url === `${API}/oauth2/token`) {
-      const form = new URLSearchParams(String(init?.body ?? ""));
-      tokenForms.push(form);
-      if (form.get("client_id") !== "dropbox-app-key" || form.get("client_secret") !== SECRET) {
-        return new Response("no", { status: 401 });
-      }
-      if (form.get("grant_type") === "refresh_token") {
-        if (refuseRefresh) return Response.json({ error: "invalid_grant" }, { status: 400 });
-        // Dropbox keeps the same refresh token and sends only a new access token.
-        return Response.json({ access_token: "access-renewed", expires_in: 14_400 });
-      }
-      const code = form.get("code") ?? "";
-      if (!codes[code] || form.get("redirect_uri") !== "https://site.test/dropbox/callback") {
-        return Response.json({ error: "invalid_grant" }, { status: 400 });
-      }
-      return Response.json({
-        access_token: `access-${code}`,
-        refresh_token: `refresh-${code}`,
-        expires_in: 14_400,
-        account_id: codes[code].account_id,
-      });
-    }
-    if (url.startsWith(`${API}/2/`) && !bearer.startsWith("access-")) {
-      return new Response("no", { status: 401 });
-    }
-    if (url.startsWith(`${API}/2/`)) {
-      const path = url.slice(`${API}/2/`.length);
-      const body = init?.body ? JSON.parse(String(init.body)) : null;
-      rpcCalls.push({ path, body, root });
-      if (path === "users/get_current_account") {
-        const account = codes[bearer.replace("access-", "")] ?? Object.values(codes)[0];
-        return account ? Response.json(account) : new Response("no", { status: 401 });
-      }
-      if (path === "auth/token/revoke") return Response.json(null);
-      if (path === "files/get_metadata") {
-        const found = tree.find((one) => one.path_lower === String(body.path).toLowerCase());
-        return found
-          ? Response.json(found)
-          : Response.json({ error_summary: "path/not_found/.." }, { status: 409 });
-      }
-      if (path === "files/list_folder") {
-        const entries = body.recursive
-          ? tree.filter((one) => under(body.path, one))
-          : tree.filter(
-              (one) =>
-                under(body.path, one) &&
-                !(one.path_lower ?? "").slice(String(body.path).length + 1).includes("/"),
-            );
-        return Response.json({ entries, cursor: `list:${body.path}`, has_more: false });
-      }
-      if (path === "files/list_folder/get_latest_cursor") {
-        // A cursor from now on: changes made before it are not handed out.
-        pending = pending.filter((one) => !under(body.path, one));
-        // A folder watched on its own (not the folders inside it) gets a "flat" cursor.
-        return Response.json({ cursor: `watch${body.recursive ? "" : "flat"}:${body.path}` });
-      }
-      if (path === "files/list_folder/continue") {
-        const cursor = String(body.cursor);
-        if (cursor === "watch:/stale") {
-          return Response.json({ error_summary: "reset/..." }, { status: 409 });
-        }
-        const flat = cursor.startsWith("watchflat:");
-        const at = cursor.replace(/^watch(flat)?:/, "").replace(/#\d+$/, "");
-        const mine = pending.filter(
-          (one) =>
-            under(at, one) && (!flat || !(one.path_lower ?? "").slice(at.length + 1).includes("/")),
-        );
-        pending = pending.filter((one) => !mine.includes(one));
-        return Response.json({
-          entries: mine,
-          cursor: `watch${flat ? "flat" : ""}:${at}#1`,
-          has_more: false,
-        });
-      }
-      if (path === "files/get_temporary_link") {
-        if (gone.has(body.path)) {
-          return Response.json({ error_summary: "path/not_found/" }, { status: 409 });
-        }
-        return Response.json({ link: `https://dl.dropbox.test/${encodeURIComponent(body.path)}` });
-      }
-      return new Response("unknown", { status: 404 });
-    }
-    if (url.startsWith(`${CONTENT}/2/`)) {
-      const path = url.slice(`${CONTENT}/2/`.length);
-      const arg = JSON.parse(headers.get("dropbox-api-arg") ?? "{}");
-      const bytes = (init?.body as ArrayBuffer | undefined)?.byteLength ?? 0;
-      contentCalls.push({ path, arg, bytes, root });
-      if (path === "files/upload_session/start") return Response.json({ session_id: "session-1" });
-      if (path === "files/upload_session/append_v2") return Response.json(null);
-      const commit = (path === "files/upload" ? arg : arg.commit) as { path: string };
-      return Response.json({ ".tag": "file", path_display: commit.path });
-    }
-    if (url.startsWith("https://r2.example/")) {
-      // The team's bucket, read with a signed link, in pieces.
-      const key = decodeURIComponent(new URL(url).pathname.split("/").slice(2).join("/"));
-      const size = bucketSizes[key];
-      if (size === undefined) return new Response("no", { status: 404 });
-      const range = /bytes=(\d+)-(\d+)/.exec(headers.get("range") ?? "");
-      const start = range ? Number(range[1]) : 0;
-      const end = range ? Math.min(Number(range[2]), size - 1) : size - 1;
-      return new Response(new Uint8Array(end - start + 1), {
-        status: range ? 206 : 200,
-        headers: { "content-range": `bytes ${start}-${end}/${size}` },
-      });
-    }
-    if (url.startsWith("https://toolkit.example/")) {
-      toolkitCalls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
-      return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
-    }
-    return new Response("unknown", { status: 404 });
-  });
+  vi.stubGlobal("fetch", dropboxFetch);
   // Storage requests go to an in-memory bucket; everything else to the stand-in above.
   toolkit = fakeToolkitStorage();
 });

@@ -8,7 +8,8 @@ import {
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { NodePanel, type TeamCaptions } from "@/components/automations/node-panel";
+import { type TeamCaptions } from "@/components/automations/caption-style-picker";
+import { NodePanel } from "@/components/automations/node-panel";
 import { mutationOf, resetConvex } from "@/test/convex";
 import { openTab, renderInApp, TEAM } from "@/test/render";
 
