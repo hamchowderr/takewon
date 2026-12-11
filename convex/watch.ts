@@ -10,9 +10,10 @@ import {
 } from "./_generated/server";
 import type { FunctionReturnType } from "convex/server";
 import type { CreatorTakes } from "@takewon/automation-core";
-import { startRun, startedForUpload } from "./lib/runner";
+
 import { enabledWithTriggerPage, triggersOfKind } from "./lib/triggers";
 import { bucketOf, listObjects, presign, storageConnection } from "./lib/bucket";
+import { startRun, startedForUpload } from "./lib/runStart";
 
 const READ_LINK_SECONDS = 7 * 24 * 60 * 60;
 // One check starts at most this many runs per automation; the rest follow a minute later.

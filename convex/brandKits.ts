@@ -19,7 +19,7 @@ import {
 } from "./lib/brandKits";
 import { checkKitPicks } from "./lib/kitPicks";
 import { membersOf } from "./lib/members";
-import { brandKitValidator } from "./schema";
+import { brandKitValidator } from "./tables/validators";
 
 /**
  * The Brand page: the team's kit, one per client and your own. A client's kit and yours

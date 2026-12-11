@@ -1,9 +1,10 @@
 // An If can send each file by what is said in it, from a Transcribe step before it.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Doc } from "./_generated/dataModel";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
 import { connectToolkit } from "./test.toolkit";
+import { startRun } from "./lib/runStart";
 
 type Node = Doc<"automations">["nodes"][number];
 

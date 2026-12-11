@@ -2,8 +2,9 @@ import { internal } from "../_generated/api";
 import { looksLikeBroll } from "@takewon/automation-core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { failStep } from "./runner";
+
 import { startStageWork } from "../stages";
+import { failStep } from "./runNodes";
 
 /**
  * The parts of an Add B-Roll run that happen inside the runner (see convex/broll.ts for

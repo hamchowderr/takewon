@@ -139,7 +139,7 @@ describe("every upload gets a storyboard drafted from what was said", () => {
         return jobId;
       });
       expect(await draft(itemId)).toBeNull();
-      await t.mutation(internal.library.saveTranscript, {
+      await t.mutation(internal.libraryTranscripts.saveTranscript, {
         itemId,
         jobId,
         ok: true,

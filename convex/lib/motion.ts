@@ -34,8 +34,10 @@ import { type Work, withKitTitles } from "./kitPicks";
 import { heardFrom, wordsFor } from "./moments";
 import { startingFileName } from "./outputs";
 import { brandOfRun } from "./queue";
-import { advance, enqueueAll, failStep } from "./runner";
+import { advance } from "./runner";
 import { startStageWork } from "../stages";
+import { enqueueAll } from "./runToolkitStep";
+import { failStep } from "./runNodes";
 
 /**
  * The Add Motion Graphics and Add Sound Effects steps in a run. Both start like Best

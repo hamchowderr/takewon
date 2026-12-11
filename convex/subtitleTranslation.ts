@@ -18,8 +18,9 @@ import {
 import { TranslateError, translateVideo } from "./captionTranslation";
 import { BucketError, bucketOf, putText } from "./lib/bucket";
 import { wordsFor } from "./lib/moments";
-import { advance, failStep } from "./lib/runner";
+import { advance } from "./lib/runner";
 import { finishSubtitles } from "./lib/subtitles";
+import { failStep } from "./lib/runNodes";
 
 /**
  * The "translate" stage of a Translate Subtitles step (see lib/subtitles.ts): each video's

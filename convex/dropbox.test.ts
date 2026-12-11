@@ -377,7 +377,7 @@ describe("connecting Dropbox", () => {
       organizationId: setup.team,
     });
     expect(shown?.me?.teamSpace).toBe(true);
-    const folders = await setup.member.as.action(api.dropbox.browse, {
+    const folders = await setup.member.as.action(api.dropboxFolders.browse, {
       organizationId: setup.team,
       path: "",
     });
@@ -398,7 +398,7 @@ describe("connecting Dropbox", () => {
     });
     refuseRefresh = true;
     await expect(
-      setup.owner.as.action(api.dropbox.browse, { organizationId: setup.team, path: "" }),
+      setup.owner.as.action(api.dropboxFolders.browse, { organizationId: setup.team, path: "" }),
     ).rejects.toThrow(/Connect it again/);
     const shown = await setup.owner.as.query(api.dropbox.forTeam, { organizationId: setup.team });
     expect(shown?.me?.needsReconnect).toBe(true);
@@ -411,7 +411,10 @@ describe("connecting Dropbox", () => {
       const row = await ctx.db.query("dropboxConnections").first();
       await ctx.db.patch(row!._id, { expiresAt: Date.now() });
     });
-    await setup.owner.as.action(api.dropbox.browse, { organizationId: setup.team, path: "" });
+    await setup.owner.as.action(api.dropboxFolders.browse, {
+      organizationId: setup.team,
+      path: "",
+    });
     const renewal = tokenForms.find((form) => form.get("grant_type") === "refresh_token");
     expect(renewal?.get("refresh_token")).toBe("refresh-c1");
   });
@@ -421,11 +424,11 @@ describe("watching folders", () => {
   async function watching() {
     const setup = await setUp();
     await connect(setup);
-    await setup.owner.as.action(api.dropbox.addFolder, {
+    await setup.owner.as.action(api.dropboxFolders.addFolder, {
       organizationId: setup.team,
       path: "/Raw footage",
     });
-    await setup.owner.as.action(api.dropbox.addFolder, {
+    await setup.owner.as.action(api.dropboxFolders.addFolder, {
       organizationId: setup.team,
       path: "/Marketing",
     });
@@ -435,7 +438,7 @@ describe("watching folders", () => {
   test("several folders can be watched, and one can be let go", async () => {
     const setup = await watching();
     // Watching the same folder again does not add it twice.
-    await setup.owner.as.action(api.dropbox.addFolder, {
+    await setup.owner.as.action(api.dropboxFolders.addFolder, {
       organizationId: setup.team,
       path: "/raw footage",
     });
@@ -456,7 +459,10 @@ describe("watching folders", () => {
     const setup = await setUp();
     await connect(setup);
     await expect(
-      setup.owner.as.action(api.dropbox.addFolder, { organizationId: setup.team, path: "/Nope" }),
+      setup.owner.as.action(api.dropboxFolders.addFolder, {
+        organizationId: setup.team,
+        path: "/Nope",
+      }),
     ).rejects.toThrow(/not in Dropbox/);
   });
 
@@ -516,7 +522,7 @@ describe("watching folders", () => {
   test("the same file watched twice, or by two people, comes in once", async () => {
     const setup = await watching();
     await connect(setup, setup.member, MAYA_TEAM, "m1");
-    await setup.member.as.action(api.dropbox.addFolder, {
+    await setup.member.as.action(api.dropboxFolders.addFolder, {
       organizationId: setup.team,
       path: "/Marketing",
     });
@@ -573,7 +579,7 @@ describe("watching folders", () => {
   test("without a toolkit, the file says where it needs to go", async () => {
     const setup = await setUp({ withToolkit: false });
     await connect(setup);
-    await setup.owner.as.action(api.dropbox.addFolder, {
+    await setup.owner.as.action(api.dropboxFolders.addFolder, {
       organizationId: setup.team,
       path: "/Raw footage",
     });
@@ -589,7 +595,7 @@ describe("files already in watched folders", () => {
   test("are listed newest first, and the ticked ones are brought over", async () => {
     const setup = await setUp();
     await connect(setup);
-    await setup.owner.as.action(api.dropbox.addFolder, {
+    await setup.owner.as.action(api.dropboxFolders.addFolder, {
       organizationId: setup.team,
       path: "/Raw footage",
     });
@@ -599,20 +605,20 @@ describe("files already in watched folders", () => {
       file("/Raw footage/Notes.txt"),
       file("/Elsewhere/Not watched.mp4"),
     );
-    const listed = await setup.owner.as.action(api.dropbox.pastFiles, {
+    const listed = await setup.owner.as.action(api.dropboxImport.pastFiles, {
       organizationId: setup.team,
     });
     expect(listed.map((one) => [one.name, one.kind, one.brought])).toEqual([
       ["New.wav", "audio", false],
       ["Old.mp4", "video", false],
     ]);
-    const outcome = await setup.owner.as.action(api.dropbox.bringOver, {
+    const outcome = await setup.owner.as.action(api.dropboxImport.bringOver, {
       organizationId: setup.team,
       // A file outside the watched folders is not brought over, whatever the browser says.
       fileIds: ["id:/Raw footage/Old.mp4", "id:/Elsewhere/Not watched.mp4"],
     });
     expect(outcome).toEqual({ started: 1, skipped: 1 });
-    const again = await setup.owner.as.action(api.dropbox.pastFiles, {
+    const again = await setup.owner.as.action(api.dropboxImport.pastFiles, {
       organizationId: setup.team,
     });
     expect(again.find((one) => one.name === "Old.mp4")?.brought).toBe(true);

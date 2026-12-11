@@ -31,8 +31,11 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { finishCarouselPick } from "./carousel";
 import { motionPlanOf } from "./motion";
-import { advance, enqueueAll, failStep, incomingFiles } from "./runner";
+import { advance } from "./runner";
 import { startStageWork } from "../stages";
+import { enqueueAll } from "./runToolkitStep";
+import { failStep } from "./runNodes";
+import { incomingFiles } from "./runStart";
 
 /**
  * The Best Moments and Chapters steps in a run. Both start the same way: each video is

@@ -58,7 +58,7 @@ describe("testing one step from its panel", () => {
       { _id: "u1", fileName: "short-teaser.mp4", size: 1000, status: "ready" },
     ]);
     actionOf(api.storage.linkFor).mockResolvedValue("https://files.example/short-teaser.mp4");
-    mutationOf(api.automations.testStep).mockResolvedValue("run_9");
+    mutationOf(api.automationTries.testStep).mockResolvedValue("run_9");
     const onStarted = vi.fn();
     show(undefined, onStarted);
 
@@ -68,7 +68,7 @@ describe("testing one step from its panel", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /short-teaser\.mp4/ }));
 
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith("run_9"));
-    expect(mutationOf(api.automations.testStep)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automationTries.testStep)).toHaveBeenCalledWith({
       automationId: AUTOMATION,
       node: { ...NODE, position: { x: 0, y: 0 } },
       fileUrl: "https://files.example/short-teaser.mp4",
@@ -187,7 +187,7 @@ describe("testing a step with a past run", () => {
 
   test("picking a past run tests the step as it is in the editor with that run's steps", async () => {
     answerQuery(api.runs.reachedStep, PAST);
-    mutationOf(api.automations.testStepFromRun).mockResolvedValue("run_10");
+    mutationOf(api.automationTries.testStepFromRun).mockResolvedValue("run_10");
     const onStarted = vi.fn();
     show(undefined, onStarted);
 
@@ -196,7 +196,7 @@ describe("testing a step with a past run", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /episode-12\.mp4/ }));
 
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith("run_10"));
-    expect(mutationOf(api.automations.testStepFromRun)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automationTries.testStepFromRun)).toHaveBeenCalledWith({
       automationId: AUTOMATION,
       node: { ...NODE, position: { x: 0, y: 0 } },
       runId: "run_4",
@@ -205,7 +205,7 @@ describe("testing a step with a past run", () => {
 
   test("a run that cannot be used says why", async () => {
     answerQuery(api.runs.reachedStep, PAST);
-    mutationOf(api.automations.testStepFromRun).mockRejectedValue({
+    mutationOf(api.automationTries.testStepFromRun).mockRejectedValue({
       data: { message: "That run did not finish the steps before this one." },
     });
     show();

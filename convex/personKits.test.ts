@@ -5,8 +5,9 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { resolveBrandKit } from "./lib/brandKits";
 import { motionSetupForWork } from "./lib/motion";
 import { brandOf } from "./lib/queue";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 const ref = (id: Id<"uploads">) => `upload:${id}`;
 
