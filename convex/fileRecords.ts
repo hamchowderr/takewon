@@ -10,8 +10,8 @@ import {
 import { v } from "convex/values";
 import { teamKitRows } from "./lib/brandKits";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery } from "./_generated/server";
-import { bucketOf as bucketFor, storageConnection } from "./lib/bucket";
+import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import { storageConnection } from "./lib/bucket";
 import { finishedFiles } from "./lib/exports";
 import { deliveryFolderOf } from "./lib/clients";
 import { followLibraryKey } from "./lib/library";
@@ -196,105 +196,141 @@ export const followLinks = internalMutation({
       root: teamFolder(args.organizationId),
     };
     const moved = new Map(args.moves.map(({ from, to }) => [from, to]));
-
-    const jobs = await ctx.db
-      .query("jobs")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(RECENT_JOBS);
-    for (const job of jobs) {
-      const outputs = followMoves(storage, job.outputs, moved);
-      const result = followMoves(storage, job.result, moved);
-      if (outputs !== job.outputs || result !== job.result) {
-        await ctx.db.patch(job._id, { outputs, ...(result !== job.result ? { result } : {}) });
-      }
-    }
-
-    // By run, newest first: run steps listed by status would put the finished ones, which
-    // hold the files, behind every step still waiting or skipped.
-    const runs = await ctx.db
-      .query("runs")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(RECENT_RUNS);
-    let stepsSeen = 0;
-    for (const run of runs) {
-      if (stepsSeen >= RECENT_STEPS) break;
-      // The file that started the run, so running it again finds the file.
-      const trigger = followMoves(storage, run.trigger, moved);
-      if (trigger !== run.trigger) await ctx.db.patch(run._id, { trigger });
-      const steps = await ctx.db
-        .query("runSteps")
-        .withIndex("by_run", (q) => q.eq("runId", run._id))
-        .take(200);
-      stepsSeen += steps.length;
-      for (const step of steps) {
-        const outputs = followMoves(storage, step.outputs, moved);
-        const branches = step.branches && followMoves(storage, step.branches, moved);
-        if (outputs !== step.outputs || branches !== step.branches) {
-          await ctx.db.patch(step._id, { outputs, ...(branches ? { branches } : {}) });
-        }
-      }
-    }
-
-    // Review rooms play each version of a clip from its link. A deleted file's version
-    // stays, so the comments made on it keep their place.
-    const reviews = await ctx.db
-      .query("reviews")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(RECENT_REVIEWS);
-    for (const review of reviews) {
-      const clips = await ctx.db
-        .query("reviewClips")
-        .withIndex("by_review", (q) => q.eq("reviewId", review._id))
-        .take(100);
-      for (const clip of clips) {
-        let changed = false;
-        const versions = clip.versions.map((version) => {
-          const url = followMoves(storage, version.url, moved);
-          if (url === version.url) return version;
-          changed = true;
-          return { ...version, url };
-        });
-        if (changed) await ctx.db.patch(clip._id, { versions });
-      }
-    }
-
-    // Brand kits follow too.
-    for (const row of await teamKitRows(ctx, args.organizationId)) {
-      // Never a list here, so a deleted file's address is left for the Brand page to show.
-      const kit = followMoves(storage, row.kit, moved);
-      if (kit !== row.kit) await ctx.db.patch(row._id, { kit });
-    }
-
-    if (args.folders.length > 0) {
-      const automations = await ctx.db
-        .query("automations")
-        .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-        .take(500);
-      for (const automation of automations) {
-        // Every watched folder follows, the first trigger's and any other's.
-        const moved = (trigger: Doc<"automations">["trigger"]) => {
-          if (trigger.kind !== "folder") return trigger;
-          const prefix = followFolder(trigger.prefix, args.folders);
-          return prefix === trigger.prefix ? trigger : { ...trigger, prefix };
-        };
-        const trigger = moved(automation.trigger);
-        const more = automation.moreTriggers?.map((each) => ({
-          ...each,
-          trigger: moved(each.trigger),
-        }));
-        const changed =
-          trigger !== automation.trigger ||
-          more?.some((each, index) => each.trigger !== automation.moreTriggers![index].trigger);
-        if (changed) {
-          await ctx.db.patch(automation._id, { trigger, ...(more ? { moreTriggers: more } : {}) });
-        }
-      }
-    }
+    const following: Following = { ctx, organizationId: args.organizationId, storage, moved };
+    await followJobs(following);
+    await followRuns(following);
+    await followReviews(following);
+    await followKits(following);
+    if (args.folders.length > 0) await followFolders(ctx, args.organizationId, args.folders);
   },
 });
+
+type Following = {
+  ctx: MutationCtx;
+  organizationId: string;
+  storage: Parameters<typeof followMoves>[0];
+  moved: Map<string, string | null>;
+};
+
+/** The team's recent jobs: their files and results. */
+async function followJobs({ ctx, organizationId, storage, moved }: Following) {
+  const jobs = await ctx.db
+    .query("jobs")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .order("desc")
+    .take(RECENT_JOBS);
+  for (const job of jobs) {
+    const outputs = followMoves(storage, job.outputs, moved);
+    const result = followMoves(storage, job.result, moved);
+    if (outputs !== job.outputs || result !== job.result) {
+      await ctx.db.patch(job._id, { outputs, ...(result !== job.result ? { result } : {}) });
+    }
+  }
+}
+
+/** Recent runs: the file that started each, and what each step made. */
+async function followRuns(following: Following) {
+  const { ctx, organizationId } = following;
+  // By run, newest first: run steps listed by status would put the finished ones, which
+  // hold the files, behind every step still waiting or skipped.
+  const runs = await ctx.db
+    .query("runs")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .order("desc")
+    .take(RECENT_RUNS);
+  let stepsSeen = 0;
+  for (const run of runs) {
+    if (stepsSeen >= RECENT_STEPS) break;
+    stepsSeen += await followRun(following, run);
+  }
+}
+
+/** One run's starting file and its steps' files; says how many steps it had. */
+async function followRun({ ctx, storage, moved }: Following, run: Doc<"runs">) {
+  // The file that started the run, so running it again finds the file.
+  const trigger = followMoves(storage, run.trigger, moved);
+  if (trigger !== run.trigger) await ctx.db.patch(run._id, { trigger });
+  const steps = await ctx.db
+    .query("runSteps")
+    .withIndex("by_run", (q) => q.eq("runId", run._id))
+    .take(200);
+  for (const step of steps) {
+    const outputs = followMoves(storage, step.outputs, moved);
+    const branches = step.branches && followMoves(storage, step.branches, moved);
+    if (outputs !== step.outputs || branches !== step.branches) {
+      await ctx.db.patch(step._id, { outputs, ...(branches ? { branches } : {}) });
+    }
+  }
+  return steps.length;
+}
+
+/** Review rooms: the link each version of a clip plays from. */
+async function followReviews({ ctx, organizationId, storage, moved }: Following) {
+  // Review rooms play each version of a clip from its link. A deleted file's version
+  // stays, so the comments made on it keep their place.
+  const reviews = await ctx.db
+    .query("reviews")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .order("desc")
+    .take(RECENT_REVIEWS);
+  for (const review of reviews) {
+    const clips = await ctx.db
+      .query("reviewClips")
+      .withIndex("by_review", (q) => q.eq("reviewId", review._id))
+      .take(100);
+    for (const clip of clips) {
+      let changed = false;
+      const versions = clip.versions.map((version) => {
+        const url = followMoves(storage, version.url, moved);
+        if (url === version.url) return version;
+        changed = true;
+        return { ...version, url };
+      });
+      if (changed) await ctx.db.patch(clip._id, { versions });
+    }
+  }
+}
+
+/** Brand kits. */
+async function followKits({ ctx, organizationId, storage, moved }: Following) {
+  // Brand kits follow too.
+  for (const row of await teamKitRows(ctx, organizationId)) {
+    // Never a list here, so a deleted file's address is left for the Brand page to show.
+    const kit = followMoves(storage, row.kit, moved);
+    if (kit !== row.kit) await ctx.db.patch(row._id, { kit });
+  }
+}
+
+/** Watched folders on every trigger of every automation. */
+async function followFolders(
+  ctx: MutationCtx,
+  organizationId: string,
+  folders: { from: string; to: string }[],
+) {
+  const automations = await ctx.db
+    .query("automations")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .take(500);
+  for (const automation of automations) {
+    // Every watched folder follows, the first trigger's and any other's.
+    const moved = (trigger: Doc<"automations">["trigger"]) => {
+      if (trigger.kind !== "folder") return trigger;
+      const prefix = followFolder(trigger.prefix, folders);
+      return prefix === trigger.prefix ? trigger : { ...trigger, prefix };
+    };
+    const trigger = moved(automation.trigger);
+    const more = automation.moreTriggers?.map((each) => ({
+      ...each,
+      trigger: moved(each.trigger),
+    }));
+    const changed =
+      trigger !== automation.trigger ||
+      more?.some((each, index) => each.trigger !== automation.moreTriggers![index].trigger);
+    if (changed) {
+      await ctx.db.patch(automation._id, { trigger, ...(more ? { moreTriggers: more } : {}) });
+    }
+  }
+}
 
 export const teamsWithStorage = internalQuery({
   args: {},
