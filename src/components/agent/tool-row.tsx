@@ -2,7 +2,8 @@ import { Check, CircleAlert } from "lucide-react";
 
 import { Spinner } from "@/components/ui/spinner";
 
-import { resultWords, toolWords } from "./tool-words";
+import { resultWords } from "./tool-results";
+import { toolWords } from "./tool-words";
 
 /**
  * One thing the agent did, as a line of plain words with short facts under it. Shown in

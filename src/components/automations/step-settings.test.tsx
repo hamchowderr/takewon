@@ -2,7 +2,8 @@ import { PLATFORMS } from "@takewon/automation-core";
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
-import { StepFields, type StepFieldList } from "@/components/steps/step-fields";
+import { StepFields } from "@/components/steps/setting-fields";
+import { type StepFieldList } from "@/components/steps/step-fields";
 import { renderInApp } from "@/test/render";
 
 import { PlatformPicker } from "./platform-picker";
@@ -45,6 +46,50 @@ describe("a file setting in a step", () => {
   test("pointed at the starting file, it says so", () => {
     fields("from-trigger");
     expect(screen.getByText("Takes the file that started the run.")).toBeTruthy();
+  });
+});
+
+describe("a typed-in setting in a step", () => {
+  const TEXT: StepFieldList = [
+    { name: "title", schema: { type: "string", default: "Untitled" }, required: false },
+    { name: "logo_url", schema: { type: "string", format: "uri" }, required: false },
+    { name: "speed", schema: { type: "number" }, required: false },
+  ];
+
+  test("shows its default, or https:// for an address, when nothing fills it in", () => {
+    renderInApp(<StepFields fields={TEXT} values={{}} onChange={vi.fn()} />);
+    expect(screen.getByPlaceholderText("Untitled")).toBeTruthy();
+    expect(screen.getByPlaceholderText("https://")).toBeTruthy();
+  });
+
+  test("says who fills it in when an earlier step or the brand does", () => {
+    renderInApp(
+      <StepFields
+        fields={TEXT}
+        values={{}}
+        onChange={vi.fn()}
+        automatic={{
+          field: "speed",
+          filled: { title: "From the transcript." },
+          brand: { logo_url: { word: "logo", set: true } },
+        }}
+      />,
+    );
+    expect(screen.getByPlaceholderText("From the step before")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Automatic")).toBeTruthy();
+    expect(screen.getByText("From the transcript.")).toBeTruthy();
+  });
+
+  test("a brand file not set yet says to add it on the Brand page", () => {
+    renderInApp(
+      <StepFields
+        fields={[{ name: "logo_url", schema: { type: "string", format: "uri" }, required: false }]}
+        values={{}}
+        onChange={vi.fn()}
+        automatic={{ field: null, brand: { logo_url: { word: "logo", set: false } } }}
+      />,
+    );
+    expect(screen.getByText("Not set yet. Add your logo on the Brand page.")).toBeTruthy();
   });
 });
 

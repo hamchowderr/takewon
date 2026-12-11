@@ -1,11 +1,11 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import { KIND_WORDS, readUploadRef, uploadRef, wantedKind } from "@takewon/automation-core";
+import { readUploadRef, uploadRef } from "@takewon/automation-core";
 import { getStep, userInputJsonSchema } from "@takewon/step-catalog";
 import { useAction, useQuery } from "convex/react";
 import { FileCheck, FileX, Upload, X } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,22 +16,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ShareLinkNote } from "@/components/steps/share-link-note";
-import { StructuredField, structuredHint } from "@/components/steps/structured-field";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
 import { fieldLabel } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { useBrandUpload, useFileLink } from "@/lib/use-brand-upload";
 import { cn } from "@/lib/utils";
 
-type JsonSchema = {
+export type JsonSchema = {
   type?: string;
   format?: string;
   enum?: string[];
@@ -46,9 +39,9 @@ type JsonSchema = {
   required?: string[];
 };
 
-type FieldKind = "url" | "text" | "number" | "choice" | "yesno" | "json";
+export type FieldKind = "url" | "text" | "number" | "choice" | "yesno" | "json";
 
-function kindOf(schema: JsonSchema): FieldKind {
+export function kindOf(schema: JsonSchema): FieldKind {
   if (schema.enum) return "choice";
   if (schema.type === "string") return schema.format === "uri" ? "url" : "text";
   if (schema.type === "number" || schema.type === "integer") return "number";
@@ -56,10 +49,10 @@ function kindOf(schema: JsonSchema): FieldKind {
   return "json";
 }
 
-const UNSET = "__unset__";
-const AUTO = "__auto__";
-const FIXED = "__fixed__";
-const BRAND = "__brand__";
+export const UNSET = "__unset__";
+export const AUTO = "__auto__";
+export const FIXED = "__fixed__";
+export const BRAND = "__brand__";
 
 /** Lets a URL field be filled from one of the team's uploads. */
 export function UploadPicker({
@@ -314,238 +307,5 @@ export function fromInput(input: Record<string, unknown>): Record<string, string
       name,
       typeof value === "string" ? value : JSON.stringify(value, null, 2),
     ]),
-  );
-}
-
-/**
- * The inputs for a step, built from its schema in the catalog.
- *
- * In an automation (`automatic` names the field the step before fills in) nothing is
- * required and address fields take plain text, so they can hold {{placeholders}}.
- */
-export function StepFields({
-  fields,
-  values,
-  onChange,
-  automatic,
-  idPrefix = "field",
-}: {
-  fields: StepFieldList;
-  values: Record<string, string>;
-  onChange: (name: string, value: string) => void;
-  automatic?: {
-    field: string | null;
-    /** Where a file setting can come from besides a fixed file: the start, earlier steps. */
-    sources?: { value: string; label: string }[];
-    /** Settings an earlier step fills in when left empty, with a line saying from where. */
-    filled?: Record<string, string>;
-    /**
-     * Settings the team's brand fills in when left empty: what it is called ("logo") and
-     * whether Settings has one yet.
-     */
-    brand?: Record<
-      string,
-      {
-        word: string;
-        set: boolean;
-        /** Named things to pick from instead, such as the tracks in the music library. */
-        choices?: { value: string; label: string }[];
-        /** What the automatic choice is called when there are named ones to pick from. */
-        usual?: string;
-      }
-    >;
-  };
-  idPrefix?: string;
-}) {
-  // File settings a person has switched to "a fixed file" but not filled in yet.
-  const [fixed, setFixed] = useState<Record<string, boolean>>({});
-  return (
-    <>
-      {fields.map(({ name, schema: field, required }) => {
-        const kind = kindOf(field);
-        const id = `${idPrefix}-${name}`;
-        const isRequired = required && !automatic;
-        const filledForYou = automatic?.field === name;
-        if (automatic && filledForYou && kind === "json" && !values[name]) {
-          const what = KIND_WORDS[wantedKind(name)];
-          return (
-            <Field key={name}>
-              <FieldLabel>{(field.title ?? fieldLabel(name)).replace(/ URLs?$/, "s")}</FieldLabel>
-              <FieldDescription>
-                Automatic. Uses every {what} that reaches this step, in the order the steps before
-                made them.
-              </FieldDescription>
-            </Field>
-          );
-        }
-        if (automatic && kind === "url") {
-          const value = values[name] ?? "";
-          const brand = automatic.brand?.[name];
-          // A setting picked from a library, such as music, is not fed by earlier steps.
-          const sources = brand?.choices ? [] : (automatic.sources ?? []);
-          const pointed = [...sources, ...(brand?.choices ?? [])].find(
-            (source) => source.value === value,
-          );
-          const mode = pointed
-            ? pointed.value
-            : value !== "" || fixed[name]
-              ? FIXED
-              : brand
-                ? BRAND
-                : filledForYou
-                  ? AUTO
-                  : FIXED;
-          const what = KIND_WORDS[wantedKind(name)];
-          const label = (field.title ?? fieldLabel(name)).replace(/ URLs?$/, "");
-          return (
-            <Field key={name}>
-              <FieldLabel htmlFor={id}>{label}</FieldLabel>
-              <Select
-                value={mode}
-                onValueChange={(next) => {
-                  setFixed((current) => ({ ...current, [name]: next === FIXED }));
-                  onChange(name, next === AUTO || next === FIXED || next === BRAND ? "" : next);
-                }}
-              >
-                <SelectTrigger id={id} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {filledForYou && <SelectItem value={AUTO}>Automatic</SelectItem>}
-                  {brand && (
-                    <SelectItem value={BRAND}>
-                      {brand.usual ?? `Your team's ${brand.word}`}
-                    </SelectItem>
-                  )}
-                  {brand?.choices?.map((choice) => (
-                    <SelectItem key={choice.value} value={choice.value}>
-                      {choice.label}
-                    </SelectItem>
-                  ))}
-                  {sources.map((source) => (
-                    <SelectItem key={source.value} value={source.value}>
-                      {source.label}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value={FIXED}>
-                    {brand ? "A different file for this step" : "A fixed file"}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              {mode === FIXED && (
-                <FileChoice value={value} onChange={(next) => onChange(name, next)} label={label} />
-              )}
-              <FieldDescription>
-                {mode === AUTO
-                  ? `Uses the nearest ${what} before this step.`
-                  : mode === BRAND
-                    ? brand?.set
-                      ? `Set once on the Brand page.`
-                      : `Not set yet. Add your ${brand?.word} on the Brand page.`
-                    : mode === FIXED
-                      ? "The same file on every run."
-                      : brand?.choices?.some((choice) => choice.value === mode)
-                        ? "From your music library on the Brand page."
-                        : pointed
-                          ? `Takes ${pointed.label.charAt(0).toLowerCase()}${pointed.label.slice(1)}.`
-                          : field.description}
-              </FieldDescription>
-            </Field>
-          );
-        }
-        return (
-          <Field key={name}>
-            <div className="flex items-center justify-between gap-2">
-              <FieldLabel htmlFor={id}>
-                {field.title ?? fieldLabel(name)}
-                {!required && <span className="text-muted-foreground font-normal">optional</span>}
-              </FieldLabel>
-              {kind === "url" && !automatic && (
-                <UploadPicker onPick={(url) => onChange(name, url)} />
-              )}
-            </div>
-            {kind === "choice" || kind === "yesno" ? (
-              <Select value={values[name] ?? UNSET} onValueChange={(v) => onChange(name, v)}>
-                <SelectTrigger id={id} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {!isRequired && (
-                    <SelectItem value={UNSET}>
-                      {field.default !== undefined
-                        ? `Default (${field.choiceLabels?.[String(field.default)] ?? field.default})`
-                        : "Toolkit default"}
-                    </SelectItem>
-                  )}
-                  {(kind === "yesno" ? ["true", "false"] : (field.enum ?? [])).map((option) => (
-                    <SelectItem key={option} value={option}>
-                      {kind === "yesno"
-                        ? option === "true"
-                          ? "Yes"
-                          : "No"
-                        : (field.choiceLabels?.[option] ?? option)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : kind === "json" ? (
-              <StructuredField
-                schema={field}
-                name={name}
-                value={values[name] ?? ""}
-                onChange={(next) => onChange(name, next)}
-                id={id}
-                pickFile={
-                  automatic
-                    ? undefined
-                    : ({ onPick, label, text }) => (
-                        <UploadPicker onPick={onPick} ariaLabel={label} label={text} />
-                      )
-                }
-              />
-            ) : (
-              <Input
-                id={id}
-                type={kind === "number" ? "number" : kind === "url" && !automatic ? "url" : "text"}
-                step={field.type === "integer" ? 1 : "any"}
-                inputMode={kind === "url" ? "url" : undefined}
-                placeholder={
-                  filledForYou
-                    ? "From the step before"
-                    : automatic?.filled?.[name]
-                      ? "Automatic"
-                      : automatic?.brand?.[name]?.set
-                        ? `Your team's ${automatic.brand[name].word}`
-                        : field.default !== undefined
-                          ? String(field.default)
-                          : kind === "url"
-                            ? "https://"
-                            : undefined
-                }
-                value={values[name] ?? ""}
-                onChange={(event) => onChange(name, event.target.value)}
-                required={isRequired}
-                autoComplete="off"
-              />
-            )}
-            {kind === "url" && <ShareLinkNote value={values[name] ?? ""} />}
-            {filledForYou ? (
-              <FieldDescription>
-                Leave empty to use each file from the step before. Fill it in to use one fixed file
-                instead.
-              </FieldDescription>
-            ) : automatic?.filled?.[name] && !values[name] ? (
-              <FieldDescription>{automatic.filled[name]}</FieldDescription>
-            ) : (
-              (field.description || kind === "json") && (
-                <FieldDescription>
-                  {(kind === "json" && structuredHint(field)) || field.description}
-                </FieldDescription>
-              )
-            )}
-          </Field>
-        );
-      })}
-    </>
   );
 }

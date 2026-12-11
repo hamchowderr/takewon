@@ -76,6 +76,125 @@ export function readMediaFacts(answer: unknown): MediaFacts | undefined {
   return Object.keys(known).length > 0 ? known : undefined;
 }
 
+type Asking = { connection: ToolkitConnection; options: Pick<CallOptions, "signal" | "fetch"> };
+
+/**
+ * Asks one of the toolkit's reading routes straight away (no webhook, so it answers at
+ * once), and gives its answer. Undefined when it cannot answer; the step then goes on
+ * without that fact.
+ */
+async function askToolkit(
+  { connection, options }: Asking,
+  route: string,
+  body: Record<string, unknown>,
+): Promise<{ answer: unknown } | undefined> {
+  try {
+    const res = await (options.fetch ?? fetch)(joinUrl(connection.baseUrl, route), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": connection.apiKey },
+      body: JSON.stringify(body),
+      signal: options.signal,
+    });
+    if (!res.ok) return undefined;
+    const envelope = (await res.json()) as { response?: unknown } | null;
+    return { answer: envelope?.response };
+  } catch {
+    return undefined;
+  }
+}
+
+const isLink = (value: unknown): value is string =>
+  typeof value === "string" && /^https?:\/\//.test(value);
+
+/**
+ * The further reads a step can ask for on a file, after its length is known, in order:
+ * which list names the file, what the file must have, and how to read the answer. A
+ * read that finds nothing leaves the file's facts as they were.
+ */
+const FURTHER_READS: {
+  listed: (step: StepDefinition) => string[] | undefined;
+  needs: "hasAudio" | "hasVideo";
+  route: string;
+  body: (url: string) => Record<string, unknown>;
+  read: (answer: unknown) => Partial<MediaFacts> | undefined;
+}[] = [
+  {
+    // Without beats the step says the beat could not be read.
+    listed: (step) => step.readsBeats,
+    needs: "hasAudio",
+    route: "/v1/audio/beats",
+    body: (url) => ({ media_url: url }),
+    read: (answer) => {
+      const beats = readBeats(answer);
+      return beats && { beats };
+    },
+  },
+  {
+    // Without cuts the step says the shots could not be found.
+    listed: (step) => step.readsCuts,
+    needs: "hasVideo",
+    route: "/v1/media/look",
+    body: (url) => ({ media_url: url, cuts: true, frames: false }),
+    read: (answer) => {
+      const cuts = readCuts(answer);
+      return cuts && { cuts };
+    },
+  },
+  {
+    // Without pauses the cuts land on the exact second instead.
+    listed: (step) => step.readsPauses,
+    needs: "hasAudio",
+    route: "/v1/media/silence",
+    body: (url) => ({ media_url: url, duration: 0.3, noise: "-30dB", mono: true }),
+    read: (answer) => ({ pauses: readPauses(answer) }),
+  },
+];
+
+/** The length, size and sound of one file, then the further reads its step asks for. */
+async function readFileFacts(
+  asking: Asking,
+  step: StepDefinition,
+  field: string,
+  url: string,
+): Promise<MediaFacts | undefined> {
+  let facts = readMediaFacts(
+    (await askToolkit(asking, "/v1/media/metadata", { media_url: url }))?.answer,
+  );
+  const length = facts?.duration;
+  if (!length || length > PAUSE_READ_LIMIT) return facts;
+  for (const further of FURTHER_READS) {
+    if (!further.listed(step)?.includes(field) || facts?.[further.needs] === false) continue;
+    const reply = await askToolkit(asking, further.route, further.body(url));
+    const found = reply && further.read(reply.answer);
+    if (found) facts = { ...facts, ...found };
+  }
+  return facts;
+}
+
+/** How the file `readsSync` names lines up against the other, when both can be read. */
+async function readSyncFacts(
+  asking: Asking,
+  step: StepDefinition,
+  input: Record<string, unknown>,
+  facts: FileFacts,
+): Promise<Sync | undefined> {
+  const sync = step.readsSync;
+  if (!sync) return undefined;
+  const second = input[sync.field];
+  const first = input[sync.against];
+  if (!isLink(second) || !isLink(first)) return undefined;
+  if (facts[sync.field]?.hasAudio === false || facts[sync.against]?.hasAudio === false) {
+    return undefined;
+  }
+  if ((facts[sync.against]?.duration ?? 0) > SYNC_READ_LIMIT) return undefined;
+  // Left out when not found: the step says the two could not be lined up.
+  const reply = await askToolkit(asking, "/v1/audio/align", {
+    reference_url: first,
+    media_url: second,
+  });
+  return readSync(reply?.answer);
+}
+
 /**
  * Reads the length, size and sound of the files a step names in `readsFirst`, by asking
  * the toolkit's metadata route straight away (no webhook, so it answers at once). A file
@@ -87,107 +206,16 @@ export async function readFacts(
   input: Record<string, unknown>,
   options: Pick<CallOptions, "signal" | "fetch" | "words"> = {},
 ): Promise<FileFacts> {
+  const asking = { connection, options };
   const facts: FileFacts = {};
-  const doFetch = options.fetch ?? fetch;
   for (const field of step.readsFirst ?? []) {
     const url = input[field];
-    if (typeof url !== "string" || !/^https?:\/\//.test(url)) continue;
-    try {
-      const res = await doFetch(joinUrl(connection.baseUrl, "/v1/media/metadata"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-API-Key": connection.apiKey },
-        body: JSON.stringify({ media_url: url }),
-        signal: options.signal,
-      });
-      if (!res.ok) continue;
-      const envelope = (await res.json()) as { response?: unknown } | null;
-      facts[field] = readMediaFacts(envelope?.response);
-    } catch {
-      // Left out: the step works without it or says what it needs.
-    }
-    const length = facts[field]?.duration;
-    if (step.readsBeats?.includes(field) && facts[field]?.hasAudio !== false) {
-      if (length && length <= PAUSE_READ_LIMIT) {
-        try {
-          const res = await doFetch(joinUrl(connection.baseUrl, "/v1/audio/beats"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-API-Key": connection.apiKey },
-            body: JSON.stringify({ media_url: url }),
-            signal: options.signal,
-          });
-          if (res.ok) {
-            const envelope = (await res.json()) as { response?: unknown } | null;
-            const beats = readBeats(envelope?.response);
-            if (beats) facts[field] = { ...facts[field], beats };
-          }
-        } catch {
-          // Left out: the step says the beat could not be read.
-        }
-      }
-    }
-    if (step.readsCuts?.includes(field) && facts[field]?.hasVideo !== false) {
-      if (length && length <= PAUSE_READ_LIMIT) {
-        try {
-          const res = await doFetch(joinUrl(connection.baseUrl, "/v1/media/look"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-API-Key": connection.apiKey },
-            body: JSON.stringify({ media_url: url, cuts: true, frames: false }),
-            signal: options.signal,
-          });
-          if (res.ok) {
-            const envelope = (await res.json()) as { response?: unknown } | null;
-            const cuts = readCuts(envelope?.response);
-            if (cuts) facts[field] = { ...facts[field], cuts };
-          }
-        } catch {
-          // Left out: the step says the shots could not be found.
-        }
-      }
-    }
-    if (!step.readsPauses?.includes(field)) continue;
-    if (!length || length > PAUSE_READ_LIMIT || facts[field]?.hasAudio === false) continue;
-    try {
-      const res = await doFetch(joinUrl(connection.baseUrl, "/v1/media/silence"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-API-Key": connection.apiKey },
-        body: JSON.stringify({ media_url: url, duration: 0.3, noise: "-30dB", mono: true }),
-        signal: options.signal,
-      });
-      if (!res.ok) continue;
-      const envelope = (await res.json()) as { response?: unknown } | null;
-      facts[field] = { ...facts[field], pauses: readPauses(envelope?.response) };
-    } catch {
-      // Without pauses the cuts land on the exact second instead.
-    }
+    if (isLink(url)) facts[field] = await readFileFacts(asking, step, field, url);
   }
-  const sync = step.readsSync;
-  const second = sync ? input[sync.field] : undefined;
-  const first = sync ? input[sync.against] : undefined;
-  if (
-    sync &&
-    typeof second === "string" &&
-    typeof first === "string" &&
-    /^https?:\/\//.test(second) &&
-    /^https?:\/\//.test(first) &&
-    facts[sync.field]?.hasAudio !== false &&
-    facts[sync.against]?.hasAudio !== false &&
-    (facts[sync.against]?.duration ?? 0) <= SYNC_READ_LIMIT
-  ) {
-    try {
-      const res = await doFetch(joinUrl(connection.baseUrl, "/v1/audio/align"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-API-Key": connection.apiKey },
-        body: JSON.stringify({ reference_url: first, media_url: second }),
-        signal: options.signal,
-      });
-      if (res.ok) {
-        const envelope = (await res.json()) as { response?: unknown } | null;
-        const found = readSync(envelope?.response);
-        if (found) facts[sync.field] = { ...facts[sync.field], sync: found };
-      }
-    } catch {
-      // Left out: the step says the two could not be lined up.
-    }
+  const sync = await readSyncFacts(asking, step, input, facts);
+  if (sync && step.readsSync) {
+    const { field } = step.readsSync;
+    facts[field] = { ...facts[field], sync };
   }
   for (const field of step.readsWords?.(input) ?? []) {
     const words = options.words?.[field];

@@ -55,7 +55,6 @@ export function runLineColour(
 
 /** How long the dot on a line into a running step takes to go along it. */
 const DOT_SECONDS = 1.6;
-/** A line's colour while the pointer is on it. */
 /** How long a line's buttons stay once the pointer leaves it, so the pointer can reach them. */
 const LEAVE_DELAY = 300;
 /** How far below the step a line that turns back dips, and how its corners round (n8n's). */
@@ -110,6 +109,140 @@ export function linePath(ends: LineEnds): { segments: string[]; labelX: number; 
 }
 
 /**
+ * Whether the pointer is on a line or on its buttons. Hidden only if, once the delay is
+ * over, the pointer is on neither: the buttons appear under the pointer, and the browser
+ * can report leaving one for the other in either order.
+ */
+function useLineHover() {
+  const [hovered, setHovered] = useState(false);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const lineRef = useRef<SVGGElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => () => clearTimeout(leaving.current), []);
+  const stay = () => {
+    clearTimeout(leaving.current);
+    setHovered(true);
+  };
+  const leave = () => {
+    clearTimeout(leaving.current);
+    leaving.current = setTimeout(() => {
+      const on = (element: Element | null) => element?.matches(":hover") ?? false;
+      if (!on(lineRef.current) && !on(toolsRef.current)) setHovered(false);
+    }, LEAVE_DELAY);
+  };
+  return { hovered, stay, leave, lineRef, toolsRef };
+}
+
+/** A line's own colour: dashed red for a failing way, the run's colour, or the hover tone. */
+export function lineTone(
+  line: { failing: boolean; passed?: number; running?: boolean; pointed: boolean },
+  dark: boolean,
+): CSSProperties {
+  if (line.failing) return { stroke: "var(--destructive)", strokeDasharray: "6 5" };
+  if (line.running || line.passed) return { stroke: runLineColour(line, dark) };
+  return line.pointed ? { stroke: LINE_HOVER } : {};
+}
+
+/** A dot going along the line, as in React Flow UI's animated SVG edge. */
+function RunDot({ id, path }: { id: string; path: string }) {
+  return (
+    <circle
+      r={5}
+      fill="var(--primary)"
+      stroke="var(--background)"
+      strokeWidth={2}
+      data-dot={id}
+      aria-hidden="true"
+    >
+      <animateMotion dur={`${DOT_SECONDS}s`} repeatCount="indefinite" path={path} />
+    </circle>
+  );
+}
+
+/** How many files went along a line on a run. */
+function PassedLabel({ passed, x, y }: { passed: number; x: number; y: number }) {
+  return (
+    <EdgeLabelRenderer>
+      <span
+        data-passed={passed}
+        style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
+        className={cn(
+          "bg-card absolute rounded-full px-1.5 py-px text-[10px] leading-4 font-medium tabular-nums shadow-xs",
+          passed === 0 ? "text-muted-foreground" : "text-foreground",
+        )}
+      >
+        {passed === 0 ? "none" : passed === 1 ? "1 file" : `${passed} files`}
+      </span>
+    </EdgeLabelRenderer>
+  );
+}
+
+/** The buttons on a line in the editor: put a step between the two, or remove the line. */
+function LineTools({
+  id,
+  x,
+  y,
+  label,
+  toolsRef,
+  onStay,
+  onLeave,
+  onInsert,
+  deletable,
+}: {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  toolsRef: React.RefObject<HTMLDivElement | null>;
+  onStay: () => void;
+  onLeave: () => void;
+  onInsert: () => void;
+  deletable: boolean;
+}) {
+  const { deleteElements } = useReactFlow<FlowNode>();
+  return (
+    <EdgeToolbar
+      edgeId={id}
+      x={x}
+      y={y}
+      isVisible
+      // Above every line's wide grab area and every step, so its buttons can be pressed.
+      style={{ zIndex: TOOLS_LAYER }}
+    >
+      <div
+        ref={toolsRef}
+        role="group"
+        aria-label={label}
+        onPointerEnter={onStay}
+        onPointerLeave={onLeave}
+        className="nodrag nopan bg-card flex items-center gap-1.5 rounded-lg p-0.5 shadow-md"
+      >
+        <button
+          type="button"
+          aria-label="Add a step here"
+          title="Add a step here"
+          onClick={onInsert}
+          className={lineButton}
+        >
+          <Plus className="size-4" aria-hidden="true" />
+        </button>
+        {deletable && (
+          <button
+            type="button"
+            aria-label="Remove this line"
+            title="Remove this line"
+            onClick={() => void deleteElements({ edges: [{ id }] })}
+            className={cn(lineButton, "hover:text-destructive")}
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    </EdgeToolbar>
+  );
+}
+
+/**
  * A line between two steps. In the editor, pointing at it (or choosing it) shows buttons
  * to put a step between the two or to remove the line, as on n8n's canvas.
  */
@@ -130,29 +263,9 @@ function FlowEdge({
   selected,
   deletable,
 }: EdgeProps) {
-  // The way for when a step fails is dashed, in the colour of an error.
-  const failing = sourceHandleId === FAILURE_WAY;
   const insert = useContext(InsertOnEdgeContext);
-  const { deleteElements, getNode } = useReactFlow<FlowNode>();
-  const [hovered, setHovered] = useState(false);
-  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(leaving.current), []);
-  const stay = () => {
-    clearTimeout(leaving.current);
-    setHovered(true);
-  };
-  const lineRef = useRef<SVGGElement>(null);
-  const toolsRef = useRef<HTMLDivElement>(null);
-  // Hidden only if, once the delay is over, the pointer is on neither the line nor its
-  // buttons: the buttons appear under the pointer, and the browser can report leaving
-  // one for the other in either order.
-  const leave = () => {
-    clearTimeout(leaving.current);
-    leaving.current = setTimeout(() => {
-      const on = (element: Element | null) => element?.matches(":hover") ?? false;
-      if (!on(lineRef.current) && !on(toolsRef.current)) setHovered(false);
-    }, LEAVE_DELAY);
-  };
+  const { getNode } = useReactFlow<FlowNode>();
+  const { hovered, stay, leave, lineRef, toolsRef } = useLineHover();
   // On a run: how many files went along this line, once the step before has finished,
   // and whether the step it leads to is working now.
   const { passed, running } = (data ?? {}) as { passed?: number; running?: boolean };
@@ -170,15 +283,17 @@ function FlowEdge({
     ...style,
     // The same width on screen at every zoom, so lines do not thin out when zoomed out.
     vectorEffect: "non-scaling-stroke",
-    ...(failing
-      ? { stroke: "var(--destructive)", strokeDasharray: "6 5" }
-      : running || passed
-        ? { stroke: runLineColour({ passed, running }, dark) }
-        : hovered && insert && !selected
-          ? { stroke: LINE_HOVER }
-          : {}),
+    ...lineTone(
+      {
+        // The way for when a step fails is dashed, in the colour of an error.
+        failing: sourceHandleId === FAILURE_WAY,
+        passed,
+        running,
+        pointed: hovered && Boolean(insert) && !selected,
+      },
+      dark,
+    ),
   };
-  const showTools = Boolean(insert) && (hovered || Boolean(selected));
   return (
     <>
       <g
@@ -197,78 +312,22 @@ function FlowEdge({
             style={lineStyle}
           />
         ))}
-        {running && !still && (
-          // A dot going along the line, as in React Flow UI's animated SVG edge.
-          <circle
-            r={5}
-            fill="var(--primary)"
-            stroke="var(--background)"
-            strokeWidth={2}
-            data-dot={id}
-            aria-hidden="true"
-          >
-            <animateMotion
-              dur={`${DOT_SECONDS}s`}
-              repeatCount="indefinite"
-              path={segments.join(" ")}
-            />
-          </circle>
-        )}
+        {running && !still && <RunDot id={id} path={segments.join(" ")} />}
       </g>
-      {insert && showTools && (
-        <EdgeToolbar
-          edgeId={id}
+      {insert && (hovered || selected) && (
+        <LineTools
+          id={id}
           x={labelX}
           y={labelY}
-          isVisible
-          // Above every line's wide grab area and every step, so its buttons can be pressed.
-          style={{ zIndex: TOOLS_LAYER }}
-        >
-          <div
-            ref={toolsRef}
-            role="group"
-            aria-label={`Line from ${endTitle(getNode(source))} to ${endTitle(getNode(target))}`}
-            onPointerEnter={stay}
-            onPointerLeave={leave}
-            className="nodrag nopan bg-card flex items-center gap-1.5 rounded-lg p-0.5 shadow-md"
-          >
-            <button
-              type="button"
-              aria-label="Add a step here"
-              title="Add a step here"
-              onClick={() => insert(source, target)}
-              className={lineButton}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-            </button>
-            {deletable !== false && (
-              <button
-                type="button"
-                aria-label="Remove this line"
-                title="Remove this line"
-                onClick={() => void deleteElements({ edges: [{ id }] })}
-                className={cn(lineButton, "hover:text-destructive")}
-              >
-                <Trash2 className="size-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </EdgeToolbar>
+          label={`Line from ${endTitle(getNode(source))} to ${endTitle(getNode(target))}`}
+          toolsRef={toolsRef}
+          onStay={stay}
+          onLeave={leave}
+          onInsert={() => insert(source, target)}
+          deletable={deletable !== false}
+        />
       )}
-      {!insert && passed !== undefined && (
-        <EdgeLabelRenderer>
-          <span
-            data-passed={passed}
-            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
-            className={cn(
-              "bg-card absolute rounded-full px-1.5 py-px text-[10px] leading-4 font-medium tabular-nums shadow-xs",
-              passed === 0 ? "text-muted-foreground" : "text-foreground",
-            )}
-          >
-            {passed === 0 ? "none" : passed === 1 ? "1 file" : `${passed} files`}
-          </span>
-        </EdgeLabelRenderer>
-      )}
+      {!insert && passed !== undefined && <PassedLabel passed={passed} x={labelX} y={labelY} />}
     </>
   );
 }

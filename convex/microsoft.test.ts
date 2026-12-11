@@ -30,6 +30,176 @@ let tokenScopes: string[] = [];
 let channelFiles: Record<string, unknown>[] = [];
 let channelHasRecordings = true;
 
+const notFound = () => Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
+
+/** A Graph item with the address it can be downloaded from; not found when missing. */
+const downloadable = (item: Record<string, unknown> | undefined, link: string) =>
+  item ? Response.json({ ...item, "@microsoft.graph.downloadUrl": link }) : notFound();
+
+/** Microsoft's token requests: a code for tokens, or the refresh token for new ones. */
+function tokenAnswer(form: URLSearchParams) {
+  tokenScopes.push(form.get("scope") ?? "");
+  if (
+    form.get("client_id") !== "ms-client-id" ||
+    form.get("client_secret") !== "ms-client-secret"
+  ) {
+    return new Response("no", { status: 401 });
+  }
+  if (form.get("grant_type") === "refresh_token") {
+    if (refuseRefresh || form.get("refresh_token") !== "refresh-1") {
+      return Response.json({ error: "invalid_grant" }, { status: 400 });
+    }
+    refreshes++;
+    return Response.json({
+      access_token: "access-2",
+      refresh_token: "refresh-1",
+      expires_in: 3600,
+    });
+  }
+  const code = form.get("code") ?? "";
+  if (!codes[code] || form.get("redirect_uri") !== "https://site.test/microsoft/callback") {
+    return Response.json({ error: "invalid_grant" }, { status: 400 });
+  }
+  return Response.json({
+    access_token: `access-${code}`,
+    refresh_token: "refresh-1",
+    expires_in: 3600,
+  });
+}
+
+/** Microsoft's search finds the member's own files and files shared with them. */
+const searchAnswer = () =>
+  Response.json({
+    value: [
+      { id: "own-hit", name: "Mine-20261118_170302-Meeting Recording.mp4" },
+      ...sharedFiles.map(({ driveId, item }) => ({
+        id: `hit-${item.id}`,
+        name: item.name,
+        remoteItem: { id: item.id, parentReference: { driveId } },
+      })),
+    ],
+  });
+
+const CHANNEL_ITEMS = `${GRAPH}/drives/drive-video/items/`;
+const MY_ITEMS = `${GRAPH}/me/drive/items/`;
+
+/** A recording in a channel's files. */
+function channelItem(url: string) {
+  const id = decodeURIComponent(url.slice(CHANNEL_ITEMS.length).split("?")[0]);
+  const found = channelFiles.find((file) => file.id === id);
+  return downloadable(found, `https://sharepoint.test/dl/${id}?t=channel`);
+}
+
+/** A file in someone else's OneDrive shared with the account. */
+function sharedItem(url: string) {
+  const [driveId, , itemId] = url
+    .slice(`${GRAPH}/drives/`.length)
+    .split("?")[0]
+    .split("/")
+    .map(decodeURIComponent);
+  const found = sharedFiles.find((one) => one.driveId === driveId && one.item.id === itemId);
+  return downloadable(found?.item, `https://onedrive.test/dl/${itemId}?t=shared`);
+}
+
+/** Watches on the OneDrive: made, renewed and stopped. */
+function subscriptionAnswer(url: string, init: RequestInit | undefined) {
+  const method = init?.method ?? "GET";
+  const body = init?.body ? JSON.parse(String(init.body)) : {};
+  subscriptions.push({ method, url, body });
+  if (method === "POST") {
+    return Response.json(
+      { id: "sub-1", expirationDateTime: body.expirationDateTime },
+      { status: 201 },
+    );
+  }
+  return method === "DELETE" ? new Response(null, { status: 204 }) : Response.json({ id: "sub-1" });
+}
+
+type GraphAnswer = (url: string, init: RequestInit | undefined, bearer: string) => Response;
+
+/** The Graph requests the backend makes, tried in order: [matches(url), answer]. */
+const GRAPH_ROUTES: [(url: string) => boolean, GraphAnswer][] = [
+  [
+    (url) => url === `${GRAPH}/me`,
+    (_, __, bearer) => {
+      const user = codes[bearer.replace("access-", "")] ?? Object.values(codes)[0];
+      return user ? Response.json(user) : new Response("no", { status: 401 });
+    },
+  ],
+  [
+    (url) => url === `${GRAPH}/me/drive/special/recordings`,
+    () =>
+      hasFolder
+        ? Response.json({ id: "folder-rec", name: "Recordings", folder: { childCount: 1 } })
+        : notFound(),
+  ],
+  [(url) => url === `${GRAPH}/me/drive/root:/Recordings`, notFound],
+  [(url) => url.startsWith(`${GRAPH}/me/drive/search(q='Recording')`), searchAnswer],
+  [
+    (url) => url.startsWith(`${GRAPH}/me/joinedTeams`),
+    () => Response.json({ value: [{ id: "team-video", displayName: "Video team" }] }),
+  ],
+  [
+    (url) => url.startsWith(`${GRAPH}/teams/team-video/channels?`),
+    () =>
+      Response.json({
+        value: [
+          { id: "19:general", displayName: "General" },
+          { id: "19:edits", displayName: "Edits" },
+        ],
+      }),
+  ],
+  [
+    (url) =>
+      url === `${GRAPH}/teams/team-video/channels/${encodeURIComponent("19:edits")}/filesFolder`,
+    () =>
+      Response.json({
+        id: "folder-edits",
+        name: "Edits",
+        folder: {},
+        parentReference: { driveId: "drive-video" },
+      }),
+  ],
+  [
+    (url) => url.startsWith(`${CHANNEL_ITEMS}folder-edits:/Recordings:/children`),
+    () => (channelHasRecordings ? Response.json({ value: channelFiles }) : notFound()),
+  ],
+  [(url) => url.startsWith(CHANNEL_ITEMS), channelItem],
+  [(url) => url.startsWith(`${GRAPH}/drives/`), sharedItem],
+  [
+    (url) => url.startsWith(`${MY_ITEMS}folder-rec/children`),
+    () => Response.json({ value: files }),
+  ],
+  [
+    (url) => url.startsWith(MY_ITEMS),
+    (url) => {
+      const id = decodeURIComponent(url.slice(MY_ITEMS.length));
+      const found = files.find((file) => file.id === id);
+      return downloadable(found, `https://onedrive.test/dl/${id}?t=fresh`);
+    },
+  ],
+  [(url) => url.startsWith(`${GRAPH}/subscriptions`), subscriptionAnswer],
+];
+
+/** Microsoft sign-in, Graph and the toolkit, as the backend reaches them. */
+async function microsoftFetch(input: string | URL, init?: RequestInit) {
+  const url = String(input);
+  if (url === `${LOGIN}/oauth2/v2.0/token`) {
+    return tokenAnswer(new URLSearchParams(String(init?.body ?? "")));
+  }
+  if (url.startsWith(GRAPH)) {
+    const bearer = String(new Headers(init?.headers).get("authorization")).replace("Bearer ", "");
+    if (!bearer.startsWith("access-")) return new Response("no", { status: 401 });
+    const route = GRAPH_ROUTES.find(([matches]) => matches(url));
+    return route ? route[1](url, init, bearer) : new Response("unknown", { status: 404 });
+  }
+  if (url.startsWith("https://toolkit.example/")) {
+    toolkitCalls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
+    return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
+  }
+  return new Response("unknown", { status: 404 });
+}
+
 beforeEach(() => {
   process.env.MICROSOFT_CLIENT_ID = "ms-client-id";
   process.env.MICROSOFT_CLIENT_SECRET = "ms-client-secret";
@@ -48,155 +218,7 @@ beforeEach(() => {
   tokenScopes = [];
   channelFiles = [];
   channelHasRecordings = true;
-  vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
-    const url = String(input);
-    const method = init?.method ?? "GET";
-    const headers = new Headers(init?.headers);
-    const bearer = String(headers.get("authorization")).replace("Bearer ", "");
-    if (url === `${LOGIN}/oauth2/v2.0/token`) {
-      const form = new URLSearchParams(String(init?.body ?? ""));
-      tokenScopes.push(form.get("scope") ?? "");
-      if (
-        form.get("client_id") !== "ms-client-id" ||
-        form.get("client_secret") !== "ms-client-secret"
-      ) {
-        return new Response("no", { status: 401 });
-      }
-      if (form.get("grant_type") === "refresh_token") {
-        if (refuseRefresh || form.get("refresh_token") !== "refresh-1") {
-          return Response.json({ error: "invalid_grant" }, { status: 400 });
-        }
-        refreshes++;
-        return Response.json({
-          access_token: "access-2",
-          refresh_token: "refresh-1",
-          expires_in: 3600,
-        });
-      }
-      if (
-        !codes[form.get("code") ?? ""] ||
-        form.get("redirect_uri") !== "https://site.test/microsoft/callback"
-      ) {
-        return Response.json({ error: "invalid_grant" }, { status: 400 });
-      }
-      return Response.json({
-        access_token: `access-${form.get("code")}`,
-        refresh_token: "refresh-1",
-        expires_in: 3600,
-      });
-    }
-    if (!bearer.startsWith("access-") && url.startsWith(GRAPH)) {
-      return new Response("no", { status: 401 });
-    }
-    if (url === `${GRAPH}/me`) {
-      const user = codes[bearer.replace("access-", "")] ?? Object.values(codes)[0];
-      return user ? Response.json(user) : new Response("no", { status: 401 });
-    }
-    if (url === `${GRAPH}/me/drive/special/recordings`) {
-      return hasFolder
-        ? Response.json({ id: "folder-rec", name: "Recordings", folder: { childCount: 1 } })
-        : Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-    }
-    if (url === `${GRAPH}/me/drive/root:/Recordings`) {
-      return Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-    }
-    if (url.startsWith(`${GRAPH}/me/drive/search(q='Recording')`)) {
-      // Microsoft's search finds the member's own files and files shared with them.
-      return Response.json({
-        value: [
-          { id: "own-hit", name: "Mine-20261118_170302-Meeting Recording.mp4" },
-          ...sharedFiles.map(({ driveId, item }) => ({
-            id: `hit-${item.id}`,
-            name: item.name,
-            remoteItem: { id: item.id, parentReference: { driveId } },
-          })),
-        ],
-      });
-    }
-    if (url.startsWith(`${GRAPH}/me/joinedTeams`)) {
-      return Response.json({ value: [{ id: "team-video", displayName: "Video team" }] });
-    }
-    if (url.startsWith(`${GRAPH}/teams/team-video/channels?`)) {
-      return Response.json({
-        value: [
-          { id: "19:general", displayName: "General" },
-          { id: "19:edits", displayName: "Edits" },
-        ],
-      });
-    }
-    if (
-      url === `${GRAPH}/teams/team-video/channels/${encodeURIComponent("19:edits")}/filesFolder`
-    ) {
-      return Response.json({
-        id: "folder-edits",
-        name: "Edits",
-        folder: {},
-        parentReference: { driveId: "drive-video" },
-      });
-    }
-    if (url.startsWith(`${GRAPH}/drives/drive-video/items/folder-edits:/Recordings:/children`)) {
-      return channelHasRecordings
-        ? Response.json({ value: channelFiles })
-        : Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-    }
-    if (url.startsWith(`${GRAPH}/drives/drive-video/items/`)) {
-      const id = decodeURIComponent(
-        url.slice(`${GRAPH}/drives/drive-video/items/`.length).split("?")[0],
-      );
-      const found = channelFiles.find((file) => file.id === id);
-      return found
-        ? Response.json({
-            ...found,
-            "@microsoft.graph.downloadUrl": `https://sharepoint.test/dl/${id}?t=channel`,
-          })
-        : Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-    }
-    if (url.startsWith(`${GRAPH}/drives/`)) {
-      const [driveId, , itemId] = url
-        .slice(`${GRAPH}/drives/`.length)
-        .split("?")[0]
-        .split("/")
-        .map(decodeURIComponent);
-      const found = sharedFiles.find((one) => one.driveId === driveId && one.item.id === itemId);
-      return found
-        ? Response.json({
-            ...found.item,
-            "@microsoft.graph.downloadUrl": `https://onedrive.test/dl/${itemId}?t=shared`,
-          })
-        : Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-    }
-    if (url.startsWith(`${GRAPH}/me/drive/items/folder-rec/children`)) {
-      return Response.json({ value: files });
-    }
-    if (url.startsWith(`${GRAPH}/me/drive/items/`)) {
-      const id = decodeURIComponent(url.slice(`${GRAPH}/me/drive/items/`.length));
-      const found = files.find((file) => file.id === id);
-      return found
-        ? Response.json({
-            ...found,
-            "@microsoft.graph.downloadUrl": `https://onedrive.test/dl/${id}?t=fresh`,
-          })
-        : Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-    }
-    if (url.startsWith(`${GRAPH}/subscriptions`)) {
-      const body = init?.body ? JSON.parse(String(init.body)) : {};
-      subscriptions.push({ method, url, body });
-      if (method === "POST") {
-        return Response.json(
-          { id: "sub-1", expirationDateTime: body.expirationDateTime },
-          { status: 201 },
-        );
-      }
-      return method === "DELETE"
-        ? new Response(null, { status: 204 })
-        : Response.json({ id: "sub-1" });
-    }
-    if (url.startsWith("https://toolkit.example/")) {
-      toolkitCalls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
-      return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
-    }
-    return new Response("unknown", { status: 404 });
-  });
+  vi.stubGlobal("fetch", microsoftFetch);
 });
 
 afterEach(() => {

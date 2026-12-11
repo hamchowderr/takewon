@@ -12,9 +12,15 @@ import {
   businessText,
 } from "@takewon/automation-core";
 import { v } from "convex/values";
+import type { FunctionReturnType } from "convex/server";
 import { components, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  internalAction,
+  internalMutation,
+  internalQuery,
+  type QueryCtx,
+} from "./_generated/server";
 import {
   type AgentPaused,
   agentStepTools,
@@ -43,6 +49,118 @@ const MAX_FILES = 50;
 const MAX_TRANSCRIPT = 200_000;
 const MAX_EARLIER = 20_000;
 
+type Run = Doc<"runs">;
+type TeamSettings = Doc<"teamSettings"> | null;
+type TeamAgent = Awaited<ReturnType<typeof publishedTeamAgent>>;
+
+/** The time zone of the person who started the run, or UTC. */
+async function timeZoneOf(ctx: QueryCtx, startedBy: Run["startedBy"]) {
+  if (!startedBy) return "UTC";
+  const profile = await ctx.db
+    .query("profiles")
+    .withIndex("by_user", (q) => q.eq("userId", startedBy as string))
+    .first();
+  return profile?.timeZone ?? "UTC";
+}
+
+/** Each file the step works on, with its kind, length and what is said in it. */
+async function filesWithWords(
+  ctx: QueryCtx,
+  organizationId: string,
+  files: ReturnType<typeof fileNames>,
+) {
+  const withWords = [];
+  for (const file of files) {
+    const heard = await wordsFor(ctx, organizationId, file.url);
+    withWords.push({
+      ...file,
+      kind: fileKindOf(file.url) ?? "other",
+      details: heard ? `${Math.round(heard.duration)} seconds long.` : "",
+      transcript: heard ? transcriptText(heard.words).slice(0, MAX_TRANSCRIPT) : "",
+    });
+  }
+  return withWords;
+}
+
+/** What an earlier step answered, or what its one job gave back. */
+async function earlierResult(ctx: QueryCtx, other: Doc<"runSteps">) {
+  if (other.answer !== undefined) return other.answer;
+  if (other.jobIds.length !== 1) return undefined;
+  return (await ctx.db.get(other.jobIds[0]))?.result;
+}
+
+/** A step's name: its label, or its kind's title, or its id. */
+function stepName(run: Run, nodeId: string) {
+  const node = (run.nodes as AutomationNode[]).find((each) => each.id === nodeId);
+  return node?.label ?? (node && nodeTypeOf(node)?.title) ?? nodeId;
+}
+
+/** What the run's earlier steps answered, by step name, the last 50. */
+async function earlierAnswers(ctx: QueryCtx, run: Run, steps: Doc<"runSteps">[], nodeId: string) {
+  const earlier = [];
+  for (const other of steps) {
+    if (other.status !== "done" || other.nodeId === nodeId || isFileStep(other)) continue;
+    const result = await earlierResult(ctx, other);
+    if (result === undefined || result === null) continue;
+    const text = typeof result === "string" ? result : JSON.stringify(result);
+    earlier.push({
+      step: stepName(run, other.nodeId).slice(0, 200),
+      result: text.slice(0, MAX_EARLIER),
+    });
+  }
+  return earlier.slice(-50);
+}
+
+/** The automation's live version when the run started. */
+async function automationVersionAt(ctx: QueryCtx, run: Run): Promise<number | null> {
+  for await (const version of ctx.db
+    .query("automationVersions")
+    .withIndex("by_automation_and_number", (q) => q.eq("automationId", run.automationId))
+    .order("desc")) {
+    if (version._creationTime <= run._creationTime) return version.number;
+  }
+  return null;
+}
+
+/** A paused run picked up with its tool's result carries on; otherwise it starts. */
+function resumeOf(pause: Doc<"runSteps">["agentPause"]) {
+  if (!pause?.pickedUpAt) return {};
+  return {
+    resume: { runId: pause.runId, toolCallId: pause.toolCallId, result: pause.result ?? null },
+  };
+}
+
+/** The team's own instructions, then what it said about its business. */
+function teamInstructionsOf(agent: TeamAgent, team: TeamSettings) {
+  return [
+    agent?.content.instructions ?? team?.agent?.houseRules ?? "",
+    businessText(team?.business) ?? "",
+  ]
+    .filter((part) => part.trim())
+    .join("\n\n")
+    .slice(0, 8000);
+}
+
+function skillsOf(agent: TeamAgent) {
+  return (agent?.content.skills ?? []).map((skill) => ({
+    name: skill.name,
+    description: skill.description,
+    instructions: skill.instructions,
+    references: (skill.references ?? []).map(({ path, content }) => ({ path, content })),
+  }));
+}
+
+function brandKitText(brand: Awaited<ReturnType<typeof brandOfRun>>) {
+  return BRAND_KEYS.filter((key) => brand[key])
+    .map((key) => `${BRAND_WORDS[key]}: ${brand[key]}`)
+    .join("\n");
+}
+
+function goalsText(team: TeamSettings) {
+  const kinds = team?.contentGoals?.kinds ?? [];
+  return kinds.length ? `Makes ${kinds.join(", ")}.` : "";
+}
+
 /** What the agent is asked, for a step waiting at "think". */
 export const load = internalQuery({
   args: { runStepId: v.id("runSteps") },
@@ -60,138 +178,86 @@ export const load = internalQuery({
     const filled = await filledPrompt(ctx, run, node, byNode, step.agentFile);
     if ("problem" in filled) return { problem: filled.problem };
 
-    const settings = agentStepSettings(node.input);
-    const team = await ctx.db
-      .query("teamSettings")
-      .withIndex("by_organization", (q) => q.eq("organizationId", run.organizationId))
-      .first();
-    const teamName =
-      (await ctx.runQuery(components.betterAuth.deletion.teamName, {
-        organizationId: run.organizationId,
-      })) ?? "the team";
-    const client = run.clientId ? await ctx.db.get(run.clientId) : null;
-    const profile = run.startedBy
-      ? await ctx.db
-          .query("profiles")
-          .withIndex("by_user", (q) => q.eq("userId", run.startedBy as string))
-          .first()
-      : null;
-    const agent = await publishedTeamAgent(ctx, run.organizationId);
-    const brand = await brandOfRun(ctx, run);
-
+    const parts = await teamParts(ctx, run);
     const files = fileNames(step.outputs.slice(0, MAX_FILES));
-    const withWords = [];
-    for (const file of files) {
-      const heard = await wordsFor(ctx, run.organizationId, file.url);
-      withWords.push({
-        ...file,
-        kind: fileKindOf(file.url) ?? "other",
-        details: heard ? `${Math.round(heard.duration)} seconds long.` : "",
-        transcript: heard ? transcriptText(heard.words).slice(0, MAX_TRANSCRIPT) : "",
-      });
-    }
-    const earlier = [];
-    for (const other of steps) {
-      if (other.status !== "done" || other.nodeId === node.id || isFileStep(other)) continue;
-      const only =
-        other.answer === undefined && other.jobIds.length === 1
-          ? await ctx.db.get(other.jobIds[0])
-          : null;
-      const result = other.answer ?? only?.result;
-      if (result === undefined || result === null) continue;
-      const otherNode = (run.nodes as AutomationNode[]).find((each) => each.id === other.nodeId);
-      earlier.push({
-        step: (
-          otherNode?.label ??
-          (otherNode && nodeTypeOf(otherNode)?.title) ??
-          other.nodeId
-        ).slice(0, 200),
-        result: (typeof result === "string" ? result : JSON.stringify(result)).slice(
-          0,
-          MAX_EARLIER,
-        ),
-      });
-    }
-
-    // The automation's live version when the run started.
-    let automationVersion: number | null = null;
-    for await (const version of ctx.db
-      .query("automationVersions")
-      .withIndex("by_automation_and_number", (q) => q.eq("automationId", run.automationId))
-      .order("desc")) {
-      if (version._creationTime <= run._creationTime) {
-        automationVersion = version.number;
-        break;
-      }
-    }
-
-    const pause = step.agentPause;
+    const context = {
+      forWhom: parts.client?.name ?? `${parts.teamName}'s own brand`,
+      brief: (await briefOf(ctx, await startingItemOf(ctx, run))).slice(0, 4000),
+      brandKit: brandKitText(parts.brand),
+      platforms: parts.team?.contentGoals?.apps ?? [],
+      goals: goalsText(parts.team),
+      files: await filesWithWords(ctx, run.organizationId, files),
+      earlier: await earlierAnswers(ctx, run, steps, node.id),
+    };
     return {
-      ran: { teamVersion: agent?.number ?? null, automationVersion },
-      // A paused run picked up with its tool's result carries on; otherwise it starts.
-      ...(pause?.pickedUpAt
-        ? {
-            resume: {
-              runId: pause.runId,
-              toolCallId: pause.toolCallId,
-              result: pause.result ?? null,
-            },
-          }
-        : {}),
+      ran: {
+        teamVersion: parts.agent?.number ?? null,
+        automationVersion: await automationVersionAt(ctx, run),
+      },
+      ...resumeOf(step.agentPause),
       askedBy: run.startedBy ?? "automation",
       organizationId: run.organizationId,
       files,
-      timeZone: profile?.timeZone ?? "UTC",
+      timeZone: parts.timeZone,
       request: {
-        team: teamName.slice(0, 200),
-        automation: run.automationName.slice(0, 200),
-        step: (node.label ?? "Agent").slice(0, 200),
+        ...stepRequest(run, step, node, parts),
         prompt: filled.prompt,
-        instructions: settings.instructions,
-        answer: settings.answer,
-        fields: settings.fields,
-        maxRounds: settings.maxRounds,
-        ...(team?.agent?.model ? { model: team.agent.model } : {}),
-        ...(settings.fallbackModel ? { fallbackModel: settings.fallbackModel } : {}),
-        tools: agentStepTools(node),
-        // Memory for this automation; a test of the step reads it but adds nothing.
-        ...(settings.memory ? { memory: { automation: run.automationId, write: !run.test } } : {}),
-        trace: {
-          run: run._id,
-          step: step._id,
-          ...(step.agentTraceId ? { traceId: step.agentTraceId } : {}),
-        },
-        // The team's own instructions, then what it said about its business.
-        teamInstructions: [
-          agent?.content.instructions ?? team?.agent?.houseRules ?? "",
-          businessText(team?.business) ?? "",
-        ]
-          .filter((part) => part.trim())
-          .join("\n\n")
-          .slice(0, 8000),
-        skills: (agent?.content.skills ?? []).map((skill) => ({
-          name: skill.name,
-          description: skill.description,
-          instructions: skill.instructions,
-          references: (skill.references ?? []).map(({ path, content }) => ({ path, content })),
-        })),
-        context: {
-          forWhom: client?.name ?? `${teamName}'s own brand`,
-          brief: (await briefOf(ctx, await startingItemOf(ctx, run))).slice(0, 4000),
-          brandKit: BRAND_KEYS.filter((key) => brand[key])
-            .map((key) => `${BRAND_WORDS[key]}: ${brand[key]}`)
-            .join("\n"),
-          platforms: team?.contentGoals?.apps ?? [],
-          goals: team?.contentGoals?.kinds.length
-            ? `Makes ${team.contentGoals.kinds.join(", ")}.`
-            : "",
-          files: withWords,
-          earlier: earlier.slice(-50),
-        },
+        context,
       },
     };
   },
 });
+
+/** Who the run is for: the team, its settings and agent, the client, the brand. */
+async function teamParts(ctx: QueryCtx, run: Run) {
+  const team = await ctx.db
+    .query("teamSettings")
+    .withIndex("by_organization", (q) => q.eq("organizationId", run.organizationId))
+    .first();
+  const teamName =
+    (await ctx.runQuery(components.betterAuth.deletion.teamName, {
+      organizationId: run.organizationId,
+    })) ?? "the team";
+  return {
+    team,
+    teamName,
+    client: run.clientId ? await ctx.db.get(run.clientId) : null,
+    timeZone: await timeZoneOf(ctx, run.startedBy),
+    agent: await publishedTeamAgent(ctx, run.organizationId),
+    brand: await brandOfRun(ctx, run),
+  };
+}
+
+/** The step's settings, the team's instructions and skills, and where to trace it. */
+function stepRequest(
+  run: Run,
+  step: Doc<"runSteps">,
+  node: AutomationNode,
+  { team, teamName, agent }: Awaited<ReturnType<typeof teamParts>>,
+) {
+  const settings = agentStepSettings(node.input);
+  return {
+    team: teamName.slice(0, 200),
+    automation: run.automationName.slice(0, 200),
+    step: (node.label ?? "Agent").slice(0, 200),
+    instructions: settings.instructions,
+    answer: settings.answer,
+    fields: settings.fields,
+    maxRounds: settings.maxRounds,
+    ...(team?.agent?.model ? { model: team.agent.model } : {}),
+    ...(settings.fallbackModel ? { fallbackModel: settings.fallbackModel } : {}),
+    tools: agentStepTools(node),
+    // Memory for this automation; a test of the step reads it but adds nothing.
+    ...(settings.memory ? { memory: { automation: run.automationId, write: !run.test } } : {}),
+    trace: {
+      run: run._id,
+      step: step._id,
+      ...(step.agentTraceId ? { traceId: step.agentTraceId } : {}),
+    },
+    teamInstructions: teamInstructionsOf(agent, team),
+    skills: skillsOf(agent),
+  };
+}
 
 /** "Wednesday, December 2, 2026 at 1:20 PM" in a time zone, or in UTC when it is unknown. */
 export function nowIn(timeZone: string, at = Date.now()): string {
@@ -217,15 +283,97 @@ class StepError extends Error {
   }
 }
 
+type Loaded = Exclude<
+  NonNullable<FunctionReturnType<typeof internal.agentStep.load>>,
+  { problem: unknown }
+>;
+type Outcome =
+  | { answer: Record<string, unknown>; files: { name: string; url: string }[] }
+  | { error: string; tryAgain: boolean };
+type AgentReply = {
+  answer?: unknown;
+  paused?: AgentPaused;
+  usage?: unknown;
+  model?: unknown;
+  rounds?: unknown;
+  traceId?: unknown;
+} | null;
+/** What one call to the agent came to, for the step's history. */
+type Call = {
+  outcome: "answered" | "paused" | "failed";
+  rounds?: number;
+  model?: string;
+  traceId?: string;
+  error?: string;
+};
+
+const NOT_SET_UP =
+  "The agent is not set up on this dashboard yet. Whoever runs the dashboard sets AGENT_URL and MASTRA_JWT_SECRET for Convex.";
+
+/** The request as sent: the loaded one with the time where the person is. */
+function requestBody(loaded: Loaded) {
+  return {
+    ...loaded.request,
+    organizationId: loaded.organizationId,
+    context: {
+      ...loaded.request.context,
+      now: nowIn(loaded.timeZone),
+      timeZone: loaded.timeZone,
+    },
+  };
+}
+
+/** Sends the step to the agent server, starting it or carrying on a paused one. */
+async function askAgent(
+  agent: { url: string; secret: string },
+  loaded: Loaded,
+  request: { body: object; text: string },
+): Promise<{ response: Response; reply: AgentReply }> {
+  const path = loaded.resume ? "/takewon/agent-step/resume" : "/takewon/agent-step";
+  let response: Response;
+  try {
+    response = await fetch(new URL(path, agent.url), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${await signAgentToken(agent.secret, loaded.askedBy)}`,
+      },
+      body: loaded.resume
+        ? JSON.stringify({ ...request.body, resume: loaded.resume })
+        : request.text,
+      signal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
+    });
+  } catch {
+    throw new StepError("The agent could not be reached.", true);
+  }
+  const reply = (await response.json().catch(() => null)) as AgentReply;
+  return { response, reply };
+}
+
+/** Keeps the rounds, model and trace the agent reported. */
+function noteReply(call: Call, reply: AgentReply) {
+  if (typeof reply?.rounds === "number") call.rounds = reply.rounds;
+  if (typeof reply?.model === "string") call.model = reply.model.slice(0, 100);
+  if (typeof reply?.traceId === "string" && /^[0-9a-f]{1,32}$/.test(reply.traceId)) {
+    call.traceId = reply.traceId;
+  }
+}
+
+/** The tool call the agent paused on, as the step keeps it. */
+function pausedOn(paused: AgentPaused) {
+  return {
+    runId: String(paused.runId),
+    toolCallId: String(paused.toolCallId),
+    tool: String(paused.tool),
+    input: paused.input ?? {},
+  };
+}
+
 /** Asks the agent server for the step's answer, within the run's AI limit. */
 export const run = internalAction({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const finish = (
-      outcome:
-        | { answer: Record<string, unknown>; files: { name: string; url: string }[] }
-        | { error: string; tryAgain: boolean },
-    ) =>
+    const finish = (outcome: Outcome) =>
       ctx.runMutation(internal.agentStep.finish, {
         runStepId: args.runStepId as Id<"runSteps">,
         outcome,
@@ -239,22 +387,10 @@ export const run = internalAction({
     const url = process.env.AGENT_URL;
     const secret = process.env.MASTRA_JWT_SECRET;
     if (!url || !secret) {
-      await finish({
-        error:
-          "The agent is not set up on this dashboard yet. Whoever runs the dashboard sets AGENT_URL and MASTRA_JWT_SECRET for Convex.",
-        tryAgain: false,
-      });
+      await finish({ error: NOT_SET_UP, tryAgain: false });
       return;
     }
-    const body = {
-      ...loaded.request,
-      organizationId: loaded.organizationId,
-      context: {
-        ...loaded.request.context,
-        now: nowIn(loaded.timeZone),
-        timeZone: loaded.timeZone,
-      },
-    };
+    const body = requestBody(loaded);
     const text = JSON.stringify(body);
     // Each round reads the whole request again, so the guess grows with the rounds.
     const held = await ctx.runMutation(internal.aiSpend.hold, {
@@ -267,63 +403,25 @@ export const run = internalAction({
     }
     let spent = 0;
     const startedAt = Date.now();
-    // What this call to the agent came to, for the step's history.
-    const call: {
-      outcome: "answered" | "paused" | "failed";
-      rounds?: number;
-      model?: string;
-      traceId?: string;
-      error?: string;
-    } = { outcome: "failed" };
+    const call: Call = { outcome: "failed" };
     try {
-      let response: Response;
-      const path = loaded.resume ? "/takewon/agent-step/resume" : "/takewon/agent-step";
-      try {
-        response = await fetch(new URL(path, url), {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            authorization: `Bearer ${await signAgentToken(secret, loaded.askedBy)}`,
-          },
-          body: loaded.resume ? JSON.stringify({ ...body, resume: loaded.resume }) : text,
-          signal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
-        });
-      } catch {
-        throw new StepError("The agent could not be reached.", true);
-      }
-      const result = (await response.json().catch(() => null)) as {
-        answer?: unknown;
-        paused?: AgentPaused;
-        usage?: unknown;
-        model?: unknown;
-        rounds?: unknown;
-        traceId?: unknown;
-      } | null;
-      if (result) spent = answerCost(result);
-      if (typeof result?.rounds === "number") call.rounds = result.rounds;
-      if (typeof result?.model === "string") call.model = result.model.slice(0, 100);
-      if (typeof result?.traceId === "string" && /^[0-9a-f]{1,32}$/.test(result.traceId)) {
-        call.traceId = result.traceId;
-      }
-      if (response.ok && result?.paused) {
+      const { response, reply } = await askAgent({ url, secret }, loaded, { body, text });
+      if (reply) spent = answerCost(reply);
+      noteReply(call, reply);
+      if (response.ok && reply?.paused) {
         call.outcome = "paused";
         // The agent called one of the dashboard's tools: the step waits for it.
         await ctx.runMutation(internal.agentStep.paused, {
           runStepId: args.runStepId,
-          paused: {
-            runId: String(result.paused.runId),
-            toolCallId: String(result.paused.toolCallId),
-            tool: String(result.paused.tool),
-            input: result.paused.input ?? {},
-          },
+          paused: pausedOn(reply.paused),
         });
         return;
       }
-      if (!response.ok || !result?.answer || typeof result.answer !== "object") {
+      if (!response.ok || !reply?.answer || typeof reply.answer !== "object") {
         throw new StepError("The agent did not answer.", response.status >= 500);
       }
       call.outcome = "answered";
-      await finish({ answer: result.answer as Record<string, unknown>, files: loaded.files });
+      await finish({ answer: reply.answer as Record<string, unknown>, files: loaded.files });
     } catch (error) {
       if (!(error instanceof StepError)) throw error;
       call.error = error.message;
