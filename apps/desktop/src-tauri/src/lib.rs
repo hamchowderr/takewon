@@ -55,6 +55,7 @@ const OPEN_AT_LOGIN: &str = "open-at-login";
 const BACK_UP: &str = "back-up";
 const SHOW_BACKUPS: &str = "show-backups";
 const UPDATE: &str = "update";
+const CHECK_UPDATES: &str = "check-updates";
 const KEEP_RUNNING: &str = "keep-running";
 /// Opening at sign-in starts the app in the tray, without the window.
 const HIDDEN: &str = "--hidden";
@@ -718,6 +719,13 @@ fn show_window(app: &AppHandle) {
 fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let show = MenuItem::with_id(app, SHOW, format!("Open {NAME}"), true, None::<&str>)?;
     let switch = MenuItem::with_id(app, SWITCH, format!("Switch {NAME}…"), true, None::<&str>)?;
+    let check = MenuItem::with_id(
+        app,
+        CHECK_UPDATES,
+        format!("Check for updates (version {})", app.package_info().version),
+        true,
+        None::<&str>,
+    )?;
     let quit = PredefinedMenuItem::quit(app, Some(&format!("Quit {NAME}")))?;
     let menu = Menu::with_items(app, &[&show, &switch])?;
     if let Some(version) = app.state::<updates::Ready>().version() {
@@ -777,6 +785,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         closing_prefs(app).keep_running,
         None::<&str>,
     )?)?;
+    menu.append(&check)?;
     menu.append(&quit)?;
     Ok(menu)
 }
@@ -819,14 +828,35 @@ fn keep_up_to_date(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(updates::FIRST).await;
         loop {
-            // A failed check (offline, feed not there yet) just waits for the next one.
-            if let Ok(Some(version)) = updates::check(&app).await {
+            let result = updates::check(&app).await;
+            updates::record(&app, &result);
+            if let Ok(Some(version)) = &result {
                 refresh_tray(&app);
-                let (title, body) = updates::ready_note(NAME, &version);
+                let (title, body) = updates::ready_note(NAME, version);
                 let _ = app.notification().builder().title(title).body(body).show();
             }
-            tokio::time::sleep(updates::EVERY).await;
+            // A failed check (offline, feed not there yet) tries again sooner.
+            let wait = if result.is_err() {
+                updates::RETRY
+            } else {
+                updates::EVERY
+            };
+            tokio::time::sleep(wait).await;
         }
+    });
+}
+
+/// "Check for updates" from the tray: looks now and always says what it found.
+fn check_updates_now(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = updates::check(&app).await;
+        updates::record(&app, &result);
+        refresh_tray(&app);
+        let waiting = app.state::<updates::Ready>().version();
+        let current = app.package_info().version.to_string();
+        let (title, body) = updates::check_note(NAME, &current, waiting.as_deref(), &result);
+        let _ = app.notification().builder().title(title).body(body).show();
     });
 }
 
@@ -1484,6 +1514,7 @@ pub fn run() {
                 SHOW => show_window(app),
                 KEEP_AWAKE | OPEN_AT_LOGIN => toggle(app, event.id().as_ref()),
                 KEEP_RUNNING => toggle_keep_running(app),
+                CHECK_UPDATES => check_updates_now(app),
                 UPDATE => {
                     if let Err(why) = updates::install(app) {
                         let _ = app
