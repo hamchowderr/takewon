@@ -71,69 +71,33 @@ export function chatRoutes(http: HttpRouter): void {
     }),
   });
 
-  // Slack events the dashboard passes on from /api/slack/events: replies in a review's
-  // Slack thread. Checked with the workspace's own signing secret, not the agent token.
-  http.route({
-    path: "/slack/events",
-    method: "POST",
-    handler: httpAction(async (ctx, request) => {
-      const status = await ctx.runAction(internal.slackReview.takeEvent, {
-        body: await request.text(),
-        timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
-        signature: request.headers.get("x-slack-signature") ?? "",
-        now: Date.now(),
-      });
-      return new Response(null, { status });
-    }),
-  });
-
-  // Someone opened the upload page's card in Slack: Slack asks what its side panel shows.
-  // Passed on from /api/slack/events; checked with the workspace's own signing secret.
-  http.route({
-    path: "/slack/entity-details",
-    method: "POST",
-    handler: httpAction(async (ctx, request) => {
-      const status = await ctx.runAction(internal.chatUploads.takeEntityDetails, {
-        body: await request.text(),
-        timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
-        signature: request.headers.get("x-slack-signature") ?? "",
-        now: Date.now(),
-      });
-      return new Response(null, { status });
-    }),
-  });
-
-  // A video or recording sent to the Slack app: copied into the team's bucket. Passed on
-  // from /api/slack/events; checked with the workspace's own signing secret.
-  http.route({
-    path: "/slack/files",
-    method: "POST",
-    handler: httpAction(async (ctx, request) => {
-      const status = await ctx.runAction(internal.slackFiles.takeEvent, {
-        body: await request.text(),
-        timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
-        signature: request.headers.get("x-slack-signature") ?? "",
-        now: Date.now(),
-      });
-      return new Response(null, { status });
-    }),
-  });
-
-  // Approve or Send back pressed on an alert in Slack, passed on from /api/slack/events.
-  // Checked with the workspace's own signing secret.
-  http.route({
-    path: "/slack/actions",
-    method: "POST",
-    handler: httpAction(async (ctx, request) => {
-      const status = await ctx.runAction(internal.chatAlertPresses.takeSlackPress, {
-        body: await request.text(),
-        timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
-        signature: request.headers.get("x-slack-signature") ?? "",
-        now: Date.now(),
-      });
-      return new Response(null, { status });
-    }),
-  });
+  // What Slack sends to the app, passed on by the dashboard from /api/slack/events. Each
+  // is checked with the workspace's own signing secret, not the agent token.
+  const fromSlack = [
+    // Replies in a review's Slack thread.
+    ["/slack/events", internal.slackReview.takeEvent],
+    // Someone opened the upload page's card in Slack: what its side panel shows.
+    ["/slack/entity-details", internal.chatUploads.takeEntityDetails],
+    // A video or recording sent to the Slack app: copied into the team's bucket.
+    ["/slack/files", internal.slackFiles.takeEvent],
+    // Approve or Send back pressed on an alert in Slack.
+    ["/slack/actions", internal.chatAlertPresses.takeSlackPress],
+  ] as const;
+  for (const [path, take] of fromSlack) {
+    http.route({
+      path,
+      method: "POST",
+      handler: httpAction(async (ctx, request) => {
+        const status = await ctx.runAction(take, {
+          body: await request.text(),
+          timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
+          signature: request.headers.get("x-slack-signature") ?? "",
+          now: Date.now(),
+        });
+        return new Response(null, { status });
+      }),
+    });
+  }
 
   // A message written in a Discord thread, handed over by the agent server's Gateway
   // connection: a teammate's reply in a review's thread comes into the review. Only a
