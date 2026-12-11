@@ -28,7 +28,7 @@ import {
 } from "@/lib/toolkit-agent-prompt";
 
 import { OpenInAiApps } from "./ai-apps";
-import { RunsSettings } from "./settings-view";
+import { RunsSettings } from "./runs-settings";
 import { SettingRow, SettingsSection } from "./settings-shell";
 
 const COMPOSE_GUIDE = `${FORK_REPO}/blob/main/docker-compose.md`;
