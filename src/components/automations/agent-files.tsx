@@ -13,19 +13,6 @@ import { RunStatusBadge, shownStatus } from "./run-status";
 
 type AgentFile = NonNullable<RunDetails["steps"][number]["files"]>[number];
 
-/** How far an Agent step set to once per file has got, as one line under its name. */
-export function agentFilesSentence(files: AgentFile[], status: string): string {
-  const asking = files.filter((file) => file.status === "waiting_approval").length;
-  if (asking > 0) {
-    return `Waiting for someone to approve a tool the agent wants to use, for ${asking} ${asking === 1 ? "file" : "files"}.`;
-  }
-  const answered = files.filter((file) => file.status === "done").length;
-  const of = `${answered} of ${files.length} ${files.length === 1 ? "file" : "files"}`;
-  if (status === "running") return `Answered for ${of} so far.`;
-  if (status === "failed") return "No file got an answer.";
-  return `Answered for ${of}.`;
-}
-
 /**
  * Each file an Agent step set to once per file worked on: how it went, what the agent
  * answered for it, and a tool waiting for someone to approve it.
