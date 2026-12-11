@@ -125,8 +125,10 @@ export function readGuide(source: string): StyleFindings {
   return findings;
 }
 
-function fromYaml(yaml: Record<string, Yaml>): StyleFindings {
-  const findings: StyleFindings = structuredClone(NO_FINDINGS);
+type YamlMap = Record<string, Yaml>;
+
+/** The guide's name, description, motto, logo and link. */
+function yamlBasics(yaml: YamlMap, findings: StyleFindings) {
   const name = text(yaml.name);
   if (name) findings.name = name.slice(0, 80);
   const description = text(yaml.description);
@@ -140,29 +142,35 @@ function fromYaml(yaml: Record<string, Yaml>): StyleFindings {
   }
   const link = text(yaml.url) ?? text(yaml.website) ?? text(yaml.link);
   if (link && /^https?:\/\//.test(link)) findings.link = link;
+}
 
-  const named: { name: string; hex: string }[] = [];
-  const all: string[] = [];
-  if (isMap(yaml.colors)) {
-    for (const [key, value] of Object.entries(yaml.colors)) {
-      const hex = typeof value === "string" ? normalizeColor(value) : null;
-      if (!hex) continue;
-      named.push({ name: key, hex });
-      all.push(hex);
-    }
-  }
-  findings.colors = pickColors(named, countColors(all));
+/** Every colour the guide names, by its name. */
+function yamlColors(colors: Yaml | undefined): { name: string; hex: string }[] {
+  if (!isMap(colors)) return [];
+  return Object.entries(colors).flatMap(([name, value]) => {
+    const hex = typeof value === "string" ? normalizeColor(value) : null;
+    return hex ? [{ name, hex }] : [];
+  });
+}
 
-  if (isMap(yaml.typography)) {
-    for (const [role, value] of Object.entries(yaml.typography)) {
-      const family = isMap(value) ? (text(value.fontFamily) ?? text(value.font)) : text(value);
-      const font = family ? cleanFontName(family.split(",")[0]!) : null;
-      if (!font) continue;
-      if (!findings.fonts.heading && /display|headline|heading|title|h1/i.test(role))
-        findings.fonts.heading = font;
-      if (!findings.fonts.body && /body|text|paragraph/i.test(role)) findings.fonts.body = font;
-    }
+/** The heading and body fonts, from the roles the guide's typography names. */
+function yamlFonts(typography: Yaml | undefined, fonts: StyleFindings["fonts"]) {
+  if (!isMap(typography)) return;
+  for (const [role, value] of Object.entries(typography)) {
+    const family = isMap(value) ? (text(value.fontFamily) ?? text(value.font)) : text(value);
+    const font = family ? cleanFontName(family.split(",")[0]!) : null;
+    if (!font) continue;
+    if (!fonts.heading && /display|headline|heading|title|h1/i.test(role)) fonts.heading = font;
+    if (!fonts.body && /body|text|paragraph/i.test(role)) fonts.body = font;
   }
+}
+
+function fromYaml(yaml: YamlMap): StyleFindings {
+  const findings: StyleFindings = structuredClone(NO_FINDINGS);
+  yamlBasics(yaml, findings);
+  const named = yamlColors(yaml.colors);
+  findings.colors = pickColors(named, countColors(named.map(({ hex }) => hex)));
+  yamlFonts(yaml.typography, findings.fonts);
   if (isMap(yaml.handles)) {
     for (const platform of SOCIAL_PLATFORMS) {
       const value = text(yaml.handles[platform]);
