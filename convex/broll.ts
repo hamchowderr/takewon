@@ -49,7 +49,7 @@ import { enqueueJob, pump } from "./lib/queue";
 import { mayPass, PickError, wordsOfVideo } from "./moments";
 import { enqueueAll } from "./lib/runToolkitStep";
 import { failStep } from "./lib/runNodes";
-import { stepsByNode } from "./lib/runSteps";
+import { stepAt, stepsByNode } from "./lib/runSteps";
 
 /**
  * B-Roll (automation-core broll.ts has the rules).
@@ -559,10 +559,9 @@ interface WorkVideo {
 }
 
 async function loadStep(ctx: QueryCtx, runStepId: Id<"runSteps">, stage: "match" | "look") {
-  const step = await ctx.db.get(runStepId);
-  if (!step || step.status !== "running" || step.stage !== stage) return null;
-  const run = await ctx.db.get(step.runId);
-  if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+  const found = await stepAt(ctx, runStepId, stage);
+  if (!found) return null;
+  const { step, run } = found;
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
   if (!node || node.kind !== "broll") return null;
   return { step, run, node };

@@ -35,7 +35,7 @@ import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
 import { signAgentToken } from "./reviewAgent";
 import { failStep } from "./lib/runNodes";
-import { stepsByNode } from "./lib/runSteps";
+import { stepAt, stepsByNode } from "./lib/runSteps";
 
 /**
  * The "pick" stage of the Best Moments and Chapters steps (see lib/moments.ts): gets each
@@ -68,10 +68,9 @@ const ANSWER_DAYS = 30;
 export const loadPick = internalQuery({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "pick") return null;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+    const found = await stepAt(ctx, args.runStepId, "pick");
+    if (!found) return null;
+    const { step, run } = found;
     const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
     if (
       !node ||
@@ -190,10 +189,9 @@ export const finishPick = internalMutation({
     tryAgain: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "pick") return;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return;
+    const found = await stepAt(ctx, args.runStepId, "pick");
+    if (!found) return;
+    const { step, run } = found;
     if (args.error !== undefined && args.tryAgain) {
       if (await bookAgentRetry(ctx, run, step, args.error, "pick")) return;
     }

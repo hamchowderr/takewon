@@ -1,5 +1,4 @@
 import {
-  sourceKey,
   teamFolder,
   toSrt,
   translatedSubtitleCues,
@@ -13,9 +12,9 @@ import { TranslateError, translateVideo } from "./captionTranslation";
 import { BucketError, bucketOf, putText } from "./lib/bucket";
 import { wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
-import { finishSubtitles } from "./lib/subtitles";
+import { finishSubtitles, keptTranslation } from "./lib/subtitles";
 import { failStep } from "./lib/runNodes";
-import { stepsByNode } from "./lib/runSteps";
+import { stepAt, stepsByNode } from "./lib/runSteps";
 
 /**
  * The "translate" stage of a Translate Subtitles step (see lib/subtitles.ts): each video's
@@ -29,22 +28,13 @@ const FOLDER = "Subtitles/";
 export const load = internalQuery({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "translate") return null;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+    const found = await stepAt(ctx, args.runStepId, "translate");
+    if (!found) return null;
+    const { step, run } = found;
     const files = [];
     for (const file of step.subtitles ?? []) {
       const heard = await wordsFor(ctx, run.organizationId, file.source);
-      const kept = await ctx.db
-        .query("captionTranslations")
-        .withIndex("by_source_and_language", (q) =>
-          q
-            .eq("organizationId", run.organizationId)
-            .eq("source", sourceKey(file.source))
-            .eq("language", file.language),
-        )
-        .first();
+      const kept = await keptTranslation(ctx, run.organizationId, file.source, file.language);
       files.push({ ...file, words: heard?.words ?? [], kept: kept?.lines ?? null });
     }
     return {
@@ -67,10 +57,9 @@ const written = v.object({
 export const done = internalMutation({
   args: { runStepId: v.id("runSteps"), subtitles: v.array(written), silent: v.number() },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "translate") return;
-    const run = await ctx.db.get(step.runId);
-    if (!run) return;
+    const found = await stepAt(ctx, args.runStepId, "translate", { live: false });
+    if (!found) return;
+    const { step, run } = found;
     const note =
       args.silent > 0
         ? args.silent === 1
@@ -85,10 +74,9 @@ export const done = internalMutation({
 export const fail = internalMutation({
   args: { runStepId: v.id("runSteps"), message: v.string() },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "translate") return;
-    const run = await ctx.db.get(step.runId);
-    if (!run) return;
+    const found = await stepAt(ctx, args.runStepId, "translate", { live: false });
+    if (!found) return;
+    const { step, run } = found;
     await failStep(ctx, run, step, await stepsByNode(ctx, run._id), args.message);
     await advance(ctx, run._id);
   },

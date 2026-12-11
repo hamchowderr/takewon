@@ -12,3 +12,21 @@ export async function stepsByNode(
     .take(200);
   return new Map(steps.map((other) => [other.nodeId, other]));
 }
+
+/**
+ * A step still running at `stage`, with its run; null once either has moved on. With
+ * `live` (the default) the run must also still be running or waiting.
+ */
+export async function stepAt(
+  ctx: Pick<QueryCtx, "db">,
+  runStepId: Id<"runSteps">,
+  stage: string,
+  { live = true }: { live?: boolean } = {},
+): Promise<{ step: Doc<"runSteps">; run: Doc<"runs"> } | null> {
+  const step = await ctx.db.get(runStepId);
+  if (!step || step.status !== "running" || step.stage !== stage) return null;
+  const run = await ctx.db.get(step.runId);
+  if (!run) return null;
+  if (live && run.status !== "running" && run.status !== "waiting") return null;
+  return { step, run };
+}
