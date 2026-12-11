@@ -174,6 +174,17 @@ describe("reading a website", () => {
     expect(plain.fonts).toEqual({ heading: "Oswald", body: "Lato" });
   });
 
+  it("ranks fonts by use when no rule names a heading or body, a Google Fonts link counting twice", () => {
+    const counted = readSite({
+      html: '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora">',
+      css: [".a{font-family:Mulish} .b{font-family:Mulish} .c{font-family:Lora}"],
+      url: "https://example.com",
+    });
+    expect(counted.fonts).toEqual({ body: "Lora", heading: "Mulish" });
+    const one = readSite({ html: "", css: [".a{font-family:Mulish}"], url: "https://example.com" });
+    expect(one.fonts).toEqual({ body: "Mulish", heading: "Mulish" });
+  });
+
   it("finds nothing on an empty page without failing", () => {
     const empty = readSite({ html: "", css: [], url: "https://example.com" });
     expect(empty.colors).toEqual({});

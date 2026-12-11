@@ -116,28 +116,31 @@ function siteColors(
   return pickColors(named, countColors([...colorsIn(used), ...colorsIn(inline)]));
 }
 
-function siteFonts(html: string, css: string, vars: Map<string, string>): StyleFindings["fonts"] {
-  const fonts: StyleFindings["fonts"] = {};
-  const counts = new Map<string, number>();
-  const add = (name: string | null, weight = 1) => {
-    if (name) counts.set(name, (counts.get(name) ?? 0) + weight);
-  };
+type Fonts = StyleFindings["fonts"];
+const HEADING_SELECTOR = /(^|[\s,])(h1|h2|\.?display|\.?headline|\.?heading|\.?title)\b/;
+const BODY_SELECTOR = /(^|[\s,])(body|html|:root)\b/;
+
+/**
+ * Fonts set in the stylesheet's rules: each counts once toward the most used, and the first
+ * on a heading or on the page itself is taken as the heading or body font.
+ */
+function fontsFromRules(css: string, vars: Map<string, string>, fonts: Fonts): string[] {
+  const used: string[] = [];
   for (const match of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
     const selector = match[1]!.trim().toLowerCase();
     const family = /(?:^|;|\s)font-family\s*:\s*([^;]+)/i.exec(match[2]!)?.[1];
     if (!family || selector.startsWith("@font-face")) continue;
     const name = firstFont(withVars(family, vars));
     if (!name) continue;
-    add(name);
-    if (
-      !fonts.heading &&
-      /(^|[\s,])(h1|h2|\.?display|\.?headline|\.?heading|\.?title)\b/.test(selector)
-    ) {
-      fonts.heading = name;
-    }
-    if (!fonts.body && /(^|[\s,])(body|html|:root)\b/.test(selector)) fonts.body = name;
+    used.push(name);
+    if (!fonts.heading && HEADING_SELECTOR.test(selector)) fonts.heading = name;
+    if (!fonts.body && BODY_SELECTOR.test(selector)) fonts.body = name;
   }
-  // Variables named for the job: --font-heading, --display, --font-body, --text.
+  return used;
+}
+
+/** Variables named for the job: --font-heading, --display, --font-body, --text. */
+function fontsFromVars(vars: Map<string, string>, fonts: Fonts): void {
   for (const [name, value] of vars) {
     if (!/font|display|heading|headline|title|text|body|sans|serif/i.test(name)) continue;
     const font = firstFont(withVars(value, vars));
@@ -145,16 +148,27 @@ function siteFonts(html: string, css: string, vars: Map<string, string>): StyleF
     if (!fonts.heading && /(heading|display|headline|title)/i.test(name)) fonts.heading = font;
     if (!fonts.body && /(body|sans|regular|base|(^|-)text$|family)/i.test(name)) fonts.body = font;
   }
+}
+
+/** Fonts in order of use; a Google Fonts link counts twice. */
+function rankFonts(used: readonly string[], html: string): string[] {
+  const counts = new Map<string, number>();
+  const add = (name: string, weight: number) => counts.set(name, (counts.get(name) ?? 0) + weight);
+  for (const name of used) add(name, 1);
   for (const tag of tagsNamed(html, "link")) {
     const href = attr(tag, "href");
     if (href) for (const family of googleFontsIn(decodeEntities(href))) add(family, 2);
   }
-  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-  if (!fonts.body && ranked[0]) fonts.body = ranked[0];
-  if (!fonts.heading) {
-    const other = ranked.find((name) => name !== fonts.body);
-    fonts.heading = other ?? fonts.body;
-  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+}
+
+function siteFonts(html: string, css: string, vars: Map<string, string>): Fonts {
+  const fonts: Fonts = {};
+  const used = fontsFromRules(css, vars, fonts);
+  fontsFromVars(vars, fonts);
+  const ranked = rankFonts(used, html);
+  fonts.body ??= ranked[0];
+  fonts.heading ??= ranked.find((name) => name !== fonts.body) ?? fonts.body;
   if (!fonts.heading) delete fonts.heading;
   if (!fonts.body) delete fonts.body;
   return fonts;
