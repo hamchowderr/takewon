@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import type { ActionCtx } from "./_generated/server";
+import type { ActionCtx, MutationCtx } from "./_generated/server";
 import {
   action,
   internalAction,
@@ -205,6 +205,75 @@ export type LinkResult =
   | "use_in_group"
   | "use_in_private";
 
+/** Where a code was sent when it belongs elsewhere: a person's in a group, a group's alone. */
+export function wrongPlace(kind: "person" | "group", isGroup: boolean): LinkResult | null {
+  if (kind === "person" && isGroup) return "use_in_private";
+  if (kind === "group" && !isGroup) return "use_in_group";
+  return null;
+}
+
+type Start = Doc<"telegramLinkStarts">;
+type LinkArgs = {
+  telegramUserId: string;
+  chatId: string;
+  chatTitle?: string;
+  telegramName: string;
+  username?: string;
+};
+
+/** Adds the group to the start's team, or renames it there; "taken" by another team. */
+async function addGroup(ctx: MutationCtx, start: Start, args: LinkArgs) {
+  const taken = await ctx.db
+    .query("telegramGroups")
+    .withIndex("by_chat", (q) => q.eq("chatId", args.chatId))
+    .unique();
+  if (taken && taken.organizationId !== start.organizationId) return "taken" as const;
+  const title = args.chatTitle || "Telegram group";
+  if (taken) await ctx.db.patch(taken._id, { title });
+  else {
+    await ctx.db.insert("telegramGroups", {
+      organizationId: start.organizationId,
+      chatId: args.chatId,
+      title,
+      addedBy: start.userId,
+      addedAt: Date.now(),
+    });
+  }
+  return "added" as const;
+}
+
+/**
+ * Links the Telegram person to the member. One Telegram per member, and one member per
+ * Telegram on a team. A person's chat with the bot has the same id as the person, so it
+ * is known even from a group.
+ */
+async function linkTelegramPerson(ctx: MutationCtx, start: Start, args: LinkArgs) {
+  const mine = await ctx.db
+    .query("telegramPeople")
+    .withIndex("by_member", (q) =>
+      q.eq("organizationId", start.organizationId).eq("userId", start.userId),
+    )
+    .unique();
+  const theirs = await ctx.db
+    .query("telegramPeople")
+    .withIndex("by_telegram_user", (q) =>
+      q.eq("telegramUserId", args.telegramUserId).eq("organizationId", start.organizationId),
+    )
+    .unique();
+  if (theirs && theirs.userId !== start.userId) await ctx.db.delete(theirs._id);
+  const fields = {
+    organizationId: start.organizationId,
+    userId: start.userId,
+    telegramUserId: args.telegramUserId,
+    chatId: args.telegramUserId,
+    telegramName: args.telegramName,
+    ...(args.username ? { username: args.username } : {}),
+    linkedAt: Date.now(),
+  };
+  if (mine) await ctx.db.replace(mine._id, fields);
+  else await ctx.db.insert("telegramPeople", fields);
+}
+
 /**
  * Someone sent the bot /start with a code from Settings. A person code links their
  * Telegram to the member who made it; a group code links the group to the team (and the
@@ -229,9 +298,8 @@ export const link = internalMutation({
       if (start) await ctx.db.delete(start._id);
       return { result: "expired", teamName: null };
     }
-    if (start.kind === "person" && args.isGroup)
-      return { result: "use_in_private", teamName: null };
-    if (start.kind === "group" && !args.isGroup) return { result: "use_in_group", teamName: null };
+    const misplaced = wrongPlace(start.kind, args.isGroup);
+    if (misplaced) return { result: misplaced, teamName: null };
     await ctx.db.delete(start._id);
     const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
       userId: start.userId,
@@ -246,53 +314,10 @@ export const link = internalMutation({
     let result: LinkResult = "linked";
     if (start.kind === "group") {
       if (!MANAGER_ROLES.includes(role as "owner")) return { result: "not_manager", teamName };
-      const taken = await ctx.db
-        .query("telegramGroups")
-        .withIndex("by_chat", (q) => q.eq("chatId", args.chatId))
-        .unique();
-      if (taken && taken.organizationId !== start.organizationId) {
-        return { result: "taken", teamName };
-      }
-      const title = args.chatTitle || "Telegram group";
-      if (taken) await ctx.db.patch(taken._id, { title });
-      else {
-        await ctx.db.insert("telegramGroups", {
-          organizationId: start.organizationId,
-          chatId: args.chatId,
-          title,
-          addedBy: start.userId,
-          addedAt: Date.now(),
-        });
-      }
-      result = "added";
+      result = await addGroup(ctx, start, args);
+      if (result === "taken") return { result, teamName };
     }
-
-    // One Telegram per member, and one member per Telegram on a team. A person's chat
-    // with the bot has the same id as the person, so it is known even from a group.
-    const mine = await ctx.db
-      .query("telegramPeople")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", start.organizationId).eq("userId", start.userId),
-      )
-      .unique();
-    const theirs = await ctx.db
-      .query("telegramPeople")
-      .withIndex("by_telegram_user", (q) =>
-        q.eq("telegramUserId", args.telegramUserId).eq("organizationId", start.organizationId),
-      )
-      .unique();
-    if (theirs && theirs.userId !== start.userId) await ctx.db.delete(theirs._id);
-    const fields = {
-      organizationId: start.organizationId,
-      userId: start.userId,
-      telegramUserId: args.telegramUserId,
-      chatId: args.telegramUserId,
-      telegramName: args.telegramName,
-      ...(args.username ? { username: args.username } : {}),
-      linkedAt: Date.now(),
-    };
-    if (mine) await ctx.db.replace(mine._id, fields);
-    else await ctx.db.insert("telegramPeople", fields);
+    await linkTelegramPerson(ctx, start, args);
     return { result, teamName };
   },
 });
