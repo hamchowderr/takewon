@@ -1,11 +1,12 @@
 import { v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalQuery } from "./_generated/server";
 import { decisionOf, slackToolAnswer } from "./lib/chatAlerts/chatFormats";
 import { decryptSecret } from "./lib/crypto";
 import { signingSecretOf } from "./lib/slackApp";
-import { emailOf, postEphemeral } from "./lib/slackApi";
+import { postEphemeral } from "./lib/slackApi";
+import { slackMemberOf } from "./lib/slackMember";
 import { slackSigned } from "./lib/slackSignature";
 
 // Approve and Send back pressed on an alert in Slack or Discord. Each app says who
@@ -32,6 +33,16 @@ type SlackPress = {
   state?: { values?: Parameters<typeof slackToolAnswer>[0] };
 };
 
+/** Which approval a press decides, how, by whom and where; null when it is not one. */
+export function pressedOf(press: SlackPress) {
+  const action = (press.actions ?? []).find((one) => decisionOf(one.action_id ?? ""));
+  const decision = decisionOf(action?.action_id ?? "");
+  const slackUserId = press.user?.id;
+  const channel = press.container?.channel_id ?? press.channel?.id;
+  if (!decision || !action?.value || !slackUserId || !channel) return null;
+  return { runStepId: action.value, decision, slackUserId, channel };
+}
+
 /**
  * A Slack button press the dashboard was sent: checked with the workspace's own signing
  * secret, then decided in the background, since Slack wants an answer in 3 seconds.
@@ -55,17 +66,11 @@ export const takeSlackPress = internalAction({
     if (!connection) return 404;
     const secret = await signingSecretOf(connection);
     if (!(await slackSigned(secret, args))) return 401;
-    const action = (press.actions ?? []).find((one) => decisionOf(one.action_id ?? ""));
-    const decision = decisionOf(action?.action_id ?? "");
-    const slackUserId = press.user?.id;
-    const channel = press.container?.channel_id ?? press.channel?.id;
-    if (!decision || !action?.value || !slackUserId || !channel) return 200;
+    const pressed = pressedOf(press);
+    if (!pressed) return 200;
     await ctx.scheduler.runAfter(0, internal.chatAlertPresses.slackPress, {
       connectionId: connection._id,
-      runStepId: action.value,
-      decision,
-      slackUserId,
-      channel,
+      ...pressed,
       // A tool the agent asks about: the settings as the person left them, and why not.
       ...slackToolAnswer(press.state?.values),
     });
@@ -113,19 +118,7 @@ export const slackPress = internalAction({
       await tell("That approval is no longer in the dashboard.");
       return;
     }
-    const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
-      organizationId: connection.organizationId,
-    });
-    // Linked by hand in Settings, or else known by their Slack email.
-    const linkedUserId: string | null = await ctx.runQuery(internal.slack.linkedUserOf, {
-      organizationId: connection.organizationId,
-      slackTeamId: connection.slackTeamId,
-      slackUserId: args.slackUserId,
-    });
-    const linked = linkedUserId ? team.members.find((one) => one.userId === linkedUserId) : null;
-    const email = linked ? null : await emailOf(token, args.slackUserId);
-    const member =
-      linked ?? (email ? team.members.find((one) => one.email.toLowerCase() === email) : null);
+    const { member, email } = await slackMemberOf(ctx, connection, token, args.slackUserId);
     if (!member) {
       await tell(
         email

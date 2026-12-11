@@ -204,68 +204,84 @@ function readClock(text: string): number | null {
   return fraction ? whole + Number(`0.${fraction}`) : whole;
 }
 
-function cueLines(text: string, format: CaptionFormat): TranscriptSegment[] {
-  const lines = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n").split("\n");
+/** The columns of an ASS [Events] line when the file names none. */
+const ASS_FIELDS = [
+  "layer",
+  "start",
+  "end",
+  "style",
+  "name",
+  "marginl",
+  "marginr",
+  "marginv",
+  "effect",
+  "text",
+];
+
+/** One ASS Dialogue line as a cue, its styling tags and line breaks taken out; null if unreadable. */
+function assCue(dialogue: string, fields: readonly string[]): TranscriptSegment | null {
+  const parts = dialogue.split(",");
+  const textAt = fields.indexOf("text");
+  if (textAt < 0 || parts.length < fields.length) return null;
+  const start = readClock(parts[fields.indexOf("start")] ?? "");
+  if (start === null) return null;
+  const end = readClock(parts[fields.indexOf("end")] ?? "");
+  const text = parts
+    .slice(textAt)
+    .join(",")
+    .replace(/\{[^}]*\}/g, "")
+    .replace(/\\[Nn]/g, " ")
+    .replace(/\\h/g, " ");
+  return { start, end: end ?? start, text };
+}
+
+/** ASS and SSA: the Dialogue lines, read by the columns its Format line names. */
+function assCues(lines: readonly string[]): TranscriptSegment[] {
   const cues: TranscriptSegment[] = [];
-  if (format === "ass") {
-    // [Events] Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-    let fields = [
-      "layer",
-      "start",
-      "end",
-      "style",
-      "name",
-      "marginl",
-      "marginr",
-      "marginv",
-      "effect",
-      "text",
-    ];
-    for (const line of lines) {
-      const format = /^Format:\s*(.*)$/i.exec(line);
-      if (format && /text/i.test(format[1]!)) {
-        fields = format[1]!.split(",").map((field) => field.trim().toLowerCase());
-        continue;
-      }
-      const dialogue = /^Dialogue:\s*(.*)$/i.exec(line);
-      if (!dialogue) continue;
-      const parts = dialogue[1]!.split(",");
-      const at = (name: string) => fields.indexOf(name);
-      const textAt = at("text");
-      if (textAt < 0 || parts.length < fields.length) continue;
-      const start = readClock(parts[at("start")] ?? "");
-      const end = readClock(parts[at("end")] ?? "");
-      const words = parts
-        .slice(textAt)
-        .join(",")
-        .replace(/\{[^}]*\}/g, "")
-        .replace(/\\[Nn]/g, " ")
-        .replace(/\\h/g, " ");
-      if (start === null) continue;
-      cues.push({ start, end: end ?? start, text: words });
+  let fields = ASS_FIELDS;
+  for (const line of lines) {
+    const format = /^Format:\s*(.*)$/i.exec(line);
+    if (format && /text/i.test(format[1]!)) {
+      fields = format[1]!.split(",").map((field) => field.trim().toLowerCase());
+      continue;
     }
-    return cues;
+    const dialogue = /^Dialogue:\s*(.*)$/i.exec(line);
+    const cue = dialogue ? assCue(dialogue[1]!, fields) : null;
+    if (cue) cues.push(cue);
   }
-  // SRT and WebVTT: blocks with a "start --> end" line, then the words.
+  return cues;
+}
+
+/** SRT and WebVTT: blocks with a "start --> end" line, then the words. */
+function blockCues(lines: readonly string[]): TranscriptSegment[] {
+  const cues: TranscriptSegment[] = [];
   let current: TranscriptSegment | null = null;
+  const close = () => {
+    if (current) cues.push(current);
+    current = null;
+  };
   for (const line of lines) {
     const timing = /^\s*([\d:.,]+)\s*-->\s*([\d:.,]+)/.exec(line);
     if (timing) {
-      if (current) cues.push(current);
+      close();
       const start = readClock(timing[1]!);
-      const end = readClock(timing[2]!);
-      current = start === null ? null : { start, end: end ?? start, text: "" };
-      continue;
+      current = start === null ? null : { start, end: readClock(timing[2]!) ?? start, text: "" };
+    } else if (!line.trim()) {
+      close();
+    } else if (current) {
+      current.text = `${current.text} ${line.replace(/<[^>]*>/g, "")}`;
     }
-    if (!line.trim()) {
-      if (current) cues.push(current);
-      current = null;
-      continue;
-    }
-    if (current) current.text = `${current.text} ${line.replace(/<[^>]*>/g, "")}`;
   }
-  if (current) cues.push(current);
+  close();
   return cues;
+}
+
+function cueLines(text: string, format: CaptionFormat): TranscriptSegment[] {
+  const lines = text
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n");
+  return format === "ass" ? assCues(lines) : blockCues(lines);
 }
 
 /**

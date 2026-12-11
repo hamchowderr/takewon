@@ -41,6 +41,44 @@ const PATHS: Record<string, string> = {
   "f-docs": "/drive/root:",
 };
 
+/** The OneDrive over `items`: the delta list in two pages, a folder's children, one item. */
+function driveAnswer(url: string): Response | null {
+  if (url.startsWith(`${GRAPH}/me/drive/root/delta`)) {
+    // Two pages, the way Graph splits a long list.
+    const half = Math.ceil(items.length / 2);
+    return url.includes("page=2")
+      ? Response.json({ value: items.slice(half), "@odata.deltaLink": `${GRAPH}/delta?token=1` })
+      : Response.json({
+          value: items.slice(0, half),
+          "@odata.nextLink": `${GRAPH}/me/drive/root/delta?page=2`,
+        });
+  }
+  const children = url.match(/\/me\/drive\/items\/([^/?]+)\/children/);
+  if (children) {
+    const id = decodeURIComponent(children[1]);
+    return Response.json({
+      value: items
+        .filter((one) => (one.parentReference as { id?: string })?.id === id)
+        .map((one) => ({
+          ...one,
+          parentReference: { id, path: id === "f-raw" ? "/drive/root:/Raw%20footage" : "" },
+        })),
+    });
+  }
+  const item = url.match(/\/me\/drive\/items\/([^/?]+)/);
+  if (!item) return null;
+  const id = decodeURIComponent(item[1]);
+  const found = items.find((one) => one.id === id);
+  if (!found || gone.has(id)) {
+    return Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
+  }
+  return Response.json({
+    ...found,
+    parentReference: { ...(found.parentReference as object), path: PATHS[id] ?? "" },
+    ...(found.file ? { "@microsoft.graph.downloadUrl": `https://onedrive.test/dl/${id}` } : {}),
+  });
+}
+
 beforeEach(() => {
   process.env.MICROSOFT_CLIENT_ID = "ms-client-id";
   process.env.MICROSOFT_CLIENT_SECRET = "ms-client-secret";
@@ -74,46 +112,11 @@ beforeEach(() => {
     if (url.startsWith(GRAPH) && !bearer.startsWith("access-")) {
       return new Response("no", { status: 401 });
     }
-    if (url.startsWith(`${GRAPH}/me/drive/root/delta`)) {
-      // Two pages, the way Graph splits a long list.
-      const half = Math.ceil(items.length / 2);
-      return url.includes("page=2")
-        ? Response.json({ value: items.slice(half), "@odata.deltaLink": `${GRAPH}/delta?token=1` })
-        : Response.json({
-            value: items.slice(0, half),
-            "@odata.nextLink": `${GRAPH}/me/drive/root/delta?page=2`,
-          });
-    }
-    const children = url.match(/\/me\/drive\/items\/([^/?]+)\/children/);
-    if (children) {
-      const id = decodeURIComponent(children[1]);
-      return Response.json({
-        value: items
-          .filter((one) => (one.parentReference as { id?: string })?.id === id)
-          .map((one) => ({
-            ...one,
-            parentReference: { id, path: id === "f-raw" ? "/drive/root:/Raw%20footage" : "" },
-          })),
-      });
-    }
-    const item = url.match(/\/me\/drive\/items\/([^/?]+)/);
-    if (item) {
-      const id = decodeURIComponent(item[1]);
-      const found = items.find((one) => one.id === id);
-      if (!found || gone.has(id)) {
-        return Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-      }
-      return Response.json({
-        ...found,
-        parentReference: { ...(found.parentReference as object), path: PATHS[id] ?? "" },
-        ...(found.file ? { "@microsoft.graph.downloadUrl": `https://onedrive.test/dl/${id}` } : {}),
-      });
-    }
     if (url.startsWith("https://toolkit.example/")) {
       toolkitCalls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
       return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
     }
-    return new Response("unknown", { status: 404 });
+    return driveAnswer(url) ?? new Response("unknown", { status: 404 });
   });
 });
 

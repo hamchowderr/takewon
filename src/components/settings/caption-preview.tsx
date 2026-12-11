@@ -69,20 +69,12 @@ export function CaptionPreview({
   );
 }
 
-/**
- * How a look's text is drawn at a scale (screen pixels per video pixel): the toolkit's own
- * size when the look sets none (5% of the picture's height), the outline round each
- * letter, and where the line sits.
- */
-function captionText(look: CaptionLook, scale: number, shape: CaptionShape, font?: string) {
-  const size = (look.font_size ?? SHAPE_HEIGHT[shape] * 0.05) * scale;
+/** The letters: font, size, weight and colour, with an outline and shadow unless on a box. */
+function letterStyle(look: CaptionLook, size: number, scale: number, font?: string): CSSProperties {
   // On a box the letters have no outline: the box takes the outline's place, as in the toolkit.
   const outline = look.box ? 0 : (look.outline_width ?? 1) * scale * 2;
   const shadow = look.box ? 0 : (look.shadow_offset ?? 0) * scale * 2;
-  const pad =
-    (look.box_padding ??
-      Math.max(4, Math.round((look.font_size ?? SHAPE_HEIGHT[shape] * 0.05) * 0.2))) * scale;
-  const text: CSSProperties = {
+  return {
     fontFamily: look.font_family ?? font ?? "Arial, sans-serif",
     fontSize: `${size}px`,
     lineHeight: 1.15,
@@ -93,22 +85,39 @@ function captionText(look: CaptionLook, scale: number, shape: CaptionShape, font
     paintOrder: "stroke fill",
     textShadow: shadow > 0 ? `${shadow}px ${shadow}px 0 rgb(0 0 0 / 0.6)` : undefined,
   };
-  // A box round each line, the way the toolkit draws it (one box per line, not per block).
-  const box: CSSProperties | undefined = look.box
-    ? {
-        backgroundColor: look.box_color ?? "#000000",
-        padding: `${pad / 2}px ${pad}px`,
-        boxDecorationBreak: "clone",
-        WebkitBoxDecorationBreak: "clone",
-      }
-    : undefined;
-  const place =
-    look.position === "top_center"
-      ? "justify-start pt-[12%]"
-      : look.position === "middle_center"
-        ? "justify-center"
-        : "justify-end pb-[12%]";
-  return { text, box, size, place };
+}
+
+/** A box round each line, the way the toolkit draws it (one box per line, not per block). */
+function lineBox(look: CaptionLook, baseSize: number, scale: number): CSSProperties | undefined {
+  if (!look.box) return undefined;
+  const pad = (look.box_padding ?? Math.max(4, Math.round(baseSize * 0.2))) * scale;
+  return {
+    backgroundColor: look.box_color ?? "#000000",
+    padding: `${pad / 2}px ${pad}px`,
+    boxDecorationBreak: "clone",
+    WebkitBoxDecorationBreak: "clone",
+  };
+}
+
+const PLACES: Partial<Record<string, string>> = {
+  top_center: "justify-start pt-[12%]",
+  middle_center: "justify-center",
+};
+
+/**
+ * How a look's text is drawn at a scale (screen pixels per video pixel): the toolkit's own
+ * size when the look sets none (5% of the picture's height), the outline round each
+ * letter, and where the line sits.
+ */
+function captionText(look: CaptionLook, scale: number, shape: CaptionShape, font?: string) {
+  const baseSize = look.font_size ?? SHAPE_HEIGHT[shape] * 0.05;
+  const size = baseSize * scale;
+  return {
+    text: letterStyle(look, size, scale, font),
+    box: lineBox(look, baseSize, scale),
+    size,
+    place: PLACES[look.position ?? ""] ?? "justify-end pb-[12%]",
+  };
 }
 
 /** One caption line, the word being said (`said`) picked out by the look's effect. */

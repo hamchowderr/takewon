@@ -21,6 +21,49 @@ let nextId = 1000;
 let repliesTo: string | null = null;
 let resumed: Record<string, unknown>[] = [];
 
+type Params = Record<string, string>;
+
+/** Slack's Web API for the workspace, by method; any other method is ok. */
+const slackMethods: Record<string, (params: Params) => unknown> = {
+  "auth.test": () => ({ ok: true, team_id: "T0SALT", team: "Salt House", user_id: "U0BOT" }),
+  "users.lookupByEmail": (params) => {
+    const id = Object.entries(slackUsers).find(([, email]) => email === params.email)?.[0];
+    return id ? { ok: true, user: { id } } : { ok: false, error: "users_not_found" };
+  },
+  "users.info": (params) => ({
+    ok: true,
+    user: { id: params.user, profile: { email: slackUsers[params.user] } },
+  }),
+  "chat.postMessage": (params) => ({
+    ok: true,
+    channel: `D${params.channel}`,
+    ts: `${++nextId}.0001`,
+  }),
+};
+
+function slackAnswer(url: string, init?: RequestInit): Response {
+  const method = url.replace("https://slack.test/api/", "");
+  const params: Params = Object.fromEntries(new URLSearchParams(String(init?.body ?? "")));
+  calls.push({ app: "slack", method, body: params });
+  return Response.json(slackMethods[method]?.(params) ?? { ok: true });
+}
+
+/** Discord's API: opening a DM, reading a message (and what it replies to), sending. */
+function discordAnswer(url: string, init?: RequestInit): Response {
+  const method = `${init?.method} ${url.replace("https://discord.test/api", "")}`;
+  const body = init?.body ? JSON.parse(String(init.body)) : {};
+  calls.push({ app: "discord", method, body });
+  if (method === "POST /users/@me/channels")
+    return Response.json({ id: `dm-${body.recipient_id}` });
+  if (method.startsWith("GET /channels/") && method.includes("/messages/")) {
+    return Response.json({
+      id: method.split("/").at(-1),
+      ...(repliesTo ? { message_reference: { message_id: repliesTo } } : {}),
+    });
+  }
+  return Response.json({ id: `msg-${++nextId}` });
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   process.env.CONNECTIONS_SECRET = "a-connections-secret-of-at-least-32-chars";
@@ -35,49 +78,8 @@ beforeEach(() => {
   slackUsers = { U0OLU: "olu.bello@example.test", U0ANA: "ana.reyes@example.test" };
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.startsWith("https://slack.test/api/")) {
-      const method = url.replace("https://slack.test/api/", "");
-      const params = Object.fromEntries(new URLSearchParams(String(init?.body ?? "")));
-      calls.push({ app: "slack", method, body: params });
-      switch (method) {
-        case "auth.test":
-          return Response.json({
-            ok: true,
-            team_id: "T0SALT",
-            team: "Salt House",
-            user_id: "U0BOT",
-          });
-        case "users.lookupByEmail": {
-          const id = Object.entries(slackUsers).find(([, email]) => email === params.email)?.[0];
-          return Response.json(
-            id ? { ok: true, user: { id } } : { ok: false, error: "users_not_found" },
-          );
-        }
-        case "users.info":
-          return Response.json({
-            ok: true,
-            user: { id: params.user, profile: { email: slackUsers[params.user as string] } },
-          });
-        case "chat.postMessage":
-          return Response.json({ ok: true, channel: `D${params.channel}`, ts: `${++nextId}.0001` });
-        default:
-          return Response.json({ ok: true });
-      }
-    }
-    if (url.startsWith("https://discord.test/api")) {
-      const method = `${init?.method} ${url.replace("https://discord.test/api", "")}`;
-      const body = init?.body ? JSON.parse(String(init.body)) : {};
-      calls.push({ app: "discord", method, body });
-      if (method === "POST /users/@me/channels")
-        return Response.json({ id: `dm-${body.recipient_id}` });
-      if (method.startsWith("GET /channels/") && method.includes("/messages/")) {
-        return Response.json({
-          id: method.split("/").at(-1),
-          ...(repliesTo ? { message_reference: { message_id: repliesTo } } : {}),
-        });
-      }
-      return Response.json({ id: `msg-${++nextId}` });
-    }
+    if (url.startsWith("https://slack.test/api/")) return slackAnswer(url, init);
+    if (url.startsWith("https://discord.test/api")) return discordAnswer(url, init);
     if (url.startsWith("https://agent.test")) {
       resumed.push(JSON.parse(String(init?.body ?? "{}")));
       return Response.json({ answer: { text: "Done." } });

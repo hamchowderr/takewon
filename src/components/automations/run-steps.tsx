@@ -12,30 +12,16 @@ import {
 } from "@takewon/automation-core";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import {
-  ArrowUpRight,
-  Check,
-  FileText,
-  MessagesSquare,
-  Music,
-  Play,
-  Workflow,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, Check, MessagesSquare, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import {
-  MediaPreview,
-  OutputNamesProvider,
-  useFileName,
-  useFilePlatform,
-} from "@/components/jobs/media-preview";
-import { PlatformTag } from "@/components/platform-tag";
+import { OutputNamesProvider, useFileName } from "@/components/jobs/media-preview";
+
 import { FailureText } from "@/components/failure-text";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+
 import { nodeTitle, RUN_TRIGGER_LABELS } from "@/lib/automations";
 import { formatDuration } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
@@ -47,6 +33,7 @@ import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 
 import { RunStatusBadge, shownStatus } from "./run-status";
+import { StepFacts, StepFiles } from "./step-files";
 import { StepLog } from "./step-log";
 import { showsFiles, stepSentence, until } from "./step-sentence";
 import { nodeLook } from "./node-look";
@@ -56,13 +43,6 @@ import { TRIGGER_TINT } from "./node-look";
 
 export type RunDetails = NonNullable<FunctionReturnType<typeof api.runs.get>>;
 type RunStep = RunDetails["steps"][number];
-
-/** How many files a step shows before pointing to Files for the rest. */
-const FILES_SHOWN = 8;
-
-const VIDEO = /\.(mp4|mov|webm|mkv|m4v)(\?|$)/i;
-const AUDIO = /\.(mp3|wav|m4a|aac|ogg|flac)(\?|$)/i;
-const IMAGE = /\.(png|jpe?g|gif|webp|avif)(\?|$)/i;
 
 /** Counts down to a step's next try. */
 function RetryCountdown({ at }: { at: number }) {
@@ -86,125 +66,6 @@ function ReviewLink({ runStepId }: { runStepId: Id<"runSteps"> }) {
         Open the review room
       </Link>
     </Button>
-  );
-}
-
-/** A small picture of one file a step made. Choosing it plays the file in a larger view. */
-function FileTile({ url, onOpen }: { url: string; onOpen: () => void }) {
-  const name = useFileName()(url);
-  const platform = useFilePlatform()(url);
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="group hover:bg-muted focus-visible:ring-ring/50 flex w-full flex-col overflow-hidden rounded-lg bg-background text-left shadow-xs outline-none focus-visible:ring-[3px]"
-      >
-        <span className="bg-muted relative grid aspect-video place-items-center overflow-hidden">
-          {VIDEO.test(url) ? (
-            <>
-              <video
-                src={`${url}#t=0.5`}
-                preload="metadata"
-                muted
-                playsInline
-                tabIndex={-1}
-                className="pointer-events-none absolute inset-0 size-full bg-black object-cover"
-              />
-              <span className="relative grid size-8 place-items-center rounded-full bg-black/55 text-white transition-transform group-hover:scale-110">
-                <Play className="size-3.5 fill-current" aria-hidden="true" />
-              </span>
-            </>
-          ) : IMAGE.test(url) ? (
-            // Result files live on the customer's own storage, so the domain is not known ahead of time.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={url}
-              alt=""
-              loading="lazy"
-              className="absolute inset-0 size-full object-cover"
-            />
-          ) : AUDIO.test(url) ? (
-            <Music className="text-muted-foreground size-5" aria-hidden="true" />
-          ) : (
-            <FileText className="text-muted-foreground size-5" aria-hidden="true" />
-          )}
-        </span>
-        <span className="truncate px-2 pt-1.5 text-xs font-medium" title={name}>
-          {name}
-        </span>
-        {platform ? (
-          <PlatformTag platform={platform} className="mx-2 mb-1.5 mt-1 self-start" />
-        ) : (
-          <span className="pb-1.5" />
-        )}
-      </button>
-    </li>
-  );
-}
-
-/** What a step found out, as labelled lines. Nothing when it found out nothing. */
-export function StepFacts({ facts }: { facts: { label: string; value: string }[] }) {
-  if (facts.length === 0) return null;
-  return (
-    <dl className="bg-muted/40 grid gap-x-6 gap-y-2 rounded-lg px-3 py-2.5 text-sm sm:grid-cols-[max-content_1fr]">
-      {facts.map((fact) => (
-        <div key={fact.label} className="contents">
-          <dt className="text-muted-foreground">{fact.label}</dt>
-          <dd className="min-w-0 break-words">{fact.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/**
- * The files a step made, as small tiles. Choosing one plays it larger. Past a handful,
- * the rest are left to the Files page.
- */
-export function StepFiles({
-  label,
-  files,
-  className,
-}: {
-  label: string;
-  files: string[];
-  className?: string;
-}) {
-  const [playing, setPlaying] = useState<string | null>(null);
-  const nameOf = useFileName();
-  if (files.length === 0) return null;
-  return (
-    <>
-      <ul
-        aria-label={label}
-        className={cn(
-          "grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]",
-          className,
-        )}
-      >
-        {files.slice(0, FILES_SHOWN).map((url, at) => (
-          <FileTile key={`${at}-${url}`} url={url} onOpen={() => setPlaying(url)} />
-        ))}
-      </ul>
-      {files.length > FILES_SHOWN && (
-        <p className="text-muted-foreground text-sm">
-          And {files.length - FILES_SHOWN} more in{" "}
-          <Link href="/library?tab=made" className="underline underline-offset-4">
-            Library
-          </Link>
-          .
-        </p>
-      )}
-      <Dialog open={playing !== null} onOpenChange={(open) => !open && setPlaying(null)}>
-        <DialogContent className="sm:max-w-3xl">
-          <DialogTitle className="truncate pr-8 text-sm">
-            {playing ? nameOf(playing) : ""}
-          </DialogTitle>
-          {playing && <MediaPreview url={playing} />}
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }
 
@@ -294,6 +155,263 @@ function tally(steps: RunStep[]): string {
     .join(", ");
 }
 
+type OnDecide = (runStepId: Id<"runSteps">, approved: boolean, decision?: ToolDecision) => void;
+
+/**
+ * The steps a step joining others is still waiting for, by title: only while it waits and
+ * some, not all, of the steps into it have finished.
+ */
+export function waitingForOf(
+  node: { id: string },
+  step: { status: string },
+  run: Pick<RunDetails, "edges" | "nodes">,
+  byNode: Map<string, { status: string }>,
+): string[] {
+  if (step.status !== "pending") return [];
+  const sources = (run.edges as AutomationEdge[])
+    .filter((edge) => edge.target === node.id)
+    .map((edge) => edge.source);
+  const unfinished = sources.filter((source) =>
+    ["pending", "running", "waiting_approval"].includes(byNode.get(source)?.status ?? ""),
+  );
+  if (sources.length < 2 || unfinished.length === sources.length) return [];
+  return unfinished.flatMap((source) => {
+    const other = run.nodes.find((candidate) => candidate.id === source);
+    return other ? [nodeTitle(other as AutomationNode)] : [];
+  });
+}
+
+/** Only what the step made: not what it handed on while off or after failing. */
+function filesMadeBy(node: AutomationNode, step: RunStep): string[] {
+  const makes = showsFiles(node) || (node.kind === "automation" && waitsForRun(node));
+  return makes && !node.off && step.status !== "failed" ? step.outputs : [];
+}
+
+/** How long a step took; under a second says nothing worth reading, so it is left out. */
+function tookText(step: RunStep): string | null {
+  if (!step.startedAt || !step.finishedAt) return null;
+  const took = step.finishedAt - step.startedAt;
+  return took >= 1000 ? formatDuration(took) : null;
+}
+
+/** A step's next try, counting down, or how many tries it used. */
+function RetryNotes({ step, retryLimit }: { step: RunStep; retryLimit: number }) {
+  if (step.retryAt && step.status === "running") {
+    return (
+      <div data-retry="waiting" className="flex flex-col gap-0.5 text-sm">
+        <p className="font-medium tabular-nums">
+          Trying again <RetryCountdown at={step.retryAt} />, try {step.retries + 1} of{" "}
+          {Math.max(retryLimit, step.retries) + 1}
+        </p>
+        {step.retryError && (
+          <FailureText
+            className="text-muted-foreground"
+            lead="The last try failed: "
+            text={step.retryError}
+          />
+        )}
+      </div>
+    );
+  }
+  if (step.retries === 0 || step.retryAt || step.status === "skipped") return null;
+  const tries = step.retries + 1;
+  const words =
+    step.status === "done"
+      ? `Worked on try ${tries}.`
+      : step.status === "failed"
+        ? `Gave up after ${tries} tries.`
+        : `On try ${tries}.`;
+  return (
+    <p data-retry="used" className="text-muted-foreground text-sm">
+      {words}
+    </p>
+  );
+}
+
+/** Who decided an approval, once the step is done (or failed on a person's no). */
+function DecidedNote({ step }: { step: RunStep }) {
+  const approval = step.approval;
+  if (!approval) return null;
+  const done = step.status === "done";
+  const shown = done || (step.status === "failed" && !approval.decidedAutomatically);
+  const decided = shown ? decidedSentence(approval, done) : null;
+  if (!decided) return null;
+  return (
+    <p className="text-muted-foreground text-sm" data-decided>
+      {decided}
+    </p>
+  );
+}
+
+/** A step waiting for approval: its note and the ways to decide it. */
+function WaitingDecision({
+  step,
+  busy,
+  onDecide,
+}: {
+  step: RunStep;
+  busy: boolean;
+  onDecide: OnDecide;
+}) {
+  const disabled = busy || step.approval?.mayDecide === false;
+  return (
+    <>
+      {step.approval && <ApprovalWaitingNote view={step.approval} />}
+      {step.toolAsk ? (
+        <AgentToolAskCard
+          ask={step.toolAsk}
+          disabled={disabled}
+          onDecide={(approved, decision) => onDecide(step._id, approved, decision)}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={disabled} onClick={() => onDecide(step._id, true)}>
+            <Check />
+            Approve
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => onDecide(step._id, false)}
+          >
+            <X />
+            Reject
+          </Button>
+          <ReviewLink runStepId={step._id} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** What an Agent step did: its files to decide on, or its answer and what it went through. */
+function AgentParts({
+  node,
+  step,
+  busy,
+  onDecide,
+}: {
+  node: AutomationNode;
+  step: RunStep;
+  busy: boolean;
+  onDecide: OnDecide;
+}) {
+  if (step.files) {
+    return (
+      <AgentFiles
+        files={step.files}
+        toolsInput={node.input.tools}
+        busy={busy}
+        onDecide={onDecide}
+        waitingNote={(view) => <ApprovalWaitingNote view={view} />}
+      />
+    );
+  }
+  if (node.kind !== "agent") return null;
+  return (
+    <>
+      <AgentTestResult step={step} toolsInput={node.input.tools} />
+      <AgentHistory step={step} toolsInput={node.input.tools} />
+    </>
+  );
+}
+
+/** The line under a step's title: what it waits for, or what it did. */
+function rowSentence(
+  node: AutomationNode,
+  step: RunStep,
+  run: RunDetails,
+  byNode: Map<string, RunStep>,
+): string {
+  const waitingFor = waitingForOf(node, step, run, byNode);
+  if (waitingFor.length > 0) return `Waiting for ${waitingFor.join(" and ")} to finish.`;
+  return stepSentence(node, step, run.status, failsOver(node.id, run.edges as AutomationEdge[]));
+}
+
+/** What a step spent on AI, how long it took and its status, beside its title. */
+function StepAside({ step }: { step: RunStep }) {
+  const took = tookText(step);
+  return (
+    <>
+      {step.aiSpent ? (
+        <span
+          data-ai-spent="step"
+          className="tabular-nums"
+          title="What this step spent asking the AI"
+        >
+          AI {dollarsText(step.aiSpent)}
+        </span>
+      ) : null}
+      {took && <span className="tabular-nums">{took}</span>}
+      <RunStatusBadge status={shownStatus(step)} />
+    </>
+  );
+}
+
+/** One step of the run: what it did, and below it the detail it has. */
+function StepRow({
+  node,
+  step,
+  run,
+  byNode,
+  passed,
+  marked,
+  last,
+  busy,
+  onDecide,
+}: {
+  node: AutomationNode;
+  step: RunStep;
+  run: RunDetails;
+  byNode: Map<string, RunStep>;
+  passed: Map<string, string[]>;
+  marked: boolean;
+  last: boolean;
+  busy: boolean;
+  onDecide: OnDecide;
+}) {
+  const look = nodeLook(node);
+  const Icon = look.icon;
+  const quiet = step.status === "skipped" || step.status === "pending";
+  const child = run.startedRuns.find((started) => started.runId === step.childRunId);
+  return (
+    <Row
+      stepId={node.id}
+      quiet={quiet}
+      marked={marked}
+      last={last}
+      icon={<Icon className={cn("size-4", look.tint)} aria-hidden="true" />}
+      title={nodeTitle(node)}
+      sentence={rowSentence(node, step, run, byNode)}
+      got={quiet ? undefined : receivedBy(node.id, passed)}
+      aside={<StepAside step={step} />}
+    >
+      <RetryNotes step={step} retryLimit={run.retryLimit} />
+      {step.error && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <FailureText text={step.error} />
+          </AlertDescription>
+        </Alert>
+      )}
+      {step.status === "waiting_approval" ? (
+        <WaitingDecision step={step} busy={busy} onDecide={onDecide} />
+      ) : (
+        <DecidedNote step={step} />
+      )}
+      <AgentParts node={node} step={step} busy={busy} onDecide={onDecide} />
+      {child && <StartedRunLink run={child} />}
+      {/* A logic step reads its files only to decide; that is not news to anyone. */}
+      {node.kind === "step" && <StepFacts facts={step.facts} />}
+      <StepFiles label={`Files from ${nodeTitle(node)}`} files={filesMadeBy(node, step)} />
+      {(step.jobs.length > 0 || step.retries > 0) && (
+        <StepLog runStepId={step._id} title={nodeTitle(node)} />
+      )}
+    </Row>
+  );
+}
+
 /**
  * What happened in a run, step by step in the canvas's order: one row per step with what
  * it did, how long it took, what it found out and the files it made.
@@ -308,7 +426,7 @@ export function RunSteps({
   /** The step chosen on the canvas, shown marked. */
   highlighted: string | null;
   busy: boolean;
-  onDecide: (runStepId: Id<"runSteps">, approved: boolean, decision?: ToolDecision) => void;
+  onDecide: OnDecide;
 }) {
   const byNode = new Map(run.steps.map((step) => [step.nodeId, step]));
   const rows = inCanvasOrder(run.nodes as AutomationNode[]).filter((node) => byNode.has(node.id));
@@ -357,172 +475,20 @@ export function RunSteps({
             aside={<span className="tabular-nums">{until(run.startedAt)}</span>}
             last={rows.length === 0}
           />
-          {rows.map((node, index) => {
-            const step = byNode.get(node.id)!;
-            const look = nodeLook(node);
-            const Icon = look.icon;
-            const quiet = step.status === "skipped" || step.status === "pending";
-            const took =
-              // Under a second says nothing worth reading, so it is left out.
-              step.startedAt && step.finishedAt && step.finishedAt - step.startedAt >= 1000
-                ? formatDuration(step.finishedAt - step.startedAt)
-                : null;
-            // A step joining others that have not all finished says which it is waiting for.
-            const sources = (run.edges as AutomationEdge[])
-              .filter((edge) => edge.target === node.id)
-              .map((edge) => edge.source);
-            const unfinished = sources.filter((source) =>
-              ["pending", "running", "waiting_approval"].includes(byNode.get(source)?.status ?? ""),
-            );
-            const waitingFor =
-              step.status === "pending" && sources.length > 1 && unfinished.length < sources.length
-                ? unfinished.flatMap((source) => {
-                    const other = run.nodes.find((candidate) => candidate.id === source);
-                    return other ? [nodeTitle(other as AutomationNode)] : [];
-                  })
-                : [];
-            // Only what the step made: not what it handed on while off or after failing.
-            const files =
-              (showsFiles(node) || (node.kind === "automation" && waitsForRun(node))) &&
-              !node.off &&
-              step.status !== "failed"
-                ? step.outputs
-                : [];
-            const child = step.childRunId
-              ? run.startedRuns.find((started) => started.runId === step.childRunId)
-              : undefined;
-            return (
-              <Row
-                key={node.id}
-                stepId={node.id}
-                quiet={quiet}
-                marked={highlighted === node.id}
-                last={index === rows.length - 1}
-                icon={<Icon className={cn("size-4", look.tint)} aria-hidden="true" />}
-                title={nodeTitle(node)}
-                sentence={
-                  waitingFor.length > 0
-                    ? `Waiting for ${waitingFor.join(" and ")} to finish.`
-                    : stepSentence(
-                        node,
-                        step,
-                        run.status,
-                        failsOver(node.id, run.edges as AutomationEdge[]),
-                      )
-                }
-                got={quiet ? undefined : receivedBy(node.id, passed)}
-                aside={
-                  <>
-                    {step.aiSpent ? (
-                      <span
-                        data-ai-spent="step"
-                        className="tabular-nums"
-                        title="What this step spent asking the AI"
-                      >
-                        AI {dollarsText(step.aiSpent)}
-                      </span>
-                    ) : null}
-                    {took && <span className="tabular-nums">{took}</span>}
-                    <RunStatusBadge status={shownStatus(step)} />
-                  </>
-                }
-              >
-                {step.retryAt && step.status === "running" && (
-                  <div data-retry="waiting" className="flex flex-col gap-0.5 text-sm">
-                    <p className="font-medium tabular-nums">
-                      Trying again <RetryCountdown at={step.retryAt} />, try {step.retries + 1} of{" "}
-                      {Math.max(run.retryLimit, step.retries) + 1}
-                    </p>
-                    {step.retryError && (
-                      <FailureText
-                        className="text-muted-foreground"
-                        lead="The last try failed: "
-                        text={step.retryError}
-                      />
-                    )}
-                  </div>
-                )}
-                {step.retries > 0 && !step.retryAt && step.status !== "skipped" && (
-                  <p data-retry="used" className="text-muted-foreground text-sm">
-                    {step.status === "done"
-                      ? `Worked on try ${step.retries + 1}.`
-                      : step.status === "failed"
-                        ? `Gave up after ${step.retries + 1} tries.`
-                        : `On try ${step.retries + 1}.`}
-                  </p>
-                )}
-                {step.error && (
-                  <Alert variant="destructive">
-                    <AlertDescription>
-                      <FailureText text={step.error} />
-                    </AlertDescription>
-                  </Alert>
-                )}
-                {step.approval &&
-                  (step.status === "done" ||
-                    (step.status === "failed" && !step.approval.decidedAutomatically)) &&
-                  decidedSentence(step.approval, step.status === "done") && (
-                    <p className="text-muted-foreground text-sm" data-decided>
-                      {decidedSentence(step.approval, step.status === "done")}
-                    </p>
-                  )}
-                {step.status === "waiting_approval" && step.approval && (
-                  <ApprovalWaitingNote view={step.approval} />
-                )}
-                {step.status === "waiting_approval" && step.toolAsk && (
-                  <AgentToolAskCard
-                    ask={step.toolAsk}
-                    disabled={busy || step.approval?.mayDecide === false}
-                    onDecide={(approved, decision) => onDecide(step._id, approved, decision)}
-                  />
-                )}
-                {step.status === "waiting_approval" && !step.toolAsk && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="sm"
-                      disabled={busy || step.approval?.mayDecide === false}
-                      onClick={() => onDecide(step._id, true)}
-                    >
-                      <Check />
-                      Approve
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy || step.approval?.mayDecide === false}
-                      onClick={() => onDecide(step._id, false)}
-                    >
-                      <X />
-                      Reject
-                    </Button>
-                    <ReviewLink runStepId={step._id} />
-                  </div>
-                )}
-                {node.kind === "agent" && !step.files && (
-                  <>
-                    <AgentTestResult step={step} toolsInput={node.input.tools} />
-                    <AgentHistory step={step} toolsInput={node.input.tools} />
-                  </>
-                )}
-                {step.files && (
-                  <AgentFiles
-                    files={step.files}
-                    toolsInput={node.input.tools}
-                    busy={busy}
-                    onDecide={onDecide}
-                    waitingNote={(view) => <ApprovalWaitingNote view={view} />}
-                  />
-                )}
-                {child && <StartedRunLink run={child} />}
-                {/* A logic step reads its files only to decide; that is not news to anyone. */}
-                {node.kind === "step" && <StepFacts facts={step.facts} />}
-                <StepFiles label={`Files from ${nodeTitle(node)}`} files={files} />
-                {(step.jobs.length > 0 || step.retries > 0) && (
-                  <StepLog runStepId={step._id} title={nodeTitle(node)} />
-                )}
-              </Row>
-            );
-          })}
+          {rows.map((node, index) => (
+            <StepRow
+              key={node.id}
+              node={node}
+              step={byNode.get(node.id)!}
+              run={run}
+              byNode={byNode}
+              passed={passed}
+              marked={highlighted === node.id}
+              last={index === rows.length - 1}
+              busy={busy}
+              onDecide={onDecide}
+            />
+          ))}
         </ol>
       </section>
     </OutputNamesProvider>

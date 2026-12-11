@@ -230,6 +230,16 @@ describe("a caption preview", () => {
     expect((container.querySelector("p") as HTMLElement).style.webkitTextStroke).toBe("");
   });
 
+  test("sits where the look puts it, with a shadow when it has no box", () => {
+    const top = renderInApp(<CaptionPreview look={{ position: "top_center", shadow_offset: 2 }} />);
+    const frame = top.container.firstElementChild as HTMLElement;
+    expect(frame.className).toContain("justify-start");
+    expect((top.container.querySelector("p") as HTMLElement).style.textShadow).not.toBe("");
+    top.unmount();
+    const bottom = renderInApp(<CaptionPreview look={{}} />);
+    expect((bottom.container.firstElementChild as HTMLElement).className).toContain("justify-end");
+  });
+
   test("shows one word at a time for that effect", () => {
     const { container } = renderInApp(<CaptionPreview look={{ style: "word_by_word" }} />);
     expect(container.querySelectorAll("p span")).toHaveLength(1);

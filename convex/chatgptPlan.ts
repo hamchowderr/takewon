@@ -6,6 +6,7 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
+  type ActionCtx,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
@@ -15,17 +16,23 @@ import {
   authBase,
   authorizeUrl,
   challengeFor,
-  grantsPlan,
   newHostId,
   PLAN_PREFIX,
   type PlanModel,
   planModels,
   randomToken,
   readCallback,
-  readIdToken,
   REDIRECT_URI,
   SIGN_IN_MINUTES,
 } from "./lib/chatgptPlan";
+import {
+  clientIdFor,
+  codeOf,
+  lifetimeOf,
+  refreshedFrom,
+  signInFrom,
+  type Tokens,
+} from "./lib/chatgptSignIn";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { getEdition } from "./lib/edition";
 import { DEFAULT_PARALLEL_JOBS } from "./lib/queue";
@@ -54,8 +61,6 @@ function refuseOnHosted() {
     throw new ConvexError({ code: "forbidden", message: HOSTED_REFUSAL });
   }
 }
-
-type Tokens = { accessToken: string; refreshToken: string; idToken: string | null };
 
 async function settingsOf(ctx: QueryCtx | MutationCtx, organizationId: string) {
   return await ctx.db
@@ -276,6 +281,18 @@ function unreachable(): never {
   });
 }
 
+/** Trades a code with ChatGPT for tokens; ChatGPT out of reach is said plainly. */
+async function tradeCode(form: Record<string, string>): Promise<Response> {
+  let response: Response;
+  try {
+    response = await postForm("/api/accounts/oauth/token", form);
+  } catch {
+    unreachable();
+  }
+  if (response.status >= 500) unreachable();
+  return response;
+}
+
 /** Starts signing in: the address of OpenAI's sign-in page. Owners and admins. */
 export const start = action({
   args: { organizationId: v.string() },
@@ -316,17 +333,7 @@ export const finish = action({
     { organizationId, address },
   ): Promise<{ email: string | null; models: number }> => {
     refuseOnHosted();
-    const callback = readCallback(address);
-    if (callback.kind === "refused") {
-      throw new ConvexError({ code: "invalid_input", message: callback.message });
-    }
-    if (callback.kind === "not-it") {
-      throw new ConvexError({
-        code: "invalid_input",
-        message:
-          "That isn't the address ChatGPT sent you to. Copy the whole address that starts with http://127.0.0.1 from your browser.",
-      });
-    }
+    const callback = codeOf(readCallback(address));
     const attempt = await ctx.runMutation(internal.chatgptPlan.takeAttempt, {
       organizationId,
       state: callback.state,
@@ -338,85 +345,29 @@ export const finish = action({
           "That sign-in has run out or was already used. Start again with Continue with ChatGPT.",
       });
     }
-    // A first sign-in comes back with the client id OpenAI issued; a later one keeps the
-    // id the team already has, and one that names another is refused.
-    if (attempt.clientId && callback.clientId && callback.clientId !== attempt.clientId) {
-      throw new ConvexError({
-        code: "invalid_input",
-        message: "ChatGPT answered for a different app. Start again with Continue with ChatGPT.",
-      });
-    }
-    const clientId = attempt.clientId ?? callback.clientId;
-    if (!clientId || clientId === "dynamic_agent_client") {
-      throw new ConvexError({
-        code: "invalid_input",
-        message:
-          "ChatGPT didn't finish setting up takewon. Start again with Continue with ChatGPT.",
-      });
-    }
-
-    let response: Response;
-    try {
-      response = await postForm("/api/accounts/oauth/token", {
-        grant_type: "authorization_code",
-        client_id: clientId,
-        code: callback.code,
-        code_verifier: await decryptSecret(attempt.verifierCipher),
-        redirect_uri: REDIRECT_URI,
-        resource: apiBase(),
-      });
-    } catch {
-      unreachable();
-    }
-    if (response.status >= 500) unreachable();
+    const clientId = clientIdFor(attempt.clientId, callback.clientId);
+    const response = await tradeCode({
+      grant_type: "authorization_code",
+      client_id: clientId,
+      code: callback.code,
+      code_verifier: await decryptSecret(attempt.verifierCipher),
+      redirect_uri: REDIRECT_URI,
+      resource: apiBase(),
+    });
     const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!response.ok || typeof body.access_token !== "string") {
-      throw new ConvexError({
-        code: "invalid_input",
-        message: "ChatGPT didn't accept that sign-in. Start again with Continue with ChatGPT.",
-      });
-    }
-    if (!grantsPlan(body.scope)) {
-      throw new ConvexError({
-        code: "invalid_input",
-        message:
-          "ChatGPT signed you in but didn't allow takewon to use your plan. Start again and allow it.",
-      });
-    }
-    const who =
-      typeof body.id_token === "string"
-        ? readIdToken(body.id_token, { clientId, nonce: attempt.nonce })
-        : null;
-    if (!who) {
-      throw new ConvexError({
-        code: "invalid_input",
-        message: "ChatGPT's answer could not be checked. Start again with Continue with ChatGPT.",
-      });
-    }
-    if (typeof body.refresh_token !== "string") {
-      throw new ConvexError({
-        code: "invalid_input",
-        message: "ChatGPT didn't let takewon stay signed in. Start again and allow it.",
-      });
-    }
-    const tokens: Tokens = {
-      accessToken: body.access_token,
-      refreshToken: body.refresh_token,
-      idToken: body.id_token as string,
-    };
-    const models = (await fetchModels(tokens.accessToken)) ?? [];
-    const lifetime = typeof body.expires_in === "number" ? body.expires_in : 3600;
+    const signedIn = signInFrom(response.ok, body, { clientId, nonce: attempt.nonce });
+    const models = (await fetchModels(signedIn.tokens.accessToken)) ?? [];
     await ctx.runMutation(internal.chatgptPlan.save, {
       organizationId,
-      cipher: await encryptSecret(JSON.stringify(tokens)),
+      cipher: await encryptSecret(JSON.stringify(signedIn.tokens)),
       clientId,
       hostId: attempt.hostId,
-      email: who.email,
+      email: signedIn.email,
       models,
-      expiresAt: Date.now() + lifetime * 1000,
+      expiresAt: Date.now() + signedIn.lifetime * 1000,
       setBy: attempt.startedBy,
     });
-    return { email: who.email, models: models.length };
+    return { email: signedIn.email, models: models.length };
   },
 });
 
@@ -453,18 +404,59 @@ export const signOut = action({
   },
 });
 
-/** Refresh failures that mean the sign-in is over and the person has to sign in again. */
-const SIGNED_OUT_ERRORS = new Set([
-  "invalid_grant",
-  "invalid_refresh_token",
-  "token_expired",
-  "refresh_token_expired",
-  "refresh_token_invalidated",
-  "refresh_token_reused",
-  "invalid_client",
-]);
-
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+type Plan = NonNullable<Doc<"teamSettings">["chatgptPlan"]>;
+type PlanToken = { accessToken: string; models: PlanModel[] };
+
+/** The old token while it still has a little time on it, else null. */
+function stillGood(plan: Plan, tokens: Tokens): PlanToken | null {
+  return plan.expiresAt > Date.now()
+    ? { accessToken: tokens.accessToken, models: plan.models }
+    : null;
+}
+
+/**
+ * Refreshes the team's sign-in once this caller holds the turn: saves the new tokens,
+ * forgets a sign-in that is over, and falls back to the old token on a failure.
+ */
+async function refreshPlan(
+  ctx: ActionCtx,
+  organizationId: string,
+  plan: Plan,
+  tokens: Tokens,
+): Promise<PlanToken | null> {
+  let response: Response;
+  try {
+    response = await postForm("/api/accounts/oauth/token", {
+      grant_type: "refresh_token",
+      client_id: plan.clientId,
+      refresh_token: tokens.refreshToken,
+      resource: apiBase(),
+    });
+  } catch {
+    await ctx.runMutation(internal.chatgptPlan.endRefresh, { organizationId });
+    return stillGood(plan, tokens);
+  }
+  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  const next = refreshedFrom(response.status, body, tokens);
+  if (next === "signed_out") {
+    await ctx.runMutation(internal.chatgptPlan.forget, { organizationId });
+    return null;
+  }
+  if (next === "failed") {
+    await ctx.runMutation(internal.chatgptPlan.endRefresh, { organizationId });
+    return stillGood(plan, tokens);
+  }
+  const models = await fetchModels(next.accessToken);
+  await ctx.runMutation(internal.chatgptPlan.saveRefreshed, {
+    organizationId,
+    cipher: await encryptSecret(JSON.stringify(next)),
+    expiresAt: Date.now() + lifetimeOf(body) * 1000,
+    ...(models ? { models } : {}),
+  });
+  return { accessToken: next.accessToken, models: models ?? plan.models };
+}
 
 /**
  * An access token for the team's plan, for the agent server: the stored one while it has
@@ -473,10 +465,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export const tokenFor = internalAction({
   args: { organizationId: v.string() },
-  handler: async (
-    ctx,
-    { organizationId },
-  ): Promise<{ accessToken: string; models: PlanModel[] } | null> => {
+  handler: async (ctx, { organizationId }): Promise<PlanToken | null> => {
     if (getEdition() === "hosted") return null;
     for (let tries = 0; tries < 20; tries++) {
       const plan = await ctx.runQuery(internal.chatgptPlan.planOf, { organizationId });
@@ -491,48 +480,7 @@ export const tokenFor = internalAction({
         await sleep(1000);
         continue;
       }
-      let response: Response;
-      try {
-        response = await postForm("/api/accounts/oauth/token", {
-          grant_type: "refresh_token",
-          client_id: plan.clientId,
-          refresh_token: tokens.refreshToken,
-          resource: apiBase(),
-        });
-      } catch {
-        await ctx.runMutation(internal.chatgptPlan.endRefresh, { organizationId });
-        // The old token may still have a little time on it.
-        return plan.expiresAt > Date.now()
-          ? { accessToken: tokens.accessToken, models: plan.models }
-          : null;
-      }
-      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!response.ok || typeof body.access_token !== "string") {
-        const code = typeof body.error === "string" ? body.error : "";
-        if (SIGNED_OUT_ERRORS.has(code) || response.status === 401) {
-          await ctx.runMutation(internal.chatgptPlan.forget, { organizationId });
-          return null;
-        }
-        await ctx.runMutation(internal.chatgptPlan.endRefresh, { organizationId });
-        return plan.expiresAt > Date.now()
-          ? { accessToken: tokens.accessToken, models: plan.models }
-          : null;
-      }
-      const next: Tokens = {
-        accessToken: body.access_token,
-        refreshToken:
-          typeof body.refresh_token === "string" ? body.refresh_token : tokens.refreshToken,
-        idToken: typeof body.id_token === "string" ? body.id_token : tokens.idToken,
-      };
-      const models = await fetchModels(next.accessToken);
-      const lifetime = typeof body.expires_in === "number" ? body.expires_in : 3600;
-      await ctx.runMutation(internal.chatgptPlan.saveRefreshed, {
-        organizationId,
-        cipher: await encryptSecret(JSON.stringify(next)),
-        expiresAt: Date.now() + lifetime * 1000,
-        ...(models ? { models } : {}),
-      });
-      return { accessToken: next.accessToken, models: models ?? plan.models };
+      return await refreshPlan(ctx, organizationId, plan, tokens);
     }
     return null;
   },

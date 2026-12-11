@@ -423,6 +423,78 @@ function PairsEditor({ name, value, onChange }: EditorProps) {
   );
 }
 
+/** A setting picked from a list: its choices, or Yes and No, with Default first. */
+function ChoiceEditor({
+  schema,
+  yesNo,
+  text,
+  onChange,
+  id,
+  label,
+}: Pick<EditorProps, "schema" | "onChange" | "id"> & {
+  yesNo: boolean;
+  text: string;
+  label?: string;
+}) {
+  return (
+    <Select
+      value={text === "" ? UNSET : text}
+      onValueChange={(next) => onChange(next === UNSET ? "" : next)}
+    >
+      <SelectTrigger id={id} aria-label={label} className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={UNSET}>
+          {schema.default !== undefined ? `Default (${schema.default})` : "Default"}
+        </SelectItem>
+        {(yesNo ? ["true", "false"] : (schema.enum ?? [])).map((option) => (
+          <SelectItem key={option} value={option}>
+            {yesNo ? (option === "true" ? "Yes" : "No") : option}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** The hint in an empty text box: a time, a colour, the default, or a link. */
+export function placeholderOf(
+  schema: SettingSchema,
+  kind: { time: boolean; colour: boolean },
+): string | undefined {
+  if (kind.time) return "0:00";
+  if (kind.colour) return "#FFFFFF";
+  if (schema.default !== undefined) return String(schema.default);
+  return schema.format === "uri" ? "https://" : undefined;
+}
+
+/** A colour setting: the browser's colour picker beside its text box. */
+function ColourPicker({
+  text,
+  label,
+  onChange,
+  children,
+}: {
+  text: string;
+  label: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <input
+        type="color"
+        aria-label={`Pick ${label}`}
+        value={/^#[0-9a-f]{6}$/i.test(text) ? text : "#ffffff"}
+        onChange={(event) => onChange(event.target.value.toUpperCase())}
+        className="border-input size-8 shrink-0 cursor-pointer rounded-md border bg-transparent p-0.5"
+      />
+      {children}
+    </div>
+  );
+}
+
 function ValueEditor({
   schema,
   name,
@@ -436,28 +508,19 @@ function ValueEditor({
   const text = value === undefined || value === null ? "" : String(value);
   if (shape === "choice" || shape === "yesno") {
     return (
-      <Select
-        value={text === "" ? UNSET : text}
-        onValueChange={(next) => onChange(next === UNSET ? "" : next)}
-      >
-        <SelectTrigger id={id} aria-label={label} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={UNSET}>
-            {schema.default !== undefined ? `Default (${schema.default})` : "Default"}
-          </SelectItem>
-          {(shape === "yesno" ? ["true", "false"] : (schema.enum ?? [])).map((option) => (
-            <SelectItem key={option} value={option}>
-              {shape === "yesno" ? (option === "true" ? "Yes" : "No") : option}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ChoiceEditor
+        schema={schema}
+        yesNo={shape === "yesno"}
+        text={text}
+        onChange={onChange}
+        id={id}
+        label={label}
+      />
     );
   }
   const time = isTimeSetting(name, schema);
   const colour = shape === "text" && name.endsWith("_color");
+  const named = label ?? fieldLabel(name).toLowerCase();
   const input = (
     <Input
       id={id}
@@ -466,17 +529,7 @@ function ValueEditor({
       type={shape === "number" ? "number" : "text"}
       step={schema.type === "integer" ? 1 : "any"}
       inputMode={time ? "numeric" : undefined}
-      placeholder={
-        time
-          ? "0:00"
-          : colour
-            ? "#FFFFFF"
-            : schema.default !== undefined
-              ? String(schema.default)
-              : schema.format === "uri"
-                ? "https://"
-                : undefined
-      }
+      placeholder={placeholderOf(schema, { time, colour })}
       onChange={(event) => onChange(event.target.value)}
       onBlur={time ? (event) => onChange(tidyTime(event.target.value)) : undefined}
       className={time ? "tabular-nums" : undefined}
@@ -486,25 +539,14 @@ function ValueEditor({
     return (
       <div className="flex items-center gap-1.5">
         {input}
-        {pickFile({
-          onPick: (url) => onChange(url),
-          label: `Use an upload for ${label ?? fieldLabel(name).toLowerCase()}`,
-          text: "Upload",
-        })}
+        {pickFile({ onPick: onChange, label: `Use an upload for ${named}`, text: "Upload" })}
       </div>
     );
   }
   if (!colour) return input;
   return (
-    <div className="flex items-center gap-1.5">
-      <input
-        type="color"
-        aria-label={`Pick ${label ?? fieldLabel(name).toLowerCase()}`}
-        value={/^#[0-9a-f]{6}$/i.test(text) ? text : "#ffffff"}
-        onChange={(event) => onChange(event.target.value.toUpperCase())}
-        className="border-input size-8 shrink-0 cursor-pointer rounded-md border bg-transparent p-0.5"
-      />
+    <ColourPicker text={text} label={named} onChange={onChange}>
       {input}
-    </div>
+    </ColourPicker>
   );
 }

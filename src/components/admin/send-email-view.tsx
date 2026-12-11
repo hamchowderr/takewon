@@ -2,6 +2,7 @@
 
 import { api } from "@convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
@@ -39,6 +40,235 @@ export function SendEmailView() {
   );
 }
 
+type Audiences = NonNullable<FunctionReturnType<typeof api.broadcasts.audiences>>;
+type Draft = FunctionArgs<typeof api.broadcasts.create>["draft"];
+
+/** What the person writes: the subject, heading, message and the button. */
+type Words = { subject: string; heading: string; body: string; label: string; url: string };
+const NO_WORDS: Words = { subject: "", heading: "", body: "", label: "", url: "" };
+
+/** The email to send: the heading only when written, the button only when either half is. */
+export function draftOf(words: Words, audience: Audience): Draft {
+  const { subject, heading, body, label, url } = words;
+  return {
+    subject,
+    body,
+    audience,
+    ...(heading.trim() ? { heading } : {}),
+    ...(label.trim() || url.trim() ? { button: { label, url } } : {}),
+  };
+}
+
+/** "1 person", "1,200 people". */
+export function peopleText(count: number): string {
+  return `${count.toLocaleString()} ${count === 1 ? "person" : "people"}`;
+}
+
+/** What stops any email going: email not set up, or no postal address to put in it. */
+function SetupNotes({ audiences }: { audiences: Audiences }) {
+  return (
+    <>
+      {!audiences.sending && (
+        <p className="bg-amber-500/10 text-amber-900 rounded-lg px-4 py-3 text-sm">
+          Email isn&rsquo;t set up yet, so nothing can be sent. Set it up in Settings, Integrations,
+          Email.
+        </p>
+      )}
+      {audiences.needsAddress && (
+        <p className="bg-amber-500/10 text-amber-900 rounded-lg px-4 py-3 text-sm">
+          Set EMAIL_POSTAL_ADDRESS so these emails carry your postal address, as US law asks.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Who gets it, with how many each list reaches. Trial and paying teams only with trials on. */
+function AudiencePicker({
+  audiences,
+  value,
+  onChange,
+}: {
+  audiences: Audiences;
+  value: Audience;
+  onChange: (next: Audience) => void;
+}) {
+  const options = (Object.keys(AUDIENCES) as Audience[]).filter(
+    (key) => audiences.hasTrials || (key !== "trial_teams" && key !== "paid_teams"),
+  );
+  return (
+    <Field>
+      <FieldLabel>Who gets it</FieldLabel>
+      <RadioGroup
+        value={value}
+        onValueChange={(next) => onChange(next as Audience)}
+        aria-label="Who gets it"
+        className="gap-1"
+      >
+        {options.map((key) => (
+          <label
+            key={key}
+            className="hover:bg-muted/60 has-data-checked:bg-muted flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5"
+          >
+            <RadioGroupItem value={key} className="mt-0.5" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex items-baseline justify-between gap-3 text-sm font-medium">
+                {AUDIENCES[key].label}
+                <span className="text-muted-foreground tabular-nums font-normal">
+                  {audiences.counts[key].toLocaleString()}
+                </span>
+              </span>
+              <span className="text-muted-foreground text-sm">{AUDIENCES[key].note}</span>
+            </span>
+          </label>
+        ))}
+      </RadioGroup>
+    </Field>
+  );
+}
+
+/** The subject, heading, message and button. */
+function WordsFields({
+  words,
+  onChange,
+}: {
+  words: Words;
+  onChange: (key: keyof Words, value: string) => void;
+}) {
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor="email-subject">Subject</FieldLabel>
+        <Input
+          id="email-subject"
+          value={words.subject}
+          maxLength={150}
+          onChange={(event) => onChange("subject", event.target.value)}
+          placeholder="New in takewon: Best Moments"
+        />
+        <FieldDescription>
+          Say plainly what&rsquo;s inside. Honest subjects are the law.
+        </FieldDescription>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="email-heading">Heading</FieldLabel>
+        <Input
+          id="email-heading"
+          value={words.heading}
+          maxLength={150}
+          onChange={(event) => onChange("heading", event.target.value)}
+          placeholder="The subject, unless you write another"
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="email-body">Message</FieldLabel>
+        <Textarea
+          id="email-body"
+          value={words.body}
+          rows={10}
+          onChange={(event) => onChange("body", event.target.value)}
+          placeholder="Leave a blank line between paragraphs."
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field>
+          <FieldLabel htmlFor="email-button-label">Button</FieldLabel>
+          <Input
+            id="email-button-label"
+            value={words.label}
+            maxLength={60}
+            onChange={(event) => onChange("label", event.target.value)}
+            placeholder="Try it"
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="email-button-url">Button link</FieldLabel>
+          <Input
+            id="email-button-url"
+            value={words.url}
+            inputMode="url"
+            onChange={(event) => onChange("url", event.target.value)}
+            placeholder="https://app.takewon.com/library"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </Field>
+      </div>
+    </>
+  );
+}
+
+/** The email as it will look, drawn by the backend a moment after each change. */
+function EmailPreview({ draft }: { draft: Draft }) {
+  const shown = useDeferredValue(draft);
+  const preview = useQuery(api.broadcasts.preview, { draft: shown });
+  return (
+    <section aria-label="Preview" className="flex min-w-0 flex-col gap-2">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-sm font-medium">Preview</h2>
+        <p className="text-muted-foreground truncate text-sm">
+          {preview ? preview.subject : "Loading"}
+        </p>
+      </div>
+      {preview ? (
+        <iframe
+          title="Email preview"
+          srcDoc={preview.html}
+          sandbox=""
+          className="bg-muted h-[640px] w-full rounded-xl"
+        />
+      ) : (
+        <Skeleton className="h-[640px] rounded-xl" />
+      )}
+    </section>
+  );
+}
+
+/** The last check before it goes, naming how many it reaches and when. */
+function ConfirmSend({
+  open,
+  onOpenChange,
+  sending,
+  onSend,
+  audience,
+  reach,
+  at,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  sending: boolean;
+  onSend: () => void;
+  audience: Audience;
+  reach: number;
+  at: number | null;
+}) {
+  const people = peopleText(reach);
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !sending && onOpenChange(next)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {at ? `Schedule for ${people}?` : `Send to ${people} now?`}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {AUDIENCES[audience].label}
+            {at
+              ? `, on ${when.format(at)}. You can call it off until then.`
+              : ". It can't be taken back once it goes."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={sending}>Cancel</AlertDialogCancel>
+          <Button disabled={sending} onClick={onSend}>
+            {sending ? "Sending" : at ? "Schedule" : "Send"}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 function SendEmailForm() {
   const router = useRouter();
   const audiences = useQuery(api.broadcasts.audiences, {});
@@ -46,36 +276,18 @@ function SendEmailForm() {
   const sendTest = useAction(api.broadcasts.sendTest);
 
   const [audience, setAudience] = useState<Audience>("news");
-  const [subject, setSubject] = useState("");
-  const [heading, setHeading] = useState("");
-  const [body, setBody] = useState("");
-  const [buttonLabel, setButtonLabel] = useState("");
-  const [buttonUrl, setButtonUrl] = useState("");
+  const [words, setWords] = useState<Words>(NO_WORDS);
   const [timing, setTiming] = useState<"now" | "later">("now");
   const [sendAt, setSendAt] = useState(() => toInputValue(Date.now() + 60 * 60 * 1000));
   const [testing, setTesting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const draft = {
-    subject,
-    body,
-    audience,
-    ...(heading.trim() ? { heading } : {}),
-    ...(buttonLabel.trim() || buttonUrl.trim()
-      ? { button: { label: buttonLabel, url: buttonUrl } }
-      : {}),
-  };
-  const shown = useDeferredValue(draft);
-  const preview = useQuery(api.broadcasts.preview, { draft: shown });
-
+  const draft = draftOf(words, audience);
   if (!audiences) return <Skeleton className="h-96 rounded-xl" />;
   const reach = audiences.counts[audience];
   const at = timing === "later" ? fromInputValue(sendAt) : null;
-  const ready = subject.trim() !== "" && body.trim() !== "" && audiences.sending;
-  const options = (Object.keys(AUDIENCES) as Audience[]).filter(
-    (key) => audiences.hasTrials || (key !== "trial_teams" && key !== "paid_teams"),
-  );
+  const ready = words.subject.trim() !== "" && words.body.trim() !== "" && audiences.sending;
 
   const test = async () => {
     setTesting(true);
@@ -103,8 +315,6 @@ function SendEmailForm() {
     }
   };
 
-  const people = `${reach.toLocaleString()} ${reach === 1 ? "person" : "people"}`;
-
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -115,105 +325,15 @@ function SendEmailForm() {
         </p>
       </div>
 
-      {!audiences.sending && (
-        <p className="bg-amber-500/10 text-amber-900 rounded-lg px-4 py-3 text-sm">
-          Email isn&rsquo;t set up yet, so nothing can be sent. Set it up in Settings, Integrations,
-          Email.
-        </p>
-      )}
-      {audiences.needsAddress && (
-        <p className="bg-amber-500/10 text-amber-900 rounded-lg px-4 py-3 text-sm">
-          Set EMAIL_POSTAL_ADDRESS so these emails carry your postal address, as US law asks.
-        </p>
-      )}
+      <SetupNotes audiences={audiences} />
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <FieldGroup>
-          <Field>
-            <FieldLabel>Who gets it</FieldLabel>
-            <RadioGroup
-              value={audience}
-              onValueChange={(next) => setAudience(next as Audience)}
-              aria-label="Who gets it"
-              className="gap-1"
-            >
-              {options.map((key) => (
-                <label
-                  key={key}
-                  className="hover:bg-muted/60 has-data-checked:bg-muted flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5"
-                >
-                  <RadioGroupItem value={key} className="mt-0.5" />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex items-baseline justify-between gap-3 text-sm font-medium">
-                      {AUDIENCES[key].label}
-                      <span className="text-muted-foreground tabular-nums font-normal">
-                        {audiences.counts[key].toLocaleString()}
-                      </span>
-                    </span>
-                    <span className="text-muted-foreground text-sm">{AUDIENCES[key].note}</span>
-                  </span>
-                </label>
-              ))}
-            </RadioGroup>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="email-subject">Subject</FieldLabel>
-            <Input
-              id="email-subject"
-              value={subject}
-              maxLength={150}
-              onChange={(event) => setSubject(event.target.value)}
-              placeholder="New in takewon: Best Moments"
-            />
-            <FieldDescription>
-              Say plainly what&rsquo;s inside. Honest subjects are the law.
-            </FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="email-heading">Heading</FieldLabel>
-            <Input
-              id="email-heading"
-              value={heading}
-              maxLength={150}
-              onChange={(event) => setHeading(event.target.value)}
-              placeholder="The subject, unless you write another"
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="email-body">Message</FieldLabel>
-            <Textarea
-              id="email-body"
-              value={body}
-              rows={10}
-              onChange={(event) => setBody(event.target.value)}
-              placeholder="Leave a blank line between paragraphs."
-            />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="email-button-label">Button</FieldLabel>
-              <Input
-                id="email-button-label"
-                value={buttonLabel}
-                maxLength={60}
-                onChange={(event) => setButtonLabel(event.target.value)}
-                placeholder="Try it"
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="email-button-url">Button link</FieldLabel>
-              <Input
-                id="email-button-url"
-                value={buttonUrl}
-                inputMode="url"
-                onChange={(event) => setButtonUrl(event.target.value)}
-                placeholder="https://app.takewon.com/library"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-            </Field>
-          </div>
+          <AudiencePicker audiences={audiences} value={audience} onChange={setAudience} />
+          <WordsFields
+            words={words}
+            onChange={(key, value) => setWords((now) => ({ ...now, [key]: value }))}
+          />
           <Field>
             <FieldLabel>When</FieldLabel>
             <Segmented
@@ -249,47 +369,18 @@ function SendEmailForm() {
           </div>
         </FieldGroup>
 
-        <section aria-label="Preview" className="flex min-w-0 flex-col gap-2">
-          <div className="flex flex-col gap-0.5">
-            <h2 className="text-sm font-medium">Preview</h2>
-            <p className="text-muted-foreground truncate text-sm">
-              {preview ? preview.subject : "Loading"}
-            </p>
-          </div>
-          {preview ? (
-            <iframe
-              title="Email preview"
-              srcDoc={preview.html}
-              sandbox=""
-              className="bg-muted h-[640px] w-full rounded-xl"
-            />
-          ) : (
-            <Skeleton className="h-[640px] rounded-xl" />
-          )}
-        </section>
+        <EmailPreview draft={draft} />
       </div>
 
-      <AlertDialog open={confirming} onOpenChange={(open) => !sending && setConfirming(open)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {at ? `Schedule for ${people}?` : `Send to ${people} now?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {AUDIENCES[audience].label}
-              {at
-                ? `, on ${when.format(at)}. You can call it off until then.`
-                : ". It can't be taken back once it goes."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={sending}>Cancel</AlertDialogCancel>
-            <Button disabled={sending} onClick={() => void send()}>
-              {sending ? "Sending" : at ? "Schedule" : "Send"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmSend
+        open={confirming}
+        onOpenChange={setConfirming}
+        sending={sending}
+        onSend={() => void send()}
+        audience={audience}
+        reach={reach}
+        at={at}
+      />
     </>
   );
 }
