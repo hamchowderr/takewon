@@ -35,6 +35,7 @@ import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
 import { signAgentToken } from "./reviewAgent";
 import { failStep } from "./lib/runNodes";
+import { stepAt, stepsByNode } from "./lib/runSteps";
 
 /**
  * The "pick" stage of the Best Moments and Chapters steps (see lib/moments.ts): gets each
@@ -67,10 +68,9 @@ const ANSWER_DAYS = 30;
 export const loadPick = internalQuery({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "pick") return null;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+    const found = await stepAt(ctx, args.runStepId, "pick");
+    if (!found) return null;
+    const { step, run } = found;
     const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
     if (
       !node ||
@@ -189,25 +189,15 @@ export const finishPick = internalMutation({
     tryAgain: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "pick") return;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return;
+    const found = await stepAt(ctx, args.runStepId, "pick");
+    if (!found) return;
+    const { step, run } = found;
     if (args.error !== undefined && args.tryAgain) {
       if (await bookAgentRetry(ctx, run, step, args.error, "pick")) return;
     }
     if (args.error !== undefined) {
-      const steps = await ctx.db
-        .query("runSteps")
-        .withIndex("by_run", (q) => q.eq("runId", run._id))
-        .take(200);
-      await failStep(
-        ctx,
-        run,
-        step,
-        new Map(steps.map((other) => [other.nodeId, other])),
-        args.error,
-      );
+      const byNode = await stepsByNode(ctx, run._id);
+      await failStep(ctx, run, step, byNode, args.error);
       await advance(ctx, run._id);
       return;
     }

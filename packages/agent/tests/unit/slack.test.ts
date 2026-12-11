@@ -19,7 +19,7 @@ import {
   signForDashboard,
   type SlackPerson,
   teamIdOfBody,
-  useDashboardForTests,
+  useSlackDashboardForTests,
   verifySlackRequest,
 } from "../../src/mastra/takewon/slack";
 
@@ -35,7 +35,7 @@ const installation = {
 };
 
 afterEach(() => {
-  useDashboardForTests();
+  useSlackDashboardForTests();
   forgetSessions();
   env.CONVEX_URL = undefined;
   env.CONVEX_SITE_URL = undefined;
@@ -66,12 +66,12 @@ describe("checking a request with that workspace's own signing secret", () => {
   const body = JSON.stringify({ type: "event_callback", team_id: "T1" });
 
   it("lets a request signed with the workspace's secret through", async () => {
-    useDashboardForTests(async () => installation as never);
+    useSlackDashboardForTests(async () => installation as never);
     await expect(verifySlackRequest(signed(body), body)).resolves.toBe(true);
   });
 
   it("refuses a wrong signature, an old request and an unknown workspace", async () => {
-    useDashboardForTests(
+    useSlackDashboardForTests(
       async (_path, { slackTeamId }) => (slackTeamId === "T1" ? installation : null) as never,
     );
     await expect(verifySlackRequest(signed(body, "f".repeat(32)), body)).rejects.toThrow(
@@ -85,7 +85,7 @@ describe("checking a request with that workspace's own signing secret", () => {
 
   it("lets Slack's one-time address check through before any secret is pasted", async () => {
     const asked = vi.fn(async () => null);
-    useDashboardForTests(asked);
+    useSlackDashboardForTests(asked);
     const check = JSON.stringify({ type: "url_verification", challenge: "abc" });
     await expect(
       verifySlackRequest(new Request("http://agent.test", { method: "POST" }), check),
@@ -135,7 +135,7 @@ describe("who the agent works for", () => {
   }
 
   it("acts as the teammate who wrote, with their sign-in", async () => {
-    useDashboardForTests(
+    useSlackDashboardForTests(
       async () =>
         ({
           ok: true,
@@ -157,7 +157,7 @@ describe("who the agent works for", () => {
   });
 
   it("tells someone the team does not have, and does nothing else", async () => {
-    useDashboardForTests(
+    useSlackDashboardForTests(
       async () => ({ ok: false, reason: "not_member", email: "sam@elsewhere.test" }) as never,
     );
     const t = thread();
@@ -173,7 +173,7 @@ describe("who the agent works for", () => {
         ? { ok: true, message: "Linked. I know you as Sam on the team now, so ask me anything." }
         : null,
     );
-    useDashboardForTests(asked as never);
+    useSlackDashboardForTests(asked as never);
     const t = thread();
     const next = vi.fn();
     const sent = { ...(message("U0SAM") as object), text: "<@U0BOT> link a1b2c3d4e5" };
@@ -203,7 +203,7 @@ describe("who the agent works for", () => {
 
   it("ignores bots, so it never answers itself", async () => {
     const asked = vi.fn();
-    useDashboardForTests(asked);
+    useSlackDashboardForTests(asked);
     const t = thread();
     const next = vi.fn();
     await asTheWriter(t as never, message("U0BOT", true), next, context() as never);

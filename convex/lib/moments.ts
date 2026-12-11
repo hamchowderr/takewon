@@ -36,6 +36,7 @@ import { startStageWork } from "../stages";
 import { enqueueAll } from "./runToolkitStep";
 import { failStep } from "./runNodes";
 import { incomingFiles } from "./runStart";
+import { stepsByNode } from "./runSteps";
 
 /**
  * The Best Moments and Chapters steps in a run. Both start the same way: each video is
@@ -137,14 +138,6 @@ export async function startListening(
   });
 }
 
-async function stepsOf(ctx: QueryCtx, run: Doc<"runs">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  return new Map(steps.map((other) => [other.nodeId, other]));
-}
-
 /** After "listen": hands the transcripts to the model, unless a job could not be done. */
 export async function finishListening(
   ctx: MutationCtx,
@@ -159,7 +152,7 @@ export async function finishListening(
       ctx,
       run,
       step,
-      await stepsOf(ctx, run),
+      await stepsByNode(ctx, run._id),
       `Could not ${what} the video: ${failed.error ?? "the toolkit gave no reason."}`,
     );
     return;
@@ -233,7 +226,7 @@ export async function finishPicking(
   step: Doc<"runSteps">,
   answers: PickAnswer[],
 ) {
-  const byNode = await stepsOf(ctx, run);
+  const byNode = await stepsByNode(ctx, run._id);
   const nodes = run.nodes as AutomationNode[];
   const edges = run.edges as AutomationEdge[];
   const node = nodes.find((candidate) => candidate.id === step.nodeId);

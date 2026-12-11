@@ -41,6 +41,7 @@ import { runPlaceholders } from "./placeholders";
 import { type ClipsPlan, MAX_JOBS_PER_STEP, isEmptySetting } from "./runner";
 import { failStep, stepSettings, templateSteps } from "./runNodes";
 import { enqueueAll } from "./runToolkitStep";
+import { stepsByNode } from "./runSteps";
 
 /** Second stage of a "clips" step: plan the cuts and queue one job per clip. */
 export async function cutClips(
@@ -290,11 +291,7 @@ export async function saveCaptionedClips(
   step: Doc<"runSteps">,
   files: Doc<"jobs">[],
 ) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, run._id);
   if (!step.plan) {
     await failStep(ctx, run, step, byNode, "The clips were not planned.");
     return;

@@ -1,10 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { type ActionCtx, type QueryCtx } from "../_generated/server";
 import { decryptSecret, encryptSecret } from "./crypto";
 import { apiArg, type DropboxEntry, type PickedFile, pickFile } from "./dropbox";
-import { addUploadToLibrary } from "./library";
+
 import { SendError } from "./bucketPieces";
 
 /**
@@ -19,9 +19,6 @@ import { SendError } from "./bucketPieces";
  * The other way: an automation switched to "Send to Dropbox" sends each finished run's
  * files to a Dropbox folder, in pieces for big files.
  */
-
-/** A Dropbox sign-in started from Settings must come back within this long. */
-export const START_TTL_MS = 15 * 60 * 1000;
 
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
@@ -71,11 +68,6 @@ export function ready(): boolean {
 export function settingsUrl(result: string): string {
   const siteUrl = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
   return `${siteUrl}/settings/integrations/dropbox?dropbox=${encodeURIComponent(result)}`;
-}
-
-export function randomText(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userId: string) {
@@ -341,35 +333,6 @@ export async function downloadUrlFor(
     );
   }
   return body.link;
-}
-
-/**
- * The toolkit finished (or gave up on) a file's job. A finished one becomes a ready
- * upload: it joins the library, its details are read, and upload automations start.
- */
-export async function onDropboxJobFinished(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  ok: boolean,
-  error: string | null,
-): Promise<void> {
-  if (!job.dropboxImportId) return;
-  const found = await ctx.db.get(job.dropboxImportId);
-  if (!found || found.jobId !== job._id) return;
-  const upload = found.uploadId ? await ctx.db.get(found.uploadId) : null;
-  if (!ok || !upload) {
-    await ctx.db.patch(found._id, {
-      status: "failed",
-      error: error ?? "The file could not be brought in.",
-    });
-    if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
-    return;
-  }
-  await ctx.db.patch(found._id, { status: "done" });
-  if (upload.status === "ready") return;
-  await ctx.db.patch(upload._id, { status: "ready" });
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
 }
 
 /** Every media file in the member's watched folders (or one of them), newest first. */

@@ -10,6 +10,7 @@ import { internalMutation, type MutationCtx } from "./_generated/server";
 import { nodeOfStep } from "./lib/agentFiles";
 import { advance } from "./lib/runner";
 import { failStep } from "./lib/runNodes";
+import { stepsByNode } from "./lib/runSteps";
 
 /** A step with nothing in flight and no news for this long has stopped moving. */
 export const STUCK_AFTER_MS = 60 * 60 * 1000;
@@ -73,17 +74,8 @@ export const endStuckSteps = internalMutation({
     for (const step of page) {
       if (!(await isStuck(ctx, step, now))) continue;
       const run = (await ctx.db.get(step.runId))!;
-      const steps = await ctx.db
-        .query("runSteps")
-        .withIndex("by_run", (q) => q.eq("runId", run._id))
-        .take(200);
-      await failStep(
-        ctx,
-        run,
-        step,
-        new Map(steps.map((other) => [other.nodeId, other])),
-        STUCK_ERROR,
-      );
+      const byNode = await stepsByNode(ctx, run._id);
+      await failStep(ctx, run, step, byNode, STUCK_ERROR);
       await advance(ctx, run._id);
     }
     if (!isDone) {

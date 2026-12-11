@@ -19,6 +19,7 @@ import {
   slackUserByEmail,
 } from "./lib/slackApi";
 import { type ReviewPost, reviewPostValidator } from "./lib/slackPosts";
+import { postBasics, reviewPath } from "./lib/reviewPost";
 import { slackSigned } from "./lib/slackSignature";
 
 // Review activity in the team's Slack channel, and replies written there coming back.
@@ -121,39 +122,22 @@ export const postContext = internalQuery({
       .unique();
     const review = await ctx.db.get(post.reviewId);
     if (!connection?.alertChannelId || !review) return null;
-    const commentId = "commentId" in post ? post.commentId : undefined;
-    const comment = commentId ? await ctx.db.get(commentId) : null;
-    const clip = comment ? await ctx.db.get(comment.clipId) : null;
-    const thread = commentId
-      ? await ctx.db
-          .query("slackThreads")
-          .withIndex("by_comment", (q) => q.eq("commentId", commentId))
-          .first()
-      : null;
-    const clips = await ctx.db
-      .query("reviewClips")
-      .withIndex("by_review", (q) => q.eq("reviewId", review._id))
-      .take(51);
-    const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
+    const { basics, thread, members } = await postBasics(
+      ctx,
       organizationId,
-    });
-    const nameOfMember = (userId: string | null) =>
-      team.members.find((member) => member.userId === userId)?.name ?? null;
+      post,
+      review,
+      "slackThreads",
+    );
     return {
       slackTeamId: connection.slackTeamId,
       channelId: connection.alertChannelId,
       tokenCipher: connection.botTokenCipher,
-      reviewTitle: review.title,
-      fromAutomation: Boolean(review.runId),
-      openedBy: nameOfMember(review.createdBy),
-      clipCount: clips.length,
-      clipId: comment?.clipId ?? null,
-      clipTitle: clip?.title ?? null,
-      time: comment?.time ?? null,
+      ...basics,
       threadTs: thread?.threadTs ?? null,
       mentionedEmails:
         post.kind === "mention"
-          ? team.members
+          ? members
               .filter((member) => post.mentioned.includes(member.userId))
               .map((member) => ({ name: member.name, email: member.email }))
           : [],
@@ -188,13 +172,7 @@ export function postText(
   },
   tags: string[],
 ): string {
-  const query = new URLSearchParams();
-  if (context.clipId) query.set("clip", context.clipId);
-  if ("commentId" in post && post.commentId) query.set("comment", post.commentId);
-  const tail = query.toString();
-  const link = `<${siteUrl(`/review/${post.reviewId}${tail ? `?${tail}` : ""}`)}|${slackEscape(
-    context.reviewTitle,
-  )}>`;
+  const link = `<${siteUrl(reviewPath(post, context.clipId))}|${slackEscape(context.reviewTitle)}>`;
   const where =
     context.time === null
       ? link

@@ -6,6 +6,7 @@
 // Nothing here is used by the product.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { read, send, signInAtOnce } from "./stand-in-http.mjs";
 
 import {
   MICROSOFT,
@@ -16,19 +17,6 @@ import {
   recording,
   TEAMS_TEAM,
 } from "./microsoft-data.mjs";
-
-function read(request) {
-  return new Promise((resolve) => {
-    let body = "";
-    request.on("data", (chunk) => (body += chunk));
-    request.on("end", () => resolve(body));
-  });
-}
-
-function send(response, status, value) {
-  response.writeHead(status, { "content-type": "application/json" });
-  response.end(JSON.stringify(value));
-}
 
 // Who is signed in, and what is in their Recordings folder. A browser test names its own
 // account (POST /stand-in/user), since one account can be connected to only one team,
@@ -66,11 +54,8 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", MICROSOFT);
   const path = url.pathname;
   if (path === "/common/oauth2/v2.0/authorize") {
-    const back = new URL(url.searchParams.get("redirect_uri") ?? "");
-    back.searchParams.set("code", "stand-in-code");
-    back.searchParams.set("state", url.searchParams.get("state") ?? "");
-    response.writeHead(302, { location: back.toString() });
-    return response.end();
+    signInAtOnce(url, response);
+    return;
   }
   if (path === "/common/oauth2/v2.0/token" && request.method === "POST") {
     await read(request);

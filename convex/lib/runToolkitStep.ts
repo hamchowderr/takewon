@@ -52,6 +52,7 @@ import {
   lookOf,
 } from "./runner";
 import { filesFor } from "./runStart";
+import { stepsByNode } from "./runSteps";
 
 /**
  * Starts a toolkit step: works out its settings and queues one job per file. A caption
@@ -331,11 +332,7 @@ export async function startToolkitStep(
  * lib/disclosure.ts): queues its jobs, which now get the words.
  */
 export async function finishHearing(ctx: MutationCtx, run: Doc<"runs">, step: Doc<"runSteps">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, run._id);
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
   if (!node) return;
   if (node.kind === "subtitles") await startSubtitles(ctx, run, node, step, byNode);

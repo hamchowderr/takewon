@@ -1,22 +1,18 @@
 import { internal } from "../../_generated/api";
 import { httpAction } from "../../_generated/server";
-import { fromAgent } from "../agentToken";
 import type { HttpRouter } from "convex/server";
+import { agentBody } from "./agentBody";
 
 // The agent server asks for a Slack workspace's token and signing secret here, and who a
 // Slack user is on the team. Only a caller holding MASTRA_JWT_SECRET is answered.
 export async function slackQuestion(request: Request): Promise<Record<string, string> | Response> {
-  if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
-  try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const fields: Record<string, string> = {};
-    for (const [key, value] of Object.entries(body)) {
-      if (typeof value === "string" && value.length > 0 && value.length <= 64) fields[key] = value;
-    }
-    return fields;
-  } catch {
-    return new Response("Body must be JSON", { status: 400 });
+  const asked = await agentBody(request);
+  if (asked instanceof Response) return asked;
+  const fields: Record<string, string> = {};
+  for (const [key, value] of Object.entries(asked.body)) {
+    if (typeof value === "string" && value.length > 0 && value.length <= 64) fields[key] = value;
   }
+  return fields;
 }
 
 export function chatRoutes(http: HttpRouter): void {
@@ -71,69 +67,33 @@ export function chatRoutes(http: HttpRouter): void {
     }),
   });
 
-  // Slack events the dashboard passes on from /api/slack/events: replies in a review's
-  // Slack thread. Checked with the workspace's own signing secret, not the agent token.
-  http.route({
-    path: "/slack/events",
-    method: "POST",
-    handler: httpAction(async (ctx, request) => {
-      const status = await ctx.runAction(internal.slackReview.takeEvent, {
-        body: await request.text(),
-        timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
-        signature: request.headers.get("x-slack-signature") ?? "",
-        now: Date.now(),
-      });
-      return new Response(null, { status });
-    }),
-  });
-
-  // Someone opened the upload page's card in Slack: Slack asks what its side panel shows.
-  // Passed on from /api/slack/events; checked with the workspace's own signing secret.
-  http.route({
-    path: "/slack/entity-details",
-    method: "POST",
-    handler: httpAction(async (ctx, request) => {
-      const status = await ctx.runAction(internal.chatUploads.takeEntityDetails, {
-        body: await request.text(),
-        timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
-        signature: request.headers.get("x-slack-signature") ?? "",
-        now: Date.now(),
-      });
-      return new Response(null, { status });
-    }),
-  });
-
-  // A video or recording sent to the Slack app: copied into the team's bucket. Passed on
-  // from /api/slack/events; checked with the workspace's own signing secret.
-  http.route({
-    path: "/slack/files",
-    method: "POST",
-    handler: httpAction(async (ctx, request) => {
-      const status = await ctx.runAction(internal.slackFiles.takeEvent, {
-        body: await request.text(),
-        timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
-        signature: request.headers.get("x-slack-signature") ?? "",
-        now: Date.now(),
-      });
-      return new Response(null, { status });
-    }),
-  });
-
-  // Approve or Send back pressed on an alert in Slack, passed on from /api/slack/events.
-  // Checked with the workspace's own signing secret.
-  http.route({
-    path: "/slack/actions",
-    method: "POST",
-    handler: httpAction(async (ctx, request) => {
-      const status = await ctx.runAction(internal.chatAlertPresses.takeSlackPress, {
-        body: await request.text(),
-        timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
-        signature: request.headers.get("x-slack-signature") ?? "",
-        now: Date.now(),
-      });
-      return new Response(null, { status });
-    }),
-  });
+  // What Slack sends to the app, passed on by the dashboard from /api/slack/events. Each
+  // is checked with the workspace's own signing secret, not the agent token.
+  const fromSlack = [
+    // Replies in a review's Slack thread.
+    ["/slack/events", internal.slackReview.takeEvent],
+    // Someone opened the upload page's card in Slack: what its side panel shows.
+    ["/slack/entity-details", internal.chatUploads.takeEntityDetails],
+    // A video or recording sent to the Slack app: copied into the team's bucket.
+    ["/slack/files", internal.slackFiles.takeEvent],
+    // Approve or Send back pressed on an alert in Slack.
+    ["/slack/actions", internal.chatAlertPresses.takeSlackPress],
+  ] as const;
+  for (const [path, take] of fromSlack) {
+    http.route({
+      path,
+      method: "POST",
+      handler: httpAction(async (ctx, request) => {
+        const status = await ctx.runAction(take, {
+          body: await request.text(),
+          timestamp: request.headers.get("x-slack-request-timestamp") ?? "",
+          signature: request.headers.get("x-slack-signature") ?? "",
+          now: Date.now(),
+        });
+        return new Response(null, { status });
+      }),
+    });
+  }
 
   // A message written in a Discord thread, handed over by the agent server's Gateway
   // connection: a teammate's reply in a review's thread comes into the review. Only a
@@ -142,23 +102,15 @@ export function chatRoutes(http: HttpRouter): void {
     path: "/discord/review-reply",
     method: "POST",
     handler: httpAction(async (ctx, request) => {
-      if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
-      let body: Record<string, unknown>;
-      try {
-        body = (await request.json()) as Record<string, unknown>;
-      } catch {
-        return new Response("Body must be JSON", { status: 400 });
-      }
-      const field = (name: string, max: number) =>
-        typeof body[name] === "string" && (body[name] as string).length <= max
-          ? (body[name] as string)
-          : "";
+      const asked = await agentBody(request);
+      if (asked instanceof Response) return asked;
+      const { text } = asked;
       const args = {
-        guildId: field("guildId", 64),
-        threadId: field("threadId", 64),
-        messageId: field("messageId", 64),
-        discordUserId: field("discordUserId", 64),
-        text: field("text", 4000),
+        guildId: text("guildId", 64),
+        threadId: text("threadId", 64),
+        messageId: text("messageId", 64),
+        discordUserId: text("discordUserId", 64),
+        text: text("text", 4000),
       };
       if (!args.guildId || !args.threadId || !args.messageId || !args.discordUserId) {
         return new Response("Missing guildId, threadId, messageId or discordUserId", {
@@ -201,17 +153,9 @@ export function chatRoutes(http: HttpRouter): void {
     path: "/chat/alert-reply",
     method: "POST",
     handler: httpAction(async (ctx, request) => {
-      if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
-      let body: Record<string, unknown>;
-      try {
-        body = (await request.json()) as Record<string, unknown>;
-      } catch {
-        return new Response("Body must be JSON", { status: 400 });
-      }
-      const text = (key: string, most: number) => {
-        const value = body[key];
-        return typeof value === "string" && value.trim() && value.length <= most ? value : "";
-      };
+      const asked = await agentBody(request);
+      if (asked instanceof Response) return asked;
+      const { body, text } = asked;
       if (!text("platformUserId", 64) || !text("text", 2000)) {
         return Response.json({ handled: false, message: null });
       }
@@ -335,13 +279,9 @@ export function chatRoutes(http: HttpRouter): void {
     path: "/telegram/review-reply",
     method: "POST",
     handler: httpAction(async (ctx, request) => {
-      if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
-      let body: Record<string, unknown>;
-      try {
-        body = (await request.json()) as Record<string, unknown>;
-      } catch {
-        return new Response("Body must be JSON", { status: 400 });
-      }
+      const asked = await agentBody(request);
+      if (asked instanceof Response) return asked;
+      const { body } = asked;
       const replyTo = Number(body.replyTo);
       const messageId = Number(body.messageId);
       if (

@@ -23,6 +23,7 @@ import {
 } from "./lib/discordApi";
 import { speakerOf } from "./lib/reviewSpeaker";
 import { type ReviewPost, reviewPostValidator } from "./lib/slackPosts";
+import { postBasics, reviewPath } from "./lib/reviewPost";
 
 // Review activity in the team's Discord channel, and replies written there coming back,
 // the same way Slack does it. New reviews, client feedback and mentions are posted to
@@ -139,28 +140,17 @@ export const postContext = internalQuery({
     const server = servers.find((one) => one.alertChannelId);
     const review = await ctx.db.get(post.reviewId);
     if (!server?.alertChannelId || !review) return null;
-    const commentId = "commentId" in post ? post.commentId : undefined;
-    const comment = commentId ? await ctx.db.get(commentId) : null;
-    const clip = comment ? await ctx.db.get(comment.clipId) : null;
-    const thread = commentId
-      ? await ctx.db
-          .query("discordReviewThreads")
-          .withIndex("by_comment", (q) => q.eq("commentId", commentId))
-          .first()
-      : null;
-    const clips = await ctx.db
-      .query("reviewClips")
-      .withIndex("by_review", (q) => q.eq("reviewId", review._id))
-      .take(51);
-    const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
+    const { basics, thread, members } = await postBasics(
+      ctx,
       organizationId,
-    });
-    const nameOfMember = (userId: string | null) =>
-      team.members.find((member) => member.userId === userId)?.name ?? null;
+      post,
+      review,
+      "discordReviewThreads",
+    );
     const mentioned =
       post.kind === "mention"
         ? await Promise.all(
-            team.members
+            members
               .filter((member) => post.mentioned.includes(member.userId))
               .map(async (member) => {
                 const link = await ctx.db
@@ -182,13 +172,7 @@ export const postContext = internalQuery({
       webhook: webhook ? { id: webhook.id, tokenCipher: webhook.tokenCipher } : null,
       guildId: server.guildId,
       channelId: server.alertChannelId,
-      reviewTitle: review.title,
-      fromAutomation: Boolean(review.runId),
-      openedBy: nameOfMember(review.createdBy),
-      clipCount: clips.length,
-      clipId: comment?.clipId ?? null,
-      clipTitle: clip?.title ?? null,
-      time: comment?.time ?? null,
+      ...basics,
       threadId: thread?.threadId ?? null,
       mentioned,
     };
@@ -229,11 +213,7 @@ export function postText(
   // Posted under the writer's own name, so the words leave it out.
   asWriter = false,
 ): string {
-  const query = new URLSearchParams();
-  if (context.clipId) query.set("clip", context.clipId);
-  if ("commentId" in post && post.commentId) query.set("comment", post.commentId);
-  const tail = query.toString();
-  const url = siteUrl(`/review/${post.reviewId}${tail ? `?${tail}` : ""}`);
+  const url = siteUrl(reviewPath(post, context.clipId));
   // Angle brackets keep Discord from adding a big preview of the dashboard.
   const link = `[${discordEscape(context.reviewTitle)}](<${url}>)`;
   const where =

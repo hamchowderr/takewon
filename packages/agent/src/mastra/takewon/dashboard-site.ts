@@ -40,3 +40,36 @@ export async function signForDashboard(secret: string, now = Date.now()): Promis
     .setExpirationTime(iat + 300)
     .sign(new TextEncoder().encode(secret));
 }
+
+/**
+ * Posts `body` to one of the dashboard's HTTP actions as this server and reads its JSON
+ * answer. Null when the dashboard is not set up, cannot be reached or answers with an
+ * error (logged with `failure`), and, with `notFoundIsNull`, when it answers 404.
+ */
+export async function postToDashboard<T>(
+  path: string,
+  body: unknown,
+  failure: string,
+  { notFoundIsNull = false } = {},
+): Promise<T | null> {
+  const site = convexSiteUrl();
+  const secret = dashboardSecret();
+  if (!site || !secret) return null;
+  try {
+    const response = await fetch(`${site}${path}`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await signForDashboard(secret)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (notFoundIsNull && response.status === 404) return null;
+    if (!response.ok) throw new Error(`The dashboard answered ${response.status} for ${path}`);
+    return (await response.json()) as T;
+  } catch (error) {
+    console.error(failure, error);
+    return null;
+  }
+}

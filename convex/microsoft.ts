@@ -1,8 +1,9 @@
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
-import { decryptSecret } from "./lib/crypto";
+import { requireMember } from "./lib/authz";
+import { latestOnTeam, requireConnection, teamConnections } from "./lib/connections";
+import { decryptSecret, randomHex } from "./lib/crypto";
 import { type DriveItem, pickRecording, RENEW_WATCH_MS, WATCH_MS } from "./lib/microsoft";
 import {
   GRACE_MS,
@@ -20,7 +21,6 @@ import {
   loginBase,
   mineFor,
   pastRecordingsOf,
-  randomText,
   ready,
   recordingsIn,
   redirectUri,
@@ -33,24 +33,12 @@ import {
 export const forTeam = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    if (!(await isMember(ctx, args.organizationId))) return null;
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("microsoftConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = [];
-    for (const one of connections) {
-      if (one.userId === userId) continue;
-      const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
-      others.push({ msName: one.msName, memberName: by?.name ?? null });
-    }
-    const imports = await ctx.db
-      .query("microsoftImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
+    const team = await teamConnections(ctx, "microsoftConnections", args.organizationId, (one) => ({
+      msName: one.msName,
+    }));
+    if (!team) return null;
+    const { mine, others } = team;
+    const imports = await latestOnTeam(ctx, "microsoftImports", args.organizationId, 20);
     return {
       ready: ready(),
       me: mine
@@ -109,7 +97,7 @@ export const startLink = mutation({
         message: "Microsoft 365 is not set up on this dashboard yet.",
       });
     }
-    const nonce = randomText();
+    const nonce = randomHex();
     await ctx.db.insert("microsoftLinkStarts", {
       nonce,
       organizationId: args.organizationId,
@@ -142,14 +130,7 @@ export const startLink = mutation({
 export const setAutoImport = mutation({
   args: { organizationId: v.string(), autoImport: v.boolean() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const mine = await findMine(ctx, args.organizationId, userId);
-    if (!mine) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Microsoft account first.",
-      });
-    }
+    const mine = await requireConnection(ctx, "microsoftConnections", args.organizationId);
     // Switched back on: only recordings from now on come in by themselves.
     await ctx.db.patch(mine._id, {
       autoImport: args.autoImport,
@@ -165,14 +146,7 @@ export const setAutoImport = mutation({
 export const setIncludeShared = mutation({
   args: { organizationId: v.string(), includeShared: v.boolean() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const mine = await findMine(ctx, args.organizationId, userId);
-    if (!mine) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Microsoft account first.",
-      });
-    }
+    const mine = await requireConnection(ctx, "microsoftConnections", args.organizationId);
     if (args.includeShared && !mine.sharedGranted) {
       throw new ConvexError({
         code: "needs_permission",
@@ -372,7 +346,7 @@ export const watch = internalAction({
       }
     }
     if (!row.subscriptionId) {
-      const clientState = randomText();
+      const clientState = randomHex();
       // Microsoft checks the address answers before it agrees (see http.ts).
       const made = await graph(token, "/subscriptions", {
         method: "POST",

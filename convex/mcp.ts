@@ -8,7 +8,7 @@ import {
 } from "@takewon/automation-core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { CHATGPT_EDITS, CHATGPT_STEPS, NOT_IN_CHATGPT } from "./lib/mcpChatgpt";
 import { membersOf } from "./lib/members";
 
@@ -16,7 +16,7 @@ import { brandOf } from "./lib/queue";
 import { cancelRun } from "./runs";
 import { withTeamSteps } from "./lib/teamSteps";
 import {
-  STARTS,
+  startsWith,
   approvalLine,
   automationLink,
   editingStepsOnly,
@@ -36,13 +36,29 @@ import { createAutomation } from "./lib/automationEdits";
 import { publishDraft } from "./lib/automationEdits";
 import { switchAutomation } from "./lib/automationEdits";
 
+/** The team's automations, at most 200. */
+async function teamAutomations(ctx: QueryCtx, organizationId: string) {
+  return await ctx.db
+    .query("automations")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .take(200);
+}
+
+/** An approval on the team that still waits for a decision; otherwise says why not. */
+async function waitingApprovalOf(ctx: QueryCtx, organizationId: string, approvalId: string) {
+  const id = ctx.db.normalizeId("runSteps", approvalId);
+  const step = id ? await ctx.db.get(id) : null;
+  if (!step || step.organizationId !== organizationId) {
+    said("There is no approval with that id on this team. list_approvals gives the ids.");
+  }
+  if (step.status !== "waiting_approval") said("Someone has already decided this.");
+  return step;
+}
+
 export const automations = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const list = await ctx.db
-      .query("automations")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(200);
+    const list = await teamAutomations(ctx, args.organizationId);
     return await Promise.all(
       list.map(async (automation) => {
         const last = await ctx.db
@@ -54,12 +70,7 @@ export const automations = internalQuery({
           automation_id: automation._id,
           name: automation.name,
           on: automation.enabled,
-          starts_with: [
-            automation.trigger,
-            ...(automation.moreTriggers ?? []).map((each) => each.trigger),
-          ]
-            .map((trigger) => STARTS[trigger.kind] ?? trigger.kind)
-            .join(", or "),
+          starts_with: startsWith(automation),
           steps: automation.nodes.length,
           has_draft: automation.draft !== undefined,
           address: automationLink(automation._id),
@@ -328,12 +339,7 @@ export const decide = internalMutation({
     reason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const id = ctx.db.normalizeId("runSteps", args.approvalId);
-    const step = id ? await ctx.db.get(id) : null;
-    if (!step || step.organizationId !== args.organizationId) {
-      said("There is no approval with that id on this team. list_approvals gives the ids.");
-    }
-    if (step.status !== "waiting_approval") said("Someone has already decided this.");
+    const step = await waitingApprovalOf(ctx, args.organizationId, args.approvalId);
     await decideApproval(ctx, step, args.approve, args.userId, args.reason);
     return {
       approval_id: step._id,
@@ -396,12 +402,7 @@ export const brief = internalQuery({
     return {
       name: automation.name,
       on: automation.enabled,
-      starts_with: [
-        automation.trigger,
-        ...(automation.moreTriggers ?? []).map((each) => each.trigger),
-      ]
-        .map((trigger) => STARTS[trigger.kind] ?? trigger.kind)
-        .join(", or "),
+      starts_with: startsWith(automation),
       uploads: uploads
         .filter((upload) => upload.status === "ready" && !upload.purpose)
         .slice(0, 20)
@@ -414,12 +415,7 @@ export const brief = internalQuery({
 export const approvalBrief = internalQuery({
   args: { organizationId: v.string(), approvalId: v.string() },
   handler: async (ctx, args) => {
-    const id = ctx.db.normalizeId("runSteps", args.approvalId);
-    const step = id ? await ctx.db.get(id) : null;
-    if (!step || step.organizationId !== args.organizationId) {
-      said("There is no approval with that id on this team. list_approvals gives the ids.");
-    }
-    if (step.status !== "waiting_approval") said("Someone has already decided this.");
+    const step = await waitingApprovalOf(ctx, args.organizationId, args.approvalId);
     const run = await ctx.db.get(step.runId);
     const node = run?.nodes.find((each) => each.id === step.nodeId);
     return {
@@ -446,19 +442,11 @@ export const cancel = internalMutation({
 export const automationEntries = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const list = await ctx.db
-      .query("automations")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(200);
+    const list = await teamAutomations(ctx, args.organizationId);
     return list.map((automation) => ({
       automation_id: automation._id as string,
       name: automation.name,
-      starts_with: [
-        automation.trigger,
-        ...(automation.moreTriggers ?? []).map((each) => each.trigger),
-      ]
-        .map((trigger) => STARTS[trigger.kind] ?? trigger.kind)
-        .join(", or "),
+      starts_with: startsWith(automation),
     }));
   },
 });

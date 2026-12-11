@@ -37,6 +37,7 @@ import { openReviewForApproval } from "./reviews";
 import { startStageWork } from "../stages";
 import { failStep, startNode } from "./runNodes";
 import { enqueueAll, startToolkitStep } from "./runToolkitStep";
+import { stepsByNode } from "./runSteps";
 
 // One step may fan out over this many incoming files at most.
 export const MAX_JOBS_PER_STEP = 100;
@@ -385,11 +386,8 @@ export async function retryStepNow(
   }
   if (problem !== null) {
     for (const jobId of added) await ctx.db.delete(jobId);
-    const steps = await ctx.db
-      .query("runSteps")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .take(200);
-    await failStep(ctx, run, step, new Map(steps.map((other) => [other.nodeId, other])), problem);
+    const byNode = await stepsByNode(ctx, run._id);
+    await failStep(ctx, run, step, byNode, problem);
     await advance(ctx, run._id);
     return;
   }
@@ -416,11 +414,7 @@ export async function finishSizes(
   step: Doc<"runSteps">,
   jobs: Doc<"jobs">[],
 ) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, run._id);
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
   if (!node) return;
   // A video that could not be read is still captioned, with the toolkit's own look.
@@ -442,11 +436,7 @@ export async function burnCaptions(
   step: Doc<"runSteps">,
   words: Doc<"jobs">[],
 ) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, run._id);
   const failed = words.find((job) => job.status === "failed");
   if (failed && words.some((job) => hasKnownWords(job.input))) {
     // A toolkit from before caption files could be made from known words refuses them.
