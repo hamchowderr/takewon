@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { AuthUiProvider } from "@/components/auth-ui-provider";
+import { deleteUserPlugin } from "@/lib/auth/delete-user-plugin";
 import { answerQuery, replaced } from "@/test/convex";
 
 import { DangerZone } from "./danger-zone";
@@ -84,5 +85,19 @@ describe("deleting your account", () => {
       "You are the only owner of Salt House.",
     );
     expect(screen.getByRole("button", { name: "Delete Account" })).toBeDisabled();
+  });
+});
+
+describe("the account settings card", () => {
+  test("the registered card loads the danger zone when Settings shows it", async () => {
+    const [Card] = deleteUserPlugin().securityCards ?? [];
+    answerQuery(api.settings.get, settings);
+    answerQuery(api.accountDeletion.plan, { deleteWithYou: [], leave: [], handOverFirst: [] } as never);
+    render(
+      <AuthUiProvider>
+        <Card />
+      </AuthUiProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Danger Zone" })).toBeTruthy();
   });
 });
