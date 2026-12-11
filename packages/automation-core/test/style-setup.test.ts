@@ -185,6 +185,30 @@ describe("reading a website", () => {
     expect(one.fonts).toEqual({ body: "Mulish", heading: "Mulish" });
   });
 
+  it("ranks the header logo first, skips customers' logos, and puts the .ico last", () => {
+    const logos = readSite({
+      html: [
+        '<link rel="icon" href="/favicon.ico">',
+        '<link rel="mask-icon" href="/mask.svg">',
+        '<link rel="icon" href="/icon-32.png">',
+        '<link rel="apple-touch-icon" href="/touch.png">',
+        '<header><img src="/img/acme-mark.png" alt="Acme"></header>',
+        '<main><img src="/img/client-logo.png" alt="Client logo"><img src="/img/acme-logo-footer.png" alt="logo"></main>',
+        '<img src="data:image/png;base64,AAAA" alt="acme logo">',
+      ].join(""),
+      css: [],
+      url: "https://www.acme.com",
+    });
+    expect(logos.logoCandidates).toEqual([
+      "https://www.acme.com/img/acme-mark.png",
+      "https://www.acme.com/img/acme-logo-footer.png",
+      "https://www.acme.com/touch.png",
+      "https://www.acme.com/icon-32.png",
+      "https://www.acme.com/mask.svg",
+      "https://www.acme.com/favicon.ico",
+    ]);
+  });
+
   it("finds nothing on an empty page without failing", () => {
     const empty = readSite({ html: "", css: [], url: "https://example.com" });
     expect(empty.colors).toEqual({});
