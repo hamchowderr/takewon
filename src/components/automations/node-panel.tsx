@@ -28,13 +28,8 @@ import { ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import {
-  FilePicture,
-  StepFields,
-  fromInput,
-  toInput,
-  useStepFields,
-} from "@/components/steps/step-fields";
+import { StepFields } from "@/components/steps/setting-fields";
+import { FilePicture, fromInput, toInput, useStepFields } from "@/components/steps/step-fields";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
