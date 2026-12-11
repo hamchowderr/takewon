@@ -1,6 +1,6 @@
 import { api } from "@convex/_generated/api";
 
-import { readAgentContext } from "@/lib/agent-session";
+import { agentUserFor, readAgentContext } from "@/lib/agent-session";
 import { fetchAuthMutation } from "@/lib/auth-server";
 import { forward } from "@/lib/mastra-proxy";
 import { TRIAL_ENDED_REPLY } from "@/lib/trial";
@@ -30,8 +30,12 @@ async function refusal(req: Request): Promise<Response | null> {
 // Same-origin proxy → standalone Mastra server's Agent Controller SSE route.
 // Streams the AgentControllerEvent SSE straight back to the browser. No Mastra import
 // here, so nothing heavy enters the Next webpack graph.
+//
+// The check and the hand-over of the person's session to the agent server
+// (`agentUserFor`, which `forward` asks for again and then finds fresh) run side by side,
+// so a message waits for the slower of the two, not both.
 export async function POST(req: Request) {
-  const refused = await refusal(req);
+  const [refused] = await Promise.all([refusal(req), agentUserFor(req)]);
   if (refused) return refused;
   return forward(req, "/agent-controller/stream", {
     method: "POST",
