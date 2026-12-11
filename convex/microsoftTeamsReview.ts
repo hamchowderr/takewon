@@ -4,6 +4,7 @@ import { components, internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { type Speaker, speakerOf } from "./lib/reviewSpeaker";
 import { type ReviewPost, reviewPostValidator } from "./lib/slackPosts";
+import { postBasics, reviewPath } from "./lib/reviewPost";
 import { botToken, plain, site } from "./microsoftTeams";
 
 // Review activity in the team's Microsoft Teams channel, and replies written there coming
@@ -21,24 +22,13 @@ export const postContext = internalQuery({
       .unique();
     const review = await ctx.db.get(post.reviewId);
     if (!tenant?.alertConversationId || !tenant.alertServiceUrl || !review) return null;
-    const commentId = "commentId" in post ? post.commentId : undefined;
-    const comment = commentId ? await ctx.db.get(commentId) : null;
-    const clip = comment ? await ctx.db.get(comment.clipId) : null;
-    const thread = commentId
-      ? await ctx.db
-          .query("teamsReviewThreads")
-          .withIndex("by_comment", (q) => q.eq("commentId", commentId))
-          .first()
-      : null;
-    const clips = await ctx.db
-      .query("reviewClips")
-      .withIndex("by_review", (q) => q.eq("reviewId", review._id))
-      .take(51);
-    const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
+    const { basics, thread, nameOfMember } = await postBasics(
+      ctx,
       organizationId,
-    });
-    const nameOfMember = (userId: string | null) =>
-      team.members.find((member) => member.userId === userId)?.name ?? null;
+      post,
+      review,
+      "teamsReviewThreads",
+    );
     // People named in a mention, tagged in Teams when their Microsoft account is known.
     const mentioned = [];
     if (post.kind === "mention") {
@@ -61,13 +51,7 @@ export const postContext = internalQuery({
       conversationId: thread?.conversationId ?? tenant.alertConversationId,
       serviceUrl: thread?.serviceUrl ?? tenant.alertServiceUrl,
       rootActivityId: thread?.rootActivityId ?? null,
-      reviewTitle: review.title,
-      fromAutomation: Boolean(review.runId),
-      openedBy: nameOfMember(review.createdBy),
-      clipCount: clips.length,
-      clipId: comment?.clipId ?? null,
-      clipTitle: clip?.title ?? null,
-      time: comment?.time ?? null,
+      ...basics,
       mentioned,
     };
   },
@@ -93,13 +77,7 @@ type PostContext = {
 };
 
 function linkAndWhere(post: ReviewPost, context: PostContext, siteUrl: string) {
-  const query = new URLSearchParams();
-  if (context.clipId) query.set("clip", context.clipId);
-  if ("commentId" in post && post.commentId) query.set("comment", post.commentId);
-  const tail = query.toString();
-  const link = `[${plain(context.reviewTitle)}](${siteUrl}/review/${post.reviewId}${
-    tail ? `?${tail}` : ""
-  })`;
+  const link = `[${plain(context.reviewTitle)}](${siteUrl}${reviewPath(post, context.clipId)})`;
   const where =
     context.time === null
       ? link
