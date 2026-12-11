@@ -11,15 +11,16 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
+import { requireMember } from "./lib/authz";
 import {
   beginLink,
   importShown,
-  othersOnTeam,
+  latestOnTeam,
+  refuseAccount,
+  requireConnection,
   sendShown,
   takeLinkStart,
-  requireConnection,
-  refuseAccount,
+  teamConnections,
 } from "./lib/connections";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { foldersOf, forgetFolders } from "./oneDriveFiles";
@@ -88,24 +89,13 @@ async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userI
 export const forTeam = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    if (!(await isMember(ctx, args.organizationId))) return null;
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("oneDriveConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = await othersOnTeam(ctx, connections, userId, (one) => ({ name: one.name }));
-    const imports = await ctx.db
-      .query("oneDriveImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
-    const sends = await ctx.db
-      .query("oneDriveSends")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(10);
+    const team = await teamConnections(ctx, "oneDriveConnections", args.organizationId, (one) => ({
+      name: one.name,
+    }));
+    if (!team) return null;
+    const { mine, others } = team;
+    const imports = await latestOnTeam(ctx, "oneDriveImports", args.organizationId, 20);
+    const sends = await latestOnTeam(ctx, "oneDriveSends", args.organizationId, 10);
     return {
       ready: ready(),
       me: mine

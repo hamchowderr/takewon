@@ -3,6 +3,7 @@ import { addPerson, addTeam, backend } from "../test.setup";
 import {
   beginLink,
   importShown,
+  latestOnTeam,
   myConnection,
   othersOnTeam,
   refuseAccount,
@@ -10,6 +11,7 @@ import {
   sendShown,
   spendLinkStart,
   takeLinkStart,
+  teamConnections,
   unlinkMember,
 } from "./connections";
 
@@ -207,5 +209,57 @@ describe("saving an account that just signed in", () => {
     expect(
       await t.run((ctx) => refuseAccount(ctx, { organizationId: otherTeam, userId: owner.id }, [])),
     ).toBe("not_member");
+  });
+});
+
+describe("what a Settings card starts from", () => {
+  test("the viewer's own connection, teammates by name, and the newest files first", async () => {
+    const { t, team, owner, member } = await setUp();
+    const stranger = await addPerson(t, "Ana Ruiz");
+    const connect = (userId: string, name: string) =>
+      t.run((ctx) =>
+        ctx.db.insert("dropboxConnections", {
+          organizationId: team,
+          userId,
+          accountId: `acc-${userId}`,
+          email: `${userId}@studio.test`,
+          name,
+          accessTokenCipher: "x",
+          refreshTokenCipher: "x",
+          expiresAt: 0,
+          connectedAt: 0,
+          autoImport: true,
+        }),
+      );
+    const mineId = await connect(owner.id, "Jordan's Dropbox");
+    await connect(member.id, "Sam's Dropbox");
+    const seen = await owner.as.run((ctx) =>
+      teamConnections(ctx, "dropboxConnections", team, (one) => ({ name: one.name })),
+    );
+    expect(seen?.mine?._id).toBe(mineId);
+    expect(seen?.others).toEqual([{ name: "Sam's Dropbox", memberName: "Sam Park" }]);
+    expect(
+      await stranger.as.run((ctx) =>
+        teamConnections(ctx, "dropboxConnections", team, (one) => one.name),
+      ),
+    ).toBeNull();
+
+    for (const name of ["a.mp4", "b.mp4", "c.mp4"]) {
+      await t.run((ctx) =>
+        ctx.db.insert("dropboxImports", {
+          organizationId: team,
+          connectionId: mineId,
+          fileId: name,
+          path: `/${name}`,
+          name,
+          contentHash: name,
+          size: 1,
+          modifiedAt: 0,
+          status: "done",
+        }),
+      );
+    }
+    const latest = await t.run((ctx) => latestOnTeam(ctx, "dropboxImports", team, 2));
+    expect(latest.map((one) => one.name)).toEqual(["c.mp4", "b.mp4"]);
   });
 });

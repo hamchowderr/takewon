@@ -17,6 +17,7 @@ import { readPiece, SendError, sizeOf } from "./lib/bucketPieces";
 import { dropboxName, nextPiece, PIECES_PER_TURN } from "./lib/dropbox";
 import { FOLDER_MIME, isDriveId } from "./lib/googleDrive";
 import { googleUrls } from "./lib/googleMeet";
+import { latestOnTeam } from "./lib/connections";
 
 /**
  * Finished files sent to Google Drive. An automation switched to "Send to Google Drive"
@@ -52,11 +53,7 @@ export const recent = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
     if (!(await isMember(ctx, args.organizationId))) return [];
-    const sends = await ctx.db
-      .query("googleDriveSends")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(10);
+    const sends = await latestOnTeam(ctx, "googleDriveSends", args.organizationId, 10);
     return sends.map((one) => ({
       _id: one._id,
       name: one.name,

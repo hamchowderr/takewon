@@ -1,15 +1,16 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
+import { requireMember } from "./lib/authz";
 import { sendSwitch, setSendSwitch } from "./lib/driveSend";
 import { bucketOf, presign } from "./lib/bucket";
 import {
   beginLink,
   importShown,
-  othersOnTeam,
-  sendShown,
+  latestOnTeam,
   requireConnection,
+  sendShown,
+  teamConnections,
 } from "./lib/connections";
 import { decryptSecret } from "./lib/crypto";
 import {
@@ -54,24 +55,13 @@ import {
 export const forTeam = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    if (!(await isMember(ctx, args.organizationId))) return null;
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("dropboxConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = await othersOnTeam(ctx, connections, userId, (one) => ({ name: one.name }));
-    const imports = await ctx.db
-      .query("dropboxImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
-    const sends = await ctx.db
-      .query("dropboxSends")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(10);
+    const team = await teamConnections(ctx, "dropboxConnections", args.organizationId, (one) => ({
+      name: one.name,
+    }));
+    if (!team) return null;
+    const { mine, others } = team;
+    const imports = await latestOnTeam(ctx, "dropboxImports", args.organizationId, 20);
+    const sends = await latestOnTeam(ctx, "dropboxSends", args.organizationId, 10);
     return {
       ready: ready(),
       me: mine

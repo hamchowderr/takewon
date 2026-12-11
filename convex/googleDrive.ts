@@ -12,8 +12,14 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
-import { beginLink, othersOnTeam, takeLinkStart, requireConnection } from "./lib/connections";
+import { requireMember } from "./lib/authz";
+import {
+  beginLink,
+  latestOnTeam,
+  requireConnection,
+  takeLinkStart,
+  teamConnections,
+} from "./lib/connections";
 import {
   finishGoogleLink,
   googleAccountRefusal,
@@ -73,21 +79,17 @@ async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userI
 export const forTeam = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    if (!(await isMember(ctx, args.organizationId))) return null;
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("googleDriveConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = await othersOnTeam(ctx, connections, userId, (one) => ({
-      googleName: one.googleName,
-    }));
-    const imports = await ctx.db
-      .query("googleDriveImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
+    const team = await teamConnections(
+      ctx,
+      "googleDriveConnections",
+      args.organizationId,
+      (one) => ({
+        googleName: one.googleName,
+      }),
+    );
+    if (!team) return null;
+    const { mine, others } = team;
+    const imports = await latestOnTeam(ctx, "googleDriveImports", args.organizationId, 20);
     return {
       ready: googleReady(),
       me: mine
@@ -879,11 +881,7 @@ export async function onGoogleDriveJobFinished(
 export const brought = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const imports = await ctx.db
-      .query("googleDriveImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(2000);
+    const imports = await latestOnTeam(ctx, "googleDriveImports", args.organizationId, 2000);
     const live = imports.filter((one) => one.status !== "failed");
     return {
       files: live.map((one) => `${one.fileId}:${one.contentHash}`),

@@ -15,13 +15,14 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
+
 import {
   beginLink,
-  othersOnTeam,
+  latestOnTeam,
   myConnection,
   requireConnection,
   takeLinkStart,
+  teamConnections,
 } from "./lib/connections";
 import {
   finishGoogleLink,
@@ -113,21 +114,17 @@ export function settingsUrl(result: string): string {
 export const forTeam = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    if (!(await isMember(ctx, args.organizationId))) return null;
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("googleMeetConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = await othersOnTeam(ctx, connections, userId, (one) => ({
-      googleName: one.googleName,
-    }));
-    const imports = await ctx.db
-      .query("googleMeetImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
+    const team = await teamConnections(
+      ctx,
+      "googleMeetConnections",
+      args.organizationId,
+      (one) => ({
+        googleName: one.googleName,
+      }),
+    );
+    if (!team) return null;
+    const { mine, others } = team;
+    const imports = await latestOnTeam(ctx, "googleMeetImports", args.organizationId, 20);
     return {
       ready: googleReady(),
       me: mine

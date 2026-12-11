@@ -15,7 +15,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
-import { spendLinkStart } from "./lib/connections";
+import { latestOnTeam, spendLinkStart } from "./lib/connections";
 import { decryptSecret, encryptSecret, randomHex } from "./lib/crypto";
 import { addUploadToLibrary } from "./lib/library";
 import { enqueueJob, pump } from "./lib/queue";
@@ -173,11 +173,7 @@ export const forTeam = query({
       const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
       others.push({ zoomName: one.zoomName, memberName: by?.name ?? null });
     }
-    const imports = await ctx.db
-      .query("zoomImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
+    const imports = await latestOnTeam(ctx, "zoomImports", args.organizationId, 20);
     const whole = connections.find((one) => one.wholeAccount) ?? null;
     const wholeBy = whole
       ? await ctx.runQuery(components.betterAuth.members.contact, { userId: whole.userId })
@@ -681,11 +677,7 @@ export const mine = internalQuery({
       (await wholeOf(ctx, args.organizationId)) ??
       (await personalOf(ctx, args.organizationId, userId));
     if (!row) throw new ConvexError({ code: "not_connected", message: "Connect your Zoom first." });
-    const imports = await ctx.db
-      .query("zoomImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(500);
+    const imports = await latestOnTeam(ctx, "zoomImports", args.organizationId, 500);
     return {
       connectionId: row._id,
       wholeAccount: row.wholeAccount ?? false,

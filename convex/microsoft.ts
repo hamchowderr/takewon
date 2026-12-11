@@ -1,8 +1,8 @@
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
-import { requireConnection } from "./lib/connections";
+import { requireMember } from "./lib/authz";
+import { latestOnTeam, requireConnection, teamConnections } from "./lib/connections";
 import { decryptSecret, randomHex } from "./lib/crypto";
 import { type DriveItem, pickRecording, RENEW_WATCH_MS, WATCH_MS } from "./lib/microsoft";
 import {
@@ -33,24 +33,12 @@ import {
 export const forTeam = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    if (!(await isMember(ctx, args.organizationId))) return null;
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("microsoftConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = [];
-    for (const one of connections) {
-      if (one.userId === userId) continue;
-      const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
-      others.push({ msName: one.msName, memberName: by?.name ?? null });
-    }
-    const imports = await ctx.db
-      .query("microsoftImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
+    const team = await teamConnections(ctx, "microsoftConnections", args.organizationId, (one) => ({
+      msName: one.msName,
+    }));
+    if (!team) return null;
+    const { mine, others } = team;
+    const imports = await latestOnTeam(ctx, "microsoftImports", args.organizationId, 20);
     return {
       ready: ready(),
       me: mine

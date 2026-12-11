@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 import { components } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { requireMember } from "./authz";
+import { isMember, requireMember } from "./authz";
 import { randomHex } from "./crypto";
 
 /**
@@ -194,4 +194,69 @@ export async function refuseAccount(
     if (one.userId !== args.userId) return "taken_here";
   }
   return null;
+}
+
+/** Tables of connected accounts, listed by team. */
+type TeamConnectionTable = MemberConnectionTable;
+
+/**
+ * What a Settings card starts from: the viewer, their own connection on the team and the
+ * teammates also connected (shown by `show` with their member name). Null for a stranger.
+ */
+export async function teamConnections<T extends TeamConnectionTable, Shown>(
+  ctx: QueryCtx,
+  table: T,
+  organizationId: string,
+  show: (one: Doc<T>) => Shown,
+): Promise<{
+  userId: string;
+  mine: Doc<T> | null;
+  others: (Shown & { memberName: string | null })[];
+} | null>;
+export async function teamConnections<Shown>(
+  ctx: QueryCtx,
+  table: TeamConnectionTable,
+  organizationId: string,
+  show: (one: Doc<TeamConnectionTable>) => Shown,
+) {
+  if (!(await isMember(ctx, organizationId))) return null;
+  const { userId } = await requireMember(ctx, organizationId);
+  const connections = await ctx.db
+    .query(table)
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .take(50);
+  const mine = connections.find((one) => one.userId === userId) ?? null;
+  return { userId, mine, others: await othersOnTeam(ctx, connections, userId, show) };
+}
+
+/** Tables of files brought in or sent out, listed newest first by team. */
+type TeamLogTable =
+  | "dropboxImports"
+  | "dropboxSends"
+  | "oneDriveImports"
+  | "oneDriveSends"
+  | "googleDriveImports"
+  | "googleDriveSends"
+  | "googleMeetImports"
+  | "microsoftImports"
+  | "zoomImports";
+
+/** The team's newest rows of a log, at most `limit`. */
+export async function latestOnTeam<T extends TeamLogTable>(
+  ctx: QueryCtx,
+  table: T,
+  organizationId: string,
+  limit: number,
+): Promise<Doc<T>[]>;
+export async function latestOnTeam(
+  ctx: QueryCtx,
+  table: TeamLogTable,
+  organizationId: string,
+  limit: number,
+) {
+  return await ctx.db
+    .query(table)
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .order("desc")
+    .take(limit);
 }

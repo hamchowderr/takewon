@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { spendLinkStart, requireConnection, refuseAccount } from "./lib/connections";
+import { latestOnTeam, refuseAccount, requireConnection, spendLinkStart } from "./lib/connections";
 import { encryptSecret } from "./lib/crypto";
 import {} from "./lib/microsoft";
 import {
@@ -187,11 +187,7 @@ export const mine = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
     const row = await requireConnection(ctx, "microsoftConnections", args.organizationId);
-    const imports = await ctx.db
-      .query("microsoftImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(500);
+    const imports = await latestOnTeam(ctx, "microsoftImports", args.organizationId, 500);
     return {
       row,
       brought: imports
