@@ -210,140 +210,175 @@ function plain(value: unknown, depth: number, dropped: { keys: number }): unknow
   throw new Unreadable();
 }
 
+type FileType = "any" | "video" | "audio" | "image";
+
+function readUploadTrigger(value: Record<string, unknown>, fileType: FileType): StarterTrigger {
+  const seconds = (name: string) => {
+    const amount = value[name];
+    return typeof amount === "number" && Number.isFinite(amount) && amount >= 0
+      ? { [name]: amount }
+      : {};
+  };
+  return {
+    kind: "upload",
+    fileType,
+    ...seconds("minSeconds"),
+    ...seconds("maxSeconds"),
+    ...(value.ask === true ? { ask: true } : {}),
+  };
+}
+
+function readFolderTrigger(value: Record<string, unknown>, fileType: FileType): StarterTrigger {
+  return {
+    kind: "folder",
+    prefix: typeof value.prefix === "string" ? value.prefix.slice(0, 500) : "",
+    fileType,
+    ...(value.layout === "creators" ? { layout: "creators" as const } : {}),
+  };
+}
+
+/** The file's timetable, or null when it cannot be read or used. */
+function readSchedule(schedule: unknown) {
+  if (!isObject(schedule)) return null;
+  const read =
+    schedule.mode === "interval" && typeof schedule.minutes === "number"
+      ? { mode: "interval" as const, minutes: schedule.minutes }
+      : schedule.mode === "daily" &&
+          typeof schedule.time === "string" &&
+          typeof schedule.timeZone === "string"
+        ? { mode: "daily" as const, time: schedule.time, timeZone: schedule.timeZone }
+        : null;
+  return read && !scheduleProblem(read) ? read : null;
+}
+
 function readTrigger(value: unknown, notes: string[]): StarterTrigger {
-  const fallback = (): StarterTrigger => {
-    notes.push("The file did not say how the automation starts, so it starts by hand for now.");
+  const byHand = (note: string): StarterTrigger => {
+    notes.push(note);
     return { kind: "manual" };
   };
-  if (!isObject(value)) return fallback();
+  if (!isObject(value)) {
+    return byHand("The file did not say how the automation starts, so it starts by hand for now.");
+  }
   const fileType = FILE_TYPES.includes(value.fileType as string)
-    ? (value.fileType as "any" | "video" | "audio" | "image")
+    ? (value.fileType as FileType)
     : "any";
   switch (value.kind) {
     case "manual":
     case "webhook":
       return { kind: value.kind };
-    case "upload": {
-      const seconds = (name: string) => {
-        const amount = value[name];
-        return typeof amount === "number" && Number.isFinite(amount) && amount >= 0
-          ? { [name]: amount }
-          : {};
-      };
-      return {
-        kind: "upload",
-        fileType,
-        ...seconds("minSeconds"),
-        ...seconds("maxSeconds"),
-        ...(value.ask === true ? { ask: true } : {}),
-      };
-    }
+    case "upload":
+      return readUploadTrigger(value, fileType);
     case "folder":
-      return {
-        kind: "folder",
-        prefix: typeof value.prefix === "string" ? value.prefix.slice(0, 500) : "",
-        fileType,
-        ...(value.layout === "creators" ? { layout: "creators" as const } : {}),
-      };
+      return readFolderTrigger(value, fileType);
     case "finished":
       // The automation it followed belongs to the team the file came from.
-      notes.push(
+      return byHand(
         "It started when another automation finished. That automation is not part of the file, so it starts by hand for now.",
       );
-      return { kind: "manual" };
     case "schedule": {
-      const schedule = value.schedule;
-      if (isObject(schedule)) {
-        const read =
-          schedule.mode === "interval" && typeof schedule.minutes === "number"
-            ? { mode: "interval" as const, minutes: schedule.minutes }
-            : schedule.mode === "daily" &&
-                typeof schedule.time === "string" &&
-                typeof schedule.timeZone === "string"
-              ? { mode: "daily" as const, time: schedule.time, timeZone: schedule.timeZone }
-              : null;
-        if (read && !scheduleProblem(read)) return { kind: "schedule", schedule: read };
-      }
-      notes.push(
+      const schedule = readSchedule(value.schedule);
+      if (schedule) return { kind: "schedule", schedule };
+      return byHand(
         "The file's timetable could not be read, so the automation starts by hand for now.",
       );
-      return { kind: "manual" };
     }
     default:
-      return fallback();
+      return byHand(
+        "The file did not say how the automation starts, so it starts by hand for now.",
+      );
   }
 }
 
-function readNodes(
-  value: unknown,
-  notes: string[],
-): { nodes: AutomationNode[]; placed: boolean } | string {
-  if (!Array.isArray(value)) return NOT_A_FILE;
-  if (value.length > MAX_NODES) return `An automation can have at most ${MAX_NODES} steps.`;
-  const nodes: AutomationNode[] = [];
-  const dropped = { keys: 0, uploads: { count: 0 }, unknown: [] as string[], automations: 0 };
-  let placed = true;
-  for (const raw of value) {
-    if (!isObject(raw)) return NOT_A_FILE;
-    const { id, kind, stepId, label, input, position } = raw;
-    if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(id)) return NOT_A_FILE;
-    if (nodes.some((node) => node.id === id)) return "Two steps in the file share the same id.";
-    if (typeof kind !== "string" || !KINDS.includes(kind)) {
-      return `The file has a kind of step this dashboard does not have${
-        typeof kind === "string" ? `: ${kind.slice(0, 40)}` : ""
-      }. It may come from a newer version.`;
-    }
-    if (kind === "step" && (typeof stepId !== "string" || !getStep(stepId))) {
-      return `The file uses a step this dashboard does not have${
-        typeof stepId === "string" ? `: ${stepId.slice(0, 60)}` : ""
-      }. It may come from a newer version.`;
-    }
-    let settings: Record<string, unknown>;
-    try {
-      settings = withoutUploads(
-        plain(isObject(input) ? input : {}, 0, dropped),
-        dropped.uploads,
-      ) as Record<string, unknown>;
-    } catch {
-      return "The file's settings could not be read.";
-    }
-    const node: AutomationNode = {
-      id,
-      kind: kind as AutomationNode["kind"],
-      ...(kind === "step" ? { stepId: stepId as string } : {}),
-      ...(typeof label === "string" && label.trim() ? { label: label.trim().slice(0, 60) } : {}),
-      input: settings,
-      position: { x: 0, y: 0 },
-    };
-    // The automation a "Run an automation" step ran belongs to the team the file came from.
-    if (kind === "automation" && node.input.automation !== undefined) {
-      delete node.input.automation;
-      dropped.automations++;
-    }
-    // A setting this version does not know would be refused the next time it is changed.
-    const known = nodeTypeOf(node)?.settings.properties ?? {};
-    for (const name of Object.keys(node.input)) {
-      if (!Object.hasOwn(known, name)) {
-        delete node.input[name];
-        dropped.unknown.push(name);
-      }
-    }
-    if (
-      isObject(position) &&
-      typeof position.x === "number" &&
-      typeof position.y === "number" &&
-      Number.isFinite(position.x) &&
-      Number.isFinite(position.y)
-    ) {
-      node.position = {
-        x: Math.max(-100_000, Math.min(100_000, Math.round(position.x))),
-        y: Math.max(-100_000, Math.min(100_000, Math.round(position.y))),
-      };
-    } else {
-      placed = false;
-    }
-    nodes.push(node);
+type Dropped = { keys: number; uploads: { count: number }; unknown: string[]; automations: number };
+
+/** Why a step in the file cannot be read, or null when it can. */
+function nodeProblem(raw: Record<string, unknown>, nodes: AutomationNode[]): string | null {
+  const { id, kind, stepId } = raw;
+  if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(id)) return NOT_A_FILE;
+  if (nodes.some((node) => node.id === id)) return "Two steps in the file share the same id.";
+  if (typeof kind !== "string" || !KINDS.includes(kind)) {
+    return `The file has a kind of step this dashboard does not have${
+      typeof kind === "string" ? `: ${kind.slice(0, 40)}` : ""
+    }. It may come from a newer version.`;
   }
+  if (kind === "step" && (typeof stepId !== "string" || !getStep(stepId))) {
+    return `The file uses a step this dashboard does not have${
+      typeof stepId === "string" ? `: ${stepId.slice(0, 60)}` : ""
+    }. It may come from a newer version.`;
+  }
+  return null;
+}
+
+/** The step's place on the canvas, kept inside the canvas, or null when the file has none. */
+function readPosition(position: unknown): AutomationNode["position"] | null {
+  if (
+    !isObject(position) ||
+    typeof position.x !== "number" ||
+    typeof position.y !== "number" ||
+    !Number.isFinite(position.x) ||
+    !Number.isFinite(position.y)
+  ) {
+    return null;
+  }
+  const keep = (at: number) => Math.max(-100_000, Math.min(100_000, Math.round(at)));
+  return { x: keep(position.x), y: keep(position.y) };
+}
+
+/** Leaves out what another team's copy or another version has in a step's settings. */
+function dropForeignSettings(node: AutomationNode, dropped: Dropped) {
+  // The automation a "Run an automation" step ran belongs to the team the file came from.
+  if (node.kind === "automation" && node.input.automation !== undefined) {
+    delete node.input.automation;
+    dropped.automations++;
+  }
+  // A setting this version does not know would be refused the next time it is changed.
+  const known = nodeTypeOf(node)?.settings.properties ?? {};
+  for (const name of Object.keys(node.input)) {
+    if (!Object.hasOwn(known, name)) {
+      delete node.input[name];
+      dropped.unknown.push(name);
+    }
+  }
+}
+
+/** One step of the file, or why it cannot be read. */
+function readNode(
+  raw: unknown,
+  nodes: AutomationNode[],
+  dropped: Dropped,
+): { node: AutomationNode; placed: boolean } | string {
+  if (!isObject(raw)) return NOT_A_FILE;
+  const problem = nodeProblem(raw, nodes);
+  if (problem) return problem;
+  const { id, kind, stepId, label, input } = raw as Record<string, unknown> & {
+    id: string;
+    kind: AutomationNode["kind"];
+  };
+  let settings: Record<string, unknown>;
+  try {
+    settings = withoutUploads(
+      plain(isObject(input) ? input : {}, 0, dropped),
+      dropped.uploads,
+    ) as Record<string, unknown>;
+  } catch {
+    return "The file's settings could not be read.";
+  }
+  const position = readPosition(raw.position);
+  const node: AutomationNode = {
+    id,
+    kind,
+    ...(kind === "step" ? { stepId: stepId as string } : {}),
+    ...(typeof label === "string" && label.trim() ? { label: label.trim().slice(0, 60) } : {}),
+    input: settings,
+    position: position ?? { x: 0, y: 0 },
+  };
+  dropForeignSettings(node, dropped);
+  return { node, placed: position !== null };
+}
+
+/** Plain words for what was left out of the file's steps. */
+function droppedNotes(dropped: Dropped): string[] {
+  const notes: string[] = [];
   if (dropped.uploads.count > 0) notes.push(uploadsNote(dropped.uploads.count, "import"));
   if (dropped.automations > 0) {
     notes.push(
@@ -359,6 +394,25 @@ function readNodes(
       }.`,
     );
   }
+  return notes;
+}
+
+function readNodes(
+  value: unknown,
+  notes: string[],
+): { nodes: AutomationNode[]; placed: boolean } | string {
+  if (!Array.isArray(value)) return NOT_A_FILE;
+  if (value.length > MAX_NODES) return `An automation can have at most ${MAX_NODES} steps.`;
+  const nodes: AutomationNode[] = [];
+  const dropped: Dropped = { keys: 0, uploads: { count: 0 }, unknown: [], automations: 0 };
+  let placed = true;
+  for (const raw of value) {
+    const read = readNode(raw, nodes, dropped);
+    if (typeof read === "string") return read;
+    placed &&= read.placed;
+    nodes.push(read.node);
+  }
+  notes.push(...droppedNotes(dropped));
   return { nodes, placed };
 }
 
