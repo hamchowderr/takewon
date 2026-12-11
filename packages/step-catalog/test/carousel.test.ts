@@ -160,6 +160,18 @@ describe("readSlides", () => {
     ];
     expect(readSlides(slidesText(odd))).toEqual(odd);
   });
+
+  it("moves words up to the title when a slide has none, and keeps a number's words below it", () => {
+    expect(
+      slidesText([
+        { kind: "point", body: "Only words" },
+        { kind: "number", number: "73%", body: "of people" },
+      ]),
+    ).toBe("Point: Only words\n\nNumber: 73%\nof people");
+    expect(readSlides("Big claim\n— Ann")).toEqual([
+      { kind: "quote", title: "Big claim", who: "Ann" },
+    ]);
+  });
 });
 
 describe("slidesProblem", () => {

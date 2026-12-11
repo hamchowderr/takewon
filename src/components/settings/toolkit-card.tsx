@@ -28,7 +28,7 @@ import {
 } from "@/lib/toolkit-agent-prompt";
 
 import { OpenInAiApps } from "./ai-apps";
-import { RunsSettings } from "./settings-view";
+import { RunsSettings } from "./runs-settings";
 import { SettingRow, SettingsSection } from "./settings-shell";
 
 const COMPOSE_GUIDE = `${FORK_REPO}/blob/main/docker-compose.md`;
@@ -72,25 +72,12 @@ export function ToolkitCard() {
 
   return (
     <div className="flex flex-col gap-10">
-      {connection ? (
-        <Status
-          connection={connection}
-          offersOurs={offersOurs}
-          manager={manager}
-          details={runsIt || !connection.ours}
-        />
-      ) : offersOurs ? (
-        <SettingsSection title="In Use">
-          <UseOurs label="Not Connected Yet" manager={manager} />
-        </SettingsSection>
-      ) : (
-        <SettingsSection title="In Use">
-          <SettingRow
-            label="No Toolkit Yet"
-            description="Automations start once a toolkit is connected below."
-          />
-        </SettingsSection>
-      )}
+      <InUse
+        connection={connection}
+        offersOurs={offersOurs}
+        manager={manager}
+        details={runsIt || connection?.ours === false}
+      />
 
       {ownsRuns && <RunsSettings />}
 
@@ -123,6 +110,37 @@ export function ToolkitCard() {
   );
 }
 
+/** The In Use part: the toolkit's status card, or what to do while there is none. */
+function InUse({
+  connection,
+  offersOurs,
+  manager,
+  details,
+}: {
+  connection: Connection | undefined;
+  offersOurs: boolean;
+  manager: boolean;
+  details: boolean;
+}) {
+  if (connection) {
+    return (
+      <Status connection={connection} offersOurs={offersOurs} manager={manager} details={details} />
+    );
+  }
+  return (
+    <SettingsSection title="In Use">
+      {offersOurs ? (
+        <UseOurs label="Not Connected Yet" manager={manager} />
+      ) : (
+        <SettingRow
+          label="No Toolkit Yet"
+          description="Automations start once a toolkit is connected below."
+        />
+      )}
+    </SettingsSection>
+  );
+}
+
 const checkedAt = (at: number) =>
   at
     ? new Date(at).toLocaleString(undefined, {
@@ -133,6 +151,79 @@ const checkedAt = (at: number) =>
         minute: "2-digit",
       })
     : "Not yet";
+
+type Fact = [string, React.ReactNode];
+
+/** What the status card lists: when it was checked, and for those who look after it, the rest. */
+export function toolkitFacts(connection: Connection, details: boolean): Fact[] {
+  const checked: Fact = ["Last Checked", checkedAt(connection.lastCheckedAt)];
+  if (!details) return [checked];
+  const key: Fact[] = connection.ours ? [] : [["Key", `Ends ${connection.apiKeyHint}`]];
+  return [
+    checked,
+    [
+      "Address",
+      <span key="address" className="font-mono break-all">
+        {connection.baseUrl}
+      </span>,
+    ],
+    ...key,
+    ["Build", connection.buildNumber ?? "Not known yet"],
+    ["Files Go To", connection.bucket ? `The ${connection.bucket} bucket` : "Not known yet"],
+  ];
+}
+
+/** The line under the card's title: who runs the toolkit and what that means. */
+export function statusNote(ours: boolean, details: boolean): string {
+  if (!ours) return "Run by your team. The media work and your files stay on it.";
+  return details
+    ? "Lent to every team on this copy of takewon. Only you see its details."
+    : "We run the toolkit, keep it updated and store your files. Nothing to set up.";
+}
+
+function StatusLight({
+  ok,
+  details,
+  checking,
+  onRecheck,
+}: {
+  ok: boolean;
+  details: boolean;
+  checking: boolean;
+  onRecheck: () => Promise<void>;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex items-center gap-2 text-sm">
+        <span
+          aria-hidden="true"
+          className={
+            ok ? "size-2 rounded-full bg-emerald-500" : "bg-destructive size-2 rounded-full"
+          }
+        />
+        {ok ? "Working" : "Not Answering"}
+      </span>
+      {details && (
+        <Button size="sm" variant="outline" disabled={checking} onClick={() => void onRecheck()}>
+          {checking ? "Checking" : "Check Again"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function FactList({ facts }: { facts: Fact[] }) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      {facts.map(([label, value]) => (
+        <div key={label} className="flex min-w-0 flex-col gap-0.5">
+          <dt className="text-muted-foreground text-xs">{label}</dt>
+          <dd className="min-w-0">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /**
  * The toolkit in use, as one status card: whether it is working, when it was last checked,
@@ -155,22 +246,8 @@ function Status({
     connection.ours ? "The toolkit you run is working." : "Your toolkit is working.",
   );
   const ok = connection.status === "ok";
-  const facts: [string, React.ReactNode][] = [
-    ["Last Checked", checkedAt(connection.lastCheckedAt)],
-    ...(details
-      ? ([
-          [
-            "Address",
-            <span key="address" className="font-mono break-all">
-              {connection.baseUrl}
-            </span>,
-          ],
-          ...(connection.ours ? [] : [["Key", `Ends ${connection.apiKeyHint}`]]),
-          ["Build", connection.buildNumber ?? "Not known yet"],
-          ["Files Go To", connection.bucket ? `The ${connection.bucket} bucket` : "Not known yet"],
-        ] as [string, React.ReactNode][])
-      : []),
-  ];
+  const error = ok ? null : connection.lastError;
+  const canGoBack = !connection.ours && offersOurs && manager;
   return (
     <section
       aria-label="Toolkit in Use"
@@ -183,51 +260,18 @@ function Status({
             {connection.ours ? "Ours, Run for You" : "Your Own Toolkit"}
           </h2>
           <p className="text-muted-foreground text-sm text-pretty">
-            {connection.ours
-              ? details
-                ? "Lent to every team on this copy of takewon. Only you see its details."
-                : "We run the toolkit, keep it updated and store your files. Nothing to set up."
-              : "Run by your team. The media work and your files stay on it."}
+            {statusNote(connection.ours, details)}
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-2 text-sm">
-            <span
-              aria-hidden="true"
-              className={
-                ok ? "size-2 rounded-full bg-emerald-500" : "bg-destructive size-2 rounded-full"
-              }
-            />
-            {ok ? "Working" : "Not Answering"}
-          </span>
-          {details && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={checking}
-              onClick={() => void onRecheck()}
-            >
-              {checking ? "Checking" : "Check Again"}
-            </Button>
-          )}
-        </div>
+        <StatusLight ok={ok} details={details} checking={checking} onRecheck={onRecheck} />
       </div>
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        {facts.map(([label, value]) => (
-          <div key={label} className="flex min-w-0 flex-col gap-0.5">
-            <dt className="text-muted-foreground text-xs">{label}</dt>
-            <dd className="min-w-0">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {!ok && connection.lastError && (
+      <FactList facts={toolkitFacts(connection, details)} />
+      {error && (
         <p role="alert" className="text-destructive text-sm">
-          {connection.lastError}
+          {error}
         </p>
       )}
-      {!connection.ours && offersOurs && manager && (
-        <UseOurs label="Or Go Back to Ours" manager={manager} />
-      )}
+      {canGoBack && <UseOurs label="Or Go Back to Ours" manager={manager} />}
     </section>
   );
 }

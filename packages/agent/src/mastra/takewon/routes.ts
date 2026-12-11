@@ -1,5 +1,4 @@
 import { registerApiRoute } from "@mastra/core/server";
-import type { Context } from "hono";
 import { z } from "zod";
 import { env } from "../../lib/env";
 import { resourceIdOf } from "../routes/resource";
@@ -8,14 +7,7 @@ import { addTeamPage, agentKnowledge, newPage } from "./agent-knowledge";
 import { reviewAgent } from "../agents/review";
 import { LOOK_WATCHES, lookAgent, lookPrompt, lookRequest, lookWatchesVideo } from "./look";
 import { MODEL_ALLOWLIST } from "../lib/model-allowlist";
-import {
-  dashboardUsage,
-  momentsAgent,
-  momentsMessage,
-  momentsRequest,
-  PICK_MODEL,
-  pickModel,
-} from "./moments";
+import { momentsAgent, momentsMessage, momentsRequest, PICK_MODEL, pickModel } from "./moments";
 import {
   batchAnswers,
   batchCheck,
@@ -34,20 +26,7 @@ import {
   takeRequest,
 } from "./page-recording";
 import { scenesAgent, scenesPrompt, scenesRequest } from "./scenes";
-import {
-  agentStepAgent,
-  agentStepMessage,
-  agentStepRequest,
-  agentStepResume,
-  stepMemory,
-  agentStepSystem,
-  agentStepTracing,
-  answerSchema,
-  STEP_FALLBACK,
-  STEP_MODEL,
-  STEP_SKILLS,
-  STEP_TOOLS,
-} from "./agent-step";
+import { agentStepRequest, agentStepResume } from "./agent-step";
 import {
   finishSignIn,
   finishSignInRequest,
@@ -78,6 +57,7 @@ import { features } from "../lib/features";
 import { agentProfile } from "./profile";
 import { personOf, rememberSession, SCREEN_KINDS, sessionOf } from "./session-store";
 import { finishJob, jobResult, nextJob } from "./computer-link";
+import { agentStepHandler } from "./agent-step-route";
 
 const body = z.object({
   convexToken: z.string().min(20).max(8000),
@@ -94,82 +74,6 @@ const body = z.object({
  * can only ever set their own session. That needs MASTRA_JWT_SECRET: without it there
  * is no trusted way to know who a request is for, and the route refuses.
  */
-
-/**
- * Runs or resumes an Agent step. A finished run answers `{ answer }`; a run that called
- * one of the dashboard's tools answers `{ paused }` with what it asked for. Its state is
- * kept in the agent server's storage, so it can be resumed after a restart.
- */
-async function agentStepHandler(
-  c: Context,
-  schema: typeof agentStepRequest | typeof agentStepResume,
-) {
-  const read = await readRequest(c, schema);
-  if ("refusal" in read) return read.refusal;
-  const { body, data: request } = read;
-  try {
-    const requestContext = await teamContext(body);
-    const model =
-      request.model && MODEL_ALLOWLIST.has(request.model) ? request.model : env.CHAT_MODEL;
-    requestContext.set(STEP_MODEL, model);
-    if (request.fallbackModel && MODEL_ALLOWLIST.has(request.fallbackModel)) {
-      requestContext.set(STEP_FALLBACK, request.fallbackModel);
-    }
-    requestContext.set(STEP_SKILLS, request.skills);
-    requestContext.set(STEP_TOOLS, request.tools);
-    const memory = stepMemory(request, organizationOf(body));
-    const options = {
-      ...(memory ? { memory } : {}),
-      instructions: agentStepSystem(request),
-      requestContext,
-      maxSteps: request.maxRounds,
-      structuredOutput: { schema: answerSchema(request) },
-      tracingOptions: agentStepTracing(request),
-    };
-    const resume = (request as Partial<z.infer<typeof agentStepResume>>).resume;
-    const result = resume
-      ? await agentStepAgent.resumeGenerate(
-          { result: resume.result },
-          { ...options, runId: resume.runId, toolCallId: resume.toolCallId },
-        )
-      : await agentStepAgent.generate(
-          [{ role: "user", content: agentStepMessage(request) }],
-          options,
-        );
-    const usage = dashboardUsage(result.usage, result.providerMetadata);
-    if (result.finishReason === "suspended") {
-      const paused = result.suspendPayload as {
-        toolCallId?: string;
-        suspendPayload?: { tool?: string; input?: unknown };
-      };
-      if (!result.runId || !paused?.toolCallId || !paused.suspendPayload?.tool) {
-        return c.json({ error: "The agent paused without saying what it waits for." }, 502);
-      }
-      return c.json({
-        paused: {
-          runId: result.runId,
-          toolCallId: paused.toolCallId,
-          tool: paused.suspendPayload.tool,
-          input: paused.suspendPayload.input ?? {},
-        },
-        rounds: result.steps?.length ?? 1,
-        model,
-        usage,
-        ...(result.traceId ? { traceId: result.traceId } : {}),
-      });
-    }
-    if (!result.object) return c.json({ error: "The agent gave no answer." }, 502);
-    return c.json({
-      answer: result.object,
-      rounds: result.steps?.length ?? 1,
-      model,
-      usage,
-      ...(result.traceId ? { traceId: result.traceId } : {}),
-    });
-  } catch {
-    return c.json({ error: "The model did not answer." }, 502);
-  }
-}
 
 export const createTakewonRoutes = () => [
   // GET /takewon/profile: what this agent has switched on, for Settings → Agent in the

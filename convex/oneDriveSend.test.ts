@@ -4,7 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { encryptSecret } from "./lib/crypto";
 import { PIECE_BYTES } from "./oneDriveSend";
 import { addPerson, addTeam, backend } from "./test.setup";
-import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
+import { bucketRead, connectToolkit, fakeToolkitStorage } from "./test.toolkit";
 
 // Finished files sent back to OneDrive: an automation switched to "Send to OneDrive" sends
 // each finished run's files to the member's OneDrive, making the folder when it is not
@@ -24,6 +24,62 @@ let forgetUpload = false;
 let full = false;
 let toolkit: ReturnType<typeof fakeToolkitStorage>;
 
+/** OneDrive's folders and upload sessions, over `folders`. Null for other requests. */
+function driveAnswer(url: string, init?: RequestInit): Response | null {
+  const method = init?.method ?? "GET";
+  const session = url.match(/\/me\/drive\/root:\/(.+):\/createUploadSession$/);
+  if (session && method === "POST") {
+    sessions.push({ path: decodeURIComponent(session[1]), body: JSON.parse(String(init?.body)) });
+    return Response.json({ uploadUrl: UPLOAD });
+  }
+  const children = url.match(/\/me\/drive\/root(?::\/(.+):)?\/children$/);
+  if (children && method === "POST") {
+    const parent = children[1] ? decodeURIComponent(children[1]) : "";
+    const { name } = JSON.parse(String(init?.body)) as { name: string };
+    const path = parent ? `${parent}/${name}` : name;
+    if (folders.has(path)) return Response.json({}, { status: 409 });
+    folders.add(path);
+    made.push(path);
+    return Response.json({ id: path }, { status: 201 });
+  }
+  const item = url.match(/\/me\/drive\/root:\/([^?]+)/);
+  if (item && method === "GET") {
+    const path = decodeURIComponent(item[1]);
+    return folders.has(path)
+      ? Response.json({ id: path, folder: {} })
+      : Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
+  }
+  return null;
+}
+
+/** One piece put to the upload session: asks for the next, or names the finished file. */
+function uploadAnswer(url: string, init?: RequestInit): Response | null {
+  if (url !== UPLOAD || init?.method !== "PUT") return null;
+  const headers = new Headers(init.headers);
+  const range = headers.get("content-range") ?? "";
+  const bytes = (init.body as ArrayBuffer).byteLength;
+  pieces.push({ range, bytes, signedIn: headers.has("authorization") });
+  if (forgetUpload) {
+    forgetUpload = false;
+    return Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
+  }
+  if (full) return Response.json({ error: { code: "quotaLimitReached" } }, { status: 507 });
+  const [, end, total] = /bytes \d+-(\d+)\/(\d+)/.exec(range) ?? [];
+  if (Number(end) + 1 < Number(total)) {
+    return Response.json({ nextExpectedRanges: [`${Number(end) + 1}-`] }, { status: 202 });
+  }
+  const done = sessions.at(-1)?.path ?? "";
+  const cut = done.lastIndexOf("/");
+  return Response.json(
+    {
+      name: done.slice(cut + 1),
+      webUrl: "https://onedrive.test/view/1",
+      parentReference: { path: `/drive/root:/${encodeURI(done.slice(0, cut))}` },
+    },
+    { status: 201 },
+  );
+}
+
 beforeEach(() => {
   process.env.MICROSOFT_CLIENT_ID = "ms-client-id";
   process.env.MICROSOFT_CLIENT_SECRET = "ms-client-secret";
@@ -40,73 +96,18 @@ beforeEach(() => {
   full = false;
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
-    const method = init?.method ?? "GET";
-    const headers = new Headers(init?.headers);
     if (url === `${LOGIN}/oauth2/v2.0/token`) {
       return Response.json({ access_token: "access-2", refresh_token: "r2", expires_in: 3600 });
-    }
-    const session = url.match(/\/me\/drive\/root:\/(.+):\/createUploadSession$/);
-    if (session && method === "POST") {
-      sessions.push({ path: decodeURIComponent(session[1]), body: JSON.parse(String(init?.body)) });
-      return Response.json({ uploadUrl: UPLOAD });
-    }
-    const children = url.match(/\/me\/drive\/root(?::\/(.+):)?\/children$/);
-    if (children && method === "POST") {
-      const parent = children[1] ? decodeURIComponent(children[1]) : "";
-      const { name } = JSON.parse(String(init?.body)) as { name: string };
-      const path = parent ? `${parent}/${name}` : name;
-      if (folders.has(path)) return Response.json({}, { status: 409 });
-      folders.add(path);
-      made.push(path);
-      return Response.json({ id: path }, { status: 201 });
-    }
-    const item = url.match(/\/me\/drive\/root:\/([^?]+)/);
-    if (item && method === "GET") {
-      const path = decodeURIComponent(item[1]);
-      return folders.has(path)
-        ? Response.json({ id: path, folder: {} })
-        : Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-    }
-    if (url === UPLOAD && method === "PUT") {
-      const range = headers.get("content-range") ?? "";
-      const bytes = (init?.body as ArrayBuffer).byteLength;
-      pieces.push({ range, bytes, signedIn: headers.has("authorization") });
-      if (forgetUpload) {
-        forgetUpload = false;
-        return Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-      }
-      if (full) return Response.json({ error: { code: "quotaLimitReached" } }, { status: 507 });
-      const [, end, total] = /bytes \d+-(\d+)\/(\d+)/.exec(range) ?? [];
-      if (Number(end) + 1 < Number(total)) {
-        return Response.json({ nextExpectedRanges: [`${Number(end) + 1}-`] }, { status: 202 });
-      }
-      const done = sessions.at(-1)?.path ?? "";
-      const cut = done.lastIndexOf("/");
-      return Response.json(
-        {
-          name: done.slice(cut + 1),
-          webUrl: "https://onedrive.test/view/1",
-          parentReference: { path: `/drive/root:/${encodeURI(done.slice(0, cut))}` },
-        },
-        { status: 201 },
-      );
-    }
-    if (url.startsWith("https://r2.example/")) {
-      const key = decodeURIComponent(new URL(url).pathname.split("/").slice(2).join("/"));
-      const size = bucketSizes[key];
-      if (size === undefined) return new Response("no", { status: 404 });
-      const range = /bytes=(\d+)-(\d+)/.exec(headers.get("range") ?? "");
-      const start = range ? Number(range[1]) : 0;
-      const end = range ? Math.min(Number(range[2]), size - 1) : size - 1;
-      return new Response(new Uint8Array(end - start + 1), {
-        status: range ? 206 : 200,
-        headers: { "content-range": `bytes ${start}-${end}/${size}` },
-      });
     }
     if (url.startsWith("https://toolkit.example/")) {
       return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
     }
-    return new Response("unknown", { status: 404 });
+    return (
+      driveAnswer(url, init) ??
+      uploadAnswer(url, init) ??
+      bucketRead(url, init, bucketSizes) ??
+      new Response("unknown", { status: 404 })
+    );
   });
   toolkit = fakeToolkitStorage();
 });
