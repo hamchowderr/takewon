@@ -147,7 +147,12 @@ describe("testing an Agent step", () => {
       }),
     );
     renderInApp(
-      <StepTest automationId={AUTOMATION} node={AGENT} runId={"run_9" as Id<"runs">} onStarted={vi.fn()} />,
+      <StepTest
+        automationId={AUTOMATION}
+        node={AGENT}
+        runId={"run_9" as Id<"runs">}
+        onStarted={vi.fn()}
+      />,
     );
 
     expect(screen.getByText(/Nothing is sent out of takewon and nobody is asked/)).toBeVisible();
@@ -175,7 +180,9 @@ describe("testing a step with a past run", () => {
     answerQuery(api.runs.reachedStep, []);
     show();
     expect(screen.queryByRole("button", { name: "Use a Past Run" })).toBeNull();
-    expect(screen.getByText("Runs just this step on one file. Nothing after it runs.")).toBeTruthy();
+    expect(
+      screen.getByText("Runs just this step on one file. Nothing after it runs."),
+    ).toBeTruthy();
   });
 
   test("picking a past run tests the step as it is in the editor with that run's steps", async () => {
@@ -215,7 +222,12 @@ describe("testing a step with a past run", () => {
       testNode: "caption",
       testFrom: "run_4",
       steps: [
-        { ...testRun({}).steps[0], _id: "s0", nodeId: "trim", outputs: ["https://files.example/t.mp4"] },
+        {
+          ...testRun({}).steps[0],
+          _id: "s0",
+          nodeId: "trim",
+          outputs: ["https://files.example/t.mp4"],
+        },
         { ...testRun({}).steps[0], outputs: [CLIP] },
       ],
     });

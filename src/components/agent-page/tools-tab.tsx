@@ -144,9 +144,7 @@ function ToolRow({
         <span className={cn("text-sm font-medium", missing && "text-muted-foreground")}>
           {tool.title}
         </span>
-        <span className="text-muted-foreground text-sm">
-          {tool.text}
-        </span>
+        <span className="text-muted-foreground text-sm">{tool.text}</span>
       </div>
       {missing ? (
         <span className="text-muted-foreground shrink-0 text-sm whitespace-nowrap">

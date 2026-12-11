@@ -113,9 +113,7 @@ describe("starting the Discord sign-in", () => {
     const t = backend();
     const person = await addPerson(t, "Maya Ortiz");
     delete process.env.DISCORD_CLIENT_SECRET;
-    await expect(person.as.mutation(api.discordLinkedRole.start, {})).rejects.toThrow(
-      /not set up/,
-    );
+    await expect(person.as.mutation(api.discordLinkedRole.start, {})).rejects.toThrow(/not set up/);
   });
 });
 

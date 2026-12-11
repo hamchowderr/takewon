@@ -22,10 +22,8 @@ const client = {
     return answer;
   },
 };
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; this tool reads only agent.resourceId
-const ctx = { agent: { resourceId: USER } } as any;
-// biome-ignore lint/suspicious/noExplicitAny: execute's input type comes from its schema
-const run = (input: any) => setUpFollowOn.execute?.(input, ctx);
+const ctx = { agent: { resourceId: USER } } as never;
+const run = (input: unknown) => setUpFollowOn.execute?.(input as never, ctx);
 
 beforeEach(() => {
   calls = [];

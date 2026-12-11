@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 
 /** Phone width: narrower than Tailwind's `sm` (40rem). */
-export const PHONE = "(max-width: 39.999rem)";
+const PHONE = "(max-width: 39.999rem)";
 /** Narrower than Tailwind's `lg` (64rem), where the review room stacks into one column. */
-export const NARROW = "(max-width: 63.999rem)";
+const NARROW = "(max-width: 63.999rem)";
 
 function media(query: string): MediaQueryList | null {
   return typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -16,7 +16,7 @@ function media(query: string): MediaQueryList | null {
  * small screen ask this instead of drawing it twice and hiding one copy. The server, and a
  * browser that cannot tell, get the wide layout.
  */
-export function useMedia(query: string) {
+function useMedia(query: string) {
   return useSyncExternalStore(
     (onChange) => {
       const list = media(query);

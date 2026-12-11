@@ -37,8 +37,6 @@ const VIDEOS = [
   ["28-chat-alerts", "Chat Alerts", 66],
 ] as const;
 
-export type ExplainerSlug = (typeof VIDEOS)[number][0];
-
 export const EXPLAINERS: readonly Explainer[] = VIDEOS.map(([slug, title, seconds]) => ({
   slug,
   title,
@@ -80,7 +78,7 @@ export function videosFor(pathname: string): Explainer[] {
   return page ? page[1].map(byNumber) : [];
 }
 
-export const DEFAULT_WATCH_URL = "https://takewon.com/watch";
+const DEFAULT_WATCH_URL = "https://takewon.com/watch";
 
 /** Where a video plays from. NEXT_PUBLIC_WATCH_URL points copies at another place. */
 export function videoUrl(slug: string, base = process.env.NEXT_PUBLIC_WATCH_URL) {

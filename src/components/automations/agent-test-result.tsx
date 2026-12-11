@@ -12,7 +12,7 @@ type AgentTestStep = {
 };
 
 /** A value from the agent's answer as plain words, not code. */
-export function answerText(value: unknown): string {
+function answerText(value: unknown): string {
   if (value === null || value === undefined) return "Nothing";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "string" || typeof value === "number") return String(value);
@@ -70,7 +70,9 @@ export function AgentTestResult({
       )}
       {sent.length > 0 && (
         <section aria-label="Not sent in a test" className="flex flex-col gap-1.5">
-          <h4 className="text-muted-foreground text-xs font-medium">Not Sent, Because This Is a Test</h4>
+          <h4 className="text-muted-foreground text-xs font-medium">
+            Not Sent, Because This Is a Test
+          </h4>
           {sent.map((call, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: calls are kept in order and never move.
             <div key={index} className="flex flex-col gap-1">

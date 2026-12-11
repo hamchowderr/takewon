@@ -25,7 +25,7 @@ export const versionsUntil = (seconds: number) =>
 const NOTICE_SECONDS = 30 * 24 * 60 * 60;
 
 /** The names the pricing page gives each edition. */
-export const EDITION_NAMES: Record<Edition, string> = {
+const EDITION_NAMES: Record<Edition, string> = {
   community: "Community",
   registered: "Community, Registered",
   paid: "Business",

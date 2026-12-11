@@ -39,7 +39,7 @@ type Circle = {
 
 /** The circles under an Agent step, in n8n's order: model, memory, then tools. */
 /** How a step looks on the canvas, so a tool shows the same icon as the step it runs. */
-export type ToolLook = (type: string) => { icon: LucideIcon; tint: string } | undefined;
+type ToolLook = (type: string) => { icon: LucideIcon; tint: string } | undefined;
 
 export function agentCircles(input: Record<string, unknown>, toolLook?: ToolLook): Circle[] {
   const settings = agentStepSettings(input);
@@ -107,7 +107,7 @@ export function agentCircles(input: Record<string, unknown>, toolLook?: ToolLook
 }
 
 /** The three points on the bottom of the Agent box a part hangs from, n8n's labelled diamonds. */
-export const AGENT_SLOTS = [
+const AGENT_SLOTS = [
   { key: "model", label: "Model" },
   { key: "memory", label: "Memory" },
   { key: "tools", label: "Tools" },

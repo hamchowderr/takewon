@@ -38,7 +38,7 @@ const ICONS = { automation_folders: Folder, run_history_search: Search } as cons
  * owner's email filled in, Skip and Send Me a Free Key. The key arrives by email with an
  * Activate Licence Key button back to this copy.
  */
-export function FreeKeyDialog({
+function FreeKeyDialog({
   open,
   onOpenChange,
   email: suggested,

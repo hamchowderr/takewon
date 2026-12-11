@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { showAgent } from "@/lib/agent-open";
 
 /** The key that opens and closes the agent with Cmd (Mac) or Ctrl, as Notion's AI does. */
-export const AGENT_SHORTCUT = "j";
+const AGENT_SHORTCUT = "j";
 
 /** Cmd+J or Ctrl+J opens the agent, and closes it again. */
 export function useAgentShortcut(open: boolean) {

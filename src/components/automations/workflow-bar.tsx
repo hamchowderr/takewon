@@ -44,7 +44,7 @@ import { cn } from "@/lib/utils";
 import { ApprovalSettings, type Member } from "./approval-panel.paid";
 
 type Seen = NonNullable<ReturnType<typeof useWorkflowOf>>;
-export type WorkflowView = NonNullable<Seen["workflow"]>;
+type WorkflowView = NonNullable<Seen["workflow"]>;
 
 /** The workflow an automation is part of, and what a new one would start with. */
 export function useWorkflowOf(automationId: Id<"automations">) {
@@ -190,7 +190,7 @@ function fromInput(on: boolean, input: Record<string, unknown>): WorkflowReview 
 }
 
 /** Making a workflow, or changing one: its name, kind, client and review. */
-export function WorkflowDialog({
+function WorkflowDialog({
   automationId,
   workflow,
   proposal,

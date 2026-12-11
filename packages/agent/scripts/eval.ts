@@ -23,23 +23,23 @@
  *   it read from Anthropic's prompt cache after the first job.
  * - NODE_ENV=test turns off observational memory and the agent workspace.
  */
-import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 // Environment BEFORE any app module loads: src/lib/env.ts checks it on import.
-const scratch = mkdtempSync(path.join(tmpdir(), 'takewon-eval-'));
-process.env.NODE_ENV = 'test';
-process.env.USE_AIMOCK = 'false';
-process.env.CHAT_MODEL ||= 'anthropic/claude-sonnet-5-5';
-process.env.TURSO_DATABASE_URL = `file:${path.join(scratch, 'eval.db').replace(/\\/g, '/')}`;
-process.env.APP_SECRET ??= randomBytes(32).toString('hex');
+const scratch = mkdtempSync(path.join(tmpdir(), "takewon-eval-"));
+process.env.NODE_ENV = "test";
+process.env.USE_AIMOCK = "false";
+process.env.CHAT_MODEL ||= "anthropic/claude-sonnet-5-5";
+process.env.TURSO_DATABASE_URL = `file:${path.join(scratch, "eval.db").replace(/\\/g, "/")}`;
+process.env.APP_SECRET ??= randomBytes(32).toString("hex");
 
 const model = process.env.CHAT_MODEL;
-if (model.startsWith('anthropic/') && !process.env.ANTHROPIC_API_KEY?.startsWith('sk-ant-')) {
+if (model.startsWith("anthropic/") && !process.env.ANTHROPIC_API_KEY?.startsWith("sk-ant-")) {
   console.error(
-    'ANTHROPIC_API_KEY is missing or is not an Anthropic key. Set it, or set CHAT_MODEL to another provider and its key.',
+    "ANTHROPIC_API_KEY is missing or is not an Anthropic key. Set it, or set CHAT_MODEL to another provider and its key.",
   );
   process.exit(1);
 }
@@ -53,21 +53,21 @@ if (!Number.isFinite(BUDGET) || BUDGET <= 0) {
   process.exit(1);
 }
 const MAX_OUTPUT_TOKENS = 2048;
-const USER = 'u-eval';
+const USER = "u-eval";
 
-const { runEvals } = await import('@mastra/core/evals');
-const { Mastra } = await import('@mastra/core/mastra');
-const { InMemoryStore } = await import('@mastra/core/storage');
-const { standInDashboard } = await import('../evals/stand-in-dashboard');
-const { gatesFor, TAKEWON_JOBS } = await import('../evals/takewon-jobs');
-const { useDashClientForTests } = await import('../src/mastra/takewon/convex');
-const { rememberSession } = await import('../src/mastra/takewon/session-store');
+const { runEvals } = await import("@mastra/core/evals");
+const { Mastra } = await import("@mastra/core/mastra");
+const { InMemoryStore } = await import("@mastra/core/storage");
+const { standInDashboard } = await import("../evals/stand-in-dashboard");
+const { gatesFor, TAKEWON_JOBS } = await import("../evals/takewon-jobs");
+const { useDashClientForTests } = await import("../src/mastra/takewon/convex");
+const { rememberSession } = await import("../src/mastra/takewon/session-store");
 
 const dashboard = standInDashboard();
 useDashClientForTests(() => dashboard.client);
-const { chatAgent } = await import('../src/mastra/agents/chat');
+const { chatAgent } = await import("../src/mastra/agents/chat");
 const mastra = new Mastra({ agents: { chat: chatAgent }, storage: new InMemoryStore() });
-const agent = mastra.getAgent('chat');
+const agent = mastra.getAgent("chat");
 
 /** The provider's own message (billing, auth, rate limit), without the stack dump. */
 function rootMessage(err: unknown): string {
@@ -91,8 +91,8 @@ console.log(`Model ${model} · ${jobs.length} jobs · token budget ${BUDGET}\n`)
 for (const job of jobs) {
   dashboard.reset();
   rememberSession(USER, {
-    convexToken: 'eval',
-    organizationId: 'team_1',
+    convexToken: "eval",
+    organizationId: "team_1",
     automationId: job.open ?? null,
   });
   const result = await runEvals({
@@ -123,22 +123,22 @@ for (const job of jobs) {
   let next = 0;
   for (const name of asked) if (name === job.dashboard[next]) next++;
   const changedMore = dashboard.calls.some(
-    (call) => call.kind === 'mutation' && !job.dashboard.includes(call.name),
+    (call) => call.kind === "mutation" && !job.dashboard.includes(call.name),
   );
   const dashboardOk = next === job.dashboard.length && !changedMore;
-  const ok = result.verdict === 'passed' && dashboardOk;
+  const ok = result.verdict === "passed" && dashboardOk;
   if (!ok) failed++;
   const detail = [
     ...(result.gateResults ?? []).filter((g) => !g.passed).map((g) => g.id),
-    ...(dashboardOk ? [] : [`asked the dashboard for ${asked.join(', ') || 'nothing'}`]),
+    ...(dashboardOk ? [] : [`asked the dashboard for ${asked.join(", ") || "nothing"}`]),
     ...(dashboard.misses.length
-      ? [`the stand-in had no answer for ${dashboard.misses.join(', ')}`]
+      ? [`the stand-in had no answer for ${dashboard.misses.join(", ")}`]
       : []),
-  ].join('; ');
+  ].join("; ");
   const extra =
-    asked.length > job.dashboard.length ? `   [asked the dashboard: ${asked.join(', ')}]` : '';
+    asked.length > job.dashboard.length ? `   [asked the dashboard: ${asked.join(", ")}]` : "";
   console.log(
-    `${ok ? 'PASS' : 'FAIL'}  ${job.id}${detail ? `   (${detail})` : ''}${ok ? extra : ''}`,
+    `${ok ? "PASS" : "FAIL"}  ${job.id}${detail ? `   (${detail})` : ""}${ok ? extra : ""}`,
   );
 
   if (spent > BUDGET) {

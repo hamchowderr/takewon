@@ -21,7 +21,7 @@ const MOST = 20;
 type Matched = { matched: number; picked: number[]; missing: number[]; notReady: string[] };
 
 /** What a match did, in a sentence or two. */
-export function matchSummary(result: Matched): string {
+function matchSummary(result: Matched): string {
   const parts = [
     result.matched === 0
       ? "No new takes were found for the lines."

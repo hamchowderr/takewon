@@ -53,7 +53,11 @@ export const captionSettings = z.object({
   outline_width: z.number().int().optional().describe("Thickness of the text outline, in pixels"),
   spacing: z.number().int().optional().describe("Extra space between letters, in pixels"),
   angle: z.number().int().optional().describe("Turns the text by this many degrees"),
-  shadow_offset: z.number().int().optional().describe("How far the shadow sits from the text, in pixels"),
+  shadow_offset: z
+    .number()
+    .int()
+    .optional()
+    .describe("How far the shadow sits from the text, in pixels"),
   box: z.boolean().optional().describe("Each line sits on a solid box instead of an outline"),
   box_color: z.string().optional().describe("Hex color of the box"),
   box_padding: z.number().int().optional().describe("Pixels of box around the words"),
@@ -92,10 +96,7 @@ export const videoCaption = defineStep({
       .describe("Pre-existing caption text. If omitted, auto-transcription is used."),
     language: z.string().optional().describe("Language code for transcription (default: auto)"),
     settings: captionSettings.optional().describe("Caption styling settings"),
-    replace: z
-      .array(findReplace)
-      .optional()
-      .describe("Find-and-replace pairs for caption text"),
+    replace: z.array(findReplace).optional().describe("Find-and-replace pairs for caption text"),
     exclude_time_ranges: z
       .array(timeRange)
       .optional()

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /** Where someone is writing: a new comment (no thread) or a reply in a thread. */
-export type TypingPlace = { clipId: string; version: number; threadId: string | null };
+type TypingPlace = { clipId: string; version: number; threadId: string | null };
 
 /** Someone writing on the clip and version on screen. */
 export type Typist = { id: string; name: string; threadId: string | null };
@@ -55,7 +55,7 @@ export function useTypingSignal(send: (place: TypingPlace | null) => void) {
 }
 
 /** "Maya is typing…", "Maya and Riley are typing…", "3 people are typing…". */
-export function typingText(names: string[]): string {
+function typingText(names: string[]): string {
   const first = (name: string) => name.split(" ")[0];
   if (names.length === 1) return `${first(names[0])} is typing…`;
   if (names.length === 2) return `${first(names[0])} and ${first(names[1])} are typing…`;

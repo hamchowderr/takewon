@@ -182,7 +182,11 @@ describe("a review's share link", () => {
     await expect(
       t.mutation(api.paid.sharedReview.removeComment, { token, guestId: OTHER, commentId: mine }),
     ).rejects.toThrow(/your own/);
-    await t.mutation(api.paid.sharedReview.removeComment, { token, guestId: RILEY, commentId: mine });
+    await t.mutation(api.paid.sharedReview.removeComment, {
+      token,
+      guestId: RILEY,
+      commentId: mine,
+    });
     expect(await maya.as.query(api.reviews.comments, { clipId })).toEqual([]);
   });
 
@@ -278,7 +282,9 @@ describe("a link the team shares by hand", () => {
     expect(await t.query(api.paid.sharedReview.room, { token })).toBeNull();
     expect(await t.query(api.paid.sharedReview.ended, { token })).toBe("expired");
     await expect(client().say("Still there?")).rejects.toThrow(/no longer shared/);
-    expect((await maya.as.query(api.paid.reviewShares.forReview, { reviewId }))!.ended).toBe("expired");
+    expect((await maya.as.query(api.paid.reviewShares.forReview, { reviewId }))!.ended).toBe(
+      "expired",
+    );
 
     const renewedAt = Date.now();
     await maya.as.mutation(api.paid.reviewShares.renew, { reviewId });

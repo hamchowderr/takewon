@@ -22,7 +22,6 @@ import {
   byPlatform,
   chatChannels,
   actionByPlatform,
-  onChatAlertButton,
   onReviewMessage,
 } from "../../src/mastra/takewon/channels";
 import { forgetSessions, sessionOf } from "../../src/mastra/takewon/session-store";

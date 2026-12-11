@@ -2,7 +2,7 @@ import { PRODUCT_NAME } from "@takewon/automation-core";
 import { SLACK_BOT_SCOPES } from "@convex/lib/slackApp";
 
 /** Where a team's Slack app sends everything: the dashboard's own address. */
-export function slackEventsUrl(origin: string): string {
+function slackEventsUrl(origin: string): string {
   return `${origin.replace(/\/$/, "")}/api/slack/events`;
 }
 

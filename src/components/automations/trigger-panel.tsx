@@ -64,7 +64,7 @@ function defaultFor(kind: TriggerKind): Trigger {
   return { kind: kind as "manual" | "webhook" };
 }
 
-export function CopyButton({ text, label }: { text: string; label: string }) {
+function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -486,7 +486,7 @@ function clockTime(time: string) {
 }
 
 /** The schedule in one plain sentence, shown under the choices. */
-export function scheduleSentence(schedule: Schedule) {
+function scheduleSentence(schedule: Schedule) {
   if (schedule.mode === "daily") {
     return `Runs every day at ${clockTime(schedule.time)}, ${zoneCity(schedule.timeZone)} time.`;
   }

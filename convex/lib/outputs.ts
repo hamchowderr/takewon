@@ -47,14 +47,14 @@ export function outputNamesOf(
   steps: RunStepFiles[],
 ): Record<string, string> {
   const byNode = new Map(steps.map((step) => [step.nodeId, step]));
-  const ordered = (run.nodes as { id: string; kind?: string; stepId?: string }[]).flatMap((node) => {
-    const step = byNode.get(node.id);
-    // Carousel From A Video draws with the Make A Carousel step, so its files are named alike.
-    const stepId = node.kind === "carousel" ? CAROUSEL_STEP : (node.stepId ?? null);
-    return step
-      ? [{ stepId, outputs: step.outputs, labels: step.labels }]
-      : [];
-  });
+  const ordered = (run.nodes as { id: string; kind?: string; stepId?: string }[]).flatMap(
+    (node) => {
+      const step = byNode.get(node.id);
+      // Carousel From A Video draws with the Make A Carousel step, so its files are named alike.
+      const stepId = node.kind === "carousel" ? CAROUSEL_STEP : (node.stepId ?? null);
+      return step ? [{ stepId, outputs: step.outputs, labels: step.labels }] : [];
+    },
+  );
   return runOutputNames(
     runStem(startingFileName(run.trigger), run.automationName),
     ordered,

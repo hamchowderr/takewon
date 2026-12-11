@@ -16,45 +16,44 @@
  * Session per user (keyed by resourceId).
  */
 
-import type { BrowserViewer } from '@mastra/browser-viewer';
+import type { BrowserViewer } from "@mastra/browser-viewer";
 import {
   AgentController,
   type AgentControllerSubagent,
   type Session,
-} from '@mastra/core/agent-controller';
-import type { MastraBrowser } from '@mastra/core/browser';
-import type { AgentControllerChannelsConfig } from '@mastra/core/channels';
-import { InMemoryStore, type MastraStorage } from '@mastra/core/storage';
-import type { Workspace } from '@mastra/core/workspace';
-import { env } from '../../lib/env';
-import { chatAgent } from '../agents/chat';
-import { codeSubagent } from '../agents/code';
-import { dataSubagent } from '../agents/data';
-import { researchSubagentFor } from '../agents/research';
-import { reviewerSubagent } from '../agents/reviewer';
-import { writerSubagent } from '../agents/writer';
-import { chatChannels } from '../takewon/channels';
-import type { ScreencastBrowser } from '../routes/types';
-import { type ChatFeatures, features as defaultFeatures } from './features';
-import { DISCOVERY_BACKOFF_MS, disconnectFirecrawl, getFirecrawlTools } from './firecrawl';
-import { createDefaultMemory, getSharedStore } from './memory';
+} from "@mastra/core/agent-controller";
+import type { MastraBrowser } from "@mastra/core/browser";
+import type { AgentControllerChannelsConfig } from "@mastra/core/channels";
+import { InMemoryStore, type MastraStorage } from "@mastra/core/storage";
+import type { Workspace } from "@mastra/core/workspace";
+import { env } from "../../lib/env";
+import { chatAgent } from "../agents/chat";
+import { codeSubagent } from "../agents/code";
+import { dataSubagent } from "../agents/data";
+import { researchSubagentFor } from "../agents/research";
+import { reviewerSubagent } from "../agents/reviewer";
+import { writerSubagent } from "../agents/writer";
+import { chatChannels } from "../takewon/channels";
+import type { ScreencastBrowser } from "../routes/types";
+import { type ChatFeatures, features as defaultFeatures } from "./features";
+import { DISCOVERY_BACKOFF_MS, disconnectFirecrawl, getFirecrawlTools } from "./firecrawl";
+import { createDefaultMemory, getSharedStore } from "./memory";
 import {
   AUTO_ALLOWED_TOOLS,
   PLAN_MODE_TOOLS,
   resolveToolCategory,
   TRY_MODE_TOOLS,
-} from './tool-categories';
-import { TRY_MODE_INSTRUCTIONS, tryResourceOf } from './try-it';
-import { withTurnContext } from './turn-context';
-import { createWorkThreads, openWorkSession, type WorkThreads } from './work-threads';
+} from "./tool-categories";
+import { TRY_MODE_INSTRUCTIONS, tryResourceOf } from "./try-it";
+import { withTurnContext } from "./turn-context";
+import { createWorkThreads, openWorkSession, type WorkThreads } from "./work-threads";
 import {
   createBrowser,
   createChatWorkspace,
   chatWorkspaceFor,
   getChatBrowserInstance,
-  getChatWorkspace,
   WORKSPACE_ROOT,
-} from './workspace';
+} from "./workspace";
 
 // The workspace (filesystem + sandbox + browser) is defined once in ./workspace and
 // shared by BOTH the chat agent (Studio visibility, 698.31) and this controller — same
@@ -69,14 +68,14 @@ const CHAT_MODEL_ID = env.CHAT_MODEL;
  * default setup never loads `@mastra/browser-firecrawl` (agent-browser, webdriverio).
  */
 const firecrawlBrowserLib =
-  defaultFeatures.browser === 'firecrawl' ? await import('./firecrawl-browser') : null;
+  defaultFeatures.browser === "firecrawl" ? await import("./firecrawl-browser") : null;
 
 /**
  * The resource id of the one shared Session the kit serves by default. With
  * MASTRA_JWT_SECRET set, each signed-in user's id (the proxy's JWT `sub`) is the
  * resource id instead, so every user gets their own Session and threads.
  */
-export const CHAT_RESOURCE_ID = 'chat-kit-user';
+export const CHAT_RESOURCE_ID = "chat-kit-user";
 
 /**
  * The specialist roster for a set of RESOLVED features (lib/features.ts — `data` is
@@ -102,7 +101,7 @@ export function chatSubagents(f: ChatFeatures): AgentControllerSubagent[] {
  * write_file tool first.
  */
 export const PLAN_MODE_INSTRUCTIONS =
-  'You are in PLAN mode. Investigate the request and produce a concise, ordered plan. Write it to a Markdown file under plans/ (e.g. plans/<short-name>.md) with mastra_workspace_write_file, then call submit_plan with that path. Write nothing else and run nothing in this mode — planning only. When the plan is approved, the session switches to Chat mode to execute it.';
+  "You are in PLAN mode. Investigate the request and produce a concise, ordered plan. Write it to a Markdown file under plans/ (e.g. plans/<short-name>.md) with mastra_workspace_write_file, then call submit_plan with that path. Write nothing else and run nothing in this mode — planning only. When the plan is approved, the session switches to Chat mode to execute it.";
 
 /**
  * The live singleton's persistent thread/message store. It MUST be the very same
@@ -136,7 +135,8 @@ export function createChatAgentController(opts?: {
    * nothing is double-provisioned. Omit it (tests) to build a throwaway workspace from
    * the `browser` option instead, keeping AIMock runs hermetic.
    */
-  workspace?: Workspace | ((ctx: { requestContext: { get(key: string): unknown } }) => Workspace | undefined);
+  workspace?:
+    Workspace | ((ctx: { requestContext: { get(key: string): unknown } }) => Workspace | undefined);
   /** Chat apps (Slack, Discord) the controller also answers in. The live singleton passes the team apps. */
   channels?: AgentControllerChannelsConfig;
 }): AgentController {
@@ -145,11 +145,11 @@ export function createChatAgentController(opts?: {
   // The viewer lives in the workspace (it is driven through the sandbox); the Firecrawl
   // browser lives on the controller (lib/firecrawl-browser.ts says why).
   const viewer =
-    opts?.browser === null || f.browser !== 'viewer'
+    opts?.browser === null || f.browser !== "viewer"
       ? undefined
       : (opts?.browser ?? createBrowser());
   const firecrawlBrowser =
-    opts?.browser === null || f.browser !== 'firecrawl'
+    opts?.browser === null || f.browser !== "firecrawl"
       ? undefined
       : (opts?.browser ?? firecrawlBrowserLib?.getFirecrawlBrowser());
   const workspace =
@@ -169,8 +169,8 @@ export function createChatAgentController(opts?: {
       })
     : undefined;
   const controller: AgentController = new AgentController({
-    id: 'chat-agent-controller',
-    defaultModeId: 'chat',
+    id: "chat-agent-controller",
+    defaultModeId: "chat",
     // Shared backing agent that EVERY mode forks + decorates. Modes let the one
     // agent switch operating profile (instructions/tool visibility) without
     // swapping agents — the controller surface a plain agent can't express.
@@ -179,15 +179,15 @@ export function createChatAgentController(opts?: {
     toolCategoryResolver: resolveToolCategory,
     modes: [
       {
-        id: 'chat',
-        name: 'Chat',
-        description: 'General assistant — full tools, can delegate to subagents.',
+        id: "chat",
+        name: "Chat",
+        description: "General assistant — full tools, can delegate to subagents.",
         defaultModelId: CHAT_MODEL_ID,
       },
       {
-        id: 'plan',
-        name: 'Plan',
-        description: 'Research and propose a plan; approving it switches to Chat to execute.',
+        id: "plan",
+        name: "Plan",
+        description: "Research and propose a plan; approving it switches to Chat to execute.",
         defaultModelId: CHAT_MODEL_ID,
         // Layered ABOVE the backing agent's own instructions for this mode only.
         instructions: PLAN_MODE_INSTRUCTIONS,
@@ -195,7 +195,17 @@ export function createChatAgentController(opts?: {
         // submit_plan are visible or runnable here (lib/tool-categories.ts).
         availableTools: [...PLAN_MODE_TOOLS],
         // submit_plan approval in this mode flips the session to `chat` (plan→build).
-        transitionsTo: 'chat',
+        transitionsTo: "chat",
+      },
+      {
+        id: "try",
+        name: "Try",
+        description: "The Agent page's Try It chat: looks things up, makes nothing.",
+        defaultModelId: CHAT_MODEL_ID,
+        // Only the try chat runs in this mode (lib/try-it.ts): the tools that look, the
+        // skill and draft tools, and would_do in place of anything that makes something.
+        instructions: TRY_MODE_INSTRUCTIONS,
+        availableTools: [...TRY_MODE_TOOLS],
       },
     ],
     storage,
@@ -265,7 +275,7 @@ export function createChatAgentController(opts?: {
       ? {
           intervalHandlers: [
             {
-              id: 'firecrawl',
+              id: "firecrawl",
               intervalMs: DISCOVERY_BACKOFF_MS,
               handler: async () => {
                 await getFirecrawlTools();
@@ -365,7 +375,7 @@ export function getChatAgentController(): Promise<AgentController> {
       await controller.init();
       singleton = controller;
       // The screencast route reaches the same Chrome the agent's browser tools drive.
-      if (defaultFeatures.browser === 'viewer') singletonBrowser = getChatBrowserInstance();
+      if (defaultFeatures.browser === "viewer") singletonBrowser = getChatBrowserInstance();
       return controller;
     })();
   }
@@ -381,7 +391,7 @@ export function getChatAgentController(): Promise<AgentController> {
 export async function getChatBrowser(resourceId?: string): Promise<ScreencastBrowser> {
   if (!defaultFeatures.browser) {
     throw new Error(
-      'the browser is off (WORKSPACE_BROWSER, or what its provider needs is missing: the sandbox for viewer, FIRECRAWL_API_KEY for firecrawl)',
+      "the browser is off (WORKSPACE_BROWSER, or what its provider needs is missing: the sandbox for viewer, FIRECRAWL_API_KEY for firecrawl)",
     );
   }
   const controller = await getChatAgentController();
@@ -394,7 +404,7 @@ export async function getChatBrowser(resourceId?: string): Promise<ScreencastBro
     );
   }
   if (!singletonBrowser) {
-    throw new Error('chat browser not initialized');
+    throw new Error("chat browser not initialized");
   }
   return singletonBrowser;
 }
@@ -429,6 +439,6 @@ export async function getChatSession(resourceId: string = CHAT_RESOURCE_ID): Pro
  */
 export async function getChatTrySession(resourceId: string = CHAT_RESOURCE_ID): Promise<Session> {
   const session = await getChatSession(tryResourceOf(resourceId));
-  if (session.mode.get() !== 'try') await session.mode.switch({ modeId: 'try' });
+  if (session.mode.get() !== "try") await session.mode.switch({ modeId: "try" });
   return session;
 }

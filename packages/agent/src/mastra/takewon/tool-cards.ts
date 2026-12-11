@@ -16,7 +16,7 @@ import { Actions, Button, Card, CardText } from "chat";
  */
 
 type Args = Record<string, unknown> | undefined;
-export type AskWords = { question: string; lines: string[] };
+type AskWords = { question: string; lines: string[] };
 
 const isText = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0;

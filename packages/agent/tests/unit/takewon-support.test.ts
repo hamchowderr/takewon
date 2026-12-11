@@ -4,8 +4,8 @@ import type { z } from "zod";
 import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
 import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
 import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
-import { askForHelp, SUPPORT_CATEGORIES } from "../../src/mastra/takewon/support";
-import { TAKEWON_INSTRUCTIONS, takewonTools } from "../../src/mastra/takewon/tools";
+import { askForHelp } from "../../src/mastra/takewon/support";
+import { takewonTools } from "../../src/mastra/takewon/tools";
 
 /**
  * Asking a human from the chat: the agent writes the request, the person says yes on its
@@ -31,9 +31,7 @@ const client = {
     throw new Error(`No answer for ${name}`);
   },
 };
-
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; this tool reads only agent.resourceId
-const ctx = { agent: { resourceId: USER } } as any;
+const ctx = { agent: { resourceId: USER } } as never;
 
 beforeEach(() => {
   calls = [];

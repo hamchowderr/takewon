@@ -18,12 +18,7 @@
       "name": "frame",
       "label": "The frame",
       "kind": "choice",
-      "options": [
-        "1080:1350",
-        "1080:1920",
-        "1080:1080",
-        "1920:1080"
-      ],
+      "options": ["1080:1350", "1080:1920", "1080:1080", "1920:1080"],
       "default": "1080:1350"
     },
     {
@@ -109,13 +104,7 @@
       "name": "turn",
       "label": "What to do",
       "kind": "choice",
-      "options": [
-        "transpose=1",
-        "transpose=2",
-        "transpose=1,transpose=1",
-        "hflip",
-        "vflip"
-      ],
+      "options": ["transpose=1", "transpose=2", "transpose=1,transpose=1", "hflip", "vflip"],
       "default": "transpose=1"
     }
   ],

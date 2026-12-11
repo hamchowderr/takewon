@@ -1,4 +1,4 @@
-export type JobWait = { reason: "own" | "turn" | "held"; limit: number } | null;
+type JobWait = { reason: "own" | "turn" | "held"; limit: number } | null;
 
 /** Says why a job that has not started yet is still waiting. */
 export function waitingWords(wait: JobWait): string | null {

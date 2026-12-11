@@ -2,7 +2,12 @@
 import { describe, expect, test } from "vitest";
 
 import { UNKNOWN_NETWORK, networkKey } from "../../convex/lib/clientIp";
-import { CLIENT_IP_HEADER, CLIENT_IP_SIGNATURE_HEADER, clientIpOf, withClientIp } from "./client-ip";
+import {
+  CLIENT_IP_HEADER,
+  CLIENT_IP_SIGNATURE_HEADER,
+  clientIpOf,
+  withClientIp,
+} from "./client-ip";
 
 // The dashboard tells Convex where a sign-up came from, signed, so the sign-up limits can
 // count per network and a made-up address is worth nothing.

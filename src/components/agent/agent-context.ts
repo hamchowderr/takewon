@@ -15,10 +15,9 @@ function openAutomationId(pathname: string): string | null {
 }
 
 /** What kind of thing a page shows, as the agent server names it (convex/agentScreen.ts). */
-export type ScreenKind =
-  "automation" | "run" | "library" | "project" | "client" | "review" | "creator";
+type ScreenKind = "automation" | "run" | "library" | "project" | "client" | "review" | "creator";
 
-export type Screen = { kind: ScreenKind; id: string };
+type Screen = { kind: ScreenKind; id: string };
 
 const PAGES: [RegExp, ScreenKind][] = [
   // A run before its automation, since a run's address starts with the automation's.
@@ -32,7 +31,7 @@ const PAGES: [RegExp, ScreenKind][] = [
 ];
 
 /** The one thing a page is about, read from the address, or null for a list or a settings page. */
-export function screenOf(pathname: string): Screen | null {
+function screenOf(pathname: string): Screen | null {
   for (const [pattern, kind] of PAGES) {
     const match = pattern.exec(pathname);
     if (match?.[1]) return { kind, id: decodeURIComponent(match[1]) };

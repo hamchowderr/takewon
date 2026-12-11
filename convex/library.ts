@@ -833,7 +833,10 @@ async function linksFor(
     : null;
   const links: { itemId: Id<"libraryItems">; url: string }[] = [];
   // Files on the same storage are signed together, in one request to the toolkit.
-  const groups = new Map<string, { bucket: Bucket; items: { itemId: Id<"libraryItems">; key: string }[] }>();
+  const groups = new Map<
+    string,
+    { bucket: Bucket; items: { itemId: Id<"libraryItems">; key: string }[] }
+  >();
   for (const target of targets) {
     if (target.key === null) {
       if (target.url) links.push({ itemId: target.itemId, url: target.url });
@@ -854,7 +857,11 @@ async function linksFor(
   }
   for (const { bucket, items } of groups.values()) {
     try {
-      const urls = await presignMany(bucket, items.map((item) => item.key), seconds);
+      const urls = await presignMany(
+        bucket,
+        items.map((item) => item.key),
+        seconds,
+      );
       items.forEach((item, index) => links.push({ itemId: item.itemId, url: urls[index] }));
     } catch {
       // The toolkit could not sign: these files show without a preview.

@@ -22,9 +22,9 @@ export const translateRequest = z.object({
   before: z.array(z.string().max(2000)).max(10).default([]),
 });
 
-export type TranslateRequest = z.infer<typeof translateRequest>;
+type TranslateRequest = z.infer<typeof translateRequest>;
 
-export const TRANSLATE_INSTRUCTIONS = `You translate the subtitles of a video for a video dashboard. You never edit video.
+const TRANSLATE_INSTRUCTIONS = `You translate the subtitles of a video for a video dashboard. You never edit video.
 
 You are given numbered subtitle lines in the order they are said. Translate each line into the language you are asked for, so a viewer who reads only the subtitles follows what is said.
 
@@ -82,9 +82,9 @@ export const translateWordsRequest = z.object({
     .max(60),
 });
 
-export type TranslateWordsRequest = z.infer<typeof translateWordsRequest>;
+type TranslateWordsRequest = z.infer<typeof translateWordsRequest>;
 
-export const TRANSLATE_WORDS_INSTRUCTIONS = `You translate the spoken words of a video into captions in another language, for a video dashboard. You never edit video.
+const TRANSLATE_WORDS_INSTRUCTIONS = `You translate the spoken words of a video into captions in another language, for a video dashboard. You never edit video.
 
 You are given numbered lines of what was said. In each line every spoken word has a number, starting at 0 in each line. Translate each line into the language you are asked for, naturally, as a good subtitler would, in the register of the speaker. Keep names of people, brands and products as they are, and numbers as numbers.
 

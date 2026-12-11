@@ -181,7 +181,11 @@ describe("the moments prompt", () => {
     expect(prompt).toContain("most moments are a 5 to 7, and a 9 or 10 is rare");
     expect(prompt).toContain("not after its first sentence");
     // The recording and transcript come first, so they can be cached across questions.
-    expect(prompt.startsWith(`The recording: "Pricing talk", 2:05 long.\n\nThe transcript:\n${MOMENTS.transcript}`)).toBe(true);
+    expect(
+      prompt.startsWith(
+        `The recording: "Pricing talk", 2:05 long.\n\nThe transcript:\n${MOMENTS.transcript}`,
+      ),
+    ).toBe(true);
   });
 
   it("caches the recording and its transcript apart from the question", () => {

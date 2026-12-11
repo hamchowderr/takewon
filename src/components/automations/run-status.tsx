@@ -12,8 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
-export type RunStatus = "running" | "waiting" | "done" | "failed" | "cancelled";
-export type StepStatus = "pending" | "running" | "waiting_approval" | "done" | "failed" | "skipped";
+type RunStatus = "running" | "waiting" | "done" | "failed" | "cancelled";
+type StepStatus = "pending" | "running" | "waiting_approval" | "done" | "failed" | "skipped";
 /** What a step is shown as: its status, or "retrying" while it waits to try again. */
 export type ShownStepStatus = StepStatus | "retrying";
 

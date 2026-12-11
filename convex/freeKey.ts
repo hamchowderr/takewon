@@ -114,8 +114,9 @@ export const send = action({
         message: "This copy doesn't know its own address yet: set SITE_URL, then try again.",
       });
     }
-    const service = (process.env.TAKEWON_LICENSE_SERVICE_URL?.trim() || DEFAULT_LICENCE_SERVICE_URL)
-      .replace(/\/+$/, "");
+    const service = (
+      process.env.TAKEWON_LICENSE_SERVICE_URL?.trim() || DEFAULT_LICENCE_SERVICE_URL
+    ).replace(/\/+$/, "");
     const email = args.email.trim();
     let answer: { outcome?: string; message?: string } = {};
     try {

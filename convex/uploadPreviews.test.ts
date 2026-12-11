@@ -128,7 +128,9 @@ describe("preview links for the Library", () => {
     });
     expect(links).toHaveLength(1);
     const signed = toolkit.calls.filter((call) => call.request.startsWith("sign"));
-    expect(signed.map((call) => call.body.keys)).toEqual([[`teams/${team}/uploads/${team}/talk.mp4`]]);
+    expect(signed.map((call) => call.body.keys)).toEqual([
+      [`teams/${team}/uploads/${team}/talk.mp4`],
+    ]);
   });
 
   test("more than 25 at a time is refused", async () => {

@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { attachable, shareInChat, shareText, type SharedFile } from "../../src/mastra/takewon/chat-share";
-import { TAKEWON_INSTRUCTIONS, TAKEWON_READ_TOOLS, takewonTools } from "../../src/mastra/takewon/tools";
+import {
+  attachable,
+  shareInChat,
+  shareText,
+  type SharedFile,
+} from "../../src/mastra/takewon/chat-share";
+import {
+  TAKEWON_INSTRUCTIONS,
+  TAKEWON_READ_TOOLS,
+  takewonTools,
+} from "../../src/mastra/takewon/tools";
 
 // Files the agent gives back in a chat app go as attachments when they fit what the app
 // takes from a bot, always with a week-long link to the file itself.

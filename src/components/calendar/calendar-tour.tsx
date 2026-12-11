@@ -3,7 +3,7 @@
 import { StartPageTour } from "@/components/tours/page-tour";
 import type { Tour } from "@/components/ui/tour";
 
-export const CALENDAR_TOUR_ID = "calendar" as const;
+const CALENDAR_TOUR_ID = "calendar" as const;
 
 /**
  * A walk around the content calendar, the first time someone opens it. Each `id` is the

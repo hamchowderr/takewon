@@ -15,13 +15,13 @@
 // their own AgentController, in their own Mastra project. One code path either
 // way — the reference server is just the first caller.
 
-import type { AgentController, Session } from '@mastra/core/agent-controller';
+import type { AgentController, Session } from "@mastra/core/agent-controller";
 
 /** A file or directory in the workspace tree the Files panel renders. */
-export type WorkspaceNode = {
+type WorkspaceNode = {
   name: string;
   path: string;
-  type: 'file' | 'dir';
+  type: "file" | "dir";
   children?: WorkspaceNode[];
 };
 
@@ -41,19 +41,20 @@ export type ScreencastBrowser = {
   launch(): Promise<unknown>;
   ensureReady(): Promise<unknown>;
   startScreencast(opts: {
-    format: 'jpeg' | 'png';
+    format: "jpeg" | "png";
     quality: number;
     maxWidth: number;
     maxHeight: number;
   }): Promise<{
-    // biome-ignore lint/suspicious/noExplicitAny: heterogeneous frame/url/error/stop payloads
-    on(event: string, cb: (arg: any) => void): unknown;
+    on(event: "frame", cb: (frame: { data: string; viewport: unknown }) => void): unknown;
+    on(event: "url" | "stop", cb: (value: string) => void): unknown;
+    on(event: "error", cb: (error: Error) => void): unknown;
     stop(): Promise<unknown>;
   }>;
 };
 
 /** One hit from the message vector index, as `/threads/search` reads it. */
-export type SearchHit = {
+type SearchHit = {
   metadata?: Record<string, unknown>;
   score?: number;
 };
@@ -123,7 +124,11 @@ export type ChatServerDeps = {
    * and for the Try It panel the version being tried. Use it for tool permissions kept
    * outside the chat, such as a team's settings; it writes them on the Session itself.
    */
-  prepareSession?: (session: Session, resourceId: string | undefined, trying: unknown) => Promise<void>;
+  prepareSession?: (
+    session: Session,
+    resourceId: string | undefined,
+    trying: unknown,
+  ) => Promise<void>;
 
   /**
    * OPTIONAL — work threads (lib/work-threads.ts). The Session a work thread runs on, for

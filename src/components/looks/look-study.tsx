@@ -38,7 +38,7 @@ import { useActiveTeam } from "@/lib/team-context";
  * what it saw.
  */
 
-export type LooksShown = NonNullable<ReturnType<typeof useLooks>>;
+type LooksShown = NonNullable<ReturnType<typeof useLooks>>;
 type Study = NonNullable<LooksShown["study"]>;
 
 export function useLooks() {

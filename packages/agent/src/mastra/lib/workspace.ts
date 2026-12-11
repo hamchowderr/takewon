@@ -22,14 +22,14 @@
  * it without a cycle.
  */
 
-import path from 'node:path';
-import { BrowserViewer } from '@mastra/browser-viewer';
-import type { MastraBrowser } from '@mastra/core/browser';
-import { MASTRA_RESOURCE_ID_KEY } from '@mastra/core/request-context';
-import { LocalFilesystem, LocalSandbox, WORKSPACE_TOOLS, Workspace } from '@mastra/core/workspace';
-import { env } from '../../lib/env';
-import { TURN_USER_KEY } from './turn-user';
-import { type ChatFeatures, features as defaultFeatures } from './features';
+import path from "node:path";
+import { BrowserViewer } from "@mastra/browser-viewer";
+import type { MastraBrowser } from "@mastra/core/browser";
+import { MASTRA_RESOURCE_ID_KEY } from "@mastra/core/request-context";
+import { LocalFilesystem, LocalSandbox, WORKSPACE_TOOLS, Workspace } from "@mastra/core/workspace";
+import { env } from "../../lib/env";
+import { TURN_USER_KEY } from "./turn-user";
+import { type ChatFeatures, features as defaultFeatures } from "./features";
 
 // Absolute root for the agent's workspace (filesystem + sandbox share it). Under
 // `mastra dev` the cwd shifts, so resolve a relative WORKSPACE_ROOT once here.
@@ -81,11 +81,11 @@ export function createChatWorkspace({
   features?: ChatFeatures;
 } = {}): Workspace {
   return new Workspace({
-    id: 'chat-workspace',
+    id: "chat-workspace",
     filesystem: new LocalFilesystem({ basePath: root }),
     ...(features.sandbox ? { sandbox: new LocalSandbox({ workingDirectory: root }) } : {}),
     // Only the viewer goes in the workspace; the Firecrawl browser sits on the controller.
-    ...(browser && features.browser === 'viewer' ? { browser } : {}),
+    ...(browser && features.browser === "viewer" ? { browser } : {}),
     // Per-tool safety policy (698.21). requireReadBeforeWrite forces the agent to read
     // a file before overwriting/editing it; delete always needs explicit approval.
     tools: {
@@ -106,7 +106,7 @@ let workspaceSingleton: Workspace | null = null;
 export function getChatWorkspace(): Workspace {
   if (!workspaceSingleton) {
     workspaceSingleton = createChatWorkspace(
-      defaultFeatures.browser === 'viewer' ? { browser: getChatBrowserInstance() } : {},
+      defaultFeatures.browser === "viewer" ? { browser: getChatBrowserInstance() } : {},
     );
   }
   return workspaceSingleton;
@@ -125,8 +125,8 @@ const SAFE_TEAM = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The team a resource id belongs to (`<person>~<team>`), or null. */
 export function workspaceTeamOf(resourceId: string | undefined): string | null {
-  if (!resourceId || resourceId.startsWith('channel:')) return null;
-  const cut = resourceId.lastIndexOf('~');
+  if (!resourceId || resourceId.startsWith("channel:")) return null;
+  const cut = resourceId.lastIndexOf("~");
   if (cut <= 0) return null;
   const team = resourceId.slice(cut + 1);
   return SAFE_TEAM.test(team) ? team : null;
@@ -142,19 +142,19 @@ export function workspaceRootFor(
 ): string | null {
   if (!signedIn) return root;
   const team = workspaceTeamOf(resourceId);
-  return team ? path.join(root, 'teams', team) : null;
+  return team ? path.join(root, "teams", team) : null;
 }
 
 /** Whose turn a request context is for: the controller session's resource, else the turn user. */
 function resourceIdOfContext(requestContext: { get(key: string): unknown } | undefined) {
   if (!requestContext) return undefined;
-  const controller = requestContext.get('controller') as { resourceId?: unknown } | undefined;
+  const controller = requestContext.get("controller") as { resourceId?: unknown } | undefined;
   for (const id of [
     controller?.resourceId,
     requestContext.get(TURN_USER_KEY),
     requestContext.get(MASTRA_RESOURCE_ID_KEY),
   ]) {
-    if (typeof id === 'string' && id) return id;
+    if (typeof id === "string" && id) return id;
   }
   return undefined;
 }

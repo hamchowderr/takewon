@@ -5,9 +5,6 @@ import { useSyncExternalStore } from "react";
 const AGENT_OPEN_KEY = "takewon-agent-open";
 const AGENT_OPEN_EVENT = "takewon:agent-open";
 
-/** How wide the agent panel is beside the page on a wide screen. */
-export const AGENT_WIDTH = "26rem";
-
 /**
  * Where it is remembered. Where the panel covers the whole page (phones, upright tablets)
  * it is only remembered until the app is closed, so opening the app again shows Home, not

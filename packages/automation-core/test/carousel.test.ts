@@ -30,14 +30,37 @@ const WORDS = said(
 );
 
 const ANSWER = JSON.stringify({
-  hook: { title: "Three edits that keep people watching", said: "Most people start editing at the wrong end." },
+  hook: {
+    title: "Three edits that keep people watching",
+    said: "Most people start editing at the wrong end.",
+  },
   slides: [
-    { kind: "point", title: "Cut the first breath", body: "Start on the word.", said: "Cut the first breath, people decide in a second" },
-    { kind: "number", number: "73%", title: "never see your point", said: "so 73% never see your point." },
+    {
+      kind: "point",
+      title: "Cut the first breath",
+      body: "Start on the word.",
+      said: "Cut the first breath, people decide in a second",
+    },
+    {
+      kind: "number",
+      number: "73%",
+      title: "never see your point",
+      said: "so 73% never see your point.",
+    },
     { kind: "quote", title: "Done is better than perfect.", said: "Done is better than perfect." },
-    { kind: "list", title: "Before you post", items: ["Captions on", "One idea a slide"], said: "Keep captions on, one idea per slide" },
+    {
+      kind: "list",
+      title: "Before you post",
+      items: ["Captions on", "One idea a slide"],
+      said: "Keep captions on, one idea per slide",
+    },
     { kind: "point", title: "Invented", said: "words nobody said at all" },
-    { kind: "number", number: "40%", title: "made up", said: "Seventy three percent of viewers leave" },
+    {
+      kind: "number",
+      number: "40%",
+      title: "made up",
+      said: "Seventy three percent of viewers leave",
+    },
     { kind: "quote", title: "Perfect is done.", said: "Done is better than perfect." },
   ],
 });

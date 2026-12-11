@@ -26,7 +26,7 @@ import { SITE_SIGN_INS, SiteSignInsButton } from "./site-sign-ins";
  * in the Match A Saved Look step to copy the look of a video the team never had a file of.
  */
 
-export type LinkShown = NonNullable<ReturnType<typeof useLinks>>[number];
+type LinkShown = NonNullable<ReturnType<typeof useLinks>>[number];
 
 export function useLinks() {
   const team = useActiveTeam();

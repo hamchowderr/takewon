@@ -13,7 +13,7 @@ import { useEffect, useRef } from "react";
 let preferred: string | undefined;
 
 /** The browser's IANA zone, such as "America/Los_Angeles", or undefined. */
-export function browserTimeZone(): string | undefined {
+function browserTimeZone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
   } catch {

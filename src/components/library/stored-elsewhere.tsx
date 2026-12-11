@@ -3,7 +3,7 @@
  * Takewon's storage still plays and runs from there; one on another earlier storage can
  * no longer be reached.
  */
-export const STORED_ELSEWHERE = {
+const STORED_ELSEWHERE = {
   hosted: {
     label: "On takewon's storage",
     title:

@@ -135,7 +135,7 @@ export const convexReact = {
 
 export const presenceReact = { default: () => present };
 /** The route parameters the screen under test is given, such as { requestId }. */
-export const routeParams: Record<string, string> = {};
+const routeParams: Record<string, string> = {};
 export const nextNavigation = {
   useRouter: () => ({ push: pushed, replace: replaced }),
   useParams: () => routeParams,

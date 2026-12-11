@@ -19,21 +19,21 @@ function names(list: string[]): string {
 }
 
 /** Who is asked to decide, in one sentence. */
-export function askedSentence(view: ApprovalView): string {
+function askedSentence(view: ApprovalView): string {
   if (view.asked.length === 0) return "Anyone on the team can decide.";
   if (view.forYou && view.asked.length === 1) return "You are asked to decide.";
   return `${names(view.asked)} ${view.asked.length === 1 ? "is" : "are"} asked to decide.`;
 }
 
 /** What happens if nobody decides, or null when it waits for as long as it takes. */
-export function deadlineSentence(view: ApprovalView): string | null {
+function deadlineSentence(view: ApprovalView): string | null {
   if (view.decideBy === null) return null;
   const outcome = view.whenTimeUp === "approve" ? "approved" : "rejected";
   return `If nobody decides by ${when.format(view.decideBy)}, it is ${outcome} by itself.`;
 }
 
 /** Why the buttons are off, for someone who is not asked. */
-export function notYoursSentence(view: ApprovalView): string {
+function notYoursSentence(view: ApprovalView): string {
   return `Only ${view.asked.length > 0 ? names(view.asked) : "the people asked"}, or a team owner or admin, can decide this one.`;
 }
 
