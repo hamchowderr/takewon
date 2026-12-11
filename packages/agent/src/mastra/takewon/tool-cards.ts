@@ -37,47 +37,34 @@ function folderText(path: unknown): string {
     : "";
 }
 
-function changeLine(change: Record<string, unknown>): string | null {
-  switch (change.op) {
-    case "add":
-      return isText(change.label) ? `Add the step "${change.label}"` : "Add a step";
-    case "remove": {
-      const ids = Array.isArray(change.ids) ? change.ids.length : 1;
-      return `Remove ${count(ids, "step", "steps")}`;
-    }
-    case "connect":
-      return "Join two steps";
-    case "disconnect":
-      return "Take away the line between two steps";
-    case "set": {
-      const fields = Object.keys((change.settings as object | undefined) ?? {}).length;
-      return `Change ${count(fields, "setting", "settings")} of a step`;
-    }
-    case "use":
-      return "Choose which file a step works on";
-    case "rename":
-      return isText(change.label) ? `Rename a step to "${change.label}"` : "Rename a step";
-    case "meet":
-      return "Choose how files meet at a step";
-    case "switch":
-      return "Switch a step on or off";
-    case "duplicate":
-      return "Copy steps";
-    case "trigger":
-      return "Change what starts it";
-    case "addTrigger":
-      return "Add another way to start it";
-    case "removeTrigger":
-      return "Remove a trigger";
-    case "name":
-      return isText(change.name)
-        ? `Rename the automation to "${change.name}"`
-        : "Rename the automation";
-    case "tidy":
-      return null;
-    default:
-      return "Make a change";
-  }
+type Change = Record<string, unknown>;
+
+/** One line for each kind of change to an automation; null leaves it out. */
+const CHANGE_LINES: Record<string, (change: Change) => string | null> = {
+  add: (change) => (isText(change.label) ? `Add the step "${change.label}"` : "Add a step"),
+  remove: (change) =>
+    `Remove ${count(Array.isArray(change.ids) ? change.ids.length : 1, "step", "steps")}`,
+  connect: () => "Join two steps",
+  disconnect: () => "Take away the line between two steps",
+  set: (change) =>
+    `Change ${count(Object.keys((change.settings as object | undefined) ?? {}).length, "setting", "settings")} of a step`,
+  use: () => "Choose which file a step works on",
+  rename: (change) =>
+    isText(change.label) ? `Rename a step to "${change.label}"` : "Rename a step",
+  meet: () => "Choose how files meet at a step",
+  switch: () => "Switch a step on or off",
+  duplicate: () => "Copy steps",
+  trigger: () => "Change what starts it",
+  addTrigger: () => "Add another way to start it",
+  removeTrigger: () => "Remove a trigger",
+  name: (change) =>
+    isText(change.name) ? `Rename the automation to "${change.name}"` : "Rename the automation",
+  tidy: () => null,
+};
+
+function changeLine(change: Change): string | null {
+  const op = typeof change.op === "string" ? change.op : "";
+  return Object.hasOwn(CHANGE_LINES, op) ? CHANGE_LINES[op]!(change) : "Make a change";
 }
 
 /** Plain names for the rest, so a tool id never reaches the person. */
@@ -101,126 +88,116 @@ function plainTitle(name: string): string {
   return PLAIN_PREFIXES.find(([prefix]) => name.startsWith(prefix))?.[1] ?? "Go ahead";
 }
 
+const stepTitle = (given: Args) => {
+  const step = (given?.step ?? {}) as { title?: unknown };
+  return isText(step.title) ? `"${step.title}"` : "A step written for you";
+};
+
+const RUNS_REAL_STEPS = "It runs the real steps, so it takes a while.";
+
+function changeLines(given: Args): string[] {
+  const changes = Array.isArray(given?.operations) ? given.operations : [];
+  const lines = changes
+    .map((change) => changeLine((change ?? {}) as Change))
+    .filter((line): line is string => line !== null);
+  return lines.length ? lines : ["Tidy the canvas"];
+}
+
+function moveWords(given: Args): AskWords {
+  const keys = Array.isArray(given?.keys) ? given.keys.filter(isText) : [];
+  return {
+    question: keys.length === 1 ? "Move this file?" : "Move these files?",
+    lines: [
+      ...keys.slice(0, 5).map(fileName),
+      ...(keys.length > 5 ? [`and ${keys.length - 5} more`] : []),
+      `Into ${folderText(given?.toFolder) || "the top of your storage"}`,
+    ],
+  };
+}
+
+function renameWords(given: Args): AskWords {
+  const file = isText(given?.key) ? fileName(given.key) : "The file";
+  const name = isText(given?.name) ? given.name : "";
+  return { question: "Rename this file?", lines: [`${file} becomes "${name}"`] };
+}
+
+/** The words for each tool that asks first, from the settings it was given. */
+const ASK: Record<string, (given: Args) => AskWords> = {
+  change_automation: (given) => ({ question: "Make these changes?", lines: changeLines(given) }),
+  create_automation: (given) => ({
+    question: "Make a new automation?",
+    lines: [isText(given?.name) ? `Called "${given.name}", switched off` : "Switched off"],
+  }),
+  set_up_follow_on: () => ({
+    question: "Add this follow-on?",
+    lines: ["It starts by itself whenever the automation finishes."],
+  }),
+  set_up_workflow: (given) => ({
+    question: "Set up this workflow?",
+    lines: isText(given?.name) ? [`Called "${given.name}"`] : [],
+  }),
+  save_team_step: (given) => ({
+    question: given?.stepId ? "Change this step?" : "Add this step to your team's steps?",
+    lines: [stepTitle(given), "Each run follows the same settings, with no AI."],
+  }),
+  try_automation: () => ({
+    question: "Try this automation on a file?",
+    lines: [RUNS_REAL_STEPS, "It runs whether or not the automation is switched on."],
+  }),
+  try_team_step: (given) => ({
+    question: "Try this step on a file?",
+    lines: [stepTitle(given), "It runs once, so it takes a moment."],
+  }),
+  run_on_library_file: (given) => ({
+    question: "Run the automation on this file?",
+    lines: [
+      isText(given?.file) ? `Library file ${given.file}` : "A file in your library",
+      RUNS_REAL_STEPS,
+    ],
+  }),
+  switch_automation: (given) =>
+    given?.on
+      ? {
+          question: "Switch this automation on?",
+          lines: ["It will then start by itself, with nobody logged in."],
+        }
+      : { question: "Switch this automation off?", lines: ["It will stop starting by itself."] },
+  switch_workflow: (given) =>
+    given?.on
+      ? {
+          question: "Switch this whole workflow on?",
+          lines: ["Every automation in it will then start by itself, with nobody logged in."],
+        }
+      : {
+          question: "Switch this whole workflow off?",
+          lines: ["None of its automations will start by themselves."],
+        },
+  make_folder: (given) => ({
+    question: "Make this folder?",
+    lines: [folderText(given?.path) || "A new folder"],
+  }),
+  move_files: moveWords,
+  rename_file: renameWords,
+  firecrawl_search: (given) => ({
+    question: "Search the web?",
+    lines: isText(given?.query) ? [`For "${given.query}"`] : [],
+  }),
+  firecrawl_scrape: (given) => ({
+    question: "Read this web page?",
+    lines: isText(given?.url) ? [given.url] : [],
+  }),
+  browser_goto: (given) => ({
+    question: "Open this page in the browser?",
+    lines: isText(given?.url) ? [given.url] : [],
+  }),
+  generateImage: () => ({ question: "Make a picture?", lines: [] }),
+};
+
 /** The question on the card and what exactly would happen, one line each. */
 export function askWords(name: string, args: unknown): AskWords {
   const given = (args && typeof args === "object" ? args : undefined) as Args;
-  switch (name) {
-    case "change_automation": {
-      const changes = Array.isArray(given?.operations) ? given.operations : [];
-      const lines = changes
-        .map((change) => changeLine((change ?? {}) as Record<string, unknown>))
-        .filter((line): line is string => line !== null);
-      return { question: "Make these changes?", lines: lines.length ? lines : ["Tidy the canvas"] };
-    }
-    case "create_automation":
-      return {
-        question: "Make a new automation?",
-        lines: [isText(given?.name) ? `Called "${given.name}", switched off` : "Switched off"],
-      };
-    case "set_up_follow_on":
-      return {
-        question: "Add this follow-on?",
-        lines: ["It starts by itself whenever the automation finishes."],
-      };
-    case "set_up_workflow":
-      return {
-        question: "Set up this workflow?",
-        lines: isText(given?.name) ? [`Called "${given.name}"`] : [],
-      };
-    case "save_team_step": {
-      const step = (given?.step ?? {}) as { title?: unknown };
-      return {
-        question: given?.stepId ? "Change this step?" : "Add this step to your team's steps?",
-        lines: [
-          isText(step.title) ? `"${step.title}"` : "A step written for you",
-          "Each run follows the same settings, with no AI.",
-        ],
-      };
-    }
-    case "try_automation":
-      return {
-        question: "Try this automation on a file?",
-        lines: [
-          "It runs the real steps, so it takes a while.",
-          "It runs whether or not the automation is switched on.",
-        ],
-      };
-    case "try_team_step": {
-      const step = (given?.step ?? {}) as { title?: unknown };
-      return {
-        question: "Try this step on a file?",
-        lines: [
-          isText(step.title) ? `"${step.title}"` : "A step written for you",
-          "It runs once, so it takes a moment.",
-        ],
-      };
-    }
-    case "run_on_library_file":
-      return {
-        question: "Run the automation on this file?",
-        lines: [
-          isText(given?.file) ? `Library file ${given.file}` : "A file in your library",
-          "It runs the real steps, so it takes a while.",
-        ],
-      };
-    case "switch_automation":
-      return {
-        question: given?.on ? "Switch this automation on?" : "Switch this automation off?",
-        lines: [
-          given?.on
-            ? "It will then start by itself, with nobody logged in."
-            : "It will stop starting by itself.",
-        ],
-      };
-    case "switch_workflow":
-      return {
-        question: given?.on ? "Switch this whole workflow on?" : "Switch this whole workflow off?",
-        lines: [
-          given?.on
-            ? "Every automation in it will then start by itself, with nobody logged in."
-            : "None of its automations will start by themselves.",
-        ],
-      };
-    case "make_folder":
-      return {
-        question: "Make this folder?",
-        lines: [folderText(given?.path) || "A new folder"],
-      };
-    case "move_files": {
-      const keys = Array.isArray(given?.keys) ? given.keys.filter(isText) : [];
-      return {
-        question: keys.length === 1 ? "Move this file?" : "Move these files?",
-        lines: [
-          ...keys.slice(0, 5).map(fileName),
-          ...(keys.length > 5 ? [`and ${keys.length - 5} more`] : []),
-          `Into ${folderText(given?.toFolder) || "the top of your storage"}`,
-        ],
-      };
-    }
-    case "rename_file":
-      return {
-        question: "Rename this file?",
-        lines: [
-          `${isText(given?.key) ? fileName(given.key) : "The file"} becomes "${isText(given?.name) ? given.name : ""}"`,
-        ],
-      };
-    case "firecrawl_search":
-      return {
-        question: "Search the web?",
-        lines: isText(given?.query) ? [`For "${given.query}"`] : [],
-      };
-    case "firecrawl_scrape":
-    case "browser_goto":
-      return {
-        question:
-          name === "browser_goto" ? "Open this page in the browser?" : "Read this web page?",
-        lines: isText(given?.url) ? [given.url] : [],
-      };
-    case "generateImage":
-      return { question: "Make a picture?", lines: [] };
-    default:
-      return { question: `${plainTitle(name)}?`, lines: [] };
-  }
+  if (Object.hasOwn(ASK, name)) return ASK[name]!(given);
+  return { question: `${plainTitle(name)}?`, lines: [] };
 }
 
 /** The card shown in place of the approval card once someone answered it. */
