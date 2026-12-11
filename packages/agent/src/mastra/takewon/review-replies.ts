@@ -1,7 +1,7 @@
 import type { ChannelHandler } from "@mastra/core/channels";
 import type { Message } from "chat";
-import { env } from "../../lib/env";
-import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
+
+import { postToDashboard } from "./dashboard-site";
 
 /**
  * Replies written in a review's Discord thread. The dashboard posts review activity to
@@ -17,27 +17,12 @@ export type ReplyAnswer =
 
 type Ask = (body: Record<string, string>) => Promise<ReplyAnswer | null>;
 
-const askDashboard: Ask = async (body) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
-  if (!site || !secret) return null;
-  try {
-    const response = await fetch(`${site}/discord/review-reply`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${await signForDashboard(secret)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
-    return (await response.json()) as ReplyAnswer;
-  } catch (error) {
-    console.error("[discord] could not pass a thread reply to the dashboard", error);
-    return null;
-  }
-};
+const askDashboard: Ask = (body) =>
+  postToDashboard<ReplyAnswer>(
+    "/discord/review-reply",
+    body,
+    "[discord] could not pass a thread reply to the dashboard",
+  );
 
 let ask: Ask = askDashboard;
 

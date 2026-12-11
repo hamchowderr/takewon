@@ -7,6 +7,7 @@ import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
 import { LONG_CACHE_KEY } from "../lib/cost";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
+import { postToDashboard } from "./dashboard-site";
 import { plainToolCards } from "./tool-cards";
 
 /**
@@ -54,28 +55,8 @@ export { convexSiteUrl, dashboardSecret, signForDashboard };
 
 type Ask = <T>(path: string, body: Record<string, string>) => Promise<T | null>;
 
-const askDashboard: Ask = async (path, body) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
-  if (!site || !secret) return null;
-  try {
-    const response = await fetch(`${site}${path}`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${await signForDashboard(secret)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`The dashboard answered ${response.status} for ${path}`);
-    return (await response.json()) as never;
-  } catch (error) {
-    console.error("[slack] could not reach the dashboard", error);
-    return null;
-  }
-};
+const askDashboard: Ask = <T>(path: string, body: Record<string, string>) =>
+  postToDashboard<T>(path, body, "[slack] could not reach the dashboard", { notFoundIsNull: true });
 
 let ask: Ask = askDashboard;
 

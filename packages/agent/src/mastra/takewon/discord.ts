@@ -4,7 +4,8 @@ import type { Message } from "chat";
 import { env } from "../../lib/env";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
-import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
+import { convexSiteUrl, dashboardSecret } from "./slack";
+import { postToDashboard } from "./dashboard-site";
 import { LONG_CACHE_KEY } from "../lib/cost";
 import { plainToolCards } from "./tool-cards";
 
@@ -32,27 +33,12 @@ export type DiscordPerson =
 
 type Ask = (body: Record<string, string>) => Promise<DiscordPerson | null>;
 
-const askDashboard: Ask = async (body) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
-  if (!site || !secret) return null;
-  try {
-    const response = await fetch(`${site}/discord/person`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${await signForDashboard(secret)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
-    return (await response.json()) as DiscordPerson;
-  } catch (error) {
-    console.error("[discord] could not reach the dashboard", error);
-    return null;
-  }
-};
+const askDashboard: Ask = (body) =>
+  postToDashboard<DiscordPerson>(
+    "/discord/person",
+    body,
+    "[discord] could not reach the dashboard",
+  );
 
 let ask: Ask = askDashboard;
 

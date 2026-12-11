@@ -9,7 +9,8 @@ import { env } from "../../lib/env";
 import { LONG_CACHE_KEY } from "../lib/cost";
 import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
-import { convexSiteUrl, dashboardSecret, signForDashboard } from "./slack";
+import { convexSiteUrl, dashboardSecret } from "./slack";
+import { postToDashboard } from "./dashboard-site";
 import { plainToolCards } from "./tool-cards";
 
 /**
@@ -50,27 +51,8 @@ type Decided = { ok: boolean; message: string };
 
 type Ask = <T>(path: string, body: Record<string, string>) => Promise<T | null>;
 
-const askDashboard: Ask = async <T>(path: string, body: Record<string, string>) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
-  if (!site || !secret) return null;
-  try {
-    const response = await fetch(`${site}${path}`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${await signForDashboard(secret)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
-    return (await response.json()) as T;
-  } catch (error) {
-    console.error("[telegram] could not reach the dashboard", error);
-    return null;
-  }
-};
+const askDashboard: Ask = <T>(path: string, body: Record<string, string>) =>
+  postToDashboard<T>(path, body, "[telegram] could not reach the dashboard");
 
 let ask: Ask = askDashboard;
 
