@@ -3,9 +3,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { encryptSecret } from "./lib/crypto";
-import { startRun } from "./lib/runner";
+
 import { STAGE_ERROR } from "./stages";
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 afterEach(() => {
   vi.useRealTimers();

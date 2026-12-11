@@ -13,7 +13,9 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { heardFrom, wordsFor } from "./moments";
 import { triggersOfKind } from "./triggers";
-import { advance, enqueueAll, failStep } from "./runner";
+import { advance } from "./runner";
+import { enqueueAll } from "./runToolkitStep";
+import { failStep } from "./runNodes";
 
 /**
  * The Clean Up Pauses And Retakes step in a run. It starts like Add Motion Graphics: each

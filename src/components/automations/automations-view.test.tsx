@@ -130,7 +130,7 @@ describe("the Automations page", () => {
   });
 
   test("suggests what goes well with the team's automations below the list, not in a folder", () => {
-    answerQuery(api.automations.teamFollowOns, [
+    answerQuery(api.automationFollowOns.teamFollowOns, [
       { automationId: "a1", automationName: "Daily reel", starterId: "brand-every-clip" },
     ]);
     const { unmount } = show([automation("a1", { name: "Daily reel" })]);

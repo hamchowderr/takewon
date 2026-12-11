@@ -43,7 +43,7 @@ import {
 } from "./lib/bucket";
 import { addUploadToLibrary, deleteLibraryItem } from "./lib/library";
 import { freeUploadKey } from "./lib/uploadKeys";
-import { fileDetailsValidator } from "./schema";
+import { fileDetailsValidator } from "./tables/validators";
 
 const UPLOAD_LINK_SECONDS = 60 * 60;
 // The longest a signed link may live (SigV4 limit). Long enough for a job to fetch it.

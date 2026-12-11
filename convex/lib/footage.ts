@@ -15,7 +15,10 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { notify } from "./alerts";
 import { triggersOfKind } from "./triggers";
-import { enqueueAll, failStep, filesFor, incomingFiles } from "./runner";
+
+import { enqueueAll } from "./runToolkitStep";
+import { failStep } from "./runNodes";
+import { filesFor, incomingFiles } from "./runStart";
 
 /**
  * The Check Footage step in a run. Each video reaching it, and for a creator's folder every

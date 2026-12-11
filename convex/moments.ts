@@ -28,12 +28,13 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { advance, bookAgentRetry, failStep } from "./lib/runner";
+import { advance, bookAgentRetry } from "./lib/runner";
 import { finishPicking, heardFrom, MAX_WORDS, wordsFor } from "./lib/moments";
 import { motionPlanOf } from "./lib/motion";
 import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
 import { signAgentToken } from "./reviewAgent";
+import { failStep } from "./lib/runNodes";
 
 /**
  * The "pick" stage of the Best Moments and Chapters steps (see lib/moments.ts): gets each

@@ -5,9 +5,10 @@ import { notify } from "./lib/alerts";
 import { unzipSync } from "fflate";
 import { teamsAppPackage, teamsManifest, zip } from "./lib/teamsApp";
 import { settingsUrl, tenantOfIdToken } from "./microsoftTeams";
-import { startRun } from "./lib/runner";
+
 import { turnTrialsOn } from "./trial.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 // The agent in Microsoft Teams: an owner links the team's Microsoft organization by
 // signing in with Microsoft, members are known by their Microsoft account, the agent

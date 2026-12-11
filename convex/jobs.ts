@@ -34,7 +34,7 @@ import { collectUrls, handOutputNames, outputNamesOf } from "./lib/outputs";
 import { brandOf, enqueueJob, pump, releaseEndedJob, startJob, waitReason } from "./lib/queue";
 import { toolkitPool } from "./lib/pools";
 import { vStartArgs } from "convex-fair-queue";
-import { onJobFinished } from "./lib/runner";
+
 import { COULD_NOT_BRING_IN, onLinkJobFinished, shownFailure, siteOf } from "./links";
 import { onLookJobFinished } from "./looks";
 import { onStylePreviewJob } from "./stylePreviews";
@@ -46,12 +46,7 @@ import {
   googleMeetDownloadHeaders,
   onGoogleMeetJobFinished,
 } from "./googleMeet";
-import { downloadUrlFor, MicrosoftSignInError, onMicrosoftJobFinished } from "./microsoft";
-import {
-  downloadUrlFor as dropboxDownloadUrlFor,
-  DropboxSignInError,
-  onDropboxJobFinished,
-} from "./dropbox";
+
 import {
   DriveSignInError,
   googleDriveDownloadHeaders,
@@ -60,6 +55,13 @@ import {
 import { downloadUrlFor as oneDriveDownloadUrlFor, onOneDriveJobFinished } from "./oneDriveFiles";
 import { OneDriveSignInError } from "./oneDrive";
 import { downloadHeadersFor, onZoomJobFinished, ZoomSignInError } from "./zoom";
+import { onJobFinished } from "./lib/runFinish";
+import { downloadUrlFor as dropboxDownloadUrlFor } from "./lib/dropboxApi";
+import { DropboxSignInError } from "./lib/dropboxApi";
+import { onDropboxJobFinished } from "./lib/dropboxApi";
+import { downloadUrlFor } from "./lib/microsoftGraph";
+import { MicrosoftSignInError } from "./lib/microsoftGraph";
+import { onMicrosoftJobFinished } from "./lib/microsoftGraph";
 
 // A Convex document holds at most 1 MB, so a larger result is kept as its links only.
 const MAX_RESULT_CHARS = 700_000;

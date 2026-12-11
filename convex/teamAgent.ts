@@ -39,7 +39,7 @@ import {
   searchLibrary,
   validLibraryRef,
 } from "./lib/skillLibrary";
-import { skillCheckValidator, teamSkillValidator } from "./schema";
+import { skillCheckValidator, teamSkillValidator } from "./tables/validators";
 import { agentBriefValidator, agentBriefWith } from "./lib/agentBrief";
 
 /**

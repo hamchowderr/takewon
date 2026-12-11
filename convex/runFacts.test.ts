@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
 import { factLabel, factsOf } from "./lib/facts";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 describe("the facts read from a toolkit result", () => {
   test("keeps plain values, with labels a person reads", () => {
