@@ -1,4 +1,5 @@
 import { teamFolder } from "@takewon/automation-core";
+import { sameFileIn } from "./lib/importJobs";
 import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -10,7 +11,6 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
-  type MutationCtx,
   mutation,
   query,
   type QueryCtx,
@@ -51,7 +51,7 @@ import {
   sharedByOf,
   timeOf,
 } from "./lib/googleMeet";
-import { addUploadToLibrary } from "./lib/library";
+
 import { enqueueJob } from "./lib/queue";
 import { recordingFileName } from "./lib/zoom";
 
@@ -478,25 +478,6 @@ const recordingValidator = v.object({
 type StartOutcome = "started" | "already" | "duplicate" | "no_toolkit" | "gone";
 
 /**
- * An upload the team already has with the very same file: the same size in bytes. A
- * recording's file is hundreds of megabytes, so two different ones do not share a size.
- */
-async function sameFileIn(
-  ctx: Pick<QueryCtx, "db">,
-  organizationId: string,
-  size: number,
-): Promise<Doc<"uploads"> | null> {
-  if (size <= 0) return null;
-  const same = await ctx.db
-    .query("uploads")
-    .withIndex("by_organization_and_size", (q) =>
-      q.eq("organizationId", organizationId).eq("size", size),
-    )
-    .take(10);
-  return same.find((one) => one.purpose !== "brand") ?? null;
-}
-
-/**
  * Starts bringing one recording in: records an upload that is on its way, and has the
  * toolkit stream the file from Drive into the team's folder. A recording already brought
  * in, or on its way, is left alone; one that failed is tried again. One whose file is
@@ -597,35 +578,6 @@ export const startImport = internalMutation({
     return "started";
   },
 });
-
-/**
- * The toolkit finished (or gave up on) a recording's job. A finished one becomes a ready
- * upload: it joins the library, its details are read, and upload automations start.
- */
-export async function onGoogleMeetJobFinished(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  ok: boolean,
-  error: string | null,
-): Promise<void> {
-  if (!job.googleMeetImportId) return;
-  const found = await ctx.db.get(job.googleMeetImportId);
-  if (!found || found.jobId !== job._id) return;
-  const upload = found.uploadId ? await ctx.db.get(found.uploadId) : null;
-  if (!ok || !upload) {
-    await ctx.db.patch(found._id, {
-      status: "failed",
-      error: error ?? "The recording could not be brought in.",
-    });
-    if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
-    return;
-  }
-  await ctx.db.patch(found._id, { status: "done" });
-  if (upload.status === "ready") return;
-  await ctx.db.patch(upload._id, { status: "ready" });
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
-}
 
 /**
  * The Drive files a team has brought in already (or is bringing in). With `failed`, also

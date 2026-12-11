@@ -1,10 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { type ActionCtx, type QueryCtx } from "../_generated/server";
 import { decryptSecret, encryptSecret } from "./crypto";
 import { apiArg, type DropboxEntry, type PickedFile, pickFile } from "./dropbox";
-import { addUploadToLibrary } from "./library";
+
 import { SendError } from "./bucketPieces";
 
 /**
@@ -333,35 +333,6 @@ export async function downloadUrlFor(
     );
   }
   return body.link;
-}
-
-/**
- * The toolkit finished (or gave up on) a file's job. A finished one becomes a ready
- * upload: it joins the library, its details are read, and upload automations start.
- */
-export async function onDropboxJobFinished(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  ok: boolean,
-  error: string | null,
-): Promise<void> {
-  if (!job.dropboxImportId) return;
-  const found = await ctx.db.get(job.dropboxImportId);
-  if (!found || found.jobId !== job._id) return;
-  const upload = found.uploadId ? await ctx.db.get(found.uploadId) : null;
-  if (!ok || !upload) {
-    await ctx.db.patch(found._id, {
-      status: "failed",
-      error: error ?? "The file could not be brought in.",
-    });
-    if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
-    return;
-  }
-  await ctx.db.patch(found._id, { status: "done" });
-  if (upload.status === "ready") return;
-  await ctx.db.patch(upload._id, { status: "ready" });
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
 }
 
 /** Every media file in the member's watched folders (or one of them), newest first. */

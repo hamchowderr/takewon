@@ -12,7 +12,7 @@ import {
 } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { requireConnection } from "./lib/connections";
-import { addUploadToLibrary } from "./lib/library";
+
 import {
   folderPathOf,
   joinPath,
@@ -431,33 +431,4 @@ export async function downloadUrlFor(
     );
   }
   return link;
-}
-
-/**
- * The toolkit finished (or gave up on) a file's job. A finished one becomes a ready
- * upload: it joins the Library, its details are read, and upload automations start.
- */
-export async function onOneDriveJobFinished(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  ok: boolean,
-  error: string | null,
-): Promise<void> {
-  if (!job.oneDriveImportId) return;
-  const found = await ctx.db.get(job.oneDriveImportId);
-  if (!found || found.jobId !== job._id) return;
-  const upload = found.uploadId ? await ctx.db.get(found.uploadId) : null;
-  if (!ok || !upload) {
-    await ctx.db.patch(found._id, {
-      status: "failed",
-      error: error ?? "The file could not be brought in.",
-    });
-    if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
-    return;
-  }
-  await ctx.db.patch(found._id, { status: "done" });
-  if (upload.status === "ready") return;
-  await ctx.db.patch(upload._id, { status: "ready" });
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
 }

@@ -7,7 +7,6 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
-  type MutationCtx,
   mutation,
   query,
   type QueryCtx,
@@ -46,7 +45,7 @@ import {
   pickDriveFile,
 } from "./lib/googleDrive";
 import { googleUrls } from "./lib/googleMeet";
-import { addUploadToLibrary } from "./lib/library";
+
 import { startCloudImport } from "./lib/cloudImport";
 import { redirectUri } from "./googleMeet";
 
@@ -846,35 +845,6 @@ export async function googleDriveDownloadHeaders(
   return {
     Authorization: `Bearer ${await accessTokenFor(ctx, found.connectionId, DOWNLOAD_FRESH_MS)}`,
   };
-}
-
-/**
- * The toolkit finished (or gave up on) a file's job. A finished one becomes a ready
- * upload: it joins the library, its details are read, and upload automations start.
- */
-export async function onGoogleDriveJobFinished(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  ok: boolean,
-  error: string | null,
-): Promise<void> {
-  if (!job.googleDriveImportId) return;
-  const found = await ctx.db.get(job.googleDriveImportId);
-  if (!found || found.jobId !== job._id) return;
-  const upload = found.uploadId ? await ctx.db.get(found.uploadId) : null;
-  if (!ok || !upload) {
-    await ctx.db.patch(found._id, {
-      status: "failed",
-      error: error ?? "The file could not be brought in.",
-    });
-    if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
-    return;
-  }
-  await ctx.db.patch(found._id, { status: "done" });
-  if (upload.status === "ready") return;
-  await ctx.db.patch(upload._id, { status: "ready" });
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
 }
 
 /** What the team already brought in, so a scan can count what is new. */

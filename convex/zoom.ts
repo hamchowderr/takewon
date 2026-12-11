@@ -9,7 +9,6 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
-  type MutationCtx,
   mutation,
   query,
   type QueryCtx,
@@ -17,7 +16,7 @@ import {
 import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
 import { latestOnTeam, spendLinkStart } from "./lib/connections";
 import { decryptSecret, encryptSecret, randomHex } from "./lib/crypto";
-import { addUploadToLibrary } from "./lib/library";
+
 import { enqueueJob, pump } from "./lib/queue";
 import {
   isFromZoom,
@@ -634,36 +633,6 @@ export const startImport = internalMutation({
     return "started";
   },
 });
-
-/**
- * The toolkit finished (or gave up on) a recording's job. A finished one becomes a ready
- * upload: it joins the library, its details are read, and upload automations start.
- */
-export async function onZoomJobFinished(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  ok: boolean,
-  error: string | null,
-): Promise<void> {
-  if (!job.zoomImportId) return;
-  const found = await ctx.db.get(job.zoomImportId);
-  if (!found || found.jobId !== job._id) return;
-  const upload = found.uploadId ? await ctx.db.get(found.uploadId) : null;
-  if (!ok || !upload) {
-    await ctx.db.patch(found._id, {
-      status: "failed",
-      error: error ?? "The recording could not be brought in.",
-      downloadTokenCipher: undefined,
-    });
-    if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
-    return;
-  }
-  await ctx.db.patch(found._id, { status: "done", downloadTokenCipher: undefined });
-  if (upload.status === "ready") return;
-  await ctx.db.patch(upload._id, { status: "ready" });
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
-}
 
 /**
  * Where past recordings are listed from, for the actions below: the team's whole Zoom
