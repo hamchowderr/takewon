@@ -184,6 +184,20 @@ describe("the Calendar", () => {
     });
   });
 
+  test("a slot dropped on its own day stays; dragged to the side list its due date is cleared", () => {
+    answer();
+    renderInApp(<CalendarView now={NOW} />);
+    const setDue = mutationOf(api.calendar.setDue);
+    const chip = within(day(24)).getByRole("button", { name: /Short 1/ });
+    fireEvent.dragStart(chip);
+    fireEvent.drop(day(24));
+    expect(setDue).not.toHaveBeenCalled();
+
+    fireEvent.dragStart(chip);
+    fireEvent.drop(screen.getByRole("complementary", { name: "Side list" }));
+    expect(setDue).toHaveBeenCalledWith({ deliverableId: "slot1", dueAt: null });
+  });
+
   test("the week view lays out hours, and dropping on an hour sets it", async () => {
     answer();
     renderInApp(<CalendarView now={NOW} />);
