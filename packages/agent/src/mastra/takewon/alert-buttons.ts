@@ -1,6 +1,6 @@
 import type { ActionChannelHandler } from "@mastra/core/channels";
-import { env } from "../../lib/env";
-import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
+
+import { postToDashboard } from "./dashboard-site";
 
 /**
  * Approve and Send back on an alert the dashboard sent someone in Discord. Discord only
@@ -18,32 +18,17 @@ export type PressAnswer = { ok: boolean; message: string };
 
 type Ask = (body: Record<string, string>) => Promise<PressAnswer | null>;
 
-const askDashboard: Ask = async (body) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
-  if (!site || !secret) return null;
-  try {
-    const response = await fetch(`${site}/discord/alert-action`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${await signForDashboard(secret)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
-    return (await response.json()) as PressAnswer;
-  } catch (error) {
-    console.error("[alerts] could not reach the dashboard", error);
-    return null;
-  }
-};
+const askDashboard: Ask = (body) =>
+  postToDashboard<PressAnswer>(
+    "/discord/alert-action",
+    body,
+    "[alerts] could not reach the dashboard",
+  );
 
 let ask: Ask = askDashboard;
 
 /** For tests: answer the dashboard's side without a deployment. Pass nothing to undo. */
-export function useDashboardForTests(answer?: Ask): void {
+export function useAlertButtonsDashboardForTests(answer?: Ask): void {
   ask = answer ?? askDashboard;
 }
 

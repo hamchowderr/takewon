@@ -9,14 +9,14 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
-  type MutationCtx,
   mutation,
   query,
   type QueryCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
-import { decryptSecret, encryptSecret } from "./lib/crypto";
-import { addUploadToLibrary } from "./lib/library";
+import { latestOnTeam, spendLinkStart } from "./lib/connections";
+import { decryptSecret, encryptSecret, randomHex } from "./lib/crypto";
+
 import { enqueueJob, pump } from "./lib/queue";
 import {
   isFromZoom,
@@ -43,8 +43,6 @@ import {
  * the whole Zoom account once and every host's recordings in it come to the team.
  */
 
-/** A Zoom sign-in started from Settings must come back within this long. */
-const START_TTL_MS = 15 * 60 * 1000;
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
 /** Zoom's download token is good for a day; past this, the account's sign-in is used. */
@@ -174,11 +172,7 @@ export const forTeam = query({
       const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
       others.push({ zoomName: one.zoomName, memberName: by?.name ?? null });
     }
-    const imports = await ctx.db
-      .query("zoomImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
+    const imports = await latestOnTeam(ctx, "zoomImports", args.organizationId, 20);
     const whole = connections.find((one) => one.wholeAccount) ?? null;
     const wholeBy = whole
       ? await ctx.runQuery(components.betterAuth.members.contact, { userId: whole.userId })
@@ -236,8 +230,7 @@ export const startLink = mutation({
           : "Zoom is not set up on this dashboard yet.",
       });
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const nonce = randomHex();
     await ctx.db.insert("zoomLinkStarts", {
       nonce,
       organizationId: args.organizationId,
@@ -317,18 +310,14 @@ export const revoke = internalAction({
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("zoomLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return {
-      organizationId: row.organizationId,
-      userId: row.userId,
-      wholeAccount: row.wholeAccount ?? false,
-    };
+    const row = await spendLinkStart(ctx, "zoomLinkStarts", args.nonce);
+    return (
+      row && {
+        organizationId: row.organizationId,
+        userId: row.userId,
+        wholeAccount: row.wholeAccount ?? false,
+      }
+    );
   },
 });
 
@@ -646,36 +635,6 @@ export const startImport = internalMutation({
 });
 
 /**
- * The toolkit finished (or gave up on) a recording's job. A finished one becomes a ready
- * upload: it joins the library, its details are read, and upload automations start.
- */
-export async function onZoomJobFinished(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  ok: boolean,
-  error: string | null,
-): Promise<void> {
-  if (!job.zoomImportId) return;
-  const found = await ctx.db.get(job.zoomImportId);
-  if (!found || found.jobId !== job._id) return;
-  const upload = found.uploadId ? await ctx.db.get(found.uploadId) : null;
-  if (!ok || !upload) {
-    await ctx.db.patch(found._id, {
-      status: "failed",
-      error: error ?? "The recording could not be brought in.",
-      downloadTokenCipher: undefined,
-    });
-    if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
-    return;
-  }
-  await ctx.db.patch(found._id, { status: "done", downloadTokenCipher: undefined });
-  if (upload.status === "ready") return;
-  await ctx.db.patch(upload._id, { status: "ready" });
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
-}
-
-/**
  * Where past recordings are listed from, for the actions below: the team's whole Zoom
  * account when one is connected (it has everyone's), otherwise the caller's own Zoom.
  */
@@ -687,11 +646,7 @@ export const mine = internalQuery({
       (await wholeOf(ctx, args.organizationId)) ??
       (await personalOf(ctx, args.organizationId, userId));
     if (!row) throw new ConvexError({ code: "not_connected", message: "Connect your Zoom first." });
-    const imports = await ctx.db
-      .query("zoomImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(500);
+    const imports = await latestOnTeam(ctx, "zoomImports", args.organizationId, 500);
     return {
       connectionId: row._id,
       wholeAccount: row.wholeAccount ?? false,

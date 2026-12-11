@@ -1,24 +1,16 @@
 import { internal } from "../_generated/api";
 import { looksLikeBroll } from "@takewon/automation-core";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
-
+import type { MutationCtx } from "../_generated/server";
 import { startStageWork } from "../stages";
 import { failStep } from "./runNodes";
+import { stepsByNode } from "./runSteps";
 
 /**
  * The parts of an Add B-Roll run that happen inside the runner (see convex/broll.ts for
  * the rest): after the picture model has looked at the words and the stock found, the
  * cutaways are chosen.
  */
-
-async function stepsOf(ctx: QueryCtx, run: Doc<"runs">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  return new Map(steps.map((other) => [other.nodeId, other]));
-}
 
 /**
  * After "look": chooses the cutaways, unless the picture model could not look at the words
@@ -38,7 +30,7 @@ export async function finishLooking(
       ctx,
       run,
       step,
-      await stepsOf(ctx, run),
+      await stepsByNode(ctx, run._id),
       `The picture model could not look at the footage: ${failed.error ?? "the toolkit gave no reason."}`,
     );
     return;
@@ -58,7 +50,13 @@ export async function finishLaying(
 ) {
   const failed = jobs.find((job) => job.status === "failed");
   if (failed) {
-    await failStep(ctx, run, step, await stepsOf(ctx, run), failed.error ?? "The step failed.");
+    await failStep(
+      ctx,
+      run,
+      step,
+      await stepsByNode(ctx, run._id),
+      failed.error ?? "The step failed.",
+    );
     return;
   }
   const order = (Array.isArray(step.brollWork) ? step.brollWork : []) as {

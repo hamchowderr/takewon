@@ -15,6 +15,9 @@ import { isMember, requireMember } from "./lib/authz";
 import { drawingValidator } from "./lib/drawing";
 import {
   CLIP_LIMIT,
+  checkNewComment,
+  COMMENTS_SHOWN,
+  deleteComment,
   openReview,
   shareExpiryFrom,
   shareOf,
@@ -27,7 +30,6 @@ import { toReviewChannels } from "./lib/reviewChannels";
 import { decideApproval } from "./lib/runFinish";
 
 // A review shows this many comments at most; a room is for one round of notes.
-const COMMENTS_SHOWN = 500;
 
 const gone = () => new ConvexError({ code: "not_found", message: "This review is gone." });
 
@@ -323,10 +325,6 @@ export const comment = mutation({
   },
 });
 
-/**
- * A teammate's reply written in the Slack thread for a review thread. Slack can send the
- * same message twice; it is written once.
- */
 /** A teammate's reply written in the team's Teams thread for a review comment. */
 export const commentFromTeams = internalMutation({
   args: {
@@ -344,35 +342,22 @@ export const commentFromTeams = internalMutation({
       )
       .first();
     if (seen) return null;
-    const root = await ctx.db.get(args.commentId);
-    const clip = root ? await ctx.db.get(root.clipId) : null;
-    if (!root || !clip) return null;
-    const team = await ctx.runQuery(components.betterAuth.members.people, {
-      organizationId: clip.organizationId,
-    });
-    const member = team.find((person) => person.id === args.userId);
-    if (!member) return null;
-    const id = await writeTeamComment(
-      ctx,
-      clip,
-      { userId: args.userId, name: member.name },
-      {
-        body: args.body.slice(0, COMMENT_LIMIT),
-        time: root.time,
-        version: root.version,
-        parentId: root._id,
-      },
-      "teams",
-    );
-    await ctx.db.insert("teamsReplies", {
-      conversationId: args.conversationId,
-      activityId: args.activityId,
-      commentId: id,
-    });
+    const id = await chatReply(ctx, args, "teams");
+    if (id) {
+      await ctx.db.insert("teamsReplies", {
+        conversationId: args.conversationId,
+        activityId: args.activityId,
+        commentId: id,
+      });
+    }
     return id;
   },
 });
 
+/**
+ * A teammate's reply written in the Slack thread for a review thread. Slack can send the
+ * same message twice; it is written once.
+ */
 export const commentFromSlack = internalMutation({
   args: {
     commentId: v.id("reviewComments"),
@@ -391,31 +376,15 @@ export const commentFromSlack = internalMutation({
       )
       .first();
     if (seen) return null;
-    const root = await ctx.db.get(args.commentId);
-    const clip = root ? await ctx.db.get(root.clipId) : null;
-    if (!root || !clip) return null;
-    const team = await ctx.runQuery(components.betterAuth.members.people, {
-      organizationId: clip.organizationId,
-    });
-    if (!team.some((person) => person.id === args.userId)) return null;
-    const id = await writeTeamComment(
-      ctx,
-      clip,
-      { userId: args.userId, name: args.authorName },
-      {
-        body: args.body.slice(0, COMMENT_LIMIT),
-        time: root.time,
-        version: root.version,
-        parentId: root._id,
-      },
-      "slack",
-    );
-    await ctx.db.insert("slackReplies", {
-      slackTeamId: args.slackTeamId,
-      channelId: args.channelId,
-      ts: args.ts,
-      commentId: id,
-    });
+    const id = await chatReply(ctx, args, "slack");
+    if (id) {
+      await ctx.db.insert("slackReplies", {
+        slackTeamId: args.slackTeamId,
+        channelId: args.channelId,
+        ts: args.ts,
+        commentId: id,
+      });
+    }
     return id;
   },
 });
@@ -438,26 +407,8 @@ export const commentFromDiscord = internalMutation({
       .withIndex("by_message", (q) => q.eq("messageId", args.messageId))
       .first();
     if (seen) return null;
-    const root = await ctx.db.get(args.commentId);
-    const clip = root ? await ctx.db.get(root.clipId) : null;
-    if (!root || !clip) return null;
-    const team = await ctx.runQuery(components.betterAuth.members.people, {
-      organizationId: clip.organizationId,
-    });
-    if (!team.some((person) => person.id === args.userId)) return null;
-    const id = await writeTeamComment(
-      ctx,
-      clip,
-      { userId: args.userId, name: args.authorName },
-      {
-        body: args.body.slice(0, COMMENT_LIMIT),
-        time: root.time,
-        version: root.version,
-        parentId: root._id,
-      },
-      "discord",
-    );
-    await ctx.db.insert("discordReplies", { messageId: args.messageId, commentId: id });
+    const id = await chatReply(ctx, args, "discord");
+    if (id) await ctx.db.insert("discordReplies", { messageId: args.messageId, commentId: id });
     return id;
   },
 });
@@ -473,28 +424,40 @@ export const commentFromTelegram = internalMutation({
     authorName: v.string(),
     body: v.string(),
   },
-  handler: async (ctx, args) => {
-    const root = await ctx.db.get(args.commentId);
-    const clip = root ? await ctx.db.get(root.clipId) : null;
-    if (!root || !clip) return null;
-    const team = await ctx.runQuery(components.betterAuth.members.people, {
-      organizationId: clip.organizationId,
-    });
-    if (!team.some((person) => person.id === args.userId)) return null;
-    return await writeTeamComment(
-      ctx,
-      clip,
-      { userId: args.userId, name: args.authorName },
-      {
-        body: args.body.slice(0, COMMENT_LIMIT),
-        time: root.time,
-        version: root.version,
-        parentId: root._id,
-      },
-      "telegram",
-    );
-  },
+  handler: async (ctx, args) => await chatReply(ctx, args, "telegram"),
 });
+
+/**
+ * A reply written in a team chat under a review comment, as the teammate's reply in the
+ * review room. Null when the comment or clip is gone, or the writer is not on the team.
+ * Without `authorName`, the teammate's own name is used.
+ */
+async function chatReply(
+  ctx: MutationCtx,
+  args: { commentId: Id<"reviewComments">; userId: string; authorName?: string; body: string },
+  from: "slack" | "discord" | "teams" | "telegram",
+): Promise<Id<"reviewComments"> | null> {
+  const root = await ctx.db.get(args.commentId);
+  const clip = root ? await ctx.db.get(root.clipId) : null;
+  if (!root || !clip) return null;
+  const team = await ctx.runQuery(components.betterAuth.members.people, {
+    organizationId: clip.organizationId,
+  });
+  const member = team.find((person) => person.id === args.userId);
+  if (!member) return null;
+  return await writeTeamComment(
+    ctx,
+    clip,
+    { userId: args.userId, name: args.authorName ?? member.name },
+    {
+      body: args.body.slice(0, COMMENT_LIMIT),
+      time: root.time,
+      version: root.version,
+      parentId: root._id,
+    },
+    from,
+  );
+}
 
 /**
  * Writes a teammate's comment or reply, wherever it was written: tells the people it
@@ -515,23 +478,9 @@ async function writeTeamComment(
   from: "room" | "slack" | "discord" | "teams" | "telegram",
 ): Promise<Id<"reviewComments">> {
   const { userId } = author;
-  const body = args.body.trim();
-  if (body === "") {
-    throw new ConvexError({ code: "invalid", message: "Write something first." });
-  }
-  if (body.length > COMMENT_LIMIT) {
-    throw new ConvexError({ code: "invalid", message: "That comment is too long." });
-  }
-  const existing = await ctx.db
-    .query("reviewComments")
-    .withIndex("by_review", (q) => q.eq("reviewId", clip.reviewId))
-    .take(COMMENTS_SHOWN);
-  if (existing.length >= COMMENTS_SHOWN) {
-    throw new ConvexError({ code: "limit", message: "This review has too many comments." });
-  }
-
-  let time = Math.max(0, Number.isFinite(args.time) ? args.time : 0);
-  let version = Math.min(clip.versions.length, Math.max(1, Math.round(args.version)));
+  const checked = await checkNewComment(ctx, clip, args);
+  const { body, existing } = checked;
+  let { time, version } = checked;
   let parentId: Id<"reviewComments"> | undefined;
   if (args.parentId) {
     const parent = await ctx.db.get(args.parentId);
@@ -691,15 +640,6 @@ export const removeComment = mutation({
     if (owner !== userId) {
       throw new ConvexError({ code: "forbidden", message: "You can only delete your own." });
     }
-    if (!found.parentId) {
-      const all = await ctx.db
-        .query("reviewComments")
-        .withIndex("by_clip", (q) => q.eq("clipId", found.clipId))
-        .take(COMMENTS_SHOWN);
-      for (const reply of all) {
-        if (reply.parentId === found._id) await ctx.db.delete(reply._id);
-      }
-    }
-    await ctx.db.delete(found._id);
+    await deleteComment(ctx, found);
   },
 });

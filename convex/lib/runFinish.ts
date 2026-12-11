@@ -28,6 +28,7 @@ import { cutClips, saveCaptionedClips } from "./runClips";
 import { incomingFiles } from "./runStart";
 import { advance, bookRetry, burnCaptions, finishSizes } from "./runner";
 import { failStep } from "./runNodes";
+import { stepsByNode } from "./runSteps";
 
 /** Called when a job that belongs to a run reaches a final state. */
 export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">): Promise<void> {
@@ -81,34 +82,16 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
       return;
     }
     if (node && isPlaceKind(node.kind)) {
-      const steps = await ctx.db
-        .query("runSteps")
-        .withIndex("by_run", (q) => q.eq("runId", run._id))
-        .take(200);
-      await finishMotionListening(
-        ctx,
-        run,
-        step,
-        new Map(steps.map((other) => [other.nodeId, other])),
-        jobs,
-      );
+      const byNode = await stepsByNode(ctx, run._id);
+      await finishMotionListening(ctx, run, step, byNode, jobs);
     } else await finishListening(ctx, run, step, jobs);
     await advance(ctx, run._id);
     return;
   }
 
   if (step.stage === "frames") {
-    const steps = await ctx.db
-      .query("runSteps")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .take(200);
-    await finishCarouselFrames(
-      ctx,
-      run,
-      step,
-      new Map(steps.map((other) => [other.nodeId, other])),
-      jobs,
-    );
+    const byNode = await stepsByNode(ctx, run._id);
+    await finishCarouselFrames(ctx, run, step, byNode, jobs);
     await advance(ctx, run._id);
     return;
   }
@@ -146,15 +129,12 @@ export async function onJobFinished(ctx: MutationCtx, runStepId: Id<"runSteps">)
   if (step.stage === "hear") {
     const failed = jobs.find((job) => job.status === "failed");
     if (failed) {
-      const steps = await ctx.db
-        .query("runSteps")
-        .withIndex("by_run", (q) => q.eq("runId", run._id))
-        .take(200);
+      const byNode = await stepsByNode(ctx, run._id);
       await failStep(
         ctx,
         run,
         step,
-        new Map(steps.map((other) => [other.nodeId, other])),
+        byNode,
         step.heardWords
           ? `Could not transcribe the video to ${(run.nodes as AutomationNode[]).find((one) => one.id === step.nodeId)?.kind === "subtitles" ? "translate its subtitles" : "caption it in another language"}: ${failed.error ?? "the toolkit gave no reason."}`
           : `Could not transcribe the video to find its paid-ad disclosure: ${failed.error ?? "the toolkit gave no reason."}`,
@@ -291,11 +271,7 @@ export async function decideApproval(
     await decideAgentTool(ctx, step, approved, userId, edits, reason);
     return;
   }
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, run._id);
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
   const decided = userId === null ? { decidedAutomatically: true } : { decidedBy: userId };
 

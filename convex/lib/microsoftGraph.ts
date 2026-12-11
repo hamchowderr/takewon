@@ -1,9 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { type ActionCtx, type MutationCtx } from "../_generated/server";
 import { decryptSecret, encryptSecret } from "./crypto";
-import { addUploadToLibrary } from "./library";
+
 import { type DriveItem, looksLikeTeamsRecording, pickRecording, sharedFileOf } from "./microsoft";
 
 /**
@@ -16,9 +16,6 @@ import { type DriveItem, looksLikeTeamsRecording, pickRecording, sharedFileOf } 
  * streams it straight from OneDrive into the team's folder, and it becomes an upload like
  * any other. A check every 15 minutes catches anything a notice missed.
  */
-
-/** A Microsoft sign-in started from Settings must come back within this long. */
-export const START_TTL_MS = 15 * 60 * 1000;
 
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
@@ -106,11 +103,6 @@ export function ready(): boolean {
 export function settingsUrl(result: string): string {
   const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
   return `${base}/settings/integrations/microsoft?microsoft=${encodeURIComponent(result)}`;
-}
-
-export function randomText(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export async function findMine(ctx: MutationCtx, organizationId: string, userId: string) {
@@ -390,26 +382,6 @@ export function contentUrl(itemId: string, driveId?: string): string {
 }
 
 /**
- * An upload the team already has with the very same file: the same size in bytes. A
- * recording shared with a member may already be in, brought in by the teammate who
- * organized the meeting. Recordings are hundreds of megabytes, so sizes do not repeat.
- */
-export async function sameFileIn(
-  ctx: Pick<QueryCtx, "db">,
-  organizationId: string,
-  size: number,
-): Promise<Doc<"uploads"> | null> {
-  if (size <= 0) return null;
-  const same = await ctx.db
-    .query("uploads")
-    .withIndex("by_organization_and_size", (q) =>
-      q.eq("organizationId", organizationId).eq("size", size),
-    )
-    .take(10);
-  return same.find((one) => one.purpose !== "brand") ?? null;
-}
-
-/**
  * The address the toolkit fetches a recording from: a short-lived link OneDrive makes
  * for the file, asked for only as the job is sent, so no sign-in is ever kept with it.
  */
@@ -439,35 +411,6 @@ export async function downloadUrlFor(
     );
   }
   return link;
-}
-
-/**
- * The toolkit finished (or gave up on) a recording's job. A finished one becomes a ready
- * upload: it joins the library, its details are read, and upload automations start.
- */
-export async function onMicrosoftJobFinished(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  ok: boolean,
-  error: string | null,
-): Promise<void> {
-  if (!job.microsoftImportId) return;
-  const found = await ctx.db.get(job.microsoftImportId);
-  if (!found || found.jobId !== job._id) return;
-  const upload = found.uploadId ? await ctx.db.get(found.uploadId) : null;
-  if (!ok || !upload) {
-    await ctx.db.patch(found._id, {
-      status: "failed",
-      error: error ?? "The recording could not be brought in.",
-    });
-    if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
-    return;
-  }
-  await ctx.db.patch(found._id, { status: "done" });
-  if (upload.status === "ready") return;
-  await ctx.db.patch(upload._id, { status: "ready" });
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
 }
 
 export type Mine = { row: Doc<"microsoftConnections">; brought: string[] };

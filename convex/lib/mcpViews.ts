@@ -63,6 +63,13 @@ export const STARTS: Record<string, string> = {
   finished: "Another automation ending",
 };
 
+/** How an automation starts, in words: "A new upload, or A schedule". */
+export function startsWith(automation: Doc<"automations">): string {
+  return [automation.trigger, ...(automation.moreTriggers ?? []).map((each) => each.trigger)]
+    .map((trigger) => STARTS[trigger.kind] ?? trigger.kind)
+    .join(", or ");
+}
+
 export function stepName(node: Doc<"runs">["nodes"][number]): string {
   if (node.label) return node.label;
   const named: Record<string, string> = {

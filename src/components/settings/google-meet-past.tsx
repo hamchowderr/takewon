@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { errorMessage, formatBytes } from "@/lib/catalog";
+import { when } from "./meeting-recordings";
 
 type Standing = "new" | "brought" | "duplicate";
 
@@ -46,18 +47,6 @@ function driveFile(id: string): string {
 
 /** How many pictures are asked for at once. */
 const PICTURES_AT_ONCE = 24;
-
-/** When a meeting took place; the year only when it is not this year. */
-export function when(at: number) {
-  const thisYear = new Date(at).getFullYear() === new Date().getFullYear();
-  return new Date(at).toLocaleString(undefined, {
-    ...(thisYear ? {} : { year: "numeric" as const }),
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
 
 function plural(count: number, one: string) {
   return `${count.toLocaleString()} ${one}${count === 1 ? "" : "s"}`;

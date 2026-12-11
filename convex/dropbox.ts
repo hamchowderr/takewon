@@ -1,8 +1,17 @@
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
+import { requireMember } from "./lib/authz";
+import { sendSwitch, setSendSwitch } from "./lib/driveSend";
 import { bucketOf, presign } from "./lib/bucket";
+import {
+  beginLink,
+  importShown,
+  latestOnTeam,
+  requireConnection,
+  sendShown,
+  teamConnections,
+} from "./lib/connections";
 import { decryptSecret } from "./lib/crypto";
 import {
   type DropboxEntry,
@@ -34,7 +43,6 @@ import {
   folderOfFile,
   foldersOf,
   latestCursor,
-  randomText,
   ready,
   redirectUri,
   refused,
@@ -47,29 +55,13 @@ import {
 export const forTeam = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    if (!(await isMember(ctx, args.organizationId))) return null;
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("dropboxConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = [];
-    for (const one of connections) {
-      if (one.userId === userId) continue;
-      const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
-      others.push({ name: one.name, memberName: by?.name ?? null });
-    }
-    const imports = await ctx.db
-      .query("dropboxImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
-    const sends = await ctx.db
-      .query("dropboxSends")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(10);
+    const team = await teamConnections(ctx, "dropboxConnections", args.organizationId, (one) => ({
+      name: one.name,
+    }));
+    if (!team) return null;
+    const { mine, others } = team;
+    const imports = await latestOnTeam(ctx, "dropboxImports", args.organizationId, 20);
+    const sends = await latestOnTeam(ctx, "dropboxSends", args.organizationId, 10);
     return {
       ready: ready(),
       me: mine
@@ -88,24 +80,8 @@ export const forTeam = query({
           }
         : null,
       others,
-      imports: imports.map((one) => ({
-        _id: one._id,
-        name: one.name,
-        path: one.path,
-        status: one.status,
-        error: one.error ?? null,
-      })),
-      sends: sends.map((one) => ({
-        _id: one._id,
-        name: one.name,
-        automationName: one.automationName,
-        folder: one.folder,
-        dropboxPath: one.dropboxPath ?? null,
-        size: one.size,
-        offset: one.offset,
-        status: one.status,
-        error: one.error ?? null,
-      })),
+      imports: imports.map(importShown),
+      sends: sends.map((one) => ({ ...sendShown(one), dropboxPath: one.dropboxPath ?? null })),
     };
   },
 });
@@ -115,19 +91,9 @@ export const startLink = mutation({
   args: { organizationId: v.string() },
   returns: v.string(),
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    if (!ready()) {
-      throw new ConvexError({
-        code: "not_ready",
-        message: "Dropbox is not set up on this dashboard yet.",
-      });
-    }
-    const nonce = randomText();
-    await ctx.db.insert("dropboxLinkStarts", {
-      nonce,
-      organizationId: args.organizationId,
-      userId,
-      createdAt: Date.now(),
+    const nonce = await beginLink(ctx, "dropboxLinkStarts", args.organizationId, {
+      name: "Dropbox",
+      ready: ready(),
     });
     const url = new URL(`${authBase()}/oauth2/authorize`);
     url.searchParams.set("client_id", process.env.DROPBOX_APP_KEY!);
@@ -145,11 +111,7 @@ export const startLink = mutation({
 export const setAutoImport = mutation({
   args: { organizationId: v.string(), autoImport: v.boolean() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const mine = await findMine(ctx, args.organizationId, userId);
-    if (!mine) {
-      throw new ConvexError({ code: "not_connected", message: "Connect your Dropbox first." });
-    }
+    const mine = await requireConnection(ctx, "dropboxConnections", args.organizationId);
     await ctx.db.patch(mine._id, { autoImport: args.autoImport });
     // Switched back on: what was added while it was off waits to be brought in by hand.
     if (args.autoImport && !mine.autoImport) {
@@ -466,23 +428,12 @@ export const sweep = internalAction({
 /** What an automation's "Send to Dropbox" switch shows. */
 export const forAutomation = query({
   args: { automationId: v.id("automations") },
-  handler: async (ctx, args) => {
-    const automation = await ctx.db.get(args.automationId);
-    if (!automation) return null;
-    if (!(await isMember(ctx, automation.organizationId))) return null;
-    const { userId } = await requireMember(ctx, automation.organizationId);
-    const mineRow = await findMine(ctx, automation.organizationId, userId);
-    const send = automation.dropboxSend;
-    const target = send ? await ctx.db.get(send.connectionId) : null;
-    if (!ready() || (!mineRow && !target)) return null;
-    return {
-      on: Boolean(send && target),
-      canSwitch: Boolean(mineRow) || Boolean(target && target.userId === userId),
-      account: target?.name ?? mineRow?.name ?? "",
-      mine: target ? target.userId === userId : true,
-      folder: sendFolderOf(send?.folder, automation.name),
-    };
-  },
+  handler: async (ctx, args) =>
+    ready()
+      ? await sendSwitch(ctx, "dropbox", args.automationId, (picked, automation) =>
+          sendFolderOf(picked, automation.name),
+        )
+      : null,
 });
 
 /**
@@ -495,30 +446,7 @@ export const setSend = mutation({
     on: v.boolean(),
     folder: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    const automation = await ctx.db.get(args.automationId);
-    if (!automation)
-      throw new ConvexError({ code: "not_found", message: "That automation is gone." });
-    const { userId } = await requireMember(ctx, automation.organizationId);
-    if (!args.on) {
-      await ctx.db.patch(automation._id, { dropboxSend: undefined });
-      return;
-    }
-    const mineRow = await findMine(ctx, automation.organizationId, userId);
-    if (!mineRow) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your Dropbox in Settings first.",
-      });
-    }
-    const folder = args.folder?.trim().replace(/\/+$/, "");
-    if (folder !== undefined && folder !== "" && !folder.startsWith("/")) {
-      throw new ConvexError({ code: "bad_folder", message: "A Dropbox folder starts with /." });
-    }
-    await ctx.db.patch(automation._id, {
-      dropboxSend: { connectionId: mineRow._id, by: userId, ...(folder ? { folder } : {}) },
-    });
-  },
+  handler: async (ctx, args) => await setSendSwitch(ctx, "dropbox", args),
 });
 
 /** Sends a failed file to Dropbox again, from the start. */

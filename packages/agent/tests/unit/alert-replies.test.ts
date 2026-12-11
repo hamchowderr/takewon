@@ -7,7 +7,7 @@ import {
   type AlertReplyAnswer,
   asAlertReply,
   replyTarget,
-  useDashboardForTests,
+  useAlertRepliesDashboardForTests,
 } from "../../src/mastra/takewon/alert-replies";
 import { byPlatform } from "../../src/mastra/takewon/channels";
 
@@ -15,7 +15,7 @@ import { byPlatform } from "../../src/mastra/takewon/channels";
 // message goes to the dashboard with the message it answers; anything else is the agent's.
 
 afterEach(() => {
-  useDashboardForTests();
+  useAlertRepliesDashboardForTests();
 });
 
 function written(threadId: string, raw: unknown, text = "No, the ending matters.") {
@@ -54,7 +54,7 @@ describe("a reply to an alert", () => {
 
   it("goes to the dashboard, which answers it, and the agent is not asked", async () => {
     const asked: Record<string, string>[] = [];
-    useDashboardForTests(async (body) => {
+    useAlertRepliesDashboardForTests(async (body) => {
       asked.push(body);
       return { handled: true, message: "Declined." } satisfies AlertReplyAnswer;
     });
@@ -72,7 +72,7 @@ describe("a reply to an alert", () => {
   });
 
   it("a reply to anything but a tool ask is left for the agent", async () => {
-    useDashboardForTests(async () => ({ handled: false, message: null }));
+    useAlertRepliesDashboardForTests(async () => ({ handled: false, message: null }));
     const { thread, message, post } = written("discord:@me:dm-1", { channel_id: "dm-1" });
     expect(await asAlertReply(thread, message)).toBe(false);
     expect(post).not.toHaveBeenCalled();

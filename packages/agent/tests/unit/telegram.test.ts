@@ -31,14 +31,14 @@ import {
   refusalText,
   type TelegramPerson,
   telegramReady,
-  useDashboardForTests,
+  useTelegramDashboardForTests,
 } from "../../src/mastra/takewon/telegram";
 
 // The agent in Telegram, on the dashboard's one bot: which chat a message is from, who
 // on the team wrote it, linking from Settings with /start, and alert buttons.
 
 afterEach(() => {
-  useDashboardForTests();
+  useTelegramDashboardForTests();
   forgetSessions();
   for (const key of Object.keys(env) as (keyof typeof env)[]) env[key] = undefined;
 });
@@ -68,7 +68,7 @@ function context() {
 }
 function asking(answer: unknown) {
   const asked: { path: string; body: Record<string, string> }[] = [];
-  useDashboardForTests((async (path: string, body: Record<string, string>) => {
+  useTelegramDashboardForTests((async (path: string, body: Record<string, string>) => {
     asked.push({ path, body });
     return answer;
   }) as never);
@@ -153,7 +153,7 @@ describe("replies to review posts in a group", () => {
   }
   function answering(answers: Record<string, unknown>) {
     const asked: { path: string; body: Record<string, string> }[] = [];
-    useDashboardForTests((async (path: string, body: Record<string, string>) => {
+    useTelegramDashboardForTests((async (path: string, body: Record<string, string>) => {
       asked.push({ path, body });
       return answers[path] ?? null;
     }) as never);

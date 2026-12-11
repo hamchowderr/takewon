@@ -2,6 +2,7 @@ import { internal } from "../../_generated/api";
 import { httpAction } from "../../_generated/server";
 import { settingsUrl as dropboxSettingsUrl } from "../dropboxApi";
 import type { HttpRouter } from "convex/server";
+import { signInReturn } from "./signInReturn";
 
 export function cloudEventRoutes(http: HttpRouter): void {
   // Microsoft's change notices for watched OneDrives. When a watch is made, Microsoft first
@@ -48,18 +49,10 @@ export function cloudEventRoutes(http: HttpRouter): void {
   http.route({
     path: "/dropbox/callback",
     method: "GET",
-    handler: httpAction(async (ctx, request) => {
-      const url = new URL(request.url);
-      const code = url.searchParams.get("code");
-      const state = url.searchParams.get("state");
-      const location =
-        code && state
-          ? await ctx.runAction(internal.dropboxLink.finishLink, { code, state })
-          : dropboxSettingsUrl(
-              url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
-            );
-      return new Response(null, { status: 302, headers: { location } });
-    }),
+    handler: signInReturn(
+      (ctx, code, state) => ctx.runAction(internal.dropboxLink.finishLink, { code, state }),
+      dropboxSettingsUrl,
+    ),
   });
 
   // Dropbox checks the notices address by asking it to say a challenge back.

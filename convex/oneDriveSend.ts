@@ -1,4 +1,4 @@
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -7,9 +7,9 @@ import {
   internalQuery,
   mutation,
   query,
-  type QueryCtx,
 } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
+import { requireMember } from "./lib/authz";
+import { runToSend, sendSwitch, setSendSwitch } from "./lib/driveSend";
 import { bucketOf, presign, storageConnection } from "./lib/bucket";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { dropboxName, sendFolderOf } from "./lib/dropbox";
@@ -39,33 +39,15 @@ function graphPath(path: string): string {
     .join("/");
 }
 
-async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userId: string) {
-  return await ctx.db
-    .query("oneDriveConnections")
-    .withIndex("by_member", (q) => q.eq("organizationId", organizationId).eq("userId", userId))
-    .unique();
-}
-
 /** What an automation's "Send to OneDrive" switch shows. Null hides it. */
 export const forAutomation = query({
   args: { automationId: v.id("automations") },
-  handler: async (ctx, args) => {
-    const automation = await ctx.db.get(args.automationId);
-    if (!automation) return null;
-    if (!(await isMember(ctx, automation.organizationId))) return null;
-    const { userId } = await requireMember(ctx, automation.organizationId);
-    const mineRow = await findMine(ctx, automation.organizationId, userId);
-    const send = automation.oneDriveSend;
-    const target = send ? await ctx.db.get(send.connectionId) : null;
-    if (!ready() || (!mineRow && !target)) return null;
-    return {
-      on: Boolean(send && target),
-      canSwitch: Boolean(mineRow) || Boolean(target && target.userId === userId),
-      account: target?.name ?? mineRow?.name ?? "",
-      mine: target ? target.userId === userId : true,
-      folder: sendFolderOf(send?.folder, automation.name),
-    };
-  },
+  handler: async (ctx, args) =>
+    ready()
+      ? await sendSwitch(ctx, "oneDrive", args.automationId, (picked, automation) =>
+          sendFolderOf(picked, automation.name),
+        )
+      : null,
 });
 
 /**
@@ -74,50 +56,16 @@ export const forAutomation = query({
  */
 export const setSend = mutation({
   args: { automationId: v.id("automations"), on: v.boolean(), folder: v.optional(v.string()) },
-  handler: async (ctx, args) => {
-    const automation = await ctx.db.get(args.automationId);
-    if (!automation) {
-      throw new ConvexError({ code: "not_found", message: "That automation is gone." });
-    }
-    const { userId } = await requireMember(ctx, automation.organizationId);
-    if (!args.on) {
-      await ctx.db.patch(automation._id, { oneDriveSend: undefined });
-      return;
-    }
-    const mineRow = await findMine(ctx, automation.organizationId, userId);
-    if (!mineRow) {
-      throw new ConvexError({
-        code: "not_connected",
-        message: "Connect your OneDrive in Settings first.",
-      });
-    }
-    const folder = args.folder?.trim().replace(/\/+$/, "");
-    if (folder !== undefined && folder !== "" && !folder.startsWith("/")) {
-      throw new ConvexError({ code: "bad_folder", message: "A OneDrive folder starts with /." });
-    }
-    await ctx.db.patch(automation._id, {
-      oneDriveSend: { connectionId: mineRow._id, by: userId, ...(folder ? { folder } : {}) },
-    });
-  },
+  handler: async (ctx, args) => await setSendSwitch(ctx, "oneDrive", args),
 });
 
 /** After a run's files are kept: one send for each, when its automation is switched on. */
 export const queueSends = internalMutation({
   args: { runId: v.id("runs"), keys: v.array(v.string()) },
   handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId);
-    if (!run || run.status !== "done" || args.keys.length === 0) return;
-    const automation = await ctx.db.get(run.automationId);
-    const send = automation?.oneDriveSend;
-    if (!automation || !send) return;
-    const target = await ctx.db.get(send.connectionId);
-    if (!target || target.organizationId !== run.organizationId) return;
-    // A run's files are sent once, even if they are kept again later.
-    const before = await ctx.db
-      .query("oneDriveSends")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .first();
-    if (before) return;
+    const found = await runToSend(ctx, "oneDrive", args);
+    if (!found) return;
+    const { run, automation, send, target } = found;
     const folder = sendFolderOf(send.folder, automation.name);
     for (const key of [...new Set(args.keys)].slice(0, 100)) {
       const sendId = await ctx.db.insert("oneDriveSends", {

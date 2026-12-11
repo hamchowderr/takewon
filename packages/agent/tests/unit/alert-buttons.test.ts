@@ -6,7 +6,7 @@ vi.mock("../../src/lib/env", () => ({ env }));
 import {
   onAlertButton,
   type PressAnswer,
-  useDashboardForTests,
+  useAlertButtonsDashboardForTests,
 } from "../../src/mastra/takewon/alert-buttons";
 import { chatChannels } from "../../src/mastra/takewon/channels";
 
@@ -14,7 +14,7 @@ import { chatChannels } from "../../src/mastra/takewon/channels";
 // dashboard as the Discord user who pressed it, and every other button is left alone.
 
 afterEach(() => {
-  useDashboardForTests();
+  useAlertButtonsDashboardForTests();
   for (const key of Object.keys(env)) delete env[key];
 });
 
@@ -36,7 +36,7 @@ function press(actionId: string, threadId = "discord:@me:500", value = "step1") 
 describe("alert buttons in Discord", () => {
   it("hands an Approve press to the dashboard as the person who pressed it", async () => {
     const asked: Record<string, string>[] = [];
-    useDashboardForTests(async (body) => {
+    useAlertButtonsDashboardForTests(async (body) => {
       asked.push(body);
       return { ok: true, message: "Approved." } satisfies PressAnswer;
     });
@@ -50,14 +50,17 @@ describe("alert buttons in Discord", () => {
   });
 
   it("says why when nothing was decided", async () => {
-    useDashboardForTests(async () => ({ ok: false, message: "Someone already decided this." }));
+    useAlertButtonsDashboardForTests(async () => ({
+      ok: false,
+      message: "Someone already decided this.",
+    }));
     const { event, post } = press("takewon_alert_send_back");
     await onAlertButton(event, vi.fn(), {} as never);
     expect(post).toHaveBeenCalledWith("Someone already decided this.");
   });
 
   it("says so when the dashboard cannot be reached", async () => {
-    useDashboardForTests(async () => null);
+    useAlertButtonsDashboardForTests(async () => null);
     const { event, post } = press("takewon_alert_approve");
     await onAlertButton(event, vi.fn(), {} as never);
     expect(post).toHaveBeenCalledWith(expect.stringContaining("can't reach the dashboard"));
@@ -65,7 +68,7 @@ describe("alert buttons in Discord", () => {
 
   it("leaves the agent's own buttons, and other apps, to the default handler", async () => {
     const asked = vi.fn();
-    useDashboardForTests(asked);
+    useAlertButtonsDashboardForTests(asked);
     for (const [actionId, threadId] of [
       ["tool_approve:call_1", "discord:@me:500"],
       ["takewon_alert_approve", "slack:T1:C1:1.2"],
@@ -86,7 +89,7 @@ describe("alert buttons in Discord", () => {
       CONVEX_SITE_URL: "https://convex.test",
     });
     const asked: Record<string, string>[] = [];
-    useDashboardForTests(async (body) => {
+    useAlertButtonsDashboardForTests(async (body) => {
       asked.push(body);
       return { ok: true, message: "Approved." } satisfies PressAnswer;
     });

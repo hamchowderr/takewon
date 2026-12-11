@@ -1,6 +1,5 @@
-import { teamFolder } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   action,
@@ -8,13 +7,32 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
-  type MutationCtx,
   mutation,
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
-import { decryptSecret, encryptSecret } from "./lib/crypto";
+import { requireMember } from "./lib/authz";
+import {
+  beginLink,
+  latestOnTeam,
+  requireConnection,
+  takeLinkStart,
+  teamConnections,
+} from "./lib/connections";
+import {
+  finishGoogleLink,
+  googleAccountRefusal,
+  googleConnectionArgs,
+  googleTokenArgs,
+  markGoogleSignInLost,
+  saveGoogleTokens,
+} from "./lib/googleLink";
+import {
+  googleAuthorizeUrl,
+  googleReady,
+  renewGoogleToken,
+  revokeGoogleToken,
+} from "./lib/googleOAuth";
 import {
   DRIVE_ITEM_FIELDS,
   DRIVE_STATE_PREFIX,
@@ -27,9 +45,8 @@ import {
   pickDriveFile,
 } from "./lib/googleDrive";
 import { googleUrls } from "./lib/googleMeet";
-import { addUploadToLibrary } from "./lib/library";
-import { enqueueJob, pump } from "./lib/queue";
-import { freeUploadKey } from "./lib/uploadKeys";
+
+import { startCloudImport } from "./lib/cloudImport";
 import { redirectUri } from "./googleMeet";
 
 /**
@@ -41,21 +58,8 @@ import { redirectUri } from "./googleMeet";
  */
 
 /** A Google sign-in started from Settings must come back within this long. */
-const START_TTL_MS = 15 * 60 * 1000;
 /** An access token with less than this left is renewed before it is used. */
 const RENEW_MS = 5 * 60 * 1000;
-
-/** Whether this dashboard has a Google app set up. */
-function ready(): boolean {
-  return Boolean(process.env.GOOGLE_MEET_CLIENT_ID && process.env.GOOGLE_MEET_CLIENT_SECRET);
-}
-
-function clientFields() {
-  return {
-    client_id: process.env.GOOGLE_MEET_CLIENT_ID ?? "",
-    client_secret: process.env.GOOGLE_MEET_CLIENT_SECRET ?? "",
-  };
-}
 
 /** Back to Settings, saying how the Google Drive sign-in went. */
 export function settingsUrl(result: string): string {
@@ -74,26 +78,19 @@ async function findMine(ctx: Pick<QueryCtx, "db">, organizationId: string, userI
 export const forTeam = query({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    if (!(await isMember(ctx, args.organizationId))) return null;
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const connections = await ctx.db
-      .query("googleDriveConnections")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .take(50);
-    const mine = connections.find((one) => one.userId === userId) ?? null;
-    const others = [];
-    for (const one of connections) {
-      if (one.userId === userId) continue;
-      const by = await ctx.runQuery(components.betterAuth.members.contact, { userId: one.userId });
-      others.push({ googleName: one.googleName, memberName: by?.name ?? null });
-    }
-    const imports = await ctx.db
-      .query("googleDriveImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(20);
+    const team = await teamConnections(
+      ctx,
+      "googleDriveConnections",
+      args.organizationId,
+      (one) => ({
+        googleName: one.googleName,
+      }),
+    );
+    if (!team) return null;
+    const { mine, others } = team;
+    const imports = await latestOnTeam(ctx, "googleDriveImports", args.organizationId, 20);
     return {
-      ready: ready(),
+      ready: googleReady(),
       me: mine
         ? {
             googleName: mine.googleName,
@@ -127,32 +124,11 @@ export const startLink = mutation({
   args: { organizationId: v.string() },
   returns: v.string(),
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    if (!ready()) {
-      throw new ConvexError({
-        code: "not_ready",
-        message: "Google Drive is not set up on this dashboard yet.",
-      });
-    }
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    await ctx.db.insert("googleDriveLinkStarts", {
-      nonce,
-      organizationId: args.organizationId,
-      userId,
-      createdAt: Date.now(),
+    const nonce = await beginLink(ctx, "googleDriveLinkStarts", args.organizationId, {
+      name: "Google Drive",
+      ready: googleReady(),
     });
-    const url = new URL(googleUrls().authorize);
-    url.searchParams.set("response_type", "code");
-    url.searchParams.set("client_id", process.env.GOOGLE_MEET_CLIENT_ID!);
-    url.searchParams.set("redirect_uri", redirectUri());
-    url.searchParams.set("scope", GOOGLE_DRIVE_SCOPES.join(" "));
-    // A refresh token, so files keep coming in with nobody signed in.
-    url.searchParams.set("access_type", "offline");
-    url.searchParams.set("prompt", "consent");
-    url.searchParams.set("include_granted_scopes", "true");
-    url.searchParams.set("state", `${DRIVE_STATE_PREFIX}${nonce}`);
-    return url.toString();
+    return googleAuthorizeUrl(GOOGLE_DRIVE_SCOPES, `${DRIVE_STATE_PREFIX}${nonce}`, redirectUri());
   },
 });
 
@@ -183,18 +159,7 @@ export const disconnect = mutation({
 
 export const revoke = internalAction({
   args: { tokenCipher: v.string() },
-  handler: async (_ctx, args) => {
-    try {
-      const token = await decryptSecret(args.tokenCipher);
-      await fetch(googleUrls().revoke, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ token }).toString(),
-      });
-    } catch {
-      // The person can also remove the app from their Google account's settings.
-    }
-  },
+  handler: async (_ctx, args) => await revokeGoogleToken(args.tokenCipher),
 });
 
 // Signing in.
@@ -202,46 +167,16 @@ export const revoke = internalAction({
 /** Uses up a started sign-in. Null when it is unknown or too old. */
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
-  handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("googleDriveLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return { organizationId: row.organizationId, userId: row.userId };
-  },
+  handler: async (ctx, args) => await takeLinkStart(ctx, "googleDriveLinkStarts", args.nonce),
 });
 
 /** Saves a Google Drive a member connected. Returns how it went, for Settings. */
 export const saveConnection = internalMutation({
-  args: {
-    organizationId: v.string(),
-    userId: v.string(),
-    googleUserId: v.string(),
-    googleEmail: v.string(),
-    googleName: v.string(),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.string(),
-    expiresAt: v.number(),
-  },
+  args: googleConnectionArgs,
   returns: v.string(),
   handler: async (ctx, args) => {
-    const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
-      userId: args.userId,
-      organizationId: args.organizationId,
-    });
-    if (!role) return "not_member";
-    // One Drive belongs to one team, so each file has one home.
-    const elsewhere = await ctx.db
-      .query("googleDriveConnections")
-      .withIndex("by_google_user", (q) => q.eq("googleUserId", args.googleUserId))
-      .take(10);
-    for (const one of elsewhere) {
-      if (one.organizationId !== args.organizationId) return "taken";
-      if (one.userId !== args.userId) return "taken_here";
-    }
+    const refusal = await googleAccountRefusal(ctx, "googleDriveConnections", args);
+    if (refusal) return refusal;
     const mine = await findMine(ctx, args.organizationId, args.userId);
     // The same Drive signing in again keeps its place; another one starts over.
     const same = mine?.googleUserId === args.googleUserId ? mine : null;
@@ -263,13 +198,6 @@ export const saveConnection = internalMutation({
   },
 });
 
-interface GoogleTokens {
-  access_token: string;
-  refresh_token?: string;
-  expires_in: number;
-  scope?: string;
-}
-
 /**
  * Finishes a Google Drive sign-in: trades the code for tokens, finds the account, saves
  * it. `nonce` is the state without its "drive." start.
@@ -277,53 +205,16 @@ interface GoogleTokens {
 export const finishLink = internalAction({
   args: { code: v.string(), nonce: v.string() },
   returns: v.string(),
-  handler: async (ctx, args): Promise<string> => {
-    const start = await ctx.runMutation(internal.googleDrive.takeStart, { nonce: args.nonce });
-    if (!start) return settingsUrl("expired");
-    if (!ready()) return settingsUrl("not_ready");
-    try {
-      const urls = googleUrls();
-      const tokenResponse = await fetch(urls.token, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          ...clientFields(),
-          grant_type: "authorization_code",
-          code: args.code,
-          redirect_uri: redirectUri(),
-        }).toString(),
-      });
-      if (!tokenResponse.ok) return settingsUrl("refused");
-      const token = (await tokenResponse.json()) as Partial<GoogleTokens>;
-      if (!token.access_token || !token.refresh_token) return settingsUrl("refused");
-      // Google lets people untick what the app asks for; without these it cannot work.
-      if (!grantedDrive(token.scope)) {
-        await ctx.runAction(internal.googleDrive.revoke, {
-          tokenCipher: await encryptSecret(token.refresh_token),
-        });
-        return settingsUrl("missing_access");
-      }
-      const meResponse = await fetch(urls.userinfo, {
-        headers: { authorization: `Bearer ${token.access_token}` },
-      });
-      if (!meResponse.ok) return settingsUrl("refused");
-      const me = (await meResponse.json()) as { sub?: string; email?: string; name?: string };
-      if (!me.sub) return settingsUrl("refused");
-      const result = await ctx.runMutation(internal.googleDrive.saveConnection, {
-        organizationId: start.organizationId,
-        userId: start.userId,
-        googleUserId: me.sub,
-        googleEmail: me.email ?? "",
-        googleName: me.name || me.email || "Google Drive",
-        accessTokenCipher: await encryptSecret(token.access_token),
-        refreshTokenCipher: await encryptSecret(token.refresh_token),
-        expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-      });
-      return settingsUrl(result);
-    } catch {
-      return settingsUrl("unreachable");
-    }
-  },
+  handler: async (ctx, args): Promise<string> =>
+    await finishGoogleLink(ctx, {
+      code: args.code,
+      redirectUri: redirectUri(),
+      granted: grantedDrive,
+      fallbackName: "Google Drive",
+      take: () => ctx.runMutation(internal.googleDrive.takeStart, { nonce: args.nonce }),
+      save: (account) => ctx.runMutation(internal.googleDrive.saveConnection, account),
+      settingsUrl,
+    }),
 });
 
 // Tokens.
@@ -334,31 +225,15 @@ export const connection = internalQuery({
 });
 
 export const saveTokens = internalMutation({
-  args: {
-    connectionId: v.id("googleDriveConnections"),
-    accessTokenCipher: v.string(),
-    refreshTokenCipher: v.optional(v.string()),
-    expiresAt: v.number(),
-  },
-  handler: async (ctx, { connectionId, refreshTokenCipher, ...tokens }) => {
-    if (!(await ctx.db.get(connectionId))) return;
-    await ctx.db.patch(connectionId, {
-      ...tokens,
-      ...(refreshTokenCipher ? { refreshTokenCipher } : {}),
-      signInLostAt: undefined,
-    });
-  },
+  args: { connectionId: v.id("googleDriveConnections"), ...googleTokenArgs },
+  handler: async (ctx, { connectionId, ...tokens }) =>
+    await saveGoogleTokens(ctx, connectionId, tokens),
 });
 
 /** Google no longer accepts the account's sign-in: stop asking, and say so in Settings. */
 export const markSignInLost = internalMutation({
   args: { connectionId: v.id("googleDriveConnections") },
-  handler: async (ctx, args) => {
-    const row = await ctx.db.get(args.connectionId);
-    if (row && row.signInLostAt === undefined) {
-      await ctx.db.patch(row._id, { signInLostAt: Date.now() });
-    }
-  },
+  handler: async (ctx, args) => await markGoogleSignInLost(ctx, args.connectionId),
 });
 
 export class DriveSignInError extends Error {}
@@ -377,35 +252,16 @@ export async function accessTokenFor(
     { connectionId },
   );
   if (!row) throw new DriveSignInError("This Google Drive is no longer connected.");
-  if (row.expiresAt - Date.now() > freshFor) return await decryptSecret(row.accessTokenCipher);
-  const response = await fetch(googleUrls().token, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      ...clientFields(),
-      grant_type: "refresh_token",
-      refresh_token: await decryptSecret(row.refreshTokenCipher),
-    }).toString(),
+  const token = await renewGoogleToken(row, freshFor, {
+    lost: () => ctx.runMutation(internal.googleDrive.markSignInLost, { connectionId }),
+    save: (tokens) => ctx.runMutation(internal.googleDrive.saveTokens, { connectionId, ...tokens }),
   });
-  const token = (response.ok ? await response.json() : {}) as Partial<GoogleTokens>;
-  if (!token.access_token) {
-    // A 400 or 401 means the sign-in was taken back (or ran out); anything else may pass.
-    if (response.status === 400 || response.status === 401) {
-      await ctx.runMutation(internal.googleDrive.markSignInLost, { connectionId });
-    }
+  if (token === null) {
     throw new DriveSignInError(
       "Google no longer accepts this account's sign-in. Connect Google Drive again in Settings.",
     );
   }
-  await ctx.runMutation(internal.googleDrive.saveTokens, {
-    connectionId,
-    accessTokenCipher: await encryptSecret(token.access_token),
-    ...(token.refresh_token
-      ? { refreshTokenCipher: await encryptSecret(token.refresh_token) }
-      : {}),
-    expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-  });
-  return token.access_token;
+  return token;
 }
 
 // Reading Drive.
@@ -493,11 +349,7 @@ async function listAll(
 export const mine = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await findMine(ctx, args.organizationId, userId);
-    if (!row) {
-      throw new ConvexError({ code: "not_connected", message: "Connect your Google Drive first." });
-    }
+    const row = await requireConnection(ctx, "googleDriveConnections", args.organizationId);
     return { row, folders: await foldersOf(ctx, row._id) };
   },
 });
@@ -805,11 +657,7 @@ export const removeFolder = mutation({
 export const setAutoImport = mutation({
   args: { organizationId: v.string(), autoImport: v.boolean() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await findMine(ctx, args.organizationId, userId);
-    if (!row) {
-      throw new ConvexError({ code: "not_connected", message: "Connect your Google Drive first." });
-    }
+    const row = await requireConnection(ctx, "googleDriveConnections", args.organizationId);
     // Switched back on: from now, not everything added while it was off. The next check
     // starts Drive's changes afresh.
     await ctx.db.patch(row._id, {
@@ -839,7 +687,7 @@ export const watchedFolders = internalQuery({
 export const check = internalAction({
   args: { connectionId: v.id("googleDriveConnections") },
   handler: async (ctx, args) => {
-    if (!ready()) return;
+    if (!googleReady()) return;
     const row = await ctx.runQuery(internal.googleDrive.connection, args);
     if (!row || row.signInLostAt !== undefined || !row.autoImport) return;
     const folders = await ctx.runQuery(internal.googleDrive.watchedFolders, args);
@@ -902,7 +750,7 @@ export const watching = internalQuery({
 export const sweep = internalAction({
   args: {},
   handler: async (ctx) => {
-    if (!ready()) return;
+    if (!googleReady()) return;
     for (const row of await ctx.runQuery(internal.googleDrive.watching, {})) {
       if (row.signInLostAt !== undefined || !row.autoImport) continue;
       await ctx.scheduler.runAfter(0, internal.googleDrive.check, { connectionId: row._id });
@@ -957,78 +805,22 @@ export const startImport = internalMutation({
         .take(10)
     ).find((one) => one.contentHash === file.contentHash);
     if (before && before.status !== "failed") return "already";
-    const base = {
-      organizationId,
-      connectionId: connection._id,
-      fileId: file.fileId,
-      name: file.name,
-      contentHash: file.contentHash,
-      size: file.size,
-      modifiedAt: file.modifiedAt,
-    };
-    if (file.contentHash) {
-      const same = (
-        await ctx.db
-          .query("googleDriveImports")
-          .withIndex("by_hash", (q) =>
-            q.eq("organizationId", organizationId).eq("contentHash", file.contentHash),
-          )
-          .take(10)
-      ).find((one) => one.status === "done" || one.status === "importing");
-      if (same) {
-        const fields = {
-          ...base,
-          status: "duplicate" as const,
-          ...(same.uploadId ? { uploadId: same.uploadId } : {}),
-          error: undefined,
-        };
-        if (before) await ctx.db.patch(before._id, fields);
-        else await ctx.db.insert("googleDriveImports", fields);
-        return "duplicate";
-      }
-    }
-    const key = await freeUploadKey(ctx, organizationId, "Uploads/Google Drive/", file.name);
-    const importId =
-      before?._id ?? (await ctx.db.insert("googleDriveImports", { ...base, status: "importing" }));
-    const queued = await enqueueJob(ctx, {
-      organizationId,
-      stepId: "storage-upload-s3",
-      input: {
-        file_url: downloadUrl(file.fileId),
-        // The toolkit names files by their key in the bucket: the team's own folder.
-        filename: `${teamFolder(organizationId)}${key}`,
+    return await startCloudImport(ctx, {
+      table: "googleDriveImports",
+      before,
+      fields: {
+        organizationId,
+        connectionId: connection._id,
+        fileId: file.fileId,
+        name: file.name,
+        contentHash: file.contentHash,
+        size: file.size,
+        modifiedAt: file.modifiedAt,
       },
-      createdBy: connection.userId,
-    });
-    if (!queued.ok) {
-      await ctx.db.patch(importId, {
-        status: "failed",
-        error:
-          queued.code === "no_toolkit"
-            ? "Connect your toolkit first, so there is somewhere for files to go."
-            : queued.message,
-      });
-      return "no_toolkit";
-    }
-    const uploadId = await ctx.db.insert("uploads", {
-      organizationId,
-      key,
-      fileName: file.name,
       contentType: file.contentType,
-      size: file.size,
-      status: "uploading",
+      fileUrl: downloadUrl(file.fileId),
       createdBy: connection.userId,
-      source: "google_drive",
     });
-    await ctx.db.patch(queued.jobId, { googleDriveImportId: importId });
-    await ctx.db.patch(importId, {
-      status: "importing",
-      uploadId,
-      jobId: queued.jobId,
-      error: undefined,
-    });
-    await pump(ctx, organizationId);
-    return "started";
   },
 });
 
@@ -1055,44 +847,11 @@ export async function googleDriveDownloadHeaders(
   };
 }
 
-/**
- * The toolkit finished (or gave up on) a file's job. A finished one becomes a ready
- * upload: it joins the library, its details are read, and upload automations start.
- */
-export async function onGoogleDriveJobFinished(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  ok: boolean,
-  error: string | null,
-): Promise<void> {
-  if (!job.googleDriveImportId) return;
-  const found = await ctx.db.get(job.googleDriveImportId);
-  if (!found || found.jobId !== job._id) return;
-  const upload = found.uploadId ? await ctx.db.get(found.uploadId) : null;
-  if (!ok || !upload) {
-    await ctx.db.patch(found._id, {
-      status: "failed",
-      error: error ?? "The file could not be brought in.",
-    });
-    if (upload && upload.status === "uploading") await ctx.db.delete(upload._id);
-    return;
-  }
-  await ctx.db.patch(found._id, { status: "done" });
-  if (upload.status === "ready") return;
-  await ctx.db.patch(upload._id, { status: "ready" });
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
-}
-
 /** What the team already brought in, so a scan can count what is new. */
 export const brought = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const imports = await ctx.db
-      .query("googleDriveImports")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .order("desc")
-      .take(2000);
+    const imports = await latestOnTeam(ctx, "googleDriveImports", args.organizationId, 2000);
     const live = imports.filter((one) => one.status !== "failed");
     return {
       files: live.map((one) => `${one.fileId}:${one.contentHash}`),

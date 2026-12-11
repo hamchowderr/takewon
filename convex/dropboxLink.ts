@@ -1,11 +1,9 @@
-import { ConvexError, v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { requireMember } from "./lib/authz";
 import { encryptSecret } from "./lib/crypto";
-import {} from "./lib/dropbox";
+import { takeLinkStart, requireConnection, refuseAccount } from "./lib/connections";
 import {
-  START_TTL_MS,
   apiBase,
   findMine,
   foldersOf,
@@ -20,16 +18,7 @@ import {
 /** Uses up a started sign-in. Null when it is unknown or too old. */
 export const takeStart = internalMutation({
   args: { nonce: v.string() },
-  handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("dropboxLinkStarts")
-      .withIndex("by_nonce", (q) => q.eq("nonce", args.nonce))
-      .unique();
-    if (!row) return null;
-    await ctx.db.delete(row._id);
-    if (Date.now() - row.createdAt > START_TTL_MS) return null;
-    return { organizationId: row.organizationId, userId: row.userId };
-  },
+  handler: async (ctx, args) => await takeLinkStart(ctx, "dropboxLinkStarts", args.nonce),
 });
 
 /** Saves a Dropbox a member connected. Returns how it went, for Settings. */
@@ -47,20 +36,15 @@ export const saveConnection = internalMutation({
   },
   returns: v.string(),
   handler: async (ctx, args) => {
-    const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
-      userId: args.userId,
-      organizationId: args.organizationId,
-    });
-    if (!role) return "not_member";
-    // One Dropbox belongs to one team, so each file has one home.
-    const elsewhere = await ctx.db
-      .query("dropboxConnections")
-      .withIndex("by_account", (q) => q.eq("accountId", args.accountId))
-      .take(10);
-    for (const one of elsewhere) {
-      if (one.organizationId !== args.organizationId) return "taken";
-      if (one.userId !== args.userId) return "taken_here";
-    }
+    const refused = await refuseAccount(
+      ctx,
+      args,
+      await ctx.db
+        .query("dropboxConnections")
+        .withIndex("by_account", (q) => q.eq("accountId", args.accountId))
+        .take(10),
+    );
+    if (refused) return refused;
     const mine = await findMine(ctx, args.organizationId, args.userId);
     // The same Dropbox signing in again keeps its folders; another one starts over.
     const same = mine?.accountId === args.accountId ? mine : null;
@@ -156,11 +140,7 @@ export const patchConnection = internalMutation({
 export const mine = internalQuery({
   args: { organizationId: v.string() },
   handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await findMine(ctx, args.organizationId, userId);
-    if (!row) {
-      throw new ConvexError({ code: "not_connected", message: "Connect your Dropbox first." });
-    }
+    const row = await requireConnection(ctx, "dropboxConnections", args.organizationId);
     return { row, folders: await foldersOf(ctx, row._id) };
   },
 });

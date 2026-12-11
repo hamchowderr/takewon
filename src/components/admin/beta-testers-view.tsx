@@ -3,14 +3,11 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
-import { Search } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ItemBadge, ItemList, ItemRow, MetaLine } from "@/components/ui/item-list";
-import { Segmented } from "@/components/ui/segmented";
 import {
   Sheet,
   SheetContent,
@@ -22,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 import { dayAndTime, exactly } from "@/lib/when";
 
+import { PagedList, SearchAndFilter, StatusCounts } from "./email-list";
 import { OperatorOnly } from "./operator-only";
 
 type Status = "applied" | "invited" | "joined";
@@ -76,92 +74,62 @@ function BetaTesters() {
         </p>
       </div>
 
-      <dl className="flex flex-wrap gap-x-10 gap-y-3">
-        {(Object.keys(BETA_STATUS) as Status[]).map((key) => (
-          <div key={key} className="flex flex-col gap-0.5">
-            <dt className="text-muted-foreground text-sm">{BETA_STATUS[key].label}</dt>
-            <dd className="text-2xl font-semibold tabular-nums">
-              {counts ? counts[key].toLocaleString() : "–"}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <StatusCounts statuses={BETA_STATUS} counts={counts} />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative sm:w-80">
-          <Search
-            aria-hidden="true"
-            className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
-          />
-          <Input
-            aria-label="Search by email"
-            placeholder="Search by email"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <Segmented
-          aria-label="Show"
-          value={filter}
-          onValueChange={setFilter}
-          options={[
-            { value: "all", label: "All" },
-            { value: "applied", label: "Waiting" },
-            { value: "invited", label: "Invited" },
-            { value: "joined", label: "Joined" },
-          ]}
-          className="sm:max-w-md"
-        />
+      <SearchAndFilter
+        search={search}
+        onSearch={setSearch}
+        filter={filter}
+        onFilter={setFilter}
+        options={[
+          { value: "all", label: "All" },
+          { value: "applied", label: "Waiting" },
+          { value: "invited", label: "Invited" },
+          { value: "joined", label: "Joined" },
+        ]}
+      >
         {waiting.length > 0 && (
           <Button size="sm" className="sm:ml-auto" onClick={() => void inviteWaiting()}>
             {waiting.length === 1 ? "Invite 1 waiting" : `Invite ${waiting.length} waiting`}
           </Button>
         )}
-      </div>
+      </SearchAndFilter>
 
-      {status === "LoadingFirstPage" ? (
-        <Skeleton className="h-48 rounded-xl" />
-      ) : results.length === 0 ? (
-        <p className="bg-surface text-muted-foreground rounded-xl p-6 text-sm">
-          {typed
-            ? `No address starts with "${typed}".`
-            : "Nobody yet. Sign-ups from the website's beta form land here."}
-        </p>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <ItemList label="Beta testers">
-            {results.map((row) => (
-              <ItemRow
-                key={row._id}
-                name={row.name}
-                onOpen={() => setOpen(row._id)}
-                openLabel={`${row.name}, ${row.email}, ${BETA_STATUS[row.status].label}`}
-                meta={
-                  <MetaLine>
-                    <span>{row.email}</span>
-                    {row.source && <span>From {row.source}</span>}
-                    {row.newsletter && <span>Asked for news</span>}
-                    <span title={exactly(row.appliedAt)}>
-                      Signed up {dayAndTime(row.appliedAt)}
-                    </span>
-                  </MetaLine>
-                }
-                badges={
-                  <ItemBadge dot={BETA_STATUS[row.status].dot}>
-                    {BETA_STATUS[row.status].label}
-                  </ItemBadge>
-                }
-              />
-            ))}
-          </ItemList>
-          {status === "CanLoadMore" && (
-            <Button variant="outline" size="sm" className="self-start" onClick={() => loadMore(50)}>
-              Show more
-            </Button>
-          )}
-        </div>
-      )}
+      <PagedList
+        status={status}
+        empty={
+          results.length === 0
+            ? typed
+              ? `No address starts with "${typed}".`
+              : "Nobody yet. Sign-ups from the website's beta form land here."
+            : null
+        }
+        onMore={() => loadMore(50)}
+      >
+        <ItemList label="Beta testers">
+          {results.map((row) => (
+            <ItemRow
+              key={row._id}
+              name={row.name}
+              onOpen={() => setOpen(row._id)}
+              openLabel={`${row.name}, ${row.email}, ${BETA_STATUS[row.status].label}`}
+              meta={
+                <MetaLine>
+                  <span>{row.email}</span>
+                  {row.source && <span>From {row.source}</span>}
+                  {row.newsletter && <span>Asked for news</span>}
+                  <span title={exactly(row.appliedAt)}>Signed up {dayAndTime(row.appliedAt)}</span>
+                </MetaLine>
+              }
+              badges={
+                <ItemBadge dot={BETA_STATUS[row.status].dot}>
+                  {BETA_STATUS[row.status].label}
+                </ItemBadge>
+              }
+            />
+          ))}
+        </ItemList>
+      </PagedList>
 
       <Sheet open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
