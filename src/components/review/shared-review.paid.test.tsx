@@ -195,11 +195,23 @@ describe("a review shared with a client", () => {
     signedAs();
     const first = open(room({ verdict: { name: "Riley", approved: false, at: 1 } }));
     expect(screen.getByRole("status")).toHaveTextContent("Riley asked for changes");
+    expect(screen.getByRole("button", { name: "Ask for changes" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Approve" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     first.unmount();
 
     const second = open(room({ allowVerdict: false }));
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     second.unmount();
+
+    const third = open(room({ status: "rejected" }));
+    expect(screen.getByText("The team is making changes")).toBeVisible();
+    third.unmount();
 
     open(room({ status: "approved" }));
     expect(screen.getByText("Approved by the team")).toBeVisible();
