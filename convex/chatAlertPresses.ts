@@ -1,11 +1,12 @@
 import { v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalQuery } from "./_generated/server";
 import { decisionOf, slackToolAnswer } from "./lib/chatAlerts/chatFormats";
 import { decryptSecret } from "./lib/crypto";
 import { signingSecretOf } from "./lib/slackApp";
-import { emailOf, postEphemeral } from "./lib/slackApi";
+import { postEphemeral } from "./lib/slackApi";
+import { slackMemberOf } from "./lib/slackMember";
 import { slackSigned } from "./lib/slackSignature";
 
 // Approve and Send back pressed on an alert in Slack or Discord. Each app says who
@@ -113,19 +114,7 @@ export const slackPress = internalAction({
       await tell("That approval is no longer in the dashboard.");
       return;
     }
-    const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
-      organizationId: connection.organizationId,
-    });
-    // Linked by hand in Settings, or else known by their Slack email.
-    const linkedUserId: string | null = await ctx.runQuery(internal.slack.linkedUserOf, {
-      organizationId: connection.organizationId,
-      slackTeamId: connection.slackTeamId,
-      slackUserId: args.slackUserId,
-    });
-    const linked = linkedUserId ? team.members.find((one) => one.userId === linkedUserId) : null;
-    const email = linked ? null : await emailOf(token, args.slackUserId);
-    const member =
-      linked ?? (email ? team.members.find((one) => one.email.toLowerCase() === email) : null);
+    const { member, email } = await slackMemberOf(ctx, connection, token, args.slackUserId);
     if (!member) {
       await tell(
         email
