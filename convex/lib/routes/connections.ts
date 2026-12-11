@@ -16,6 +16,7 @@ import { settingsUrl as zoomSettingsUrl } from "../../zoom";
 import { slackSettingsUrl } from "../slackApp";
 import { settingsUrl as microsoftSettingsUrl } from "../microsoftGraph";
 import type { HttpRouter } from "convex/server";
+import { failedHow, signInReturn } from "./signInReturn";
 
 export function connectionRoutes(http: HttpRouter): void {
   // The upload page as a Discord Activity (discordActivity.ts) reaches these through
@@ -60,26 +61,14 @@ export function connectionRoutes(http: HttpRouter): void {
   http.route({
     path: "/discord/callback",
     method: "GET",
-    handler: httpAction(async (ctx, request) => {
-      const url = new URL(request.url);
-      const code = url.searchParams.get("code");
-      const state = url.searchParams.get("state");
-      let location: string;
-      if (!code || !state) {
-        location = settingsUrl(
-          url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
-        );
-      } else {
-        location = await ctx.runAction(internal.discord.finishLink, {
-          code,
-          state,
-          ...(url.searchParams.get("guild_id")
-            ? { guildId: url.searchParams.get("guild_id")! }
-            : {}),
-        });
-      }
-      return new Response(null, { status: 302, headers: { location } });
-    }),
+    handler: signInReturn((ctx, code, state, url) => {
+      const guildId = url.searchParams.get("guild_id");
+      return ctx.runAction(internal.discord.finishLink, {
+        code,
+        state,
+        ...(guildId ? { guildId } : {}),
+      });
+    }, settingsUrl),
   });
 
   // Discord sends people back here from the Linked Roles sign-in that /discord/linked-role
@@ -87,18 +76,10 @@ export function connectionRoutes(http: HttpRouter): void {
   http.route({
     path: "/discord/role-callback",
     method: "GET",
-    handler: httpAction(async (ctx, request) => {
-      const url = new URL(request.url);
-      const code = url.searchParams.get("code");
-      const state = url.searchParams.get("state");
-      const location =
-        code && state
-          ? await ctx.runAction(internal.discordLinkedRole.finish, { code, state })
-          : rolePageUrl(
-              url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
-            );
-      return new Response(null, { status: 302, headers: { location } });
-    }),
+    handler: signInReturn(
+      (ctx, code, state) => ctx.runAction(internal.discordLinkedRole.finish, { code, state }),
+      rolePageUrl,
+    ),
   });
 
   // Slack sends people back here after they add the dashboard's Slack app, or sign in
@@ -106,36 +87,20 @@ export function connectionRoutes(http: HttpRouter): void {
   http.route({
     path: "/slack/callback",
     method: "GET",
-    handler: httpAction(async (ctx, request) => {
-      const url = new URL(request.url);
-      const code = url.searchParams.get("code");
-      const state = url.searchParams.get("state");
-      const location =
-        code && state
-          ? await ctx.runAction(internal.slackOAuth.finish, { code, state })
-          : slackSettingsUrl(
-              url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
-            );
-      return new Response(null, { status: 302, headers: { location } });
-    }),
+    handler: signInReturn(
+      (ctx, code, state) => ctx.runAction(internal.slackOAuth.finish, { code, state }),
+      slackSettingsUrl,
+    ),
   });
 
   // Zoom sends people back here after they connect their Zoom account from Settings.
   http.route({
     path: "/zoom/callback",
     method: "GET",
-    handler: httpAction(async (ctx, request) => {
-      const url = new URL(request.url);
-      const code = url.searchParams.get("code");
-      const state = url.searchParams.get("state");
-      const location =
-        code && state
-          ? await ctx.runAction(internal.zoom.finishLink, { code, state })
-          : zoomSettingsUrl(
-              url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused",
-            );
-      return new Response(null, { status: 302, headers: { location } });
-    }),
+    handler: signInReturn(
+      (ctx, code, state) => ctx.runAction(internal.zoom.finishLink, { code, state }),
+      zoomSettingsUrl,
+    ),
   });
 
   // Zoom's events: finished cloud recordings, the app being removed, and Zoom checking the
@@ -168,26 +133,20 @@ export function connectionRoutes(http: HttpRouter): void {
   http.route({
     path: "/google-meet/callback",
     method: "GET",
-    handler: httpAction(async (ctx, request) => {
-      const url = new URL(request.url);
-      const code = url.searchParams.get("code");
-      const state = url.searchParams.get("state");
-      // A Google Drive sign-in uses the same Google app and comes back here too.
-      const forDrive = state?.startsWith(DRIVE_STATE_PREFIX) ?? false;
-      const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
-      const location =
-        code && state
-          ? forDrive
-            ? await ctx.runAction(internal.googleDrive.finishLink, {
-                code,
-                nonce: state.slice(DRIVE_STATE_PREFIX.length),
-              })
-            : await ctx.runAction(internal.googleMeet.finishLink, { code, state })
-          : forDrive
-            ? googleDriveSettingsUrl(failed)
-            : googleMeetSettingsUrl(failed);
-      return new Response(null, { status: 302, headers: { location } });
-    }),
+    handler: signInReturn(
+      (ctx, code, state) =>
+        // A Google Drive sign-in uses the same Google app and comes back here too.
+        state.startsWith(DRIVE_STATE_PREFIX)
+          ? ctx.runAction(internal.googleDrive.finishLink, {
+              code,
+              nonce: state.slice(DRIVE_STATE_PREFIX.length),
+            })
+          : ctx.runAction(internal.googleMeet.finishLink, { code, state }),
+      (failed, url) =>
+        url.searchParams.get("state")?.startsWith(DRIVE_STATE_PREFIX)
+          ? googleDriveSettingsUrl(failed)
+          : googleMeetSettingsUrl(failed),
+    ),
   });
 
   // Microsoft sends people back here after they connect their Microsoft 365 account.
@@ -201,7 +160,7 @@ export function connectionRoutes(http: HttpRouter): void {
       // Sign-ins started from the Teams and OneDrive settings pages come back here too.
       const forTeams = state?.startsWith(TEAMS_STATE_PREFIX) ?? false;
       const forOneDrive = state?.startsWith(ONEDRIVE_STATE_PREFIX) ?? false;
-      const failed = url.searchParams.get("error") === "access_denied" ? "cancelled" : "refused";
+      const failed = failedHow(url);
       if (forOneDrive) {
         if (!code) {
           logRefusal(
