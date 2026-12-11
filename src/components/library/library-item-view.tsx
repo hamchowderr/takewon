@@ -4,284 +4,38 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { formatMoment } from "@takewon/automation-core";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { ArrowLeft, AudioLines, Bot, Copy, Play, Trash2, X } from "lucide-react";
+import { ArrowLeft, Copy, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { CopyLookFromUpload } from "@/components/looks/look-study";
 import { UploadFrame } from "@/components/uploads/upload-media";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/catalog";
-import { followedMessage } from "@/components/library/followed";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
-import { CarouselView } from "./carousel-view";
 import { FileRuns } from "./file-runs";
 import { Thumbnails } from "./thumbnails";
-import { SubtitleText, TranscriptDownload } from "./transcript-files";
-import { LanguagePicker, ORIGINAL, TranslatedWords } from "./translations";
+import { ORIGINAL } from "./translations";
 import { UploadStoryboard } from "@/components/storyboard/storyboard-view";
 import { PlatformTag } from "@/components/platform-tag";
-import { KIND_LABELS, ShortId, sourceLabel, StarRating, useLibraryLinks } from "./library-media";
-import { PickList } from "@/components/ui/pick-list";
-import { Segmented } from "@/components/ui/segmented";
-import { FileFacts, fileFacts } from "./file-facts";
-import { VideoBrief } from "./video-brief";
+import { KIND_LABELS, ShortId, sourceLabel, useLibraryLinks } from "./library-media";
 import { StoredElsewhere } from "./stored-elsewhere";
-import { TranscriptWait } from "./transcript-wait";
-import { transcriptState, WorkRow, type Work } from "./work-status";
-
-type Tab = "words" | "storyboard" | "thumbnails" | "made" | "runs" | "details";
-
-/** Wraps each place the search words appear in a highlight. */
-function marked(text: string, words: string[]): ReactNode {
-  if (words.length === 0) return text;
-  const escaped = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const parts = text.split(new RegExp(`(${escaped.join("|")})`, "gi"));
-  return parts.map((part, index) =>
-    index % 2 === 1 ? (
-      <mark key={index} className="rounded-sm bg-amber-200/70 px-0.5 text-inherit">
-        {part}
-      </mark>
-    ) : (
-      <Fragment key={index}>{part}</Fragment>
-    ),
-  );
-}
-
-function TagEditor({ itemId, tags }: { itemId: Id<"libraryItems">; tags: string[] }) {
-  const setTags = useMutation(api.library.setTags);
-  const [typed, setTyped] = useState("");
-  async function save(next: string[]) {
-    try {
-      await setTags({ itemId, tags: next });
-    } catch (caught) {
-      toast.error(errorMessage(caught, "The tags could not be saved."));
-    }
-  }
-  return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-      {tags.length > 0 && (
-        <ul className="contents" aria-label="Tags">
-          {tags.map((tag) => (
-            <li
-              key={tag}
-              className="bg-muted flex items-center gap-1 rounded-md py-0.5 pr-1 pl-2 text-xs"
-            >
-              {tag}
-              <button
-                type="button"
-                className="hover:bg-background rounded p-0.5"
-                aria-label={`Remove the tag ${tag}`}
-                onClick={() => void save(tags.filter((one) => one !== tag))}
-              >
-                <X className="size-3" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form
-        className="min-w-32 flex-1"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const added = typed
-            .split(",")
-            .map((tag) => tag.trim())
-            .filter(Boolean);
-          if (added.length === 0) return;
-          setTyped("");
-          void save([...tags, ...added]);
-        }}
-      >
-        <Input
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          placeholder="Add a tag and press Enter"
-          aria-label="Add a tag"
-          className="h-8"
-        />
-      </form>
-    </div>
-  );
-}
-
-function Title({ itemId, title }: { itemId: Id<"libraryItems">; title: string }) {
-  const rename = useMutation(api.library.rename);
-  const [editing, setEditing] = useState<string | null>(null);
-  async function save() {
-    const next = editing?.trim();
-    setEditing(null);
-    if (!next || next === title) return;
-    try {
-      const result = await rename({ itemId, title: next });
-      if (result?.followed) toast.success(followedMessage(result.followed));
-    } catch (caught) {
-      toast.error(errorMessage(caught, "The name could not be changed."));
-    }
-  }
-  if (editing !== null) {
-    return (
-      <input
-        autoFocus
-        value={editing}
-        aria-label="Name"
-        onChange={(event) => setEditing(event.target.value)}
-        onBlur={() => void save()}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-          if (event.key === "Escape") setEditing(null);
-        }}
-        className="focus-visible:ring-ring/50 bg-surface w-full rounded-md px-2 py-1 text-xl font-semibold tracking-tight outline-none focus-visible:ring-2"
-      />
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={() => setEditing(title)}
-      className="hover:bg-surface -mx-2 rounded-md px-2 py-1 text-left text-xl font-semibold tracking-tight"
-      aria-label={`Rename ${title}`}
-    >
-      {title}
-    </button>
-  );
-}
-
-function RunMenu({ itemId, teamId }: { itemId: Id<"libraryItems">; teamId: string }) {
-  const automations = useQuery(api.automations.list, { organizationId: teamId });
-  const runAutomation = useAction(api.library.runAutomation);
-  const router = useRouter();
-  const [running, setRunning] = useState(false);
-  async function run(automationId: Id<"automations">, name: string) {
-    setRunning(true);
-    try {
-      const runId = await runAutomation({ itemId, automationId });
-      toast.success(`${name} is running on this file.`, {
-        action: {
-          label: "Open the run",
-          onClick: () => router.push(`/automations/${automationId}/runs/${runId}`),
-        },
-      });
-    } catch (caught) {
-      toast.error(errorMessage(caught, "The automation could not start."));
-    } finally {
-      setRunning(false);
-    }
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="secondary" size="sm" disabled={running}>
-          <Play />
-          Run an automation
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
-        <DropdownMenuLabel>Runs the published version</DropdownMenuLabel>
-        {automations === undefined ? (
-          <DropdownMenuItem disabled>Loading…</DropdownMenuItem>
-        ) : automations.length === 0 ? (
-          <DropdownMenuItem asChild>
-            <Link href="/automations">Make an automation first</Link>
-          </DropdownMenuItem>
-        ) : (
-          automations.map((automation) => (
-            <DropdownMenuItem
-              key={automation._id}
-              onSelect={() => void run(automation._id, automation.name)}
-            >
-              {automation.name}
-            </DropdownMenuItem>
-          ))
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/**
- * Who a file is for: the team itself or one of its clients. Files an automation made for a
- * client come in set; this changes it, and files made from this one follow. Nothing shows
- * until the team has a client.
- */
-function ClientFact({
-  itemId,
-  teamId,
-  client,
-}: {
-  itemId: Id<"libraryItems">;
-  teamId: string;
-  client: { _id: Id<"clients">; name: string } | null;
-}) {
-  const clients = useQuery(api.clients.list, { organizationId: teamId });
-  const setClient = useMutation(api.library.setClient);
-  if (!clients || clients.length === 0) return null;
-
-  async function onChange(value: string) {
-    try {
-      await setClient({ itemId, clientId: value ? (value as Id<"clients">) : null });
-    } catch (caught) {
-      toast.error(errorMessage(caught, "That could not be changed."));
-    }
-  }
-
-  return (
-    <Fact label="Client">
-      <PickList
-        aria-label="Client"
-        size="sm"
-        className="max-w-44"
-        value={client?._id ?? ""}
-        onChange={(next) => void onChange(next)}
-        options={[
-          { value: "", label: "Your team" },
-          ...clients.map((one) => ({ value: one._id, label: one.name })),
-        ]}
-      />
-    </Fact>
-  );
-}
-
-/** One row of the details: its name on the left, its value beside it. */
-function Fact({ label, id, children }: { label: string; id?: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground self-start py-1.5" id={id}>
-        {label}
-      </dt>
-      <dd className="flex min-h-8 min-w-0 items-center">{children}</dd>
-    </>
-  );
-}
+import { WorkRow } from "./work-status";
+import { RunMenu, Title } from "./library-item-facts";
+import {
+  DeleteItemDialog,
+  DetailsTab,
+  ItemPlayer,
+  itemWorks,
+  type Tab,
+} from "./library-item-panels";
+import { WordsTab } from "./library-words";
 
 export function LibraryItemView({
   itemId,
@@ -295,7 +49,6 @@ export function LibraryItemView({
   const team = useActiveTeam();
   const router = useRouter();
   const item = useQuery(api.library.get, { itemId });
-  const setRating = useMutation(api.library.setRating);
   const remove = useMutation(api.library.remove);
   const deleteFiles = useAction(api.files.remove);
   const linkFor = useAction(api.storage.linkFor);
@@ -333,17 +86,6 @@ export function LibraryItemView({
     if (element.readyState > 0) go();
     else element.addEventListener("loadedmetadata", go, { once: true });
   }, [url, at]);
-
-  const words = find
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((word) => word.length > 1);
-  const pieces = item?.pieces ?? [];
-  const shownPieces =
-    words.length > 0
-      ? pieces.filter((piece) => words.some((word) => piece.text.toLowerCase().includes(word)))
-      : pieces;
-  const playing = pieces.findLast((piece) => piece.start <= now)?.start;
 
   async function copyLink(uploadId: Id<"uploads">) {
     try {
@@ -388,107 +130,21 @@ export function LibraryItemView({
   // A caption file (SRT, WebVTT, ASS) shows its lines the same way; a line opens the video
   // it captions at that moment.
   const captions = item.captionFormat !== null;
-  const captionsFor = item.captionsFor;
   const hasWords = speaks || captions;
   const hasStoryboard = item.source === "upload" && speaks && !captions;
   // Thumbnails have their own tab, a row per version; everything else made from it is
   // under Made from this.
   const thumbnails = item.children.filter((child) => child.thumbnail);
   const made = item.children.filter((child) => !child.thumbnail);
-  const wordsReady = item.searchable === "ready" && pieces.length > 0;
   // Details come first: what the file is, then its words and what was made from it.
   // Opened from a search (at a moment, or for words) it goes straight to the words.
   const openTab =
     tab ?? (hasWords && (at !== undefined || search !== undefined) ? "words" : "details");
 
-  // What is being done with the file in the background, each with its own colour.
-  const said = transcriptState(item.searchable);
-  const works: Work[] = [];
-  if (hasWords) {
-    works.push({
-      label: captions ? "Caption lines" : "Transcript and SRT",
-      state: said,
-      note:
-        said === "ready" && pieces.length === 0
-          ? captions
-            ? "No lines in it"
-            : "Nothing was said"
-          : said === "waiting"
-            ? "Not asked for"
-            : undefined,
-      onOpen: () => setTab("words"),
-    });
-  }
-  if (hasStoryboard) {
-    works.push({
-      label: "Storyboard",
-      ...(said !== "ready"
-        ? { state: "waiting" as const, note: "Waits for the transcript" }
-        : item.storyboardDrafted
-          ? { state: "ready" as const }
-          : pieces.length === 0
-            ? { state: "waiting" as const, note: "Nothing was said" }
-            : { state: "working" as const }),
-      onOpen: () => setTab("storyboard"),
-    });
-  }
-  for (const one of translations) {
-    works.push({
-      label: `${one.name} subtitles`,
-      state: one.status,
-      onOpen: () => {
-        setLanguage(one.language);
-        setTab("words");
-      },
-    });
-  }
-  if (item.broll?.looked) {
-    works.push({
-      label: "B-Roll check",
-      state: item.broll.looked,
-      onOpen: () => setTab("details"),
-    });
-  }
-
-  const player = item.inCarousel ? (
-    <CarouselView itemId={item._id} organizationId={team.id} />
-  ) : item.kind === "video" ? (
-    url ? (
-      <video
-        ref={media}
-        src={url}
-        controls
-        playsInline
-        preload="metadata"
-        onTimeUpdate={(event) => setNow(event.currentTarget.currentTime)}
-        className="max-h-[60dvh] w-full rounded-xl bg-black lg:max-h-[calc(100dvh-12rem)]"
-        data-testid="library-player"
-      />
-    ) : (
-      <Skeleton className="aspect-video w-full rounded-xl" />
-    )
-  ) : item.kind === "audio" ? (
-    <div className="bg-surface flex aspect-[3/1] w-full flex-col items-center justify-center gap-5 rounded-xl p-6">
-      <AudioLines className="text-muted-foreground size-10" aria-hidden="true" />
-      {url && (
-        <audio
-          ref={media}
-          src={url}
-          controls
-          preload="metadata"
-          onTimeUpdate={(event) => setNow(event.currentTarget.currentTime)}
-          className="w-full max-w-lg"
-          data-testid="library-player"
-        />
-      )}
-    </div>
-  ) : (
-    <UploadFrame
-      kind={item.kind}
-      url={url}
-      className="max-h-[calc(100dvh-12rem)] min-h-60 rounded-xl [aspect-ratio:auto]"
-    />
-  );
+  const works = itemWorks(item, translations, (next, chosen) => {
+    if (chosen) setLanguage(chosen);
+    setTab(next);
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -587,7 +243,9 @@ export function LibraryItemView({
         >
           {/* The player stays put while the tabs beside it change; the storyboard has
               its own clips, so it takes the whole width. */}
-          <div className={cn("min-w-0", openTab === "storyboard" && "hidden")}>{player}</div>
+          <div className={cn("min-w-0", openTab === "storyboard" && "hidden")}>
+            <ItemPlayer item={item} url={url} teamId={team.id} media={media} onTime={setNow} />
+          </div>
           <div className="flex min-w-0 flex-col gap-4">
             <TabsList variant="line" className="h-9 max-w-full justify-start overflow-x-auto">
               <TabsTrigger value="details">Details</TabsTrigger>
@@ -625,153 +283,19 @@ export function LibraryItemView({
             >
               {hasWords && (
                 <TabsContent value="words">
-                  <section
-                    className="flex flex-col gap-3"
-                    aria-label={captions ? "What the captions say" : "What was said"}
-                  >
-                    {captions && captionsFor && (
-                      <p className="text-muted-foreground text-sm">
-                        Captions for{" "}
-                        <Link
-                          href={`/library/${captionsFor._id}`}
-                          className="text-foreground underline-offset-4 hover:underline"
-                        >
-                          {captionsFor.shortId} {captionsFor.title}
-                        </Link>
-                        . Pick a line to play it there.
-                      </p>
-                    )}
-                    {wordsReady && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Segmented
-                          aria-label="Show the words as"
-                          className="w-auto"
-                          value={shown}
-                          onValueChange={setShown}
-                          options={[
-                            { value: "read", label: "Text" },
-                            { value: "srt", label: "SRT" },
-                            { value: "vtt", label: "VTT" },
-                          ]}
-                        />
-                        <LanguagePicker
-                          itemId={item._id}
-                          translations={translations}
-                          value={translation ? translation.language : ORIGINAL}
-                          onValueChange={setLanguage}
-                        />
-                        {translation ? (
-                          translation.status === "ready" && (
-                            <TranscriptDownload
-                              pieces={translation.cues}
-                              title={item.title}
-                              language={translation.language}
-                            />
-                          )
-                        ) : (
-                          <TranscriptDownload pieces={pieces} title={item.title} />
-                        )}
-                      </div>
-                    )}
-                    {wordsReady && translation && (
-                      <TranslatedWords
-                        itemId={item._id}
-                        translation={translation}
-                        shown={shown}
-                        now={now}
-                        onSeek={captions ? undefined : seek}
-                        onRemoved={() => setLanguage(ORIGINAL)}
-                      />
-                    )}
-                    {!translation && wordsReady && shown === "read" && (
-                      <Input
-                        value={find}
-                        onChange={(event) => setFind(event.target.value)}
-                        placeholder="Find in this file"
-                        aria-label="Find in what was said"
-                        className="h-8 w-full"
-                      />
-                    )}
-                    {translation ? null : wordsReady && shown !== "read" ? (
-                      <SubtitleText pieces={pieces} format={shown} />
-                    ) : item.searchable === "ready" ? (
-                      shownPieces.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                          {pieces.length === 0
-                            ? captions
-                              ? "There are no captions in this file."
-                              : "Nothing was said in this file."
-                            : captions
-                              ? "Not in these captions."
-                              : "Not said in this file."}
-                        </p>
-                      ) : (
-                        <ol className="-mx-3 flex flex-col gap-0.5" data-testid="transcript">
-                          {shownPieces.map((piece) => {
-                            const line = (
-                              <>
-                                <span className="text-primary w-12 shrink-0 font-medium tabular-nums">
-                                  {formatMoment(piece.start)}
-                                </span>
-                                <span>{marked(piece.text, words)}</span>
-                              </>
-                            );
-                            const look = "flex w-full gap-3 rounded-lg px-3 py-2 text-left text-sm";
-                            return (
-                              <li key={piece.start}>
-                                {!captions ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => seek(piece.start)}
-                                    className={cn(
-                                      look,
-                                      "hover:bg-surface",
-                                      playing === piece.start && "bg-surface",
-                                    )}
-                                  >
-                                    {line}
-                                  </button>
-                                ) : captionsFor ? (
-                                  <Link
-                                    href={`/library/${captionsFor._id}?t=${Math.floor(piece.start)}`}
-                                    className={cn(look, "hover:bg-surface")}
-                                  >
-                                    {line}
-                                  </Link>
-                                ) : (
-                                  <div className={look}>{line}</div>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ol>
-                      )
-                    ) : said === "working" ? (
-                      // Everything brought in is transcribed by itself; an older file is caught up.
-                      captions ? (
-                        <p className="text-muted-foreground text-sm">Reading the caption file.</p>
-                      ) : (
-                        <TranscriptWait since={item.transcriptSince} duration={item.duration} />
-                      )
-                    ) : (
-                      <div className="bg-surface flex flex-col items-start gap-3 rounded-xl p-5">
-                        <p className="text-sm">
-                          {item.searchable === "failed"
-                            ? `The last try did not work${item.transcriptError ? `: ${item.transcriptError}` : "."}`
-                            : "The caption file has not been read yet."}
-                        </p>
-                        <Button size="sm" variant="secondary" onClick={() => void sendToSearch()}>
-                          <Bot />
-                          {item.searchable === "failed" ? "Try again" : "Read it"}
-                        </Button>
-                        {!captions && (
-                          <p className="text-muted-foreground text-xs">
-                            Transcribed once, so you can search what was said.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </section>
+                  <WordsTab
+                    item={item}
+                    translations={translations}
+                    translation={translation}
+                    onLanguage={setLanguage}
+                    shown={shown}
+                    onShown={setShown}
+                    find={find}
+                    onFind={setFind}
+                    now={now}
+                    seek={seek}
+                    sendToSearch={() => void sendToSearch()}
+                  />
                 </TabsContent>
               )}
 
@@ -825,162 +349,33 @@ export function LibraryItemView({
               <TabsContent value="details">
                 {/* One list of names and values, as Frame.io's Fields and Air's Details
                     panels: everything about the file at a glance, nothing to scroll. */}
-                <div className="flex flex-col gap-5">
-                  <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-sm">
-                    <ClientFact itemId={item._id} teamId={team.id} client={item.client} />
-                    <Fact label="Stars">
-                      <StarRating
-                        size="md"
-                        value={item.rating}
-                        label="Stars"
-                        onChange={(rating) => void setRating({ itemId: item._id, rating })}
-                      />
-                    </Fact>
-                    <Fact label="Tags">
-                      <TagEditor itemId={item._id} tags={item.tags} />
-                    </Fact>
-                    {item.broll && (
-                      <BrollUse itemId={item._id} organizationId={team.id} broll={item.broll} />
-                    )}
-                    {item.platform && (
-                      <Fact label="Made for">
-                        <PlatformTag platform={item.platform} />
-                      </Fact>
-                    )}
-                    {item.made > 0 && (
-                      <Fact label="Made from this">
-                        {item.made === 1 ? "1 file" : `${item.made} files`}
-                      </Fact>
-                    )}
-                    {item.upload?.sharedBy && <Fact label="Shared by">{item.upload.sharedBy}</Fact>}
-                    <Fact label="Added">
-                      {new Date(item._creationTime).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </Fact>
-                    {item.details && fileFacts(item.details).length > 0 && (
-                      <Fact label="File">
-                        <FileFacts details={item.details} inline />
-                      </Fact>
-                    )}
-                  </dl>
-
-                  {(item.kind === "video" || item.kind === "audio") && (
-                    <VideoBrief
-                      itemId={item._id}
-                      brief={item.brief ?? ""}
-                      briefFrom={item.briefFrom ?? null}
-                    />
-                  )}
-                </div>
+                <DetailsTab item={item} teamId={team.id} />
               </TabsContent>
             </div>
           </div>
         </div>
       </Tabs>
-      <Dialog open={deleting} onOpenChange={setDeleting}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="break-words">Delete {item.title}?</DialogTitle>
-            <DialogDescription>
-              {item.key
-                ? "This removes it from your storage and the library for good. It cannot be undone."
-                : "This takes it out of the library for good. It cannot be undone."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleting(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setDeleting(false);
-                // A file in the team's storage goes from there, and the library follows it.
-                const done = item.key
-                  ? deleteFiles({ organizationId: team.id, keys: [item.key] }).then((result) => {
-                      if (result.leftBehind > 0) throw new Error("left behind");
-                    })
-                  : remove({ itemId: item._id });
-                void done.then(
-                  () => {
-                    toast.success(`Deleted ${item.title}.`);
-                    router.push("/library");
-                  },
-                  (caught) =>
-                    toast.error(errorMessage(caught, `${item.title} could not be deleted.`)),
-                );
-              }}
-            >
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteItemDialog
+        item={item}
+        open={deleting}
+        onOpenChange={setDeleting}
+        onDelete={() => {
+          setDeleting(false);
+          // A file in the team's storage goes from there, and the library follows it.
+          const done = item.key
+            ? deleteFiles({ organizationId: team.id, keys: [item.key] }).then((result) => {
+                if (result.leftBehind > 0) throw new Error("left behind");
+              })
+            : remove({ itemId: item._id });
+          void done.then(
+            () => {
+              toast.success(`Deleted ${item.title}.`);
+              router.push("/library");
+            },
+            (caught) => toast.error(errorMessage(caught, `${item.title} could not be deleted.`)),
+          );
+        }}
+      />
     </div>
-  );
-}
-
-const BROLL_USES = [
-  { value: "auto", label: "When it looks like B-Roll" },
-  { value: "yes", label: "Always" },
-  { value: "no", label: "Never" },
-] as const;
-
-/** Whether Add B-Roll may lay this video over others, by hand or by how it looks. */
-function BrollUse({
-  itemId,
-  organizationId,
-  broll,
-}: {
-  itemId: Id<"libraryItems">;
-  organizationId: string;
-  broll: {
-    use: "auto" | "yes" | "no";
-    looked: "working" | "ready" | "failed" | null;
-    looksLike: boolean | null;
-    usable: boolean;
-  };
-}) {
-  const setUse = useMutation(api.broll.setUse);
-  const note =
-    broll.use !== "auto"
-      ? broll.usable
-        ? "Add B-Roll can use it as a cutaway."
-        : "Add B-Roll leaves it out."
-      : broll.looked === "ready"
-        ? broll.looksLike
-          ? "It has no talking face, so Add B-Roll can use it as a cutaway."
-          : "It looks like someone talking, so Add B-Roll leaves it out."
-        : broll.looked === "working"
-          ? "Being looked at now."
-          : "Not looked at yet. It will be shortly, by itself.";
-  return (
-    <Fact label="Use as B-Roll" id="broll-use-label">
-      <div className="flex min-w-0 flex-col gap-1 py-1">
-        <Select
-          value={broll.use}
-          onValueChange={(use) =>
-            void setUse({ organizationId, itemId, use: use as "auto" | "yes" | "no" }).catch(
-              (caught) => toast.error(errorMessage(caught, "That could not be changed.")),
-            )
-          }
-        >
-          <SelectTrigger size="sm" className="w-fit" aria-labelledby="broll-use-label">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {BROLL_USES.map((one) => (
-              <SelectItem key={one.value} value={one.value}>
-                {one.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-muted-foreground text-xs">{note}</p>
-      </div>
-    </Fact>
   );
 }

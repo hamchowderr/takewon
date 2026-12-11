@@ -3,8 +3,8 @@ import { describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/test/render";
 
-import { nodeLook } from "./flow-nodes";
 import { NodePanel } from "./node-panel";
+import { nodeLook } from "./node-look";
 
 function panel(node: Parameters<typeof NodePanel>[0]["node"]) {
   const onChange = vi.fn();

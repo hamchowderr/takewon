@@ -243,6 +243,26 @@ describe("what the agent server is told", () => {
     expect(
       calls.filter((call) => call.method === "users.info").every((c) => c.token === TOKEN),
     ).toBe(true);
+
+    // The agent server asks the same through the route, and must name both ids.
+    const viaRoute = await t.fetch("/slack/person", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await agentToken()}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ slackTeamId: "T0SALT", slackUserId: "U0STRANGER" }),
+    });
+    expect(await viaRoute.json()).toMatchObject({ ok: false, reason: "not_member" });
+    const missing = await t.fetch("/slack/person", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await agentToken()}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ slackTeamId: "T0SALT" }),
+    });
+    expect(missing.status).toBe(400);
   });
 });
 

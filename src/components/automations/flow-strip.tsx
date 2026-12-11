@@ -4,7 +4,9 @@ import { Fragment } from "react";
 import { nodeTitle, type Trigger, TRIGGER_LABELS } from "@/lib/automations";
 import { cn } from "@/lib/utils";
 
-import { nodeLook, TRIGGER_ICONS, TRIGGER_TINT } from "./flow-nodes";
+import { nodeLook } from "./node-look";
+import { TRIGGER_ICONS } from "./node-look";
+import { TRIGGER_TINT } from "./node-look";
 
 type Step = Pick<AutomationNode, "id" | "kind" | "stepId" | "input" | "label" | "position">;
 

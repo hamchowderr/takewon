@@ -29,11 +29,12 @@ import { triggerSummary } from "@/lib/automations";
 import { cn } from "@/lib/utils";
 
 import { CanvasBar, CanvasZoom, FitOnResize } from "./canvas-bar";
-import { FIT_VIEW } from "./flow-nodes";
+
 import { FlowStrip } from "./flow-strip";
 import { useSetUp } from "./follow-ons";
 import { RunStatusBadge } from "./run-status";
 import { useWorkflowOf, WorkflowBar, workflowMarks } from "./workflow-bar";
+import { FIT_VIEW } from "./flow-edge";
 
 type ChainView = NonNullable<ReturnType<typeof useChainView>>;
 type Member = ChainView["automations"][number];

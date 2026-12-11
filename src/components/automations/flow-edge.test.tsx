@@ -11,7 +11,11 @@ vi.mock("motion/react", async (original) => ({
   useReducedMotion: () => motion.still,
 }));
 
-import { edgeTypes, flowEdge, InsertOnEdgeContext, linePath, runLineColour } from "./flow-nodes";
+import { edgeTypes } from "./flow-edge";
+import { flowEdge } from "./flow-layout";
+import { InsertOnEdgeContext } from "./flow-edge";
+import { linePath } from "./flow-edge";
+import { runLineColour } from "./flow-edge";
 
 // Two plain boxes with their handles already measured, so React Flow draws the line
 // between them without a browser laying the page out.

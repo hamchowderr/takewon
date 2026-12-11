@@ -58,7 +58,7 @@ import type { AgentPart } from "./agent-parts";
 import { AgentStepMain, AgentStepMore } from "./agent-step-settings";
 import { AgentTools } from "./agent-tools-settings";
 import { AutomationPicker } from "./automation-picker";
-import { nodeLook } from "./flow-nodes";
+
 import { LogicSettings } from "./logic-panel";
 import { LOOK_SETTING, LookPicker } from "./look-picker";
 import { ChaptersMain, MomentsMain, MomentsMore } from "./moments-settings";
@@ -72,6 +72,7 @@ import { CarouselMain } from "./carousel-settings";
 import { MotionMain, MotionPlanMain, SoundEffectsMain } from "./motion-settings";
 import { PlatformPicker } from "./platform-picker";
 import { useTeamStepsVersion } from "@/lib/team-steps-sync";
+import { nodeLook } from "./node-look";
 
 type NodeContent = Omit<AutomationNode, "position">;
 
