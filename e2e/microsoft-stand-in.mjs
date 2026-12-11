@@ -5,8 +5,7 @@
 // search that finds recordings other people shared with you.
 // Nothing here is used by the product.
 import { randomUUID } from "node:crypto";
-import { createServer } from "node:http";
-import { read, send, signInAtOnce } from "./stand-in-http.mjs";
+import { read, readJson, routeServer, signInAtOnce } from "./stand-in-http.mjs";
 
 import {
   MICROSOFT,
@@ -51,7 +50,6 @@ function withPath(item) {
 }
 
 const DOWNLOAD = "http://127.0.0.1:8766/clip.webm";
-const json = async (request) => JSON.parse((await read(request)) || "{}");
 const notFound = [404, { error: { code: "itemNotFound" } }];
 
 /** A file with the address Graph gives for downloading it; not found when missing. */
@@ -84,131 +82,131 @@ async function tellWatches(only = () => true) {
 const isFilesWatch = (watch) => String(watch.notificationUrl).endsWith("/onedrive/events");
 
 /** Requests for one exact path, by "METHOD path", or "* path" for any method. */
-const EXACT = new Map(
-  Object.entries({
-    async "POST /common/oauth2/v2.0/token"({ request }) {
-      await read(request);
-      // The id token names the account's organization, as Microsoft's does ("tid").
-      const claims = Buffer.from(JSON.stringify({ tid: user.tid, oid: user.id })).toString(
-        "base64url",
-      );
-      return [
-        200,
-        {
-          access_token: "stand-in-access",
-          refresh_token: "stand-in-refresh",
-          id_token: `e30.${claims}.stand-in`,
-          expires_in: 3600,
-        },
-      ];
-    },
-    // The Teams bot's own token.
-    async "POST /botframework.com/oauth2/v2.0/token"({ request }) {
-      await read(request);
-      return [200, { access_token: "stand-in-bot", expires_in: 3600 }];
-    },
-    [`* /bot/v3/teams/${encodeURIComponent(TEAMS_TEAM.id)}`]: () => [
-      200,
-      { id: TEAMS_TEAM.id, name: TEAMS_TEAM.name },
-    ],
-    "* /stand-in/posts": () => [200, posts],
-    "* /v1.0/organization": () => [
-      200,
-      { value: [{ id: user.tid, displayName: "Harbour Films Ltd" }] },
-    ],
-    async "POST /stand-in/user"({ request }) {
-      user = { ...MICROSOFT_USER, ...(await json(request)) };
-      files = [recording("past-1", "Client Kickoff", 2 * 24 * 60)];
-      shared = [];
-      channelFiles = [];
-      tree = [...ONEDRIVE_TREE];
-      added = [];
-      return [200, user];
-    },
-    async "POST /stand-in/recording"({ request }) {
-      const { id, topic } = await json(request);
-      files.unshift(recording(id, topic, 0));
-      await tellWatches();
-      return [200, { watches: watches.size }];
-    },
-    "* /stand-in/onedrive-watches": () => [
-      200,
-      { count: [...watches.values()].filter(isFilesWatch).length },
-    ],
-    // Someone adds a file to a OneDrive folder; Microsoft tells the OneDrive files watches.
-    async "POST /stand-in/onedrive-file"({ request }) {
-      const { id, name, folderId } = await json(request);
-      const item = oneDriveFile(id, name, folderId, "video/mp4");
-      tree.push(item);
-      added.push(item);
-      return [200, { told: await tellWatches(isFilesWatch) }];
-    },
-    async "POST /stand-in/shared"({ request }) {
-      const { id, topic, size } = await json(request);
-      shared.unshift({ ...recording(id, topic, 0), size });
-      return [200, { shared: shared.length }];
-    },
-    async "POST /stand-in/channel-recording"({ request }) {
-      const { id, topic, size } = await json(request);
-      channelFiles.unshift({ ...recording(id, topic, 0), size });
-      // Microsoft does not tell OneDrive watches about channel files; the dashboard looks
-      // every 15 minutes. To keep the test short, the stand-in nudges the watches instead.
-      await tellWatches();
-      return [200, { watches: watches.size }];
-    },
-    "* /v1.0/me/joinedTeams": () => [
-      200,
-      { value: [{ id: "team-video", displayName: "Video team" }] },
-    ],
-    "* /v1.0/teams/team-video/channels": () => [
+const EXACT = {
+  "* /common/oauth2/v2.0/authorize": ({ url, response }) => {
+    signInAtOnce(url, response);
+  },
+  async "POST /common/oauth2/v2.0/token"({ request }) {
+    await read(request);
+    // The id token names the account's organization, as Microsoft's does ("tid").
+    const claims = Buffer.from(JSON.stringify({ tid: user.tid, oid: user.id })).toString(
+      "base64url",
+    );
+    return [
       200,
       {
-        value: [
-          { id: "19:general", displayName: "General" },
-          { id: "19:edits", displayName: "Edits" },
-        ],
+        access_token: "stand-in-access",
+        refresh_token: "stand-in-refresh",
+        id_token: `e30.${claims}.stand-in`,
+        expires_in: 3600,
       },
-    ],
-    "* /v1.0/drives/drive-team/items/folder-channel:/Recordings:/children": () => [
-      200,
-      { value: channelFiles },
-    ],
-    "* /v1.0/me": () => [200, user],
-    "* /v1.0/me/drive/special/recordings": () => [
-      200,
-      { id: "folder-rec", name: "Recordings", folder: {} },
-    ],
-    "* /v1.0/me/drive/items/folder-rec/children": () => [200, { value: files }],
-    // The whole OneDrive in one page. No token: everything. "latest": nothing, just where
-    // changes start. A number: what was added since then.
-    "* /v1.0/me/drive/root/delta"({ url }) {
-      const token = url.searchParams.get("token");
-      const value =
-        token === null ? tree : token === "latest" ? [] : added.slice(Number(token) || 0);
-      return [
-        200,
-        {
-          value,
-          "@odata.deltaLink": `${MICROSOFT}/v1.0/me/drive/root/delta?token=${added.length}`,
-        },
-      ];
+    ];
+  },
+  // The Teams bot's own token.
+  async "POST /botframework.com/oauth2/v2.0/token"({ request }) {
+    await read(request);
+    return [200, { access_token: "stand-in-bot", expires_in: 3600 }];
+  },
+  [`* /bot/v3/teams/${encodeURIComponent(TEAMS_TEAM.id)}`]: () => [
+    200,
+    { id: TEAMS_TEAM.id, name: TEAMS_TEAM.name },
+  ],
+  "* /stand-in/posts": () => [200, posts],
+  "* /v1.0/organization": () => [
+    200,
+    { value: [{ id: user.tid, displayName: "Harbour Films Ltd" }] },
+  ],
+  async "POST /stand-in/user"({ request }) {
+    user = { ...MICROSOFT_USER, ...(await readJson(request)) };
+    files = [recording("past-1", "Client Kickoff", 2 * 24 * 60)];
+    shared = [];
+    channelFiles = [];
+    tree = [...ONEDRIVE_TREE];
+    added = [];
+    return [200, user];
+  },
+  async "POST /stand-in/recording"({ request }) {
+    const { id, topic } = await readJson(request);
+    files.unshift(recording(id, topic, 0));
+    await tellWatches();
+    return [200, { watches: watches.size }];
+  },
+  "* /stand-in/onedrive-watches": () => [
+    200,
+    { count: [...watches.values()].filter(isFilesWatch).length },
+  ],
+  // Someone adds a file to a OneDrive folder; Microsoft tells the OneDrive files watches.
+  async "POST /stand-in/onedrive-file"({ request }) {
+    const { id, name, folderId } = await readJson(request);
+    const item = oneDriveFile(id, name, folderId, "video/mp4");
+    tree.push(item);
+    added.push(item);
+    return [200, { told: await tellWatches(isFilesWatch) }];
+  },
+  async "POST /stand-in/shared"({ request }) {
+    const { id, topic, size } = await readJson(request);
+    shared.unshift({ ...recording(id, topic, 0), size });
+    return [200, { shared: shared.length }];
+  },
+  async "POST /stand-in/channel-recording"({ request }) {
+    const { id, topic, size } = await readJson(request);
+    channelFiles.unshift({ ...recording(id, topic, 0), size });
+    // Microsoft does not tell OneDrive watches about channel files; the dashboard looks
+    // every 15 minutes. To keep the test short, the stand-in nudges the watches instead.
+    await tellWatches();
+    return [200, { watches: watches.size }];
+  },
+  "* /v1.0/me/joinedTeams": () => [
+    200,
+    { value: [{ id: "team-video", displayName: "Video team" }] },
+  ],
+  "* /v1.0/teams/team-video/channels": () => [
+    200,
+    {
+      value: [
+        { id: "19:general", displayName: "General" },
+        { id: "19:edits", displayName: "Edits" },
+      ],
     },
-    async "POST /v1.0/subscriptions"({ request }) {
-      const body = await json(request);
-      // Microsoft checks the address answers with its token before agreeing to the watch.
-      const check = await fetch(`${body.notificationUrl}?validationToken=stand-in-check`, {
-        method: "POST",
-      }).catch(() => null);
-      if (!check || (await check.text()) !== "stand-in-check") {
-        return [400, { error: { code: "ValidationError" } }];
-      }
-      const id = randomUUID();
-      watches.set(id, body);
-      return [201, { id, expirationDateTime: body.expirationDateTime }];
-    },
-    "* /health": () => [200, { ok: true }],
-  }),
-);
+  ],
+  "* /v1.0/drives/drive-team/items/folder-channel:/Recordings:/children": () => [
+    200,
+    { value: channelFiles },
+  ],
+  "* /v1.0/me": () => [200, user],
+  "* /v1.0/me/drive/special/recordings": () => [
+    200,
+    { id: "folder-rec", name: "Recordings", folder: {} },
+  ],
+  "* /v1.0/me/drive/items/folder-rec/children": () => [200, { value: files }],
+  // The whole OneDrive in one page. No token: everything. "latest": nothing, just where
+  // changes start. A number: what was added since then.
+  "* /v1.0/me/drive/root/delta"({ url }) {
+    const token = url.searchParams.get("token");
+    const value = token === null ? tree : token === "latest" ? [] : added.slice(Number(token) || 0);
+    return [
+      200,
+      {
+        value,
+        "@odata.deltaLink": `${MICROSOFT}/v1.0/me/drive/root/delta?token=${added.length}`,
+      },
+    ];
+  },
+  async "POST /v1.0/subscriptions"({ request }) {
+    const body = await readJson(request);
+    // Microsoft checks the address answers with its token before agreeing to the watch.
+    const check = await fetch(`${body.notificationUrl}?validationToken=stand-in-check`, {
+      method: "POST",
+    }).catch(() => null);
+    if (!check || (await check.text()) !== "stand-in-check") {
+      return [400, { error: { code: "ValidationError" } }];
+    }
+    const id = randomUUID();
+    watches.set(id, body);
+    return [201, { id, expirationDateTime: body.expirationDateTime }];
+  },
+  "* /health": () => [200, { ok: true }],
+};
 
 const TEAM_ITEMS = "/v1.0/drives/drive-team/items/";
 const COLLEAGUE_ITEMS = "/v1.0/drives/drive-colleague/items/";
@@ -308,20 +306,10 @@ const FAMILIES = [
   ],
 ];
 
-/** The answer for a request other than signing in: [status, body]. */
-function answerFor(path, method) {
-  const exact = EXACT.get(`${method} ${path}`) ?? EXACT.get(`* ${path}`);
-  if (exact) return exact;
-  const family = FAMILIES.find(([matches]) => matches(path, method));
-  return family ? family[1] : () => [404, { error: { code: "unknown" } }];
-}
-
-const server = createServer(async (request, response) => {
-  const url = new URL(request.url ?? "/", MICROSOFT);
-  const path = url.pathname;
-  if (path === "/common/oauth2/v2.0/authorize") return signInAtOnce(url, response);
-  const [status, body] = await answerFor(path, request.method)({ request, url, path });
-  send(response, status, body);
+const server = routeServer(MICROSOFT, {
+  exact: EXACT,
+  families: FAMILIES,
+  missing: [404, { error: { code: "unknown" } }],
 });
 
 server.listen(MICROSOFT_PORT, "127.0.0.1");
