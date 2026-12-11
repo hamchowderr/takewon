@@ -120,6 +120,23 @@ describe("work threads (AIMock)", () => {
     await waitFor(async () => (await mainTexts()).some((t) => t.includes("is done")));
   });
 
+  it("marks a thread stopped when it is stopped while waiting, with no report", async () => {
+    const { session, threads, mainTexts, controller } = await setup("u-work-stop");
+
+    await session.sendMessage({ content: "Start a thread to check the weather in Oslo." });
+    await waitFor(async () => workThreadOf((await threads())[0])?.status === "needs_you");
+    const [work] = await threads();
+    const workSession = await getWorkThreads(controller)?.sessionForThread(
+      work?.id ?? "",
+      "u-work-stop",
+    );
+    workSession?.abort();
+
+    await waitFor(async () => workThreadOf((await threads())[0])?.status === "stopped");
+    expect(workThreadOf((await threads())[0])?.latest).toBe("Stopped");
+    expect((await mainTexts()).some((t) => t.includes("is done"))).toBe(false);
+  });
+
   it("gives no session for a thread that is not a work thread of that user", async () => {
     const { mainThreadId, controller } = await setup("u-work-scope");
     const workThreads = getWorkThreads(controller);
