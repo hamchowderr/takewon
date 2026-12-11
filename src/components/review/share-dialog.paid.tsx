@@ -29,7 +29,7 @@ const posthogConfigured = Boolean(
 );
 
 /** The address a client opens. */
-export function shareUrl(token: string): string {
+function shareUrl(token: string): string {
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   return `${origin}/share/${token}`;
 }

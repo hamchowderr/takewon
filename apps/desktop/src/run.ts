@@ -2,7 +2,7 @@ import mark from "./mark.svg?raw";
 import { NAME } from "./product";
 
 /** One line of the machine check (machine.rs). */
-export type Item = { id: string; status: "ok" | "warn" | "fail"; title: string; detail: string };
+type Item = { id: string; status: "ok" | "warn" | "fail"; title: string; detail: string };
 export type Check = { items: Item[]; ready: boolean };
 
 /** A domain on the person's Cloudflare account (tunnel.rs). */
@@ -29,7 +29,7 @@ export type StackSaved = {
 };
 
 /** The S3-style bucket the toolkit keeps videos in. A blank field keeps what's saved. */
-export type Storage = {
+type Storage = {
   endpoint: string;
   bucket: string;
   accessKey: string;
@@ -39,10 +39,10 @@ export type Storage = {
 };
 
 /** The AI gateways Mastra has built in, which the agent's model runs through (stack.rs). */
-export type Gateway =
+type Gateway =
   "openrouter" | "vercel" | "mastra" | "requesty" | "merge-gateway" | "netlify" | "neon";
 
-export const GATEWAYS: Record<Gateway, { name: string; key: string; site: string; url: string }> = {
+const GATEWAYS: Record<Gateway, { name: string; key: string; site: string; url: string }> = {
   openrouter: {
     name: "OpenRouter",
     key: "OpenRouter key",
@@ -93,7 +93,7 @@ function keyHint(gateway: Gateway): string {
     <a href="${url}" target="_blank" rel="noreferrer">${site}</a>.`;
 }
 
-export type Settings = {
+type Settings = {
   gateway: Gateway;
   modelKey: string;
   /** Netlify's site, which its gateway needs beside the token. */

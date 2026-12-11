@@ -30,9 +30,8 @@ function standIn() {
       }) as unknown as DashClient,
   );
 }
-
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; this tool reads only agent.resourceId
-const run = (resourceId: string) => sendUploadPage.execute?.({}, { agent: { resourceId } } as any);
+const run = (resourceId: string) =>
+  sendUploadPage.execute?.({}, { agent: { resourceId } } as never);
 
 afterEach(() => {
   useDashClientForTests();

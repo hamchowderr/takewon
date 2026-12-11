@@ -10,7 +10,11 @@ import {
   storyboardFromUpload,
   writeStoryboard,
 } from "../../src/mastra/takewon/storyboard";
-import { TAKEWON_INSTRUCTIONS, TAKEWON_READ_TOOLS, takewonTools } from "../../src/mastra/takewon/tools";
+import {
+  TAKEWON_INSTRUCTIONS,
+  TAKEWON_READ_TOOLS,
+  takewonTools,
+} from "../../src/mastra/takewon/tools";
 
 /**
  * The agent's storyboard tools: read a project's storyboard, write it from a script or from
@@ -69,12 +73,9 @@ const client = {
     throw new Error(`No answer for ${name}`);
   },
 };
-
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; these tools read only agent.resourceId
-const ctx = { agent: { resourceId: USER } } as any;
-// biome-ignore lint/suspicious/noExplicitAny: execute's input type comes from each schema
-const run = (tool: { execute?: (input: any, ctx: any) => unknown }, input: unknown) =>
-  tool.execute?.(input, ctx);
+const ctx = { agent: { resourceId: USER } } as never;
+const run = (tool: { execute?: (input: never, ctx: never) => unknown }, input: unknown) =>
+  tool.execute?.(input as never, ctx);
 
 const onScreen = (screen: { kind: "project"; id: string } | null) =>
   rememberSession(USER, {

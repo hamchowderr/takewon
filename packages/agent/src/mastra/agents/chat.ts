@@ -1,30 +1,30 @@
-import { randomUUID } from 'node:crypto';
-import { Agent } from '@mastra/core/agent';
-import { TaskSignalProvider } from '@mastra/core/signals';
-import { createTool } from '@mastra/core/tools';
-import { z } from 'zod';
-import { env } from '../../lib/env';
-import { chatSkillPaths } from '../lib/agent-skills';
-import { publishedInstructions } from '../lib/edited-instructions';
-import { chatKnowledge, chatKnowledgeScopes } from '../lib/chat-knowledge';
-import { type ChatFeatures, features as defaultFeatures } from '../lib/features';
-import { putImage } from '../lib/image-store';
-import { liveScorers } from '../lib/live-scorers';
-import { CostRouteProcessor } from '../lib/cost';
-import { isPlanModel, planModel, planTokenForTurn } from '../takewon/chatgpt-plan';
-import { onTeamKey, teamKeyForTurn } from '../takewon/team-key';
-import { chatSkillsFor } from '../takewon/team-skills';
-import { createDefaultMemory } from '../lib/memory';
-import { defaultInputProcessors, defaultOutputProcessors } from '../lib/processors';
-import { toolScopeProcessor } from '../lib/tool-scope';
-import { CACHE_BREAKPOINT, TurnContextProcessor } from '../lib/turn-context';
-import { turnRequestContextSchema } from '../lib/turn-keys';
-import { chatWorkspaceFor } from '../lib/workspace';
-import { screenStateProcessor } from '../takewon/screen';
-import { TEAM_AGENT_INSTRUCTIONS, teamAgentTools } from '../takewon/team-agent-tools';
-import { COMPUTER_INSTRUCTIONS, computerTools } from '../takewon/computer-link';
-import { TAKEWON_INSTRUCTIONS, takewonTools } from '../takewon/tools';
-import { listSchedules, startSchedule, stopSchedule } from '../tools/schedule';
+import { randomUUID } from "node:crypto";
+import { Agent } from "@mastra/core/agent";
+import { TaskSignalProvider } from "@mastra/core/signals";
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+import { env } from "../../lib/env";
+import { chatSkillPaths } from "../lib/agent-skills";
+import { publishedInstructions } from "../lib/edited-instructions";
+import { chatKnowledge, chatKnowledgeScopes } from "../lib/chat-knowledge";
+import { type ChatFeatures, features as defaultFeatures } from "../lib/features";
+import { putImage } from "../lib/image-store";
+import { liveScorers } from "../lib/live-scorers";
+import { CostRouteProcessor } from "../lib/cost";
+import { isPlanModel, planModel, planTokenForTurn } from "../takewon/chatgpt-plan";
+import { onTeamKey, teamKeyForTurn } from "../takewon/team-key";
+import { chatSkillsFor } from "../takewon/team-skills";
+import { createDefaultMemory } from "../lib/memory";
+import { defaultInputProcessors, defaultOutputProcessors } from "../lib/processors";
+import { toolScopeProcessor } from "../lib/tool-scope";
+import { CACHE_BREAKPOINT, TurnContextProcessor } from "../lib/turn-context";
+import { turnRequestContextSchema } from "../lib/turn-keys";
+import { chatWorkspaceFor } from "../lib/workspace";
+import { screenStateProcessor } from "../takewon/screen";
+import { TEAM_AGENT_INSTRUCTIONS, teamAgentTools } from "../takewon/team-agent-tools";
+import { COMPUTER_INSTRUCTIONS, computerTools } from "../takewon/computer-link";
+import { TAKEWON_INSTRUCTIONS, takewonTools } from "../takewon/tools";
+import { listSchedules, startSchedule, stopSchedule } from "../tools/schedule";
 
 /**
  * # Chat Assistant (mastra-chat-kit reference agent)
@@ -43,9 +43,9 @@ import { listSchedules, startSchedule, stopSchedule } from '../tools/schedule';
 
 /** Instant tool → exercises <Tool>/<ToolInput>/<ToolOutput> rendering. */
 export const getWeather = createTool({
-  id: 'getWeather',
+  id: "getWeather",
   description:
-    'Get the current weather for a location. Call this whenever the user asks about weather.',
+    "Get the current weather for a location. Call this whenever the user asks about weather.",
   inputSchema: z.object({
     location: z.string().describe('City name, e.g. "Los Angeles"'),
   }),
@@ -58,7 +58,7 @@ export const getWeather = createTool({
     // Deterministic pseudo-weather derived from the location string so the same
     // input always yields the same output (AIMock-friendly).
     const seed = [...location].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-    const conditions = ['Sunny', 'Cloudy', 'Rainy', 'Windy', 'Clear'];
+    const conditions = ["Sunny", "Cloudy", "Rainy", "Windy", "Clear"];
     return {
       location,
       temperatureC: 10 + (seed % 20),
@@ -73,10 +73,10 @@ export const getWeather = createTool({
  * format, and a wrong label breaks the rendered <Image>. Defaults to WebP.
  */
 export function sniffImageType(base64: string): string {
-  if (base64.startsWith('iVBORw0KGgo')) return 'image/png';
-  if (base64.startsWith('/9j/')) return 'image/jpeg';
-  if (base64.startsWith('R0lGOD')) return 'image/gif';
-  return 'image/webp';
+  if (base64.startsWith("iVBORw0KGgo")) return "image/png";
+  if (base64.startsWith("/9j/")) return "image/jpeg";
+  if (base64.startsWith("R0lGOD")) return "image/gif";
+  return "image/webp";
 }
 
 /**
@@ -85,11 +85,11 @@ export function sniffImageType(base64: string): string {
  * Claude) decides to call this; the tool itself hits OpenAI's image endpoint.
  */
 export const generateImage = createTool({
-  id: 'generateImage',
+  id: "generateImage",
   description:
-    'Generate an image from a text prompt. Call this whenever the user asks for an image, picture, drawing, or illustration.',
+    "Generate an image from a text prompt. Call this whenever the user asks for an image, picture, drawing, or illustration.",
   inputSchema: z.object({
-    prompt: z.string().describe('A vivid description of the image to generate'),
+    prompt: z.string().describe("A vivid description of the image to generate"),
   }),
   outputSchema: z.object({
     imageId: z.string(),
@@ -97,22 +97,22 @@ export const generateImage = createTool({
     prompt: z.string(),
   }),
   execute: async ({ prompt }) => {
-    const base = process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1';
+    const base = process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1";
     // Keep the output SMALL: a 1024x1024 PNG base64 (~2MB) would overflow the
     // model's context on the continuation step. WebP + low quality + compression
     // yields ~30-60KB, which flows through the agent + memory cleanly.
     const res = await fetch(`${base}/images/generations`, {
-      method: 'POST',
+      method: "POST",
       headers: {
-        'content-type': 'application/json',
+        "content-type": "application/json",
         authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
       },
       body: JSON.stringify({
-        model: 'gpt-image-1-mini',
+        model: "gpt-image-1-mini",
         prompt,
-        size: '1024x1024',
-        quality: 'low',
-        output_format: 'webp',
+        size: "1024x1024",
+        quality: "low",
+        output_format: "webp",
         output_compression: 40,
         n: 1,
       }),
@@ -121,7 +121,7 @@ export const generateImage = createTool({
       throw new Error(`image generation failed: ${res.status} ${await res.text()}`);
     }
     const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
-    const base64 = json.data?.[0]?.b64_json ?? '';
+    const base64 = json.data?.[0]?.b64_json ?? "";
     const mediaType = sniffImageType(base64);
     // Stash the bytes server-side; hand the model only a tiny id (served via
     // GET /images/:id), so the image never enters the model context.
@@ -140,19 +140,19 @@ export const generateImage = createTool({
  * Resolves the runtime agent (with the controller storage propagated) from the tool
  * context, falling back to the module singleton.
  */
-export const setGoal = createTool({
-  id: 'setGoal',
+const setGoal = createTool({
+  id: "setGoal",
   description:
     'Set a persistent objective to work toward over multiple turns. Call this when the user asks you to keep working until something is achieved, gives you a standing goal, or wants iterative refinement ("keep going until…", "your goal is…", "don\'t stop until…", "iterate until it\'s good"). Do NOT call it for one-shot requests. After calling it, start working — a judge scores each turn and you keep going until the goal is met.',
   inputSchema: z.object({
-    objective: z.string().describe('A crisp, verifiable restatement of the goal to work toward.'),
+    objective: z.string().describe("A crisp, verifiable restatement of the goal to work toward."),
     maxRuns: z
       .number()
       .int()
       .positive()
       .optional()
       .describe(
-        'Optional cap on judged iterations before the goal stops (defaults to the agent config).',
+        "Optional cap on judged iterations before the goal stops (defaults to the agent config).",
       ),
   }),
   outputSchema: z.object({
@@ -168,25 +168,25 @@ export const setGoal = createTool({
     // controller store the in-loop goal step reads back. Resolving by id (not by importing
     // `chatAgent`) also avoids a tool⇄agent circular reference. `setObjective` no-ops
     // without a memory-backed thread, so guard on threadId + a resolved agent.
-    const agent = ctx?.mastra?.getAgent(ctx?.agent?.agentId ?? 'chat');
+    const agent = ctx?.mastra?.getAgent(ctx?.agent?.agentId ?? "chat");
     if (!threadId || !agent) {
-      return { ok: false, objective, status: 'unavailable' };
+      return { ok: false, objective, status: "unavailable" };
     }
     const record = await agent.setObjective(objective, {
       threadId,
       ...(resourceId ? { resourceId } : {}),
-      ...(typeof maxRuns === 'number' && maxRuns > 0 ? { maxRuns } : {}),
+      ...(typeof maxRuns === "number" && maxRuns > 0 ? { maxRuns } : {}),
     });
     return {
       ok: true,
       objective: record?.objective ?? objective,
-      status: record?.status ?? 'active',
+      status: record?.status ?? "active",
       ...(record?.maxRuns ? { maxRuns: record.maxRuns } : {}),
     };
   },
 });
 
-const SUBAGENT_GUIDE: Record<keyof ChatFeatures['subagents'], string> = {
+const SUBAGENT_GUIDE: Record<keyof ChatFeatures["subagents"], string> = {
   code: '"code" for building/editing/running code and tests in the sandbox',
   research: `"research" for open-ended "find out / look up / compare / what's the latest" questions that need the live web + sources`,
   writer: '"writer" for drafting long-form content (docs, summaries, posts, explanations)',
@@ -202,25 +202,25 @@ const SUBAGENT_GUIDE: Record<keyof ChatFeatures['subagents'], string> = {
  * never told about something it can't call.
  */
 export function chatInstructions(f: ChatFeatures): string {
-  const enabled = (Object.keys(SUBAGENT_GUIDE) as (keyof ChatFeatures['subagents'])[]).filter(
+  const enabled = (Object.keys(SUBAGENT_GUIDE) as (keyof ChatFeatures["subagents"])[]).filter(
     (k) => f.subagents[k],
   );
   const lines = [
-    ...(f.demoTools ? ['- When the user asks about weather, call getWeather.'] : []),
+    ...(f.demoTools ? ["- When the user asks about weather, call getWeather."] : []),
     ...(f.knowledge
       ? [
-          '- When the user asks a factual or how-to question, search Knowledge with knowledge_search first and ground your answer in the pages you found, citing their names. When Knowledge has nothing on it, say so.',
+          "- When the user asks a factual or how-to question, search Knowledge with knowledge_search first and ground your answer in the pages you found, citing their names. When Knowledge has nothing on it, say so.",
         ]
       : []),
     ...(f.generateImage
       ? [
-          '- When the user asks for an image, picture, drawing, or illustration, call generateImage with a vivid prompt.',
+          "- When the user asks for an image, picture, drawing, or illustration, call generateImage with a vivid prompt.",
         ]
       : []),
-    ...(f.browser === 'firecrawl' ? [FIRECRAWL_BROWSER_INSTRUCTIONS] : []),
+    ...(f.browser === "firecrawl" ? [FIRECRAWL_BROWSER_INSTRUCTIONS] : []),
     ...(enabled.length
       ? [
-          `- For substantial, self-contained work, delegate to a specialist subagent via the subagent tool rather than doing it inline. Pick the agentType by the task: ${enabled.map((k) => SUBAGENT_GUIDE[k]).join('; ')}. A subagent can't see this conversation, so put ALL the context it needs in the task. Handle small, quick things yourself.`,
+          `- For substantial, self-contained work, delegate to a specialist subagent via the subagent tool rather than doing it inline. Pick the agentType by the task: ${enabled.map((k) => SUBAGENT_GUIDE[k]).join("; ")}. A subagent can't see this conversation, so put ALL the context it needs in the task. Handle small, quick things yourself.`,
         ]
       : []),
     '- When the user gives you a STANDING objective to work toward over multiple turns — "keep going until…", "your goal is…", "don\'t stop until…", "iterate until it\'s good" — call setGoal with a crisp, verifiable restatement, then start working. A judge scores each turn and you keep iterating until it\'s met. Do NOT call setGoal for ordinary one-shot requests; just answer those.',
@@ -229,10 +229,10 @@ export function chatInstructions(f: ChatFeatures): string {
     "- For a task with several distinct steps, track it with the task tools: call task_write once to lay out the steps up front, then task_update / task_complete as you finish each one, so the user can watch progress. Skip this for single-step or trivial requests — don't narrate a one-liner as a task list.",
     `- When the user wants something to happen repeatedly on a timer — "every morning…", "remind me every hour…", "run X daily…" — call start_schedule with a cron expression and the prompt to run; it returns a schedule id and fires into this conversation. To stop or cancel one, call stop_schedule with its id (use list_schedules first if you don't have it). Use these only for genuinely recurring requests, not one-off "do this now" tasks.`,
     TEAM_AGENT_INSTRUCTIONS,
-    '- Keep responses tight and skimmable. Use markdown (lists, code blocks) where it helps.',
-    '- Never fabricate tool results; only state what the tools return.',
+    "- Keep responses tight and skimmable. Use markdown (lists, code blocks) where it helps.",
+    "- Never fabricate tool results; only state what the tools return.",
   ];
-  return `${TAKEWON_INSTRUCTIONS}\n\n${COMPUTER_INSTRUCTIONS}\n\nGeneral:\n${lines.join('\n')}`;
+  return `${TAKEWON_INSTRUCTIONS}\n\n${COMPUTER_INSTRUCTIONS}\n\nGeneral:\n${lines.join("\n")}`;
 }
 
 /**
@@ -241,7 +241,7 @@ export function chatInstructions(f: ChatFeatures): string {
  * @mastra/agent-browser's.
  */
 const FIRECRAWL_BROWSER_INSTRUCTIONS =
-  '- When a page needs a real browser — clicking through, filling in a form, content that only appears after interaction — use the browser tools: browser_goto to open the page, browser_snapshot to read it and get element refs (@e1, @e2, …), then act with those refs (browser_click, browser_type, …) and snapshot again to check the result. Opening a site and every action on a page ask the user first, so to just read a page prefer firecrawl_scrape. The browser closes when your turn ends.';
+  "- When a page needs a real browser — clicking through, filling in a form, content that only appears after interaction — use the browser tools: browser_goto to open the page, browser_snapshot to read it and get element refs (@e1, @e2, …), then act with those refs (browser_click, browser_type, …) and snapshot again to check the result. Opening a site and every action on a page ask the user first, so to just read a page prefer firecrawl_scrape. The browser closes when your turn ends.";
 
 /** The chat agent's own tools for a set of features (the workspace adds its own). */
 export function chatTools(f: ChatFeatures) {
@@ -294,11 +294,11 @@ export function webSearchInstructions(f: ChatFeatures): string {
   if (f.firecrawl) {
     return (
       FIRECRAWL_SEARCH_INSTRUCTIONS +
-      (f.browser === 'firecrawl' ? FIRECRAWL_BROWSER_SEARCH_INSTRUCTIONS : '')
+      (f.browser === "firecrawl" ? FIRECRAWL_BROWSER_SEARCH_INSTRUCTIONS : "")
     );
   }
   if (f.browser) return BROWSER_SEARCH_INSTRUCTIONS;
-  return '';
+  return "";
 }
 
 /**
@@ -310,10 +310,10 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
   const baseInstructions = chatInstructions(f);
   const searchInstructions = webSearchInstructions(f);
   return new Agent({
-    id: 'chat',
-    name: 'takewon',
+    id: "chat",
+    name: "takewon",
     description:
-      'Builds, changes and switches on automations in the dashboard, using the same pieces the canvas uses.',
+      "Builds, changes and switches on automations in the dashboard, using the same pieces the canvas uses.",
     // What a turn carries on its request context, all of it set by this server
     // (lib/turn-keys.ts). A value of the wrong type stops the turn before the model is called.
     requestContextSchema: turnRequestContextSchema,
@@ -322,14 +322,14 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
     // replace the code's own on the next turn (lib/edited-instructions.ts).
     instructions: async ({ requestContext, mastra }) => {
       const base =
-        (await publishedInstructions(mastra, 'chat', requestContext)) ?? baseInstructions;
-      return requestContext.get('webSearch') === true ? base + searchInstructions : base;
+        (await publishedInstructions(mastra, "chat", requestContext)) ?? baseInstructions;
+      return requestContext.get("webSearch") === true ? base + searchInstructions : base;
     },
     // The model the session has chosen (the composer's pick, or the team's own from
     // Settings → Agent, switched in routes/controller.ts), else the server's.
     // On the team's own Anthropic key when it has one (takewon/team-key.ts).
     model: async ({ requestContext }) => {
-      const controller = requestContext.get('controller') as
+      const controller = requestContext.get("controller") as
         { session?: { modelId?: string } } | undefined;
       const modelId = controller?.session?.modelId || env.CHAT_MODEL;
       // A model on the team's ChatGPT plan (takewon/chatgpt-plan.ts), while it still has a
@@ -367,7 +367,7 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
     // THIS same instance (getChatWorkspace), so it's not double-provisioned, and every tool
     // is HITL-gated there.
     workspace: ({ requestContext }) =>
-      env.NODE_ENV !== 'test' && requestContext?.get('noWorkspace') !== true
+      env.NODE_ENV !== "test" && requestContext?.get("noWorkspace") !== true
         ? chatWorkspaceFor(requestContext)
         : undefined,
     tools: chatTools(f),
@@ -392,7 +392,7 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
       modelSettings: { temperature: 1 },
       providerOptions: {
         anthropic: {
-          thinking: { type: 'adaptive' },
+          thinking: { type: "adaptive" },
           ...(f.promptCache ? CACHE_BREAKPOINT.anthropic : {}),
         },
       },

@@ -30,9 +30,9 @@ type ToolUse = {
   error?: string;
   jobs: { _id: string; status: string; outputs: string[] }[];
 };
-export type AgentLogView = (Asked | ToolUse)[];
+type AgentLogView = (Asked | ToolUse)[];
 
-export type AgentHistoryStep = {
+type AgentHistoryStep = {
   agentLog: AgentLogView | null;
   agentRan: {
     teamVersion: number | null;
@@ -43,7 +43,7 @@ export type AgentHistoryStep = {
 };
 
 /** A model's name as people know it: "Claude Haiku 5.5". */
-export function modelName(id: string): string {
+function modelName(id: string): string {
   return AGENT_MODELS.find((one) => one.id === id)?.name ?? id.replace(/^[^/]+\//, "");
 }
 
@@ -51,7 +51,7 @@ export function modelName(id: string): string {
  * The step's history in one line: "2 calls, 3 rounds · Thinking 6s · Tools 41s · AI $0.02".
  * Null when it has none.
  */
-export function agentSummary(log: AgentLogView | null): string | null {
+function agentSummary(log: AgentLogView | null): string | null {
   if (!log?.length) return null;
   const calls = log.filter((entry): entry is Asked => entry.kind === "asked");
   const tools = log.filter((entry): entry is ToolUse => entry.kind === "tool");
@@ -71,7 +71,7 @@ export function agentSummary(log: AgentLogView | null): string | null {
 }
 
 /** One call to the agent, as a sentence. */
-export function askedSentence(call: Asked, toolName?: string): string {
+function askedSentence(call: Asked, toolName?: string): string {
   const rounds = call.rounds ? ` after ${call.rounds} round${call.rounds === 1 ? "" : "s"}` : "";
   const took = `, ${formatDuration(call.ms)}`;
   if (call.outcome === "answered") return `The agent answered${rounds}${took}.`;
@@ -82,7 +82,7 @@ export function askedSentence(call: Asked, toolName?: string): string {
 }
 
 /** One tool use, as a sentence. */
-export function toolSentence(use: ToolUse, title: string): string {
+function toolSentence(use: ToolUse, title: string): string {
   const took = formatDuration(use.ms);
   if (use.outcome === "test") return `${title} did not run, because this is a test.`;
   if (use.outcome === "done") {

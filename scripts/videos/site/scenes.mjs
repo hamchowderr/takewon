@@ -454,7 +454,10 @@ const REVIEWED = "Clips For Approval";
 
 /** The Review list's card for a Clips For Approval review still waiting for a decision. */
 const waitingReview = (page) =>
-  page.locator('a[href^="/review/"]').filter({ hasText: REVIEWED }).filter({ hasText: "In review" });
+  page
+    .locator('a[href^="/review/"]')
+    .filter({ hasText: REVIEWED })
+    .filter({ hasText: "In review" });
 
 /**
  * Makes sure a review of Clips For Approval is waiting: runs it by hand on the interview when

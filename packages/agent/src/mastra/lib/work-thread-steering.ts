@@ -9,26 +9,26 @@
  * and only from that chat: a thread never steers another thread.
  */
 
-import type { RequestContext } from '@mastra/core/request-context';
-import type { MastraStorage } from '@mastra/core/storage';
-import { createTool } from '@mastra/core/tools';
-import { z } from 'zod';
-import { messageText as anyText } from './thread-utils';
-import { type WorkThreadInfo, workThreadOf } from './work-thread-info';
-import { excerpt } from './work-thread-text';
+import type { RequestContext } from "@mastra/core/request-context";
+import type { MastraStorage } from "@mastra/core/storage";
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+import { messageText as anyText } from "./thread-utils";
+import { type WorkThreadInfo, workThreadOf } from "./work-thread-info";
+import { excerpt } from "./work-thread-text";
 
-export const LIST_THREADS_TOOL = 'list_threads';
-export const READ_THREAD_TOOL = 'read_thread';
-export const MESSAGE_THREAD_TOOL = 'message_thread';
-export const SUGGEST_THREADS_TOOL = 'suggest_threads';
+export const LIST_THREADS_TOOL = "list_threads";
+export const READ_THREAD_TOOL = "read_thread";
+export const MESSAGE_THREAD_TOOL = "message_thread";
+export const SUGGEST_THREADS_TOOL = "suggest_threads";
 
 /** How many threads one `suggest_threads` card offers at most. */
-export const MAX_SUGGESTIONS = 6;
+const MAX_SUGGESTIONS = 6;
 
 /** How many of a thread's latest messages `read_thread` returns. */
-export const READ_MESSAGES = 12;
+const READ_MESSAGES = 12;
 
-export type SteeringDeps = {
+type SteeringDeps = {
   storage: MastraStorage;
   /** Sends a work thread a message, running it now or once the run in progress ends. */
   message: (input: {
@@ -70,8 +70,8 @@ const neverAsks = () => false;
 
 export function createSteeringTools(deps: SteeringDeps) {
   const memory = async () => {
-    const store = await deps.storage.getStore('memory');
-    if (!store) throw new Error('work threads need a memory store');
+    const store = await deps.storage.getStore("memory");
+    if (!store) throw new Error("work threads need a memory store");
     return store;
   };
 
@@ -79,10 +79,10 @@ export function createSteeringTools(deps: SteeringDeps) {
   async function caller(ctx: ToolContext | undefined) {
     const chatId = ctx?.agent?.threadId;
     const resourceId = ctx?.agent?.resourceId;
-    if (!chatId || !resourceId) throw new Error('Only a conversation can steer its threads.');
+    if (!chatId || !resourceId) throw new Error("Only a conversation can steer its threads.");
     const store = await memory();
     if (workThreadOf(await store.getThreadById({ threadId: chatId }))) {
-      throw new Error('Only the main chat steers threads: inside a thread, do the work yourself.');
+      throw new Error("Only the main chat steers threads: inside a thread, do the work yourself.");
     }
     return { chatId, resourceId };
   }
@@ -94,7 +94,7 @@ export function createSteeringTools(deps: SteeringDeps) {
     const thread = await store.getThreadById({ threadId });
     const info = workThreadOf(thread);
     if (!thread || !info || thread.resourceId !== resourceId || info.parentThreadId !== chatId) {
-      throw new Error('This chat started no thread with that id. Use list_threads for the ids.');
+      throw new Error("This chat started no thread with that id. Use list_threads for the ids.");
     }
     return { resourceId, info };
   }
@@ -105,7 +105,7 @@ export function createSteeringTools(deps: SteeringDeps) {
   const listThreads = createTool({
     id: LIST_THREADS_TOOL,
     description:
-      'The threads this chat started, newest first: id, title, who does the work, status (queued, working, needs_you, done, failed, stopped), its checklist progress and latest line. Use it to answer how the work is going, or to find a thread to read or message.',
+      "The threads this chat started, newest first: id, title, who does the work, status (queued, working, needs_you, done, failed, stopped), its checklist progress and latest line. Use it to answer how the work is going, or to find a thread to read or message.",
     inputSchema: z.object({}),
     requireApproval: neverAsks,
     execute: async (_input, ctx) => {
@@ -127,7 +127,7 @@ export function createSteeringTools(deps: SteeringDeps) {
           ...(info.agent ? { agent: info.agent.name } : {}),
           ...(info.tasks
             ? {
-                progress: `${info.tasks.filter((t) => t.status === 'completed').length}/${info.tasks.length}`,
+                progress: `${info.tasks.filter((t) => t.status === "completed").length}/${info.tasks.length}`,
               }
             : {}),
           ...(info.latest ? { latest: screen(info.latest, info) } : {}),
@@ -151,7 +151,7 @@ export function createSteeringTools(deps: SteeringDeps) {
         status: info.status,
         ...(info.tasks ? { checklist: info.tasks } : {}),
         messages: messages
-          .map((m) => ({ from: m.role === 'assistant' ? 'thread' : 'to_thread', text: anyText(m) }))
+          .map((m) => ({ from: m.role === "assistant" ? "thread" : "to_thread", text: anyText(m) }))
           .filter((m) => m.text.trim())
           .slice(-READ_MESSAGES)
           .map((m) => ({ from: m.from, text: excerpt(screen(m.text, info)) })),
@@ -179,12 +179,12 @@ export function createSteeringTools(deps: SteeringDeps) {
       : {}),
     execute: async ({ threadId, message }, ctx) => {
       const { resourceId, info } = await ownThread(ctx as ToolContext, threadId);
-      if (info.status === 'queued') {
-        throw new Error('That thread has not started yet. It starts when another one finishes.');
+      if (info.status === "queued") {
+        throw new Error("That thread has not started yet. It starts when another one finishes.");
       }
-      if (info.status === 'needs_you') {
+      if (info.status === "needs_you") {
         throw new Error(
-          'That thread is waiting for the person. Tell them; they answer it in the thread.',
+          "That thread is waiting for the person. Tell them; they answer it in the thread.",
         );
       }
       const requestContext = (ctx as ToolContext | undefined)?.requestContext;
@@ -194,25 +194,25 @@ export function createSteeringTools(deps: SteeringDeps) {
         text: `From the main chat: ${message}`,
         ...(requestContext ? { requestContext } : {}),
       });
-      return { threadId, title: info.title, delivered: running ? 'after_current_work' : 'now' };
+      return { threadId, title: info.title, delivered: running ? "after_current_work" : "now" };
     },
   });
 
   const agentIds = (deps.agents ?? []).map((a) => a.id);
   const suggestion = z.object({
-    title: z.string().min(1).max(80).describe('A few words naming the work.'),
-    why: z.string().min(1).max(200).describe('One line on why it is worth doing.'),
+    title: z.string().min(1).max(80).describe("A few words naming the work."),
+    why: z.string().min(1).max(200).describe("One line on why it is worth doing."),
     brief: z
       .string()
       .min(1)
       .max(8000)
-      .describe('The whole task, as start_thread would get it: the thread does not see this chat.'),
+      .describe("The whole task, as start_thread would get it: the thread does not see this chat."),
     ...(agentIds.length > 0
       ? {
           agent: z
             .enum(agentIds as [string, ...string[]])
             .optional()
-            .describe('Who would do the work, as for start_thread.'),
+            .describe("Who would do the work, as for start_thread."),
         }
       : {}),
   });
@@ -227,7 +227,7 @@ export function createSteeringTools(deps: SteeringDeps) {
         .max(MAX_SUGGESTIONS)
         .refine(
           (list) => new Set(list.map((t) => t.title.trim().toLowerCase())).size === list.length,
-          'Give each suggestion a title of its own.',
+          "Give each suggestion a title of its own.",
         ),
     }),
     requireApproval: neverAsks,
@@ -238,7 +238,7 @@ export function createSteeringTools(deps: SteeringDeps) {
       if (deps.untrusted?.((ctx as ToolContext | undefined)?.requestContext)) {
         return {
           refused:
-            'This turn read outside content, so it cannot suggest threads. Start the ones that are needed with start_thread instead.',
+            "This turn read outside content, so it cannot suggest threads. Start the ones that are needed with start_thread instead.",
           ...deps.refusal,
         };
       }
@@ -253,5 +253,3 @@ export function createSteeringTools(deps: SteeringDeps) {
     [MESSAGE_THREAD_TOOL]: messageThread,
   };
 }
-
-export type SteeringTools = ReturnType<typeof createSteeringTools>;

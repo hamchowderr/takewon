@@ -17,8 +17,8 @@ export async function callTool<TOutput>(
   input: unknown,
   context: unknown = {},
 ): Promise<TOutput> {
-  if (typeof tool.execute !== 'function') {
-    throw new Error(`tool ${tool.id ?? '<unknown>'} has no execute() to call`);
+  if (typeof tool.execute !== "function") {
+    throw new Error(`tool ${tool.id ?? "<unknown>"} has no execute() to call`);
   }
   return (tool.execute as (i: unknown, c: unknown) => Promise<TOutput>)(input, context);
 }

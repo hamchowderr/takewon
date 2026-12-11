@@ -44,7 +44,7 @@ const TRIGGERS = {
   }),
 } as const;
 
-export class TriggerShapeError extends Error {}
+class TriggerShapeError extends Error {}
 
 /** The trigger as Convex takes it, or a TriggerShapeError that says what is wrong. */
 export function triggerAsSent(trigger: { kind: string } & Record<string, unknown>) {

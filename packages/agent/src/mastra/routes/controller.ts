@@ -10,18 +10,20 @@
 // calling the built-in submit_plan.
 // ──────────────────────────────────────────────────────────────────────────
 
-import { RequestContext } from '@mastra/core/request-context';
-import { registerApiRoute } from '@mastra/core/server';
-import { CONNECTORS_OFF_KEY, readConnectorsOff } from '../lib/connectors-off';
-import { TIME_ZONE_KEY } from '../lib/time-zone';
-import { TURN_USER_KEY } from '../lib/turn-user';
-import { resourceIdOf } from './resource';
-import { sessionEventStream } from './session-sse';
-import { streamBodyLimit, streamBodySchema, timeZone } from './stream-body';
-import { sessionForRequest } from './thread-session';
-import { parseTry, TRY_KEY, type Trying } from '../lib/try-it';
-import type { ChatServerDeps } from './types';
-import { MODEL_PICKED_KEY } from '../lib/cost';
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
+import { RequestContext } from "@mastra/core/request-context";
+import { registerApiRoute } from "@mastra/core/server";
+import { CONNECTORS_OFF_KEY, readConnectorsOff } from "../lib/connectors-off";
+import { TIME_ZONE_KEY } from "../lib/time-zone";
+import { TURN_USER_KEY } from "../lib/turn-user";
+import { resourceIdOf } from "./resource";
+import { sessionEventStream } from "./session-sse";
+import { streamBodyLimit, streamBodySchema, timeZone } from "./stream-body";
+import { sessionForRequest } from "./thread-session";
+import type { ScheduleRow } from "../tools/schedule";
+import { parseTry, TRY_KEY, type Trying } from "../lib/try-it";
+import type { ChatServerDeps } from "./types";
+import { MODEL_PICKED_KEY } from "../lib/cost";
 
 /**
  * A turn's request context: the composer's Search toggle, the browser's time zone, and the
@@ -45,7 +47,7 @@ function turnRequestContext({
   connectorsOff?: string[] | undefined;
 }) {
   const requestContext = new RequestContext();
-  if (webSearch === true) requestContext.set('webSearch', true);
+  if (webSearch === true) requestContext.set("webSearch", true);
   if (timeZone) requestContext.set(TIME_ZONE_KEY, timeZone);
   if (connectorsOff?.length) requestContext.set(CONNECTORS_OFF_KEY, connectorsOff);
   if (userId) requestContext.set(TURN_USER_KEY, userId);
@@ -54,7 +56,7 @@ function turnRequestContext({
 }
 
 /** How long an approval card waits for the host's preview before it shows without one. */
-export const APPROVAL_PREVIEW_TIMEOUT_MS = 10_000;
+const APPROVAL_PREVIEW_TIMEOUT_MS = 10_000;
 
 /**
  * Enriches a `tool_approval_required` event before it's sent. It carries only the tool's
@@ -63,15 +65,14 @@ export const APPROVAL_PREVIEW_TIMEOUT_MS = 10_000;
  * host supplies `approvalPreview`, a `preview` of what the call would change. A preview that
  * fails or is slow is left out and the card shows the arguments alone.
  */
-export function approvalDecorator(
+function approvalDecorator(
   deps: ChatServerDeps,
   // Fetched only when an approval comes through.
   getController: () => Promise<{ getToolCategory: (opts: { toolName: string }) => string | null }>,
   resourceId?: string,
 ) {
-  // biome-ignore lint/suspicious/noExplicitAny: SSE payloads are heterogeneous AgentControllerEvents
-  return async (event: any) => {
-    if (event.type !== 'tool_approval_required') return event;
+  return async (event: AgentControllerEvent): Promise<unknown> => {
+    if (event.type !== "tool_approval_required") return event;
     const decorated = {
       ...event,
       category: (await getController()).getToolCategory({ toolName: event.toolName }),
@@ -100,8 +101,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
   // chatAgent but emits the richer orchestration surface (sessions, modes,
   // approvals, subagents, tasks) the AI SDK UIMessage stream can't carry.
   // The web `agent-controller` transport maps these events onto the same elements.
-  registerApiRoute('/agent-controller/stream', {
-    method: 'POST',
+  registerApiRoute("/agent-controller/stream", {
+    method: "POST",
     // Cap the body before it is read: attachments are inline data URLs.
     middleware: streamBodyLimit,
     handler: async (c) => {
@@ -109,7 +110,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       // and sizes (./stream-body.ts). A bad body is a 400, never a 500.
       const parsed = streamBodySchema.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) {
-        return c.json({ error: parsed.error.issues[0]?.message ?? 'invalid body' }, 400);
+        return c.json({ error: parsed.error.issues[0]?.message ?? "invalid body" }, 400);
       }
       const { text, threadId, model, mode, webSearch, files, timeZone, connectorsOff } =
         parsed.data;
@@ -139,7 +140,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       // A work thread runs on its own Session (./thread-session.ts); any other thread on the
       // user's.
       const target = await sessionForRequest(deps, resourceIdOf(c), threadId, trying);
-      if (!target) return c.json({ error: 'thread not found' }, 404);
+      if (!target) return c.json({ error: "thread not found" }, 404);
       const { session } = target;
       // Resume the given thread, or start a fresh thread when none is sent. No
       // placeholder title — the sidebar derives the display title from the first
@@ -147,7 +148,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       if (target.work) {
         // Its run belongs to the thread; a second message would cut in on it.
         if (session.displayState.get().isRunning) {
-          return c.json({ error: 'this thread is still working' }, 409);
+          return c.json({ error: "this thread is still working" }, 409);
         }
         if (session.thread.getId() !== threadId && threadId) {
           await session.thread.switch({ threadId });
@@ -155,7 +156,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       } else if (threadId) {
         // Only this user's own threads can be resumed.
         if (!(await session.thread.list()).some((t) => t.id === threadId)) {
-          return c.json({ error: 'thread not found' }, 404);
+          return c.json({ error: "thread not found" }, 404);
         }
         await session.thread.switch({ threadId });
       } else {
@@ -170,7 +171,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         // Approval cards get the tool's category and the host's preview (approvalDecorator).
         decorate: approvalDecorator(deps, async () => agentController, resourceIdOf(c)),
         // Hand the client the active thread id so it can continue the conversation.
-        prelude: [{ type: '__thread__', threadId: activeThreadId }],
+        prelude: [{ type: "__thread__", threadId: activeThreadId }],
         run: async () => {
           // Honor the composer's model pick (validated against MODEL_ALLOWLIST).
           // Switching here — inside the subscribed
@@ -193,10 +194,10 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
           // mode it was started in (lib/work-threads.ts), whatever the request names.
           // A try turn always runs in the try mode, and only a try turn does.
           if (trying !== undefined) {
-            if (session.mode.get() !== 'try') await session.mode.switch({ modeId: 'try' });
+            if (session.mode.get() !== "try") await session.mode.switch({ modeId: "try" });
           } else if (
             mode &&
-            mode !== 'try' &&
+            mode !== "try" &&
             !target.work &&
             agentController.listModes().some((m) => m.id === mode)
           ) {
@@ -221,27 +222,27 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
   // event) names the gate: core answers only the gate it names, so a missing or stale id
   // resolves nothing. Such an answer is a 409 carrying core's reason ('not_pending' |
   // 'stale_tool_call' | 'aborting'), never a silent `ok`.
-  registerApiRoute('/agent-controller/approve', {
-    method: 'POST',
+  registerApiRoute("/agent-controller/approve", {
+    method: "POST",
     handler: async (c) => {
       const body = await c.req
         .json<{ decision?: unknown; toolCallId?: unknown; threadId?: unknown; try?: unknown }>()
         .catch(() => undefined);
       const decision = body?.decision;
       if (
-        decision !== 'approve' &&
-        decision !== 'decline' &&
-        decision !== 'always_allow_category'
+        decision !== "approve" &&
+        decision !== "decline" &&
+        decision !== "always_allow_category"
       ) {
-        return c.json({ error: 'decision must be approve | decline | always_allow_category' }, 400);
+        return c.json({ error: "decision must be approve | decline | always_allow_category" }, 400);
       }
       const toolCallId = body?.toolCallId;
-      if (typeof toolCallId !== 'string' || !toolCallId) {
-        return c.json({ error: 'toolCallId is required: the id of the pending approval' }, 400);
+      if (typeof toolCallId !== "string" || !toolCallId) {
+        return c.json({ error: "toolCallId is required: the id of the pending approval" }, 400);
       }
       // A gate parked in a work thread is answered on that thread's Session.
       const target = await sessionForRequest(deps, resourceIdOf(c), body?.threadId, body?.try);
-      if (!target) return c.json({ error: 'thread not found' }, 404);
+      if (!target) return c.json({ error: "thread not found" }, 404);
       const result = target.session.respondToToolApproval({ decision, toolCallId });
       if (!result.accepted) {
         return c.json(
@@ -261,8 +262,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
   // the resumed run's events as SSE, the same shape /stream sends (mastra-chat-kit-ymk).
   // `answer` is a string (free-text / single choice) or string[] (multi-select
   // labels); `toolCallId` selects which prompt to resolve when several are pending.
-  registerApiRoute('/agent-controller/answer', {
-    method: 'POST',
+  registerApiRoute("/agent-controller/answer", {
+    method: "POST",
     handler: async (c) => {
       const body = await c.req.json<{
         answer?: string | string[];
@@ -277,26 +278,26 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         try?: unknown;
       }>();
       const { answer, plan, toolCallId } = body;
-      let resumeData: string | string[] | { action: 'approved' | 'rejected'; feedback?: string };
+      let resumeData: string | string[] | { action: "approved" | "rejected"; feedback?: string };
       if (plan !== undefined) {
-        if (plan?.action !== 'approved' && plan?.action !== 'rejected') {
-          return c.json({ error: 'plan.action must be approved | rejected' }, 400);
+        if (plan?.action !== "approved" && plan?.action !== "rejected") {
+          return c.json({ error: "plan.action must be approved | rejected" }, 400);
         }
         resumeData = {
           action: plan.action,
-          ...(typeof plan.feedback === 'string' && plan.feedback
+          ...(typeof plan.feedback === "string" && plan.feedback
             ? { feedback: plan.feedback }
             : {}),
         };
-      } else if (typeof answer === 'string' || Array.isArray(answer)) {
+      } else if (typeof answer === "string" || Array.isArray(answer)) {
         resumeData = answer;
       } else {
-        return c.json({ error: 'answer must be a string or string[], or plan an object' }, 400);
+        return c.json({ error: "answer must be a string or string[], or plan an object" }, 400);
       }
       // A question asked in a work thread is answered on that thread's Session.
       const trying = deps.getTrySession ? parseTry(body.try) : undefined;
       const target = await sessionForRequest(deps, resourceIdOf(c), body.threadId, trying);
-      if (!target) return c.json({ error: 'thread not found' }, 404);
+      if (!target) return c.json({ error: "thread not found" }, 404);
       const { session } = target;
       return sessionEventStream({
         session,
@@ -324,14 +325,14 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
 
   // Stops the run going on a thread (the chat's Stop button). Closing the stream aborts it too,
   // but a proxy in between may not pass that on. A run that already ended is left alone.
-  registerApiRoute('/agent-controller/abort', {
-    method: 'POST',
+  registerApiRoute("/agent-controller/abort", {
+    method: "POST",
     handler: async (c) => {
       const body = await c.req
         .json<{ threadId?: string; try?: unknown }>()
         .catch(() => ({}) as { threadId?: string; try?: unknown });
       const target = await sessionForRequest(deps, resourceIdOf(c), body.threadId, body.try);
-      if (!target) return c.json({ error: 'thread not found' }, 404);
+      if (!target) return c.json({ error: "thread not found" }, 404);
       target.session.abort();
       return c.json({ ok: true });
     },
@@ -340,12 +341,12 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
   // What a work thread waits on, for a skin opening it: whether its run is going, and the
   // approvals and questions it is parked on, as the same events the stream would have sent
   // (so the engine folds them like live ones). An ordinary thread waits on nothing here.
-  registerApiRoute('/agent-controller/threads/:id/pending', {
-    method: 'GET',
+  registerApiRoute("/agent-controller/threads/:id/pending", {
+    method: "GET",
     handler: async (c) => {
-      const threadId = c.req.param('id');
+      const threadId = c.req.param("id");
       const target = await sessionForRequest(deps, resourceIdOf(c), threadId, undefined);
-      if (!target) return c.json({ error: 'not found' }, 404);
+      if (!target) return c.json({ error: "not found" }, 404);
       if (!target.work) return c.json({ running: false, events: [] });
       const state = target.session.displayState.get();
       const decorate = approvalDecorator(deps, deps.getAgentController, resourceIdOf(c));
@@ -354,7 +355,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         if (a.threadId && a.threadId !== threadId) continue;
         events.push(
           await decorate({
-            type: 'tool_approval_required',
+            type: "tool_approval_required",
             toolCallId: a.toolCallId,
             toolName: a.toolName,
             args: a.args,
@@ -363,7 +364,7 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
       }
       for (const s of state.pendingSuspensions.values()) {
         events.push({
-          type: 'tool_suspended',
+          type: "tool_suspended",
           toolCallId: s.toolCallId,
           toolName: s.toolName,
           args: s.args,
@@ -383,8 +384,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
   // via `controller.getCurrentAgent` (the mode-backing agent with the controller's storage).
 
   // GET the current objective for the session's active thread ({ objective: record|null }).
-  registerApiRoute('/agent-controller/goal', {
-    method: 'GET',
+  registerApiRoute("/agent-controller/goal", {
+    method: "GET",
     handler: async (c) => {
       const controller = await deps.getAgentController();
       const session = await deps.getSession(resourceIdOf(c));
@@ -399,8 +400,8 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
   }),
 
   // Clear the objective for the active thread (the agent stops goal-driven looping).
-  registerApiRoute('/agent-controller/goal', {
-    method: 'DELETE',
+  registerApiRoute("/agent-controller/goal", {
+    method: "DELETE",
     handler: async (c) => {
       const controller = await deps.getAgentController();
       const session = await deps.getSession(resourceIdOf(c));
@@ -417,14 +418,14 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
   // LOAD (before the next run's `om_status` fills the live token windows), so a returning
   // user isn't met with an empty panel. Strips the `<thread id="…">` attribution wrappers
   // (present in resource scope) to plain text for display.
-  registerApiRoute('/agent-controller/om', {
-    method: 'GET',
+  registerApiRoute("/agent-controller/om", {
+    method: "GET",
     handler: async (c) => {
       const controller = await deps.getAgentController();
       const session = await deps.getSession(resourceIdOf(c));
       const record = await controller.getObservationalMemoryRecord(session);
       const observations =
-        record?.activeObservations?.replace(/<\/?thread[^>]*>/g, '').trim() || null;
+        record?.activeObservations?.replace(/<\/?thread[^>]*>/g, "").trim() || null;
       return c.json({
         observations,
         generationCount: record?.generationCount ?? 0,
@@ -440,21 +441,19 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
   // AGENT-DRIVEN (the user asks the agent), so there's no mutate route here.
   // The Mastra instance comes off the Hono context (`CustomRouteVariables`) rather
   // than an import — importing it from index.ts would be circular.
-  registerApiRoute('/agent-controller/schedules', {
-    method: 'GET',
+  registerApiRoute("/agent-controller/schedules", {
+    method: "GET",
     handler: async (c) => {
-      const rows = await c.get('mastra').schedules.list({ agentId: deps.agentId });
+      const rows = await c.get("mastra").schedules.list({ agentId: deps.agentId });
       const schedules = rows
-        // biome-ignore lint/suspicious/noExplicitAny: AnySchedule union — agent schedules carry agentId
-        .filter((s: any) => s?.agentId)
-        // biome-ignore lint/suspicious/noExplicitAny: flat AgentSchedule view
-        .map((s: any) => ({
+        .filter((s: ScheduleRow) => s?.agentId)
+        .map((s: NonNullable<ScheduleRow>) => ({
           id: String(s.id),
-          cron: String(s.cron ?? ''),
-          prompt: String(s.prompt ?? ''),
-          status: s.status === 'paused' ? 'paused' : 'active',
-          nextFireAt: typeof s.nextFireAt === 'number' ? s.nextFireAt : 0,
-          lastFireAt: typeof s.lastFireAt === 'number' ? s.lastFireAt : null,
+          cron: String(s.cron ?? ""),
+          prompt: String(s.prompt ?? ""),
+          status: s.status === "paused" ? "paused" : "active",
+          nextFireAt: typeof s.nextFireAt === "number" ? s.nextFireAt : 0,
+          lastFireAt: typeof s.lastFireAt === "number" ? s.lastFireAt : null,
           ...(s.name ? { name: String(s.name) } : {}),
         }))
         .sort((a, b) => a.nextFireAt - b.nextFireAt);

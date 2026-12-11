@@ -22,7 +22,7 @@ export const BUSINESS_WHY =
   "The agent reads your answers whenever it works for you: to pick the moments your audience cares about, and to word titles, hooks and calls to action for them.";
 
 /** The example under an answer box, so people see how much to write. */
-export function BusinessExample({ id, text }: { id: string; text: string }) {
+function BusinessExample({ id, text }: { id: string; text: string }) {
   return (
     <div id={id} className="text-muted-foreground grid gap-1 text-sm text-pretty">
       <span>For example:</span>

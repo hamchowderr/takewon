@@ -39,7 +39,7 @@ export const SITE_SIGN_INS = "Site Sign-Ins";
  */
 
 /** The Site Sign-Ins window; `forSite` is the site of the failed link it was opened from. */
-export function SiteSignInsDialog({
+function SiteSignInsDialog({
   open,
   onOpenChange,
   forSite,

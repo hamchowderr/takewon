@@ -20,7 +20,6 @@ export function convexSiteUrl(): string | null {
  * convex/lib/agentToken.ts and src/lib/mastra-proxy.ts.
  */
 export const DASHBOARD_AUDIENCE = "takewon-dashboard";
-export const AGENT_AUDIENCE = "takewon-agent";
 
 /**
  * The secret for calls from here to the dashboard's backend: AGENT_CONVEX_SECRET, which

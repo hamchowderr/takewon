@@ -1,4 +1,4 @@
-import mysql from 'mysql2/promise';
+import mysql from "mysql2/promise";
 
 /**
  * Dolt connection — Dolt speaks the MySQL wire protocol, so this is a normal
@@ -11,18 +11,18 @@ import mysql from 'mysql2/promise';
  *   DOLT_PASSWORD · DOLT_DATABASE
  */
 const config = {
-  host: process.env.DOLT_HOST || '127.0.0.1',
+  host: process.env.DOLT_HOST || "127.0.0.1",
   port: Number(process.env.DOLT_PORT || 3306),
-  user: process.env.DOLT_USER || 'root',
-  password: process.env.DOLT_PASSWORD || '',
-  database: process.env.DOLT_DATABASE || 'appdb',
+  user: process.env.DOLT_USER || "root",
+  password: process.env.DOLT_PASSWORD || "",
+  database: process.env.DOLT_DATABASE || "appdb",
   dateStrings: true as const,
 };
 
 export const doltConfigured = Boolean(process.env.DOLT_HOST || process.env.DOLT_PORT);
 
 let _pool: mysql.Pool | null = null;
-export function pool(): mysql.Pool {
+function pool(): mysql.Pool {
   if (!_pool) _pool = mysql.createPool({ ...config, connectionLimit: 4 });
   return _pool;
 }
@@ -40,11 +40,11 @@ export async function select<T = Record<string, unknown>>(
   return query<T[]>(sql, params);
 }
 
-export interface CommitMeta {
+interface CommitMeta {
   /** "Agent Name <agent@you>" — drives dolt_log.committer + dolt_blame. */
   author?: string;
   directedBy?: string;
-  autonomy?: 'directed' | 'autonomous';
+  autonomy?: "directed" | "autonomous";
 }
 
 /**
@@ -53,18 +53,18 @@ export interface CommitMeta {
  * message trailers (queryable in dolt_log.message). Returns the commit hash.
  */
 export async function commit(summary: string, meta: CommitMeta = {}): Promise<string> {
-  const author = meta.author ?? 'Mastra Agent <agent@otaku.local>';
+  const author = meta.author ?? "Mastra Agent <agent@otaku.local>";
   const message =
     meta.author || meta.directedBy || meta.autonomy
-      ? `${summary}\n\nActed-by: ${(meta.author ?? '').replace(/\s*<[^>]*>\s*$/, '')} (agent)\n` +
-        `Directed-by: ${meta.directedBy ?? 'unknown'}\nAutonomy: ${meta.autonomy ?? 'directed'}`
+      ? `${summary}\n\nActed-by: ${(meta.author ?? "").replace(/\s*<[^>]*>\s*$/, "")} (agent)\n` +
+        `Directed-by: ${meta.directedBy ?? "unknown"}\nAutonomy: ${meta.autonomy ?? "directed"}`
       : summary;
   const r = (await query("CALL DOLT_COMMIT('-A', '-m', ?, '--author', ?)", [
     message,
     author,
   ])) as unknown;
   const row = (Array.isArray(r) ? (Array.isArray(r[0]) ? r[0][0] : r[0]) : r) as { hash?: string };
-  return row?.hash ?? '(committed)';
+  return row?.hash ?? "(committed)";
 }
 
 /**

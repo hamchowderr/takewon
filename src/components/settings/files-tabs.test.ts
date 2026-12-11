@@ -9,17 +9,11 @@ describe("the tabs of a Files app", () => {
   });
 
   test("not connected but files came in before: Connection first", () => {
-    expect(ids(filesTabs({ connected: false, history: true }))).toEqual([
-      "connection",
-      "folders",
-    ]);
+    expect(ids(filesTabs({ connected: false, history: true }))).toEqual(["connection", "folders"]);
   });
 
   test("connected: the page opens on Folders", () => {
-    expect(ids(filesTabs({ connected: true, history: false }))).toEqual([
-      "folders",
-      "connection",
-    ]);
+    expect(ids(filesTabs({ connected: true, history: false }))).toEqual(["folders", "connection"]);
   });
 
   test("connected but the sign-in needs doing again: Connection first", () => {

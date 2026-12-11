@@ -28,28 +28,7 @@
       },
       "recordedTimings": {
         "ttftMs": 942,
-        "interChunkDelaysMs": [
-          0,
-          0,
-          0,
-          431,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          458,
-          0,
-          0,
-          3,
-          0,
-          1,
-          0
-        ],
+        "interChunkDelaysMs": [0, 0, 0, 431, 0, 0, 0, 0, 0, 0, 1, 0, 0, 458, 0, 0, 3, 0, 1, 0],
         "totalDurationMs": 1836
       },
       "metadata": {

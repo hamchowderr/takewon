@@ -16,7 +16,7 @@ import { z } from "zod";
  * share a role and a name, counted in page order.
  */
 
-export const target = z.object({
+const target = z.object({
   role: z.string().min(1).max(60),
   name: z.string().max(300).default(""),
   nth: z.number().int().min(0).max(200).default(0),

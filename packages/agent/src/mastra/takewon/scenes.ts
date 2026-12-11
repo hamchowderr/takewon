@@ -12,8 +12,6 @@ import { onTeamKey, TEAM_KEY } from "./team-key";
  * Nothing runs unless the button is pressed, so no AI is spent by default.
  */
 
-export const SCENES = ["full", "panel", "centre", "graphic", "circle"] as const;
-
 export const scenesRequest = z.object({
   /** Where the storyboard's lines came from, such as "Drafted from lesson.mp4". */
   name: z.string().max(300),
@@ -33,9 +31,9 @@ export const scenesRequest = z.object({
     .max(60),
 });
 
-export type ScenesRequest = z.infer<typeof scenesRequest>;
+type ScenesRequest = z.infer<typeof scenesRequest>;
 
-export const SCENES_INSTRUCTIONS = `You plan the scenes of a video storyboard for a video dashboard. The video is someone talking to camera; each numbered line is a sentence they say, in order, grouped into chapters. You never edit video.
+const SCENES_INSTRUCTIONS = `You plan the scenes of a video storyboard for a video dashboard. The video is someone talking to camera; each numbered line is a sentence they say, in order, grouped into chapters. You never edit video.
 
 Every line starts as "full". For each line, pick how it is best shown:
 - "full": the speaker filling the frame. The default, and right for most lines: stories, opinions, anything personal.
@@ -51,7 +49,7 @@ Your answer is read by a program, so answer with one JSON object and nothing els
 - "scenes": only the lines that should not be "full": [{ "n": 12, "scene": "panel" }], where n is the line's number.`;
 
 /** Reading lines and picking among five scenes needs little thinking. */
-export const SCENES_EFFORT = "low" as const;
+const SCENES_EFFORT = "low" as const;
 
 export const scenesAgent = new Agent({
   id: "scenes",

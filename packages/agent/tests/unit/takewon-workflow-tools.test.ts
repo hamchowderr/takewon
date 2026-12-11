@@ -25,10 +25,9 @@ const record = async (ref: never, args: Record<string, unknown>) => {
   return answer;
 };
 const client = { query: record, mutation: record };
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; these tools read only agent.resourceId
-const ctx = { agent: { resourceId: USER } } as any;
-// biome-ignore lint/suspicious/noExplicitAny: execute's input type comes from its schema
-const run = (tool: any, input: any) => tool.execute?.(input, ctx);
+const ctx = { agent: { resourceId: USER } } as never;
+const run = (tool: { execute?: (input: never, ctx: never) => unknown }, input: unknown) =>
+  tool.execute?.(input as never, ctx);
 
 beforeEach(() => {
   calls = [];
@@ -49,7 +48,10 @@ describe("workflow tools", () => {
 
   it("sets one up with only what was given", async () => {
     answer = { made: true, workflow_id: "w1" };
-    await run(setUpWorkflow, { kind: "ugc", review: { reviewers: ["u2"], timeLimit: 2, timeLimitUnit: "days" } });
+    await run(setUpWorkflow, {
+      kind: "ugc",
+      review: { reviewers: ["u2"], timeLimit: 2, timeLimitUnit: "days" },
+    });
     expect(calls).toEqual([
       {
         name: "workflows:setUp",
@@ -67,7 +69,10 @@ describe("workflow tools", () => {
 
   it("switches a whole workflow, and passes on why it cannot", async () => {
     answer = null;
-    expect(await run(switchWorkflow, { workflowId: "w1", on: true })).toEqual({ workflowId: "w1", on: true });
+    expect(await run(switchWorkflow, { workflowId: "w1", on: true })).toEqual({
+      workflowId: "w1",
+      on: true,
+    });
     expect(calls).toEqual([{ name: "workflows:setOn", args: { workflowId: "w1", on: true } }]);
     answer = new Error("Thumbnail: A step has no action chosen.");
     await expect(run(switchWorkflow, { workflowId: "w1", on: true })).rejects.toThrow(/Thumbnail/);

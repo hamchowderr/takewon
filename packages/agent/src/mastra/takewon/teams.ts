@@ -408,7 +408,7 @@ export function teamsAdapter() {
 /** Our alert buttons' action ids. Kept in step with convex/lib/chatAlerts/teams.ts. */
 const ALERT_PREFIX = "takewon_alert_";
 
-export type PressAnswer = { ok: boolean; message: string };
+type PressAnswer = { ok: boolean; message: string };
 type AskPress = (body: Record<string, unknown>) => Promise<PressAnswer | null>;
 
 const askPressDashboard: AskPress = async (body) => {

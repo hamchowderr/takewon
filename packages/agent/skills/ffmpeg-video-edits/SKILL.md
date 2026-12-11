@@ -9,13 +9,13 @@ Each file in `references/` holds team steps ready for `try_team_step`. Each is a
 template: title, description, settings, `primary` and request. Copy the closest one, change
 what the person asked for, try it, and save it. Write the steps in `team-ffmpeg-steps`.
 
-| Reference | Steps in it |
-|---|---|
-| `references/speed.md` | speed a video up or slow it down, sound and all |
-| `references/layout.md` | two videos stacked for vertical, two videos side by side |
-| `references/framing.md` | fit into a frame with bars, turn or flip |
-| `references/look.md` | brightness, contrast and colour, a vignette |
-| `references/motion.md` | fade in from black, a slow zoom in |
+| Reference               | Steps in it                                              |
+| ----------------------- | -------------------------------------------------------- |
+| `references/speed.md`   | speed a video up or slow it down, sound and all          |
+| `references/layout.md`  | two videos stacked for vertical, two videos side by side |
+| `references/framing.md` | fit into a frame with bars, turn or flip                 |
+| `references/look.md`    | brightness, contrast and colour, a vignette              |
+| `references/motion.md`  | fade in from black, a slow zoom in                       |
 
 ## How these are built
 

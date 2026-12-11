@@ -171,7 +171,7 @@ export function editStyleLine(input: Record<string, unknown> | undefined): strin
 }
 
 /** The Agent step's line under its name: what it answers with, or what it still needs. */
-export function agentLine(input: Record<string, unknown>): string {
+function agentLine(input: Record<string, unknown>): string {
   const settings = agentStepSettings(input);
   if (!settings.prompt.trim()) return "Needs a prompt";
   if (settings.answer === "yes-no") return "Answers yes or no";
@@ -352,7 +352,7 @@ function toolLook(type: string) {
   return { icon: look.icon, tint: look.tint };
 }
 
-export type StepNodeData = {
+type StepNodeData = {
   node: Omit<AutomationNode, "position">;
   status?: ShownStepStatus;
   /** How many jobs the step fanned out to, in a run. */
@@ -370,7 +370,7 @@ export type StepNodeData = {
   failWay?: "used" | "offered";
 };
 /** On a run's canvas, `runKind` is what started the run, which can be another run. */
-export type TriggerNodeData = {
+type TriggerNodeData = {
   trigger: Trigger;
   summary?: string;
   runKind?: RunTriggerKind;

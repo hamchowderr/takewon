@@ -17,32 +17,32 @@
  *   An hour costs twice the input price to write instead of 1.25 times, and pays for
  *   itself on the second message that would otherwise have missed.
  */
-import type { ProcessInputStepArgs, Processor } from '@mastra/core/processors';
-import type { RequestContext } from '@mastra/core/request-context';
-import { env } from '../../lib/env';
-import { onTeamKey, teamKeyForTurn } from '../takewon/team-key';
+import type { ProcessInputStepArgs, Processor } from "@mastra/core/processors";
+import type { RequestContext } from "@mastra/core/request-context";
+import { env } from "../../lib/env";
+import { onTeamKey, teamKeyForTurn } from "../takewon/team-key";
 
 /** Request-context key: the turn comes from a chat app, so its cache should last an hour. */
-export const LONG_CACHE_KEY = 'longCache';
+export const LONG_CACHE_KEY = "longCache";
 
 /** Request-context key: the team or the composer chose this turn's model, so keep it. */
-export const MODEL_PICKED_KEY = 'modelPicked';
+export const MODEL_PICKED_KEY = "modelPicked";
 
 /** Request-context key, set for the turn: 'build' or 'simple'. */
-export const ROUTE_KEY = 'costRoute';
+export const ROUTE_KEY = "costRoute";
 
-export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** Anthropic's cache breakpoint for this turn, as AI SDK provider options. */
-export function cacheBreakpoint(requestContext?: Pick<RequestContext, 'get'>) {
+export function cacheBreakpoint(requestContext?: Pick<RequestContext, "get">) {
   const long = requestContext?.get(LONG_CACHE_KEY) === true;
   return {
-    anthropic: { cacheControl: long ? { type: 'ephemeral', ttl: '1h' } : { type: 'ephemeral' } },
+    anthropic: { cacheControl: long ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" } },
   } as const;
 }
 
 /** A cheap model from the same provider as `modelId`, for titles and memory notes. */
-export { cheapModelFor } from '../../lib/model-provider';
+export { cheapModelFor } from "../../lib/model-provider";
 
 // Asking, greeting or thanking, with nothing for the agent to build or change.
 const ASKING =
@@ -50,7 +50,8 @@ const ASKING =
 const SMALL_TALK =
   /^(hi|hello|hey|thanks|thank you|thx|ty|cool|great|nice|ok|okay|got it|perfect|awesome|good (morning|afternoon|evening))\b[\s!.,]*([a-z']+[\s!.,]*){0,3}$/i;
 // Asking the agent to do something, even when worded as a question.
-const REQUEST = /\b(can you|could you|would you|will you|please|pls|let'?s|i want|i need|i'd like|go ahead)\b/i;
+const REQUEST =
+  /\b(can you|could you|would you|will you|please|pls|let'?s|i want|i need|i'd like|go ahead)\b/i;
 
 /**
  * True when a message only asks something or makes small talk, so a small model can
@@ -58,7 +59,7 @@ const REQUEST = /\b(can you|could you|would you|will you|please|pls|let'?s|i wan
  */
 export function isSimpleChat(text: string): boolean {
   const message = text.trim();
-  if (!message || message.length > 280 || message.includes('\n')) return false;
+  if (!message || message.length > 280 || message.includes("\n")) return false;
   if (SMALL_TALK.test(message)) return true;
   return ASKING.test(message) && !REQUEST.test(message);
 }
@@ -69,21 +70,21 @@ export function lastUserText(messages: readonly unknown[]): string {
     const message = messages[i] as { role?: string; type?: string; content?: unknown };
     // The person's message reaches processors as a user "signal" in the agent controller.
     const fromPerson =
-      message?.role === 'user' || (message?.role === 'signal' && message?.type === 'user');
+      message?.role === "user" || (message?.role === "signal" && message?.type === "user");
     if (!fromPerson) continue;
     const content = message.content as
       | string
       | { parts?: { type?: string; text?: string }[]; content?: string }
       | { type?: string; text?: string }[];
-    if (typeof content === 'string') return content;
+    if (typeof content === "string") return content;
     if (Array.isArray(content))
-      return content.map((p) => (p?.type === 'text' ? (p.text ?? '') : '')).join(' ');
+      return content.map((p) => (p?.type === "text" ? (p.text ?? "") : "")).join(" ");
     if (content?.parts)
-      return content.parts.map((p) => (p?.type === 'text' ? (p.text ?? '') : '')).join(' ');
-    if (typeof content?.content === 'string') return content.content;
-    return '';
+      return content.parts.map((p) => (p?.type === "text" ? (p.text ?? "") : "")).join(" ");
+    if (typeof content?.content === "string") return content.content;
+    return "";
   }
-  return '';
+  return "";
 }
 
 /** Whether `modelId` takes `effort` and adaptive thinking (every current Claude model). */
@@ -95,11 +96,11 @@ export function takesEffort(modelId: string): boolean {
 
 /** The model id a step's model goes by, in `provider/model` form when it can tell. */
 function idOf(model: unknown): string {
-  if (typeof model === 'string') return model;
+  if (typeof model === "string") return model;
   const m = model as { modelId?: string; provider?: string } | undefined;
-  if (!m?.modelId) return '';
-  if (m.modelId.includes('/')) return m.modelId;
-  const provider = (m.provider ?? '').split('.')[0];
+  if (!m?.modelId) return "";
+  if (m.modelId.includes("/")) return m.modelId;
+  const provider = (m.provider ?? "").split(".")[0];
   return provider ? `${provider}/${m.modelId}` : m.modelId;
 }
 
@@ -108,15 +109,21 @@ function idOf(model: unknown): string {
  * a turn's first step and kept for its other steps, so one turn never changes model in
  * the middle of a tool loop.
  */
-export class CostRouteProcessor implements Processor<'cost-route'> {
-  readonly id = 'cost-route' as const;
+export class CostRouteProcessor implements Processor<"cost-route"> {
+  readonly id = "cost-route" as const;
   private readonly promptCache: boolean;
 
   constructor({ promptCache = env.PROMPT_CACHE }: { promptCache?: boolean } = {}) {
     this.promptCache = promptCache;
   }
 
-  async processInputStep({ messages, requestContext, model, providerOptions, state }: ProcessInputStepArgs) {
+  async processInputStep({
+    messages,
+    requestContext,
+    model,
+    providerOptions,
+    state,
+  }: ProcessInputStepArgs) {
     const current = idOf(model);
     if (state.route === undefined) {
       const picked = requestContext?.get(MODEL_PICKED_KEY) === true;
@@ -125,12 +132,12 @@ export class CostRouteProcessor implements Processor<'cost-route'> {
         !!env.SIMPLE_CHAT_MODEL &&
         current === env.CHAT_MODEL &&
         isSimpleChat(lastUserText(messages ?? []));
-      state.route = simple ? 'simple' : 'build';
+      state.route = simple ? "simple" : "build";
       requestContext?.set(ROUTE_KEY, state.route);
     }
-    const simple = state.route === 'simple';
+    const simple = state.route === "simple";
     const modelId = simple ? env.SIMPLE_CHAT_MODEL : current;
-    const effort: Effort = simple ? 'low' : env.CHAT_EFFORT;
+    const effort: Effort = simple ? "low" : env.CHAT_EFFORT;
     const anthropic = {
       ...((providerOptions?.anthropic as Record<string, unknown> | undefined) ?? {}),
       ...(takesEffort(modelId) ? { effort } : {}),
@@ -142,7 +149,7 @@ export class CostRouteProcessor implements Processor<'cost-route'> {
       ...(simple
         ? { model: onTeamKey(env.SIMPLE_CHAT_MODEL, await teamKeyForTurn(requestContext)) }
         : {}),
-      providerOptions: { ...providerOptions, anthropic } as ProcessInputStepArgs['providerOptions'],
+      providerOptions: { ...providerOptions, anthropic } as ProcessInputStepArgs["providerOptions"],
     };
   }
 }

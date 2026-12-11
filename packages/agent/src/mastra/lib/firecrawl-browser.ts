@@ -1,8 +1,8 @@
-import { FirecrawlBrowser } from '@mastra/browser-firecrawl';
-import type { AgentController, Session } from '@mastra/core/agent-controller';
-import type { MastraBrowser } from '@mastra/core/browser';
-import { env } from '../../lib/env';
-import type { ScreencastBrowser } from '../routes/types';
+import { FirecrawlBrowser } from "@mastra/browser-firecrawl";
+import type { AgentController, Session } from "@mastra/core/agent-controller";
+import type { MastraBrowser } from "@mastra/core/browser";
+import { env } from "../../lib/env";
+import type { ScreencastBrowser } from "../routes/types";
 
 /**
  * # Firecrawl hosted browser (BROWSER_PROVIDER=firecrawl)
@@ -37,7 +37,7 @@ import type { ScreencastBrowser } from '../routes/types';
  * (`excludeTools`, the provider's own option). The tool names and their approval rules
  * are in lib/tool-categories.ts.
  */
-export const EXCLUDED_BROWSER_TOOLS = ['browser_evaluate'] as const;
+export const EXCLUDED_BROWSER_TOOLS = ["browser_evaluate"] as const;
 
 /** A FirecrawlBrowser with the kit's session settings. */
 export function createFirecrawlBrowser({
@@ -56,7 +56,7 @@ export function createFirecrawlBrowser({
   return new FirecrawlBrowser({
     apiKey,
     apiUrl,
-    scope: 'thread',
+    scope: "thread",
     excludeTools: [...EXCLUDED_BROWSER_TOOLS],
     firecrawl: { ttl, activityTtl },
   });
@@ -67,7 +67,7 @@ let instance: FirecrawlBrowser | null = null;
 /** The live server's FirecrawlBrowser (from FIRECRAWL_API_KEY / FIRECRAWL_API_URL). */
 export function getFirecrawlBrowser(): FirecrawlBrowser {
   if (!env.FIRECRAWL_API_KEY) {
-    throw new Error('the Firecrawl browser needs FIRECRAWL_API_KEY');
+    throw new Error("the Firecrawl browser needs FIRECRAWL_API_KEY");
   }
   instance ??= createFirecrawlBrowser({
     apiKey: env.FIRECRAWL_API_KEY,
@@ -123,7 +123,7 @@ export function closeSessionsAtRunEnd(
   return controller.onSessionCreated(
     (session) => {
       session.onBeforeAgentEnd(async (event) => {
-        if (event.reason === 'suspended') return;
+        if (event.reason === "suspended") return;
         try {
           await closeRunSessions(controller, session, browser);
         } catch (err) {
@@ -165,10 +165,10 @@ export function firecrawlLiveView(
     provider: browser.provider,
     isBrowserRunning: open,
     launch: async () => {
-      throw new Error('the agent has not opened the browser in this conversation yet');
+      throw new Error("the agent has not opened the browser in this conversation yet");
     },
     ensureReady: async () => {
-      if (!open()) throw new Error('the browser session for this conversation has closed');
+      if (!open()) throw new Error("the browser session for this conversation has closed");
     },
     startScreencast: (opts) => browser.startScreencast({ ...opts, threadId: threadId as string }),
   };

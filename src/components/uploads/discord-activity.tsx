@@ -64,9 +64,7 @@ export function DiscordActivity({ deps }: { deps?: ActivityDeps }) {
     let gone = false;
     const stop = (message: string) => !gone && setState({ step: "stopped", message });
     (async () => {
-      const config = (await (
-        await fetch("/.proxy/actions/discord/activity-config")
-      ).json()) as {
+      const config = (await (await fetch("/.proxy/actions/discord/activity-config")).json()) as {
         clientId: string | null;
         storageHost: string | null;
       };

@@ -24,13 +24,13 @@ type MediaFolder = {
   watched: boolean;
 };
 
-export type WatchedOneDriveFolder = {
+type WatchedOneDriveFolder = {
   _id: Id<"oneDriveFolders">;
   folderId: string;
   path: string;
 };
 
-export type OneDriveImportRow = {
+type OneDriveImportRow = {
   _id: Id<"oneDriveImports">;
   name: string;
   path: string;
@@ -38,7 +38,7 @@ export type OneDriveImportRow = {
   error: string | null;
 };
 
-export type OneDriveSendRow = {
+type OneDriveSendRow = {
   _id: Id<"oneDriveSends">;
   name: string;
   automationName: string;

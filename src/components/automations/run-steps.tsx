@@ -69,7 +69,7 @@ const AUDIO = /\.(mp3|wav|m4a|aac|ogg|flac)(\?|$)/i;
 const IMAGE = /\.(png|jpe?g|gif|webp|avif)(\?|$)/i;
 
 /** A moment as a person says it: just the time when it is today, the date too when it is not. */
-export function until(moment: number): string {
+function until(moment: number): string {
   const today = new Date().toDateString() === new Date(moment).toDateString();
   return today ? timeOnly.format(moment) : when.format(moment);
 }

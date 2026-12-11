@@ -58,8 +58,8 @@ describe("the embedding model in the image", () => {
       env: { ...process.env, HOME: home },
       stdio: "pipe",
     });
-    expect(
-      existsSync(join(home, ".cache/mastra/fastembed-models/fast-bge-small-en-v1.5")),
-    ).toBe(true);
+    expect(existsSync(join(home, ".cache/mastra/fastembed-models/fast-bge-small-en-v1.5"))).toBe(
+      true,
+    );
   }, 120_000);
 });

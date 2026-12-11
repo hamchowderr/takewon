@@ -22,7 +22,7 @@ import { filesTabs } from "./files-tabs";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Dropbox sends someone back, by the result in the address. */
-export const DROPBOX_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const DROPBOX_RESULTS: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Your Dropbox is connected. Tick the folders to bring in." },
   cancelled: { ok: false, text: "Nothing changed: Dropbox was closed before it finished." },
   expired: { ok: false, text: "That took too long. Press the button again." },
@@ -46,16 +46,6 @@ const IMPORT_TEXT = {
 
 function plural(count: number, word: string) {
   return `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
-}
-
-/** When a file was last changed; the year only when it is not this year. */
-export function when(at: number) {
-  const thisYear = new Date(at).getFullYear() === new Date().getFullYear();
-  return new Date(at).toLocaleString(undefined, {
-    ...(thisYear ? {} : { year: "numeric" as const }),
-    month: "short",
-    day: "numeric",
-  });
 }
 
 /**

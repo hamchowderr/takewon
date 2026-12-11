@@ -22,7 +22,7 @@ const MIB = 1024 * 1024;
  * file passes through this server). Teams takes files from a bot only through SharePoint,
  * so it gets the link.
  */
-export const ATTACH_LIMITS: Record<string, number> = {
+const ATTACH_LIMITS: Record<string, number> = {
   slack: 100 * MIB,
   discord: 10 * MIB,
   telegram: 50 * MIB,
@@ -156,7 +156,11 @@ export const shareInChatTool = createTool({
     ids: z.array(z.string()).min(1).max(10).describe("Library short IDs, such as C99"),
     note: z.string().max(500).optional().describe("One short line to post with the files"),
   }),
-  outputSchema: z.object({ attached: z.array(z.string()), linked: z.array(z.string()), note: z.string() }),
+  outputSchema: z.object({
+    attached: z.array(z.string()),
+    linked: z.array(z.string()),
+    note: z.string(),
+  }),
   execute: async (input, ctx) => {
     const resourceId = (ctx as ToolCtx)?.agent?.resourceId;
     if (!chatRefOf(resourceId)) {

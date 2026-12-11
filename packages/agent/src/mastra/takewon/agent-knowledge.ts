@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 /**
  * # What the agent reads, for the Agent page's Knowledge tab
@@ -18,13 +18,13 @@ export type AgentPage = {
   updatedAt: number;
 };
 
-export type AgentKnowledge = {
+type AgentKnowledge = {
   team: AgentPage[];
   clients: Array<{ clientId: string; pages: number; hasBrief: boolean }>;
 };
 
 /** What the Knowledge store gives this module: a narrow seam, so tests can stand in for it. */
-export type KnowledgeReader = {
+type KnowledgeReader = {
   pagesOf(scope: string): Promise<AgentPage[] | null>;
   childScopesOf(scope: string): Promise<string[]>;
 };
@@ -40,7 +40,7 @@ type Page = {
 
 /** The reader over Takewon's real Knowledge. */
 async function realReader(): Promise<KnowledgeReader> {
-  const { chatKnowledge } = await import('../lib/chat-knowledge');
+  const { chatKnowledge } = await import("../lib/chat-knowledge");
   const storage = await chatKnowledge.getStorage();
   return {
     async pagesOf(scope) {
@@ -68,7 +68,9 @@ async function realReader(): Promise<KnowledgeReader> {
       const [scopePage] = await storage.getScopesByAddress([scope]);
       if (!scopePage) return [];
       const out = await storage.listChildScopes({ parentId: scopePage.id, limit: 200 });
-      return (out.pages as Array<{ address?: string }>).flatMap((p) => (p.address ? [p.address] : []));
+      return (out.pages as Array<{ address?: string }>).flatMap((p) =>
+        p.address ? [p.address] : [],
+      );
     },
   };
 }
@@ -82,7 +84,7 @@ export function useKnowledgeReaderForTests(make?: () => Promise<KnowledgeReader>
 
 /** A page's author as a person's id, or null for the agent, a sync or the boot import. */
 function personAuthor(author: string | undefined): string | null {
-  if (!author || author.includes(':')) return null;
+  if (!author || author.includes(":")) return null;
   return author;
 }
 
@@ -97,8 +99,8 @@ export async function agentKnowledge(teamId: string): Promise<AgentKnowledge> {
       const own = (await reader.pagesOf(scope)) ?? [];
       return {
         clientId: scope.slice(clientPrefix.length),
-        pages: own.filter((p) => p.path !== 'brief').length,
-        hasBrief: own.some((p) => p.path === 'brief'),
+        pages: own.filter((p) => p.path !== "brief").length,
+        hasBrief: own.some((p) => p.path === "brief"),
       };
     }),
   );
@@ -119,11 +121,11 @@ export function pagePathOf(name: string): string {
   return (
     name
       .toLowerCase()
-      .normalize('NFKD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 80) || 'page'
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "page"
   );
 }
 
@@ -137,7 +139,7 @@ type PageWriter = (input: {
 }) => Promise<{ status: string }>;
 
 const writeToKnowledge: PageWriter = async (input) => {
-  const { chatKnowledge } = await import('../lib/chat-knowledge');
+  const { chatKnowledge } = await import("../lib/chat-knowledge");
   return chatKnowledge.upsertPage(input);
 };
 let writePage: PageWriter = writeToKnowledge;
@@ -154,7 +156,7 @@ export async function addTeamPage(
   page: z.infer<typeof newPage>,
 ): Promise<{ path: string; status: string }> {
   const path = pagePathOf(page.name);
-  const firstLine = page.body.split('\n').find((line) => line.trim() && !line.startsWith('#'));
+  const firstLine = page.body.split("\n").find((line) => line.trim() && !line.startsWith("#"));
   const { status } = await writePage({
     scope: `team:${teamId}`,
     path,

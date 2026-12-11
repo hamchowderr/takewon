@@ -2,12 +2,12 @@ import { getToken } from "@/lib/auth-server";
 import { signServerToken } from "@/lib/mastra-proxy";
 
 /** The cookie the browser keeps up to date with the team and automation on screen. */
-export const AGENT_CONTEXT_COOKIE = "takewon_agent_context";
+const AGENT_CONTEXT_COOKIE = "takewon_agent_context";
 
 /** The one thing the page on screen is about (src/components/agent/agent-context.ts). */
-export type AgentScreen = { kind: string; id: string };
+type AgentScreen = { kind: string; id: string };
 
-export type AgentContext = {
+type AgentContext = {
   organizationId: string | null;
   automationId: string | null;
   screen: AgentScreen | null;

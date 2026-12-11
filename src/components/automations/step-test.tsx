@@ -105,8 +105,8 @@ export function StepTest({
             step.outputs.length === 0 &&
             step.facts.length === 0 &&
             !step.answer && (
-            <p className="text-muted-foreground text-sm">Finished, with nothing to show.</p>
-          )}
+              <p className="text-muted-foreground text-sm">Finished, with nothing to show.</p>
+            )}
           <Link
             href={`/automations/${automationId}/runs/${run._id}`}
             className="text-muted-foreground hover:text-foreground flex items-center gap-1 self-start text-xs underline-offset-4 hover:underline"

@@ -1,7 +1,7 @@
-import { createTool } from '@mastra/core/tools';
-import { z } from 'zod';
-import { tryingOf, WOULD_DO_TOOL } from '../lib/try-it';
-import { dash, dashFor, plainError } from './convex';
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+import { tryingOf, WOULD_DO_TOOL } from "../lib/try-it";
+import { dash, dashFor, plainError } from "./convex";
 
 /**
  * The team's own skills, made and changed by Takewon in a chat (the Agent page's Ask
@@ -13,12 +13,13 @@ import { dash, dashFor, plainError } from './convex';
  * (convex/teamAgent.ts), and a blocked one can never be published.
  */
 
-type ToolCtx = { agent?: { resourceId?: string }; requestContext?: { get(key: string): unknown } } | undefined;
+type ToolCtx =
+  { agent?: { resourceId?: string }; requestContext?: { get(key: string): unknown } } | undefined;
 const userOf = (ctx: ToolCtx) => ctx?.agent?.resourceId;
 
 function teamOf(ctx: ToolCtx) {
   const { client, session } = dashFor(userOf(ctx));
-  if (!session.organizationId) throw new Error('No team is open in takewon.');
+  if (!session.organizationId) throw new Error("No team is open in takewon.");
   return { client, organizationId: session.organizationId };
 }
 
@@ -26,11 +27,11 @@ export const TEAM_AGENT_INSTRUCTIONS = `- The team's own skills: a skill is know
 
 const reference = z.object({
   path: z.string().describe('A plain file name such as "style.md" or "references/examples.md".'),
-  content: z.string().describe('The page itself, in Markdown.'),
+  content: z.string().describe("The page itself, in Markdown."),
 });
 
-export const teamAgentDraft = createTool({
-  id: 'team_agent_draft',
+const teamAgentDraft = createTool({
+  id: "team_agent_draft",
   description:
     "The team's agent as it is in the draft: its instructions and every skill, with each skill's check. Read it before changing a skill.",
   inputSchema: z.object({}),
@@ -44,8 +45,8 @@ export const teamAgentDraft = createTool({
   },
 });
 
-export const saveTeamSkill = createTool({
-  id: 'save_team_skill',
+const saveTeamSkill = createTool({
+  id: "save_team_skill",
   description:
     "Save a skill to the team's draft: a new one, or a whole new version of one with the same name. Only owners and admins can. Returns what the skill check found.",
   inputSchema: z.object({
@@ -53,8 +54,8 @@ export const saveTeamSkill = createTool({
     description: z
       .string()
       .max(500)
-      .describe('When to use it, in one or two sentences. The agent reads this on every turn.'),
-    instructions: z.string().max(20000).describe('What to do, in Markdown, step by step.'),
+      .describe("When to use it, in one or two sentences. The agent reads this on every turn."),
+    instructions: z.string().max(20000).describe("What to do, in Markdown, step by step."),
     references: z.array(reference).max(10).optional(),
     invocable: z
       .boolean()
@@ -71,8 +72,8 @@ export const saveTeamSkill = createTool({
   },
 });
 
-export const removeTeamSkill = createTool({
-  id: 'remove_team_skill',
+const removeTeamSkill = createTool({
+  id: "remove_team_skill",
   description: "Take a skill out of the team's draft. Only owners and admins can.",
   inputSchema: z.object({ name: z.string() }),
   execute: async ({ name }, ctx) => {
@@ -87,17 +88,20 @@ export const removeTeamSkill = createTool({
 });
 
 /** While trying (lib/try-it.ts): says what the agent would have made, and makes nothing. */
-export const wouldDo = createTool({
+const wouldDo = createTool({
   id: WOULD_DO_TOOL,
   description:
-    'Only while the person is trying the agent: what you would make or change for real (an automation, a workflow, a run, a folder, a post), in place of doing it.',
+    "Only while the person is trying the agent: what you would make or change for real (an automation, a workflow, a run, a folder, a post), in place of doing it.",
   inputSchema: z.object({
-    kind: z.enum(['automation', 'change', 'workflow', 'run', 'folder', 'post', 'other']),
-    summary: z.string().max(600).describe('What you would make or change, and how, in plain words.'),
+    kind: z.enum(["automation", "change", "workflow", "run", "folder", "post", "other"]),
+    summary: z
+      .string()
+      .max(600)
+      .describe("What you would make or change, and how, in plain words."),
   }),
   execute: async ({ kind, summary }, ctx) => {
     if (tryingOf((ctx as ToolCtx)?.requestContext) === undefined) {
-      return { error: 'This is not a try chat. Do it for real with the tool that does it.' };
+      return { error: "This is not a try chat. Do it for real with the tool that does it." };
     }
     return { kind, summary, made: false };
   },
@@ -111,4 +115,8 @@ export const teamAgentTools = {
 };
 
 /** The team-agent tools by name. All run without a card: the draft is not live. */
-export const TEAM_AGENT_TOOLS = ['team_agent_draft', 'save_team_skill', 'remove_team_skill'] as const;
+export const TEAM_AGENT_TOOLS = [
+  "team_agent_draft",
+  "save_team_skill",
+  "remove_team_skill",
+] as const;

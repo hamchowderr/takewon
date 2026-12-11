@@ -1,9 +1,9 @@
-import { Mastra } from '@mastra/core/mastra';
-import { InMemoryStore } from '@mastra/core/storage';
-import { afterEach, describe, expect, it } from 'vitest';
-import { listSchedules, startSchedule, stopSchedule } from '../../src/mastra/tools/schedule';
-import { callTool } from '../helpers/call-tool';
-import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
+import { Mastra } from "@mastra/core/mastra";
+import { InMemoryStore } from "@mastra/core/storage";
+import { afterEach, describe, expect, it } from "vitest";
+import { listSchedules, startSchedule, stopSchedule } from "../../src/mastra/tools/schedule";
+import { callTool } from "../helpers/call-tool";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 
 type Schedule = { id: string; status: string; cron: string; prompt: string };
 type ScheduleList = { schedules: { id: string }[] };
@@ -19,34 +19,34 @@ type ScheduleList = { schedules: { id: string }[] };
  * The cron is fixed far in the future so the scheduler tick never fires the agent
  * during the test; `mastra.shutdown()` stops the worker tick loop between cases.
  */
-describe('recurring schedules — start/stop/list tools (native mastra.schedules)', () => {
+describe("recurring schedules — start/stop/list tools (native mastra.schedules)", () => {
   // A Mastra per test so each starts from an empty schedules store.
   let mastra: Mastra;
-  const agent = { threadId: 't-sched', resourceId: 'r-sched', agentId: 'chat' };
-  const FUTURE_CRON = '0 0 1 1 *'; // 00:00 on Jan 1 — never within a test run
+  const agent = { threadId: "t-sched", resourceId: "r-sched", agentId: "chat" };
+  const FUTURE_CRON = "0 0 1 1 *"; // 00:00 on Jan 1 — never within a test run
 
   afterEach(async () => {
     await mastra?.shutdown();
   });
 
-  it('creates a schedule that returns an id and persists, then pauses it by id', async () => {
+  it("creates a schedule that returns an id and persists, then pauses it by id", async () => {
     mastra = new Mastra({ storage: new InMemoryStore() });
 
     // start_schedule → returns a stable id + active status.
     const created = await callTool<Schedule>(
       startSchedule,
-      { cron: FUTURE_CRON, prompt: 'Post the daily standup summary.', name: 'standup' },
+      { cron: FUTURE_CRON, prompt: "Post the daily standup summary.", name: "standup" },
       { mastra, agent },
     );
     expect(created.id).toBeTruthy();
-    expect(created.status).toBe('active');
+    expect(created.status).toBe("active");
     expect(created.cron).toBe(FUTURE_CRON);
-    expect(created.prompt).toContain('standup summary');
+    expect(created.prompt).toContain("standup summary");
 
     // Persisted: the native service can read it straight back by id.
     const fetched = await mastra.schedules.get(created.id);
     expect(fetched).not.toBeNull();
-    expect(fetched?.status).toBe('active');
+    expect(fetched?.status).toBe("active");
 
     // list_schedules surfaces it as a flat view.
     const listed = await callTool<ScheduleList>(listSchedules, {}, { mastra, agent });
@@ -59,32 +59,32 @@ describe('recurring schedules — start/stop/list tools (native mastra.schedules
       { mastra, agent },
     );
     expect(paused.id).toBe(created.id);
-    expect(paused.status).toBe('paused');
+    expect(paused.status).toBe("paused");
 
     // And the pause is durable in the store.
     const after = await mastra.schedules.get(created.id);
-    expect(after?.status).toBe('paused');
+    expect(after?.status).toBe("paused");
   });
 
-  it('requires a conversation thread to create a schedule', async () => {
+  it("requires a conversation thread to create a schedule", async () => {
     mastra = new Mastra({ storage: new InMemoryStore() });
     await expect(
       // No agent thread/resource → the tool refuses (a schedule fires into a thread).
-      callTool<Schedule>(startSchedule, { cron: FUTURE_CRON, prompt: 'x' }, { mastra, agent: {} }),
+      callTool<Schedule>(startSchedule, { cron: FUTURE_CRON, prompt: "x" }, { mastra, agent: {} }),
     ).rejects.toThrow(/thread/i);
   });
 
-  it('notes the team and person it is for, so each fire can ask the dashboard first', async () => {
+  it("notes the team and person it is for, so each fire can ask the dashboard first", async () => {
     mastra = new Mastra({ storage: new InMemoryStore() });
-    rememberSession('r-sched', { convexToken: 't', organizationId: 'team_1', automationId: null });
+    rememberSession("r-sched", { convexToken: "t", organizationId: "team_1", automationId: null });
     try {
       const created = await callTool<Schedule>(
         startSchedule,
-        { cron: FUTURE_CRON, prompt: 'Check the uploads.' },
+        { cron: FUTURE_CRON, prompt: "Check the uploads." },
         { mastra, agent },
       );
       const fetched = await mastra.schedules.get(created.id);
-      expect(fetched?.metadata).toEqual({ organizationId: 'team_1', userId: 'r-sched' });
+      expect(fetched?.metadata).toEqual({ organizationId: "team_1", userId: "r-sched" });
     } finally {
       forgetSessions();
     }

@@ -29,7 +29,7 @@ import { StyleQuestions } from "./style-questions";
 type Start = "website" | "guide" | "videos" | "questions";
 
 /** Whether a read found the brand's own colours or fonts, or only gave back the defaults. */
-export function foundAnything(proposal: StyleProposal): boolean {
+function foundAnything(proposal: StyleProposal): boolean {
   return proposal.sources.colors !== "default" || proposal.sources.fonts !== "default";
 }
 

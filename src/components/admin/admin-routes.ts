@@ -13,7 +13,7 @@ import {
  * The Platform Admin pages in the side menu. Only the operator (whoever runs this copy, see
  * convex/lib/operator.ts) sees them. Add a page by adding an entry here.
  */
-export type AdminRoute = { title: string; url: string; icon: LucideIcon };
+type AdminRoute = { title: string; url: string; icon: LucideIcon };
 
 export const adminRoutes: AdminRoute[] = [
   { title: "Send An Email", url: "/admin/emails/new", icon: Send },

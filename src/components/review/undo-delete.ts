@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 /** How long the Undo stays on screen before the comment is really deleted. */
-export const UNDO_MS = 6000;
+const UNDO_MS = 6000;
 
 /**
  * Deleting a comment hides it at once and offers Undo for a few seconds. The

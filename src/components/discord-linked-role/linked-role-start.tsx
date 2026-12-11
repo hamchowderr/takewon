@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/catalog";
 
 /** What the page says when Discord sends the person back. */
-export const RESULTS: Record<string, string> = {
+const RESULTS: Record<string, string> = {
   beta: "You're connected. Discord now gives you the Beta Tester role in the takewon server. You can close this page and go back to Discord.",
   not_beta:
     "You're connected, but this account isn't in the beta yet, so Discord won't give you the Beta Tester role. Use the account your beta invite went to.",
@@ -55,7 +55,10 @@ export function LinkedRoleStart() {
       <h1 className="text-lg font-semibold">Connect takewon to Discord</h1>
       {said ? (
         <>
-          <p className="text-sm text-muted-foreground" role={result === "beta" ? "status" : "alert"}>
+          <p
+            className="text-sm text-muted-foreground"
+            role={result === "beta" ? "status" : "alert"}
+          >
             {said}
           </p>
           {again ? (

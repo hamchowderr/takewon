@@ -21,7 +21,7 @@ export function localToday(now = new Date()): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-export type Tone = "ended" | "soon" | "later";
+type Tone = "ended" | "soon" | "later";
 
 /** When a deal ends, in words, and whether that is within a week. */
 export function rightsStatus(endsOn: string, today: string): { label: string; tone: Tone } {

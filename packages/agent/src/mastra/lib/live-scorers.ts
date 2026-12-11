@@ -1,7 +1,7 @@
-import { checks } from '@mastra/evals/checks';
-import { createAnswerRelevancyScorer } from '@mastra/evals/scorers/prebuilt';
-import { env } from '../../lib/env';
-import { cheapModelFor } from './cost';
+import { checks } from "@mastra/evals/checks";
+import { createAnswerRelevancyScorer } from "@mastra/evals/scorers/prebuilt";
+import { env } from "../../lib/env";
+import { cheapModelFor } from "./cost";
 
 /**
  * Live scoring on the chat agent: scores run in the background after each reply
@@ -18,13 +18,13 @@ import { cheapModelFor } from './cost';
 export const liveScorers = {
   noToolErrors: {
     scorer: checks.noToolErrors(),
-    sampling: { type: 'ratio' as const, rate: 1 },
+    sampling: { type: "ratio" as const, rate: 1 },
   },
-  ...(env.NODE_ENV !== 'test' && !env.USE_AIMOCK
+  ...(env.NODE_ENV !== "test" && !env.USE_AIMOCK
     ? {
         answerRelevancy: {
           scorer: createAnswerRelevancyScorer({ model: cheapModelFor(env.CHAT_MODEL) }),
-          sampling: { type: 'ratio' as const, rate: 0.1 },
+          sampling: { type: "ratio" as const, rate: 0.1 },
         },
       }
     : {}),

@@ -28,7 +28,7 @@ import { useActiveTeam } from "@/lib/team-context";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Zoom sends someone back, by the result in the address. */
-export const ZOOM_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const ZOOM_RESULTS: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Your Zoom is connected" },
   account_connected: {
     ok: true,

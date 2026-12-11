@@ -19,7 +19,7 @@ import { DefaultPlatforms } from "./default-platforms";
 import { day } from "./types";
 
 /** What the agent server lists (packages/agent takewon/agent-knowledge.ts). */
-export type AgentKnowledge = {
+type AgentKnowledge = {
   team: Array<{
     path: string;
     name: string;

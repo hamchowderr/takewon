@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 
 import { ShortId } from "./library-media";
 
-export type ThumbnailFile = {
+type ThumbnailFile = {
   _id: Id<"libraryItems">;
   shortId: string;
   title: string;
@@ -16,9 +16,7 @@ export type ThumbnailFile = {
 };
 
 /** A file's thumbnails by version, each version's platforms in the order they were made. */
-export function thumbnailVersions<T extends ThumbnailFile>(
-  files: T[],
-): { version: number; files: T[] }[] {
+function thumbnailVersions<T extends ThumbnailFile>(files: T[]): { version: number; files: T[] }[] {
   const byVersion = new Map<number, T[]>();
   for (const file of files) {
     if (!file.thumbnail) continue;

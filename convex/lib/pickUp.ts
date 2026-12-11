@@ -24,9 +24,7 @@ export function brokenSteps(run: Doc<"runs">, steps: Doc<"runSteps">[]): Doc<"ru
   // A failed file of an Agent step set to once per file is that step's to deal with.
   return steps.filter(
     (step) =>
-      step.status === "failed" &&
-      step.parentStepId === undefined &&
-      !failsOver(step.nodeId, edges),
+      step.status === "failed" && step.parentStepId === undefined && !failsOver(step.nodeId, edges),
   );
 }
 

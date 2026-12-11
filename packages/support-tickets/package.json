@@ -4,9 +4,19 @@
   "description": "A Convex component for in-app support tickets: tickets, replies, private notes, open and closed, unread on both sides.",
   "license": "SEE LICENSE IN LICENSE",
   "repository": "github:hamchowderr/takewon",
-  "keywords": ["convex", "component", "support", "helpdesk", "tickets"],
+  "keywords": [
+    "convex",
+    "component",
+    "support",
+    "helpdesk",
+    "tickets"
+  ],
   "type": "module",
-  "files": ["src", "README.md", "!src/**/*.test.*"],
+  "files": [
+    "src",
+    "README.md",
+    "!src/**/*.test.*"
+  ],
   "exports": {
     "./package.json": "./package.json",
     ".": "./src/client/index.ts",

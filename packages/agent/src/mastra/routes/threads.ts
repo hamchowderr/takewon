@@ -6,17 +6,17 @@
 // to the first user message (chat-app convention) until AI titling lands (698.11).
 // ──────────────────────────────────────────────────────────────────────────
 
-import type { Session } from '@mastra/core/agent-controller';
-import { registerApiRoute } from '@mastra/core/server';
-import { messageText, searchSnippet, threadTitle, toUIMessage } from '../lib/thread-utils';
+import type { Session } from "@mastra/core/agent-controller";
+import { registerApiRoute } from "@mastra/core/server";
+import { messageText, searchSnippet, threadTitle, toUIMessage } from "../lib/thread-utils";
 import {
   WORK_THREAD_KEY,
   type WorkThreadStatus,
   type WorkThreadTask,
   workThreadOf,
-} from '../lib/work-thread-info';
-import { resourceIdOf } from './resource';
-import type { ChatServerDeps } from './types';
+} from "../lib/work-thread-info";
+import { resourceIdOf } from "./resource";
+import type { ChatServerDeps } from "./types";
 
 /**
  * Whether a thread belongs to this Session's user. `session.thread.list()` lists only
@@ -28,8 +28,8 @@ export async function ownsThread(session: Session, threadId: string): Promise<bo
 
 export const createThreadRoutes = (deps: ChatServerDeps) => [
   // List the controller's conversations (newest first) with a display title.
-  registerApiRoute('/agent-controller/threads', {
-    method: 'GET',
+  registerApiRoute("/agent-controller/threads", {
+    method: "GET",
     handler: async (c) => {
       const session = await deps.getSession(resourceIdOf(c));
       const threads = await session.thread.list();
@@ -50,15 +50,15 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
         agent?: { id: string; name: string };
       }> = [];
       for (const t of threads) {
-        const explicitTitle = typeof t.title === 'string' ? t.title.trim() : '';
+        const explicitTitle = typeof t.title === "string" ? t.title.trim() : "";
         // The user's turn is persisted with role "signal" (a data-user-message
         // part), which `firstUserMessages` (role "user") misses — scan the opening
         // messages for the first non-assistant text to use as the display title.
-        let first = '';
+        let first = "";
         if (!explicitTitle) {
           const msgs = await session.thread.listMessages({ threadId: t.id, limit: 8 });
           for (const m of msgs) {
-            if ((m as { role?: string }).role !== 'assistant') {
+            if ((m as { role?: string }).role !== "assistant") {
               const text = messageText(m);
               if (text) {
                 first = text;
@@ -103,10 +103,10 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
   //
   // `deps.search` is optional: a consumer with no vector index gets an empty
   // result rather than a 500, so the sidebar still works.
-  registerApiRoute('/agent-controller/threads/search', {
-    method: 'GET',
+  registerApiRoute("/agent-controller/threads/search", {
+    method: "GET",
     handler: async (c) => {
-      const q = (c.req.query('q') ?? '').trim();
+      const q = (c.req.query("q") ?? "").trim();
       if (q.length < 2 || !deps.search) {
         return c.json({ threads: [] });
       }
@@ -115,12 +115,11 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
       // Best (highest-ranked) hit per thread → snippet from the matched message.
       const seen = new Map<string, { snippet: string; score: number }>();
       for (const h of hits) {
-        // biome-ignore lint/suspicious/noExplicitAny: vector metadata
-        const md = (h.metadata ?? {}) as any;
+        const md = (h.metadata ?? {}) as { thread_id?: string; content?: unknown };
         const tid = md.thread_id as string | undefined;
         if (tid && !seen.has(tid)) {
           seen.set(tid, {
-            snippet: searchSnippet(String(md.content ?? ''), q),
+            snippet: searchSnippet(String(md.content ?? ""), q),
             score: h.score ?? 0,
           });
         }
@@ -138,14 +137,14 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
       const results = await Promise.all(
         matchedIds.map(async (id) => {
           const t = byId.get(id);
-          let first = '';
-          const explicit = typeof t?.title === 'string' ? t.title.trim() : '';
+          let first = "";
+          const explicit = typeof t?.title === "string" ? t.title.trim() : "";
           if (!explicit) {
             // No stored title yet — derive one from the first non-assistant turn
             // (the user's role="signal" message), same as /agent-controller/threads.
             const msgs = await session.thread.listMessages({ threadId: id, limit: 8 });
             for (const m of msgs) {
-              if ((m as { role?: string }).role !== 'assistant') {
+              if ((m as { role?: string }).role !== "assistant") {
                 const text = messageText(m);
                 if (text) {
                   first = text;
@@ -157,7 +156,7 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
           return {
             id,
             title: threadTitle(t, first),
-            snippet: seen.get(id)?.snippet ?? '',
+            snippet: seen.get(id)?.snippet ?? "",
             score: seen.get(id)?.score ?? 0,
           };
         }),
@@ -170,14 +169,14 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
   // Load one controller conversation's messages as v6 UIMessages (text-only
   // restore — richer parts rehydrate on the live stream when the conversation
   // continues).
-  registerApiRoute('/agent-controller/threads/:id/messages', {
-    method: 'GET',
+  registerApiRoute("/agent-controller/threads/:id/messages", {
+    method: "GET",
     handler: async (c) => {
       const session = await deps.getSession(resourceIdOf(c));
-      if (!(await ownsThread(session, c.req.param('id')))) {
-        return c.json({ error: 'not found' }, 404);
+      if (!(await ownsThread(session, c.req.param("id")))) {
+        return c.json({ error: "not found" }, 404);
       }
-      const messages = await session.thread.listMessages({ threadId: c.req.param('id') });
+      const messages = await session.thread.listMessages({ threadId: c.req.param("id") });
       return c.json({ messages: messages.map(toUIMessage) });
     },
   }),
@@ -185,24 +184,24 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
   // Delete a controller conversation (hard delete; clears the binding if active), with the
   // work threads it started. Refused while any of them is working or waiting for the user, so
   // no run is left writing into, or parked on, a thread that is gone.
-  registerApiRoute('/agent-controller/threads/:id', {
-    method: 'DELETE',
+  registerApiRoute("/agent-controller/threads/:id", {
+    method: "DELETE",
     handler: async (c) => {
-      const id = c.req.param('id');
+      const id = c.req.param("id");
       const session = await deps.getSession(resourceIdOf(c));
       const threads = await session.thread.list();
       const own = threads.find((t) => t.id === id);
       if (!own) {
-        return c.json({ error: 'not found' }, 404);
+        return c.json({ error: "not found" }, 404);
       }
       // A work thread is deleted with the chat that started it, never on its own.
       if (workThreadOf(own)) {
-        return c.json({ error: 'delete the chat that started this thread' }, 409);
+        return c.json({ error: "delete the chat that started this thread" }, 409);
       }
       const started = threads.filter((t) => workThreadOf(t)?.parentThreadId === id);
       const status = (t: (typeof threads)[number]) => workThreadOf(t)?.status;
-      if (started.some((t) => status(t) === 'working' || status(t) === 'needs_you')) {
-        return c.json({ error: 'a thread in this chat is still working or waiting for you' }, 409);
+      if (started.some((t) => status(t) === "working" || status(t) === "needs_you")) {
+        return c.json({ error: "a thread in this chat is still working or waiting for you" }, 409);
       }
       for (const t of started) {
         await session.thread.delete({ threadId: t.id });
@@ -218,37 +217,37 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
   // thread by id (same table). The Mastra instance comes off the Hono context
   // (`CustomRouteVariables`) rather than an import — importing it from index.ts
   // would be circular, since index.ts imports these routes.
-  registerApiRoute('/agent-controller/threads/:id', {
-    method: 'PATCH',
+  registerApiRoute("/agent-controller/threads/:id", {
+    method: "PATCH",
     handler: async (c) => {
-      const id = c.req.param('id');
+      const id = c.req.param("id");
       const session = await deps.getSession(resourceIdOf(c));
       if (!(await ownsThread(session, id))) {
-        return c.json({ error: 'not found' }, 404);
+        return c.json({ error: "not found" }, 404);
       }
       const body = await c.req.json<{ archived?: boolean; title?: string; resolved?: boolean }>();
-      const memory = await c.get('mastra').getAgent(deps.agentId).getMemory();
+      const memory = await c.get("mastra").getAgent(deps.agentId).getMemory();
       if (!memory) {
-        return c.json({ error: 'memory not configured' }, 500);
+        return c.json({ error: "memory not configured" }, 500);
       }
       const thread = await memory.getThreadById({ threadId: id });
       if (!thread) {
-        return c.json({ error: 'not found' }, 404);
+        return c.json({ error: "not found" }, 404);
       }
       // Metadata changes go through the store's per-thread update, so a work thread's own
       // saves (its status, its checklist) made meanwhile are never written over.
       let refused: string | undefined;
-      if (typeof body.archived === 'boolean' || typeof body.resolved === 'boolean') {
-        const store = await c.get('mastra').getStorage()?.getStore('memory');
-        if (!store) return c.json({ error: 'memory not configured' }, 500);
+      if (typeof body.archived === "boolean" || typeof body.resolved === "boolean") {
+        const store = await c.get("mastra").getStorage()?.getStore("memory");
+        if (!store) return c.json({ error: "memory not configured" }, 500);
         await store.updateThreadMetadata({
           id,
           update: (fresh) => {
             const change: Record<string, unknown> = {};
-            if (typeof body.archived === 'boolean') change.archived = body.archived;
+            if (typeof body.archived === "boolean") change.archived = body.archived;
             const work = workThreadOf(fresh);
-            if (typeof body.resolved === 'boolean' && work) {
-              if (body.resolved && (work.status === 'working' || work.status === 'needs_you')) {
+            if (typeof body.resolved === "boolean" && work) {
+              if (body.resolved && (work.status === "working" || work.status === "needs_you")) {
                 refused = "a thread that is working or waiting on you can't be resolved";
               } else {
                 // Resolving files a work thread under Resolved; a new run in it reopens it.
@@ -265,7 +264,7 @@ export const createThreadRoutes = (deps: ChatServerDeps) => [
         });
       }
       if (refused) return c.json({ error: refused }, 409);
-      if (typeof body.title === 'string' && body.title.trim()) {
+      if (typeof body.title === "string" && body.title.trim()) {
         const current = await memory.getThreadById({ threadId: id });
         await memory.updateThread({
           id,

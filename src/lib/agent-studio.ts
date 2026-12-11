@@ -3,7 +3,7 @@ import { signServerToken } from "@/lib/mastra-proxy";
 /** How long a Studio sign-in lasts. Studio keeps the token until its tab is reloaded. */
 export const STUDIO_TOKEN_SECONDS = 8 * 60 * 60;
 
-export type StudioProblem = "not-allowed" | "no-address" | "no-secret";
+type StudioProblem = "not-allowed" | "no-address" | "no-secret";
 
 /**
  * The address that opens Studio signed in, or why it cannot be opened. The token goes in

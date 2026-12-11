@@ -36,10 +36,7 @@ export const imageScreenshotWebpage = defineStep({
       )
       .optional()
       .describe("Cookies to set first, such as a sign-in"),
-    headers: z
-      .record(z.string(), z.string())
-      .optional()
-      .describe("Extra request headers, by name"),
+    headers: z.record(z.string(), z.string()).optional().describe("Extra request headers, by name"),
     quality: z.number().int().min(0).max(100).optional().describe("JPEG quality (0-100)"),
     clip: z
       .object({
@@ -61,7 +58,10 @@ export const imageScreenshotWebpage = defineStep({
       .describe("CSS selector to wait for before the screenshot"),
     emulate: z
       .object({
-        color_scheme: z.enum(["light", "dark"]).optional().describe("Show the page in light or dark mode"),
+        color_scheme: z
+          .enum(["light", "dark"])
+          .optional()
+          .describe("Show the page in light or dark mode"),
       })
       .optional()
       .describe("How the browser presents itself"),

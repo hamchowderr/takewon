@@ -56,7 +56,7 @@ export const UPLOAD_PAGE_HEADERS: { key: string; value: string }[] = SECURITY_HE
  * Discord shows the Activity (/discord-activity) from <app id>.discordsays.com inside
  * discord.com and its apps.
  */
-export const DISCORD_FRAME_ANCESTORS = [
+const DISCORD_FRAME_ANCESTORS = [
   "'self'",
   "https://discord.com",
   "https://*.discord.com",

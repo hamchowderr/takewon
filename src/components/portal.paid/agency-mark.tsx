@@ -28,10 +28,7 @@ export function brandStyle(color: string | null): CSSProperties | undefined {
  * Where the agency's logo shows from: its address, or for an uploaded logo a link that the
  * page's own secret opens, since nobody here is signed in. Null until there is one.
  */
-export function useLogoLink(
-  logo: string | null,
-  getLink: () => Promise<string | null>,
-): string | null {
+function useLogoLink(logo: string | null, getLink: () => Promise<string | null>): string | null {
   const uploaded = readUploadRef(logo ?? undefined) !== null;
   const ask = useRef(getLink);
   useEffect(() => {

@@ -38,7 +38,7 @@ export const byPlatform: ChannelHandler = async (thread, message, next, ctx) => 
 };
 
 /** Approve and Send back on the dashboard's alerts: Discord's presses, then Teams'. */
-export const onChatAlertButton: ActionChannelHandler = (event, next, ctx) =>
+const onChatAlertButton: ActionChannelHandler = (event, next, ctx) =>
   onAlertButton(event, () => onTeamsAlertButton(event, next, ctx), ctx);
 
 /** Button presses: Telegram's alert buttons are handled here; the rest by onChatAlertButton. */

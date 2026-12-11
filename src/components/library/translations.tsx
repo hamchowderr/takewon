@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 
 import { SubtitleText } from "./transcript-files";
 
-export type Translation = {
+type Translation = {
   _id: Id<"translations">;
   language: string;
   name: string;

@@ -34,6 +34,10 @@ Updating: pin `TOOLKIT_IMAGE`, `AGENT_IMAGE` and `WEB_IMAGE` to `sha-<commit>`, 
 
 When you add a setting the code reads, document it in docs/self-hosting.md (and in `deploy/.env.example` if `deploy/compose.yml` reads it) in the same change.
 
+## File size and dead code
+
+Source files stay under 600 lines, not counting blank lines and comments: ESLint's `max-lines` fails a new file over that. Files already over it are listed in `OVER_LIMIT` in `eslint.config.mjs` and only warn; split them by what each part does (epic dash-rqps) and take each off the list. Dead code and duplication are found with Fallow (`pnpm dead-code`, `pnpm exec fallow dupes`; settings in `.fallowrc.json`), and CI's `fallow audit` fails a PR that adds any.
+
 ## CI
 
 `.github/workflows/ci.yml` splits the checks so a pull request is done in under ten minutes: `check` (typecheck, lint, build), `test` in four parts (the agent's tests in two halves, the other packages, then Convex, screens and scripts; together exactly what `pnpm test` runs) and `browser` on five machines. `scripts/e2e-shard.mjs` gives each machine its browser test files by the seconds each took on CI (`e2e/timings.json`); every file runs on exactly one machine and a new file counts as an average one. When one browser machine starts taking much longer than the others, refresh `e2e/timings.json` from a recent run's log. A failing test is fixed, never re-run until it passes.
