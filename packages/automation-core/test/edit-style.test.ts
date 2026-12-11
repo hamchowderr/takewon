@@ -124,6 +124,35 @@ describe("Edit In A Style", () => {
     expect(out.mu!.off).toBe(true);
   });
 
+  test("turns plan, sound and loudness steps on or off with the style", () => {
+    const nodes = [
+      node("s", EDIT_STYLE_KIND, { style: "builtin:edit_style/boardroom", strength: "normal" }),
+      node("bp", "broll-plan"),
+      node("mp", "motion-plan"),
+      node("fx", "sound-effects", { level: "team" }),
+      node("l", "step", {}, LOUDNESS_STEP),
+      node("mu", "step", { music_url: "https://example.com/song.mp3" }, MUSIC_STEP),
+    ];
+    const edges = chain(nodes.map((one) => one.id));
+    const lay = (changes: Partial<EditStyleRecipe>) =>
+      byId(
+        applyEditStyles(
+          nodes,
+          edges,
+          { s: { recipe: { ...recipe, ...changes }, strength: "normal" } },
+          { hasMusic: false },
+        ),
+      );
+    const on = lay({ graphics: { ...recipe.graphics!, plan: true } });
+    expect(on.bp!.off).toBeFalsy();
+    expect(on.mp!.off).toBeFalsy();
+    expect(on.fx!.input.level).toBe("light");
+    expect(on.l!.off).toBeFalsy();
+    expect(on.mu!.off, "its own music file keeps music on").toBeFalsy();
+    const off = lay({ broll: null, sounds: "off", loudness: false });
+    for (const id of ["bp", "mp", "fx", "l"]) expect(off[id]!.off, id).toBe(true);
+  });
+
   test("changes nothing before it, or when its style is missing", () => {
     const { nodes, edges } = graph();
     expect(applyEditStyles(nodes, edges, {}, { hasMusic: true })).toEqual(nodes);
