@@ -6,7 +6,7 @@ import { actionOf, resetConvex } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { FilePreview } from "./file-preview";
-import type { FileEntry } from "./files-view";
+import type { FileEntry } from "./files-entries";
 
 const FILE: FileEntry = {
   key: "team_1/Shoot/Interview.mp4",

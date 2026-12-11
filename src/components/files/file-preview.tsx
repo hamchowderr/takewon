@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FileFacts, fileFacts } from "@/components/library/file-facts";
 import { formatBytes } from "@/lib/catalog";
 
-import type { FileEntry } from "./files-view";
+import type { FileEntry } from "./files-entries";
 
 const changedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 

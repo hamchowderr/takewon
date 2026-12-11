@@ -18,19 +18,16 @@ import {
 } from "@/components/ui/dialog";
 import { useWakeLock } from "@/hooks/use-wake-lock";
 import { errorMessage, formatBytes } from "@/lib/catalog";
+import { type DiskUpload, forgetDiskUpload, inDesktopApp, stoppedDiskUploads } from "@/lib/desktop";
 import {
-  chooseFilesOnDesktop,
-  type DiskUpload,
-  forgetDiskUpload,
-  inDesktopApp,
-  stoppedDiskUploads,
-} from "@/lib/desktop";
-import {
+  pageSendables,
+  pickSendables,
   type Sendable,
-  type StartedUpload,
   StoppedUpload,
   useSendFile,
   useSendFromDisk,
+  sendEach,
+  withoutUpload,
 } from "@/lib/send-file";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
@@ -66,6 +63,9 @@ const SOURCES = [
 
 export type Uploader = ReturnType<typeof useUploader>;
 
+// Less complex than before its send loop moved to sendEach; making it simpler is
+// dash-rqps.11, which removes the line below.
+// fallow-ignore-next-line complexity
 export function useUploader() {
   const team = useActiveTeam();
   const storage = useQuery(api.storage.get, { organizationId: team.id });
@@ -134,33 +134,12 @@ export function useUploader() {
   const going = Object.entries(inFlight).map(([id, file]) => ({ id, ...file }));
 
   function send(files: FileList | File[]) {
-    return sendAll(
-      Array.from(files).map((file) => ({
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        go: (started: StartedUpload, onProgress: (percent: number) => void) =>
-          sendFile(started, file, onProgress),
-      })),
-    );
+    return sendAll(pageSendables(files, sendFile));
   }
 
   async function choose() {
-    const chosen = desktop ? await chooseFilesOnDesktop() : null;
-    // Outside the app, or an app too old to have its own picker: the page's file input.
-    if (chosen === null) {
-      input.current?.click();
-      return;
-    }
-    await sendAll(
-      chosen.map((file) => ({
-        name: file.name,
-        type: file.contentType,
-        size: file.size,
-        go: (started: StartedUpload, onProgress: (percent: number) => void) =>
-          fromDisk.send(started, file, onProgress),
-      })),
-    );
+    const files = await pickSendables(desktop, input, fromDisk);
+    if (files) await sendAll(files);
   }
 
   function stoppedNotice(name: string) {
@@ -187,9 +166,7 @@ export function useUploader() {
         toast.error(errorMessage(caught, `${record.name} did not upload.`));
       }
     } finally {
-      setInFlight((current) =>
-        Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)),
-      );
+      setInFlight((current) => withoutUpload(current, id));
     }
   }
 
@@ -199,11 +176,10 @@ export function useUploader() {
     refreshStopped();
   }
 
-  async function sendAll(files: Sendable[]) {
-    for (const file of files) {
-      let uploadId: Id<"uploads"> | null = null;
-      try {
-        const started = await startUpload({
+  function sendAll(files: Sendable[]) {
+    return sendEach(files, {
+      start: (file) =>
+        startUpload({
           organizationId: team.id,
           fileName: file.name,
           contentType: file.type,
@@ -211,42 +187,19 @@ export function useUploader() {
           ...(skipped.length > 0 ? { skipAutomations: skipped } : {}),
           ...(asMe ? { brandAsMe: true } : {}),
           ...(editStyle ? { editStyle } : {}),
+        }),
+      finish: (uploadId) => finishUpload({ uploadId }),
+      remove: (uploadId) => removeUpload({ uploadId }),
+      setInFlight,
+      onSent: () => {
+        if (!posthogConfigured) return;
+        posthog.capture("file_upload_completed", {
+          skipped_automation_count: skipped.length,
+          upload_method: desktop ? "desktop" : "browser",
         });
-        uploadId = started.uploadId;
-        const id = started.uploadId;
-        setInFlight((current) => ({ ...current, [id]: { name: file.name, percent: 0 } }));
-        await file.go(started, (percent) =>
-          setInFlight((current) => ({ ...current, [id]: { name: file.name, percent } })),
-        );
-        await finishUpload({ uploadId: id });
-        if (posthogConfigured) {
-          posthog.capture("file_upload_completed", {
-            skipped_automation_count: skipped.length,
-            upload_method: desktop ? "desktop" : "browser",
-          });
-        }
-      } catch (caught) {
-        // Stopped part way from disk: kept, to carry on from where it got to.
-        if (caught instanceof StoppedUpload) {
-          stoppedNotice(file.name);
-          continue;
-        }
-        if (uploadId) await removeUpload({ uploadId });
-        toast.error(
-          errorMessage(
-            caught,
-            `${file.name} did not upload. Check your bucket's CORS rule allows PUT from this site.`,
-          ),
-        );
-      } finally {
-        if (uploadId) {
-          const id = uploadId;
-          setInFlight((current) =>
-            Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)),
-          );
-        }
-      }
-    }
+      },
+      onStopped: stoppedNotice,
+    });
   }
 
   // Files dragged in from the computer, anywhere on the page. Rows dragged within the page

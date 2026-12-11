@@ -4,10 +4,10 @@ import { describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/test/render";
 
-import { nodeLook } from "./flow-nodes";
 import { NodePanel } from "./node-panel";
 import { PicksPanel } from "./picks-panel";
 import type { RunDetails } from "./run-steps";
+import { nodeLook } from "./node-look";
 
 type PanelNode = Parameters<typeof NodePanel>[0]["node"];
 
