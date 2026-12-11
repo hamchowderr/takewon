@@ -9,7 +9,7 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { isMember, requireMember } from "./lib/authz";
+import { isMember, requireMember } from "./lib/teamAuthz";
 import { bucketOf, presign, storageConnection } from "./lib/bucket";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { dropboxName, sendFolderOf } from "./lib/dropbox";

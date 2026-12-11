@@ -9,7 +9,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { agentToolAskOf } from "./lib/agentStep";
-import { isMember } from "./lib/authz";
+import { isMember } from "./lib/teamAuthz";
 import { isFor } from "./lib/alerts";
 import { type ChatAlert, type ChatTarget, SENDERS, senderFor, wordAlert } from "./lib/chatAlerts";
 import { alertHref, preferenceOf, wants, type ChatApp } from "./lib/notifications";

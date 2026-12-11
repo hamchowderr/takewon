@@ -25,7 +25,7 @@ import {
   type MutationCtx,
   query,
 } from "./_generated/server";
-import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { editStyleChoiceValidator, editStyleEntryOf } from "./lib/editStyles";
 import {
   abortParts,

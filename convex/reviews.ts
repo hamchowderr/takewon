@@ -11,7 +11,7 @@ import {
 } from "./_generated/server";
 import { getCaller } from "./lib/caller";
 import { notify } from "./lib/alerts";
-import { isMember, requireMember } from "./lib/authz";
+import { isMember, requireMember } from "./lib/teamAuthz";
 import { drawingValidator } from "./lib/drawing";
 import {
   CLIP_LIMIT,

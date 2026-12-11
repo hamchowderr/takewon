@@ -10,7 +10,7 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { decryptSecret } from "./lib/crypto";
 import {
   parallelLimit,

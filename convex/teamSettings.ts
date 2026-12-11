@@ -26,7 +26,7 @@ import {
 import { skillContent, type TeamAgentContent } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { isOperator } from "./lib/operator";
 import { isOurs } from "./toolkitConnections";
 import { publishedTeamAgent } from "./teamAgent";

@@ -10,7 +10,7 @@ import {
   query,
 } from "./_generated/server";
 import { accessTokenFor, DriveSignInError } from "./googleDrive";
-import { isMember, requireMember } from "./lib/authz";
+import { isMember, requireMember } from "./lib/teamAuthz";
 import { bucketOf, presign, storageConnection } from "./lib/bucket";
 import { readPiece, SendError, sizeOf } from "./lib/bucketPieces";
 import { dropboxName, nextPiece, PIECES_PER_TURN } from "./lib/dropbox";

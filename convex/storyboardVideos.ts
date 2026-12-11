@@ -10,7 +10,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { isMember, memberOrCaller, type TeamCaller } from "./lib/authz";
+import { isMember, memberOrCaller, type TeamCaller } from "./lib/teamAuthz";
 import { bucketOf, copyObject, listObjects, storageConnection } from "./lib/bucket";
 import { addLibraryItem } from "./lib/library";
 import { brandOf, enqueueJob } from "./lib/queue";

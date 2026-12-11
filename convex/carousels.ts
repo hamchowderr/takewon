@@ -16,7 +16,7 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { memberOrCaller, requireMember, type TeamCaller } from "./lib/authz";
+import { memberOrCaller, requireMember, type TeamCaller } from "./lib/teamAuthz";
 import { brandOf, enqueueJob, pump } from "./lib/queue";
 
 /**

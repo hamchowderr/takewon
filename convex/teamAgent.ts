@@ -28,7 +28,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { getCaller } from "./lib/caller";
 import {
   filesOf,

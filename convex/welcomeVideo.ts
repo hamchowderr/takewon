@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { siteUrl } from "./lib/agentSignIn";
 import { getCaller } from "./lib/caller";
 import { isOperator, requireOperator } from "./lib/operator";

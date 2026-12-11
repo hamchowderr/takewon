@@ -27,7 +27,7 @@ import {
 import { switchAutomation } from "./automations";
 import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "./lib/mcpChatgpt";
 import { membersOf } from "./lib/members";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import {
   chainMembersOf,
   MAX_WORKFLOWS,

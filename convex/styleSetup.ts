@@ -18,7 +18,7 @@ import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import { action, mutation, query } from "./_generated/server";
-import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { checkedKit, TEAM_OWNER, teamKit, withValue, writeKit } from "./lib/brandKits";
 import { captionSetupOf } from "./lib/captions";
 import { motionSetupOf } from "./lib/motion";
