@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Word } from "@takewon/automation-core";
+import type { FunctionArgs } from "convex/server";
 import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
 import { keepWords, MAX_WORDS, WORDS_PER_ROW, wordsFor } from "./lib/moments";
@@ -16,9 +17,13 @@ function talk(count: number): Word[] {
   }));
 }
 
+type SaveWordsArgs = FunctionArgs<typeof internal.moments.saveWords>;
+
+// keepWords only calls moments.saveWords, so the test backend stands in for an action.
 function actionCtx(t: ReturnType<typeof backend>) {
   return {
-    runMutation: (ref: unknown, args: unknown) => t.mutation(ref as never, args as never),
+    runMutation: (_ref: unknown, args: SaveWordsArgs) =>
+      t.mutation(internal.moments.saveWords, args),
   } as unknown as ActionCtx;
 }
 
