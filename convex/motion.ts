@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { finishPlacing, isPlaceKind } from "./lib/motion";
-import { heardFrom, MAX_WORDS, wordsFor } from "./lib/moments";
+import { heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
 import { advance, failStep } from "./lib/runner";
 import { readWordsFile } from "./moments";
 
@@ -85,11 +85,11 @@ export const place = internalAction({
         return;
       }
       words = words.slice(0, MAX_WORDS);
-      await ctx.runMutation(internal.moments.saveWords, {
+      await keepWords(ctx, {
         organizationId: loaded.organizationId,
         source: video.url,
         duration: video.duration || words[words.length - 1]?.end || 0,
-        words: words.map((word) => ({ t: word.text, s: word.start, e: word.end })),
+        words,
       });
     }
     await ctx.runMutation(internal.motion.finishPlace, { runStepId });

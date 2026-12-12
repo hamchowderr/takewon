@@ -60,6 +60,7 @@ import { outputNamesOf, outputPlatformsOf } from "./lib/outputs";
 import { enqueueJob } from "./lib/queue";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
 import { startRun } from "./lib/runner";
+import { keepWords } from "./lib/moments";
 import { teamEnabledWithTrigger, triggersOfKind } from "./lib/triggers";
 
 // Links the library plays and shows files from: long enough for a working session.
@@ -71,9 +72,6 @@ const LIST_LIMIT = 500;
 const FILL_UPLOADS = 500;
 const FILL_RUNS = 200;
 const MOMENTS_PER_FILE = 3;
-// The most words kept in one row for the steps (a Convex list holds 8,192): about an hour
-// of talk. A longer file still gets its transcript; a step on it transcribes it itself.
-const MAX_KEPT_WORDS = 8000;
 
 function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
@@ -833,7 +831,10 @@ async function linksFor(
     : null;
   const links: { itemId: Id<"libraryItems">; url: string }[] = [];
   // Files on the same storage are signed together, in one request to the toolkit.
-  const groups = new Map<string, { bucket: Bucket; items: { itemId: Id<"libraryItems">; key: string }[] }>();
+  const groups = new Map<
+    string,
+    { bucket: Bucket; items: { itemId: Id<"libraryItems">; key: string }[] }
+  >();
   for (const target of targets) {
     if (target.key === null) {
       if (target.url) links.push({ itemId: target.itemId, url: target.url });
@@ -854,7 +855,11 @@ async function linksFor(
   }
   for (const { bucket, items } of groups.values()) {
     try {
-      const urls = await presignMany(bucket, items.map((item) => item.key), seconds);
+      const urls = await presignMany(
+        bucket,
+        items.map((item) => item.key),
+        seconds,
+      );
       items.forEach((item, index) => links.push({ itemId: item.itemId, url: urls[index] }));
     } catch {
       // The toolkit could not sign: these files show without a preview.
@@ -1242,12 +1247,12 @@ export const readTranscript = internalAction({
     // Retakes), so a run on this file does not transcribe it again.
     const words = wordsFromSegments(segments);
     const mediaUrl = (job.input as { media_url?: unknown } | null)?.media_url;
-    if (words.length > 0 && words.length <= MAX_KEPT_WORDS && typeof mediaUrl === "string") {
-      await ctx.runMutation(internal.moments.saveWords, {
+    if (words.length > 0 && typeof mediaUrl === "string") {
+      await keepWords(ctx, {
         organizationId: job.organizationId,
         source: mediaUrl,
         duration: Math.max(found.duration ?? 0, words[words.length - 1]!.end),
-        words: words.map((word) => ({ t: word.text, s: word.start, e: word.end })),
+        words,
       });
     }
   },
