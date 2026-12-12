@@ -17,7 +17,7 @@ import {
 } from "./_generated/server";
 import { TranslateError, translateVideo } from "./captionTranslation";
 import { BucketError, bucketOf, putText } from "./lib/bucket";
-import { wordsFor } from "./lib/moments";
+import { packWords, unpackWords, wordsFor } from "./lib/moments";
 import { advance, failStep } from "./lib/runner";
 import { finishSubtitles } from "./lib/subtitles";
 
@@ -49,7 +49,7 @@ export const load = internalQuery({
             .eq("language", file.language),
         )
         .first();
-      files.push({ ...file, words: heard?.words ?? [], kept: kept?.lines ?? null });
+      files.push({ ...file, words: packWords(heard?.words ?? []), kept: kept?.lines ?? null });
     }
     return {
       organizationId: run.organizationId,
@@ -137,7 +137,7 @@ export const translate = internalAction({
       const subtitles = [];
       const silent = new Set<string>();
       for (const file of loaded.files) {
-        const words: Word[] = file.words;
+        const words: Word[] = unpackWords(file.words);
         const { kept, source, language, name } = file;
         const entry = { source, language, name };
         if (words.length === 0) {

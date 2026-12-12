@@ -43,7 +43,7 @@ import { bucketForFile, presign, type StoredOn } from "./lib/bucket";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { getEdition } from "./lib/edition";
-import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, wordsFor } from "./lib/moments";
+import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, packWords, wordsFor } from "./lib/moments";
 import { enqueueAll, advance, bookAgentRetry, failStep } from "./lib/runner";
 import { enqueueJob, pump } from "./lib/queue";
 import { mayPass, PickError, wordsOfVideo } from "./moments";
@@ -604,7 +604,7 @@ export const loadMatch = internalQuery({
         height: details?.height ?? 0,
         wordsFile: heard.wordsFile,
         segments: known ? null : heard.segments,
-        words: known?.words ?? null,
+        words: known ? packWords(known.words) : null,
         planned:
           plan?.find((one) => sourceKey(one.source) === sourceKey(heard.url))?.cutaways ?? null,
       });

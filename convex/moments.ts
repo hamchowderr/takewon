@@ -29,7 +29,15 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { advance, bookAgentRetry, failStep } from "./lib/runner";
-import { finishPicking, heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
+import {
+  finishPicking,
+  heardFrom,
+  keepWords,
+  MAX_WORDS,
+  packWords,
+  unpackWords,
+  wordsFor,
+} from "./lib/moments";
 import { motionPlanOf } from "./lib/motion";
 import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
@@ -101,7 +109,7 @@ export const loadPick = internalQuery({
         duration: heard.duration ?? known?.duration ?? 0,
         wordsFile: heard.wordsFile,
         segments: known ? null : heard.segments,
-        words: known?.words ?? null,
+        words: known ? packWords(known.words) : null,
         avoid: avoid.map(({ start, end }) => ({ start, end })),
       });
     }
@@ -405,12 +413,13 @@ export async function wordsOfVideo(
   video: {
     url: string;
     duration: number;
-    words: Word[] | null;
+    /** Kept from before, as packWords packed them. */
+    words: string | null;
     segments: unknown;
     wordsFile: string | null;
   },
 ): Promise<Word[]> {
-  let words: Word[] | null = video.words;
+  let words: Word[] | null = video.words === null ? null : unpackWords(video.words);
   if (!words) {
     words =
       (Array.isArray(video.segments) ? wordsFromSegments(video.segments) : null) ??

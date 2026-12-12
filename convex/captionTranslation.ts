@@ -26,7 +26,7 @@ import {
 } from "./_generated/server";
 import { holdSpend, settleSpend } from "./aiSpend";
 import { BucketError, bucketOf, presign, putText } from "./lib/bucket";
-import { wordsFor } from "./lib/moments";
+import { packWords, unpackWords, wordsFor } from "./lib/moments";
 import { advance, enqueueAll, failStep } from "./lib/runner";
 import { usageOf } from "./moments";
 import { signAgentToken } from "./reviewAgent";
@@ -73,7 +73,7 @@ export const load = internalQuery({
         : null;
       videos.push({
         ...entry,
-        words: heard?.words ?? [],
+        words: packWords(heard?.words ?? []),
         kept: kept?.lines ?? null,
       });
     }
@@ -303,7 +303,7 @@ export const translate = internalAction({
       const files: { video: string; captions: string }[] = [];
       const done = new Map<string, TimedWord[][]>();
       for (const video of loaded.videos) {
-        const words: Word[] = video.words;
+        const words: Word[] = unpackWords(video.words);
         const key = `${video.video}\n${video.language}`;
         let lines = done.get(key) ?? video.kept;
         if (!lines && !video.language) lines = spokenAsTimed(words);
