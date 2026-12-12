@@ -3,7 +3,14 @@ import type { Word } from "@takewon/automation-core";
 import type { FunctionArgs } from "convex/server";
 import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
-import { keepWords, MAX_WORDS, WORDS_PER_ROW, wordsFor } from "./lib/moments";
+import {
+  keepWords,
+  MAX_WORDS,
+  packWords,
+  unpackWords,
+  WORDS_PER_ROW,
+  wordsFor,
+} from "./lib/moments";
 import { backend } from "./test.setup";
 
 const TEAM = "team-1";
@@ -105,5 +112,11 @@ describe("a video's spoken words", () => {
     });
     const heard = await t.run((ctx) => wordsFor(ctx, TEAM, VIDEO));
     expect(heard?.words).toHaveLength(MAX_WORDS);
+  });
+
+  test("packed for an action, a long session's words come back the same", () => {
+    const words = talk(9_340);
+    expect(typeof packWords(words)).toBe("string");
+    expect(unpackWords(packWords(words))).toEqual(words);
   });
 });

@@ -92,6 +92,23 @@ export async function wordsFor(
   };
 }
 
+/**
+ * A video's words as one string, for a query that hands them to an action: a value Convex
+ * returns may not hold a list of more than 8,192 items, and a long session has more words.
+ */
+export function packWords(words: Word[]): string {
+  return JSON.stringify(words.map((word) => [word.text, word.start, word.end]));
+}
+
+/** The words packWords packed. */
+export function unpackWords(packed: string): Word[] {
+  return (JSON.parse(packed) as [string, number, number][]).map(([text, start, end]) => ({
+    text,
+    start,
+    end,
+  }));
+}
+
 /** Keeps a video's words (up to MAX_WORDS) so it is not transcribed again, in rows of WORDS_PER_ROW. */
 export async function keepWords(
   ctx: ActionCtx,

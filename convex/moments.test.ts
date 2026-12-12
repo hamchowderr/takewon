@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { encryptSecret } from "./lib/crypto";
 import { startRun } from "./lib/runner";
@@ -495,6 +495,43 @@ describe("Chapters and show notes", () => {
     ]);
     expect(step.pickNote).toMatch(/^1 chapter was left out/);
     expect(step.outputs).toEqual([FILE]);
+  });
+
+  test("a session longer than one Convex list is placed from its kept words", async () => {
+    // Over 8,192 words, the most a Convex list may hold, as a 66 minute call has.
+    const said = ["Welcome", "back", "to", "the", "show."];
+    const words = Array.from({ length: 9_300 }, (_, i) => ({
+      t: i < said.length ? said[i] : `word${i}`,
+      s: i * 0.4,
+      e: i * 0.4 + 0.3,
+    }));
+    const sent = fakeServers([
+      JSON.stringify({
+        chapters: [{ title: "Welcome", opening: "Welcome back to the show", bullets: [] }],
+      }),
+    ]);
+    const { t, team, start, runOf } = await setUp([
+      { id: "chapters", kind: "chapters", input: { bullets: 0 } },
+    ]);
+    for (let part = 0; part < 2; part++) {
+      await t.mutation(internal.moments.saveWords, {
+        organizationId: team,
+        source: FILE,
+        duration: 3720,
+        part,
+        parts: 2,
+        words: words.slice(part * 5_000, (part + 1) * 5_000),
+      });
+    }
+    const runId = await start();
+    await settled(t);
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    expect(run.steps[0].chapters?.map((chapter) => [chapter.title, chapter.start])).toEqual([
+      ["Welcome", 0],
+    ]);
+    // Heard before, so it was not transcribed again.
+    expect(sent.filter((one) => one.url.endsWith("/v1/media/transcribe"))).toHaveLength(0);
   });
 });
 
