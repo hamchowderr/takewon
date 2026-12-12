@@ -1544,11 +1544,15 @@ export default defineSchema({
   // kept so the same video is not transcribed again (Find more moments, Chapters after
   // Best Moments). `source` is the file's address without its query, so a fresh signed
   // link to the same file still finds it. t: the word, s: start, e: end, in seconds.
+  // A Convex list holds 8,192 items, so a long video's words are kept in several rows:
+  // `part` counts from 0 and `parts` is how many there are (a row without them is whole).
   spokenWords: defineTable({
     organizationId: v.string(),
     source: v.string(),
     words: v.array(v.object({ t: v.string(), s: v.number(), e: v.number() })),
     duration: v.number(),
+    part: v.optional(v.number()),
+    parts: v.optional(v.number()),
   }).index("by_source", ["organizationId", "source"]),
 
   // The speaker's cut-out of a video (the toolkit's /v1/video/cutout mask), kept so it is

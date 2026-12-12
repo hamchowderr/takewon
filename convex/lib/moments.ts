@@ -28,7 +28,7 @@ import {
 import { readPauses } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import { finishCarouselPick } from "./carousel";
 import { motionPlanOf } from "./motion";
 import { advance, enqueueAll, failStep, incomingFiles } from "./runner";
@@ -46,6 +46,8 @@ import { startStageWork } from "../stages";
 export const MAX_VIDEOS_PER_PICK_STEP = 5;
 // A transcript this long, in words, is kept (about three hours of speech).
 export const MAX_WORDS = 30_000;
+// Words kept in one spokenWords row: a Convex list holds 8,192 items.
+export const WORDS_PER_ROW = 5_000;
 
 /** The request that finds a video's pauses: a third of a second of quiet or longer. */
 export function silenceRequest(url: string): Record<string, unknown> {
@@ -71,17 +73,44 @@ export async function wordsFor(
   organizationId: string,
   url: string,
 ): Promise<{ words: Word[]; duration: number } | null> {
-  const found = await ctx.db
+  const rows = await ctx.db
     .query("spokenWords")
     .withIndex("by_source", (q) =>
       q.eq("organizationId", organizationId).eq("source", sourceKey(url)),
     )
-    .first();
-  if (!found) return null;
+    .collect();
+  if (rows.length === 0) return null;
+  rows.sort((a, b) => (a.part ?? 0) - (b.part ?? 0));
+  // A video whose parts are not all saved yet counts as not heard.
+  const parts = rows[0].parts ?? 1;
+  if (rows.length !== parts || rows.some((row, index) => (row.part ?? 0) !== index)) return null;
   return {
-    duration: found.duration,
-    words: found.words.map((word) => ({ text: word.t, start: word.s, end: word.e })),
+    duration: rows[0].duration,
+    words: rows.flatMap((row) =>
+      row.words.map((word) => ({ text: word.t, start: word.s, end: word.e })),
+    ),
   };
+}
+
+/** Keeps a video's words (up to MAX_WORDS) so it is not transcribed again, in rows of WORDS_PER_ROW. */
+export async function keepWords(
+  ctx: ActionCtx,
+  video: { organizationId: string; source: string; duration: number; words: Word[] },
+): Promise<void> {
+  const kept = video.words.slice(0, MAX_WORDS);
+  const parts = Math.max(1, Math.ceil(kept.length / WORDS_PER_ROW));
+  for (let part = 0; part < parts; part++) {
+    await ctx.runMutation(internal.moments.saveWords, {
+      organizationId: video.organizationId,
+      source: video.source,
+      duration: video.duration,
+      part,
+      parts,
+      words: kept
+        .slice(part * WORDS_PER_ROW, (part + 1) * WORDS_PER_ROW)
+        .map((word) => ({ t: word.text, s: word.start, e: word.end })),
+    });
+  }
 }
 
 /** First stage: read each video's details and transcribe the ones not heard before. */
