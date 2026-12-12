@@ -30,7 +30,19 @@ export interface CallOptions {
    * reads them from the team's transcripts; a file without any is cut as if nothing was said.
    */
   words?: Record<string, SpokenWord[]>;
+  /**
+   * Words to spell right (names, jargon), sent as `words` to the toolkit endpoints that
+   * transcribe. Left out of every other request.
+   */
+  spelling?: string[];
 }
+
+/** The toolkit endpoints that hear speech and take a list of words to spell right. */
+export const SPELLING_ENDPOINTS: ReadonlySet<string> = new Set([
+  "/v1/media/transcribe",
+  "/v1/video/caption",
+  "/v1/media/generate/ass",
+]);
 
 export class ToolkitError extends Error {
   constructor(
@@ -357,6 +369,9 @@ export async function callStep(
   if (step.endpoint === COMPOSE_ENDPOINT) {
     const problem = composeProblem(body);
     if (problem) throw new StepSetupError(problem);
+  }
+  if (options.spelling?.length && SPELLING_ENDPOINTS.has(step.endpoint) && !("words" in body)) {
+    body.words = options.spelling;
   }
   if (options.webhookUrl) body[RUNNER_FIELDS[0]] = options.webhookUrl;
   if (options.id) body[RUNNER_FIELDS[1]] = options.id;

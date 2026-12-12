@@ -18,6 +18,7 @@ import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
 import { KitField, KitSection } from "./kit-layout";
+import { SpellingWords } from "./spelling-words";
 import { KitPicks } from "./kit-picks";
 import { KitPreview } from "./kit-preview";
 import { MusicLibrary } from "./music-library";
@@ -540,6 +541,14 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
               {...field}
             />
           </KitSection>
+
+          {!layered && (
+            <SpellingWords
+              words={kit.spelling ?? []}
+              onChange={(spelling) => setTyped({ ...kit, spelling })}
+              disabled={disabled}
+            />
+          )}
 
           <KitSection
             title="Music"

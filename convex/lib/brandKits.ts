@@ -6,6 +6,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { brandKitValidator } from "../schema";
 import { checkedMusic, checkFile, goneMessage } from "./brand";
 import { membersOf } from "./members";
+import { checkedSpelling } from "./spelling";
 
 /**
  * Brand kits: what a team, one of its clients, or one person on it looks and sounds like.
@@ -168,6 +169,11 @@ export async function kitRow(
 }
 
 /** The team's own kit, as saved. Empty until the team saves one. */
+/** The team's words to spell right (lib/spelling.ts), for a job sent to the toolkit. */
+export async function teamSpelling(ctx: QueryCtx, organizationId: string): Promise<string[]> {
+  return (await teamKit(ctx, organizationId)).spelling ?? [];
+}
+
 export async function teamKit(ctx: QueryCtx, organizationId: string): Promise<BrandKit> {
   return (await kitRow(ctx, organizationId, TEAM_OWNER))?.kit ?? {};
 }
@@ -294,6 +300,8 @@ export async function checkedKit(
   if (input.music && input.music.length > 0) {
     kit = { ...kit, music: await checkedMusic(ctx, organizationId, input.music, saved.music) };
   }
+  const spelling = checkedSpelling(input.spelling);
+  if (spelling.length > 0) kit = { ...kit, spelling };
   if (input.person) {
     const person = await checkedPerson(ctx, organizationId, input.person, saved.person);
     if (person) kit = { ...kit, person };

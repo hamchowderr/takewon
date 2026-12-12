@@ -362,6 +362,9 @@ export const brandKitValidator = v.object({
       titles: v.optional(v.string()),
     }),
   ),
+  // Words to spell right: names and terms the team's videos use, such as a product or a
+  // guest's name. Every transcript and fresh caption is made with them (lib/spelling.ts).
+  spelling: v.optional(v.array(v.string())),
   // A person's own kit only: who they are on camera, for lower thirds.
   person: v.optional(
     v.object({
