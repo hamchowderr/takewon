@@ -451,6 +451,18 @@ describe.skipIf(!hasFfmpeg)("editing steps on a real FFmpeg", () => {
     expect(length(start)).toBeCloseTo(6, 0);
   }, 120_000);
 
+  it("loops both pictures when a logo goes on the title, so FFmpeg 7 keeps the frame", () => {
+    const request = build("recipe-title-on-picture");
+    expect(request.inputs).toHaveLength(2);
+    for (const input of request.inputs) {
+      expect(input.options).toEqual([{ option: "-loop", argument: 1 }]);
+    }
+    const overlay = request.filters.map((f) => f.filter).find((f) => f.startsWith("[base][logo]"));
+    expect(overlay).toContain("overlay=shortest=1:");
+    const plain = build("recipe-title-on-picture", { logo_url: undefined, title: "Typed" });
+    expect(plain.inputs).toEqual([{ file_url: SAMPLE["recipe-title-on-picture"].image_url }]);
+  });
+
   it("writes a title on a picture at the picture's size", async () => {
     const [file] = await run(build("recipe-title-on-picture", { place: "top" }), "title-check");
     expect(size(file)).toBe("1600x900");
