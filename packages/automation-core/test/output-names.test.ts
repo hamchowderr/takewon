@@ -100,6 +100,30 @@ test("runOutputNames names each file once, under the first step that made it", (
   });
 });
 
+// Music Release Pack makes a 16:9 and a vertical video of the song with the same step: both were
+// named "<song> with cover art", so the Library kept only one of them
+describe("two steps that make files of the same name", () => {
+  const wide = out(`${JOB}a_output_0.mp4`);
+  const tall = out(`${JOB}b_output_0.mp4`);
+  it("names the later one after its shape", () => {
+    const names = runOutputNames("Real Estate", [
+      { stepId: "recipe-cover-art-video", outputs: [wide], input: {} },
+      { stepId: "recipe-cover-art-video", outputs: [tall], input: { width: 1080, height: 1920 } },
+    ]);
+    expect(names).toEqual({
+      [wide]: "Real Estate with cover art",
+      [tall]: "Real Estate with cover art vertical",
+    });
+  });
+  it("numbers it when its shape is not known", () => {
+    const names = runOutputNames("Real Estate", [
+      { stepId: "recipe-cover-art-video", outputs: [wide] },
+      { stepId: "recipe-cover-art-video", outputs: [tall] },
+    ]);
+    expect(names[tall]).toBe("Real Estate with cover art 2");
+  });
+});
+
 describe("names say what was done to each file", () => {
   test("a known step's words follow the upload's name, however poor", () => {
     const one = (stepId: string, ending = "mp4") =>
