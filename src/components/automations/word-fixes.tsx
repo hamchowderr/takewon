@@ -6,7 +6,7 @@
  * Enter. Each line starts at the time it was said. The fixes go with the approval.
  */
 import { type KnownWord, segmentsFromWords } from "@takewon/automation-core";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -65,9 +65,7 @@ export function WordFixes({
     if (!editing) return;
     const original = files[editing.file]?.words[editing.word]?.text ?? "";
     const text = typed.replace(/\s+/g, " ").trim();
-    const others = fixes.filter(
-      (fix) => !(fix.file === editing.file && fix.word === editing.word),
-    );
+    const others = fixes.filter((fix) => !(fix.file === editing.file && fix.word === editing.word));
     onChange(text === original ? others : [...others, { ...editing, text }]);
     setEditing(null);
   }
@@ -87,47 +85,49 @@ export function WordFixes({
                 <span className="text-muted-foreground w-10 shrink-0 font-mono text-xs leading-6 tabular-nums">
                   {clock(line.start)}
                 </span>
-                <span className="flex flex-wrap items-center gap-x-1">
+                <span className="min-w-0">
                   {line.words.map((word) => {
                     const fix = fixed(fileIndex, word.at);
                     if (editing?.file === fileIndex && editing.word === word.at) {
                       return (
-                        <Input
-                          key={word.at}
-                          autoFocus
-                          value={typed}
-                          aria-label={`Fix “${word.text}”`}
-                          className="h-6 w-40 px-1.5 text-sm"
-                          onChange={(event) => setTyped(event.target.value)}
-                          onBlur={save}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") save();
-                            if (event.key === "Escape") setEditing(null);
-                          }}
-                        />
+                        <Fragment key={word.at}>
+                          <Input
+                            autoFocus
+                            value={typed}
+                            aria-label={`Fix “${word.text}”`}
+                            className="inline-flex h-6 w-40 px-1.5 align-middle text-sm"
+                            onChange={(event) => setTyped(event.target.value)}
+                            onBlur={save}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") save();
+                              if (event.key === "Escape") setEditing(null);
+                            }}
+                          />{" "}
+                        </Fragment>
                       );
                     }
                     return (
-                      <button
-                        key={word.at}
-                        type="button"
-                        disabled={disabled}
-                        aria-label={
-                          fix ? `“${fix.text}”, fixed from “${word.text}”` : `Fix “${word.text}”`
-                        }
-                        title={fix ? `Was “${word.text}”` : undefined}
-                        className={cn(
-                          "hover:bg-accent rounded px-0.5 transition-colors",
-                          fix && "text-primary underline decoration-dotted underline-offset-4",
-                          fix?.text === "" && "line-through",
-                        )}
-                        onClick={() => {
-                          setEditing({ file: fileIndex, word: word.at });
-                          setTyped(fix?.text ?? word.text);
-                        }}
-                      >
-                        {fix ? fix.text || word.text : word.text}
-                      </button>
+                      <Fragment key={word.at}>
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          aria-label={
+                            fix ? `“${fix.text}”, fixed from “${word.text}”` : `Fix “${word.text}”`
+                          }
+                          title={fix ? `Was “${word.text}”` : undefined}
+                          className={cn(
+                            "hover:bg-accent rounded px-0.5 transition-colors",
+                            fix && "text-primary underline decoration-dotted underline-offset-4",
+                            fix?.text === "" && "line-through",
+                          )}
+                          onClick={() => {
+                            setEditing({ file: fileIndex, word: word.at });
+                            setTyped(fix?.text ?? word.text);
+                          }}
+                        >
+                          {fix ? fix.text || word.text : word.text}
+                        </button>{" "}
+                      </Fragment>
                     );
                   })}
                 </span>

@@ -43,6 +43,8 @@ describe("fixing the words at an approval", () => {
     // A pause of a second starts a new line.
     expect(screen.getByText("0:29")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Fix “made”" })).toBeInTheDocument();
+    // The words read with spaces between them, so a line can be found and copied as text.
+    expect(screen.getByText("0:27").closest("li")?.textContent).toContain("Last time I checked,");
   });
 
   test("clicking a word and typing the right one fixes it", () => {
