@@ -16,6 +16,7 @@ import { LockedFeature, useFeatureLock } from "@/components/plan/locked-feature"
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldError,
   FieldGroup,
@@ -126,6 +127,23 @@ export function ApprovalSettings({
           </ul>
         )}
       </FieldSet>
+
+      <Field orientation="horizontal">
+        <Switch
+          id="approval-fix-words"
+          checked={settings.fixWords}
+          onCheckedChange={(on) => change({ fixWords: on ? true : undefined })}
+        />
+        <FieldContent>
+          <FieldLabel htmlFor="approval-fix-words" className="font-normal">
+            Let them fix the words
+          </FieldLabel>
+          <FieldDescription>
+            They see the words said in each file and can change any of them. Put this before
+            Caption video, which then shows the fixed words.
+          </FieldDescription>
+        </FieldContent>
+      </Field>
 
       <Field orientation="horizontal">
         <Switch
