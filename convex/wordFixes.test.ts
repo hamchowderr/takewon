@@ -93,7 +93,11 @@ describe("an Approval set to let the reviewer fix the words", () => {
         .withIndex("by_source", (q) => q.eq("organizationId", team).eq("source", SONG))
         .unique(),
     );
-    expect(fixed!.words[7]).toEqual({ t: "are made in", s: 28.9, e: 29.2 });
+    expect(fixed!.words.slice(7, 10)).toEqual([
+      { t: "are", s: 28.9, e: 29 },
+      { t: "made", s: 29, e: 29.133 },
+      { t: "in", s: 29.133, e: 29.2 },
+    ]);
     expect(fixed!.duration).toBe(45.7);
     expect((await step()).status).toBe("done");
   });
@@ -290,6 +294,6 @@ test("words fixed on a song's cover art video are kept for the song, so its next
           .collect()
       ).flatMap((row) => row.words.map((word) => word.t)),
     );
-  expect((await kept(SONG))[7]).toBe("are made in");
-  expect((await kept(COVER))[7]).toBe("are made in");
+  expect((await kept(SONG)).slice(7, 10)).toEqual(["are", "made", "in"]);
+  expect((await kept(COVER)).slice(7, 10)).toEqual(["are", "made", "in"]);
 });
