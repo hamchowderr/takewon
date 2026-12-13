@@ -243,6 +243,17 @@ describe("the ready-made list", () => {
   });
 });
 
+describe("Music Release Pack", () => {
+  it("draws the vertical from the song itself, not from the 16:9 video", () => {
+    const pack = STARTERS.find((starter) => starter.id === "music-release-pack")!;
+    const vertical = pack.nodes.find((node) => node.id === "vertical_1")!;
+    expect(vertical.stepId).toBe("recipe-cover-art-video");
+    expect(vertical.input).toMatchObject({ width: 1080, height: 1920, fill: "blur" });
+    expect(pack.edges.some((edge) => edge.target === "vertical_1")).toBe(false);
+    expect(pack.edges.map((edge) => [edge.source, edge.target])).toEqual([["cover_1", "thumbnail_1"]]);
+  });
+});
+
 describe("ready-made step settings", () => {
   it("are settings each step really has", () => {
     for (const starter of STARTERS) {
