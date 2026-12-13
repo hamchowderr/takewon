@@ -243,6 +243,18 @@ describe("the ready-made list", () => {
   });
 });
 
+describe("Lyric Video With Highlighted Words", () => {
+  it("has the words checked and fixed before the captions are drawn", () => {
+    const lyric = STARTERS.find((starter) => starter.id === "lyric-video")!;
+    const check = lyric.nodes.find((node) => node.kind === "approval")!;
+    expect(check.input).toEqual({ fixWords: true });
+    expect(lyric.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ["cover_1", "approval"],
+      ["approval", "caption_1"],
+    ]);
+  });
+});
+
 describe("Music Release Pack", () => {
   it("draws the vertical from the song itself, not from the 16:9 video", () => {
     const pack = STARTERS.find((starter) => starter.id === "music-release-pack")!;

@@ -37,6 +37,7 @@ import {
   retryStepNow,
   startRun,
 } from "./lib/runner";
+import { filesShown, keepFixedWords, wordsToFix } from "./lib/wordFixes";
 
 export { startingFileName };
 
@@ -311,6 +312,13 @@ export const get = query({
               (step.status === "waiting_approval" || !step.agentPause)
                 ? approvalView(step, run, members, userId)
                 : null,
+            // For an approval set to let the reviewer fix the words: the words of each file.
+            wordsToFix:
+              approvalNodes.has(step.nodeId) &&
+              step.status === "waiting_approval" &&
+              !step.agentPause
+                ? await wordsToFix(ctx, run, step, await filesShown(ctx, run, step))
+                : null,
             // For an Agent step waiting on a tool that asks first: what the agent wants to do.
             toolAsk: agentToolAskOf(step, run),
             // For an Agent step: its answer, the tools it used, and in a test, what it would
@@ -473,6 +481,10 @@ export const decide = mutation({
     // yes, and why they said no.
     edits: v.optional(v.record(v.string(), v.any())),
     reason: v.optional(v.string()),
+    // For an approval set to let the reviewer fix the words: the words they fixed.
+    wordFixes: v.optional(
+      v.array(v.object({ file: v.number(), word: v.number(), text: v.string() })),
+    ),
   },
   handler: async (ctx, args) => {
     const step = await ctx.db.get(args.runStepId);
@@ -480,6 +492,10 @@ export const decide = mutation({
     const { userId } = await requireMember(ctx, step.organizationId);
     if (step.status !== "waiting_approval") {
       throw new ConvexError({ code: "conflict", message: "Someone has already decided this." });
+    }
+    const run = await ctx.db.get(step.runId);
+    if (args.approved && args.wordFixes && run && !step.agentPause) {
+      await keepFixedWords(ctx, run, step, args.wordFixes);
     }
     await decideApproval(ctx, step, args.approved, userId, args.reason, args.edits);
   },
