@@ -80,10 +80,31 @@ export function withFixes(files: FileWords[], fixes: WordFix[]): FileWords[] {
     return {
       ...file,
       words: file.words.flatMap((word, at) => {
-        const text = (mine.get(at) ?? word.text).replace(/\s+/g, " ").trim();
-        return text ? [{ ...word, text }] : [];
+        const fix = mine.get(at);
+        return fix === undefined ? [word] : splitWord(word, fix);
       }),
     };
+  });
+}
+
+/**
+ * A fixed word as the words typed in its place. When one heard word becomes several
+ * ("made" fixed to "are made in"), its time is shared out by their letters, so each
+ * lights up on its own and the captions keep their usual spacing.
+ */
+function splitWord(word: KnownWord, fix: string): KnownWord[] {
+  const parts = fix.split(/\s+/).filter(Boolean);
+  const letters = parts.reduce((sum, part) => sum + part.length, 0);
+  const length = word.end - word.start;
+  let start = word.start;
+  return parts.map((text, index) => {
+    const end =
+      index === parts.length - 1
+        ? word.end
+        : Math.round((start + (length * text.length) / letters) * 1000) / 1000;
+    const part = { text, start, end };
+    start = end;
+    return part;
   });
 }
 
