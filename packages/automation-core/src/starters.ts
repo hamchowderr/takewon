@@ -418,12 +418,14 @@ const WORKFLOWS: Starter[] = [
       "From one song and its cover art: a 16:9 video with a sound wave, a vertical version for Shorts and Reels, and a thumbnail.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "audio" },
+    // Both shapes are drawn from the song and its art: a vertical made from the 16:9 video
+    // would show that video small inside a blur.
     nodes: [
-      step("cover_1", "recipe-cover-art-video", 0),
-      step("vertical_1", "recipe-blur-fill", 1, 0),
-      step("thumbnail_1", "video-thumbnail", 1, 1),
+      step("cover_1", "recipe-cover-art-video", 0, 0, { fill: "blur" }),
+      step("vertical_1", "recipe-cover-art-video", 0, 1, { width: 1080, height: 1920, fill: "blur" }),
+      step("thumbnail_1", "video-thumbnail", 1, 0),
     ],
-    edges: [...chain("cover_1", "vertical_1"), ...chain("cover_1", "thumbnail_1")],
+    edges: chain("cover_1", "thumbnail_1"),
   },
   {
     id: "podcast-master",
