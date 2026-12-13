@@ -109,10 +109,10 @@ const step = (
   input,
   position: { x: column * NODE_GAP, y: row * 150 },
 });
-const approval = (column: number): AutomationNode => ({
+const approval = (column: number, input: Record<string, unknown> = {}): AutomationNode => ({
   id: "approval",
   kind: "approval",
-  input: {},
+  input,
   position: { x: column * NODE_GAP, y: 0 },
 });
 /** Clean Up Pauses And Retakes, first in an automation. */
@@ -398,17 +398,19 @@ const WORKFLOWS: Starter[] = [
     category: "music",
     name: "Lyric Video With Highlighted Words",
     description:
-      "Upload a song. It becomes a video of the cover art with the words lighting up as they are sung, then waits for you to check the words before it is used.",
+      "Upload a song. You check its words and fix any it heard wrong, then it becomes a video of the cover art with the words lighting up as they are sung.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "audio" },
+    // The words are checked before the captions are drawn, as lyric and caption tools do,
+    // so a fixed word is drawn at the time it was sung.
     nodes: [
       step("cover_1", "recipe-cover-art-video", 0, 0, { waveform: false }),
-      step("caption_1", "video-caption", 1, 0, {
+      approval(1, { fixWords: true }),
+      step("caption_1", "video-caption", 2, 0, {
         settings: { style: "karaoke", position: "middle_center" },
       }),
-      approval(2),
     ],
-    edges: chain("cover_1", "caption_1", "approval"),
+    edges: chain("cover_1", "approval", "caption_1"),
   },
   {
     id: "music-release-pack",
