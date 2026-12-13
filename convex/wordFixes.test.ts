@@ -200,3 +200,96 @@ test("a cover art video takes the words of the song it was made from", async () 
     WORDS.map((word) => word.t),
   );
 });
+
+test("words fixed on a song's cover art video are kept for the song, so its next run starts from them", async () => {
+  const t = backend();
+  const team = await addTeam(t, "Night Shift Records");
+  const olu = await addPerson(t, "Olu Bello", [team], "owner");
+  const COVER = "https://files.example/out/cover.mp4";
+  const runId = await t.run(async (ctx) => {
+    await ctx.db.insert("spokenWords", {
+      organizationId: team,
+      source: SONG,
+      duration: 45.7,
+      words: WORDS,
+      part: 0,
+      parts: 1,
+    });
+    const connectionId = await ctx.db.insert("toolkitConnections", {
+      organizationId: team,
+      baseUrl: "https://toolkit.example",
+      apiKeyCipher: "x",
+      apiKeyHint: "abcd",
+      status: "ok",
+      buildNumber: null,
+      lastCheckedAt: 0,
+      lastError: null,
+      createdBy: olu.id,
+    });
+    const job = await ctx.db.insert("jobs", {
+      organizationId: team,
+      connectionId,
+      stepId: COVER_ART_STEP,
+      input: { audio_url: SONG },
+      status: "done",
+      webhookToken: "w",
+      toolkitJobId: null,
+      result: COVER,
+      outputs: [COVER],
+      error: null,
+      createdBy: olu.id,
+      startedAt: 0,
+      finishedAt: 0,
+    });
+    const automationId = await ctx.db.insert("automations", {
+      organizationId: team,
+      name: "Lyric video",
+      enabled: true,
+      trigger: { kind: "webhook" },
+      nodes: [
+        { id: "approval", kind: "approval", input: { fixWords: true }, position: { x: 0, y: 0 } },
+      ],
+      edges: [],
+      hookToken: "token",
+      nextRunAt: null,
+      createdBy: olu.id,
+      updatedAt: Date.now(),
+    });
+    const automation = await ctx.db.get(automationId);
+    const started = await startRun(ctx, automation!, "webhook", { file_url: COVER }, null);
+    if (!started.ok) throw new Error(started.message);
+    // The step that made the cover art video, as a run of the ready-made has it.
+    await ctx.db.insert("runSteps", {
+      runId: started.runId,
+      organizationId: team,
+      nodeId: "cover_1",
+      status: "done",
+      jobIds: [job],
+      outputs: [COVER],
+      error: null,
+      startedAt: 0,
+      finishedAt: 0,
+    });
+    return started.runId;
+  });
+  const step = (await olu.as.query(api.runs.get, { runId }))!.steps.find(
+    (each) => each.nodeId === "approval",
+  )!;
+  expect(step.wordsToFix![0].url).toBe(COVER);
+  await olu.as.mutation(api.runs.decide, {
+    runStepId: step._id,
+    approved: true,
+    wordFixes: [{ file: 0, word: 7, text: "are made in" }],
+  });
+  const kept = (source: string) =>
+    t.run(async (ctx) =>
+      (
+        await ctx.db
+          .query("spokenWords")
+          .withIndex("by_source", (q) => q.eq("organizationId", team).eq("source", source))
+          .collect()
+      ).flatMap((row) => row.words.map((word) => word.t)),
+    );
+  expect((await kept(SONG))[7]).toBe("are made in");
+  expect((await kept(COVER))[7]).toBe("are made in");
+});
