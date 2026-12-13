@@ -27,6 +27,8 @@ export const MAX_FIX_LENGTH = 60;
 export interface FileWords {
   url: string;
   words: KnownWord[];
+  /** The file the words are kept for, when the file has them whole (a song's cover art video: the song). */
+  from?: string;
 }
 
 /** One fix: the word at `word` in file `file` (both counted from 0) now reads `text`. */
@@ -58,10 +60,13 @@ export async function wordsToFix(
     .query("runSteps")
     .withIndex("by_run", (q) => q.eq("runId", run._id))
     .take(200);
-  const known = await knownWordsFor(ctx, run, steps, files);
+  const wholeFrom = new Map<string, string>();
+  const known = await knownWordsFor(ctx, run, steps, files, wholeFrom);
   return files.flatMap((url) => {
     const words = known.get(url);
-    return words && words.length > 0 && words.length <= MAX_FIX_WORDS ? [{ url, words }] : [];
+    if (!words || words.length === 0 || words.length > MAX_FIX_WORDS) return [];
+    const from = wholeFrom.get(url);
+    return [{ url, words, ...(from ? { from } : {}) }];
   });
 }
 
@@ -73,7 +78,7 @@ export function withFixes(files: FileWords[], fixes: WordFix[]): FileWords[] {
     );
     if (mine.size === 0) return file;
     return {
-      url: file.url,
+      ...file,
       words: file.words.flatMap((word, at) => {
         const text = (mine.get(at) ?? word.text).replace(/\s+/g, " ").trim();
         return text ? [{ ...word, text }] : [];
@@ -114,29 +119,39 @@ export async function keepFixedWords(
   const fixed = withFixes(files, fixes);
   for (const [index, file] of fixed.entries()) {
     if (!fixes.some((fix) => fix.file === index)) continue;
-    const source = sourceKey(file.url);
-    const old = await ctx.db
-      .query("spokenWords")
-      .withIndex("by_source", (q) =>
-        q.eq("organizationId", run.organizationId).eq("source", source),
-      )
-      .collect();
-    // The length of the file: from the words kept before, else the end of its last word.
-    const duration = old[0]?.duration ?? file.words.at(-1)?.end ?? 0;
-    for (const row of old) await ctx.db.delete(row._id);
-    const parts = Math.max(1, Math.ceil(file.words.length / WORDS_PER_ROW));
-    for (let part = 0; part < parts; part++) {
-      await ctx.db.insert("spokenWords", {
-        organizationId: run.organizationId,
-        source,
-        duration,
-        part,
-        parts,
-        words: file.words
-          .slice(part * WORDS_PER_ROW, (part + 1) * WORDS_PER_ROW)
-          .map((word) => ({ t: word.text, s: word.start, e: word.end })),
-      });
-    }
+    // Kept for the file itself, so the next step reads them, and for the file its words
+    // came from whole (a song for its cover art video), so later runs start from them too.
+    const keys = new Set([sourceKey(file.url), ...(file.from ? [sourceKey(file.from)] : [])]);
+    for (const source of keys) await keepWords(ctx, run.organizationId, source, file.words);
+  }
+}
+
+/** Keeps a file's words in place of any kept before, in rows of WORDS_PER_ROW. */
+async function keepWords(
+  ctx: MutationCtx,
+  organizationId: string,
+  source: string,
+  words: KnownWord[],
+): Promise<void> {
+  const old = await ctx.db
+    .query("spokenWords")
+    .withIndex("by_source", (q) => q.eq("organizationId", organizationId).eq("source", source))
+    .collect();
+  // The length of the file: from the words kept before, else the end of its last word.
+  const duration = old[0]?.duration ?? words.at(-1)?.end ?? 0;
+  for (const row of old) await ctx.db.delete(row._id);
+  const parts = Math.max(1, Math.ceil(words.length / WORDS_PER_ROW));
+  for (let part = 0; part < parts; part++) {
+    await ctx.db.insert("spokenWords", {
+      organizationId,
+      source,
+      duration,
+      part,
+      parts,
+      words: words
+        .slice(part * WORDS_PER_ROW, (part + 1) * WORDS_PER_ROW)
+        .map((word) => ({ t: word.text, s: word.start, e: word.end })),
+    });
   }
 }
 

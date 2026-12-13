@@ -52,6 +52,8 @@ export async function knownWordsFor(
   run: Doc<"runs">,
   steps: Doc<"runSteps">[],
   urls: string[],
+  /** Filled with the file whose words each url has whole (the same length, the same times). */
+  wholeFrom?: Map<string, string>,
 ): Promise<Map<string, KnownWord[]>> {
   const found = new Map<string, KnownWord[]>();
   let origins: Origin | null = null;
@@ -65,6 +67,7 @@ export async function knownWordsFor(
       if (spoken) {
         if (length === Infinity) {
           found.set(url, spoken.words);
+          wholeFrom?.set(url, current);
         } else if (spoken.duration + END_SLACK >= offset + length) {
           found.set(url, wordsInClip(spoken.words, offset, length));
         }

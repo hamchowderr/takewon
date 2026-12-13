@@ -190,6 +190,7 @@ import type * as lib_typing from "../lib/typing.js";
 import type * as lib_unsubscribe from "../lib/unsubscribe.js";
 import type * as lib_uploadKeys from "../lib/uploadKeys.js";
 import type * as lib_versions from "../lib/versions.js";
+import type * as lib_wordFixes from "../lib/wordFixes.js";
 import type * as lib_workflows from "../lib/workflows.js";
 import type * as lib_zoom from "../lib/zoom.js";
 import type * as library from "../library.js";
@@ -459,6 +460,7 @@ declare const fullApi: ApiFromModules<{
   "lib/unsubscribe": typeof lib_unsubscribe;
   "lib/uploadKeys": typeof lib_uploadKeys;
   "lib/versions": typeof lib_versions;
+  "lib/wordFixes": typeof lib_wordFixes;
   "lib/workflows": typeof lib_workflows;
   "lib/zoom": typeof lib_zoom;
   library: typeof library;
