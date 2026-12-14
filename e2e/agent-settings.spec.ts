@@ -124,30 +124,40 @@ test("on the Agent page the owner publishes instructions and puts an old version
 
   const instructions = jordan.getByRole("textbox", { name: "Instructions" });
   const bar = jordan.getByRole("region", { name: "Unpublished changes" });
+  const standing = jordan
+    .locator("header")
+    .filter({ has: jordan.getByRole("heading", { level: 1, name: "Agent" }) });
+  // With nothing written yet, an example is one click away.
+  await jordan.getByRole("button", { name: /Clips no longer than 30 seconds/ }).click();
+  await expect(instructions).toHaveValue("Clips no longer than 30 seconds.");
   await instructions.fill("Captions never in all capitals.\nClips no longer than 45 seconds.");
   await jordan.getByRole("button", { name: "Save To Draft" }).click();
-  await expect(bar).toContainText("The agent uses takewon's own setup until you publish.");
+  await expect(standing).toContainText("Using takewon's own setup · Changes not published");
   await bar.getByRole("button", { name: "Publish" }).click();
-  await bar.getByLabel("What changed").fill("First rules");
-  await bar.getByRole("button", { name: "Publish Version 1" }).click();
+  await jordan.getByLabel("What changed").fill("First rules");
+  await jordan.getByRole("button", { name: "Publish Version 1" }).click();
   await expect(jordan.getByText("Published version 1.", { exact: false })).toBeVisible();
   await expect(bar).toHaveCount(0);
+  await expect(standing).toContainText("Version 1 in use since");
 
   // A second version, then the first put back: only the draft changes until it is published.
+  await jordan.getByRole("button", { name: "Edit" }).click();
   await instructions.fill("Clips no longer than 30 seconds.");
   await jordan.getByRole("button", { name: "Save To Draft" }).click();
   await bar.getByRole("button", { name: "Publish" }).click();
-  await bar.getByRole("button", { name: "Publish Version 2" }).click();
+  await jordan.getByRole("button", { name: "Publish Version 2" }).click();
   await expect(bar).toHaveCount(0);
 
-  await jordan.getByRole("tab", { name: "History" }).click();
+  await jordan.getByRole("button", { name: "Versions" }).click();
   const versions = jordan.getByRole("list", { name: "Versions" });
   await expect(versions.getByText("First rules")).toBeVisible();
   const first = versions.getByRole("listitem").filter({ hasText: "Version 1" });
   await first.getByRole("button", { name: "See What Changed" }).click();
   await expect(first.getByText(/instructions are different from version 2/)).toBeVisible();
   await first.getByRole("button", { name: "Put Back" }).click();
-  await expect(bar).toContainText("The agent uses version 2 until you publish.");
+  await jordan.keyboard.press("Escape");
+  await expect(standing).toContainText("Version 2 in use since");
+  await expect(standing).toContainText("Changes not published");
 
   await jordan.reload();
   await jordan.getByRole("tab", { name: "Instructions" }).click();
