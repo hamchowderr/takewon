@@ -109,7 +109,7 @@ describe('CostRouteProcessor', () => {
   // The test environment's CHAT_MODEL (vitest.config.ts).
   it('sends a simple question on the default model to Claude Haiku 5.5 at low effort', async () => {
     const { result, requestContext } = await route('How long can a YouTube Short be?');
-    expect(result.model).toBe('anthropic/claude-haiku-5-5');
+    expect(idOfModel(result.model)).toBe('anthropic/claude-haiku-5-5');
     expect(result.providerOptions.anthropic.effort).toBe('low');
     expect(requestContext.get(ROUTE_KEY)).toBe('simple');
   });
@@ -137,7 +137,7 @@ describe('CostRouteProcessor', () => {
       ...args,
       messages: [{ role: 'assistant', content: 'tool call' }],
     } as unknown as typeof args)) as { model?: string };
-    expect(next.model).toBe('anthropic/claude-haiku-5-5');
+    expect(idOfModel(next.model)).toBe('anthropic/claude-haiku-5-5');
   });
 });
 
@@ -198,3 +198,9 @@ describe('the cache lasts an hour for a chat-app turn', () => {
     expect(routed.providerOptions.anthropic.cacheControl).toBeUndefined();
   });
 });
+
+/** The `provider/model` id of a model the router hands back (it reads chat files). */
+function idOfModel(model: unknown): string {
+  const m = model as { provider?: string; modelId?: string } | undefined;
+  return `${m?.provider?.split('.')[0]}/${m?.modelId}`;
+}

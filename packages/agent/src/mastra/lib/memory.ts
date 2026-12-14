@@ -162,6 +162,9 @@ export function createDefaultMemory(template: string = DEFAULT_WORKING_MEMORY_TE
                 // conversation's start changes and every later turn's cache is lost; at
                 // 3,000 that happened on almost every turn of a build.
                 messageTokens: env.OM_MESSAGE_TOKENS,
+                // Chat files are links to the team's bucket, read only by the chat model
+                // (takewon/chat-files.ts): the notes are written from the words alone.
+                observeAttachments: false,
               },
             },
           }

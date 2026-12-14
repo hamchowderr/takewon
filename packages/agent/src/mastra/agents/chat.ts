@@ -12,6 +12,7 @@ import { putImage } from '../lib/image-store';
 import { liveScorers } from '../lib/live-scorers';
 import { CostRouteProcessor } from '../lib/cost';
 import { isPlanModel, planModel, planTokenForTurn } from '../takewon/chatgpt-plan';
+import { chatModel, withChatFiles } from '../takewon/chat-files';
 import { onTeamKey, teamKeyForTurn } from '../takewon/team-key';
 import { chatSkillsFor } from '../takewon/team-skills';
 import { createDefaultMemory } from '../lib/memory';
@@ -334,12 +335,13 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
       const modelId = controller?.session?.modelId || env.CHAT_MODEL;
       // A model on the team's ChatGPT plan (takewon/chatgpt-plan.ts), while it still has a
       // sign-in; without one the turn runs on the server's own model.
+      // Either way it reads files attached in the chat from the bucket (takewon/chat-files.ts).
       if (isPlanModel(modelId)) {
         const token = await planTokenForTurn(requestContext);
-        if (token) return planModel(modelId, token);
-        return onTeamKey(env.CHAT_MODEL, await teamKeyForTurn(requestContext));
+        if (token) return withChatFiles(planModel(modelId, token), requestContext);
+        return chatModel(onTeamKey(env.CHAT_MODEL, await teamKeyForTurn(requestContext)), requestContext);
       }
-      return onTeamKey(modelId, await teamKeyForTurn(requestContext));
+      return chatModel(onTeamKey(modelId, await teamKeyForTurn(requestContext)), requestContext);
     },
     // Native goal mechanism (flagship controller demo). Configuring `goal` auto-registers
     // the goal signal provider + the in-loop goal step: an objective set via

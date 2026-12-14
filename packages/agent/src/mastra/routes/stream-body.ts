@@ -4,8 +4,9 @@
 // Attachments are the risky part. sendMessage hands each file to Mastra, and Mastra
 // DOWNLOADS any file given as an http(s) URL (`downloadAssetsFromMessages`). An
 // unchecked `url` would let a caller make the server fetch an internal address. So a
-// file must be an inline `data:` URL, of a media type the models read, under a size
-// cap, and the route's whole body is capped too.
+// file is a link to one of the team's uploads (`takewon-file:<upload id>`, read from the
+// bucket as the person asking, takewon/chat-files.ts) or an inline `data:` URL of a media
+// type the models read, under a size cap, and the route's whole body is capped too.
 
 import type { registerApiRoute } from '@mastra/core/server';
 import { bodyLimit } from 'hono/body-limit';
@@ -13,6 +14,7 @@ import { z } from 'zod';
 import { readConnectorsOff } from '../lib/connectors-off';
 import { isTimeZone } from '../lib/time-zone';
 import { parseTry } from '../lib/try-it';
+import { uploadIdOf } from '../takewon/chat-files';
 
 /** The media types a composer attachment may have: images, PDFs and plain text. */
 export const ATTACHMENT_MEDIA_TYPES = [
@@ -25,6 +27,9 @@ export const ATTACHMENT_MEDIA_TYPES = [
   'text/markdown',
   'text/csv',
 ] as const;
+
+/** Videos come only as a link to an upload: the models don't read them, the tools do. */
+export const LINKED_VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'] as const;
 
 /** At most this many files per message. */
 export const MAX_ATTACHMENTS = 4;
@@ -77,14 +82,25 @@ const absent = <T extends z.ZodType>(schema: T) =>
 
 const attachment = z
   .object({
-    // Only `data:<type>;base64,<payload>`. No http(s), blob:, file: or any other scheme.
-    url: z.string().regex(/^data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/]*={0,2}$/i, {
-      message: 'url must be a base64 data: URL',
-    }),
-    mediaType: z.enum(ATTACHMENT_MEDIA_TYPES),
+    // A link to an upload, or `data:<type>;base64,<payload>`. No http(s), blob:, file: or
+    // any other scheme.
+    url: z
+      .string()
+      .refine(
+        (url) =>
+          uploadIdOf(url) !== null ||
+          /^data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/]*={0,2}$/i.test(url),
+        { message: 'url must be an upload link or a base64 data: URL' },
+      ),
+    mediaType: z.enum([...ATTACHMENT_MEDIA_TYPES, ...LINKED_VIDEO_TYPES]),
     filename: absent(z.string().max(255)),
   })
   .superRefine((file, ctx) => {
+    if (uploadIdOf(file.url) !== null) return;
+    if ((LINKED_VIDEO_TYPES as readonly string[]).includes(file.mediaType)) {
+      ctx.addIssue({ code: 'custom', message: 'a video must be a link to an upload' });
+      return;
+    }
     const comma = file.url.indexOf(',');
     // The data URL's own type must be the declared one.
     if (file.url.slice('data:'.length, file.url.indexOf(';')).toLowerCase() !== file.mediaType) {
