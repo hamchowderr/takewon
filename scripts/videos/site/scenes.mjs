@@ -398,7 +398,7 @@ async function openAgent(page) {
  * answered and nothing is waiting on a yes.
  */
 async function askAgent(page, request, fast) {
-  const box = page.getByPlaceholder("Describe an automation, or a change to this one");
+  const box = page.getByPlaceholder(/^Describe (an automation|a change to this automation)$/);
   await press(page, box, { pause: 400 });
   await page.keyboard.type(request, { delay: 28 });
   await page.waitForTimeout(700);
@@ -422,11 +422,11 @@ async function askAgent(page, request, fast) {
       // A question with choices: the first is picked, as the request already says what it wants.
       fast(false);
       await page.waitForTimeout(1500);
-      await press(
-        page,
-        question.locator("xpath=ancestor::*[.//button][1]").getByRole("button").first(),
-        { pause: 900 },
-      );
+      const card = question.locator("xpath=ancestor::*[.//button][1]");
+      await press(page, card.getByRole("button").first(), { pause: 900 });
+      // A question that takes several answers waits for its Send.
+      const send = card.getByRole("button", { name: /^Send/ });
+      if (await send.isEnabled().catch(() => false)) await press(page, send, { pause: 900 });
       fast(true);
       idle = 0;
     } else if (await stop.isVisible().catch(() => false)) idle = 0;
@@ -1007,6 +1007,65 @@ export const SCENES = [
     },
     async cleanup(page, { origin }) {
       await removeAgentMade(page, origin);
+    },
+  },
+  {
+    // Editing With AI use case page: the edit is described once in chat, the agent builds it
+    // as plain steps and tests it on the talk to camera. The automation is kept, so it runs on
+    // every new upload and its outputs show on the page.
+    name: "editing-ai",
+    async run(page, { origin, ready, fast }) {
+      await page.goto(`${origin}/automations`);
+      await settled(page);
+      await ready();
+      await page.waitForTimeout(1500);
+      await openAgent(page);
+      await askAgent(
+        page,
+        "Every time I upload a talk to camera, take out the long pauses, make one set of vertical clips that follow me, captioned in our brand, for TikTok, Instagram Reels and YouTube Shorts alike. Test it on Claude Event Interview.",
+        fast,
+      );
+      await readAnswer(page, 500);
+      const open = page.getByRole("link", { name: /^Open the automation/ }).last();
+      if (await open.isVisible().catch(() => false)) {
+        await press(page, open, { pause: 0 });
+        await page.locator(".react-flow__node").first().waitFor({ timeout: 30_000 });
+        await page.waitForTimeout(3500);
+      }
+    },
+  },
+  {
+    // Editing With AI use case page: edits asked for in plain words. The agent writes each one
+    // as an FFmpeg step, tries it on the talk to camera and saves it for the team, then puts one
+    // in an automation that runs on every new upload. The steps and automation are kept.
+    name: "ffmpeg-edits",
+    async prepare(page, { origin }) {
+      await removeTeamSteps(page, origin);
+    },
+    async run(page, { origin, ready, fast }) {
+      await page.goto(`${origin}/steps`);
+      await settled(page);
+      await ready();
+      await page.waitForTimeout(1500);
+      await openAgent(page);
+      const asks = [
+        "Keep only 0:49 to 0:59 of Claude Event Interview, in 1080p. Save it for the team as a step.",
+        "Now mirror that 10-second clip left to right and make it black and white. Save that as a step too.",
+        "Speed that 10-second clip up to 1.5 times, the sound too. Save it as a step.",
+        "Crop that 10-second clip to a square around the middle and put Build in public across the top in green. Save it as a step.",
+        "No, I don't want the text green. I want it red. Save that one too.",
+        "Make an automation that runs on every new upload: keep the first 30 seconds, then mirror it and make it black and white.",
+      ];
+      for (const ask of asks) {
+        await askAgent(page, ask, fast);
+        await readAnswer(page, 300);
+      }
+      const open = page.getByRole("link", { name: /^Open / }).last();
+      if (await open.isVisible().catch(() => false)) {
+        await press(page, open, { pause: 0 });
+        await page.locator(".react-flow__node").first().waitFor({ timeout: 30_000 });
+        await page.waitForTimeout(3500);
+      }
     },
   },
   {
