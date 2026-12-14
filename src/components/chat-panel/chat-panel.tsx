@@ -92,6 +92,11 @@ export type ChatPanelProps = {
   intro?: ReactNode;
   /** Takewon: classes for the composer's wrapper, e.g. its background. */
   composerClassName?: string;
+  /**
+   * Takewon: the host's own empty state in place of the greeting and suggestions. It is
+   * handed `send`, which sends a prompt as the person's first message.
+   */
+  empty?: (send: (text: string) => void) => ReactNode;
 };
 
 /**
@@ -125,6 +130,7 @@ export function ChatPanel({
   history = true,
   intro,
   composerClassName,
+  empty: emptyState,
 }: ChatPanelProps) {
   const controller = useAgentControllerChat({ onToolEnd, extra });
   const { transcript, status, sendMessage, answerQuestion, pendingSuspension } = controller;
@@ -209,7 +215,9 @@ export function ChatPanel({
         </header>
         {intro && <div className="shrink-0 px-4 pb-2 text-muted-foreground text-sm">{intro}</div>}
 
-        {empty ? (
+        {empty && emptyState ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{emptyState(send)}</div>
+        ) : empty ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 text-center">
             <div className="space-y-1.5">
               <h2 className="text-balance font-semibold text-xl tracking-tight">
