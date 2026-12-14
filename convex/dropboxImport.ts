@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import {} from "./lib/dropbox";
-import { enqueueJob, pump } from "./lib/queue";
+import { enqueueJob } from "./lib/queue";
 import {
   type DropboxPastFile,
   MAX_BRING,
@@ -120,7 +120,9 @@ export const startImport = internalMutation({
       jobId: queued.jobId,
       error: undefined,
     });
-    await pump(ctx, organizationId);
+    // Put in line by its own mutation: the line is shared by every team, so doing it here
+    // made this clash with other teams' jobs being added and lose the import.
+    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, { organizationId });
     return "started";
   },
 });

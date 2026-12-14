@@ -543,6 +543,23 @@ describe("watching folders", () => {
     ]);
   });
 
+  test("bringing a file in leaves the shared line alone; the job is put in line right after", async () => {
+    // The line is shared by every team, so an import that wrote to it clashed with other
+    // teams' jobs being added at the same moment, and the file was lost.
+    const setup = await watching();
+    pending = [file("/Marketing/Launch teaser.mp4", 30_000_000)];
+    await setup.t.action(internal.dropbox.check, {
+      connectionId: (await setup.t.run((ctx) => ctx.db.query("dropboxConnections").first()))!._id,
+    });
+    const jobs = () => setup.t.run((ctx) => ctx.db.query("jobs").collect());
+    expect((await jobs()).map((one) => one.queueItemId)).toEqual([undefined]);
+    expect(toolkitCalls).toHaveLength(0);
+    await runScheduled(setup.t);
+    expect(toolkitCalls.map((one) => one.body.file_url)).toEqual([
+      `https://dl.dropbox.test/${encodeURIComponent("id:/Marketing/Launch teaser.mp4")}`,
+    ]);
+  });
+
   test("switched off, new files wait, and switching on does not bring in what was missed", async () => {
     const setup = await watching();
     await setup.owner.as.mutation(api.dropbox.setAutoImport, {

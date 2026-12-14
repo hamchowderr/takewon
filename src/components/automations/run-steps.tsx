@@ -51,6 +51,7 @@ import { AgentHistory } from "./agent-history";
 import { AgentTestResult } from "./agent-test-result";
 import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
+import { type WordFix, WordFixes } from "./word-fixes";
 import { nodeLook, RUN_TRIGGER_ICONS, TRIGGER_ID, TRIGGER_TINT } from "./flow-nodes";
 import { RunStatusBadge, shownStatus } from "./run-status";
 import { StepLog } from "./step-log";
@@ -436,6 +437,9 @@ export function RunSteps({
   onDecide: (runStepId: Id<"runSteps">, approved: boolean, decision?: ToolDecision) => void;
 }) {
   const byNode = new Map(run.steps.map((step) => [step.nodeId, step]));
+  // Words fixed at an approval that lets the reviewer fix them, by step, until it is decided.
+  const [fixes, setFixes] = useState<Record<string, WordFix[]>>({});
+  const fixesOf = (runStepId: string) => fixes[runStepId] ?? [];
   const rows = inCanvasOrder(run.nodes as AutomationNode[]).filter((node) => byNode.has(node.id));
   const TriggerIcon = RUN_TRIGGER_ICONS[run.triggerKind];
   const passed = passedAlong({
@@ -601,15 +605,31 @@ export function RunSteps({
                     onDecide={(approved, decision) => onDecide(step._id, approved, decision)}
                   />
                 )}
+                {step.status === "waiting_approval" && !step.toolAsk && step.wordsToFix && (
+                  <WordFixes
+                    files={step.wordsToFix}
+                    fixes={fixesOf(step._id)}
+                    disabled={busy || step.approval?.mayDecide === false}
+                    onChange={(next) => setFixes((all) => ({ ...all, [step._id]: next }))}
+                  />
+                )}
                 {step.status === "waiting_approval" && !step.toolAsk && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
                       disabled={busy || step.approval?.mayDecide === false}
-                      onClick={() => onDecide(step._id, true)}
+                      onClick={() =>
+                        onDecide(
+                          step._id,
+                          true,
+                          fixesOf(step._id).length > 0
+                            ? { wordFixes: fixesOf(step._id) }
+                            : undefined,
+                        )
+                      }
                     >
                       <Check />
-                      Approve
+                      {fixesOf(step._id).length > 0 ? "Approve with fixes" : "Approve"}
                     </Button>
                     <Button
                       size="sm"

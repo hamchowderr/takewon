@@ -95,7 +95,11 @@ describe("captions from words already known", () => {
     }));
     const segments = segmentsFromWords(talk);
     expect(segments.length).toBeGreaterThan(1);
-    for (const segment of segments) expect(segment.end - segment.start).toBeLessThanOrEqual(15);
+    // Each stretch is on screen at once: a few seconds and a dozen words at most.
+    for (const segment of segments) {
+      expect(segment.end - segment.start).toBeLessThanOrEqual(6);
+      expect(segment.words.length).toBeLessThanOrEqual(12);
+    }
     expect(segments.flatMap((s) => s.words)).toHaveLength(100);
   });
 
