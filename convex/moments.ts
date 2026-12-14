@@ -29,7 +29,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { advance, bookAgentRetry, failStep } from "./lib/runner";
-import { finishPicking, heardFrom, MAX_WORDS, wordsFor } from "./lib/moments";
+import { finishPicking, heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
 import { motionPlanOf } from "./lib/motion";
 import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
@@ -156,25 +156,33 @@ export const loadPick = internalQuery({
   },
 });
 
-/** Keeps a video's words so it is not transcribed again. */
+/**
+ * Keeps one part of a video's words (lib/moments.ts keepWords splits them). Part 0 clears
+ * what was kept before, so a video heard again does not mix old and new parts.
+ */
 export const saveWords = internalMutation({
   args: {
     organizationId: v.string(),
     source: v.string(),
     duration: v.number(),
     words: v.array(v.object({ t: v.string(), s: v.number(), e: v.number() })),
+    part: v.optional(v.number()),
+    parts: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const source = sourceKey(args.source);
+    const part = args.part ?? 0;
+    const parts = args.parts ?? 1;
     const found = await ctx.db
       .query("spokenWords")
       .withIndex("by_source", (q) =>
         q.eq("organizationId", args.organizationId).eq("source", source),
       )
-      .first();
-    const row = { ...args, source };
-    if (found) await ctx.db.replace(found._id, row);
-    else await ctx.db.insert("spokenWords", row);
+      .collect();
+    for (const row of found) {
+      if (part === 0 || (row.part ?? 0) === part) await ctx.db.delete(row._id);
+    }
+    await ctx.db.insert("spokenWords", { ...args, source, part, parts });
   },
 });
 
@@ -410,11 +418,11 @@ export async function wordsOfVideo(
     if (!words) throw new PickError("Could not read the transcript the toolkit made.");
     if (words.length === 0) throw new PickError("No speech was heard in the video.");
     words = words.slice(0, MAX_WORDS);
-    await ctx.runMutation(internal.moments.saveWords, {
+    await keepWords(ctx, {
       organizationId,
       source: video.url,
       duration: video.duration || words[words.length - 1].end,
-      words: words.map((word) => ({ t: word.text, s: word.start, e: word.end })),
+      words,
     });
   }
   if (words.length === 0) throw new PickError("No speech was heard in the video.");
