@@ -232,6 +232,18 @@ describe("bringing OneDrive folders in", () => {
     expect(folders[0]).toMatchObject({ folderId: "f-raw", fresh: 0, watched: true });
   });
 
+  test("bringing a file in leaves the shared line alone; the job is put in line right after", async () => {
+    // The line is shared by every team, so an import that wrote to it clashed with jobs
+    // starting or finishing at the same moment, and the file was lost.
+    const { t, owner, team } = await setUp();
+    await owner.as.action(api.oneDriveFiles.pullIn, { ...args(team), folderIds: ["f-day1"] });
+    const jobs = () => t.run((ctx) => ctx.db.query("jobs").collect());
+    expect((await jobs()).map((one) => one.queueItemId)).toEqual([undefined]);
+    expect(toolkitCalls).toHaveLength(0);
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000), 10_000);
+    expect(toolkitCalls.map((one) => one.body.file_url)).toEqual(["https://onedrive.test/dl/v3"]);
+  });
+
   test("the same contents in another folder come in once", async () => {
     const { team, owner } = await setUp();
     items.push(file("v4", "Copy of Walk.mp4", RAW, "hash-v3"));
