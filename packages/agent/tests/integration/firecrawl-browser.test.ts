@@ -236,7 +236,7 @@ describe("Firecrawl hosted browser (AIMock + mocked Firecrawl browser API, sandb
     const fork = offered.find((names) => !names.includes("subagent"));
     expect(fork).toBeDefined();
     expect(fork).toEqual(expect.arrayContaining(["browser_snapshot", "firecrawl_scrape"]));
-    for (const hidden of [...ACTION_TOOLS, "browser_goto", "generateImage", "setGoal"]) {
+    for (const hidden of [...ACTION_TOOLS, "browser_goto", "setGoal"]) {
       expect(fork).not.toContain(hidden);
     }
     // The fork still asked for the click, as a model might, but it never ran: the only

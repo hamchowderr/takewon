@@ -127,7 +127,9 @@ export const uploads = internalQuery({
       .order("desc")
       .take(200);
     return list
-      .filter((upload) => upload.status === "ready" && !upload.purpose)
+      .filter(
+        (upload) => upload.status === "ready" && (!upload.purpose || upload.purpose === "chat"),
+      )
       .slice(0, args.limit)
       .map((upload) => ({
         upload_id: upload._id,
@@ -403,7 +405,9 @@ export const brief = internalQuery({
         .map((trigger) => STARTS[trigger.kind] ?? trigger.kind)
         .join(", or "),
       uploads: uploads
-        .filter((upload) => upload.status === "ready" && !upload.purpose)
+        .filter(
+          (upload) => upload.status === "ready" && (!upload.purpose || upload.purpose === "chat"),
+        )
         .slice(0, 20)
         .map((upload) => ({ id: upload._id as string, name: upload.fileName })),
     };
@@ -474,7 +478,9 @@ export const suggestions = internalQuery({
         .order("desc")
         .take(200);
       return uploads
-        .filter((upload) => upload.status === "ready" && !upload.purpose)
+        .filter(
+          (upload) => upload.status === "ready" && (!upload.purpose || upload.purpose === "chat"),
+        )
         .map((upload) => upload.fileName);
     }
     const runs = await ctx.db

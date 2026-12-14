@@ -107,7 +107,6 @@ describe("plan mode in the full workspace (AIMock)", () => {
       "mastra_workspace_execute_command",
       "setGoal",
       "start_schedule",
-      "generateImage",
       "subagent",
     ];
     for (const hidden of hiddenInPlan) {

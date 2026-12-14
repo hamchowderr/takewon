@@ -64,7 +64,7 @@ export function AboutYourBusiness() {
           {!saved.canEdit && " Only a team owner or admin can change it."}
         </p>
       </div>
-      <form onSubmit={onSubmit} className="bg-surface flex flex-col gap-5 rounded-xl p-5">
+      <form onSubmit={onSubmit} className="flex flex-col gap-6">
         {BUSINESS_QUESTIONS.map((question) => {
           const id = `about-business-${question.key}`;
           return (
@@ -84,7 +84,7 @@ export function AboutYourBusiness() {
                 maxLength={BUSINESS_ANSWER_MAX}
                 readOnly={!saved.canEdit}
                 aria-describedby={`${id}-hint`}
-                className="bg-background min-h-24"
+                className="min-h-20"
                 onChange={(event) => setTyped({ ...typed, [question.key]: event.target.value })}
               />
             </div>
