@@ -37,6 +37,10 @@ describe("the agent side panel", () => {
     expect(starters).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: /What do I have\?/ }));
     expect(sent).toEqual(["List my automations and say which are switched on."]);
+    expect(screen.getByRole("textbox", { name: "Chat" })).toHaveAttribute(
+      "placeholder",
+      "Describe an automation",
+    );
   });
 
   test("on an automation it offers to explain, check or change that automation", () => {

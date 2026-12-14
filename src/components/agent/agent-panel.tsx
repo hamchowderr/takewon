@@ -75,7 +75,7 @@ export function AgentPanel({
       title="Agent"
       plan={false}
       className="bg-sidebar [--chat-panel-header-height:4rem]"
-      placeholder="Describe an automation, or a change to this one"
+      placeholder={onAutomation ? "Describe a change to this automation" : "Describe an automation"}
       empty={(send) => (
         <div className="flex flex-col gap-6 px-5 pt-4 pb-6">
           <div className="flex flex-col gap-3">
