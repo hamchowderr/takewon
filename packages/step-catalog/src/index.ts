@@ -1,5 +1,6 @@
 import { beatRecipes } from "./beats";
 import { makeCarousel } from "./carousel";
+import { spotifyCanvasStep } from "./canvas";
 import { micRecipes } from "./mic";
 import type { StepDefinition } from "./define";
 import { editingRecipes } from "./editing";
@@ -29,6 +30,7 @@ export * from "./mic";
 export * from "./progress";
 export * from "./thumbnails";
 export * from "./carousel";
+export * from "./canvas";
 
 /** Every step a person can run: the toolkit's endpoints, then the ready-made recipes. */
 export const allSteps: StepDefinition[] = [
@@ -44,6 +46,7 @@ export const allSteps: StepDefinition[] = [
   ...progressRecipes,
   imageThumbnailKit,
   makeCarousel,
+  spotifyCanvasStep,
 ];
 
 // Steps only other steps send, such as the motion graphics render: known by id, not listed.

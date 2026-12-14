@@ -74,6 +74,7 @@ const MADE_WORDS: Record<string, string> = {
   "recipe-length-cuts": "cut",
   "recipe-opening-lines": "opening",
   "recipe-song-teasers": "teaser",
+  "recipe-spotify-canvas": "Spotify Canvas",
   "recipe-variant-music": "with music",
   "recipe-saved-look": "styled",
   "recipe-colour-grade": "graded",

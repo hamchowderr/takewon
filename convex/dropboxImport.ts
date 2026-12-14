@@ -51,6 +51,7 @@ export const startImport = internalMutation({
       contentType: file.contentType,
       fileUrl: fileAddress(file.fileId),
       createdBy: connection.userId,
+      lineUpLater: true,
     });
   },
 });
