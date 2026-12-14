@@ -120,11 +120,10 @@ const envSchema = z
     SUBAGENT_WRITER: boolish.default(true),
     SUBAGENT_REVIEW: boolish.default(true),
     SUBAGENT_DATA: boolish.default(true),
-    // generateImage (needs OPENAI_API_KEY), and the chat kit's demo tools getWeather +
+    // The chat kit's demo tools getWeather +
     // searchKnowledge. The demo tools answer with made-up results (searchKnowledge cites
     // pages on docs.example.com), so they are off unless asked for: only the kit's own
     // tests and fixtures turn them on.
-    TOOL_GENERATE_IMAGE: boolish.default(true),
     TOOL_DEMO: boolish.default(false),
     // Mastra Knowledge (lib/chat-knowledge.ts): the knowledge_* tools on the chat agent and
     // the research specialist, the Studio Knowledge explorer, and the boot-time folder sync.

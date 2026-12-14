@@ -15,8 +15,6 @@ export type AgentProfile = {
   browser: 'viewer' | 'firecrawl' | false;
   /** The specialists it can hand part of a job to, by the names the page shows. */
   helpers: string[];
-  /** It can make pictures. */
-  pictures: boolean;
   /** Knowledge: the Takewon guide and the team's own pages. */
   knowledge: boolean;
   /** It can hand a long job to a thread of its own and keep chatting. */
@@ -57,7 +55,6 @@ export function agentProfile(
     webSearch: features.firecrawl,
     browser: features.browser === 'viewer' || features.browser === 'firecrawl' ? features.browser : false,
     helpers,
-    pictures: features.generateImage,
     knowledge: features.knowledge,
     threads: features.workThreads,
     sandbox: features.sandbox,

@@ -228,14 +228,6 @@ describe('demo flows resolve to their own fixtures (docs/demo.md)', () => {
     expect(text(pro.events)).toContain('followed by Q&A');
   });
 
-  it('4. image generation returns a real PNG', async () => {
-    const { events, journal } = await runFlow('Generate an image of a sunset over the mountains.');
-    expectNoFallThrough(journal);
-    expectHops(journal, ['toolu_demo_image']);
-    expect(journal.some((e) => e.path.endsWith('/images/generations'))).toBe(true);
-    expect(text(events)).toContain('"mediaType":"image/png"');
-  });
-
   it('5. schedules: a weekday reminder is created and listed', async () => {
     const { journal } = await runFlow('Every weekday at 9am, remind me to post my standup update.');
     expectNoFallThrough(journal);

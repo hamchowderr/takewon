@@ -68,7 +68,6 @@ describe('try chats', () => {
       'move_files',
       'start_schedule',
       'subagent',
-      'generateImage',
       'mastra_workspace_write_file',
       'browser_goto',
     ]) {

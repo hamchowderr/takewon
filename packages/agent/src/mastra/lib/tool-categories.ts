@@ -79,8 +79,8 @@ export const BROWSER_ACTION_TOOLS = [
  * - `setGoal`, `start_schedule`, `stop_schedule`, `subagent`: each hands the
  *   agent more autonomy (a standing objective, a recurring background run, a
  *   delegated run). `ToolCategory` is a closed set, so they cannot get a category
- *   of their own, and sharing `other` with `generateImage` would let one
- *   "Always allow" on an image request switch off every one of these gates.
+ *   of their own, and sharing one would let a single
+ *   "Always allow" switch off every one of these gates.
  * - The Firecrawl browser's page actions (BROWSER_ACTION_TOOLS: click, type, press,
  *   select, hover, dialog, drag, tabs): they act on a live site, which no category
  *   describes. `execute` means the
@@ -140,9 +140,6 @@ const CATEGORIES: Record<string, ToolCategory> = {
   // Execute: runs or stops processes in the sandbox.
   [SANDBOX.EXECUTE_COMMAND]: 'execute',
   [SANDBOX.KILL_PROCESS]: 'execute',
-
-  // Other: creates something for the user outside the workspace.
-  generateImage: 'other',
 };
 
 export function resolveToolCategory(toolName: string): ToolCategory | null {

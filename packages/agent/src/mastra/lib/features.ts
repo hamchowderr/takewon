@@ -38,7 +38,6 @@ export type ChatFeatures = {
     /** Also needs Dolt configured. */
     data: boolean;
   };
-  generateImage: boolean;
   /** getWeather, the deterministic demo tool. */
   demoTools: boolean;
   /** Mastra Knowledge (lib/chat-knowledge.ts): the knowledge_* tools, pins and the folder sync. */
@@ -54,7 +53,6 @@ export const FULL_FEATURES: ChatFeatures = {
   browser: 'auto',
   firecrawl: true,
   subagents: { code: true, research: true, writer: true, review: true, data: true },
-  generateImage: true,
   demoTools: true,
   knowledge: true,
   promptCache: true,
@@ -124,7 +122,6 @@ export const features: ChatFeatures = resolveFeatures({
     review: env.SUBAGENT_REVIEW,
     data: env.SUBAGENT_DATA,
   },
-  generateImage: env.TOOL_GENERATE_IMAGE,
   demoTools: env.TOOL_DEMO,
   knowledge: env.TOOL_KNOWLEDGE,
   promptCache: env.PROMPT_CACHE,

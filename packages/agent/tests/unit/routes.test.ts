@@ -18,7 +18,7 @@ import { ctx, deps, find } from '../helpers/route-harness';
 describe('the route contract', () => {
   // The web layer fetches these exact paths. Adding or renaming one is a breaking
   // change for every installed consumer, so pin the whole surface.
-  it('registers all 18 endpoints the web layer calls', () => {
+  it('registers all 17 endpoints the web layer calls', () => {
     const d = deps();
     const all = [
       ...createThreadRoutes(d),
@@ -42,13 +42,12 @@ describe('the route contract', () => {
         'DELETE /agent-controller/goal',
         'GET /agent-controller/om',
         'GET /agent-controller/schedules',
-        'GET /images/:id',
         'GET /workspace/files',
         'GET /workspace/file',
         'GET /browser/screencast',
       ]),
     );
-    expect(all).toHaveLength(18);
+    expect(all).toHaveLength(17);
   });
 });
 
@@ -109,21 +108,9 @@ describe('/agent-controller/threads/search — deps.search is optional', () => {
 });
 
 describe('workspace routes read through deps, not the wiring', () => {
-  it('/images/:id 404s on a miss and returns the bytes on a hit', async () => {
-    const img = { base64: 'AAA', mediaType: 'image/png' };
-    const routes = createWorkspaceRoutes(
-      deps({ getImage: (id) => (id === 'known' ? img : undefined) }),
-    );
-    const route = find(routes, '/images/:id', 'GET');
-
-    const miss = ctx({ param: { id: 'nope' } });
-    await route.handler(miss.c);
-    expect(miss.captured.status).toBe(404);
-
-    const hit = ctx({ param: { id: 'known' } });
-    await route.handler(hit.c);
-    expect(hit.captured.body).toEqual(img);
-    expect(hit.captured.status).toBe(200);
+  it('serves no drawn pictures: the agent does not make images', () => {
+    const routes = createWorkspaceRoutes(deps());
+    expect(routes.some((r) => r.path === '/images/:id')).toBe(false);
   });
 
   it('/workspace/files echoes the configured root and the tree from deps', async () => {

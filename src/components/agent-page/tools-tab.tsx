@@ -6,7 +6,6 @@ import { useMutation, useQuery } from "convex/react";
 import {
   AppWindow,
   FolderTree,
-  Image as ImageIcon,
   Play,
   Power,
   Search,
@@ -90,13 +89,6 @@ const GROUPS: Group[] = [
         title: "Use A Browser",
         text: "Opens pages and clicks through them",
         on: (profile) => profile.browser !== false,
-      },
-      {
-        id: "pictures",
-        icon: <ImageIcon />,
-        title: "Make Pictures",
-        text: "Such as a thumbnail idea",
-        on: (profile) => profile.pictures,
       },
     ],
   },

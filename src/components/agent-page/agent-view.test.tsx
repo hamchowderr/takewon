@@ -98,7 +98,6 @@ const HOSTED_PROFILE: AgentProfile = {
   webSearch: true,
   browser: false,
   helpers: ["Writer", "Review"],
-  pictures: false,
   knowledge: true,
   threads: true,
   sandbox: false,
@@ -486,7 +485,6 @@ describe("the Agent page", () => {
       files: "ask",
       search: "allow",
       browser: "ask",
-      pictures: "ask",
     };
 
     test("an owner sets a tool, and only the settings it can have are offered", async () => {

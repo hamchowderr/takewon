@@ -30,8 +30,7 @@ describe('resolveToolCategory — what "Always allow" grants', () => {
     expect(resolveToolCategory(WORKSPACE_TOOLS.FILESYSTEM.DELETE)).toBeNull();
   });
 
-  it('keeps goals, schedules and subagents off the image grant', () => {
-    expect(resolveToolCategory('generateImage')).toBe('other');
+  it('keeps goals, schedules and subagents out of every grant', () => {
     for (const tool of ['setGoal', 'start_schedule', 'stop_schedule', 'subagent']) {
       expect(resolveToolCategory(tool)).toBeNull();
     }
@@ -204,7 +203,6 @@ describe('Firecrawl browser tools: reads in read, actions ask every time', () =>
       'mastra_workspace_edit_file',
       'mastra_workspace_delete',
       'mastra_workspace_execute_command',
-      'generateImage',
       'setGoal',
       'start_schedule',
       'subagent',

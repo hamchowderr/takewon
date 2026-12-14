@@ -83,9 +83,6 @@ export type ChatServerDeps = {
     readFile: (relPath: string, root?: string) => Promise<unknown | null>;
   };
 
-  /** Generated-image byte store (`/images/:id`). */
-  getImage: (id: string) => unknown | undefined;
-
   /**
    * Live browser for `/browser/screencast`, for one user (the resource id; undefined is
    * the shared user). A browser shared by every user can ignore it.
