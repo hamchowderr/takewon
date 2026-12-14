@@ -87,6 +87,32 @@ describe('/agent-controller/stream body checks', () => {
     expect(res.getSession).not.toHaveBeenCalled();
   });
 
+  it('accepts a link to an upload, a video included, and passes only the link on', async () => {
+    const res = await post({
+      text: 'cut this',
+      files: [
+        { url: 'takewon-file:k57abcdefghij0123', mediaType: 'video/mp4', filename: 'ep.mp4' },
+        { url: 'takewon-file:k57abcdefghij0124', mediaType: 'image/png' },
+      ],
+    });
+    expect(res.status).not.toBe(400);
+    expect(res.getSession).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a link with no upload id', 'takewon-file:'],
+    ['a link with a path in it', 'takewon-file:../../etc/passwd'],
+  ])('rejects %s', async (_label, url) => {
+    const res = await post({ text: 'look', files: [{ url, mediaType: 'image/png' }] });
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects a video sent as bytes', async () => {
+    const url = 'data:video/mp4;base64,AAAA';
+    const res = await post({ text: 'look', files: [{ url, mediaType: 'video/mp4' }] });
+    expect(res.status).toBe(400);
+  });
+
   it('rejects a media type that is not allowed', async () => {
     const url = 'data:text/html;base64,PGgxPmhpPC9oMT4=';
     const res = await post({ text: 'look', files: [{ url, mediaType: 'text/html' }] });

@@ -126,8 +126,9 @@ export const createControllerRoutes = (deps: ChatServerDeps) => [
         userId: resourceIdOf(c),
         trying,
       });
-      // Map the composer's attachments onto sendMessage's file shape ({ data, ... }).
-      // `createMessageInput` accepts a data URL as `data` for both text and binary parts.
+      // Map the composer's attachments onto sendMessage's file shape ({ data, ... }). A link
+      // to an upload is stored as it is, and read from the bucket at each model call
+      // (takewon/chat-files.ts).
       const messageFiles = files?.length
         ? files.map((f) => ({
             data: f.url,
