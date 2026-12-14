@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { AgentStarters, type Starter } from "@/components/agent/agent-starters";
 import { APPROVAL_VIEWS } from "@/components/agent/approval-views";
-import { ToolRow } from "@/components/agent/tool-row";
+import { stepLine } from "@/components/agent/step-line";
 import { errorWords } from "@/components/agent/tool-words";
 import { Face } from "@/components/review/person";
 import { Button } from "@/components/ui/button";
@@ -143,7 +143,7 @@ export function TryItPanel({
               : "Ask something to try it…"
         }
         approvalViews={APPROVAL_VIEWS}
-        renderTool={(call, result) => <ToolRow call={call} result={result} />}
+        describeStep={stepLine}
         errorWords={errorWords}
         onNavigate={(href) => router.push(href)}
         actions={

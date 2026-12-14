@@ -12,6 +12,13 @@ import { Composer, type ComposerSubmit } from "@/components/chat/composer";
 import { PlanModeToggle, usePlanMode } from "@/components/chat/plan-mode";
 import { AskUserPrompt } from "@/components/chat/tool-views";
 import { ApprovalCards, partKey, TranscriptPart } from "@/components/chat/transcript";
+import {
+  type StepCall,
+  type StepLine,
+  type StepResult,
+  TurnSteps,
+  transcriptBlocks,
+} from "@/components/agent/turn-steps";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -69,13 +76,11 @@ export type ChatPanelProps = {
    */
   approvalViews?: ApprovalViews;
   /**
-   * Takewon: draws a tool call the host's own way (a line of plain words in place of the
-   * raw input and output). Returning undefined leaves the call to the default view.
+   * Takewon: the plain words for a thing the agent did. With it, each run of tool calls
+   * between the agent's words shows as one folding list of steps (TurnSteps) in place of
+   * the raw input and output.
    */
-  renderTool?: (
-    call: { id: string; name: string; args: unknown },
-    result: { result?: unknown; isError?: boolean } | undefined,
-  ) => ReactNode | undefined;
+  describeStep?: (call: StepCall, result: StepResult | undefined) => StepLine;
   /** Takewon: the words shown when a turn fails, in place of the raw error. */
   errorWords?: (error: string) => string;
   /**
@@ -124,7 +129,7 @@ export function ChatPanel({
   plan = true,
   onNavigate,
   approvalViews,
-  renderTool,
+  describeStep,
   errorWords,
   extra,
   history = true,
@@ -240,29 +245,60 @@ export function ChatPanel({
         ) : (
           <Conversation className="min-h-0 flex-1">
             <ConversationContent className="px-4">
-              {transcript.messages
-                .filter((m) => m.role === "user" || m.role === "assistant")
-                .map((m) => (
-                  <Message key={m.id} from={m.role === "user" ? "user" : "assistant"}>
-                    <MessageContent>
-                      {m.content.map((part, i) => {
-                        if (renderTool && part.type === "tool_call") {
-                          const call = part as { id: string; name: string; args: unknown };
-                          const own = renderTool(call, resultsById.get(call.id));
-                          if (own !== undefined) return <div key={partKey(m.id, i)}>{own}</div>;
-                        }
-                        return (
-                          <TranscriptPart
-                            key={partKey(m.id, i)}
-                            part={part}
-                            resultsById={resultsById}
-                            controller={controller}
-                          />
-                        );
-                      })}
-                    </MessageContent>
-                  </Message>
-                ))}
+              {describeStep
+                ? transcriptBlocks(transcript.messages, partKey).map((block, at, all) =>
+                    block.kind === "user" ? (
+                      <Message key={block.key} from="user">
+                        <MessageContent>
+                          {block.message.content.map((part, i) => (
+                            <TranscriptPart
+                              key={partKey(block.message.id, i)}
+                              part={part}
+                              resultsById={resultsById}
+                              controller={controller}
+                            />
+                          ))}
+                        </MessageContent>
+                      </Message>
+                    ) : block.kind === "steps" ? (
+                      <TurnSteps
+                        key={block.key}
+                        calls={block.calls}
+                        results={resultsById}
+                        describe={describeStep}
+                        live={busy && at === all.length - 1}
+                      />
+                    ) : (
+                      <Message key={block.key} from="assistant">
+                        <MessageContent>
+                          {block.parts.map(({ key, part }) => (
+                            <TranscriptPart
+                              key={key}
+                              part={part}
+                              resultsById={resultsById}
+                              controller={controller}
+                            />
+                          ))}
+                        </MessageContent>
+                      </Message>
+                    ),
+                  )
+                : transcript.messages
+                    .filter((m) => m.role === "user" || m.role === "assistant")
+                    .map((m) => (
+                      <Message key={m.id} from={m.role === "user" ? "user" : "assistant"}>
+                        <MessageContent>
+                          {m.content.map((part, i) => (
+                            <TranscriptPart
+                              key={partKey(m.id, i)}
+                              part={part}
+                              resultsById={resultsById}
+                              controller={controller}
+                            />
+                          ))}
+                        </MessageContent>
+                      </Message>
+                    ))}
 
               {busy && transcript.messages.at(-1)?.role === "user" && (
                 <Shimmer className="text-muted-foreground text-sm">Thinking…</Shimmer>

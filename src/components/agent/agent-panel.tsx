@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 
 import { AgentStarters, type Starter } from "./agent-starters";
 import { APPROVAL_VIEWS } from "./approval-views";
-import { ToolRow } from "./tool-row";
+import { stepLine } from "./step-line";
 import { errorWords } from "./tool-words";
 
 /** The rows an empty chat offers: about this automation on one, about the team elsewhere. */
@@ -95,7 +95,7 @@ export function AgentPanel({
         </div>
       )}
       approvalViews={APPROVAL_VIEWS}
-      renderTool={(call, result) => <ToolRow call={call} result={result} />}
+      describeStep={stepLine}
       errorWords={errorWords}
       onNavigate={(href) => router.push(href)}
       actions={
