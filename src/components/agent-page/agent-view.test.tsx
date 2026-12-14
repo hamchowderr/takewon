@@ -156,15 +156,18 @@ describe("the Agent page", () => {
     renderInApp(<AgentView />);
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Instructions",
-      "Skills",
+      "Skills2",
       "Knowledge",
       "Tools",
-      "History",
     ]);
+    expect(screen.getByRole("tab", { name: "Skills" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Version 2 in use since .* · Changes not published/),
+    ).toBeInTheDocument();
     const bar = screen.getByRole("region", { name: "Unpublished changes" });
-    expect(bar).toHaveTextContent("The agent uses version 2 until you publish.");
+    expect(within(bar).getByRole("button", { name: "Publish" })).toBeEnabled();
+    expect(within(bar).getByRole("button", { name: "Throw Away" })).toBeEnabled();
     expect(screen.getByTestId("try-it")).toHaveTextContent("try · version 2 · draft");
-    expect(screen.getByText(/takewon, as Salt House set it up/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Open In Studio/ })).toBeNull();
   });
 
@@ -184,6 +187,36 @@ describe("the Agent page", () => {
     );
   });
 
+  test("Throw Away asks first, and only the confirm throws the draft away", async () => {
+    hosted();
+    serve();
+    renderInApp(<AgentView />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Throw Away" }));
+    expect(screen.getByText(/Every change since version 2 goes/)).toBeInTheDocument();
+    expect(mutationOf(api.teamAgent.discardDraft)).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Throw Away Changes" }));
+    await waitFor(() =>
+      expect(mutationOf(api.teamAgent.discardDraft)).toHaveBeenCalledWith({
+        organizationId: TEAM.id,
+      }),
+    );
+  });
+
+  test("Versions opens beside the settings in place of Try It, and closes back to it", async () => {
+    hosted();
+    serve();
+    renderInApp(<AgentView />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Versions" }));
+    expect(await screen.findByRole("complementary", { name: "Versions" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Instructions" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Close Versions" }));
+    expect(screen.getByRole("complementary", { name: "Try It" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Versions" })).toBeNull();
+  });
+
   test("a draft whose skill check is not done can't be published yet", () => {
     hosted();
     serve();
@@ -201,6 +234,8 @@ describe("the Agent page", () => {
     serve();
     renderInApp(<AgentView />);
     const user = userEvent.setup();
+    expect(screen.getByRole("textbox", { name: "Instructions" })).toHaveAttribute("readonly");
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     const box = screen.getByRole("textbox", { name: "Instructions" });
     await user.clear(box);
     await user.type(box, "Never use all capitals.");
@@ -214,6 +249,20 @@ describe("the Agent page", () => {
     expect(mutationOf(api.teamAgent.publish)).not.toHaveBeenCalled();
   });
 
+  test("with no instructions yet, an owner starts from an example", async () => {
+    hosted();
+    serve();
+    answerQuery(api.teamAgent.get, { ...AGENT, content: { ...AGENT.content, instructions: "" } });
+    renderInApp(<AgentView />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Clips no longer than 30 seconds/ }));
+    expect(screen.getByRole("textbox", { name: "Instructions" })).toHaveValue(
+      "Clips no longer than 30 seconds.",
+    );
+    expect(screen.queryByRole("list", { name: "Example instructions" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save To Draft" })).toBeInTheDocument();
+  });
+
   test("a member reads it all but changes nothing", async () => {
     hosted();
     serve();
@@ -224,7 +273,8 @@ describe("the Agent page", () => {
     await openTab("Skills");
     expect(await screen.findByRole("list", { name: "Your team's skills" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add From Library/ })).toBeNull();
-    await openTab("History");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Versions" }));
+    await screen.findByRole("list", { name: "Versions" });
     expect(screen.queryByRole("button", { name: "Put Back" })).toBeNull();
   });
 
@@ -242,7 +292,21 @@ describe("the Agent page", () => {
       ).toBeInTheDocument();
       const builtIn = await screen.findByRole("list", { name: "takewon's own skills" });
       expect(within(builtIn).getByText("captions")).toBeInTheDocument();
-      expect(within(builtIn).getByText("Built in")).toBeInTheDocument();
+      // The heading says they are takewon's own, so no row repeats it in a chip.
+      expect(within(builtIn).queryByText("Built in")).not.toBeInTheDocument();
+    });
+
+    test("with no skills of its own, the empty list offers both ways to add one", async () => {
+      hosted();
+      serve();
+      answerQuery(api.teamAgent.get, { ...AGENT, content: { ...AGENT.content, skills: [] } });
+      renderInApp(<AgentView />);
+      await openTab("Skills");
+      expect(await screen.findByText("No skills of your own yet")).toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: "Your team's skills" })).toBeNull();
+      // Offered once, inside the empty list, not again beside the heading.
+      expect(screen.getAllByRole("button", { name: /Add From Library/ })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: /Ask takewon To Make One/ })).toHaveLength(1);
     });
 
     test("asking takewon to make one points the Try It panel at making a skill", async () => {
@@ -642,7 +706,7 @@ describe("the Agent page", () => {
       }));
       renderInApp(<AgentView />);
       const user = userEvent.setup();
-      await openTab("History");
+      await user.click(screen.getByRole("button", { name: "Versions" }));
       const versions = await screen.findByRole("list", { name: "Versions" });
       const [second, first] = within(versions).getAllByRole("listitem");
       expect(within(second).getByText("In use")).toBeInTheDocument();

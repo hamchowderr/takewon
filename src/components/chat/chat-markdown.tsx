@@ -129,6 +129,14 @@ export function ChatLink({
 }
 
 const components: Components = { a: ChatLink };
+
+/**
+ * Lists in a reply hang their numbers and bullets in the margin, so a wrapped line lines
+ * up with its first line. Streamdown draws them inside the text, which leaves a long item
+ * reading as a ragged block in a narrow panel.
+ */
+const LISTS =
+  '[&_ol]:list-outside [&_ol]:pl-5 [&_ul]:list-outside [&_ul]:pl-5 [&_li]:py-0.5 [&_li]:pl-1';
 const linkSafety = { enabled: false };
 
 /** An agent reply as Markdown, with ChatLink for its links (and no link-safety dialog). */
@@ -137,6 +145,7 @@ export const ChatMarkdown = memo(
     <MessageResponse
       linkSafety={linkSafety}
       {...props}
+      className={cn(LISTS, props.className)}
       components={{ ...components, ...props.components }}
     />
   ),

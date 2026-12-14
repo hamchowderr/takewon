@@ -303,8 +303,8 @@ test("the assistant shows a help request in full and sends it only on a yes", as
   if (!(await agent.isVisible())) {
     await ana.locator("header").getByRole("button", { name: "Open the agent" }).click();
   }
-  await agent.getByPlaceholder("Describe an automation, or a change to this one").fill(ASK);
-  await agent.getByPlaceholder("Describe an automation, or a change to this one").press("Enter");
+  await agent.getByPlaceholder("Describe an automation").fill(ASK);
+  await agent.getByPlaceholder("Describe an automation").press("Enter");
   await expect(agent.getByText("Send this to support?")).toBeVisible({ timeout: 15_000 });
   const card = agent.locator("[data-help-request]");
   await expect(card.getByText("The Clips step fails on my podcast")).toBeVisible();
