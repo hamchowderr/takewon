@@ -223,8 +223,8 @@ export async function startUploadAs(
         : args.purpose === "chat"
           ? `${UPLOADS_FOLDER}Chat/`
           : args.fromComputer
-          ? `${UPLOADS_FOLDER}${args.fromComputer}/`
-          : UPLOADS_FOLDER,
+            ? `${UPLOADS_FOLDER}${args.fromComputer}/`
+            : UPLOADS_FOLDER,
     fileName: args.fileName,
   });
   const contentType = args.contentType || "application/octet-stream";
