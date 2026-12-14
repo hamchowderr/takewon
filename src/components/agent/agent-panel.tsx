@@ -20,6 +20,7 @@ import { AgentStarters, type Starter } from "./agent-starters";
 import { APPROVAL_VIEWS } from "./approval-views";
 import { stepLine } from "./step-line";
 import { errorWords } from "./tool-words";
+import { useChatFileProps } from "@/components/agent/chat-files";
 
 /** The rows an empty chat offers: about this automation on one, about the team elsewhere. */
 export function panelStarters(onAutomation: boolean): Starter[] {
@@ -70,8 +71,10 @@ export function AgentPanel({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const chatFiles = useChatFileProps();
   return (
     <ChatPanel
+      {...chatFiles}
       title="Agent"
       plan={false}
       className="bg-sidebar [--chat-panel-header-height:4rem]"

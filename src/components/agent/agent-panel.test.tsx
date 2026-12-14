@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
@@ -27,11 +27,12 @@ vi.mock("@/components/chat-panel/chat-panel", () => ({
 }));
 
 import { AgentPanel, panelStarters } from "./agent-panel";
+import { renderInApp } from "@/test/render";
 
 describe("the agent side panel", () => {
   test("away from an automation it offers team questions as rows and sends the one picked", async () => {
     sent.length = 0;
-    render(<AgentPanel onAutomation={false} onClose={() => {}} />);
+    renderInApp(<AgentPanel onAutomation={false} onClose={() => {}} />);
     expect(screen.getByRole("heading", { name: "What should run by itself?" })).toBeVisible();
     const starters = screen.getByRole("list", { name: "Things to ask" });
     expect(starters).toBeInTheDocument();
@@ -44,7 +45,7 @@ describe("the agent side panel", () => {
   });
 
   test("on an automation it offers to explain, check or change that automation", () => {
-    render(<AgentPanel onAutomation onClose={() => {}} />);
+    renderInApp(<AgentPanel onAutomation onClose={() => {}} />);
     expect(screen.getByRole("heading", { name: "Change this automation" })).toBeVisible();
     expect(panelStarters(true).map((s) => s.label)).toEqual([
       "Explain this automation",
@@ -55,7 +56,7 @@ describe("the agent side panel", () => {
 
   test("closes from its own button", async () => {
     const onClose = vi.fn();
-    render(<AgentPanel onAutomation={false} onClose={onClose} />);
+    renderInApp(<AgentPanel onAutomation={false} onClose={onClose} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Close the agent" }));
     expect(onClose).toHaveBeenCalled();
   });

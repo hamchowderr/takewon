@@ -14,6 +14,7 @@ import { Face } from "@/components/review/person";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useChatFileProps } from "@/components/agent/chat-files";
 
 // The chat brings its own markdown, code, diagram and maths drawing (about 400 KB), which
 // no other page needs. Loading it here, rather than with the page, keeps it out of the
@@ -94,6 +95,7 @@ export function TryItPanel({
   }, [focus]);
 
   const editing = focus.kind !== "try";
+  const chatFiles = useChatFileProps();
   const heading =
     focus.kind === "make"
       ? "Make a skill"
@@ -116,6 +118,7 @@ export function TryItPanel({
   return (
     <div ref={root} data-try-panel className="flex h-full min-h-0 flex-col">
       <ChatPanel
+        {...chatFiles}
         // A new chat for each version, so a reply never mixes two of them.
         key={String(sent)}
         title={<span className="text-base">{editing ? "takewon" : "Try It"}</span>}

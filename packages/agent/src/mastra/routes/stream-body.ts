@@ -3,10 +3,10 @@
 //
 // Attachments are the risky part. sendMessage hands each file to Mastra, and Mastra
 // DOWNLOADS any file given as an http(s) URL (`downloadAssetsFromMessages`). An
-// unchecked `url` would let a caller make the server fetch an internal address. So a
-// file is a link to one of the team's uploads (`takewon-file:<upload id>`, read from the
-// bucket as the person asking, takewon/chat-files.ts) or an inline `data:` URL of a media
-// type the models read, under a size cap, and the route's whole body is capped too.
+// unchecked `url` would let a caller make the server fetch an internal address. And media
+// never goes in a database. So a file is only a link to one of the team's uploads
+// (`takewon-file:<upload id>`), read from the bucket as the person asking at each model
+// call (takewon/chat-files.ts), and the route's whole body is capped too.
 
 import type { registerApiRoute } from '@mastra/core/server';
 import { bodyLimit } from 'hono/body-limit';
@@ -16,7 +16,7 @@ import { isTimeZone } from '../lib/time-zone';
 import { parseTry } from '../lib/try-it';
 import { uploadIdOf } from '../takewon/chat-files';
 
-/** The media types a composer attachment may have: images, PDFs and plain text. */
+/** The media types a composer attachment may have: what the models read, and videos. */
 export const ATTACHMENT_MEDIA_TYPES = [
   'image/png',
   'image/jpeg',
@@ -26,25 +26,18 @@ export const ATTACHMENT_MEDIA_TYPES = [
   'text/plain',
   'text/markdown',
   'text/csv',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
 ] as const;
-
-/** Videos come only as a link to an upload: the models don't read them, the tools do. */
-export const LINKED_VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'] as const;
 
 /** At most this many files per message. */
 export const MAX_ATTACHMENTS = 4;
 
-/** At most this many bytes per file, decoded (Anthropic's per-image cap). */
-export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+/** The route's body cap: the files are links, so a message is only words. */
+export const STREAM_BODY_LIMIT = 1024 * 1024;
 
-/**
- * The route's body cap: every file at its limit as base64 (4 bytes per 3), plus 1 MB
- * for the text and the rest of the JSON.
- */
-export const STREAM_BODY_LIMIT =
-  Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3) * MAX_ATTACHMENTS + 1024 * 1024;
-
-/** The middleware type registerApiRoute takes, from the hono copy @mastra/core uses. */
+/** Mastra's middleware type, from the hono copy @mastra/core uses. */
 type RouteMiddleware = Exclude<
   NonNullable<Parameters<typeof registerApiRoute>[1]['middleware']>,
   unknown[]
@@ -70,49 +63,18 @@ export const streamBodyLimit = bodyLimit({
   onError: (c) => c.json({ error: 'Request body too large' }, 413),
 }) as unknown as RouteMiddleware;
 
-/** The decoded size of a base64 payload. */
-function base64Bytes(payload: string): number {
-  const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
-  return Math.floor((payload.length * 3) / 4) - padding;
-}
-
 /** An optional field: a missing value and an explicit `null` both read as absent. */
 const absent = <T extends z.ZodType>(schema: T) =>
   schema.nullish().transform((v) => v ?? undefined);
 
-const attachment = z
-  .object({
-    // A link to an upload, or `data:<type>;base64,<payload>`. No http(s), blob:, file: or
-    // any other scheme.
-    url: z
-      .string()
-      .refine(
-        (url) =>
-          uploadIdOf(url) !== null ||
-          /^data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/]*={0,2}$/i.test(url),
-        { message: 'url must be an upload link or a base64 data: URL' },
-      ),
-    mediaType: z.enum([...ATTACHMENT_MEDIA_TYPES, ...LINKED_VIDEO_TYPES]),
-    filename: absent(z.string().max(255)),
-  })
-  .superRefine((file, ctx) => {
-    if (uploadIdOf(file.url) !== null) return;
-    if ((LINKED_VIDEO_TYPES as readonly string[]).includes(file.mediaType)) {
-      ctx.addIssue({ code: 'custom', message: 'a video must be a link to an upload' });
-      return;
-    }
-    const comma = file.url.indexOf(',');
-    // The data URL's own type must be the declared one.
-    if (file.url.slice('data:'.length, file.url.indexOf(';')).toLowerCase() !== file.mediaType) {
-      ctx.addIssue({ code: 'custom', message: 'the data URL type does not match mediaType' });
-    }
-    if (base64Bytes(file.url.slice(comma + 1)) > MAX_ATTACHMENT_BYTES) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `a file may be at most ${MAX_ATTACHMENT_BYTES} bytes`,
-      });
-    }
-  });
+const attachment = z.object({
+  // Only a link to an upload. No data:, http(s), blob:, file: or any other scheme.
+  url: z.string().refine((url) => uploadIdOf(url) !== null, {
+    message: 'url must be a link to an upload (takewon-file:<id>)',
+  }),
+  mediaType: z.enum(ATTACHMENT_MEDIA_TYPES),
+  filename: absent(z.string().max(255)),
+});
 
 /**
  * The browser's IANA time zone. Optional, and never a reason to refuse a turn: a zone
@@ -138,8 +100,8 @@ export const streamBodySchema = z
     // Connectors the person turned off for this chat (lib/connectors-off.ts). Odd entries
     // are dropped, never a reason to refuse the turn.
     connectorsOff: z.unknown().optional().transform(readConnectorsOff),
-    // The composer's attachments (FileUIPart), `url` already converted to a data URL
-    // by the client at submit time.
+    // The composer's attachments (FileUIPart), each already sent to the team's bucket,
+    // `url` its link.
     files: absent(z.array(attachment).max(MAX_ATTACHMENTS)),
     // The Agent page's Try It panel: the draft, or a version number (lib/try-it.ts).
     try: z.unknown().optional().transform(parseTry),

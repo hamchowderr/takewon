@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
@@ -23,10 +23,12 @@ vi.mock("@/components/chat-panel/chat-panel", () => ({
 }));
 
 import { TryItPanel, tryStarters } from "./try-it-panel";
+import { renderInApp } from "@/test/render";
 
 describe("the Try It panel", () => {
   test("shows a placeholder while the chat's own code loads, then the chat", async () => {
-    const { container } = render(
+    // Inside a team, as the app shell has it (the chat sends files to the team's bucket).
+    const { container } = renderInApp(
       <TryItPanel published={1} hasDraft focus={{ kind: "try" }} onFocus={() => {}} />,
     );
     expect(container.querySelector("[data-chat-loading]")).not.toBeNull();
@@ -36,7 +38,7 @@ describe("the Try It panel", () => {
 
   test("offers things to try, with the team's own skills, and sends the one picked", async () => {
     sent.length = 0;
-    render(
+    renderInApp(
       <TryItPanel
         published={2}
         hasDraft
@@ -53,7 +55,7 @@ describe("the Try It panel", () => {
   });
 
   test("asked to make a skill, it says how and offers nothing to try", async () => {
-    render(
+    renderInApp(
       <TryItPanel published={null} hasDraft={false} focus={{ kind: "make" }} onFocus={() => {}} />,
     );
     expect(await screen.findByRole("heading", { name: "Make a skill" })).toBeInTheDocument();

@@ -3,6 +3,7 @@
 import { CheckIcon, XIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Attachment, AttachmentPreview, Attachments } from '@/components/ai-elements/attachments';
+import { ChatFile, chatUploadOf } from '@/components/agent/chat-files';
 import {
   Confirmation,
   ConfirmationAction,
@@ -282,6 +283,10 @@ export function TranscriptPart({
   if (part.type === 'file') {
     // A file the user attached: a thumbnail for an image, a labelled chip otherwise.
     const file = part as { data: string; mediaType: string; filename?: string };
+    // Takewon: a link to the team's bucket, shown from a fresh link to the upload.
+    if (chatUploadOf(file.data)) {
+      return <ChatFile link={file.data} mediaType={file.mediaType} filename={file.filename} />;
+    }
     return (
       <Attachments variant="grid">
         <Attachment
