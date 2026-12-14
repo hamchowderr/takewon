@@ -263,7 +263,21 @@ describe("the Agent page", () => {
       ).toBeInTheDocument();
       const builtIn = await screen.findByRole("list", { name: "takewon's own skills" });
       expect(within(builtIn).getByText("captions")).toBeInTheDocument();
-      expect(within(builtIn).getByText("Built in")).toBeInTheDocument();
+      // The heading says they are takewon's own, so no row repeats it in a chip.
+      expect(within(builtIn).queryByText("Built in")).not.toBeInTheDocument();
+    });
+
+    test("with no skills of its own, the empty list offers both ways to add one", async () => {
+      hosted();
+      serve();
+      answerQuery(api.teamAgent.get, { ...AGENT, content: { ...AGENT.content, skills: [] } });
+      renderInApp(<AgentView />);
+      await openTab("Skills");
+      expect(await screen.findByText("No skills of your own yet")).toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: "Your team's skills" })).toBeNull();
+      // Offered once, inside the empty list, not again beside the heading.
+      expect(screen.getAllByRole("button", { name: /Add From Library/ })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: /Ask takewon To Make One/ })).toHaveLength(1);
     });
 
     test("asking takewon to make one points the Try It panel at making a skill", async () => {
