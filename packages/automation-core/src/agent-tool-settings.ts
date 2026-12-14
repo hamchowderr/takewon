@@ -36,7 +36,6 @@ export const AGENT_TOOL_INFO: readonly AgentToolInfo[] = [
   { id: "files", usual: "ask", choices: ALL },
   { id: "search", usual: "allow", choices: ALL },
   { id: "browser", usual: "ask", choices: ALL },
-  { id: "pictures", usual: "ask", choices: ALL },
 ];
 
 export type ToolSettings = Record<string, ToolSetting>;

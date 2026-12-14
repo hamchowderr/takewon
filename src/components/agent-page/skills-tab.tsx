@@ -6,7 +6,7 @@ import { useAction, useMutation } from "convex/react";
 import {
   ArrowLeft,
   BadgeCheck,
-  ChevronRight,
+  BookOpen,
   CircleCheck,
   MessageCircle,
   Plus,
@@ -21,13 +21,13 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ItemBadge, ItemList, ItemRow, LIST_ROW, MetaLine } from "@/components/ui/item-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
+import { AgentEmpty, AgentList, AgentRow } from "./agent-rows";
 import type { TryFocus } from "./try-it-panel";
 import { day, type LoadedAgent } from "./types";
 
@@ -93,56 +93,57 @@ export function SkillsTab({
     );
   }
 
+  const own = agent.content.skills;
+  const addButtons = agent.canEdit && (
+    <>
+      <Button variant="secondary" onClick={() => setView({ kind: "library" })}>
+        <Search />
+        Add From Library
+      </Button>
+      <Button variant="secondary" onClick={() => onFocus({ kind: "make" })}>
+        <MessageCircle />
+        Ask takewon To Make One
+      </Button>
+    </>
+  );
+
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex max-w-3xl flex-col gap-8">
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-medium">Your team&apos;s skills</h2>
-          {agent.canEdit && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => setView({ kind: "library" })}>
-                <Search />
-                Add From Library
-              </Button>
-              <Button variant="secondary" onClick={() => onFocus({ kind: "make" })}>
-                <MessageCircle />
-                Ask takewon To Make One
-              </Button>
-            </div>
-          )}
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-sm font-medium">Your team&apos;s skills</h2>
+            <p className="text-muted-foreground text-sm text-pretty">
+              Know-how the agent loads only when a job needs it, picked by each one&apos;s When To
+              Use.
+            </p>
+          </div>
+          {own.length > 0 && addButtons && <div className="flex flex-wrap gap-2">{addButtons}</div>}
         </div>
-        <p className="text-muted-foreground text-sm text-pretty">
-          Know-how the agent loads only when a job needs it. It reads each one&apos;s When To Use on
-          every message to decide.
-        </p>
-        {agent.content.skills.length === 0 ? (
-          <p className={cn(LIST_ROW, "text-muted-foreground text-sm text-pretty")}>
-            No skills of your own yet. Tell takewon how your team does something, such as how you
-            write hooks, and it makes a skill of it.
-          </p>
+        {own.length === 0 ? (
+          <AgentEmpty icon={<BookOpen />} title="No skills of your own yet" actions={addButtons}>
+            Tell takewon how your team does something, such as how you write hooks, and it makes a
+            skill of it.
+          </AgentEmpty>
         ) : (
-          <ItemList label="Your team's skills">
-            {agent.content.skills.map((skill) => {
+          <AgentList label="Your team's skills">
+            {own.map((skill) => {
               const state = agent.skills.find((s) => s.name === skill.name);
               return (
-                <ItemRow
+                <AgentRow
                   key={skill.name}
+                  icon={<BookOpen />}
                   name={skill.name}
+                  line={skillLine(skill, state?.checking ?? false)}
+                  trailing={<ChangeMark change={state?.change ?? null} />}
                   onOpen={() => {
                     setView({ kind: "skill", name: skill.name });
                     onFocus({ kind: "change", skill: skill.name });
                   }}
-                  meta={<MetaLine>{skillLine(skill, state?.checking ?? false)}</MetaLine>}
-                  badges={
-                    <>
-                      <ChangeBadge change={state?.change ?? null} />
-                      <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />
-                    </>
-                  }
                 />
               );
             })}
-          </ItemList>
+          </AgentList>
         )}
         {agent.removed.length > 0 && (
           <p className="text-muted-foreground text-sm">
@@ -152,21 +153,20 @@ export function SkillsTab({
       </section>
 
       {builtIn.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-muted-foreground text-sm">
+        <section className="flex flex-col gap-1">
+          <h2 className="text-muted-foreground text-sm font-medium">
             takewon&apos;s own, the same for every team
           </h2>
-          <ItemList label="takewon's own skills">
+          <AgentList label="takewon's own skills">
             {builtIn.map((skill) => (
-              <ItemRow
+              <AgentRow
                 key={skill.name}
+                icon={<Wrench />}
                 name={skill.name}
-                icon={<Wrench strokeWidth={1.5} aria-hidden="true" />}
-                meta={<MetaLine className="line-clamp-2">{skill.description}</MetaLine>}
-                badges={<ItemBadge>Built in</ItemBadge>}
+                line={skill.description}
               />
             ))}
-          </ItemList>
+          </AgentList>
         </section>
       )}
     </div>
@@ -190,12 +190,13 @@ function checkWords(check: SkillCheck | undefined, checking: boolean): string {
   return "checked, no problems found";
 }
 
-function ChangeBadge({ change }: { change: "new" | "changed" | null }) {
+/** A skill the draft adds or changes, said in words beside it. */
+function ChangeMark({ change }: { change: "new" | "changed" | null }) {
   if (!change) return null;
   return (
-    <ItemBadge className="bg-amber-100 text-amber-900">
+    <span className="text-amber-700 dark:text-amber-400">
       {change === "new" ? "New" : "Changed"}
-    </ItemBadge>
+    </span>
   );
 }
 
@@ -268,7 +269,7 @@ function OneSkill({
           <h2 className="font-medium">{skill.name}</h2>
           <p className="text-muted-foreground text-sm text-pretty">{origin(skill, checking)}</p>
         </div>
-        <ChangeBadge change={change} />
+        <ChangeMark change={change} />
       </div>
 
       <section className="flex flex-col gap-1.5">
@@ -354,7 +355,7 @@ function Findings({ check }: { check: SkillCheck }) {
         {check.findings.map((finding) => (
           <li
             key={`${finding.title}:${finding.detail}`}
-            className={cn(LIST_ROW, "flex items-start gap-3 text-sm")}
+            className="flex items-start gap-3 py-1 text-sm"
           >
             {finding.severity === "ok" ? (
               <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="Fine" />
@@ -437,60 +438,56 @@ function Library({
       </form>
       {busy && !hits && <Skeleton className="h-16 w-full rounded-xl" />}
       {hits && hits.length === 0 && (
-        <p className={cn(LIST_ROW, "text-muted-foreground text-sm")}>Nothing found for that.</p>
+        <p className="text-muted-foreground text-sm">Nothing found for that.</p>
       )}
       {hits && hits.length > 0 && (
         <>
           <p className="text-muted-foreground text-sm text-pretty">
             Not added yet. Open one to read it and what the check found, then add it to your draft.
           </p>
-          <ItemList label="Library skills">
+          <AgentList label="Library skills">
             {hits.map((hit) => (
-              <ItemRow
+              <AgentRow
                 key={`${hit.source}/${hit.skillId}`}
+                icon={<BookOpen />}
                 name={hit.name}
                 onOpen={() => onOpen(hit.source, hit.skillId)}
                 openLabel={`See ${hit.name}`}
-                meta={
-                  <>
-                    {hit.description && (
-                      <p className="text-muted-foreground line-clamp-2 text-[0.8125rem] leading-5 text-pretty">
-                        {hit.description}
-                      </p>
-                    )}
-                    <MetaLine>
-                      {hit.source}
-                      {hit.installs ? `${hit.installs.toLocaleString()} installs` : null}
-                    </MetaLine>
-                  </>
-                }
-                badges={
-                  <>
-                    <LevelBadge level={hit.level} warnings={hit.warnings} />
-                    <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />
-                  </>
-                }
+                line={[
+                  hit.description || hit.source,
+                  hit.installs ? `${hit.installs.toLocaleString()} installs` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                trailing={<LevelMark level={hit.level} warnings={hit.warnings} />}
               />
             ))}
-          </ItemList>
+          </AgentList>
         </>
       )}
     </div>
   );
 }
 
-function LevelBadge({ level, warnings }: { level: Hit["level"]; warnings: number }) {
+function LevelMark({ level, warnings }: { level: Hit["level"]; warnings: number }) {
   // The check's verdict, said as one: on its own "1 warning" read like a state of the team.
-  if (level === "passed") return <ItemBadge dot="green">Check passed</ItemBadge>;
-  if (level === "warnings") {
-    return (
-      <ItemBadge dot="amber">
-        {warnings === 1 ? "Check: 1 warning" : `Check: ${warnings} warnings`}
-      </ItemBadge>
-    );
-  }
-  if (level === "blocked") return <ItemBadge dot="red">Blocked by the check</ItemBadge>;
-  return <ItemBadge dot="grey">Not checked yet</ItemBadge>;
+  const [icon, words] =
+    level === "passed"
+      ? [<CircleCheck key="i" className="size-4 text-emerald-600" />, "Check passed"]
+      : level === "warnings"
+        ? [
+            <TriangleAlert key="i" className="size-4 text-amber-600" />,
+            warnings === 1 ? "Check: 1 warning" : `Check: ${warnings} warnings`,
+          ]
+        : level === "blocked"
+          ? [<ShieldX key="i" className="text-destructive size-4" />, "Blocked by the check"]
+          : [null, "Not checked yet"];
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
+      {icon}
+      {words}
+    </span>
+  );
 }
 
 type Preview = { skill: TeamSkill & { check: SkillCheck }; leftOut: string[] };
@@ -616,7 +613,7 @@ function LibraryCheck({
         <Findings check={check} />
       )}
       {check.registry && (
-        <p className={cn(LIST_ROW, "flex items-center gap-3 text-sm")}>
+        <p className="flex items-center gap-3 text-sm">
           <BadgeCheck className="text-muted-foreground size-4" aria-hidden="true" />
           <span>
             <span className="font-medium">skills.sh&apos;s own check:</span>{" "}
@@ -629,7 +626,7 @@ function LibraryCheck({
       )}
 
       {showSkill && (
-        <section className={cn(LIST_ROW, "flex flex-col gap-3 text-sm")}>
+        <section className="flex flex-col gap-3 text-sm">
           <div>
             <h3 className="font-medium">When It Is Used</h3>
             <p className="whitespace-pre-wrap">{skill.description}</p>

@@ -252,7 +252,7 @@ describe("what came back", () => {
     ]);
   });
 
-  test("the automations, one line each", () => {
+  test("the automations as a count, not one line each", () => {
     expect(
       resultWords("dash_overview", {
         automations: [
@@ -260,7 +260,7 @@ describe("what came back", () => {
           { name: "Drafts", on: false, steps: 1 },
         ],
       }),
-    ).toEqual(["Clips For Social: on, 2 steps", "Drafts: off, 1 step"]);
+    ).toEqual(["2 automations, 1 on"]);
     expect(resultWords("dash_overview", { automations: [] })).toEqual(["No automations yet."]);
   });
 

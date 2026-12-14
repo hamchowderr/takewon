@@ -21,6 +21,7 @@ import type { ProcessInputStepArgs, Processor } from "@mastra/core/processors";
 import type { RequestContext } from "@mastra/core/request-context";
 import { env } from "../../lib/env";
 import { onTeamKey, teamKeyForTurn } from "../takewon/team-key";
+import { chatModel } from "../takewon/chat-files";
 
 /** Request-context key: the turn comes from a chat app, so its cache should last an hour. */
 export const LONG_CACHE_KEY = "longCache";
@@ -147,7 +148,12 @@ export class CostRouteProcessor implements Processor<"cost-route"> {
     return {
       // On the team's own Anthropic key when it has one, like the chat model.
       ...(simple
-        ? { model: onTeamKey(env.SIMPLE_CHAT_MODEL, await teamKeyForTurn(requestContext)) }
+        ? {
+            model: chatModel(
+              onTeamKey(env.SIMPLE_CHAT_MODEL, await teamKeyForTurn(requestContext)),
+              requestContext,
+            ),
+          }
         : {}),
       providerOptions: { ...providerOptions, anthropic } as ProcessInputStepArgs["providerOptions"],
     };

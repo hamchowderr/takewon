@@ -30,7 +30,6 @@ import {
   TerminalTitle,
 } from '@/components/ai-elements/terminal';
 import type { AgentControllerGoal, PendingSuspension } from '@/lib/agent-controller/events';
-import { useGeneratedImage } from '@/lib/agent-controller/use-workspace';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -83,34 +82,13 @@ export function KnowledgeSources({ results }: { results: KnowledgeResult[] }) {
   );
 }
 
-/**
- * Real `generateImage` output → the Image element. The agent returns only a small
- * `imageId` (the bytes never enter the model context); we fetch the base64 from
- * `/api/images/:id` and feed it to <Image>. A direct `base64` is also supported.
- */
-export function GeneratedImage({
-  imageId,
-  base64,
-  mediaType = 'image/webp',
-  prompt,
-}: {
-  imageId?: string;
-  base64?: string;
-  mediaType?: string;
-  prompt?: string;
-}) {
-  // The id→bytes fetch lives in the engine (bd h27) so any skin rendering a
-  // generated image gets it without restating the /api/images contract.
-  const data = useGeneratedImage({ imageId, base64, mediaType });
-
-  if (!data?.base64) {
-    return <p className="text-muted-foreground text-xs">Loading generated image…</p>;
-  }
+/** A picture that arrives inside a message as bytes, drawn with the Image element. */
+export function ChatImage({ base64, mediaType }: { base64: string; mediaType: string }) {
   return (
     <Image
-      base64={data.base64}
-      mediaType={data.mediaType}
-      alt={prompt ?? 'Generated image'}
+      base64={base64}
+      mediaType={mediaType}
+      alt="Picture"
       // Subtle pure-black/white outline (not a tinted neutral, which reads as dirt
       // on the image edge); ring follows the rounded corners.
       className="max-w-sm rounded-md ring-1 ring-black/10 ring-inset dark:ring-white/10"

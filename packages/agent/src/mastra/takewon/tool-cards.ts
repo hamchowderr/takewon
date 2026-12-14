@@ -71,7 +71,6 @@ function changeLine(change: Change): string | null {
 const PLAIN_TITLES: Record<string, string> = {
   firecrawl_search: "Search the web",
   firecrawl_scrape: "Read a web page",
-  generateImage: "Make a picture",
   browser_goto: "Open a web page in the browser",
   start_schedule: "Set up a schedule",
   stop_schedule: "Stop a schedule",
@@ -190,7 +189,6 @@ const ASK: Record<string, (given: Args) => AskWords> = {
     question: "Open this page in the browser?",
     lines: isText(given?.url) ? [given.url] : [],
   }),
-  generateImage: () => ({ question: "Make a picture?", lines: [] }),
 };
 
 /** The question on the card and what exactly would happen, one line each. */

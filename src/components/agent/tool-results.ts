@@ -12,10 +12,9 @@ const RESULTS: Record<string, (value: Record<string, unknown>) => string[]> = {
   dash_overview: (value) => {
     const rows = Array.isArray(value.automations) ? value.automations : [];
     if (rows.length === 0) return ["No automations yet."];
-    return rows.map(
-      (row: { name?: string; on?: boolean; steps?: number }) =>
-        `${row.name ?? "Untitled"}: ${row.on ? "on" : "off"}, ${count(row.steps ?? 0, "step", "steps")}`,
-    );
+    // A count, not one line per automation: a team with twenty would fill the chat.
+    const on = rows.filter((row: { on?: boolean }) => row.on).length;
+    return [`${count(rows.length, "automation", "automations")}, ${on} on`];
   },
   would_do: (value) => {
     return isText(value.summary) ? [value.summary] : [];
