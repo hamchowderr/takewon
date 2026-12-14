@@ -32,7 +32,6 @@ import { hideWelcomePage, STUDIO_BASE } from "./lib/public-pages";
 import { chatKnowledge, syncChatKnowledge } from "./lib/chat-knowledge";
 import { doltConfigured, ensureDatabase } from "./lib/dolt";
 import { features } from "./lib/features";
-import { getImage } from "./lib/image-store";
 import { createMcpServer } from "./lib/mcp";
 import { getSharedStore, getSharedVector, MESSAGE_VECTOR_INDEX } from "./lib/memory";
 import { workspaceRootFor } from "./lib/workspace";
@@ -121,7 +120,6 @@ const chatServerDeps: ChatServerDeps = {
     readTree: readWorkspaceTree,
     readFile: readWorkspaceFile,
   },
-  getImage,
   getBrowser: getChatBrowser,
   // fastembed is a LOCAL ONNX model — querying the sidebar costs no API spend.
   search: {

@@ -10,10 +10,16 @@ import type {
 // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent is a wide discriminated union; we switch on .type
 export type AnyEvent = { type: string; [k: string]: any };
 
-/** A file the user attached, as a `file` part holding a data URL. */
+/**
+ * A file the user attached, as a `file` part holding its link to the team's bucket
+ * (`takewon-file:<upload id>`), or a data URL in chats from before files went there.
+ */
 function userFile(data: string, mediaType?: string, filename?: string): AgentControllerContentPart {
   const type = mediaType || 'application/octet-stream';
-  const url = data.startsWith('data:') ? data : `data:${type};base64,${data}`;
+  const url =
+    data.startsWith('data:') || data.startsWith('takewon-file:')
+      ? data
+      : `data:${type};base64,${data}`;
   return { type: 'file', data: url, mediaType: type, ...(filename ? { filename } : {}) };
 }
 

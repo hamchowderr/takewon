@@ -165,7 +165,7 @@ test("the card that asks first says what happens on the computer", async () => {
   if (!(await agent.isVisible())) {
     await page.locator("header").getByRole("button", { name: "Open the agent" }).click();
   }
-  const box = agent.getByPlaceholder("Describe an automation, or a change to this one");
+  const box = agent.getByPlaceholder("Describe an automation");
   await box.fill(ASK);
   await box.press("Enter");
   await expect(agent.getByText("Save this run and open it in Premiere Pro?")).toBeVisible({
