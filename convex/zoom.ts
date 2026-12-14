@@ -17,7 +17,7 @@ import {
 import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { addUploadToLibrary } from "./lib/library";
-import { enqueueJob, pump } from "./lib/queue";
+import { enqueueJob } from "./lib/queue";
 import {
   isFromZoom,
   hmacHex,
@@ -640,7 +640,9 @@ export const startImport = internalMutation({
       error: undefined,
       downloadTokenCipher: args.downloadTokenCipher,
     });
-    await pump(ctx, organizationId);
+    // Sent on separately, so bringing in several files never clashes with jobs other
+    // work on the team is starting or finishing at the same moment.
+    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, { organizationId });
     return "started";
   },
 });
