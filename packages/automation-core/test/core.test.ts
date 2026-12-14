@@ -229,8 +229,8 @@ describe("the ready-made list", () => {
   });
 
   it("has every ready-made step and the researched workflows", () => {
-    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(45);
-    expect(STARTERS.filter((starter) => starter.group === "recipe")).toHaveLength(48);
+    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(46);
+    expect(STARTERS.filter((starter) => starter.group === "recipe")).toHaveLength(49);
   });
 
   it("starts audio-only automations from audio uploads", () => {
@@ -240,6 +240,31 @@ describe("the ready-made list", () => {
         fileType: "audio",
       });
     }
+  });
+});
+
+describe("Lyric Video With Highlighted Words", () => {
+  it("has the words checked and fixed before the captions are drawn", () => {
+    const lyric = STARTERS.find((starter) => starter.id === "lyric-video")!;
+    const check = lyric.nodes.find((node) => node.kind === "approval")!;
+    expect(check.input).toEqual({ fixWords: true });
+    expect(lyric.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ["cover_1", "approval"],
+      ["approval", "caption_1"],
+    ]);
+  });
+});
+
+describe("Music Release Pack", () => {
+  it("draws the vertical from the song itself, not from the 16:9 video", () => {
+    const pack = STARTERS.find((starter) => starter.id === "music-release-pack")!;
+    const vertical = pack.nodes.find((node) => node.id === "vertical_1")!;
+    expect(vertical.stepId).toBe("recipe-cover-art-video");
+    expect(vertical.input).toMatchObject({ width: 1080, height: 1920, fill: "blur" });
+    expect(pack.edges.some((edge) => edge.target === "vertical_1")).toBe(false);
+    expect(pack.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ["cover_1", "thumbnail_1"],
+    ]);
   });
 });
 

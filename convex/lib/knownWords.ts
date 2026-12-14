@@ -5,7 +5,8 @@
  *
  * A video found there is used as it is. A clip a Clips or Best Moments step of this run
  * cut from such a video takes the words said in its stretch, timed from the clip's start.
- * Follow the speaker only reframes, so its video keeps the timing of the one it was given.
+ * Follow the speaker only reframes, so its video keeps the timing of the one it was given,
+ * and Audio with cover art plays the whole song or episode, so its video keeps the audio's.
  * Anything else (a step that cuts out pauses, adds an intro) changes the timing, so its
  * video is heard again as before.
  */
@@ -19,6 +20,8 @@ import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { wordsFor } from "./moments";
 
+// Audio with cover art: a video as long as the audio it was given, word for word.
+export const COVER_ART_STEP = "recipe-cover-art-video";
 // How far back through the run's steps a video is followed.
 const MAX_HOPS = 4;
 // The transcript must reach the end of the clip, give or take this, to be trusted.
@@ -49,6 +52,8 @@ export async function knownWordsFor(
   run: Doc<"runs">,
   steps: Doc<"runSteps">[],
   urls: string[],
+  /** Filled with the file whose words each url has whole (the same length, the same times). */
+  wholeFrom?: Map<string, string>,
 ): Promise<Map<string, KnownWord[]>> {
   const found = new Map<string, KnownWord[]>();
   let origins: Origin | null = null;
@@ -62,6 +67,7 @@ export async function knownWordsFor(
       if (spoken) {
         if (length === Infinity) {
           found.set(url, spoken.words);
+          wholeFrom?.set(url, current);
         } else if (spoken.duration + END_SLACK >= offset + length) {
           found.set(url, wordsInClip(spoken.words, offset, length));
         }
@@ -81,6 +87,10 @@ export async function knownWordsFor(
       const input = (made.job.input ?? {}) as Record<string, unknown>;
       if (made.job.stepId === FOLLOW_SPEAKER_STEP && typeof input.video_url === "string") {
         current = input.video_url;
+        continue;
+      }
+      if (made.job.stepId === COVER_ART_STEP && typeof input.audio_url === "string") {
+        current = input.audio_url;
         continue;
       }
       break;

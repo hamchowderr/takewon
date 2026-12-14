@@ -4,7 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { type ActionCtx } from "../_generated/server";
 import { bucketOf, presign } from "./bucket";
 import {} from "./library";
-import { MAX_KEPT_WORDS } from "./libraryItems";
+import { keepWords } from "./moments";
 
 // Files brought in before every upload was transcribed (2026-11-21), and files automations
 // made before they were too (2026-11-24), have no transcript.
@@ -63,12 +63,12 @@ export async function readTranscriptOf(ctx: ActionCtx, args: { jobId: Id<"jobs">
   // Retakes), so a run on this file does not transcribe it again.
   const words = wordsFromSegments(segments);
   const mediaUrl = (job.input as { media_url?: unknown } | null)?.media_url;
-  if (words.length > 0 && words.length <= MAX_KEPT_WORDS && typeof mediaUrl === "string") {
-    await ctx.runMutation(internal.moments.saveWords, {
+  if (words.length > 0 && typeof mediaUrl === "string") {
+    await keepWords(ctx, {
       organizationId: job.organizationId,
       source: mediaUrl,
       duration: Math.max(found.duration ?? 0, words[words.length - 1]!.end),
-      words: words.map((word) => ({ t: word.text, s: word.start, e: word.end })),
+      words,
     });
   }
 }
