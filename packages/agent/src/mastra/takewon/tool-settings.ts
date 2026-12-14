@@ -47,7 +47,6 @@ export const TOOL_GROUPS: Record<string, Group> = {
     tools: ['browser_goto', ...BROWSER_ACTION_TOOLS],
     companions: BROWSER_AUTO_ALLOWED_TOOLS,
   },
-  pictures: { tools: ['generateImage'] },
 };
 
 const RUNS_UNASKED = new Set<string>(AUTO_ALLOWED_TOOLS);

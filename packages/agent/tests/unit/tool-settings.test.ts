@@ -30,7 +30,6 @@ describe('team tool settings', () => {
       'browser',
       'build',
       'files',
-      'pictures',
       'search',
       'switch',
       'try',
@@ -39,8 +38,7 @@ describe('team tool settings', () => {
 
   it('off denies a group and its look-only companions', async () => {
     const session = await sessionWithThread('u-tools-off');
-    await applyToolSettings(session, { pictures: 'off', browser: 'off' });
-    expect(session.resolveToolApproval('generateImage')).toBe('deny');
+    await applyToolSettings(session, { browser: 'off' });
     expect(session.resolveToolApproval('browser_goto')).toBe('deny');
     expect(session.resolveToolApproval('browser_screenshot')).toBe('deny');
   });

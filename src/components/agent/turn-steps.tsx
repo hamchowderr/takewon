@@ -28,8 +28,8 @@ export type StepLine = {
   facts?: string[];
 };
 
-/** Tools that have their own surface (plan card, question, goal, picture), never a step. */
-const OWN_SURFACE = new Set(["submit_plan", "ask_user", "setGoal", "generateImage"]);
+/** Tools that have their own surface (plan card, question, goal), never a step. */
+const OWN_SURFACE = new Set(["submit_plan", "ask_user", "setGoal"]);
 
 export type TranscriptBlock =
   | { kind: "user"; key: string; message: AgentControllerMessage }

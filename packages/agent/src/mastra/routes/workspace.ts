@@ -1,7 +1,7 @@
 // ──────────────────────────────────────────────────────────────────────────
 // Resources the agent produced or works inside, served to the web panels: the
 // workspace file tree and file reader (Files panel), the live browser screencast
-// (Browser panel), and generated-image bytes.
+// (Browser panel).
 // ──────────────────────────────────────────────────────────────────────────
 
 import { registerApiRoute } from '@mastra/core/server';
@@ -13,19 +13,6 @@ export const createWorkspaceRoutes = (deps: ChatServerDeps) => {
   const rootOf = (c: any): string | null =>
     deps.workspace.rootFor ? deps.workspace.rootFor(resourceIdOf(c)) : deps.workspace.root;
   return [
-  // Serves a generated image's bytes by id (the generateImage tool stashes them
-  // so they never enter the model context). Returns { base64, mediaType }.
-  registerApiRoute('/images/:id', {
-    method: 'GET',
-    handler: async (c) => {
-      const img = deps.getImage(c.req.param('id'));
-      if (!img) {
-        return c.json({ error: 'image not found' }, 404);
-      }
-      return c.json(img);
-    },
-  }),
-
   // Workbench Files panel: read the controller agent's workspace (WORKSPACE_ROOT)
   // directly off disk. GET /workspace/files → the file tree; GET /workspace/file
   // ?path=<rel> → one file's text (confined to WORKSPACE_ROOT by the reader).
