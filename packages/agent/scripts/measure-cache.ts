@@ -58,7 +58,7 @@ function row(label: string, usage: Record<string, unknown>, meta?: Record<string
 }
 
 async function conversation(promptCache: boolean): Promise<Row[]> {
-  const agent = createChatAgent({ ...features, generateImage: false, promptCache });
+  const agent = createChatAgent({ ...features, promptCache });
   const mastra = new Mastra({ agents: { chat: agent }, storage: new InMemoryStore() });
   const chat = mastra.getAgent("chat");
   const thread = randomUUID();

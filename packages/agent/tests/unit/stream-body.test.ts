@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createControllerRoutes } from "../../src/mastra/routes/controller";
 import {
-  MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   STREAM_BODY_LIMIT,
   streamBodyLimit,
@@ -10,12 +9,12 @@ import { ctx, deps, find } from "../helpers/route-harness";
 
 /**
  * What POST /agent-controller/stream refuses before it touches the session: a body of
- * the wrong shape, attachments that are not inline data URLs of an allowed type, too
- * many or too large files, and an oversized body. Every refusal is a 400 (or a 413 for
+ * the wrong shape, attachments that are not links to an upload of an allowed type, too
+ * many files, and an oversized body. Every refusal is a 400 (or a 413 for
  * the body cap), never a 500, and never a call to getSession.
  */
 
-const PNG = "data:image/png;base64,iVBORw0KGgo=";
+const PNG = "takewon-file:k57abcdefghij0123";
 
 async function post(body: unknown) {
   const getSession = vi.fn(() => Promise.reject(new Error("must not be called")));
@@ -35,9 +34,6 @@ async function post(body: unknown) {
     getSession,
   };
 }
-
-/** A base64 payload that decodes to at most `bytes` bytes (within 2 of it). */
-const payloadOf = (bytes: number) => "A".repeat(Math.floor(bytes / 3) * 4);
 
 describe("/agent-controller/stream body checks", () => {
   it.each([
@@ -81,23 +77,36 @@ describe("/agent-controller/stream body checks", () => {
     ["a blob URL", "blob:http://localhost/123"],
     ["a file URL", "file:///etc/passwd"],
     ["a data URL that is not base64", "data:image/png,hello"],
+    ["a base64 data URL (media never goes in a database)", "data:image/png;base64,iVBORw0KGgo="],
   ])("rejects a file given as %s", async (_label, url) => {
     const res = await post({ text: "look", files: [{ url, mediaType: "image/png" }] });
     expect(res.status).toBe(400);
     expect(res.getSession).not.toHaveBeenCalled();
   });
 
-  it("rejects a media type that is not allowed", async () => {
-    const url = "data:text/html;base64,PGgxPmhpPC9oMT4=";
-    const res = await post({ text: "look", files: [{ url, mediaType: "text/html" }] });
+  it("accepts a link to an upload, a video included, and passes only the link on", async () => {
+    const res = await post({
+      text: "cut this",
+      files: [
+        { url: "takewon-file:k57abcdefghij0123", mediaType: "video/mp4", filename: "ep.mp4" },
+        { url: "takewon-file:k57abcdefghij0124", mediaType: "image/png" },
+      ],
+    });
+    expect(res.status).not.toBe(400);
+    expect(res.getSession).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a link with no upload id", "takewon-file:"],
+    ["a link with a path in it", "takewon-file:../../etc/passwd"],
+  ])("rejects %s", async (_label, url) => {
+    const res = await post({ text: "look", files: [{ url, mediaType: "image/png" }] });
     expect(res.status).toBe(400);
   });
 
-  it("rejects a data URL whose type differs from mediaType", async () => {
-    const url = "data:application/x-msdownload;base64,TVqQ";
-    const res = await post({ text: "look", files: [{ url, mediaType: "image/png" }] });
+  it("rejects a media type that is not allowed", async () => {
+    const res = await post({ text: "look", files: [{ url: PNG, mediaType: "text/html" }] });
     expect(res.status).toBe(400);
-    expect(res.error).toMatch(/does not match/);
   });
 
   it(`rejects more than ${MAX_ATTACHMENTS} files`, async () => {
@@ -107,16 +116,6 @@ describe("/agent-controller/stream body checks", () => {
     }));
     const res = await post({ text: "look", files });
     expect(res.status).toBe(400);
-  });
-
-  it("rejects a file over the size cap, and accepts one at it", async () => {
-    const over = `data:image/png;base64,${payloadOf(MAX_ATTACHMENT_BYTES + 3)}`;
-    expect((await post({ files: [{ url: over, mediaType: "image/png" }] })).status).toBe(400);
-
-    const at = `data:image/png;base64,${payloadOf(MAX_ATTACHMENT_BYTES)}`;
-    const ok = await post({ files: [{ url: at, mediaType: "image/png" }] });
-    // Valid: it got as far as asking for the session (which this test refuses).
-    expect(ok.getSession).toHaveBeenCalled();
   });
 
   it("caps the body size before reading it, with a 413", async () => {

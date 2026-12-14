@@ -8,7 +8,6 @@ export type AgentProfile = {
   webSearch: boolean;
   browser: "viewer" | "firecrawl" | false;
   helpers: string[];
-  pictures: boolean;
   knowledge: boolean;
   threads: boolean;
   sandbox: boolean;

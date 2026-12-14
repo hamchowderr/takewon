@@ -102,43 +102,6 @@ export function useWorkspaceFiles({ status }: { status?: string } = {}) {
 export type UseWorkspaceFiles = ReturnType<typeof useWorkspaceFiles>;
 
 /**
- * Resolve a generated image by id. `generateImage` returns only a tiny `imageId`
- * (a full base64 would overflow the model context), so the bytes are fetched from
- * `/api/images/:id` at render time. Pass `base64` directly to skip the fetch.
- */
-export function useGeneratedImage({
-  imageId,
-  base64,
-  mediaType,
-}: {
-  imageId?: string;
-  base64?: string;
-  mediaType: string;
-}) {
-  const [data, setData] = useState<{ base64: string; mediaType: string } | null>(
-    base64 ? { base64, mediaType } : null,
-  );
-
-  useEffect(() => {
-    if (data || !imageId) return;
-    let active = true;
-    fetch(`/api/images/${imageId}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (active && d?.base64) {
-          setData({ base64: d.base64, mediaType: d.mediaType ?? mediaType });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [imageId, data, mediaType]);
-
-  return data;
-}
-
-/**
  * Read one workspace file's text (null until it loads, or if it can't be read). Used for
  * a submitted plan: `submit_plan` carries only the plan file's PATH, so the text is read
  * from the workspace the agent wrote it to. Re-reads when `path` changes.

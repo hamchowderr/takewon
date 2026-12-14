@@ -563,10 +563,9 @@ export function resultWords(name: string | undefined, result: unknown): string[]
   if (name === "dash_overview") {
     const rows = Array.isArray(value.automations) ? value.automations : [];
     if (rows.length === 0) return ["No automations yet."];
-    return rows.map(
-      (row: { name?: string; on?: boolean; steps?: number }) =>
-        `${row.name ?? "Untitled"}: ${row.on ? "on" : "off"}, ${count(row.steps ?? 0, "step", "steps")}`,
-    );
+    // A count, not one line per automation: a team with twenty would fill the chat.
+    const on = rows.filter((row: { on?: boolean }) => row.on).length;
+    return [`${count(rows.length, "automation", "automations")}, ${on} on`];
   }
   if (name === "would_do") return isText(value.summary) ? [value.summary] : [];
   if (name === "save_team_skill") {

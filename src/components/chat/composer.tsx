@@ -170,6 +170,7 @@ export function Composer({
   disabled = false,
   onStop,
   globalDrop = true,
+  attach,
 }: {
   /**
    * Send the message. Return (or resolve to) `false` when it was not sent: the composer
@@ -214,6 +215,16 @@ export function Composer({
    * a page: each then takes the files dropped on itself.
    */
   globalDrop?: boolean;
+  /**
+   * Takewon: what the attach button takes, when the host stores files its own way (the
+   * agent chat sends them to the team's bucket, so a video fits).
+   */
+  attach?: {
+    accept: string;
+    maxFiles: number;
+    maxFileSize: number;
+    errors: Record<keyof typeof ATTACH_ERRORS, string>;
+  };
 }) {
   const speechSupported = useSpeechRecognitionSupport();
   const modelList = models === false ? [] : models;
@@ -280,10 +291,10 @@ export function Composer({
       className={className}
       globalDrop={globalDrop}
       multiple
-      accept={ATTACH_ACCEPT}
-      maxFiles={MAX_FILES}
-      maxFileSize={MAX_FILE_SIZE}
-      onError={(err) => setAttachError(ATTACH_ERRORS[err.code])}
+      accept={attach?.accept ?? ATTACH_ACCEPT}
+      maxFiles={attach?.maxFiles ?? MAX_FILES}
+      maxFileSize={attach?.maxFileSize ?? MAX_FILE_SIZE}
+      onError={(err) => setAttachError((attach?.errors ?? ATTACH_ERRORS)[err.code])}
     >
       <PromptInputHeader>
         <AttachmentsDisplay />
