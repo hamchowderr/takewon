@@ -84,7 +84,6 @@ function changeLine(change: Record<string, unknown>): string | null {
 const PLAIN_TITLES: Record<string, string> = {
   firecrawl_search: "Search the web",
   firecrawl_scrape: "Read a web page",
-  generateImage: "Make a picture",
   browser_goto: "Open a web page in the browser",
   start_schedule: "Set up a schedule",
   stop_schedule: "Stop a schedule",
@@ -216,8 +215,6 @@ export function askWords(name: string, args: unknown): AskWords {
           name === "browser_goto" ? "Open this page in the browser?" : "Read this web page?",
         lines: isText(given?.url) ? [given.url] : [],
       };
-    case "generateImage":
-      return { question: "Make a picture?", lines: [] };
     default:
       return { question: `${plainTitle(name)}?`, lines: [] };
   }

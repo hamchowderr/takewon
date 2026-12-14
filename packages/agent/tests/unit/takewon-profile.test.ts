@@ -17,7 +17,6 @@ describe("what the agent tells the dashboard it has", () => {
       webSearch: true,
       browser: "viewer",
       helpers: ["Research", "Writer", "Review", "Code", "Data"],
-      pictures: true,
       knowledge: true,
       threads: true,
       sandbox: true,
@@ -47,13 +46,7 @@ describe("what the agent tells the dashboard it has", () => {
     // The hosted image: no sandbox, no browser, no Firecrawl key, no Dolt.
     const profile = agentProfile(
       resolveFeatures(
-        {
-          ...FULL_FEATURES,
-          sandbox: false,
-          browser: false,
-          firecrawl: false,
-          generateImage: false,
-        },
+        { ...FULL_FEATURES, sandbox: false, browser: false, firecrawl: false },
         { dolt: false },
       ),
       { defaultModel: "anthropic/claude-sonnet-4-6", studio: false },
@@ -61,7 +54,6 @@ describe("what the agent tells the dashboard it has", () => {
     expect(profile.browser).toBe(false);
     expect(profile.webSearch).toBe(false);
     expect(profile.sandbox).toBe(false);
-    expect(profile.pictures).toBe(false);
     expect(profile.studio).toBe(false);
     // Code needs the sandbox, Research a way to read the web, Data needs Dolt.
     expect(profile.helpers).toEqual(["Writer", "Review"]);

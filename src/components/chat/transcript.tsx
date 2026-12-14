@@ -3,6 +3,7 @@
 import { CheckIcon, XIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Attachment, AttachmentPreview, Attachments } from '@/components/ai-elements/attachments';
+import { ChatFile, chatUploadOf } from '@/components/agent/chat-files';
 import {
   Confirmation,
   ConfirmationAction,
@@ -34,7 +35,7 @@ import {
   useApprovalViews,
 } from '@/components/chat/approval-view';
 import { ChatMarkdown } from '@/components/chat/chat-markdown';
-import { GeneratedImage } from '@/components/chat/tool-views';
+import { ChatImage } from '@/components/chat/tool-views';
 import { Button } from '@/components/ui/button';
 import type { AgentControllerContentPart, PendingApproval } from '@/lib/agent-controller/events';
 import type { UseAgentControllerChat } from '@/lib/agent-controller/use-agent-controller-chat';
@@ -255,7 +256,7 @@ function ApprovalCardBody({
 }
 
 /**
- * One transcript content part → its element: text, reasoning, a generated image, a
+ * One transcript content part → its element: text, reasoning, a picture, a
  * submitted plan (with Approve / Reject while it waits), or a tool with its input and
  * output. `tool_result` parts render with their `tool_call`, so they return null here.
  */
@@ -282,6 +283,10 @@ export function TranscriptPart({
   if (part.type === 'file') {
     // A file the user attached: a thumbnail for an image, a labelled chip otherwise.
     const file = part as { data: string; mediaType: string; filename?: string };
+    // Takewon: a link to the team's bucket, shown from a fresh link to the upload.
+    if (chatUploadOf(file.data)) {
+      return <ChatFile link={file.data} mediaType={file.mediaType} filename={file.filename} />;
+    }
     return (
       <Attachments variant="grid">
         <Attachment
@@ -300,7 +305,7 @@ export function TranscriptPart({
   }
   if (part.type === 'image') {
     const img = part as { data: string; mimeType: string };
-    return <GeneratedImage base64={img.data} mediaType={img.mimeType} />;
+    return <ChatImage base64={img.data} mediaType={img.mimeType} />;
   }
   if (part.type === 'tool_call') {
     const call = part as { id: string; name: string; args: unknown };
@@ -322,19 +327,6 @@ export function TranscriptPart({
     }
     const result = resultsById.get(call.id);
     const hasOutput = result !== undefined;
-    // generateImage returns only an id; GeneratedImage fetches the bytes.
-    const img = result?.result as
-      | { imageId?: string; mediaType?: string; prompt?: string }
-      | undefined;
-    if (call.name === 'generateImage' && img?.imageId) {
-      return (
-        <GeneratedImage
-          imageId={img.imageId}
-          mediaType={img.mediaType ?? 'image/webp'}
-          prompt={img.prompt}
-        />
-      );
-    }
     return (
       <Tool>
         <ToolHeader

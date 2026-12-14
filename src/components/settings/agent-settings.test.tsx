@@ -35,7 +35,6 @@ const HOSTED_PROFILE: AgentProfile = {
   webSearch: true,
   browser: false,
   helpers: ["Writer", "Review"],
-  pictures: false,
   knowledge: true,
   threads: true,
   sandbox: false,

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { Agent } from "@mastra/core/agent";
 import { TaskSignalProvider } from "@mastra/core/signals";
 import { createTool } from "@mastra/core/tools";
@@ -8,10 +7,10 @@ import { chatSkillPaths } from "../lib/agent-skills";
 import { publishedInstructions } from "../lib/edited-instructions";
 import { chatKnowledge, chatKnowledgeScopes } from "../lib/chat-knowledge";
 import { type ChatFeatures, features as defaultFeatures } from "../lib/features";
-import { putImage } from "../lib/image-store";
 import { liveScorers } from "../lib/live-scorers";
 import { CostRouteProcessor } from "../lib/cost";
 import { isPlanModel, planModel, planTokenForTurn } from "../takewon/chatgpt-plan";
+import { chatModel, withChatFiles } from "../takewon/chat-files";
 import { onTeamKey, teamKeyForTurn } from "../takewon/team-key";
 import { chatSkillsFor } from "../takewon/team-skills";
 import { createDefaultMemory } from "../lib/memory";
@@ -64,70 +63,6 @@ export const getWeather = createTool({
       temperatureC: 10 + (seed % 20),
       condition: conditions[seed % conditions.length],
     };
-  },
-});
-
-/**
- * The media type of base64 image bytes, read from their magic number. We ask
- * OpenAI for WebP, but a provider (or an AIMock fixture) can hand back another
- * format, and a wrong label breaks the rendered <Image>. Defaults to WebP.
- */
-export function sniffImageType(base64: string): string {
-  if (base64.startsWith("iVBORw0KGgo")) return "image/png";
-  if (base64.startsWith("/9j/")) return "image/jpeg";
-  if (base64.startsWith("R0lGOD")) return "image/gif";
-  return "image/webp";
-}
-
-/**
- * Generates a real image via OpenAI's image API → exercises the <Image> element
- * with model-produced output. Cross-provider on purpose: the chat model (e.g.
- * Claude) decides to call this; the tool itself hits OpenAI's image endpoint.
- */
-export const generateImage = createTool({
-  id: "generateImage",
-  description:
-    "Generate an image from a text prompt. Call this whenever the user asks for an image, picture, drawing, or illustration.",
-  inputSchema: z.object({
-    prompt: z.string().describe("A vivid description of the image to generate"),
-  }),
-  outputSchema: z.object({
-    imageId: z.string(),
-    mediaType: z.string(),
-    prompt: z.string(),
-  }),
-  execute: async ({ prompt }) => {
-    const base = process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1";
-    // Keep the output SMALL: a 1024x1024 PNG base64 (~2MB) would overflow the
-    // model's context on the continuation step. WebP + low quality + compression
-    // yields ~30-60KB, which flows through the agent + memory cleanly.
-    const res = await fetch(`${base}/images/generations`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-image-1-mini",
-        prompt,
-        size: "1024x1024",
-        quality: "low",
-        output_format: "webp",
-        output_compression: 40,
-        n: 1,
-      }),
-    });
-    if (!res.ok) {
-      throw new Error(`image generation failed: ${res.status} ${await res.text()}`);
-    }
-    const json = (await res.json()) as { data?: Array<{ b64_json?: string }> };
-    const base64 = json.data?.[0]?.b64_json ?? "";
-    const mediaType = sniffImageType(base64);
-    // Stash the bytes server-side; hand the model only a tiny id (served via
-    // GET /images/:id), so the image never enters the model context.
-    const imageId = randomUUID();
-    putImage(base64, mediaType, imageId);
-    return { imageId, mediaType, prompt };
   },
 });
 
@@ -212,11 +147,6 @@ export function chatInstructions(f: ChatFeatures): string {
           "- When the user asks a factual or how-to question, search Knowledge with knowledge_search first and ground your answer in the pages you found, citing their names. When Knowledge has nothing on it, say so.",
         ]
       : []),
-    ...(f.generateImage
-      ? [
-          "- When the user asks for an image, picture, drawing, or illustration, call generateImage with a vivid prompt.",
-        ]
-      : []),
     ...(f.browser === "firecrawl" ? [FIRECRAWL_BROWSER_INSTRUCTIONS] : []),
     ...(enabled.length
       ? [
@@ -247,7 +177,6 @@ const FIRECRAWL_BROWSER_INSTRUCTIONS =
 export function chatTools(f: ChatFeatures) {
   return {
     ...(f.demoTools ? { getWeather } : {}),
-    ...(f.generateImage ? { generateImage } : {}),
     ...takewonTools,
     ...teamAgentTools,
     // The person's own computer, through the desktop app (takewon/computer-link.ts).
@@ -334,12 +263,16 @@ export function createChatAgent(f: ChatFeatures = defaultFeatures): Agent {
       const modelId = controller?.session?.modelId || env.CHAT_MODEL;
       // A model on the team's ChatGPT plan (takewon/chatgpt-plan.ts), while it still has a
       // sign-in; without one the turn runs on the server's own model.
+      // Either way it reads files attached in the chat from the bucket (takewon/chat-files.ts).
       if (isPlanModel(modelId)) {
         const token = await planTokenForTurn(requestContext);
-        if (token) return planModel(modelId, token);
-        return onTeamKey(env.CHAT_MODEL, await teamKeyForTurn(requestContext));
+        if (token) return withChatFiles(planModel(modelId, token), requestContext);
+        return chatModel(
+          onTeamKey(env.CHAT_MODEL, await teamKeyForTurn(requestContext)),
+          requestContext,
+        );
       }
-      return onTeamKey(modelId, await teamKeyForTurn(requestContext));
+      return chatModel(onTeamKey(modelId, await teamKeyForTurn(requestContext)), requestContext);
     },
     // Native goal mechanism (flagship controller demo). Configuring `goal` auto-registers
     // the goal signal provider + the in-loop goal step: an objective set via

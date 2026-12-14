@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Streamdown (the agent's replies) styles its lists, headings, tables and code with
+   Tailwind classes inside its own package, so Tailwind must read it: its documented setup. */
+@source "../../node_modules/streamdown/dist/*.js";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

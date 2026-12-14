@@ -53,7 +53,6 @@ export function deps(over: Partial<ChatServerDeps> = {}): ChatServerDeps {
       readTree: () => Promise.resolve([]),
       readFile: () => Promise.resolve(null),
     },
-    getImage: () => undefined,
     getBrowser: () => Promise.reject(new Error("getBrowser not stubbed")),
     modelAllowlist: new Set<string>(),
     ...over,

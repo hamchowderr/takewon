@@ -1,9 +1,10 @@
 import { teamFolder } from "@takewon/automation-core";
 import { freeUploadKey } from "./lib/uploadKeys";
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import { internalMutation, internalQuery } from "./_generated/server";
 import {} from "./lib/microsoft";
-import { enqueueJob, pump } from "./lib/queue";
+import { enqueueJob } from "./lib/queue";
 import { recordingFileName } from "./lib/zoom";
 import {
   type StartOutcome,
@@ -106,7 +107,9 @@ export const startImport = internalMutation({
       jobId: queued.jobId,
       error: undefined,
     });
-    await pump(ctx, organizationId);
+    // Sent on separately, so bringing in several files never clashes with jobs other
+    // work on the team is starting or finishing at the same moment.
+    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, { organizationId });
     return "started";
   },
 });

@@ -37,9 +37,10 @@ describe("feature switches — defaults", () => {
 
   it("the full kit keeps every tool and specialist", () => {
     const f = resolveFeatures(FULL_FEATURES, { dolt: true });
-    expect(Object.keys(chatTools(f))).toEqual(
-      expect.arrayContaining(["getWeather", "generateImage", "setGoal"]),
-    );
+    expect(Object.keys(chatTools(f))).toEqual(expect.arrayContaining(["getWeather", "setGoal"]));
+    // takewon edits what the team has; it never draws pictures from a prompt.
+    expect(Object.keys(chatTools(f))).not.toContain("generateImage");
+    expect(chatInstructions(f)).not.toContain("generateImage");
     expect(ids(f)).toEqual(["code", "research", "writer", "review", "data"]);
   });
 
@@ -197,7 +198,6 @@ describe("feature switches — a narrow assistant", () => {
       browser: false,
       firecrawl: false,
       subagents: { code: true, research: true, writer: true, review: false, data: true },
-      generateImage: false,
       demoTools: false,
       knowledge: false,
       promptCache: false,
@@ -210,13 +210,13 @@ describe("feature switches — a narrow assistant", () => {
     expect(ids(narrow)).toEqual(["writer"]);
   });
 
-  it("drops the demo tool, Knowledge and image generation", () => {
+  it("drops the demo tool and Knowledge", () => {
     const tools = Object.keys(chatTools(narrow));
-    for (const absent of ["getWeather", "generateImage"]) {
+    for (const absent of ["getWeather"]) {
       expect(tools).not.toContain(absent);
     }
     const text = chatInstructions(narrow);
-    for (const absent of ["getWeather", "knowledge_search", "generateImage"]) {
+    for (const absent of ["getWeather", "knowledge_search"]) {
       expect(text).not.toContain(absent);
     }
     expect(createChatAgent(narrow).getKnowledge()).toBeUndefined();
