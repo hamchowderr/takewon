@@ -155,7 +155,7 @@ test("on the Agent page the owner publishes instructions and puts an old version
   await first.getByRole("button", { name: "See What Changed" }).click();
   await expect(first.getByText(/instructions are different from version 2/)).toBeVisible();
   await first.getByRole("button", { name: "Put Back" }).click();
-  await jordan.keyboard.press("Escape");
+  await jordan.getByRole("button", { name: "Close Versions" }).click();
   await expect(standing).toContainText("Version 2 in use since");
   await expect(standing).toContainText("Changes not published");
 
