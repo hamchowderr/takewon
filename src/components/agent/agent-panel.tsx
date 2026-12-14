@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { APPROVAL_VIEWS } from "./approval-views";
 import { ToolRow } from "./tool-row";
 import { errorWords } from "./tool-words";
+import { useChatFileProps } from "@/components/agent/chat-files";
 
 export function AgentPanel({
   onAutomation,
@@ -18,8 +19,10 @@ export function AgentPanel({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const chatFiles = useChatFileProps();
   return (
     <ChatPanel
+      {...chatFiles}
       title="Agent"
       plan={false}
       className="bg-sidebar [--chat-panel-header-height:4rem]"

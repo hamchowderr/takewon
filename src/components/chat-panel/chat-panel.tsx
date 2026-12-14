@@ -1,7 +1,8 @@
 "use client";
 
 import { HistoryIcon, SquarePenIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { FileUIPart } from "ai";
+import type { ComponentProps, ReactNode } from "react";
 import { Conversation, ConversationContent } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -92,6 +93,13 @@ export type ChatPanelProps = {
   intro?: ReactNode;
   /** Takewon: classes for the composer's wrapper, e.g. its background. */
   composerClassName?: string;
+  /**
+   * Takewon: stores the attached files before a turn is sent and hands back what the turn
+   * carries instead (links to the team's bucket). Null keeps the message in the box.
+   */
+  storeFiles?: (files: FileUIPart[]) => Promise<FileUIPart[] | null>;
+  /** Takewon: what the attach button takes (goes with `storeFiles`). */
+  attach?: ComponentProps<typeof Composer>["attach"];
 };
 
 /**
@@ -125,6 +133,8 @@ export function ChatPanel({
   history = true,
   intro,
   composerClassName,
+  storeFiles,
+  attach,
 }: ChatPanelProps) {
   const controller = useAgentControllerChat({ onToolEnd, extra });
   const { transcript, status, sendMessage, answerQuestion, pendingSuspension } = controller;
@@ -152,11 +162,14 @@ export function ChatPanel({
   // The Plan toggle: a turn names its mode only while the toggle is shown.
   const planMode = usePlanMode(controller.activeMode);
   const mode = plan ? planMode.mode : undefined;
-  const handleSend = ({ text, files }: ComposerSubmit) =>
-    sendMessage(text, {
+  const handleSend = async ({ text, files }: ComposerSubmit) => {
+    const sent = files?.length && storeFiles ? await storeFiles(files) : files;
+    if (sent === null) return false;
+    return sendMessage(text, {
       mode,
-      files: files?.map((f) => ({ url: f.url, mediaType: f.mediaType, filename: f.filename })),
+      files: sent?.map((f) => ({ url: f.url, mediaType: f.mediaType, filename: f.filename })),
     });
+  };
   const send = (text: string) => {
     if (text.trim() && !busy) void sendMessage(text.trim(), { mode });
   };
@@ -290,6 +303,7 @@ export function ChatPanel({
             models={false}
             webSearch={false}
             placeholder={placeholder}
+            attach={attach}
             toolsExtra={
               plan ? <PlanModeToggle on={planMode.on} onToggle={planMode.toggle} /> : undefined
             }

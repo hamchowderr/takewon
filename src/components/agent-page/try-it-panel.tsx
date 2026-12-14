@@ -10,6 +10,7 @@ import { ToolRow } from "@/components/agent/tool-row";
 import { errorWords } from "@/components/agent/tool-words";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useChatFileProps } from "@/components/agent/chat-files";
 
 // The chat brings its own markdown, code, diagram and maths drawing (about 400 KB), which
 // no other page needs. Loading it here, rather than with the page, keeps it out of the
@@ -60,9 +61,11 @@ export function TryItPanel({
   }, [focus]);
 
   const editing = focus.kind !== "try";
+  const chatFiles = useChatFileProps();
   return (
     <div ref={root} data-try-panel className="bg-surface flex h-full min-h-0 flex-col rounded-2xl">
       <ChatPanel
+        {...chatFiles}
         // A new chat for each version, so a reply never mixes two of them.
         key={String(sent)}
         title={

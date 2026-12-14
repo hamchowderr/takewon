@@ -155,7 +155,7 @@ describe('/agent-controller/stream', () => {
 
   it("maps the composer's attachments onto sendMessage files, and sends none without them", async () => {
     const withFiles = fakeSession();
-    const url = 'data:text/plain;base64,aGVsbG8=';
+    const url = 'takewon-file:k57abcdefghij0123';
     await run(withFiles, {
       text: 'read this',
       files: [
@@ -175,7 +175,7 @@ describe('/agent-controller/stream', () => {
 
   it('sends whitespace-only text as no text when files are attached', async () => {
     const session = fakeSession();
-    const url = 'data:image/png;base64,iVBORw0KGgo=';
+    const url = 'takewon-file:k57abcdefghij0124';
     await run(session, { text: '  \t ', files: [{ url, mediaType: 'image/png' }] });
     expect(session.sendMessage.mock.calls[0]?.[0]?.content).toBe('');
     expect(session.sendMessage.mock.calls[0]?.[0]?.files).toEqual([

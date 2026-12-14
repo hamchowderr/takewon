@@ -2931,8 +2931,9 @@ export default defineSchema({
     // "brand" for a logo or a music track added in Settings. Those are kept to be used
     // by steps, so they never start an automation. "recording" for a page recording the
     // agent made for a storyboard take: in the library, but it starts no automation either
-    // (it has no voice to transcribe, and it is material for an edit).
-    purpose: v.optional(v.union(v.literal("brand"), v.literal("recording"))),
+    // (it has no voice to transcribe, and it is material for an edit). "chat" for a file
+    // attached in the agent chat: in Uploads/Chat/ and the library, starting nothing.
+    purpose: v.optional(v.union(v.literal("brand"), v.literal("recording"), v.literal("chat"))),
     // Where the file came from, when it was not the browser: a meeting recording brought
     // in from a connected Zoom or Google account.
     source: v.optional(
