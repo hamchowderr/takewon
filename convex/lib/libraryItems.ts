@@ -36,10 +36,6 @@ export const FILL_RUNS = 200;
 
 export const MOMENTS_PER_FILE = 3;
 
-// The most words kept in one row for the steps (a Convex list holds 8,192): about an hour
-// of talk. A longer file still gets its transcript; a step on it transcribes it itself.
-export const MAX_KEPT_WORDS = 8000;
-
 export function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
 }

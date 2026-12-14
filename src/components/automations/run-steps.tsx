@@ -31,7 +31,7 @@ import { AgentHistory } from "./agent-history";
 import { AgentTestResult } from "./agent-test-result";
 import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
-
+import { type WordFix, WordFixes } from "./word-fixes";
 import { RunStatusBadge, shownStatus } from "./run-status";
 import { StepFacts, StepFiles } from "./step-files";
 import { StepLog } from "./step-log";
@@ -248,10 +248,15 @@ function WaitingDecision({
   step,
   busy,
   onDecide,
+  fixes,
+  onFixes,
 }: {
   step: RunStep;
   busy: boolean;
   onDecide: OnDecide;
+  /** Words fixed at an approval that lets the reviewer fix them, until it is decided. */
+  fixes: WordFix[];
+  onFixes: (next: WordFix[]) => void;
 }) {
   const disabled = busy || step.approval?.mayDecide === false;
   return (
@@ -264,22 +269,38 @@ function WaitingDecision({
           onDecide={(approved, decision) => onDecide(step._id, approved, decision)}
         />
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" disabled={disabled} onClick={() => onDecide(step._id, true)}>
-            <Check />
-            Approve
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => onDecide(step._id, false)}
-          >
-            <X />
-            Reject
-          </Button>
-          <ReviewLink runStepId={step._id} />
-        </div>
+        <>
+          {step.wordsToFix && (
+            <WordFixes
+              files={step.wordsToFix}
+              fixes={fixes}
+              disabled={disabled}
+              onChange={onFixes}
+            />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              disabled={disabled}
+              onClick={() =>
+                onDecide(step._id, true, fixes.length > 0 ? { wordFixes: fixes } : undefined)
+              }
+            >
+              <Check />
+              {fixes.length > 0 ? "Approve with fixes" : "Approve"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={disabled}
+              onClick={() => onDecide(step._id, false)}
+            >
+              <X />
+              Reject
+            </Button>
+            <ReviewLink runStepId={step._id} />
+          </div>
+        </>
       )}
     </>
   );
@@ -360,6 +381,8 @@ function StepRow({
   last,
   busy,
   onDecide,
+  fixes,
+  onFixes,
 }: {
   node: AutomationNode;
   step: RunStep;
@@ -370,6 +393,8 @@ function StepRow({
   last: boolean;
   busy: boolean;
   onDecide: OnDecide;
+  fixes: WordFix[];
+  onFixes: (next: WordFix[]) => void;
 }) {
   const look = nodeLook(node);
   const Icon = look.icon;
@@ -396,7 +421,13 @@ function StepRow({
         </Alert>
       )}
       {step.status === "waiting_approval" ? (
-        <WaitingDecision step={step} busy={busy} onDecide={onDecide} />
+        <WaitingDecision
+          step={step}
+          busy={busy}
+          onDecide={onDecide}
+          fixes={fixes}
+          onFixes={onFixes}
+        />
       ) : (
         <DecidedNote step={step} />
       )}
@@ -429,6 +460,9 @@ export function RunSteps({
   onDecide: OnDecide;
 }) {
   const byNode = new Map(run.steps.map((step) => [step.nodeId, step]));
+  // Words fixed at an approval that lets the reviewer fix them, by step, until it is decided.
+  const [fixes, setFixes] = useState<Record<string, WordFix[]>>({});
+  const fixesOf = (runStepId: string) => fixes[runStepId] ?? [];
   const rows = inCanvasOrder(run.nodes as AutomationNode[]).filter((node) => byNode.has(node.id));
   const TriggerIcon = RUN_TRIGGER_ICONS[run.triggerKind];
   const passed = passedAlong({
@@ -487,6 +521,8 @@ export function RunSteps({
               last={index === rows.length - 1}
               busy={busy}
               onDecide={onDecide}
+              fixes={fixesOf(byNode.get(node.id)!._id)}
+              onFixes={(next) => setFixes((all) => ({ ...all, [byNode.get(node.id)!._id]: next }))}
             />
           ))}
         </ol>

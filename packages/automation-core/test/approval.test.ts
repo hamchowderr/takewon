@@ -20,7 +20,12 @@ const nameOf = (id: string) => team.find((member) => member.userId === id)?.name
 
 describe("approval settings", () => {
   test("nothing set means anyone, no limit, and reject when time is up", () => {
-    expect(approvalSettings({})).toEqual({ reviewers: [], limit: null, whenTimeUp: "reject" });
+    expect(approvalSettings({})).toEqual({
+      reviewers: [],
+      limit: null,
+      whenTimeUp: "reject",
+      fixWords: false,
+    });
   });
 
   test("odd values are read as the defaults", () => {
@@ -31,7 +36,7 @@ describe("approval settings", () => {
         timeLimitUnit: "weeks",
         whenTimeUp: "maybe",
       }),
-    ).toEqual({ reviewers: ["ana"], limit: null, whenTimeUp: "reject" });
+    ).toEqual({ reviewers: ["ana"], limit: null, whenTimeUp: "reject", fixWords: false });
     expect(approvalSettings({ timeLimit: 3, timeLimitUnit: "weeks" }).limit).toEqual({
       amount: 3,
       unit: "hours",

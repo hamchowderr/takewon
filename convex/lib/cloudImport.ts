@@ -1,4 +1,5 @@
 import { teamFolder } from "@takewon/automation-core";
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { enqueueJob, pump } from "./queue";
@@ -42,6 +43,12 @@ export async function startCloudImport<T extends ImportTable>(
     /** The address the toolkit fetches the file from. */
     fileUrl: string;
     createdBy: string;
+    /**
+     * Put the job in line by its own mutation instead of here. The line is shared by every
+     * team, so doing it here can clash with other teams' jobs being added and lose the
+     * import (Dropbox).
+     */
+    lineUpLater?: boolean;
   },
 ): Promise<"started" | "duplicate" | "no_toolkit"> {
   const { table, before, fields } = args;
@@ -116,6 +123,10 @@ export async function startCloudImport<T extends ImportTable>(
     jobId: queued.jobId,
     error: undefined,
   });
-  await pump(ctx, organizationId);
+  if (args.lineUpLater) {
+    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, { organizationId });
+  } else {
+    await pump(ctx, organizationId);
+  }
   return "started";
 }
