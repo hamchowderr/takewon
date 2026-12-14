@@ -92,9 +92,11 @@ test("the agent finds effects for a video and asks before previewing one", async
   await box.fill(ASK);
   await box.press("Enter");
 
-  await expect(agent.getByText('Looking for "lower third" in your Style Library')).toBeVisible({
-    timeout: 15_000,
-  });
+  // The agent's steps sit folded under one line; open it to read them.
+  const steps = agent.getByRole("button", { name: "Worked through 1 step" });
+  await expect(steps).toBeVisible({ timeout: 15_000 });
+  await steps.click();
+  await expect(agent.getByText('Looking for "lower third" in your Style Library')).toBeVisible();
   await expect(agent.getByText("Draw this effect on your newest video?")).toBeVisible();
   // Tool ids never show in the chat.
   await expect(agent.getByText("preview_style")).toHaveCount(0);
