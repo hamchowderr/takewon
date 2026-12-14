@@ -11,7 +11,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { useStandalone } from "@/hooks/use-narrow";
 import { useActiveTeam } from "@/lib/team-context";
 
-import { AgentHeader } from "./agent-header";
+import { AgentHeader, VersionsPanel } from "./agent-header";
 import { InstructionsTab } from "./instructions-tab";
 import { KnowledgeTab } from "./knowledge-tab";
 import { SkillsTab } from "./skills-tab";
@@ -45,6 +45,8 @@ export function AgentView() {
   const standalone = useStandalone();
   // What the Try It panel is for: trying, or asking Takewon to make or change a skill.
   const [focus, setFocus] = useState<TryFocus>({ kind: "try" });
+  // Versions open in the column on the right, in place of Try It, so nothing covers the page.
+  const [versions, setVersions] = useState(false);
   const studioProblem = useSyncExternalStore(noChanges, studioNote, () => null);
 
   const studioHref =
@@ -55,7 +57,12 @@ export function AgentView() {
   return (
     <div className="flex flex-col gap-8 lg:flex-row lg:items-stretch lg:gap-0">
       <div className="flex min-w-0 flex-1 flex-col gap-8 lg:pr-10">
-        <AgentHeader agent={agent ?? undefined} studioHref={studioHref} />
+        <AgentHeader
+          agent={agent ?? undefined}
+          studioHref={studioHref}
+          versionsOpen={versions}
+          onVersions={() => setVersions((open) => !open)}
+        />
 
         {studioProblem && STUDIO_PROBLEMS[studioProblem] && (
           <p role="alert" className="text-sm text-pretty">
@@ -121,16 +128,20 @@ export function AgentView() {
       {/* The preview sits beside the settings, as in GPT Builder and Intercom Fin: one
         quiet line between them, and it stays in view while the settings scroll. */}
       <aside
-        aria-label="Try It"
+        aria-label={versions && agent ? "Versions" : "Try It"}
         className="flex h-[36rem] min-h-0 shrink-0 flex-col lg:sticky lg:top-0 lg:-mr-4 lg:-mb-4 lg:h-[calc(100svh-4.75rem)] lg:w-[27rem] lg:border-l"
       >
-        <TryItPanel
-          published={agent?.published ?? null}
-          hasDraft={agent?.hasDraft ?? false}
-          skills={agent?.content.skills.map((skill) => skill.name) ?? []}
-          focus={focus}
-          onFocus={setFocus}
-        />
+        {versions && agent && <VersionsPanel agent={agent} onClose={() => setVersions(false)} />}
+        {/* Kept mounted under Versions, so a conversation in Try It is still there after. */}
+        <div className={versions && agent ? "hidden" : "contents"}>
+          <TryItPanel
+            published={agent?.published ?? null}
+            hasDraft={agent?.hasDraft ?? false}
+            skills={agent?.content.skills.map((skill) => skill.name) ?? []}
+            focus={focus}
+            onFocus={setFocus}
+          />
+        </div>
       </aside>
     </div>
   );

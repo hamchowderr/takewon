@@ -188,6 +188,36 @@ describe("the Agent page", () => {
     );
   });
 
+  test("Throw Away asks first, and only the confirm throws the draft away", async () => {
+    hosted();
+    serve();
+    renderInApp(<AgentView />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Throw Away" }));
+    expect(screen.getByText(/Every change since version 2 goes/)).toBeInTheDocument();
+    expect(mutationOf(api.teamAgent.discardDraft)).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Throw Away Changes" }));
+    await waitFor(() =>
+      expect(mutationOf(api.teamAgent.discardDraft)).toHaveBeenCalledWith({
+        organizationId: TEAM.id,
+      }),
+    );
+  });
+
+  test("Versions opens beside the settings in place of Try It, and closes back to it", async () => {
+    hosted();
+    serve();
+    renderInApp(<AgentView />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Versions" }));
+    expect(await screen.findByRole("complementary", { name: "Versions" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Instructions" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Close Versions" }));
+    expect(screen.getByRole("complementary", { name: "Try It" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Versions" })).toBeNull();
+  });
+
   test("a draft whose skill check is not done can't be published yet", () => {
     hosted();
     serve();

@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import { AGENT } from "@takewon/review-core";
 import { useMutation } from "convex/react";
-import { ExternalLink, History } from "lucide-react";
+import { ExternalLink, History, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
@@ -11,14 +11,6 @@ import { Face } from "@/components/review/person";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
@@ -43,8 +35,12 @@ export function standing(agent: LoadedAgent | undefined): string {
 export function AgentHeader({
   agent,
   studioHref,
+  versionsOpen,
+  onVersions,
 }: {
   agent: LoadedAgent | undefined;
+  versionsOpen: boolean;
+  onVersions: () => void;
   /** Where Open In Studio goes, when this person may open it here. */
   studioHref?: { href: string; newTab: boolean };
 }) {
@@ -56,7 +52,7 @@ export function AgentHeader({
         <p className="text-muted-foreground text-sm text-pretty">{standing(agent)}</p>
       </div>
       <div className="-ml-3 flex w-full shrink-0 flex-wrap items-center gap-1 md:ml-0 md:w-auto">
-        {agent && <Versions agent={agent} />}
+        {agent && <Versions open={versionsOpen} onToggle={onVersions} />}
         {studioHref && <Studio studioHref={studioHref} />}
         {agent?.hasDraft && <Draft agent={agent} />}
       </div>
@@ -64,29 +60,43 @@ export function AgentHeader({
   );
 }
 
-/** Every published version, in a sheet from the right; any one can be put back. */
-function Versions({ agent }: { agent: LoadedAgent }) {
+/** Opens every published version in the column on the right, in place of Try It. */
+function Versions({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button variant="ghost">
-          <History />
-          Versions
+    <Button variant="ghost" aria-pressed={open} onClick={onToggle}>
+      <History />
+      Versions
+    </Button>
+  );
+}
+
+/**
+ * Every published version, shown beside the settings where Try It sits, so nothing covers
+ * the page. Any one can be put back into the draft.
+ */
+export function VersionsPanel({ agent, onClose }: { agent: LoadedAgent; onClose: () => void }) {
+  return (
+    <section
+      aria-label="Versions"
+      // On a phone the column sits under the settings: bring it into view when it opens.
+      ref={(node) => node?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-4">
+        <h2 className="font-medium">Versions</h2>
+        <Button variant="ghost" size="icon" className="size-8" onClick={onClose}>
+          <X />
+          <span className="sr-only">Close Versions</span>
         </Button>
-      </SheetTrigger>
-      <SheetContent className="w-full gap-0 sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>Versions</SheetTitle>
-          <SheetDescription>
-            Every version your team published. Putting one back fills the draft with it; nothing
-            changes for the agent until you publish.
-          </SheetDescription>
-        </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-          <HistoryTab agent={agent} />
-        </div>
-      </SheetContent>
-    </Sheet>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6">
+        <p className="text-muted-foreground text-sm text-pretty">
+          Every version your team published. Putting one back fills the draft with it; nothing
+          changes for the agent until you publish.
+        </p>
+        <HistoryTab agent={agent} />
+      </div>
+    </section>
   );
 }
 
@@ -113,6 +123,7 @@ function Draft({ agent }: { agent: LoadedAgent }) {
   const publish = useMutation(api.teamAgent.publish);
   const discard = useMutation(api.teamAgent.discardDraft);
   const [open, setOpen] = useState(false);
+  const [throwing, setThrowing] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const next = (agent.published ?? 0) + 1;
@@ -125,6 +136,7 @@ function Draft({ agent }: { agent: LoadedAgent }) {
       await work();
       toast.success(done);
       setOpen(false);
+      setThrowing(false);
       setNote("");
     } catch (caught) {
       toast.error(errorMessage(caught, failed));
@@ -136,19 +148,34 @@ function Draft({ agent }: { agent: LoadedAgent }) {
   if (!agent.canEdit) return null;
   return (
     <Region>
-      <Button
-        variant="ghost"
-        disabled={busy}
-        onClick={() =>
-          run(
-            () => discard({ organizationId: team.id }),
-            "Changes thrown away.",
-            "The changes could not be thrown away. Try again.",
-          )
-        }
-      >
-        Throw Away
-      </Button>
+      <Popover open={throwing} onOpenChange={setThrowing}>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" disabled={busy}>
+            Throw Away
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="flex w-80 flex-col gap-3">
+          <p className="text-sm text-pretty">
+            {agent.published
+              ? `Every change since version ${agent.published} goes, and cannot be brought back.`
+              : "Every change goes, and the agent keeps takewon's own setup. This cannot be undone."}
+          </p>
+          <Button
+            variant="destructive"
+            className="self-end"
+            disabled={busy}
+            onClick={() =>
+              run(
+                () => discard({ organizationId: team.id }),
+                "Changes thrown away.",
+                "The changes could not be thrown away. Try again.",
+              )
+            }
+          >
+            Throw Away Changes
+          </Button>
+        </PopoverContent>
+      </Popover>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button disabled={busy || stopped !== null}>Publish</Button>
