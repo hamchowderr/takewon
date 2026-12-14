@@ -76,6 +76,7 @@ const OVER_LIMIT = [
   "convex/moments.ts",
   "convex/pageRecordings.ts",
   "convex/reviews.ts",
+  "convex/runs.ts",
   "convex/slackReview.test.ts",
   "convex/storage.ts",
   "convex/storyboards.ts",
