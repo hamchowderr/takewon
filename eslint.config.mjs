@@ -198,7 +198,6 @@ const eslintConfig = defineConfig([
     "src/lib/mastra-proxy.ts",
     "src/app/api/agent-controller/**",
     "src/app/api/browser/**",
-    "src/app/api/images/**",
     "src/app/api/workspace/**",
     // The sign-in screens and account cards, installed as they ship from the Better Auth
     // UI registry (better-auth-ui.com). The dashboard's own files beside them are linted.

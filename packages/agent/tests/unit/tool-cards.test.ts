@@ -76,7 +76,6 @@ describe("plain tool cards in the chat apps", () => {
       "firecrawl_scrape",
       "browser_goto",
       "browser_click",
-      "generateImage",
       "something_new",
     ]) {
       const words = askWords(name, {});

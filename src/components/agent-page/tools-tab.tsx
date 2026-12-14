@@ -3,15 +3,7 @@
 import { api } from "@convex/_generated/api";
 import { agentToolInfo, type ToolSetting } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
-import {
-  AppWindow,
-  FolderTree,
-  Image as ImageIcon,
-  Play,
-  Power,
-  Search,
-  Workflow,
-} from "lucide-react";
+import { AppWindow, FolderTree, Play, Power, Search, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -90,13 +82,6 @@ const GROUPS: Group[] = [
         title: "Use A Browser",
         text: "Opens pages and clicks through them",
         on: (profile) => profile.browser !== false,
-      },
-      {
-        id: "pictures",
-        icon: <ImageIcon />,
-        title: "Make Pictures",
-        text: "Such as a thumbnail idea",
-        on: (profile) => profile.pictures,
       },
     ],
   },
