@@ -51,11 +51,11 @@ export function AgentHeader({
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-3 md:flex-nowrap">
       <Face id={AGENT.id} name="takewon" className="size-11 rounded-xl" />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 basis-48 flex-col">
         <h1 className="text-2xl font-semibold tracking-tight">Agent</h1>
         <p className="text-muted-foreground text-sm text-pretty">{standing(agent)}</p>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-1">
+      <div className="-ml-3 flex w-full shrink-0 flex-wrap items-center gap-1 md:ml-0 md:w-auto">
         {agent && <Versions agent={agent} />}
         {studioHref && <Studio studioHref={studioHref} />}
         {agent?.hasDraft && <Draft agent={agent} />}
