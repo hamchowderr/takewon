@@ -1,16 +1,11 @@
 import { type AutomationNode, nodeTypeOf, triggersOf } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  internalMutation,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
+import { internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
 import { runEnded } from "./lib/chain";
 import { approvalView } from "./lib/approvals.paid";
 import { agentToolAskOf } from "./lib/agentStep";
+import { agentHistoryOf } from "./lib/agentLog";
 import { membersOf } from "./lib/members";
 import { isMember, requireMember } from "./lib/authz";
 import { factsOf } from "./lib/facts";
@@ -333,39 +328,6 @@ export const get = query({
     };
   },
 });
-
-/**
- * What an Agent step did, for the run page: each call to the agent and each tool it used,
- * with the files each tool's jobs made; the versions it ran with; and its trace id.
- */
-async function agentHistoryOf(ctx: QueryCtx, step: Doc<"runSteps">) {
-  const log = step.agentLog ?? [];
-  const made = new Map<string, { status: Doc<"jobs">["status"]; outputs: string[] }>();
-  for (const entry of log) {
-    if (entry.kind !== "tool") continue;
-    for (const jobId of entry.jobIds) {
-      const job = await ctx.db.get(jobId);
-      if (job) made.set(jobId, { status: job.status, outputs: job.outputs });
-    }
-  }
-  return {
-    agentLog: log.length
-      ? log.map((entry) =>
-          entry.kind === "tool"
-            ? {
-                ...entry,
-                jobs: entry.jobIds.flatMap((jobId) => {
-                  const job = made.get(jobId);
-                  return job ? [{ _id: jobId, ...job }] : [];
-                }),
-              }
-            : entry,
-        )
-      : null,
-    agentRan: step.agentRan ?? null,
-    agentTraceId: step.agentTraceId ?? null,
-  };
-}
 
 /** The most jobs a step's log lists. */
 const LOG_JOBS = 100;
