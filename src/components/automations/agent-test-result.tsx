@@ -2,7 +2,7 @@
 
 import { agentToolsOf, dollarsText, getNodeType } from "@takewon/automation-core";
 
-import { StepFacts } from "./run-steps";
+import { StepFacts } from "./step-files";
 
 type AgentTestStep = {
   answer?: unknown;

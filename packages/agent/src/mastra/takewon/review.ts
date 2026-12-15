@@ -84,47 +84,60 @@ export function clock(value: number): string {
   return `${minutes}:${rest < 10 ? "0" : ""}${rest}`;
 }
 
+/** "1:02 to 1:05", or "1:02 to the end" for a span that runs off the clip. */
+const span = (start: number, end: number | null) =>
+  `${clock(start)} to ${end === null ? "the end" : clock(end)}`;
+
+/** The frames picture, and how to read it. */
+function framesLine(frames: NonNullable<ClipSense["frames"]>, image: string): string {
+  return `${image} shows ${frames.count} frames in reading order (left to right, then down), one every ${frames.every} seconds from ${clock(frames.from)}. Compare them to see movement, and a cut where the picture changes completely.`;
+}
+
+/** The cuts in the clip and the shot the moment is in. */
+function pacingLine(p: NonNullable<ClipSense["pacing"]>): string {
+  if (p.cuts === 0) return "Pacing: the clip is one continuous shot with no cuts.";
+  const cuts = `${p.cuts} cut${p.cuts === 1 ? "" : "s"} in the clip`;
+  const average =
+    p.averageShot !== null ? `, a shot lasts ${p.averageShot} seconds on average` : "";
+  const near = p.cutsNear.length ? `; cuts near it at ${p.cutsNear.map(clock).join(", ")}` : "";
+  return `Pacing: ${cuts}${average}. The moment is in a shot from ${span(p.shot.start, p.shot.end)}${near}.`;
+}
+
+/** How loud the clip is, and the quiet gaps near the moment. */
+function soundLine(s: NonNullable<ClipSense["sound"]>): string {
+  if (!s.hasAudio) return "Sound: the clip has no audio track.";
+  const parts = [
+    s.loudness !== null ? `the clip averages ${s.loudness} LUFS` : null,
+    s.loudnessAtMoment !== null
+      ? `${s.loudnessAtMoment} LUFS in the 3 seconds around the moment`
+      : null,
+  ].filter(Boolean);
+  const loudness = parts.length
+    ? `${parts.join(", ")} (social platforms play at about -14 LUFS; below about -20 sounds quiet)`
+    : "loudness could not be measured";
+  const gaps = s.quietNear.length
+    ? ` Quiet gaps nearby: ${s.quietNear.map((gap) => span(gap.start, gap.end)).join(", ")}.`
+    : " No quiet gaps near the moment.";
+  return `Sound: ${loudness}.${gaps}`;
+}
+
+/** What was said near the moment, one line each. */
+function speechLines(transcript: NonNullable<ClipSense["transcript"]>): string[] {
+  if (transcript.length === 0) return ["Speech near the moment: none was heard."];
+  return [
+    "Speech near the moment (transcribed, may have small mistakes):",
+    ...transcript.map((line) => `${clock(line.at)} ${line.text}`),
+  ];
+}
+
 /** What the toolkit measured, in words the model reads. */
 function senseLines(sense: ClipSense, framesImage: string | null): string[] {
-  const lines: string[] = [];
-  if (framesImage && sense.frames) {
-    lines.push(
-      `${framesImage} shows ${sense.frames.count} frames in reading order (left to right, then down), one every ${sense.frames.every} seconds from ${clock(sense.frames.from)}. Compare them to see movement, and a cut where the picture changes completely.`,
-    );
-  }
-  if (sense.pacing) {
-    const p = sense.pacing;
-    lines.push(
-      p.cuts === 0
-        ? "Pacing: the clip is one continuous shot with no cuts."
-        : `Pacing: ${p.cuts} cut${p.cuts === 1 ? "" : "s"} in the clip${p.averageShot !== null ? `, a shot lasts ${p.averageShot} seconds on average` : ""}. The moment is in a shot from ${clock(p.shot.start)} to ${p.shot.end === null ? "the end" : clock(p.shot.end)}${p.cutsNear.length ? `; cuts near it at ${p.cutsNear.map(clock).join(", ")}` : ""}.`,
-    );
-  }
-  if (sense.sound) {
-    const s = sense.sound;
-    if (!s.hasAudio) {
-      lines.push("Sound: the clip has no audio track.");
-    } else {
-      const parts = [
-        s.loudness !== null ? `the clip averages ${s.loudness} LUFS` : null,
-        s.loudnessAtMoment !== null
-          ? `${s.loudnessAtMoment} LUFS in the 3 seconds around the moment`
-          : null,
-      ].filter(Boolean);
-      lines.push(
-        `Sound: ${parts.length ? `${parts.join(", ")} (social platforms play at about -14 LUFS; below about -20 sounds quiet)` : "loudness could not be measured"}.${s.quietNear.length ? ` Quiet gaps nearby: ${s.quietNear.map((g) => `${clock(g.start)} to ${g.end === null ? "the end" : clock(g.end)}`).join(", ")}.` : " No quiet gaps near the moment."}`,
-      );
-    }
-  }
-  if (sense.transcript) {
-    if (sense.transcript.length === 0) {
-      lines.push("Speech near the moment: none was heard.");
-    } else {
-      lines.push("Speech near the moment (transcribed, may have small mistakes):");
-      for (const line of sense.transcript) lines.push(`${clock(line.at)} ${line.text}`);
-    }
-  }
-  return lines;
+  return [
+    ...(framesImage && sense.frames ? [framesLine(sense.frames, framesImage)] : []),
+    ...(sense.pacing ? [pacingLine(sense.pacing)] : []),
+    ...(sense.sound ? [soundLine(sense.sound)] : []),
+    ...(sense.transcript ? speechLines(sense.transcript) : []),
+  ];
 }
 
 /** The question as one message for the model. */

@@ -25,6 +25,71 @@ const ACCOUNT_SECRET = "zoom-account-webhook-secret-token";
 const PERSON_AUTH = `Basic ${btoa("zoom-client-id:zoom-client-secret")}`;
 const ACCOUNT_AUTH = `Basic ${btoa("zoom-account-client-id:zoom-account-client-secret")}`;
 
+/** Zoom's token endpoint: a code from `codes` traded once, or refresh-1 refreshed. */
+function tokenAnswer(init?: RequestInit): Response {
+  const auth = new Headers(init?.headers).get("authorization");
+  if (auth !== PERSON_AUTH && auth !== ACCOUNT_AUTH) return new Response("no", { status: 401 });
+  const form = new URLSearchParams(String(init?.body ?? ""));
+  tradedWith[form.get("code") ?? form.get("refresh_token") ?? ""] =
+    auth === ACCOUNT_AUTH ? "account" : "person";
+  if (form.get("grant_type") === "refresh_token") {
+    if (form.get("refresh_token") !== "refresh-1") return new Response("no", { status: 400 });
+    refreshes++;
+    return Response.json({
+      access_token: "access-2",
+      refresh_token: "refresh-2",
+      expires_in: 3600,
+    });
+  }
+  if (
+    !codes[form.get("code") ?? ""] ||
+    form.get("redirect_uri") !== "https://site.test/zoom/callback"
+  ) {
+    return Response.json({ error: "invalid_grant" }, { status: 400 });
+  }
+  return Response.json({
+    access_token: `access-${form.get("code")}`,
+    refresh_token: "refresh-1",
+    expires_in: 3600,
+  });
+}
+
+/** Zoom's API: who signed in, the account's users, and each one's recordings. */
+function apiAnswer(url: string, init?: RequestInit): Response | null {
+  const api = "https://api.zoom.test/v2";
+  if (url === `${api}/users/me`) {
+    const auth = String(new Headers(init?.headers).get("authorization"));
+    const code = auth.replace("Bearer access-", "");
+    return codes[code] ? Response.json(codes[code]) : new Response("no", { status: 401 });
+  }
+  if (url.startsWith(`${api}/accounts/`)) {
+    // Zoom's one-call account list is only for master accounts.
+    return Response.json(
+      { code: 200, message: "Only available for master account." },
+      { status: 400 },
+    );
+  }
+  if (url.startsWith(`${api}/users?`)) {
+    const page = new URL(url).searchParams.get("next_page_token");
+    return Response.json(
+      page
+        ? { users: [{ id: "zoom-user-somebody-else" }] }
+        : { users: [{ id: "zoom-user-admin" }], next_page_token: "page-2" },
+    );
+  }
+  if (url.startsWith(`${api}/users/zoom-user-somebody-else/recordings`)) {
+    return Response.json({ meetings: accountRecordings });
+  }
+  if (url.startsWith(`${api}/users/zoom-user-admin/recordings`) && adminRecordingsRefused) {
+    return Response.json({ code: 124, message: "Invalid access token." }, { status: 401 });
+  }
+  if (url.startsWith(`${api}/users/zoom-user-admin/recordings`)) {
+    return Response.json({ meetings: [] });
+  }
+  if (url.startsWith(`${api}/users/me/recordings`)) return Response.json({ meetings: recordings });
+  return null;
+}
+
 beforeEach(() => {
   process.env.ZOOM_CLIENT_ID = "zoom-client-id";
   process.env.ZOOM_CLIENT_SECRET = "zoom-client-secret";
@@ -42,71 +107,13 @@ beforeEach(() => {
   tradedWith = {};
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
-    const headers = new Headers(init?.headers);
-    if (url === "https://zoom.test/oauth/token") {
-      const auth = headers.get("authorization");
-      if (auth !== PERSON_AUTH && auth !== ACCOUNT_AUTH) return new Response("no", { status: 401 });
-      const form = new URLSearchParams(String(init?.body ?? ""));
-      tradedWith[form.get("code") ?? form.get("refresh_token") ?? ""] =
-        auth === ACCOUNT_AUTH ? "account" : "person";
-      if (form.get("grant_type") === "refresh_token") {
-        if (form.get("refresh_token") !== "refresh-1") return new Response("no", { status: 400 });
-        refreshes++;
-        return Response.json({
-          access_token: "access-2",
-          refresh_token: "refresh-2",
-          expires_in: 3600,
-        });
-      }
-      if (
-        !codes[form.get("code") ?? ""] ||
-        form.get("redirect_uri") !== "https://site.test/zoom/callback"
-      ) {
-        return Response.json({ error: "invalid_grant" }, { status: 400 });
-      }
-      return Response.json({
-        access_token: `access-${form.get("code")}`,
-        refresh_token: "refresh-1",
-        expires_in: 3600,
-      });
-    }
-    if (url === "https://api.zoom.test/v2/users/me") {
-      const code = String(headers.get("authorization")).replace("Bearer access-", "");
-      return codes[code] ? Response.json(codes[code]) : new Response("no", { status: 401 });
-    }
-    if (url.startsWith("https://api.zoom.test/v2/accounts/")) {
-      // Zoom's one-call account list is only for master accounts.
-      return Response.json(
-        { code: 200, message: "Only available for master account." },
-        { status: 400 },
-      );
-    }
-    if (url.startsWith("https://api.zoom.test/v2/users?")) {
-      const page = new URL(url).searchParams.get("next_page_token");
-      return Response.json(
-        page
-          ? { users: [{ id: "zoom-user-somebody-else" }] }
-          : { users: [{ id: "zoom-user-admin" }], next_page_token: "page-2" },
-      );
-    }
-    if (url.startsWith("https://api.zoom.test/v2/users/zoom-user-somebody-else/recordings")) {
-      return Response.json({ meetings: accountRecordings });
-    }
-    if (url.startsWith("https://api.zoom.test/v2/users/zoom-user-admin/recordings")) {
-      if (adminRecordingsRefused) {
-        return Response.json({ code: 124, message: "Invalid access token." }, { status: 401 });
-      }
-      return Response.json({ meetings: [] });
-    }
-    if (url.startsWith("https://api.zoom.test/v2/users/me/recordings")) {
-      return Response.json({ meetings: recordings });
-    }
+    if (url === "https://zoom.test/oauth/token") return tokenAnswer(init);
     if (url === "https://zoom.test/oauth/revoke?token=refresh-1") return Response.json({});
     if (url.startsWith("https://toolkit.example/")) {
       toolkitCalls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
       return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
     }
-    return new Response("unknown", { status: 404 });
+    return apiAnswer(url, init) ?? new Response("unknown", { status: 404 });
   });
 });
 

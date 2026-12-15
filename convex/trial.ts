@@ -2,7 +2,8 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import { bookTips } from "./trialTips";
-import { internalMutation, query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation, type MutationCtx, query } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { UNKNOWN_NETWORK } from "./lib/clientIp";
 import { emailKey } from "./lib/emailKey";
@@ -43,6 +44,76 @@ export const status = query({
 const DAY = 24 * 60 * 60 * 1000;
 const NETWORK_WINDOW = 30 * DAY;
 
+/** The owner's mailbox and network, from their sign-up or the email they gave. */
+async function ownerKeys(ctx: MutationCtx, ownerId?: string, ownerEmail?: string) {
+  const signUp = ownerId
+    ? await ctx.db
+        .query("signUps")
+        .withIndex("by_user", (q) => q.eq("userId", ownerId))
+        .first()
+    : null;
+  const mailbox = signUp?.emailKey ?? (ownerEmail ? emailKey(ownerEmail) : null);
+  const network = signUp && signUp.networkKey !== UNKNOWN_NETWORK ? signUp.networkKey : undefined;
+  return { mailbox, network };
+}
+
+/**
+ * When an earlier unbought trial from the same mailbox ends, the new team shares it: the
+ * soonest end. Null when there was none, or when any of them was bought.
+ */
+export function sharedEnd(earlier: Pick<Doc<"teamTrials">, "endsAt" | "paidAt">[]) {
+  const unpaid = earlier.filter((trial) => trial.paidAt === undefined);
+  if (unpaid.length === 0 || unpaid.length !== earlier.length) return null;
+  return Math.min(...unpaid.map((trial) => trial.endsAt));
+}
+
+/** When the new trial ends, and whether it repeats an earlier mailbox's or network's. */
+async function trialWindow(
+  ctx: MutationCtx,
+  owner: { mailbox: string | null; network?: string; startedAt: number; freshEnd: number },
+): Promise<{ endsAt: number; repeatOf?: "email" | "network" }> {
+  const { mailbox, network, startedAt } = owner;
+  if (mailbox) {
+    const earlier = await ctx.db
+      .query("teamTrials")
+      .withIndex("by_email_key", (q) => q.eq("emailKey", mailbox))
+      .take(20);
+    const shared = sharedEnd(earlier);
+    if (shared !== null) return { endsAt: shared, repeatOf: "email" };
+  }
+  if (network) {
+    const recent = await ctx.db
+      .query("teamTrials")
+      .withIndex("by_network_and_started", (q) =>
+        q.eq("networkKey", network).gte("startedAt", startedAt - NETWORK_WINDOW),
+      )
+      .take(trialsPerNetwork());
+    if (recent.length >= trialsPerNetwork()) return { endsAt: startedAt, repeatOf: "network" };
+  }
+  return { endsAt: owner.freshEnd };
+}
+
+/** Books the "ends tomorrow" and "has ended" emails, and the trial's tips. */
+async function bookReminders(
+  ctx: MutationCtx,
+  organizationId: string,
+  startedAt: number,
+  endsAt: number,
+) {
+  const reminder = { organizationId, endsAt };
+  if (endsAt - DAY > startedAt) {
+    await ctx.scheduler.runAt(endsAt - DAY, internal.email.sendTrialReminder, {
+      ...reminder,
+      kind: "ending" as const,
+    });
+  }
+  await ctx.scheduler.runAt(endsAt, internal.email.sendTrialReminder, {
+    ...reminder,
+    kind: "ended" as const,
+  });
+  await bookTips(ctx, organizationId, startedAt, endsAt);
+}
+
 /**
  * Starts a new team's trial. Called when the team is made (see `organizationHooks` in
  * auth.ts). Does nothing while trials are off, or when the team already has one.
@@ -69,40 +140,13 @@ export const begin = internalMutation({
       .unique();
     if (existing) return null;
     const startedAt = Date.now();
-    const signUp = args.ownerId
-      ? await ctx.db
-          .query("signUps")
-          .withIndex("by_user", (q) => q.eq("userId", args.ownerId!))
-          .first()
-      : null;
-    const mailbox = signUp?.emailKey ?? (args.ownerEmail ? emailKey(args.ownerEmail) : null);
-    const network = signUp && signUp.networkKey !== UNKNOWN_NETWORK ? signUp.networkKey : undefined;
-
-    let endsAt = trialEnd(startedAt, days);
-    let repeatOf: "email" | "network" | undefined;
-    if (mailbox) {
-      const earlier = await ctx.db
-        .query("teamTrials")
-        .withIndex("by_email_key", (q) => q.eq("emailKey", mailbox))
-        .take(20);
-      const unpaid = earlier.filter((trial) => trial.paidAt === undefined);
-      if (unpaid.length > 0 && unpaid.length === earlier.length) {
-        endsAt = Math.min(...unpaid.map((trial) => trial.endsAt));
-        repeatOf = "email";
-      }
-    }
-    if (!repeatOf && network) {
-      const recent = await ctx.db
-        .query("teamTrials")
-        .withIndex("by_network_and_started", (q) =>
-          q.eq("networkKey", network).gte("startedAt", startedAt - NETWORK_WINDOW),
-        )
-        .take(trialsPerNetwork());
-      if (recent.length >= trialsPerNetwork()) {
-        endsAt = startedAt;
-        repeatOf = "network";
-      }
-    }
+    const { mailbox, network } = await ownerKeys(ctx, args.ownerId, args.ownerEmail);
+    const { endsAt, repeatOf } = await trialWindow(ctx, {
+      mailbox,
+      network,
+      startedAt,
+      freshEnd: trialEnd(startedAt, days),
+    });
     await ctx.db.insert("teamTrials", {
       organizationId: args.organizationId,
       startedAt,
@@ -114,20 +158,7 @@ export const begin = internalMutation({
     });
     // A fresh trial's owner hears a day before it ends, and again when it has. A shared
     // or used-up trial was told about already, under the team that started it.
-    if (!repeatOf) {
-      const reminder = { organizationId: args.organizationId, endsAt };
-      if (endsAt - DAY > startedAt) {
-        await ctx.scheduler.runAt(endsAt - DAY, internal.email.sendTrialReminder, {
-          ...reminder,
-          kind: "ending" as const,
-        });
-      }
-      await ctx.scheduler.runAt(endsAt, internal.email.sendTrialReminder, {
-        ...reminder,
-        kind: "ended" as const,
-      });
-      await bookTips(ctx, args.organizationId, startedAt, endsAt);
-    }
+    if (!repeatOf) await bookReminders(ctx, args.organizationId, startedAt, endsAt);
     return null;
   },
 });

@@ -322,6 +322,24 @@ describe("the moments prompt", () => {
     ).toBe(false);
   });
 
+  it("writes a carousel from what is said, with the brief and no call to action", () => {
+    const prompt = momentsPrompt(
+      momentsRequest.parse({
+        kind: "carousel",
+        title: "Growth talk",
+        duration: 120,
+        transcript: "[0:00] We grew revenue 40 percent.",
+        settings: { slides: 6, lookFor: "growth" },
+        brief: "Keep it upbeat.",
+      }),
+    );
+    expect(prompt).toContain("Keep it upbeat.");
+    expect(prompt).toContain("Write a carousel from this recording: 6 slides");
+    expect(prompt).toContain("The call to action at the end is added for you");
+    expect(prompt).toContain("What the carousel should be about: growth");
+    expect(prompt).toContain('{"hook":{"title":"…","body":"…","said":"…"}');
+  });
+
   it("writes times as minutes and seconds", () => {
     expect(clockTime(0)).toBe("0:00");
     expect(clockTime(65.9)).toBe("1:05");

@@ -221,8 +221,142 @@ export function momentsPrompt(request: MomentsRequest): string {
   return `${recording}\n\n${ask}`;
 }
 
-/** What this question asks, without the transcript. */
-function momentsAsk(request: MomentsRequest): string {
+/** One kind of question the agent is asked about a recording. */
+type Ask<K extends MomentsRequest["kind"]> = Extract<MomentsRequest, { kind: K }>;
+
+/** Picking moments to post as clips, and how to rate them. */
+function momentsLines(request: Ask<"moments">): string[] {
+  const s = request.settings;
+  const lines: string[] = [];
+  // A few more than asked for, best first, so a pick that cannot be used still leaves enough.
+  const ask = Math.min(s.count + 3, 25);
+  lines.push(
+    "",
+    `Pick up to ${ask} moments to post as clips on ${s.platform || "social media"}, best first. The team will use the best ${s.count}.`,
+    `Each moment runs ${s.minSeconds} to ${s.maxSeconds} seconds: judge it from the times of the lines it covers. Moments never overlap.`,
+    "A good moment stands on its own for someone who has not seen the rest: it opens with a line that makes people stay, makes one clear point or tells one story, and ends when that point lands, not in the middle of a thought.",
+  );
+  if (s.topics.trim()) lines.push(`Favour these subjects: ${s.topics.trim()}`);
+  if (s.lookFor.trim()) lines.push(`What makes a good moment for this team: ${s.lookFor.trim()}`);
+  if (request.avoid.length > 0) {
+    lines.push(
+      `These parts were already made into clips, so pick nothing that overlaps them: ${request.avoid
+        .map((part) => `${clockTime(part.start)} to ${clockTime(part.end)}`)
+        .join(", ")}.`,
+    );
+  }
+  lines.push(
+    "",
+    "",
+    `Rate each moment from 1 to 10 on four things, as a short-video editor would before posting it on ${s.platform || "social media"}:`,
+    "- hook: do its first seconds make someone stop scrolling, and do they say what the clip is about?",
+    "- flow: does it make one point or tell one story from start to finish, and end where it lands?",
+    "- value: does it teach, move or entertain someone who has seen nothing else of the recording?",
+    `- fit: does it suit ${s.platform || "the platform"}${s.topics.trim() || s.lookFor.trim() ? " and what the team asked for above" : ""}?`,
+    "Be strict and use the whole range: most moments are a 5 to 7, and a 9 or 10 is rare. Rate each moment on its own, not against the others. List the moments best first by these ratings.",
+    "",
+    'Answer as {"moments":[{"start":"…","end":"…","title":"…","why":"…","score":{"hook":7,"flow":8,"value":6,"fit":7}}]}: start is the moment\'s first 5 to 12 words and end is its last 5 to 12 words, each copied exactly from the transcript; the clip runs from the first word of start to the last word of end, so pick end where the moment really finishes, not after its first sentence. title is a short title for the clip, at most 8 words; why is one sentence on why it works.',
+  );
+  return lines;
+}
+
+/** Planning motion graphics beats. */
+function motionLines(request: Ask<"motion">): string[] {
+  const s = request.settings;
+  const lines: string[] = [];
+  const pieces: Record<string, string> = {
+    keyword:
+      "keyword: one word or a short phrase slams onto the screen as it is said (text is the word or phrase, at most 4 words)",
+    stat: 'stat: a number that is said, shown big with what it counts (text is the figure as written, such as "40%" or "$12,000"; subtitle is what it counts, at most 5 words)',
+    quote:
+      "quote: a line worth repeating shown as a quote card (quote is the whole line; text is left empty)",
+    chapter:
+      "chapter: a band with a short name for the part that starts here (text is the name, at most 5 words)",
+    transition:
+      "transition: a quick wipe where the talk moves on to something new (text is left empty)",
+  };
+  lines.push(
+    "",
+    `Plan motion graphics for this video: up to ${s.count} beats, each a designed piece drawn over the video as the words are said. The opening title, the speaker's name and the ending are added for you; plan only what goes between them.`,
+    "Pieces you can use:",
+    ...s.pieces.map((piece) => `- ${pieces[piece]}`),
+    `Keep at least ${s.gap} seconds between two beats, and leave stretches clear: fewer, stronger beats beat many weak ones. Put beats where they help someone watching with the sound off follow the point, and never on filler.`,
+    s.showsUnsaid
+      ? "A keyword may sum up the point in your own words."
+      : "A keyword uses only words said in its quote.",
+  );
+  if (s.look) lines.push(`The look is ${s.look}.`);
+  if (s.sounds) {
+    lines.push(
+      `Give each beat the sound it comes in with, from: ${MOTION_SOUNDS}, or "none". Leave sound empty for the piece's usual sound. Use few loud ones (impact, riser).`,
+    );
+  }
+  if (s.notes.trim()) lines.push("The team's style notes:", s.notes.trim());
+  if (s.lookFor.trim()) lines.push(`What the graphics should bring out: ${s.lookFor.trim()}`);
+  lines.push(
+    "",
+    'For each beat, quote the words said just as it should come in (3 to 12 words; for a quote card, the whole line). Answer as {"beats":[{"quote":"…","piece":"…","text":"…","subtitle":"…","sound":"…"}]}, in the order they are said.',
+  );
+  return lines;
+}
+
+/** Writing a carousel from what is said. */
+function carouselLines(request: Ask<"carousel">): string[] {
+  const s = request.settings;
+  const lines: string[] = [];
+  lines.push(
+    "",
+    `Write a carousel from this recording: ${s.slides} slides to swipe through on Instagram or LinkedIn, made only from what is said in it. The call to action at the end is added for you; do not write one.`,
+    "The first slide is the hook: a short headline (at most 10 words) that makes someone stop scrolling and promises what the slides give. Then one idea a slide, in an order that builds, each one clear to someone who has not seen the recording.",
+    'Each slide after the hook is one of: "point" (a title of at most 10 words and a body of one or two short sentences), "list" (a title and 3 to 5 short items), "quote" (a line worth repeating, said word for word: its title is that line), or "number" (a figure that is said, such as "73%", with a title saying what it counts). Use few quotes and numbers, and only where the recording has them.',
+    "Write titles and bodies in plain words, in the speaker's own voice where you can; never add facts, names or numbers that are not said.",
+    'For every slide, "said" is the words said that it was made from (5 to 30 words), copied exactly from the transcript. A slide whose "said" is not in the transcript word for word is thrown away, and so is a quote whose title is not inside its "said", or a number whose figure is not.',
+  );
+  if (s.lookFor.trim()) lines.push(`What the carousel should be about: ${s.lookFor.trim()}`);
+  lines.push(
+    "",
+    'Answer as {"hook":{"title":"…","body":"…","said":"…"},"slides":[{"kind":"point","title":"…","body":"…","items":["…"],"number":"…","said":"…"}]}, with the slides in the order they are swiped. Leave out the fields a kind does not use; body on the hook is optional.',
+  );
+  return lines;
+}
+
+/** Planning B-Roll cutaways. */
+function brollLines(request: Ask<"broll">): string[] {
+  const s = request.settings;
+  const lines: string[] = [];
+  lines.push(
+    "",
+    `Plan B-Roll for this talking-head video: up to ${s.count} short cutaways, each a few seconds of footage shown while the speaker keeps talking.`,
+    "Pick the moments where showing something helps: a place, an object, an action or an idea that can be filmed or found as stock footage. Skip moments that are about feelings or opinions with nothing to show, and keep the strongest lines of the speaker on their face.",
+    `No cutaway in the first ${s.skipOpening} seconds. Keep at least ${s.gap} seconds between cutaways.`,
+    'For each one, quote the words said just as the cutaway should start (3 to 10 words) and say in a few plain words what the footage should show, as you would search a stock site: "a cluttered home garage", not "his early days".',
+  );
+  if (s.lookFor.trim()) lines.push(`What the cutaways should favour: ${s.lookFor.trim()}`);
+  lines.push("", 'Answer as {"cutaways":[{"quote":"…","show":"…"}]}, in the order they are said.');
+  return lines;
+}
+
+/** Grouping the recording into chapters. */
+function chapterLines(request: Ask<"chapters">): string[] {
+  const s = request.settings;
+  const lines: string[] = [];
+  lines.push(
+    "",
+    s.count > 0
+      ? `Group the recording into at most ${s.count} chapters by topic, in order.`
+      : "Group the recording into chapters by topic, in order: as many as its topics need, usually one every few minutes, and none shorter than 10 seconds.",
+    "The first chapter starts at the beginning.",
+    s.bullets > 0
+      ? `For each chapter give a short title (at most 6 words), its opening (the first 6 to 12 words of the chapter, copied exactly from the transcript) and ${s.bullets} short bullets of show notes saying what is covered.`
+      : "For each chapter give a short title (at most 6 words) and its opening (the first 6 to 12 words of the chapter, copied exactly from the transcript).",
+    "",
+    'Answer as {"chapters":[{"title":"…","opening":"…","bullets":["…"]}]}.',
+  );
+  return lines;
+}
+
+/** The team's house rules and this video's brief, when they have them. */
+function teamLines(request: MomentsRequest): string[] {
   const lines: string[] = [];
   if (request.houseRules.trim()) {
     lines.push("The team's house rules:", request.houseRules.trim(), "");
@@ -234,117 +368,28 @@ function momentsAsk(request: MomentsRequest): string {
       request.brief.trim(),
     );
   }
-  if (request.kind === "moments") {
-    const s = request.settings;
-    // A few more than asked for, best first, so a pick that cannot be used still leaves enough.
-    const ask = Math.min(s.count + 3, 25);
-    lines.push(
-      "",
-      `Pick up to ${ask} moments to post as clips on ${s.platform || "social media"}, best first. The team will use the best ${s.count}.`,
-      `Each moment runs ${s.minSeconds} to ${s.maxSeconds} seconds: judge it from the times of the lines it covers. Moments never overlap.`,
-      "A good moment stands on its own for someone who has not seen the rest: it opens with a line that makes people stay, makes one clear point or tells one story, and ends when that point lands, not in the middle of a thought.",
-    );
-    if (s.topics.trim()) lines.push(`Favour these subjects: ${s.topics.trim()}`);
-    if (s.lookFor.trim()) lines.push(`What makes a good moment for this team: ${s.lookFor.trim()}`);
-    if (request.avoid.length > 0) {
-      lines.push(
-        `These parts were already made into clips, so pick nothing that overlaps them: ${request.avoid
-          .map((part) => `${clockTime(part.start)} to ${clockTime(part.end)}`)
-          .join(", ")}.`,
-      );
-    }
-    lines.push(
-      "",
-      "",
-      `Rate each moment from 1 to 10 on four things, as a short-video editor would before posting it on ${s.platform || "social media"}:`,
-      "- hook: do its first seconds make someone stop scrolling, and do they say what the clip is about?",
-      "- flow: does it make one point or tell one story from start to finish, and end where it lands?",
-      "- value: does it teach, move or entertain someone who has seen nothing else of the recording?",
-      `- fit: does it suit ${s.platform || "the platform"}${s.topics.trim() || s.lookFor.trim() ? " and what the team asked for above" : ""}?`,
-      "Be strict and use the whole range: most moments are a 5 to 7, and a 9 or 10 is rare. Rate each moment on its own, not against the others. List the moments best first by these ratings.",
-      "",
-      'Answer as {"moments":[{"start":"…","end":"…","title":"…","why":"…","score":{"hook":7,"flow":8,"value":6,"fit":7}}]}: start is the moment\'s first 5 to 12 words and end is its last 5 to 12 words, each copied exactly from the transcript; the clip runs from the first word of start to the last word of end, so pick end where the moment really finishes, not after its first sentence. title is a short title for the clip, at most 8 words; why is one sentence on why it works.',
-    );
-  } else if (request.kind === "motion") {
-    const s = request.settings;
-    const pieces: Record<string, string> = {
-      keyword:
-        "keyword: one word or a short phrase slams onto the screen as it is said (text is the word or phrase, at most 4 words)",
-      stat: 'stat: a number that is said, shown big with what it counts (text is the figure as written, such as "40%" or "$12,000"; subtitle is what it counts, at most 5 words)',
-      quote:
-        "quote: a line worth repeating shown as a quote card (quote is the whole line; text is left empty)",
-      chapter:
-        "chapter: a band with a short name for the part that starts here (text is the name, at most 5 words)",
-      transition:
-        "transition: a quick wipe where the talk moves on to something new (text is left empty)",
-    };
-    lines.push(
-      "",
-      `Plan motion graphics for this video: up to ${s.count} beats, each a designed piece drawn over the video as the words are said. The opening title, the speaker's name and the ending are added for you; plan only what goes between them.`,
-      "Pieces you can use:",
-      ...s.pieces.map((piece) => `- ${pieces[piece]}`),
-      `Keep at least ${s.gap} seconds between two beats, and leave stretches clear: fewer, stronger beats beat many weak ones. Put beats where they help someone watching with the sound off follow the point, and never on filler.`,
-      s.showsUnsaid
-        ? "A keyword may sum up the point in your own words."
-        : "A keyword uses only words said in its quote.",
-    );
-    if (s.look) lines.push(`The look is ${s.look}.`);
-    if (s.sounds) {
-      lines.push(
-        `Give each beat the sound it comes in with, from: ${MOTION_SOUNDS}, or "none". Leave sound empty for the piece's usual sound. Use few loud ones (impact, riser).`,
-      );
-    }
-    if (s.notes.trim()) lines.push("The team's style notes:", s.notes.trim());
-    if (s.lookFor.trim()) lines.push(`What the graphics should bring out: ${s.lookFor.trim()}`);
-    lines.push(
-      "",
-      'For each beat, quote the words said just as it should come in (3 to 12 words; for a quote card, the whole line). Answer as {"beats":[{"quote":"…","piece":"…","text":"…","subtitle":"…","sound":"…"}]}, in the order they are said.',
-    );
-  } else if (request.kind === "carousel") {
-    const s = request.settings;
-    lines.push(
-      "",
-      `Write a carousel from this recording: ${s.slides} slides to swipe through on Instagram or LinkedIn, made only from what is said in it. The call to action at the end is added for you; do not write one.`,
-      "The first slide is the hook: a short headline (at most 10 words) that makes someone stop scrolling and promises what the slides give. Then one idea a slide, in an order that builds, each one clear to someone who has not seen the recording.",
-      'Each slide after the hook is one of: "point" (a title of at most 10 words and a body of one or two short sentences), "list" (a title and 3 to 5 short items), "quote" (a line worth repeating, said word for word: its title is that line), or "number" (a figure that is said, such as "73%", with a title saying what it counts). Use few quotes and numbers, and only where the recording has them.',
-      "Write titles and bodies in plain words, in the speaker's own voice where you can; never add facts, names or numbers that are not said.",
-      'For every slide, "said" is the words said that it was made from (5 to 30 words), copied exactly from the transcript. A slide whose "said" is not in the transcript word for word is thrown away, and so is a quote whose title is not inside its "said", or a number whose figure is not.',
-    );
-    if (s.lookFor.trim()) lines.push(`What the carousel should be about: ${s.lookFor.trim()}`);
-    lines.push(
-      "",
-      'Answer as {"hook":{"title":"…","body":"…","said":"…"},"slides":[{"kind":"point","title":"…","body":"…","items":["…"],"number":"…","said":"…"}]}, with the slides in the order they are swiped. Leave out the fields a kind does not use; body on the hook is optional.',
-    );
-  } else if (request.kind === "broll") {
-    const s = request.settings;
-    lines.push(
-      "",
-      `Plan B-Roll for this talking-head video: up to ${s.count} short cutaways, each a few seconds of footage shown while the speaker keeps talking.`,
-      "Pick the moments where showing something helps: a place, an object, an action or an idea that can be filmed or found as stock footage. Skip moments that are about feelings or opinions with nothing to show, and keep the strongest lines of the speaker on their face.",
-      `No cutaway in the first ${s.skipOpening} seconds. Keep at least ${s.gap} seconds between cutaways.`,
-      'For each one, quote the words said just as the cutaway should start (3 to 10 words) and say in a few plain words what the footage should show, as you would search a stock site: "a cluttered home garage", not "his early days".',
-    );
-    if (s.lookFor.trim()) lines.push(`What the cutaways should favour: ${s.lookFor.trim()}`);
-    lines.push(
-      "",
-      'Answer as {"cutaways":[{"quote":"…","show":"…"}]}, in the order they are said.',
-    );
-  } else {
-    const s = request.settings;
-    lines.push(
-      "",
-      s.count > 0
-        ? `Group the recording into at most ${s.count} chapters by topic, in order.`
-        : "Group the recording into chapters by topic, in order: as many as its topics need, usually one every few minutes, and none shorter than 10 seconds.",
-      "The first chapter starts at the beginning.",
-      s.bullets > 0
-        ? `For each chapter give a short title (at most 6 words), its opening (the first 6 to 12 words of the chapter, copied exactly from the transcript) and ${s.bullets} short bullets of show notes saying what is covered.`
-        : "For each chapter give a short title (at most 6 words) and its opening (the first 6 to 12 words of the chapter, copied exactly from the transcript).",
-      "",
-      'Answer as {"chapters":[{"title":"…","opening":"…","bullets":["…"]}]}.',
-    );
+  return lines;
+}
+
+/** The question for each kind of request. */
+function kindLines(request: MomentsRequest): string[] {
+  switch (request.kind) {
+    case "moments":
+      return momentsLines(request);
+    case "motion":
+      return motionLines(request);
+    case "carousel":
+      return carouselLines(request);
+    case "broll":
+      return brollLines(request);
+    case "chapters":
+      return chapterLines(request);
   }
-  return lines.join("\n").trim();
+}
+
+/** What this question asks, without the transcript. */
+function momentsAsk(request: MomentsRequest): string {
+  return [...teamLines(request), ...kindLines(request)].join("\n").trim();
 }
 
 /** What one answer used, in the names the dashboard reads (convex/moments.ts there). */

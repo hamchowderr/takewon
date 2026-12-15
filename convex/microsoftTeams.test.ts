@@ -35,6 +35,69 @@ function idToken(claims: object) {
   return `${base64url("{}")}.${base64url(JSON.stringify(claims))}.sig`;
 }
 
+/** Microsoft's sign-in and Graph, for the people in `codes`. Null for other addresses. */
+function microsoftAnswer(url: string, auth: string, init?: RequestInit): Response | null {
+  const signedIn = codes[auth.replace("Bearer access-", "")];
+  if (url === "https://login.test/common/oauth2/v2.0/token") {
+    const form = new URLSearchParams(String(init?.body ?? ""));
+    const found = codes[form.get("code") ?? ""];
+    if (!found || form.get("client_secret") !== "a-microsoft-secret") {
+      return Response.json({ error: "invalid_grant" }, { status: 400 });
+    }
+    return Response.json({
+      access_token: `access-${form.get("code")}`,
+      id_token: idToken({ tid: found.tid, oid: found.id }),
+    });
+  }
+  if (url === "https://graph.test/v1.0/me") {
+    return signedIn
+      ? Response.json({ id: signedIn.id, displayName: signedIn.displayName })
+      : new Response("no", { status: 401 });
+  }
+  if (url.startsWith("https://graph.test/v1.0/organization")) {
+    return Response.json({ value: [{ id: signedIn?.tid, displayName: "Salt House Media" }] });
+  }
+  return null;
+}
+
+/** The Teams bot service: its sign-in, the team, its channels and conversations. */
+function botAnswer(url: string, auth: string, init?: RequestInit): Response | null {
+  const body = () => JSON.parse(String(init?.body ?? "{}"));
+  if (url === "https://login.test/botframework.com/oauth2/v2.0/token") {
+    const form = new URLSearchParams(String(init?.body ?? ""));
+    return form.get("client_secret") === "a-bot-password"
+      ? Response.json({ access_token: "bot-token" })
+      : Response.json({ error: "invalid_client" }, { status: 401 });
+  }
+  const team = `${SERVICE}/v3/teams/${encodeURIComponent(TEAM_ID)}`;
+  if (url === team || url === `${team}/conversations`) {
+    if (auth !== "Bearer bot-token") return new Response("no", { status: 401 });
+    return url === team
+      ? Response.json({ id: TEAM_ID, name: "Video team" })
+      : Response.json({
+          conversations: [
+            { id: TEAM_ID, name: null },
+            { id: "19:edits@thread.tacv2", name: "Edits" },
+          ],
+        });
+  }
+  // Teams opening a member's 1:1 chat with the bot, from their Microsoft account.
+  if (url === `${SERVICE}/v3/conversations` || url === `${GLOBAL}v3/conversations`) {
+    const asked = body();
+    started.push({ url, body: asked });
+    if (notInstalled) return Response.json({ error: { code: "Forbidden" } }, { status: 403 });
+    return Response.json({ id: `a:chat-${asked.members[0].id}` });
+  }
+  if (
+    url.startsWith(`${GLOBAL}v3/conversations/`) ||
+    url.startsWith(`${SERVICE}/v3/conversations/`)
+  ) {
+    posted.push({ url, method: init?.method ?? "GET", body: body() });
+    return Response.json({ id: `activity-${posted.length}` });
+  }
+  return null;
+}
+
 beforeEach(() => {
   process.env.MASTRA_JWT_SECRET = SECRET;
   process.env.MICROSOFT_CLIENT_ID = "c4d4ec4e-0000-0000-0000-000000000001";
@@ -52,70 +115,11 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
     const auth = new Headers(init?.headers).get("authorization") ?? "";
-    if (url === "https://login.test/common/oauth2/v2.0/token") {
-      const form = new URLSearchParams(String(init?.body ?? ""));
-      const found = codes[form.get("code") ?? ""];
-      if (!found || form.get("client_secret") !== "a-microsoft-secret") {
-        return Response.json({ error: "invalid_grant" }, { status: 400 });
-      }
-      return Response.json({
-        access_token: `access-${form.get("code")}`,
-        id_token: idToken({ tid: found.tid, oid: found.id }),
-      });
-    }
-    if (url === "https://graph.test/v1.0/me") {
-      const found = codes[auth.replace("Bearer access-", "")];
-      return found
-        ? Response.json({ id: found.id, displayName: found.displayName })
-        : new Response("no", { status: 401 });
-    }
-    if (url.startsWith("https://graph.test/v1.0/organization")) {
-      const found = codes[auth.replace("Bearer access-", "")];
-      return Response.json({ value: [{ id: found?.tid, displayName: "Salt House Media" }] });
-    }
-    if (url === "https://login.test/botframework.com/oauth2/v2.0/token") {
-      const form = new URLSearchParams(String(init?.body ?? ""));
-      return form.get("client_secret") === "a-bot-password"
-        ? Response.json({ access_token: "bot-token" })
-        : Response.json({ error: "invalid_client" }, { status: 401 });
-    }
-    if (url === `${SERVICE}/v3/teams/${encodeURIComponent(TEAM_ID)}`) {
-      if (auth !== "Bearer bot-token") return new Response("no", { status: 401 });
-      return Response.json({ id: TEAM_ID, name: "Video team" });
-    }
-    if (url === `${SERVICE}/v3/teams/${encodeURIComponent(TEAM_ID)}/conversations`) {
-      if (auth !== "Bearer bot-token") return new Response("no", { status: 401 });
-      return Response.json({
-        conversations: [
-          { id: TEAM_ID, name: null },
-          { id: "19:edits@thread.tacv2", name: "Edits" },
-        ],
-      });
-    }
-    // Teams opening a member's 1:1 chat with the bot, from their Microsoft account.
-    if (url === `${SERVICE}/v3/conversations` || url === `${GLOBAL}v3/conversations`) {
-      const body = JSON.parse(String(init?.body ?? "{}"));
-      started.push({ url, body });
-      if (notInstalled) return Response.json({ error: { code: "Forbidden" } }, { status: 403 });
-      return Response.json({ id: `a:chat-${body.members[0].id}` });
-    }
-    if (url.startsWith(`${GLOBAL}v3/conversations/`)) {
-      posted.push({
-        url,
-        method: init?.method ?? "GET",
-        body: JSON.parse(String(init?.body ?? "{}")),
-      });
-      return Response.json({ id: `activity-${posted.length}` });
-    }
-    if (url.startsWith(`${SERVICE}/v3/conversations/`)) {
-      posted.push({
-        url,
-        method: init?.method ?? "GET",
-        body: JSON.parse(String(init?.body ?? "{}")),
-      });
-      return Response.json({ id: `activity-${posted.length}` });
-    }
-    return new Response("unknown", { status: 404 });
+    return (
+      microsoftAnswer(url, auth, init) ??
+      botAnswer(url, auth, init) ??
+      new Response("unknown", { status: 404 })
+    );
   });
 });
 

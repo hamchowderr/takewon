@@ -50,6 +50,67 @@ function length(seconds: number): string {
   return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)} min ${whole % 60} s`;
 }
 
+/** Whether a step of each kind has picked anything to show yet. */
+const HAS_PICKS: Partial<Record<AutomationNode["kind"], (step: RunStep) => boolean>> = {
+  moments: (step) => Boolean(step.moments?.length),
+  chapters: (step) => Boolean(step.chapters?.length),
+  broll: (step) => Boolean(step.cutaways?.length),
+  cleanup: (step) => Boolean(step.cleaned?.length),
+  "footage-check": (step) => Boolean(step.footage?.files.length),
+  subtitles: (step) => step.status === "done" && Boolean(step.subtitles?.length),
+};
+
+/** A step's picks are shown once its kind has picked something, or it has disclosures. */
+export function hasPicks(kind: AutomationNode["kind"], step: RunStep): boolean {
+  return HAS_PICKS[kind]?.(step) === true || Boolean(step.disclosures?.length);
+}
+
+/** The section for one step's picks, by the kind of step. */
+function PickSection({
+  node,
+  step,
+  run,
+  busy,
+  onFindMore,
+}: {
+  node: AutomationNode;
+  step: RunStep;
+  run: RunDetails;
+  busy: boolean;
+  onFindMore: () => void;
+}) {
+  const title = nodeTitle(node);
+  switch (node.kind) {
+    case "moments": {
+      const active = run.status === "running" || run.status === "waiting";
+      return (
+        <MomentsSection
+          title={title}
+          shape={clipShape(node, run.nodes as AutomationNode[], run.edges as AutomationEdge[])}
+          step={step}
+          canFindMore={!active && !run.testOf}
+          busy={busy}
+          onFindMore={onFindMore}
+        />
+      );
+    }
+    case "broll":
+      return <CutawaysSection title={title} step={step} />;
+    case "cleanup":
+      return <CleanupSection title={title} step={step} />;
+    case "footage-check":
+      return <FootageSection title={title} step={step} />;
+    case "subtitles":
+      return <SubtitlesSection title={title} step={step} />;
+    default:
+      return step.disclosures?.length ? (
+        <DisclosureSection title={title} step={step} />
+      ) : (
+        <ChaptersSection title={title} step={step} />
+      );
+  }
+}
+
 /**
  * What the Best Moments and Chapters steps of a run picked: the moments with their clips,
  * and the chapters to copy into a description or download as show notes. Nothing shows
@@ -66,49 +127,23 @@ export function PicksPanel({
   onFindMore: () => void;
 }) {
   const nodes = run.nodes as AutomationNode[];
-  const active = run.status === "running" || run.status === "waiting";
   const shown = run.steps.flatMap((step) => {
     const node = nodes.find((candidate) => candidate.id === step.nodeId);
-    if (!node) return [];
-    if (node.kind === "moments" && step.moments?.length) return [{ node, step }];
-    if (node.kind === "chapters" && step.chapters?.length) return [{ node, step }];
-    if (node.kind === "broll" && step.cutaways?.length) return [{ node, step }];
-    if (node.kind === "cleanup" && step.cleaned?.length) return [{ node, step }];
-    if (node.kind === "footage-check" && step.footage?.files.length) return [{ node, step }];
-    if (node.kind === "subtitles" && step.status === "done" && step.subtitles?.length) {
-      return [{ node, step }];
-    }
-    if (step.disclosures?.length) return [{ node, step }];
-    return [];
+    return node && hasPicks(node.kind, step) ? [{ node, step }] : [];
   });
   if (shown.length === 0) return null;
   return (
     <div className="grid gap-4">
-      {shown.map(({ node, step }) =>
-        node.kind === "moments" ? (
-          <MomentsSection
-            key={step._id}
-            title={nodeTitle(node)}
-            shape={clipShape(node, nodes, run.edges as AutomationEdge[])}
-            step={step}
-            canFindMore={!active && !run.testOf}
-            busy={busy}
-            onFindMore={onFindMore}
-          />
-        ) : node.kind === "broll" ? (
-          <CutawaysSection key={step._id} title={nodeTitle(node)} step={step} />
-        ) : node.kind === "cleanup" ? (
-          <CleanupSection key={step._id} title={nodeTitle(node)} step={step} />
-        ) : node.kind === "footage-check" ? (
-          <FootageSection key={step._id} title={nodeTitle(node)} step={step} />
-        ) : node.kind === "subtitles" ? (
-          <SubtitlesSection key={step._id} title={nodeTitle(node)} step={step} />
-        ) : step.disclosures?.length ? (
-          <DisclosureSection key={step._id} title={nodeTitle(node)} step={step} />
-        ) : (
-          <ChaptersSection key={step._id} title={nodeTitle(node)} step={step} />
-        ),
-      )}
+      {shown.map(({ node, step }) => (
+        <PickSection
+          key={step._id}
+          node={node}
+          step={step}
+          run={run}
+          busy={busy}
+          onFindMore={onFindMore}
+        />
+      ))}
     </div>
   );
 }

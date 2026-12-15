@@ -147,6 +147,11 @@ type WorkThreadsConfig = {
   }) => boolean;
 };
 
+type EventOf<K extends AgentControllerEvent["type"]> = Extract<AgentControllerEvent, { type: K }>;
+
+/** What a work thread does on each kind of event from its Session. */
+type Handlers = { [K in AgentControllerEvent["type"]]?: (event: EventOf<K>) => void };
+
 type Tracked = {
   session: Session;
   /** Stops following the Session. */
@@ -379,121 +384,136 @@ export function createWorkThreads(config: WorkThreadsConfig) {
         // A failed status save or report must not stop the next one.
       });
     };
-    tracked.unsubscribe = session.subscribe((event: AgentControllerEvent) => {
-      switch (event.type) {
-        case "agent_start": {
-          clearTimeout(idleTimers.get(threadId));
-          tracked.lastReply = "";
-          tracked.waitingOn = undefined;
-          // A run the kit queued (a brief, a message from the main chat) is reported.
-          tracked.runMessages = [];
-          if (tracked.pending.shift()) tracked.background = true;
-          // The person started a queued thread from the thread itself: its brief runs next,
-          // and it no longer waits for a slot.
-          const waiting = queued.get(threadId);
-          if (waiting) {
-            queued.delete(threadId);
-            send(
-              threadId,
-              resourceId,
-              tracked,
-              waiting.brief,
-              contextFor(waiting.requestContext, waiting.info),
-            );
-          }
-          // A new run takes the thread out of Resolved, and what it waited on is past.
-          later(() => save(threadId, { status: "working", latest: undefined }));
-          break;
-        }
-        case "task_updated": {
-          const tasks = tasksOf(event.tasks);
-          const doing = (event.tasks as Array<{ status?: string; activeForm?: string }>).find(
-            (t) => t.status === "in_progress",
-          );
-          later(() =>
-            save(threadId, {
-              tasks: tasks.length ? tasks : undefined,
-              ...(doing?.activeForm ? { latest: line(doing.activeForm) } : {}),
-            }),
-          );
-          break;
-        }
-        case "message_end": {
-          // The display state still holds the finished message here.
-          const finished = session.displayState.get().currentMessage;
-          if (finished) tracked.runMessages.push(finished);
-          const text = messageText(finished);
-          if (text) tracked.lastReply = text;
-          break;
-        }
-        case "tool_end":
-          // A call it waited on was decided and ran: it is working again.
-          if (tracked.waitingOn) {
-            tracked.waitingOn = undefined;
-            later(() => save(threadId, { status: "working", latest: undefined }));
-          }
-          break;
-        case "tool_approval_required":
-          tracked.waitingOn = `it is waiting for your OK to run ${event.toolName}.`;
-          later(async () => {
-            await setStatus(threadId, "needs_you", `Waiting for your OK to run ${event.toolName}`);
-            if (tracked.background) {
-              await report(threadId, "needs_you", tracked.waitingOn, [...tracked.runMessages]);
-            }
-            await drain(resourceId);
-          });
-          break;
-        case "tool_suspended": {
-          const question = (event.suspendPayload as { question?: unknown } | undefined)?.question;
-          tracked.waitingOn =
-            typeof question === "string" && question
-              ? `it asked "${excerpt(question)}"`
-              : "it is waiting for your answer.";
-          break;
-        }
-        case "agent_end": {
-          const reason = event.reason;
-          if (reason === "suspended") {
-            // A question ends the run; the answer resumes it from the thread itself.
-            const waitingOn = tracked.waitingOn;
-            const { background } = tracked;
-            const seen = [...tracked.runMessages];
-            tracked.background = false;
-            later(async () => {
-              await setStatus(threadId, "needs_you", waitingLine(waitingOn));
-              if (background) await report(threadId, "needs_you", waitingOn, seen);
-              await drain(resourceId);
-            });
-          } else if (reason === "error") {
-            const { background } = tracked;
-            const seen = [...tracked.runMessages];
-            tracked.background = false;
-            later(async () => {
-              await setStatus(threadId, "failed", "Stopped with an error");
-              if (background) await report(threadId, "failed", undefined, seen);
-              await drain(resourceId);
-            });
-          } else {
-            const { background } = tracked;
-            const seen = [...tracked.runMessages];
-            const reply = tracked.lastReply;
-            tracked.background = false;
-            // A Stop stops what the kit queued behind the run too.
-            if (reason === "aborted") tracked.pending = [];
-            later(async () => {
-              if (reason === "aborted") await setStatus(threadId, "stopped", "Stopped");
-              else await setStatus(threadId, "done", reply ? line(reply) : "Done");
-              if (background && reason !== "aborted") await report(threadId, "done", reply, seen);
-              await drain(resourceId);
-            });
-          }
-          if (reason !== "suspended") releaseWhenIdle(threadId, resourceId, tracked);
-          break;
-        }
-        default:
-          break;
+    /** Takes what the run has seen so far, and ends its reporting back to the main chat. */
+    const takeRun = () => {
+      const run = { background: tracked.background, seen: [...tracked.runMessages] };
+      tracked.background = false;
+      return run;
+    };
+    const onStart = () => {
+      clearTimeout(idleTimers.get(threadId));
+      tracked.lastReply = "";
+      tracked.waitingOn = undefined;
+      // A run the kit queued (a brief, a message from the main chat) is reported.
+      tracked.runMessages = [];
+      if (tracked.pending.shift()) tracked.background = true;
+      // The person started a queued thread from the thread itself: its brief runs next,
+      // and it no longer waits for a slot.
+      const waiting = queued.get(threadId);
+      if (waiting) {
+        queued.delete(threadId);
+        send(
+          threadId,
+          resourceId,
+          tracked,
+          waiting.brief,
+          contextFor(waiting.requestContext, waiting.info),
+        );
       }
-    });
+      // A new run takes the thread out of Resolved, and what it waited on is past.
+      later(() => save(threadId, { status: "working", latest: undefined }));
+    };
+    const onTasks = (event: EventOf<"task_updated">) => {
+      const tasks = tasksOf(event.tasks);
+      const doing = (event.tasks as Array<{ status?: string; activeForm?: string }>).find(
+        (t) => t.status === "in_progress",
+      );
+      later(() =>
+        save(threadId, {
+          tasks: tasks.length ? tasks : undefined,
+          ...(doing?.activeForm ? { latest: line(doing.activeForm) } : {}),
+        }),
+      );
+    };
+    const onMessageEnd = () => {
+      // The display state still holds the finished message here.
+      const finished = session.displayState.get().currentMessage;
+      if (finished) tracked.runMessages.push(finished);
+      const text = messageText(finished);
+      if (text) tracked.lastReply = text;
+    };
+    const onToolEnd = () => {
+      // A call it waited on was decided and ran: it is working again.
+      if (!tracked.waitingOn) return;
+      tracked.waitingOn = undefined;
+      later(() => save(threadId, { status: "working", latest: undefined }));
+    };
+    const onApproval = (event: EventOf<"tool_approval_required">) => {
+      tracked.waitingOn = `it is waiting for your OK to run ${event.toolName}.`;
+      later(async () => {
+        await setStatus(threadId, "needs_you", `Waiting for your OK to run ${event.toolName}`);
+        if (tracked.background) {
+          await report(threadId, "needs_you", tracked.waitingOn, [...tracked.runMessages]);
+        }
+        await drain(resourceId);
+      });
+    };
+    const onSuspended = (event: EventOf<"tool_suspended">) => {
+      const question = (event.suspendPayload as { question?: unknown } | undefined)?.question;
+      tracked.waitingOn =
+        typeof question === "string" && question
+          ? `it asked "${excerpt(question)}"`
+          : "it is waiting for your answer.";
+    };
+    /** A question ends the run; the answer resumes it from the thread itself. */
+    const endAsking = () => {
+      const waitingOn = tracked.waitingOn;
+      const { background, seen } = takeRun();
+      later(async () => {
+        await setStatus(threadId, "needs_you", waitingLine(waitingOn));
+        if (background) await report(threadId, "needs_you", waitingOn, seen);
+        await drain(resourceId);
+      });
+    };
+    const endFailed = () => {
+      const { background, seen } = takeRun();
+      later(async () => {
+        await setStatus(threadId, "failed", "Stopped with an error");
+        if (background) await report(threadId, "failed", undefined, seen);
+        await drain(resourceId);
+      });
+    };
+    const endStopped = () => {
+      takeRun();
+      // A Stop stops what the kit queued behind the run too.
+      tracked.pending = [];
+      later(async () => {
+        await setStatus(threadId, "stopped", "Stopped");
+        await drain(resourceId);
+      });
+    };
+    const endDone = () => {
+      const reply = tracked.lastReply;
+      const { background, seen } = takeRun();
+      later(async () => {
+        await setStatus(threadId, "done", reply ? line(reply) : "Done");
+        if (background) await report(threadId, "done", reply, seen);
+        await drain(resourceId);
+      });
+    };
+    const onEnd = (event: EventOf<"agent_end">) => {
+      const reason = event.reason;
+      if (reason === "suspended") {
+        endAsking();
+        return;
+      }
+      if (reason === "error") endFailed();
+      else if (reason === "aborted") endStopped();
+      else endDone();
+      releaseWhenIdle(threadId, resourceId, tracked);
+    };
+    const handlers: Handlers = {
+      agent_start: onStart,
+      task_updated: onTasks,
+      message_end: onMessageEnd,
+      tool_end: onToolEnd,
+      tool_approval_required: onApproval,
+      tool_suspended: onSuspended,
+      agent_end: onEnd,
+    };
+    tracked.unsubscribe = session.subscribe((event: AgentControllerEvent) =>
+      (handlers[event.type] as ((event: AgentControllerEvent) => void) | undefined)?.(event),
+    );
     return tracked;
   }
 

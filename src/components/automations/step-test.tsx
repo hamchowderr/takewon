@@ -17,7 +17,7 @@ import { AgentTestResult } from "./agent-test-result";
 import { PastRunPicker } from "./past-run-picker";
 import { RunDialog } from "./run-dialog";
 import { RunStatusBadge, shownStatus } from "./run-status";
-import { StepFacts, StepFiles } from "./run-steps";
+import { StepFacts, StepFiles } from "./step-files";
 
 /**
  * Tries one step on its own, on a file of the person's choosing, with its settings as

@@ -122,51 +122,57 @@ export function readSlides(text: string): Slide[] {
   return blocks.map((lines, index) => readBlock(lines, index));
 }
 
-function readBlock(lines: string[], index: number): Slide {
-  let first = lines[0]!;
-  let kind: SlideKind | null = null;
-  const prefixed = PREFIX.exec(first);
-  if (prefixed) {
-    kind = PREFIXES[prefixed[1]!.toLowerCase()]!;
-    first = prefixed[2]!.trim();
-  }
-  const rest = lines.slice(1);
+/** A slide part way through being read: what it is so far, and the lines not yet placed. */
+type Reading = {
+  slide: Slide;
+  kind: SlideKind | null;
+  body: string[];
+  items: string[];
+  titleTaken: boolean;
+};
+
+/** A block's first line: its kind when it says one ("Quote: …"), and its title or number. */
+function startBlock(firstLine: string): Reading {
+  const prefixed = PREFIX.exec(firstLine);
+  const kind = prefixed ? PREFIXES[prefixed[1]!.toLowerCase()]! : null;
+  const first = prefixed ? prefixed[2]!.trim() : firstLine;
   const slide: Slide = { kind: kind ?? "point" };
-  const body: string[] = [];
-  const items: string[] = [];
-  let titleTaken = false;
-  if (kind === "number") {
-    slide.number = first;
-    titleTaken = false;
-  } else if (first) {
-    slide.title = first;
-    titleTaken = true;
+  if (kind === "number") slide.number = first;
+  else if (first) slide.title = first;
+  return { slide, kind, body: [], items: [], titleTaken: kind !== "number" && Boolean(first) };
+}
+
+/** One more line of a block: a picture, who said a quote, a point, the title, or words. */
+function readLine(reading: Reading, line: string): void {
+  const picture = PICTURE.exec(line);
+  if (picture) {
+    reading.slide.image = picture[1];
+    return;
   }
-  for (const line of rest) {
-    const picture = PICTURE.exec(line);
-    if (picture) {
-      slide.image = picture[1];
-      continue;
-    }
-    const who = WHO.exec(line);
-    if (who && (kind === "quote" || kind === null)) {
-      slide.who = who[1]!.trim();
-      if (kind === null) kind = "quote";
-      continue;
-    }
-    const item = ITEM.exec(line);
-    if (item && kind !== "quote") {
-      items.push(item[1]!.trim());
-      continue;
-    }
-    if (!titleTaken) {
-      slide.title = line;
-      titleTaken = true;
-      continue;
-    }
-    body.push(line);
+  const who = WHO.exec(line);
+  if (who && (reading.kind === "quote" || reading.kind === null)) {
+    reading.slide.who = who[1]!.trim();
+    reading.kind = "quote";
+    return;
   }
-  if (kind === null) kind = items.length > 0 ? "list" : index === 0 ? "hook" : "point";
+  const item = ITEM.exec(line);
+  if (item && reading.kind !== "quote") {
+    reading.items.push(item[1]!.trim());
+    return;
+  }
+  if (reading.titleTaken) {
+    reading.body.push(line);
+    return;
+  }
+  reading.slide.title = line;
+  reading.titleTaken = true;
+}
+
+function readBlock(lines: string[], index: number): Slide {
+  const reading = startBlock(lines[0]!);
+  for (const line of lines.slice(1)) readLine(reading, line);
+  const { slide, body, items } = reading;
+  const kind = reading.kind ?? (items.length > 0 ? "list" : index === 0 ? "hook" : "point");
   slide.kind = kind;
   if (body.length > 0) slide.body = body.join(" ");
   if (items.length > 0) slide.items = items;
@@ -175,39 +181,49 @@ function readBlock(lines: string[], index: number): Slide {
   return slide;
 }
 
+const SLIDE_LABELS: Record<SlideKind, string> = {
+  hook: "Hook",
+  point: "Point",
+  list: "List",
+  quote: "Quote",
+  number: "Number",
+  cta: "CTA",
+};
+
+/** Whether a slide reads as its kind with no label: a first hook, a list, a later point. */
+function readsPlain(slide: Slide, index: number): boolean {
+  const hasItems = (slide.items?.length ?? 0) > 0;
+  if (slide.kind === "hook") return index === 0;
+  if (slide.kind === "list") return hasItems;
+  return slide.kind === "point" && index > 0 && !hasItems;
+}
+
+/** A slide's first lines: its label and title, or a number and what it counts. */
+function headLines(slide: Slide, index: number, title: string | undefined): string[] {
+  if (slide.kind === "number") {
+    const number = `Number: ${slide.number ?? ""}`.trim();
+    return title ? [number, title] : [number];
+  }
+  if (readsPlain(slide, index) && title) return [title];
+  return [`${SLIDE_LABELS[slide.kind]}: ${title ?? ""}`.trim()];
+}
+
+/** One slide as the text `readBlock` reads. */
+function slideText(slide: Slide, index: number): string {
+  // A slide with no title is read with its first words as the title, so they move up.
+  const title = slide.title ?? (slide.kind === "number" ? undefined : slide.body);
+  const body = slide.title || slide.kind === "number" ? slide.body : undefined;
+  const lines = headLines(slide, index, title);
+  if (slide.kind === "quote" && slide.who) lines.push(`— ${slide.who}`);
+  if (body) lines.push(body);
+  for (const item of slide.items ?? []) lines.push(`- ${item}`);
+  if (slide.image) lines.push(`Picture: ${slide.image}`);
+  return lines.join("\n");
+}
+
 /** Slides back as the text `readSlides` reads, so they can be edited and drawn again. */
 export function slidesText(slides: Slide[]): string {
-  return slides
-    .map((slide, index) => {
-      // A slide with no title is read with its first words as the title, so they move up.
-      const title = slide.title ?? (slide.kind === "number" ? undefined : slide.body);
-      const body = slide.title ? slide.body : slide.kind === "number" ? slide.body : undefined;
-      const plain =
-        (slide.kind === "hook" && index === 0) ||
-        (slide.kind === "list" && (slide.items?.length ?? 0) > 0) ||
-        (slide.kind === "point" && index > 0 && !slide.items?.length);
-      const label = {
-        hook: "Hook",
-        point: "Point",
-        list: "List",
-        quote: "Quote",
-        number: "Number",
-        cta: "CTA",
-      }[slide.kind];
-      const lines: string[] = [];
-      if (slide.kind === "number") {
-        lines.push(`Number: ${slide.number ?? ""}`.trim());
-        if (title) lines.push(title);
-      } else {
-        lines.push(plain && title ? title : `${label}: ${title ?? ""}`.trim());
-      }
-      if (slide.kind === "quote" && slide.who) lines.push(`— ${slide.who}`);
-      if (body) lines.push(body);
-      for (const item of slide.items ?? []) lines.push(`- ${item}`);
-      if (slide.image) lines.push(`Picture: ${slide.image}`);
-      return lines.join("\n");
-    })
-    .join("\n\n");
+  return slides.map(slideText).join("\n\n");
 }
 
 /**

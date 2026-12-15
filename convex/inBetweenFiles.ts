@@ -117,6 +117,73 @@ async function usedLinks(ctx: QueryCtx, organizationId: string): Promise<Set<str
   return used;
 }
 
+type RunFiles = { run: Doc<"runs">; finished: Set<string> };
+
+/** Reads each run and its last files once, for all of its jobs. */
+function runReader(ctx: QueryCtx) {
+  const runs = new Map<Id<"runs">, RunFiles | null>();
+  return async (runId: Id<"runs">): Promise<RunFiles | null> => {
+    if (!runs.has(runId)) {
+      const run = await ctx.db.get(runId);
+      if (!run) runs.set(runId, null);
+      else {
+        const steps = await ctx.db
+          .query("runSteps")
+          .withIndex("by_run", (q) => q.eq("runId", runId))
+          .take(500);
+        runs.set(runId, { run, finished: new Set(finishedFiles(run, steps)) });
+      }
+    }
+    return runs.get(runId) ?? null;
+  };
+}
+
+/**
+ * What to do with a finished job's files, by the run that sent it. "settle": kept for good
+ * (no run, or a failed or stopped run left for a month). "wait": looked at again tomorrow
+ * (a run still going, or one too new). "clear": its in-between files can go.
+ */
+export function runVerdict(
+  run: Pick<Doc<"runs">, "status" | "finishedAt"> | null,
+  now: number,
+  keepDays: number,
+): "settle" | "wait" | "clear" {
+  if (!run) return "settle";
+  const age = run.finishedAt === null ? 0 : now - run.finishedAt;
+  if (run.status !== "done") {
+    // A failed or stopped run may be picked up again; after a month it is left for good.
+    const ended = run.status !== "running" && run.status !== "waiting";
+    return ended && age >= GIVE_UP_DAYS * DAY ? "settle" : "wait";
+  }
+  return age < keepDays * DAY ? "wait" : "clear";
+}
+
+/** A job's files that can go: not kept, not in the Library, and at the top of the bucket. */
+async function clearable(
+  ctx: QueryCtx,
+  organizationId: string,
+  address: Parameters<typeof keyOfUrl>[0],
+  job: Doc<"jobs">,
+  keep: (link: string) => boolean,
+): Promise<PageFindings["files"]> {
+  const files: PageFindings["files"] = [];
+  for (const link of job.outputs) {
+    if (keep(link)) continue;
+    const inLibrary = await ctx.db
+      .query("libraryItems")
+      .withIndex("by_organization_and_url", (q) =>
+        q.eq("organizationId", organizationId).eq("url", link),
+      )
+      .first();
+    if (inLibrary) continue;
+    const key = keyOfUrl(address, link);
+    // Only the top of the bucket: never inside any team's folder.
+    if (!key || key.startsWith("teams/")) continue;
+    files.push({ key, jobId: job._id });
+  }
+  return files;
+}
+
 /** One page of the team's jobs not looked at yet, and which of their files can go. */
 export const findPage = internalQuery({
   args: { organizationId: v.string(), cursor: v.union(v.null(), v.string()), now: v.number() },
@@ -144,61 +211,19 @@ export const findPage = internalQuery({
       ...(storage.publicUrl ? { publicUrl: storage.publicUrl } : {}),
     };
     const used = await usedLinks(ctx, args.organizationId);
-    // Each run's last files, read once for all its jobs.
-    const runs = new Map<Id<"runs">, { run: Doc<"runs">; finished: Set<string> } | null>();
-    const runOf = async (runId: Id<"runs">) => {
-      if (!runs.has(runId)) {
-        const run = await ctx.db.get(runId);
-        if (!run) runs.set(runId, null);
-        else {
-          const steps = await ctx.db
-            .query("runSteps")
-            .withIndex("by_run", (q) => q.eq("runId", runId))
-            .take(500);
-          runs.set(runId, { run, finished: new Set(finishedFiles(run, steps)) });
-        }
-      }
-      return runs.get(runId) ?? null;
-    };
+    const runOf = runReader(ctx);
 
     for (const job of page.page) {
       // Still going: looked at again tomorrow.
       if (job.status !== "done" && job.status !== "failed") continue;
-      // Not sent by a run: its files are what someone asked for. Kept for good.
-      if (!job.runStepId) {
-        found.settled.push(job._id);
-        continue;
-      }
-      const step = await ctx.db.get(job.runStepId);
+      // Not sent by a run (its files are what someone asked for), or its run is gone: kept.
+      const step = job.runStepId ? await ctx.db.get(job.runStepId) : null;
       const owner = step ? await runOf(step.runId) : null;
-      if (!owner) {
-        found.settled.push(job._id);
-        continue;
-      }
-      const { run, finished } = owner;
-      const age = run.finishedAt === null ? 0 : args.now - run.finishedAt;
-      if (run.status !== "done") {
-        // A failed or stopped run may be picked up again; after a month it is left for good.
-        if (run.status !== "running" && run.status !== "waiting" && age >= GIVE_UP_DAYS * DAY) {
-          found.settled.push(job._id);
-        }
-        continue;
-      }
-      // Too new: looked at again tomorrow.
-      if (age < keepDays * DAY) continue;
-      for (const link of job.outputs) {
-        if (finished.has(link) || used.has(link)) continue;
-        const inLibrary = await ctx.db
-          .query("libraryItems")
-          .withIndex("by_organization_and_url", (q) =>
-            q.eq("organizationId", args.organizationId).eq("url", link),
-          )
-          .first();
-        if (inLibrary) continue;
-        const key = keyOfUrl(address, link);
-        // Only the top of the bucket: never inside any team's folder.
-        if (!key || key.startsWith("teams/")) continue;
-        found.files.push({ key, jobId: job._id });
+      const verdict = runVerdict(owner?.run ?? null, args.now, keepDays);
+      if (verdict === "wait") continue;
+      if (verdict === "clear" && owner) {
+        const keep = (link: string) => owner.finished.has(link) || used.has(link);
+        found.files.push(...(await clearable(ctx, args.organizationId, address, job, keep)));
       }
       found.settled.push(job._id);
     }

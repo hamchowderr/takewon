@@ -228,6 +228,66 @@ function Workspace({
   );
 }
 
+/** Once the team has decided, the guest sees what they decided instead of the buttons. */
+function DecidedBadge({ approved }: { approved: boolean }) {
+  return (
+    <Badge variant={approved ? "default" : "destructive"}>
+      {approved ? <Check /> : <Undo2 />}
+      {approved ? "Approved by the team" : "The team is making changes"}
+    </Badge>
+  );
+}
+
+/** Sends the guest's verdict, saying when it could not be sent. */
+function useSay(token: string, guest: Guest) {
+  const give = useMutation(api.paid.sharedReview.verdict);
+  const [busy, setBusy] = useState(false);
+  async function say(approved: boolean) {
+    setBusy(true);
+    try {
+      await give({ token, guestId: guest.id, name: guest.name, approved });
+    } catch (error) {
+      toast.error(errorMessage(error, "That could not be sent."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, say };
+}
+
+type Given = Room["verdict"];
+
+function VerdictButton({
+  approve,
+  verdict,
+  narrow,
+  busy,
+  onSay,
+}: {
+  approve: boolean;
+  verdict: Given;
+  narrow: boolean;
+  busy: boolean;
+  onSay: (approved: boolean) => void;
+}) {
+  // The button for what was already given is quieter; the other stays as it was.
+  const given = verdict ? verdict.approved === approve : false;
+  const plain = approve ? "default" : "outline";
+  return (
+    <Button
+      variant={given ? "secondary" : plain}
+      size={narrow ? "lg" : "sm"}
+      className={cn(narrow && "h-11")}
+      disabled={busy}
+      aria-pressed={given}
+      onClick={() => onSay(approve)}
+    >
+      {approve ? <Check /> : <Undo2 />}
+      {approve ? "Approve" : "Ask for changes"}
+    </Button>
+  );
+}
+
 function Verdict({
   token,
   guest,
@@ -240,30 +300,11 @@ function Verdict({
   /** On a phone: two big buttons side by side along the bottom. */
   narrow?: boolean;
 }) {
-  const give = useMutation(api.paid.sharedReview.verdict);
-  const [busy, setBusy] = useState(false);
-  if (room.status !== "open") {
-    return (
-      <Badge variant={room.status === "approved" ? "default" : "destructive"}>
-        {room.status === "approved" ? <Check /> : <Undo2 />}
-        {room.status === "approved" ? "Approved by the team" : "The team is making changes"}
-      </Badge>
-    );
-  }
+  const { busy, say } = useSay(token, guest);
+  if (room.status !== "open") return <DecidedBadge approved={room.status === "approved"} />;
   if (!room.allowVerdict) return null;
-
-  async function say(approved: boolean) {
-    setBusy(true);
-    try {
-      await give({ token, guestId: guest.id, name: guest.name, approved });
-    } catch (error) {
-      toast.error(errorMessage(error, "That could not be sent."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const verdict = room.verdict;
+  const button = { verdict, narrow, busy, onSay: (approved: boolean) => void say(approved) };
   return (
     <div className={cn("flex flex-wrap items-center gap-2", narrow && "grid grid-cols-2")}>
       {verdict && (
@@ -274,28 +315,8 @@ function Verdict({
           {verdict.name} {verdict.approved ? "approved" : "asked for changes"}
         </span>
       )}
-      <Button
-        variant={verdict && !verdict.approved ? "secondary" : "outline"}
-        size={narrow ? "lg" : "sm"}
-        className={cn(narrow && "h-11")}
-        disabled={busy}
-        aria-pressed={verdict ? !verdict.approved : false}
-        onClick={() => void say(false)}
-      >
-        <Undo2 />
-        Ask for changes
-      </Button>
-      <Button
-        size={narrow ? "lg" : "sm"}
-        className={cn(narrow && "h-11")}
-        variant={verdict?.approved ? "secondary" : "default"}
-        disabled={busy}
-        aria-pressed={verdict ? verdict.approved : false}
-        onClick={() => void say(true)}
-      >
-        <Check />
-        Approve
-      </Button>
+      <VerdictButton approve={false} {...button} />
+      <VerdictButton approve {...button} />
     </div>
   );
 }

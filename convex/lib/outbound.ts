@@ -40,27 +40,38 @@ const INTERNAL_SUFFIXES = [
 ];
 const ADDRESS_IN_NAME = /(^|[.-])(\d{1,3}[.-]){3}\d{1,3}\.(nip\.io|sslip\.io|xip\.io|traefik\.me)$/;
 
-function privateV4(address: string): boolean {
+/**
+ * IPv4 blocks that are not on the public internet, as first number and a range of second
+ * numbers: this host, private networks, loopback, shared carrier space, link-local,
+ * IETF protocol assignments and benchmarking.
+ */
+const PRIVATE_V4: readonly [first: number, from: number, to: number][] = [
+  [0, 0, 255],
+  [10, 0, 255],
+  [127, 0, 255],
+  [100, 64, 127],
+  [169, 254, 254],
+  [172, 16, 31],
+  [192, 168, 168],
+  [192, 0, 0],
+  [198, 18, 19],
+];
+
+/** The four numbers of a dotted IPv4 address, or null when it is not one. */
+function v4Parts(address: string): number[] | null {
   const parts = address.split(".").map(Number);
-  if (
-    parts.length !== 4 ||
-    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
-  ) {
-    return false;
-  }
-  const [a, b] = parts;
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 192 && b === 0) ||
-    (a === 198 && (b === 18 || b === 19)) ||
-    a >= 224
-  );
+  const valid =
+    parts.length === 4 && parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 255);
+  return valid ? parts : null;
+}
+
+function privateV4(address: string): boolean {
+  const parts = v4Parts(address);
+  if (!parts) return false;
+  const [a, b] = parts as [number, number];
+  // 224 and up: multicast and reserved.
+  if (a >= 224) return true;
+  return PRIVATE_V4.some(([first, from, to]) => a === first && b >= from && b <= to);
 }
 
 function privateV6(address: string): boolean {

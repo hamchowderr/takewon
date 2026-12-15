@@ -1,14 +1,19 @@
 import { formatMoment } from "@takewon/review-core";
 import { v } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { action, internalAction, internalMutation, internalQuery } from "./_generated/server";
+import {
+  type ActionCtx,
+  action,
+  internalAction,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { decryptSecret } from "./lib/crypto";
 import { signingSecretOf } from "./lib/slackApp";
 import {
   channelsOf,
-  emailOf,
   joinChannel,
   nameOf,
   plainFromSlack,
@@ -20,6 +25,7 @@ import {
 } from "./lib/slackApi";
 import { type ReviewPost, reviewPostValidator } from "./lib/slackPosts";
 import { postBasics, reviewPath } from "./lib/reviewPost";
+import { slackMemberOf } from "./lib/slackMember";
 import { slackSigned } from "./lib/slackSignature";
 
 // Review activity in the team's Slack channel, and replies written there coming back.
@@ -288,6 +294,81 @@ type SlackMessageEvent = {
   tokens?: { bot?: string[] };
 };
 
+/** The workspace removed the app, or took back its bot token. */
+export function removesApp(event: SlackMessageEvent): boolean {
+  return (
+    event.type === "app_uninstalled" ||
+    (event.type === "tokens_revoked" && (event.tokens?.bot?.length ?? 0) > 0)
+  );
+}
+
+type ThreadReply = { user: string; channel: string; ts: string; threadTs: string; text: string };
+
+/** A person's own reply inside a thread, or null for anything else (bots, edits, new posts). */
+export function threadReplyOf(event: SlackMessageEvent): ThreadReply | null {
+  if (event.type !== "message" || event.subtype || event.bot_id) return null;
+  const { user, channel, ts, thread_ts: threadTs } = event;
+  if (!user || !channel || !ts || !threadTs || threadTs === ts) return null;
+  return { user, channel, ts, threadTs, text: event.text ?? "" };
+}
+
+/** Why a reply stays in Slack when its writer is not found on the team. */
+export function notOnTeamText(email: string | null): string {
+  return email
+    ? `Your reply stays in Slack: ${email} is not on the team in the dashboard, so it was not added to the review.`
+    : "Your reply stays in Slack: the dashboard could not read your Slack email address, so it was not added to the review.";
+}
+
+/** Names for the people a reply mentions, leaving out the dashboard's own bot. */
+async function mentionedNames(text: string, token: string, botUserId: string | undefined) {
+  const names: Record<string, string> = {};
+  for (const id of new Set([...text.matchAll(/<@([A-Z0-9]+)/g)].map((m) => m[1]))) {
+    if (!id || id === botUserId) continue;
+    const name = await nameOf(token, id);
+    if (name) names[id] = name;
+  }
+  return names;
+}
+
+/** Writes a teammate's reply in a review's Slack thread into the review. */
+async function takeReply(
+  ctx: ActionCtx,
+  connection: Doc<"slackConnections">,
+  slackTeamId: string,
+  reply: ThreadReply,
+): Promise<number> {
+  const thread: Doc<"slackThreads"> | null = await ctx.runQuery(internal.slackReview.threadFor, {
+    slackTeamId,
+    channelId: reply.channel,
+    threadTs: reply.threadTs,
+  });
+  if (!thread || thread.organizationId !== connection.organizationId) return 200;
+  const token = await decryptSecret(connection.botTokenCipher);
+  const { member, email } = await slackMemberOf(ctx, connection, token, reply.user);
+  if (!member) {
+    await postEphemeral(token, {
+      channel: reply.channel,
+      user: reply.user,
+      threadTs: reply.threadTs,
+      text: notOnTeamText(email),
+    });
+    return 200;
+  }
+  const names = await mentionedNames(reply.text, token, connection.botUserId);
+  const body = plainFromSlack(reply.text, names);
+  if (!body) return 200;
+  await ctx.runMutation(internal.reviews.commentFromSlack, {
+    commentId: thread.commentId,
+    userId: member.userId,
+    authorName: member.name,
+    body,
+    slackTeamId,
+    channelId: reply.channel,
+    ts: reply.ts,
+  });
+  return 200;
+}
+
 /**
  * A Slack event the dashboard was sent: checked with the workspace's own signing secret,
  * and when it is a teammate's reply in a review thread, written into the review.
@@ -312,76 +393,11 @@ export const takeEvent = internalAction({
     if (!(await slackSigned(secret, args))) return 401;
 
     const event = parsed.event ?? {};
-    // The workspace removed the app, or took back its bot token: forget the connection.
-    if (
-      event.type === "app_uninstalled" ||
-      (event.type === "tokens_revoked" && (event.tokens?.bot?.length ?? 0) > 0)
-    ) {
+    if (removesApp(event)) {
       await ctx.runMutation(internal.slack.forgetWorkspace, { slackTeamId: parsed.team_id });
       return 200;
     }
-    if (
-      event.type !== "message" ||
-      event.subtype ||
-      event.bot_id ||
-      !event.user ||
-      !event.channel ||
-      !event.ts ||
-      !event.thread_ts ||
-      event.thread_ts === event.ts
-    ) {
-      return 200;
-    }
-    const thread: Doc<"slackThreads"> | null = await ctx.runQuery(internal.slackReview.threadFor, {
-      slackTeamId: parsed.team_id,
-      channelId: event.channel,
-      threadTs: event.thread_ts,
-    });
-    if (!thread || thread.organizationId !== connection.organizationId) return 200;
-
-    const token = await decryptSecret(connection.botTokenCipher);
-    const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
-      organizationId: connection.organizationId,
-    });
-    // Linked by hand in Settings, or else known by their Slack email.
-    const linkedUserId: string | null = await ctx.runQuery(internal.slack.linkedUserOf, {
-      organizationId: connection.organizationId,
-      slackTeamId: connection.slackTeamId,
-      slackUserId: event.user,
-    });
-    const linked = linkedUserId ? team.members.find((one) => one.userId === linkedUserId) : null;
-    const email = linked ? null : await emailOf(token, event.user);
-    const member =
-      linked ?? (email ? team.members.find((one) => one.email.toLowerCase() === email) : null);
-    if (!member) {
-      await postEphemeral(token, {
-        channel: event.channel,
-        user: event.user,
-        threadTs: event.thread_ts,
-        text: email
-          ? `Your reply stays in Slack: ${email} is not on the team in the dashboard, so it was not added to the review.`
-          : "Your reply stays in Slack: the dashboard could not read your Slack email address, so it was not added to the review.",
-      });
-      return 200;
-    }
-
-    const names: Record<string, string> = {};
-    for (const id of new Set([...(event.text ?? "").matchAll(/<@([A-Z0-9]+)/g)].map((m) => m[1]))) {
-      if (id === connection.botUserId) continue;
-      const name = await nameOf(token, id);
-      if (name) names[id] = name;
-    }
-    const body = plainFromSlack(event.text ?? "", names);
-    if (!body) return 200;
-    await ctx.runMutation(internal.reviews.commentFromSlack, {
-      commentId: thread.commentId,
-      userId: member.userId,
-      authorName: member.name,
-      body,
-      slackTeamId: parsed.team_id,
-      channelId: event.channel,
-      ts: event.ts,
-    });
-    return 200;
+    const reply = threadReplyOf(event);
+    return reply ? takeReply(ctx, connection, parsed.team_id, reply) : 200;
   },
 });

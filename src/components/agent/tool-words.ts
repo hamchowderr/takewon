@@ -18,46 +18,38 @@ type ToolWords = {
 
 type Args = Record<string, unknown> | undefined;
 
-function changeLine(change: Record<string, unknown>): string | null {
-  switch (change.op) {
-    case "add":
-      return `Add the step "${typeof change.label === "string" ? change.label : typeTitle(change.type)}"`;
-    case "remove": {
-      const ids = Array.isArray(change.ids) ? change.ids.length : 1;
-      return `Remove ${count(ids, "step", "steps")}`;
-    }
-    case "connect":
-      return "Join two steps";
-    case "disconnect":
-      return "Take away the line between two steps";
-    case "set": {
-      const fields = Object.keys((change.settings as object | undefined) ?? {}).length;
-      return `Change ${count(fields, "setting", "settings")} of a step`;
-    }
-    case "use":
-      return "Choose which file a step works on";
-    case "rename":
-      return typeof change.label === "string"
-        ? `Rename a step to "${change.label}"`
-        : "Rename a step";
-    case "meet":
-      return "Choose how files meet at a step";
-    case "trigger":
-      return `Start it with: ${typeTitle((change.trigger as { kind?: unknown } | undefined)?.kind)}`;
-    case "addTrigger":
-      return `Also start it with: ${typeTitle((change.trigger as { kind?: unknown } | undefined)?.kind)}`;
-    case "removeTrigger":
-      return "Remove a trigger";
-    case "name":
-      return typeof change.name === "string"
-        ? `Rename the automation to "${change.name}"`
-        : "Rename the automation";
-    case "tidy":
-      // Only moves steps around on the canvas; not worth a line.
-      return null;
-    default:
-      return "Make a change";
-  }
+type Change = Record<string, unknown>;
+
+const triggerTitle = (change: Change) =>
+  typeTitle((change.trigger as { kind?: unknown } | undefined)?.kind);
+
+/** One line per kind of change; "tidy" only moves steps on the canvas, so it gets none. */
+const CHANGE_LINES: Record<string, (change: Change) => string | null> = {
+  add: (change) =>
+    `Add the step "${typeof change.label === "string" ? change.label : typeTitle(change.type)}"`,
+  remove: (change) =>
+    `Remove ${count(Array.isArray(change.ids) ? change.ids.length : 1, "step", "steps")}`,
+  connect: () => "Join two steps",
+  disconnect: () => "Take away the line between two steps",
+  set: (change) =>
+    `Change ${count(Object.keys((change.settings as object | undefined) ?? {}).length, "setting", "settings")} of a step`,
+  use: () => "Choose which file a step works on",
+  rename: (change) =>
+    typeof change.label === "string" ? `Rename a step to "${change.label}"` : "Rename a step",
+  meet: () => "Choose how files meet at a step",
+  trigger: (change) => `Start it with: ${triggerTitle(change)}`,
+  addTrigger: (change) => `Also start it with: ${triggerTitle(change)}`,
+  removeTrigger: () => "Remove a trigger",
+  name: (change) =>
+    typeof change.name === "string"
+      ? `Rename the automation to "${change.name}"`
+      : "Rename the automation",
+  tidy: () => null,
+};
+
+function changeLine(change: Change): string | null {
+  const line = typeof change.op === "string" ? CHANGE_LINES[change.op] : undefined;
+  return line ? line(change) : "Make a change";
 }
 
 const KIND_LABELS: Record<string, string> = {
@@ -67,30 +59,44 @@ const KIND_LABELS: Record<string, string> = {
   quick: "a quick personal job",
 };
 
-/** What a workflow set-up would change, one line each. */
-function workflowLines(given: Args): string[] {
+/** Who a workflow is for: its name, kind and client. */
+function workflowWhoLines(given: Args): string[] {
   const lines: string[] = [];
   if (isText(given?.name)) lines.push(`Called "${given.name}"`);
   if (isText(given?.kind) && KIND_LABELS[given.kind]) lines.push(`For ${KIND_LABELS[given.kind]}`);
   if (given?.clientId === null) lines.push("For your team, not a client");
   else if (isText(given?.clientId)) lines.push("For one of your clients");
+  return lines;
+}
+
+function reviewOnLine(on: unknown): string | null {
+  if (on === false) return "No review: the files go out as soon as they are made";
+  return on === true ? "One review just before the last files go out" : null;
+}
+
+function reviewersLine(reviewers: unknown): string | null {
+  if (!Array.isArray(reviewers)) return null;
+  return reviewers.length === 0
+    ? "Anyone on the team can approve"
+    : `${count(reviewers.length, "person", "people")} picked to approve`;
+}
+
+function timeLimitLine(review: Record<string, unknown>): string | null {
+  if (typeof review.timeLimit !== "number") return null;
+  if (review.timeLimit <= 0) return "Waits until someone decides";
+  const unit = isText(review.timeLimitUnit) ? review.timeLimitUnit : "hours";
+  return `Decides by itself after ${review.timeLimit} ${unit}`;
+}
+
+/** What a workflow set-up would change, one line each. */
+function workflowLines(given: Args): string[] {
   const review = (given?.review ?? {}) as Record<string, unknown>;
-  if (review.on === false) lines.push("No review: the files go out as soon as they are made");
-  else if (review.on === true) lines.push("One review just before the last files go out");
-  if (Array.isArray(review.reviewers)) {
-    lines.push(
-      review.reviewers.length === 0
-        ? "Anyone on the team can approve"
-        : `${count(review.reviewers.length, "person", "people")} picked to approve`,
-    );
-  }
-  if (typeof review.timeLimit === "number") {
-    lines.push(
-      review.timeLimit > 0
-        ? `Decides by itself after ${review.timeLimit} ${isText(review.timeLimitUnit) ? review.timeLimitUnit : "hours"}`
-        : "Waits until someone decides",
-    );
-  }
+  const lines = [
+    ...workflowWhoLines(given),
+    ...[reviewOnLine(review.on), reviewersLine(review.reviewers), timeLimitLine(review)].filter(
+      (line): line is string => line !== null,
+    ),
+  ];
   return lines.length > 0 ? lines : ["Its automations become one workflow with one review"];
 }
 

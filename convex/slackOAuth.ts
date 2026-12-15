@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { internalAction, internalMutation, mutation } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
+import type { ActionCtx, MutationCtx } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { encryptSecret, randomHex } from "./lib/crypto";
 import { slackApiBase } from "./lib/slackApi";
@@ -181,6 +181,80 @@ async function onFreePlan(botToken: string): Promise<boolean> {
   return billing?.ok === true && billing.plan === "free";
 }
 
+/** What adding the app gave back, or null when Slack refused or left something out. */
+export function installOf(answer: SlackAnswer | null) {
+  const team = answer?.team as { id?: string; name?: string } | undefined;
+  const installer = answer?.authed_user as { id?: string } | undefined;
+  const botToken = typeof answer?.access_token === "string" ? answer.access_token : "";
+  const botUserId = typeof answer?.bot_user_id === "string" ? answer.bot_user_id : "";
+  if (!answer?.ok || !team?.id || !botToken || !botUserId) return null;
+  return {
+    slackTeamId: team.id,
+    slackTeamName: team.name ?? team.id,
+    installerId: installer?.id,
+    botToken,
+    botUserId,
+  };
+}
+
+/** The Slack person and workspace Sign in with Slack proved, or null. */
+export function signedInOf(me: SlackAnswer | null) {
+  const slackUserId = me?.["https://slack.com/user_id"];
+  const slackTeamId = me?.["https://slack.com/team_id"];
+  if (!me?.ok || typeof slackUserId !== "string" || typeof slackTeamId !== "string") return null;
+  return { slackUserId, slackTeamId };
+}
+
+type Started = { organizationId: string; userId: string };
+type Client = Record<string, string>;
+
+/** Adds the app to the workspace: saves its bot and links the person who added it. */
+async function finishInstall(ctx: ActionCtx, started: Started, client: Client) {
+  const install = installOf(await slackForm("oauth.v2.access", client));
+  if (!install) return slackSettingsUrl("refused");
+  // Slack asks apps that run automations to stay out of workspaces on its free plan.
+  // The app is taken back out of a free workspace at once, and nothing is saved.
+  if (await onFreePlan(install.botToken)) {
+    await slackForm("auth.revoke", {}, install.botToken).catch(() => null);
+    return slackSettingsUrl("free_plan");
+  }
+  const saved = await ctx.runMutation(internal.slack.save, {
+    organizationId: started.organizationId,
+    slackTeamId: install.slackTeamId,
+    slackTeamName: install.slackTeamName,
+    botUserId: install.botUserId,
+    botTokenCipher: await encryptSecret(install.botToken),
+    // Empty: requests are checked with this dashboard's app's signing secret.
+    signingSecretCipher: "",
+    connectedBy: started.userId,
+  });
+  if (!saved) return slackSettingsUrl("taken");
+  if (install.installerId) {
+    await ctx.runMutation(internal.slackOAuth.linkPerson, {
+      slackTeamId: install.slackTeamId,
+      slackUserId: install.installerId,
+      organizationId: started.organizationId,
+      userId: started.userId,
+    });
+  }
+  return slackSettingsUrl("added");
+}
+
+/** Sign in with Slack: links the Slack account the person proved is theirs. */
+async function finishSignIn(ctx: ActionCtx, started: Started, client: Client) {
+  const token = await slackForm("openid.connect.token", client);
+  const accessToken = typeof token?.access_token === "string" ? token.access_token : "";
+  if (!token?.ok || !accessToken) return slackSettingsUrl("refused");
+  const signedIn = signedInOf(await slackForm("openid.connect.userInfo", {}, accessToken));
+  if (!signedIn) return slackSettingsUrl("refused");
+  const result = await ctx.runMutation(internal.slackOAuth.linkPerson, {
+    ...signedIn,
+    organizationId: started.organizationId,
+    userId: started.userId,
+  });
+  return slackSettingsUrl(result);
+}
+
 /**
  * Finishes adding the app or Sign in with Slack: trades the code with Slack, saves what
  * it found, and says where to send the person.
@@ -199,59 +273,9 @@ export const finish = internalAction({
       redirect_uri: slackRedirectUri(),
     };
     try {
-      if (started.kind === "install") {
-        const answer = await slackForm("oauth.v2.access", client);
-        const team = answer?.team as { id?: string; name?: string } | undefined;
-        const installer = answer?.authed_user as { id?: string } | undefined;
-        const botToken = typeof answer?.access_token === "string" ? answer.access_token : "";
-        const botUserId = typeof answer?.bot_user_id === "string" ? answer.bot_user_id : "";
-        if (!answer?.ok || !team?.id || !botToken || !botUserId) {
-          return slackSettingsUrl("refused");
-        }
-        // Slack asks apps that run automations to stay out of workspaces on its free plan.
-        // The app is taken back out of a free workspace at once, and nothing is saved.
-        if (await onFreePlan(botToken)) {
-          await slackForm("auth.revoke", {}, botToken).catch(() => null);
-          return slackSettingsUrl("free_plan");
-        }
-        const saved = await ctx.runMutation(internal.slack.save, {
-          organizationId: started.organizationId,
-          slackTeamId: team.id,
-          slackTeamName: team.name ?? team.id,
-          botUserId,
-          botTokenCipher: await encryptSecret(botToken),
-          // Empty: requests are checked with this dashboard's app's signing secret.
-          signingSecretCipher: "",
-          connectedBy: started.userId,
-        });
-        if (!saved) return slackSettingsUrl("taken");
-        if (installer?.id) {
-          await ctx.runMutation(internal.slackOAuth.linkPerson, {
-            slackTeamId: team.id,
-            slackUserId: installer.id,
-            organizationId: started.organizationId,
-            userId: started.userId,
-          });
-        }
-        return slackSettingsUrl("added");
-      }
-
-      const token = await slackForm("openid.connect.token", client);
-      const accessToken = typeof token?.access_token === "string" ? token.access_token : "";
-      if (!token?.ok || !accessToken) return slackSettingsUrl("refused");
-      const me = await slackForm("openid.connect.userInfo", {}, accessToken);
-      const slackUserId = me?.["https://slack.com/user_id"];
-      const slackTeamId = me?.["https://slack.com/team_id"];
-      if (!me?.ok || typeof slackUserId !== "string" || typeof slackTeamId !== "string") {
-        return slackSettingsUrl("refused");
-      }
-      const result = await ctx.runMutation(internal.slackOAuth.linkPerson, {
-        slackTeamId,
-        slackUserId,
-        organizationId: started.organizationId,
-        userId: started.userId,
-      });
-      return slackSettingsUrl(result);
+      return started.kind === "install"
+        ? await finishInstall(ctx, started, client)
+        : await finishSignIn(ctx, started, client);
     } catch {
       return slackSettingsUrl("unreachable");
     }

@@ -1,7 +1,9 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { WithoutSystemFields } from "convex/server";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { latestOnTeam, refuseAccount, requireConnection, spendLinkStart } from "./lib/connections";
 import { encryptSecret } from "./lib/crypto";
 import {} from "./lib/microsoft";
@@ -34,6 +36,69 @@ export const takeStart = internalMutation({
   },
 });
 
+type Connection = Doc<"microsoftConnections">;
+
+/** What a sign-in keeps from the member's connection: all of it for the same account. */
+export function keptFrom(mine: Connection | null, same: Connection | null, now: number) {
+  return {
+    connectedAt: same?.connectedAt ?? now,
+    autoImport: mine?.autoImport ?? true,
+    recordingsFolderId: same?.recordingsFolderId,
+    subscriptionId: same?.subscriptionId,
+    subscriptionExpiresAt: same?.subscriptionExpiresAt,
+    clientState: same?.clientState,
+  };
+}
+
+/**
+ * What Microsoft lets takewon read: allowed on this sign-in or kept from the same
+ * account's last one. Shared files count from when they were first included.
+ */
+export function grantsOf(
+  asked: { shared?: boolean; channels?: boolean },
+  same: Connection | null,
+  now: number,
+) {
+  const sharedGranted = Boolean(asked.shared || same?.sharedGranted);
+  const channelsGranted = Boolean(asked.channels || same?.channelsGranted);
+  const includeShared = Boolean(asked.shared || same?.includeShared);
+  const sharedSince = !includeShared
+    ? undefined
+    : same?.includeShared
+      ? (same.sharedSince ?? now)
+      : now;
+  return {
+    sharedGranted: sharedGranted || undefined,
+    channelsGranted: channelsGranted || undefined,
+    includeShared: includeShared || undefined,
+    sharedSince,
+  };
+}
+
+/**
+ * Writes the connection over the member's old one, or adds it. Another Microsoft account
+ * stops the old one's channels and its watch.
+ */
+async function storeConnection(
+  ctx: MutationCtx,
+  mine: Connection | null,
+  same: Connection | null,
+  fields: WithoutSystemFields<Connection>,
+): Promise<Id<"microsoftConnections">> {
+  if (!mine) return await ctx.db.insert("microsoftConnections", fields);
+  await ctx.db.replace(mine._id, fields);
+  if (!same) {
+    await forgetChannels(ctx, mine._id);
+    if (mine.subscriptionId) {
+      await ctx.scheduler.runAfter(0, internal.microsoft.unwatch, {
+        subscriptionId: mine.subscriptionId,
+        refreshTokenCipher: mine.refreshTokenCipher,
+      });
+    }
+  }
+  return mine._id;
+}
+
 /** Saves a Microsoft account a member connected. Returns how it went, for Settings. */
 export const saveConnection = internalMutation({
   args: {
@@ -65,42 +130,14 @@ export const saveConnection = internalMutation({
     // The same account signing in again keeps its watch and folder; another starts over.
     const same = mine?.msUserId === args.msUserId ? mine : null;
     const { shared, channels, ...account } = args;
-    const channelsGranted = Boolean(channels || same?.channelsGranted);
-    const sharedGranted = Boolean(shared || same?.sharedGranted);
-    const includeShared = Boolean(shared || same?.includeShared);
+    const now = Date.now();
     const fields = {
       ...account,
-      connectedAt: same?.connectedAt ?? Date.now(),
-      autoImport: mine?.autoImport ?? true,
-      recordingsFolderId: same?.recordingsFolderId,
-      subscriptionId: same?.subscriptionId,
-      subscriptionExpiresAt: same?.subscriptionExpiresAt,
-      clientState: same?.clientState,
+      ...keptFrom(mine, same, now),
       needsReconnect: undefined,
-      sharedGranted: sharedGranted || undefined,
-      channelsGranted: channelsGranted || undefined,
-      includeShared: includeShared || undefined,
-      sharedSince: includeShared
-        ? same?.includeShared
-          ? (same.sharedSince ?? Date.now())
-          : Date.now()
-        : undefined,
+      ...grantsOf({ shared, channels }, same, now),
     };
-    let connectionId: Id<"microsoftConnections">;
-    if (mine) {
-      await ctx.db.replace(mine._id, fields);
-      connectionId = mine._id;
-      // Another Microsoft account: the old one's channels are no longer watched.
-      if (!same) await forgetChannels(ctx, mine._id);
-    } else {
-      connectionId = await ctx.db.insert("microsoftConnections", fields);
-    }
-    if (mine && !same && mine.subscriptionId) {
-      await ctx.scheduler.runAfter(0, internal.microsoft.unwatch, {
-        subscriptionId: mine.subscriptionId,
-        refreshTokenCipher: mine.refreshTokenCipher,
-      });
-    }
+    const connectionId = await storeConnection(ctx, mine, same, fields);
     // Ask Microsoft to tell us about new files, and look for recordings straight away.
     await ctx.scheduler.runAfter(0, internal.microsoft.watch, { connectionId });
     return "connected";

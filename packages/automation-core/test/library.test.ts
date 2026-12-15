@@ -173,4 +173,19 @@ describe("caption files", () => {
       { start: 5.1, end: 6, text: "So, pricing matters" },
     ]);
   });
+
+  it("read ASS columns in the order its Format line names, and skip cues with no time", () => {
+    const ass = [
+      "\uFEFF[Events]",
+      "Format: Start, End, Text",
+      "Dialogue: 0:00:03.00,0:00:04.00,Moved, columns",
+      "Dialogue: soon,0:00:05.00,No start",
+    ].join("\n");
+    expect(captionLines(ass, "ass")).toEqual([{ start: 3, end: 4, text: "Moved, columns" }]);
+  });
+
+  it("skip an SRT block whose start is not a time", () => {
+    const srt = "1\nsoon --> 00:00:02,000\nLost\n\n2\n00:00:03,000 --> 00:00:04,000\nKept\n";
+    expect(captionLines(srt, "srt")).toEqual([{ start: 3, end: 4, text: "Kept" }]);
+  });
 });
