@@ -28,20 +28,16 @@ import { cn } from "@/lib/utils";
 
 import { CanvasBar, CanvasZoom, FitOnResize } from "./canvas-bar";
 
-import {
-  BrandContext,
-  CANVAS_LINES,
-  canvasEdge,
-  edgeTypes,
-  FIT_VIEW,
-  type FlowNode,
-  flowEdge,
-  nodeTypes,
-  triggerEdges,
-  triggerPositions,
-} from "./flow-nodes";
+import { BrandContext, type FlowNode, nodeTypes } from "./flow-nodes";
 import { useActiveTeam } from "@/lib/team-context";
 import { useTeamStepsVersion } from "@/lib/team-steps-sync";
+import { CANVAS_LINES } from "./flow-edge";
+import { canvasEdge } from "./flow-layout";
+import { edgeTypes } from "./flow-edge";
+import { FIT_VIEW } from "./flow-edge";
+import { flowEdge } from "./flow-layout";
+import { triggerEdges } from "./flow-layout";
+import { triggerPositions } from "./flow-layout";
 
 const NO_BRAND = {};
 

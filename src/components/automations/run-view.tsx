@@ -27,19 +27,7 @@ import { RUN_TRIGGER_LABELS, type RunTriggerKind, type Trigger } from "@/lib/aut
 import { errorMessage, formatDuration } from "@/lib/catalog";
 import { useDark } from "@/lib/use-dark";
 
-import {
-  canvasEdge,
-  CANVAS_LINES,
-  edgeTypes,
-  FIT_VIEW,
-  flowEdge,
-  runLineColour,
-  type FlowNode,
-  nodeTypes,
-  TRIGGER_ID,
-  triggerEdges,
-  triggerPosition,
-} from "./flow-nodes";
+import { type FlowNode, nodeTypes } from "./flow-nodes";
 import { FollowOnsAfterRun } from "./follow-ons";
 import { CanvasBar, CanvasZoom, FitOnResize } from "./canvas-bar";
 import { ClipsRun } from "./clips-run";
@@ -48,6 +36,15 @@ import { logicNote, passedAlong, RunSteps, StartedRunLink } from "./run-steps";
 import { EditorExport } from "./editor-export";
 import { RunStatusBadge, shownStatus } from "./run-status";
 import { useTeamStepsVersion } from "@/lib/team-steps-sync";
+import { canvasEdge } from "./flow-layout";
+import { CANVAS_LINES } from "./flow-edge";
+import { edgeTypes } from "./flow-edge";
+import { FIT_VIEW } from "./flow-edge";
+import { flowEdge } from "./flow-layout";
+import { runLineColour } from "./flow-edge";
+import { TRIGGER_ID } from "./node-look";
+import { triggerEdges } from "./flow-layout";
+import { triggerPosition } from "./flow-layout";
 
 /** A run only records which kind of trigger started it, which is all the canvas shows. */
 function runTrigger(kind: RunTriggerKind): Trigger {

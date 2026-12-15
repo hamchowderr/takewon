@@ -52,9 +52,12 @@ import { AgentTestResult } from "./agent-test-result";
 import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 import { type WordFix, WordFixes } from "./word-fixes";
-import { nodeLook, RUN_TRIGGER_ICONS, TRIGGER_ID, TRIGGER_TINT } from "./flow-nodes";
 import { RunStatusBadge, shownStatus } from "./run-status";
 import { StepLog } from "./step-log";
+import { nodeLook } from "./node-look";
+import { RUN_TRIGGER_ICONS } from "./node-look";
+import { TRIGGER_ID } from "./node-look";
+import { TRIGGER_TINT } from "./node-look";
 
 export type RunDetails = NonNullable<FunctionReturnType<typeof api.runs.get>>;
 type RunStep = RunDetails["steps"][number];

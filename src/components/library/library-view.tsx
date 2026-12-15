@@ -8,7 +8,6 @@ import { Columns3, LayoutGrid, List, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { toast } from "sonner";
 
 import { OnThisUpload } from "@/components/uploads/on-this-upload";
 import { NeedsToolkit } from "@/components/uploads/needs-toolkit";
@@ -43,8 +42,6 @@ import {
 import { MadeFiles } from "@/components/files/made-files";
 import { PlatformTag } from "@/components/platform-tag";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { errorMessage } from "@/lib/catalog";
-import { followedMessage } from "@/components/library/followed";
 import { useActiveTeam } from "@/lib/team-context";
 import { usePhone } from "@/hooks/use-narrow";
 import { cn } from "@/lib/utils";
@@ -61,6 +58,7 @@ import {
 } from "./library-media";
 import { SegmentedButton, SegmentedGroup } from "@/components/ui/segmented";
 import { StoredElsewhere } from "./stored-elsewhere";
+import { useRenameItem } from "./use-rename-item";
 
 type Item = {
   _id: Id<"libraryItems">;
@@ -178,31 +176,13 @@ const added = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric
 
 /** A title that turns into a text box when clicked, and saves when left. */
 function InlineTitle({ item }: { item: Item }) {
-  const rename = useMutation(api.library.rename);
-  const [editing, setEditing] = useState<string | null>(null);
-  async function save() {
-    const next = editing?.trim();
-    setEditing(null);
-    if (!next || next === item.title) return;
-    try {
-      const result = await rename({ itemId: item._id, title: next });
-      if (result?.followed) toast.success(followedMessage(result.followed));
-    } catch (caught) {
-      toast.error(errorMessage(caught, "The name could not be changed."));
-    }
-  }
+  const { editing, setEditing, field } = useRenameItem(item._id, item.title);
   if (editing !== null) {
     return (
       <input
         autoFocus
-        value={editing}
+        {...field}
         aria-label={`Name of ${item.shortId}`}
-        onChange={(event) => setEditing(event.target.value)}
-        onBlur={() => void save()}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-          if (event.key === "Escape") setEditing(null);
-        }}
         className="focus-visible:ring-ring/50 bg-background w-full min-w-40 rounded-md px-1.5 py-0.5 text-sm outline-none focus-visible:ring-2"
       />
     );
