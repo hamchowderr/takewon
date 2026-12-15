@@ -22,7 +22,7 @@ import { filesTabs } from "./files-tabs";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Google sends someone back, by the result in the address. */
-export const GOOGLE_DRIVE_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const GOOGLE_DRIVE_RESULTS: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Your Google Drive is connected. Tick the folders to bring in." },
   cancelled: { ok: false, text: "Nothing changed: Google was closed before it finished." },
   expired: { ok: false, text: "That took too long. Press the button again." },

@@ -29,7 +29,7 @@ const TOLERANCE_S = 5 * 60;
 /** How long a workspace's token and secret are kept before asking the dashboard again. */
 const INSTALLATION_TTL_MS = 60_000;
 
-export type Installation = {
+type Installation = {
   organizationId: string;
   botUserId: string;
   botToken: string;
@@ -87,7 +87,7 @@ export function useDashboardForTests(answer?: Ask): void {
 
 const installations = new Map<string, { at: number; value: Installation | null }>();
 
-export async function installationFor(slackTeamId: string): Promise<Installation | null> {
+async function installationFor(slackTeamId: string): Promise<Installation | null> {
   const cached = installations.get(slackTeamId);
   if (cached && Date.now() - cached.at < INSTALLATION_TTL_MS) return cached.value;
   const value = await ask<Installation>("/slack/installation", { slackTeamId });
@@ -95,7 +95,7 @@ export async function installationFor(slackTeamId: string): Promise<Installation
   return value;
 }
 
-export async function personFor(slackTeamId: string, slackUserId: string) {
+async function personFor(slackTeamId: string, slackUserId: string) {
   return await ask<SlackPerson>("/slack/person", { slackTeamId, slackUserId });
 }
 
@@ -180,7 +180,7 @@ export async function verifySlackRequest(request: Request, body: string, now = D
 }
 
 /** The workspace a Slack message came from. */
-export function teamIdOfMessage(message: Message): string | null {
+function teamIdOfMessage(message: Message): string | null {
   const raw = message.raw as Record<string, unknown> | undefined;
   if (!raw) return null;
   if (typeof raw.team === "string") return raw.team;

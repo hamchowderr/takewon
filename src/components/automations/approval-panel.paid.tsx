@@ -139,8 +139,8 @@ export function ApprovalSettings({
             Let them fix the words
           </FieldLabel>
           <FieldDescription>
-            They see the words said in each file and can change any of them. Put this before
-            Caption video, which then shows the fixed words.
+            They see the words said in each file and can change any of them. Put this before Caption
+            video, which then shows the fixed words.
           </FieldDescription>
         </FieldContent>
       </Field>

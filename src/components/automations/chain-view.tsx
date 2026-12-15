@@ -45,7 +45,7 @@ export function useChainView(automationId: Id<"automations">) {
 }
 
 /** What a line between two automations says. */
-export const HOW_WORDS: Record<How, string> = {
+const HOW_WORDS: Record<How, string> = {
   done: "after it works",
   failed: "if it fails",
   either: "whenever it ends",

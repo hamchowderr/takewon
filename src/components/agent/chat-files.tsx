@@ -127,12 +127,20 @@ export function ChatFile({
   }, [uploadId, linkFor]);
   if (mediaType.startsWith("video/") && url) {
     return (
-      <video controls playsInline src={url} className="max-h-64 w-full rounded-lg" aria-label={filename ?? "Video"} />
+      <video
+        controls
+        playsInline
+        src={url}
+        className="max-h-64 w-full rounded-lg"
+        aria-label={filename ?? "Video"}
+      />
     );
   }
   return (
     <Attachments variant="grid">
-      <Attachment data={{ id: uploadId ?? link, type: "file", url: url ?? "", mediaType, filename }}>
+      <Attachment
+        data={{ id: uploadId ?? link, type: "file", url: url ?? "", mediaType, filename }}
+      >
         <AttachmentPreview />
       </Attachment>
     </Attachments>

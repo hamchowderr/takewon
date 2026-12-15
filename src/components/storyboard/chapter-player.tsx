@@ -15,7 +15,7 @@ import type { Chapter, Take } from "./types";
 /** The file shown for a take while it plays: you first, then what is shown with you. */
 const SHOWN_FIRST: Part[] = ["you", "recording", "screen", "graphic"];
 
-export function shownFile(take: Take): string | null {
+function shownFile(take: Take): string | null {
   for (const part of SHOWN_FIRST) {
     const file = take.files[part];
     if (file) return file;
@@ -24,7 +24,7 @@ export function shownFile(take: Take): string | null {
 }
 
 /** How long a take without a video stays up: about as long as its line takes to say. */
-export const holdSeconds = (take: Take) => Math.max(2, secondsFor([take.line]));
+const holdSeconds = (take: Take) => Math.max(2, secondsFor([take.line]));
 
 /** One take on the preview: its video or picture, or a card with its line while none is in. */
 function Shown({ take, playing, onDone }: { take: Take; playing: boolean; onDone: () => void }) {

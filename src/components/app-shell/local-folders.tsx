@@ -15,14 +15,14 @@ import {
 import { StoppedUpload, useSendFromDisk } from "@/lib/send-file";
 
 /** How often watched folders are looked at. */
-export const LOOK_EVERY_MS = 15_000;
+const LOOK_EVERY_MS = 15_000;
 /** A file that fails this many times in a row is left until the app restarts. */
 const TRIES = 3;
 
 type FromComputer = NonNullable<FunctionArgs<typeof api.storage.startUpload>["fromComputer"]>;
 
 /** Whether the backend refused a file because the team already has one just like it. */
-export function alreadyIn(caught: unknown): boolean {
+function alreadyIn(caught: unknown): boolean {
   return (
     caught instanceof ConvexError &&
     (caught.data as { code?: string } | undefined)?.code === "already_in"

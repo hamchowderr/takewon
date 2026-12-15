@@ -135,8 +135,12 @@ test("posts are planned on the calendar, fill repeating slots, and move by dragg
   // A post given a day and time with the date picker lands there, and its When moves it.
   const pickDay = async (group: Locator, day: Date) => {
     await group.getByRole("button").click();
-    await page.getByRole("combobox", { name: "Choose the Year" }).selectOption(String(day.getFullYear()));
-    await page.getByRole("combobox", { name: "Choose the Month" }).selectOption(String(day.getMonth()));
+    await page
+      .getByRole("combobox", { name: "Choose the Year" })
+      .selectOption(String(day.getFullYear()));
+    await page
+      .getByRole("combobox", { name: "Choose the Month" })
+      .selectOption(String(day.getMonth()));
     await page.getByRole("button", { name: new RegExp(format(day, "MMMM do, yyyy")) }).click();
   };
   const timedDay = await days.nth(16).getAttribute("data-day");

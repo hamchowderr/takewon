@@ -8,7 +8,7 @@ import { authClient } from "@/lib/auth-client";
 
 type SessionUser = { id: string; name: string; email: string; image?: string | null };
 
-export type TeamState =
+type TeamState =
   | { status: "loading" }
   | { status: "signed-out" }
   | { status: "no-team"; user: SessionUser }

@@ -42,7 +42,7 @@ export const NO_ETAG_MESSAGE =
   "Your bucket's CORS rule has to expose the ETag header for big files to upload.";
 
 /** Where an upload's bytes come from: a file in the page, or a file the desktop app reads. */
-export interface Source {
+interface Source {
   size: number;
   /** Sends the whole file to one link. */
   whole: (url: string, onProgress: (percent: number) => void) => Promise<void>;
@@ -72,7 +72,7 @@ export class StoppedUpload extends Error {
 }
 
 /** A file in the page as a source. */
-export function fileSource(file: File): Source {
+function fileSource(file: File): Source {
   return {
     size: file.size,
     whole: async (url, onProgress) => {

@@ -14,10 +14,10 @@ type PageContext = {
 
 /** A route path like `/agent-controller/threads/:id` as a pattern matching its requests. */
 function routePattern(path: string): RegExp {
-  const parts = path.split('/').map((part) =>
-    part.startsWith(':') ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-  );
-  return new RegExp(`^${parts.join('/')}/?$`);
+  const parts = path
+    .split("/")
+    .map((part) => (part.startsWith(":") ? "[^/]+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  return new RegExp(`^${parts.join("/")}/?$`);
 }
 
 /**
@@ -25,12 +25,12 @@ function routePattern(path: string): RegExp {
  * of the server's own routes (`routes`, the paths of its `apiRoutes`).
  */
 export function isServerPath(path: string, routes: readonly string[] = []): boolean {
-  if (path === '/health' || path === '/api' || path.startsWith('/api/')) return true;
+  if (path === "/health" || path === "/api" || path.startsWith("/api/")) return true;
   return routes.some((route) => routePattern(route).test(path));
 }
 
 /** Where Mastra Studio is served when AGENT_STUDIO is on (`server.studioBase`). */
-export const STUDIO_BASE = '/studio';
+export const STUDIO_BASE = "/studio";
 
 /** Whether a GET is for Studio's page or its files. */
 export function isStudioPath(path: string): boolean {
@@ -47,16 +47,16 @@ export function isStudioPath(path: string): boolean {
 export function hideWelcomePage(routes: readonly string[], { studio = false } = {}) {
   const patterns = routes.map(routePattern);
   return {
-    path: '*',
+    path: "*",
     handler: async (c: PageContext, next: () => Promise<void>) => {
       const { method, path } = c.req;
       if (
-        (method === 'GET' || method === 'HEAD') &&
+        (method === "GET" || method === "HEAD") &&
         !isServerPath(path) &&
         !(studio && isStudioPath(path)) &&
         !patterns.some((p) => p.test(path))
       ) {
-        return c.text('Not found', 404);
+        return c.text("Not found", 404);
       }
       await next();
     },

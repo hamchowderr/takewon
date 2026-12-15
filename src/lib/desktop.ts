@@ -247,7 +247,7 @@ export function watchSourceOnDesktop(source: {
 }
 
 /** A file that landed in a watched folder. `folder` is where inside it, such as "Maya/hooks". */
-export type LandedFile = DiskFile & { folder: string };
+type LandedFile = DiskFile & { folder: string };
 
 /** Opens the computer's own folder picker. Null when nothing was chosen or outside the app. */
 export async function chooseFolderOnDesktop(): Promise<string | null> {

@@ -87,7 +87,9 @@ describe("chat attachments", () => {
 
   test("a file in a chat shows from a fresh link to its upload", async () => {
     actionOf(api.storage.linkFor).mockResolvedValue("https://r2.example/get/board.png");
-    renderInApp(<ChatFile link="takewon-file:k57upload1" mediaType="image/png" filename="board.png" />);
+    renderInApp(
+      <ChatFile link="takewon-file:k57upload1" mediaType="image/png" filename="board.png" />,
+    );
     await waitFor(() =>
       expect(screen.getByRole("img")).toHaveAttribute("src", "https://r2.example/get/board.png"),
     );
@@ -96,7 +98,9 @@ describe("chat attachments", () => {
 
   test("a video plays in the chat", async () => {
     actionOf(api.storage.linkFor).mockResolvedValue("https://r2.example/get/ep.mp4");
-    renderInApp(<ChatFile link="takewon-file:k57upload3" mediaType="video/mp4" filename="ep.mp4" />);
+    renderInApp(
+      <ChatFile link="takewon-file:k57upload3" mediaType="video/mp4" filename="ep.mp4" />,
+    );
     const video = await screen.findByLabelText("ep.mp4");
     expect(video).toHaveAttribute("src", "https://r2.example/get/ep.mp4");
   });

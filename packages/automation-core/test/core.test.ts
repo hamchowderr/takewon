@@ -262,7 +262,9 @@ describe("Music Release Pack", () => {
     expect(vertical.stepId).toBe("recipe-cover-art-video");
     expect(vertical.input).toMatchObject({ width: 1080, height: 1920, fill: "blur" });
     expect(pack.edges.some((edge) => edge.target === "vertical_1")).toBe(false);
-    expect(pack.edges.map((edge) => [edge.source, edge.target])).toEqual([["cover_1", "thumbnail_1"]]);
+    expect(pack.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ["cover_1", "thumbnail_1"],
+    ]);
   });
 });
 

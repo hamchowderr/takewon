@@ -3,8 +3,8 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { formatMoment } from "@takewon/automation-core";
-import { useAction, useMutation, useQuery } from "convex/react";
-import { Bot, Columns3, LayoutGrid, List, Search } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import { Columns3, LayoutGrid, List, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -32,7 +32,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -502,7 +501,7 @@ function SearchResults({
 }
 
 /** The tab that lists what automations and steps made, by run (?tab=made). */
-export const MADE_TAB = "made";
+const MADE_TAB = "made";
 const LIBRARY_TABS = [
   { id: "all", label: "All Content" },
   { id: MADE_TAB, label: "Recently Made" },

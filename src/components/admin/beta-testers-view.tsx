@@ -27,7 +27,7 @@ import { OperatorOnly } from "./operator-only";
 type Status = "applied" | "invited" | "joined";
 type Filter = Status | "all";
 
-export const BETA_STATUS: Record<Status, { label: string; dot: "green" | "amber" | "grey" }> = {
+const BETA_STATUS: Record<Status, { label: string; dot: "green" | "amber" | "grey" }> = {
   applied: { label: "Waiting for an invite", dot: "amber" },
   invited: { label: "Invited", dot: "grey" },
   joined: { label: "Joined", dot: "green" },
@@ -71,8 +71,8 @@ function BetaTesters() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Beta Testers</h1>
         <p className="text-muted-foreground text-sm text-pretty">
-          Everyone who asked to join the beta on the website, with what they told you. Invite
-          them from here; they show as joined once they make an account.
+          Everyone who asked to join the beta on the website, with what they told you. Invite them
+          from here; they show as joined once they make an account.
         </p>
       </div>
 
@@ -142,7 +142,9 @@ function BetaTesters() {
                     <span>{row.email}</span>
                     {row.source && <span>From {row.source}</span>}
                     {row.newsletter && <span>Asked for news</span>}
-                    <span title={exactly(row.appliedAt)}>Signed up {dayAndTime(row.appliedAt)}</span>
+                    <span title={exactly(row.appliedAt)}>
+                      Signed up {dayAndTime(row.appliedAt)}
+                    </span>
                   </MetaLine>
                 }
                 badges={
@@ -186,7 +188,10 @@ function Tester({ testerId }: { testerId: Id<"betaTesters"> }) {
   };
 
   const history: [string, number | undefined][] = [
-    [tester.timesApplied > 1 ? `Signed up (${tester.timesApplied} times)` : "Signed up", tester.appliedAt],
+    [
+      tester.timesApplied > 1 ? `Signed up (${tester.timesApplied} times)` : "Signed up",
+      tester.appliedAt,
+    ],
     ["Invited", tester.invitedAt],
     ["Joined", tester.joinedAt],
     ["Check-in email sent", tester.checkInSentAt],

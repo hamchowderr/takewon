@@ -8,27 +8,27 @@
 // (`takewon-file:<upload id>`), read from the bucket as the person asking at each model
 // call (takewon/chat-files.ts), and the route's whole body is capped too.
 
-import type { registerApiRoute } from '@mastra/core/server';
-import { bodyLimit } from 'hono/body-limit';
-import { z } from 'zod';
-import { readConnectorsOff } from '../lib/connectors-off';
-import { isTimeZone } from '../lib/time-zone';
-import { parseTry } from '../lib/try-it';
-import { uploadIdOf } from '../takewon/chat-files';
+import type { registerApiRoute } from "@mastra/core/server";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import { readConnectorsOff } from "../lib/connectors-off";
+import { isTimeZone } from "../lib/time-zone";
+import { parseTry } from "../lib/try-it";
+import { uploadIdOf } from "../takewon/chat-files";
 
 /** The media types a composer attachment may have: what the models read, and videos. */
 export const ATTACHMENT_MEDIA_TYPES = [
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-  'application/pdf',
-  'text/plain',
-  'text/markdown',
-  'text/csv',
-  'video/mp4',
-  'video/quicktime',
-  'video/webm',
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
 ] as const;
 
 /** At most this many files per message. */
@@ -39,7 +39,7 @@ export const STREAM_BODY_LIMIT = 1024 * 1024;
 
 /** Mastra's middleware type, from the hono copy @mastra/core uses. */
 type RouteMiddleware = Exclude<
-  NonNullable<Parameters<typeof registerApiRoute>[1]['middleware']>,
+  NonNullable<Parameters<typeof registerApiRoute>[1]["middleware"]>,
   unknown[]
 >;
 
@@ -60,7 +60,7 @@ type RouteMiddleware = Exclude<
  */
 export const streamBodyLimit = bodyLimit({
   maxSize: STREAM_BODY_LIMIT,
-  onError: (c) => c.json({ error: 'Request body too large' }, 413),
+  onError: (c) => c.json({ error: "Request body too large" }, 413),
 }) as unknown as RouteMiddleware;
 
 /** An optional field: a missing value and an explicit `null` both read as absent. */
@@ -70,7 +70,7 @@ const absent = <T extends z.ZodType>(schema: T) =>
 const attachment = z.object({
   // Only a link to an upload. No data:, http(s), blob:, file: or any other scheme.
   url: z.string().refine((url) => uploadIdOf(url) !== null, {
-    message: 'url must be a link to an upload (takewon-file:<id>)',
+    message: "url must be a link to an upload (takewon-file:<id>)",
   }),
   mediaType: z.enum(ATTACHMENT_MEDIA_TYPES),
   filename: absent(z.string().max(255)),
@@ -107,10 +107,8 @@ export const streamBodySchema = z
     try: z.unknown().optional().transform(parseTry),
   })
   // Whitespace-only text is no text; real text is passed on as typed.
-  .transform((body) => ({ ...body, text: body.text?.trim() ? body.text : '' }))
+  .transform((body) => ({ ...body, text: body.text?.trim() ? body.text : "" }))
   // An attachment alone is a message too (the composer sends an image with no text).
-  .refine((body) => body.text !== '' || (body.files?.length ?? 0) > 0, {
-    message: 'text or files is required',
+  .refine((body) => body.text !== "" || (body.files?.length ?? 0) > 0, {
+    message: "text or files is required",
   });
-
-export type StreamBody = z.infer<typeof streamBodySchema>;

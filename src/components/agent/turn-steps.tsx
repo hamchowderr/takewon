@@ -169,7 +169,15 @@ export function TurnSteps({
         {rows.map((row) => (
           <ChainOfThoughtStep
             key={row.key}
-            icon={row.state === "running" ? (live ? Spin : Check) : row.state === "failed" ? Failed : Check}
+            icon={
+              row.state === "running"
+                ? live
+                  ? Spin
+                  : Check
+                : row.state === "failed"
+                  ? Failed
+                  : Check
+            }
             status={row.state === "running" && live ? "active" : "complete"}
             label={
               <span className="text-foreground">

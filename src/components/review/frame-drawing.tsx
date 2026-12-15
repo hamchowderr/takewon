@@ -26,7 +26,7 @@ const TOOLS: { tool: DrawTool; label: string; icon: typeof PenLine }[] = [
 ];
 
 /** What the comment box calls a drawing: the one mark's kind, or how many marks. */
-export function marksLabel(shapes: readonly Shape[]): string {
+function marksLabel(shapes: readonly Shape[]): string {
   if (shapes.length === 1) return TOOLS.find((entry) => entry.tool === shapes[0].tool)!.label;
   return `${shapes.length} marks`;
 }
@@ -206,7 +206,7 @@ export function DrawingLayer({
 }
 
 /** What the marking tools under the clip need; there whether or not someone is marking. */
-export type MarkToolsProps = {
+type MarkToolsProps = {
   /** The tool in use, or null while nobody is marking. */
   tool: DrawTool | null;
   color: DrawColor;

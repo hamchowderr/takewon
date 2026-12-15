@@ -424,7 +424,11 @@ const WORKFLOWS: Starter[] = [
     // would show that video small inside a blur.
     nodes: [
       step("cover_1", "recipe-cover-art-video", 0, 0, { fill: "blur" }),
-      step("vertical_1", "recipe-cover-art-video", 0, 1, { width: 1080, height: 1920, fill: "blur" }),
+      step("vertical_1", "recipe-cover-art-video", 0, 1, {
+        width: 1080,
+        height: 1920,
+        fill: "blur",
+      }),
       step("thumbnail_1", "video-thumbnail", 1, 0),
     ],
     edges: chain("cover_1", "thumbnail_1"),

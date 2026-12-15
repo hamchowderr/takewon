@@ -25,7 +25,10 @@ async function glide(page, pixels, steps = 20) {
 }
 
 const waitingReview = (page) =>
-  page.locator('a[href^="/review/"]').filter({ hasText: APPROVAL }).filter({ hasText: "In review" });
+  page
+    .locator('a[href^="/review/"]')
+    .filter({ hasText: APPROVAL })
+    .filter({ hasText: "In review" });
 
 /** A review of the episode's clips waiting for a decision; starts one when none is. */
 async function reviewWaiting(page, origin) {
@@ -63,7 +66,10 @@ export const PODCAST_SCENES = [
       await page.getByText("What happened").first().waitFor({ timeout: 30_000 });
       await page.waitForTimeout(2500);
       fast(true);
-      await page.getByRole("button", { name: /Run again/ }).first().waitFor({ timeout: 600_000 });
+      await page
+        .getByRole("button", { name: /Run again/ })
+        .first()
+        .waitFor({ timeout: 600_000 });
       fast(false);
       await page.waitForTimeout(2000);
       await glide(page, 520);
@@ -115,7 +121,9 @@ export const PODCAST_SCENES = [
       await page.waitForTimeout(5000);
       await press(page, page.getByRole("button", { name: "Pause" }), { pause: 1200 });
       await press(page, page.getByPlaceholder("Leave a comment…"), { pause: 300 });
-      await page.keyboard.type("Open right on \"the AI actually helped\", it's a stronger start.", { delay: 35 });
+      await page.keyboard.type('Open right on "the AI actually helped", it\'s a stronger start.', {
+        delay: 35,
+      });
       await page.waitForTimeout(800);
       await press(page, page.getByRole("button", { name: "Send comment" }), { pause: 2500 });
       await press(page, page.getByRole("button", { name: "Approve" }), { pause: 1500 });
@@ -125,4 +133,3 @@ export const PODCAST_SCENES = [
     },
   },
 ];
-

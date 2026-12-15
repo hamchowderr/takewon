@@ -31,7 +31,7 @@ export const EXAMPLE_FRAME = "/examples/captions/plain.mp4";
  * The team's newest finished video, as a link to play, so the style board shows the
  * style on its own footage. Null while looking; the example clip when there is none.
  */
-export function useOwnFrame(): { src: string; own: boolean } | null {
+function useOwnFrame(): { src: string; own: boolean } | null {
   const team = useActiveTeam();
   const uploads = useQuery(api.storage.listUploads, { organizationId: team.id });
   const previewLinks = useAction(api.storage.previewLinks);

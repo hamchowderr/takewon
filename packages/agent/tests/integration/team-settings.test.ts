@@ -1,20 +1,20 @@
-import { RequestContext } from '@mastra/core/request-context';
-import { InMemoryStore } from '@mastra/core/storage';
-import { getFunctionName } from 'convex/server';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createChatAgentController } from '../../src/mastra/lib/agent-controller';
-import { TURN_USER_KEY, turnContextSections } from '../../src/mastra/lib/turn-context';
-import { type DashClient, useDashClientForTests } from '../../src/mastra/takewon/convex';
-import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
+import { RequestContext } from "@mastra/core/request-context";
+import { InMemoryStore } from "@mastra/core/storage";
+import { getFunctionName } from "convex/server";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createChatAgentController } from "../../src/mastra/lib/agent-controller";
+import { TURN_USER_KEY, turnContextSections } from "../../src/mastra/lib/turn-context";
+import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
   forgetTeamBriefs,
   teamBriefFor,
   teamModelFor,
   teamSection,
-} from '../../src/mastra/takewon/team-brief';
-import { createControllerRoutes } from '../../src/mastra/routes/controller';
-import type { ChatServerDeps } from '../../src/mastra/routes/types';
-import { ctx, deps, find } from '../helpers/route-harness';
+} from "../../src/mastra/takewon/team-brief";
+import { createControllerRoutes } from "../../src/mastra/routes/controller";
+import type { ChatServerDeps } from "../../src/mastra/routes/types";
+import { ctx, deps, find } from "../helpers/route-harness";
 
 /**
  * A team's agent settings (Settings → Agent in the dashboard) reach the agent: read as the
@@ -32,7 +32,7 @@ let failing = false;
 const fakeConvex = {
   query: async (ref: never, args: Record<string, unknown>) => {
     asked.push({ name: getFunctionName(ref), args });
-    if (failing) throw new Error('offline');
+    if (failing) throw new Error("offline");
     return brief;
   },
 } as unknown as DashClient;
@@ -56,53 +56,53 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const signedIn = (userId: string, organizationId = 'team_1') =>
-  rememberSession(userId, { convexToken: 'a-token', organizationId, automationId: null });
+const signedIn = (userId: string, organizationId = "team_1") =>
+  rememberSession(userId, { convexToken: "a-token", organizationId, automationId: null });
 
 describe("the team's agent settings", () => {
-  it('are read as the person, for the team they are working in', async () => {
-    signedIn('u-1');
-    brief = { model: 'anthropic/claude-opus-5-5', text: RULES };
-    expect(await teamBriefFor('u-1')).toEqual(brief);
+  it("are read as the person, for the team they are working in", async () => {
+    signedIn("u-1");
+    brief = { model: "anthropic/claude-opus-5-5", text: RULES };
+    expect(await teamBriefFor("u-1")).toEqual(brief);
     expect(asked).toEqual([
-      { name: 'teamSettings:agentBrief', args: { organizationId: 'team_1' } },
+      { name: "teamSettings:agentBrief", args: { organizationId: "team_1" } },
     ]);
   });
 
-  it('are asked for once in a while, not on every step of a turn', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    signedIn('u-1');
-    await teamBriefFor('u-1');
-    await teamBriefFor('u-1');
+  it("are asked for once in a while, not on every step of a turn", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    signedIn("u-1");
+    await teamBriefFor("u-1");
+    await teamBriefFor("u-1");
     expect(asked).toHaveLength(1);
     vi.setSystemTime(Date.now() + 31_000);
-    await teamBriefFor('u-1');
+    await teamBriefFor("u-1");
     expect(asked).toHaveLength(2);
   });
 
-  it('leave the agent as it is when nobody is signed in or they cannot be read', async () => {
+  it("leave the agent as it is when nobody is signed in or they cannot be read", async () => {
     expect(await teamBriefFor(undefined)).toBeNull();
-    expect(await teamBriefFor('u-unknown')).toBeNull();
-    signedIn('u-1');
+    expect(await teamBriefFor("u-unknown")).toBeNull();
+    signedIn("u-1");
     failing = true;
-    expect(await teamBriefFor('u-1')).toBeNull();
+    expect(await teamBriefFor("u-1")).toBeNull();
   });
 
   it("pick the team's model only when the server allows it", async () => {
-    signedIn('u-1');
-    brief = { model: 'anthropic/claude-opus-5-5', text: null };
-    expect(await teamModelFor('u-1', new Set(['anthropic/claude-opus-5-5']))).toBe(
-      'anthropic/claude-opus-5-5',
+    signedIn("u-1");
+    brief = { model: "anthropic/claude-opus-5-5", text: null };
+    expect(await teamModelFor("u-1", new Set(["anthropic/claude-opus-5-5"]))).toBe(
+      "anthropic/claude-opus-5-5",
     );
     forgetTeamBriefs();
-    expect(await teamModelFor('u-1', new Set(['anthropic/claude-sonnet-5-5']))).toBeNull();
+    expect(await teamModelFor("u-1", new Set(["anthropic/claude-sonnet-5-5"]))).toBeNull();
   });
 
   it("give the turn the team's rules for the person asking", async () => {
-    signedIn('u-1');
+    signedIn("u-1");
     brief = { model: null, text: RULES };
     const requestContext = new RequestContext();
-    requestContext.set(TURN_USER_KEY, 'u-1');
+    requestContext.set(TURN_USER_KEY, "u-1");
     expect(await teamSection({ requestContext, now: new Date() })).toBe(RULES);
     expect(await teamSection({ requestContext: new RequestContext(), now: new Date() })).toBe(
       undefined,
@@ -114,9 +114,9 @@ describe("the team's agent settings", () => {
 function captureProviderRequests() {
   const sent: string[] = [];
   const realFetch = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (url.includes('/v1/messages') && typeof init?.body === 'string') sent.push(init.body);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes("/v1/messages") && typeof init?.body === "string") sent.push(init.body);
     return realFetch(input, init);
   });
   return sent;
@@ -138,15 +138,15 @@ async function postStream(resourceId: string, over: Partial<ChatServerDeps> = {}
           getSession: () => Promise.resolve(session),
           getAgentController: () =>
             Promise.resolve(
-              controller as unknown as Awaited<ReturnType<ChatServerDeps['getAgentController']>>,
+              controller as unknown as Awaited<ReturnType<ChatServerDeps["getAgentController"]>>,
             ),
           ...over,
         }),
       ),
-      '/agent-controller/stream',
-      'POST',
+      "/agent-controller/stream",
+      "POST",
     );
-    const { c } = ctx({ body: { text: 'When is Friday?', timeZone: 'UTC' }, resourceId });
+    const { c } = ctx({ body: { text: "When is Friday?", timeZone: "UTC" }, resourceId });
     const res = await route.handler(c);
     if (res instanceof Response) await res.text();
     return session.model.get();
@@ -163,38 +163,38 @@ describe("the team's agent settings in a chat turn (AIMock)", () => {
     turnContextSections.splice(turnContextSections.indexOf(teamSection), 1);
   });
 
-  it('tell the model the house rules after its instructions, and run on the team model', async () => {
-    signedIn('u-turn');
-    brief = { model: 'anthropic/claude-opus-5-5', text: RULES };
+  it("tell the model the house rules after its instructions, and run on the team model", async () => {
+    signedIn("u-turn");
+    brief = { model: "anthropic/claude-opus-5-5", text: RULES };
     const sent = captureProviderRequests();
-    const allowed = new Set(['anthropic/claude-opus-5-5']);
-    const model = await postStream('u-turn', {
+    const allowed = new Set(["anthropic/claude-opus-5-5"]);
+    const model = await postStream("u-turn", {
       modelAllowlist: allowed,
       modelFor: (resourceId) => teamModelFor(resourceId, allowed),
     });
 
-    expect(model).toBe('anthropic/claude-opus-5-5');
+    expect(model).toBe("anthropic/claude-opus-5-5");
     const chat = sent
       .map((body) => JSON.parse(body) as { model: string; system?: string | { text: string }[] })
-      .find((body) => JSON.stringify(body.system ?? '').includes('Current date and time'));
-    expect(chat?.model).toBe('claude-opus-5-5');
+      .find((body) => JSON.stringify(body.system ?? "").includes("Current date and time"));
+    expect(chat?.model).toBe("claude-opus-5-5");
     const system =
-      typeof chat?.system === 'string'
+      typeof chat?.system === "string"
         ? chat.system
-        : (chat?.system ?? []).map((block) => block.text).join('\n');
-    expect(system).toContain('Never all capitals.');
-    expect(system.indexOf('Never all capitals.')).toBeGreaterThan(
-      system.indexOf('Never fabricate tool results'),
+        : (chat?.system ?? []).map((block) => block.text).join("\n");
+    expect(system).toContain("Never all capitals.");
+    expect(system.indexOf("Never all capitals.")).toBeGreaterThan(
+      system.indexOf("Never fabricate tool results"),
     );
   });
 
   it("run on the server's model when the team has not chosen one", async () => {
-    signedIn('u-default');
-    const allowed = new Set(['anthropic/claude-opus-5-5']);
-    const model = await postStream('u-default', {
+    signedIn("u-default");
+    const allowed = new Set(["anthropic/claude-opus-5-5"]);
+    const model = await postStream("u-default", {
       modelAllowlist: allowed,
       modelFor: (resourceId) => teamModelFor(resourceId, allowed),
     });
-    expect(model).toBe('anthropic/claude-sonnet-4-6');
+    expect(model).toBe("anthropic/claude-sonnet-4-6");
   });
 });

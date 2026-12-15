@@ -19,7 +19,7 @@ type Latest = NonNullable<FunctionReturnType<typeof api.runs.latestForAutomation
 const RECENT_MS = 2 * 60_000;
 
 /** What the canvas shows on one step while a run goes through it. */
-export type LiveStep = { status: ShownStepStatus; jobCount: number; note?: string };
+type LiveStep = { status: ShownStepStatus; jobCount: number; note?: string };
 
 /**
  * The automation's newest run while it goes: each step's state by node, for the canvas,

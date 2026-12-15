@@ -130,7 +130,7 @@ export function folderLabels(folders: Pick<FoundSource, "id" | "name" | "path">[
   return labels;
 }
 
-export function useFromThisComputer() {
+function useFromThisComputer() {
   const team = useActiveTeam();
   const [found, setFound] = useState<FoundSource[] | null | undefined>(undefined);
   const [watched, setWatched] = useState<DesktopWatch[]>([]);
@@ -313,7 +313,7 @@ function DriveRow({ source, here }: { source: FoundSource; here: FromThisCompute
 }
 
 /** The list of places, for the From This Computer window. */
-export function FromThisComputerList({ here }: { here: FromThisComputer }) {
+function FromThisComputerList({ here }: { here: FromThisComputer }) {
   const { found } = here;
   if (found === undefined) {
     return <p className="text-muted-foreground text-sm">Looking for folders on this computer…</p>;
@@ -377,7 +377,7 @@ export function FromThisComputerList({ here }: { here: FromThisComputer }) {
  * Not on a Mac yet: macOS asks again for each folder after every update of an app that is
  * not signed, so it waits for the signed app.
  */
-export function offeredHere(): boolean {
+function offeredHere(): boolean {
   if (!inDesktopApp()) return false;
   return !/Macintosh|Mac OS X/.test(typeof navigator === "undefined" ? "" : navigator.userAgent);
 }

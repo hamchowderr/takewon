@@ -18,7 +18,7 @@ import { filesTabs } from "./files-tabs";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What the OneDrive page says when Microsoft sends someone back, by the result in the address. */
-export const ONEDRIVE_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const ONEDRIVE_RESULTS: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Your OneDrive is connected." },
   cancelled: { ok: false, text: "Nothing changed: Microsoft was closed before it finished." },
   expired: { ok: false, text: "That took too long. Press the button again." },

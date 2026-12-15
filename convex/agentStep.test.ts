@@ -199,7 +199,10 @@ describe("Agent step", () => {
   test("a test of the step reads the automation's memory but adds nothing", async () => {
     vi.useFakeTimers();
     const asked = agentAnswers({ text: "A short post." });
-    const { t, start, state, automationId } = await setUp({ prompt: "Write a post.", memory: true });
+    const { t, start, state, automationId } = await setUp({
+      prompt: "Write a post.",
+      memory: true,
+    });
     await start();
     const { run } = await state();
     await t.run((ctx) => ctx.db.patch(run._id, { test: "agent" }));
@@ -896,7 +899,9 @@ describe("testing an Agent step", () => {
   test("outside a test the same upload runs as a job", async () => {
     vi.useFakeTimers();
     agentReplies([
-      { body: { paused: { ...PAUSED, tool: "upload_to_s3", input: { file: "interview cut.mp4" } } } },
+      {
+        body: { paused: { ...PAUSED, tool: "upload_to_s3", input: { file: "interview cut.mp4" } } },
+      },
     ]);
     const { t, start, state } = await setUp({ prompt: "Keep the clip.", tools: [UPLOAD] });
     await connectToolkit(t);
@@ -974,9 +979,12 @@ describe("testing a step from a past run", () => {
     expect(byNode.after.status).toBe("done");
     // The copied step's spend stays with the run that spent it.
     const copied = await t.run(async (ctx) =>
-      (await ctx.db.query("runSteps").withIndex("by_run", (q) => q.eq("runId", runId)).collect()).find(
-        (step) => step.nodeId === "agent",
-      ),
+      (
+        await ctx.db
+          .query("runSteps")
+          .withIndex("by_run", (q) => q.eq("runId", runId))
+          .collect()
+      ).find((step) => step.nodeId === "agent"),
     );
     expect(copied?.aiSpent).toBeUndefined();
     // The test itself is offered too, newest first, named as a test.
@@ -1020,7 +1028,9 @@ describe("testing a step from a past run", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const past = (await state()).run;
     expect(past.status).toBe("failed");
-    expect(await maya.as.query(api.runs.reachedStep, { automationId, nodeId: "after" })).toEqual([]);
+    expect(await maya.as.query(api.runs.reachedStep, { automationId, nodeId: "after" })).toEqual(
+      [],
+    );
     await expect(
       maya.as.mutation(api.automations.testStepFromRun, {
         automationId,
@@ -1069,7 +1079,12 @@ describe("keeping an Agent step's test answer", () => {
     agentAnswers({ text: "A tested post." });
     await maya.as.mutation(api.automations.testStep, {
       automationId,
-      node: { id: "agent", kind: "agent", input: { prompt: "Write a post." }, position: { x: 0, y: 0 } },
+      node: {
+        id: "agent",
+        kind: "agent",
+        input: { prompt: "Write a post." },
+        position: { x: 0, y: 0 },
+      },
       fileUrl: CLIP,
     });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
@@ -1094,7 +1109,12 @@ describe("keeping an Agent step's test answer", () => {
     });
     const tested = await maya.as.mutation(api.automations.testStep, {
       automationId,
-      node: { id: "agent", kind: "agent", input: { prompt: "Write a post." }, position: { x: 0, y: 0 } },
+      node: {
+        id: "agent",
+        kind: "agent",
+        input: { prompt: "Write a post." },
+        position: { x: 0, y: 0 },
+      },
       fileUrl: CLIP,
     });
     await t.finishAllScheduledFunctions(vi.runAllTimers);

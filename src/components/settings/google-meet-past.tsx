@@ -37,7 +37,7 @@ type Whose = "all" | "mine" | "shared";
 const STANDING_TEXT = { brought: "Brought in", duplicate: "Already in the Library" } as const;
 
 /** Recordings shorter than this start unticked: they are nearly always false starts. */
-export const SHORT_MINUTES = 5;
+const SHORT_MINUTES = 5;
 
 /** A recording's file in Google Drive; add "/view" to open it, "/preview" to play it here. */
 function driveFile(id: string): string {

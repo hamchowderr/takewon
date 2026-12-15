@@ -1,10 +1,10 @@
-import { InMemoryStore } from '@mastra/core/storage';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createChatAgentController } from '../../src/mastra/lib/agent-controller';
-import { createControllerRoutes } from '../../src/mastra/routes/controller';
-import { useReadUploadForTests } from '../../src/mastra/takewon/chat-files';
-import type { ChatServerDeps } from '../../src/mastra/routes/types';
-import { ctx, deps, find } from '../helpers/route-harness';
+import { InMemoryStore } from "@mastra/core/storage";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createChatAgentController } from "../../src/mastra/lib/agent-controller";
+import { createControllerRoutes } from "../../src/mastra/routes/controller";
+import { useReadUploadForTests } from "../../src/mastra/takewon/chat-files";
+import type { ChatServerDeps } from "../../src/mastra/routes/types";
+import { ctx, deps, find } from "../helpers/route-harness";
 
 /**
  * An image attached in the composer reaches the model. The test posts the body the web
@@ -17,9 +17,9 @@ import { ctx, deps, find } from '../helpers/route-harness';
 
 // 1×1 red PNG, as the bucket holds it, and the link a message keeps.
 const RED_PNG_BASE64 =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
-const RED_PNG = 'takewon-file:k57redpngupload0001';
-const PNG_BYTES = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ';
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+const RED_PNG = "takewon-file:k57redpngupload0001";
+const PNG_BYTES = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ";
 
 const read: { userId: string; uploadId: string }[] = [];
 
@@ -27,7 +27,7 @@ beforeEach(() => {
   read.length = 0;
   useReadUploadForTests(async (userId, uploadId) => {
     read.push({ userId, uploadId });
-    return new Uint8Array(Buffer.from(RED_PNG_BASE64, 'base64'));
+    return new Uint8Array(Buffer.from(RED_PNG_BASE64, "base64"));
   });
 });
 
@@ -40,9 +40,9 @@ afterEach(() => {
 function captureProviderRequests() {
   const sent: string[] = [];
   const realFetch = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (url.includes('/v1/messages') && typeof init?.body === 'string') sent.push(init.body);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes("/v1/messages") && typeof init?.body === "string") sent.push(init.body);
     return realFetch(input, init);
   });
   return sent;
@@ -64,51 +64,51 @@ async function postStream(resourceId: string, body: Record<string, unknown>) {
           getSession: () => Promise.resolve(session),
           getAgentController: () =>
             Promise.resolve(
-              controller as unknown as Awaited<ReturnType<ChatServerDeps['getAgentController']>>,
+              controller as unknown as Awaited<ReturnType<ChatServerDeps["getAgentController"]>>,
             ),
         }),
       ),
-      '/agent-controller/stream',
-      'POST',
+      "/agent-controller/stream",
+      "POST",
     );
     // Signed in as the person whose team holds the upload.
     const { c, captured } = ctx({ body, resourceId });
     const res = await route.handler(c);
-    if (!(res instanceof Response)) return { status: captured.status, text: '' };
+    if (!(res instanceof Response)) return { status: captured.status, text: "" };
     return { status: res.status, text: await res.text() };
   } finally {
     await controller.destroy();
   }
 }
 
-describe('image attachments (AIMock)', () => {
-  it('sends an attached image to the model with the message, through the stream route', async () => {
+describe("image attachments (AIMock)", () => {
+  it("sends an attached image to the model with the message, through the stream route", async () => {
     const sent = captureProviderRequests();
-    const { status, text } = await postStream('u-attach', {
-      text: 'What is in this picture?',
-      files: [{ url: RED_PNG, mediaType: 'image/png', filename: 'red.png' }],
+    const { status, text } = await postStream("u-attach", {
+      text: "What is in this picture?",
+      files: [{ url: RED_PNG, mediaType: "image/png", filename: "red.png" }],
     });
 
     expect(status).toBe(200);
-    expect(text).toContain('A small red square.');
-    const body = sent.join('\n');
+    expect(text).toContain("A small red square.");
+    const body = sent.join("\n");
     // The provider request carried the image itself as an image block, not just its name.
-    expect(body).toContain('What is in this picture?');
+    expect(body).toContain("What is in this picture?");
     expect(body).toMatch(/"type":"image"/);
     expect(body).toContain(PNG_BYTES);
     // Read from the bucket as the person asking.
-    expect(read[0]).toEqual({ userId: 'u-attach', uploadId: 'k57redpngupload0001' });
+    expect(read[0]).toEqual({ userId: "u-attach", uploadId: "k57redpngupload0001" });
   });
 
-  it('sends an image with no text', async () => {
+  it("sends an image with no text", async () => {
     const sent = captureProviderRequests();
-    const { status } = await postStream('u-attach-only', {
-      text: '',
-      files: [{ url: RED_PNG, mediaType: 'image/png', filename: 'red.png' }],
+    const { status } = await postStream("u-attach-only", {
+      text: "",
+      files: [{ url: RED_PNG, mediaType: "image/png", filename: "red.png" }],
     });
 
     expect(status).toBe(200);
-    const body = sent.join('\n');
+    const body = sent.join("\n");
     expect(body).toMatch(/"type":"image"/);
     expect(body).toContain(PNG_BYTES);
   });

@@ -23,7 +23,11 @@ describe("the conversation as blocks", () => {
         role: "assistant",
         content: [{ type: "text", text: " " }, call("2", "make"), done("2", "make")],
       },
-      { id: "a3", role: "assistant", content: [{ type: "text", text: "Made it." }, call("3", "try")] },
+      {
+        id: "a3",
+        role: "assistant",
+        content: [{ type: "text", text: "Made it." }, call("3", "try")],
+      },
     ] as AgentControllerMessage[];
     const blocks = transcriptBlocks(messages, key);
     expect(blocks.map((b) => b.kind)).toEqual(["user", "steps", "parts", "steps"]);

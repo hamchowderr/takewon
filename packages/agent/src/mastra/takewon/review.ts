@@ -9,7 +9,7 @@ const text = (max: number) => z.string().max(max);
 const seconds = z.number().finite();
 const gap = z.object({ start: seconds, end: seconds.nullable() });
 
-export const clipSense = z.object({
+const clipSense = z.object({
   frames: z
     .object({ from: seconds, every: seconds, count: z.number().int().min(1).max(48) })
     .nullable(),
@@ -35,7 +35,7 @@ export const clipSense = z.object({
     .nullable(),
 });
 
-export type ClipSense = z.infer<typeof clipSense>;
+type ClipSense = z.infer<typeof clipSense>;
 
 export const reviewQuestion = z.object({
   question: z.object({
@@ -74,7 +74,7 @@ export const reviewQuestion = z.object({
   sense: clipSense.nullable().optional(),
 });
 
-export type ReviewQuestion = z.infer<typeof reviewQuestion>["question"];
+type ReviewQuestion = z.infer<typeof reviewQuestion>["question"];
 
 /** 75.5 seconds as 1:15.5, the way the team writes moments. */
 export function clock(value: number): string {
@@ -85,7 +85,7 @@ export function clock(value: number): string {
 }
 
 /** What the toolkit measured, in words the model reads. */
-export function senseLines(sense: ClipSense, framesImage: string | null): string[] {
+function senseLines(sense: ClipSense, framesImage: string | null): string[] {
   const lines: string[] = [];
   if (framesImage && sense.frames) {
     lines.push(

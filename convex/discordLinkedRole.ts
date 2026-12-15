@@ -67,7 +67,11 @@ export const start = mutation({
     }
     const bytes = crypto.getRandomValues(new Uint8Array(24));
     const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    await ctx.db.insert("discordRoleLinkStarts", { nonce, userId: user._id, createdAt: Date.now() });
+    await ctx.db.insert("discordRoleLinkStarts", {
+      nonce,
+      userId: user._id,
+      createdAt: Date.now(),
+    });
     const url = new URL(authorizeUrl());
     url.searchParams.set("client_id", clientId);
     url.searchParams.set("response_type", "code");
@@ -145,17 +149,20 @@ export const finish = internalAction({
       const tester: boolean = await ctx.runQuery(internal.discordLinkedRole.isBetaTester, {
         userId,
       });
-      const put = await fetch(`${discordApi()}/users/@me/applications/${clientId}/role-connection`, {
-        method: "PUT",
-        headers: {
-          authorization: `Bearer ${token.access_token}`,
-          "content-type": "application/json",
+      const put = await fetch(
+        `${discordApi()}/users/@me/applications/${clientId}/role-connection`,
+        {
+          method: "PUT",
+          headers: {
+            authorization: `Bearer ${token.access_token}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            platform_name: PLATFORM_NAME,
+            metadata: { beta_tester: tester ? 1 : 0 },
+          }),
         },
-        body: JSON.stringify({
-          platform_name: PLATFORM_NAME,
-          metadata: { beta_tester: tester ? 1 : 0 },
-        }),
-      });
+      );
       if (!put.ok) return rolePageUrl("refused");
       return rolePageUrl(tester ? "beta" : "not_beta");
     } catch {

@@ -8,7 +8,7 @@ const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
 
 // This provider is intentionally not global: only the purpose-written logs below are
 // exported, leaving existing application logger outputs unchanged.
-export const posthogLoggerProvider =
+const posthogLoggerProvider =
   token && host
     ? new LoggerProvider({
         resource: resourceFromAttributes({ "service.name": "takewon-web" }),
@@ -29,16 +29,12 @@ export const posthogLoggerProvider =
 
 const posthogLogger = posthogLoggerProvider?.getLogger("takewon.posthog");
 
-export function emitPostHogLog(body: string, attributes: Record<string, string> = {}) {
+function emitPostHogLog(body: string, attributes: Record<string, string> = {}) {
   posthogLogger?.emit({
     body,
     severityNumber: SeverityNumber.INFO,
     attributes,
   });
-}
-
-export async function flushPostHogLogs() {
-  await posthogLoggerProvider?.forceFlush().catch(() => {});
 }
 
 /**

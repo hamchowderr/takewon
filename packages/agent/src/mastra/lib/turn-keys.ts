@@ -1,9 +1,9 @@
-import { z } from 'zod';
-import { CONNECTORS_OFF_KEY } from './connectors-off';
-import { LONG_CACHE_KEY, MODEL_PICKED_KEY, ROUTE_KEY } from './cost';
-import { TIME_ZONE_KEY } from './time-zone';
-import { TRY_KEY } from './try-it';
-import { TURN_USER_KEY } from './turn-user';
+import { z } from "zod";
+import { CONNECTORS_OFF_KEY } from "./connectors-off";
+import { LONG_CACHE_KEY, MODEL_PICKED_KEY, ROUTE_KEY } from "./cost";
+import { TIME_ZONE_KEY } from "./time-zone";
+import { TRY_KEY } from "./try-it";
+import { TURN_USER_KEY } from "./turn-user";
 
 /**
  * Every value a chat turn carries on its request context, with its type, checked by the
@@ -35,7 +35,7 @@ export const turnRequestContextSchema = z.looseObject({
   /** Which way the cost router sent this turn, set while it runs (lib/cost.ts). */
   [ROUTE_KEY]: z.unknown().optional(),
   /** The version the Try It panel is trying: "draft" or a version number (lib/try-it.ts). */
-  [TRY_KEY]: z.union([z.literal('draft'), z.number().int().positive()]).optional(),
+  [TRY_KEY]: z.union([z.literal("draft"), z.number().int().positive()]).optional(),
   /** The simple single-agent path opts out of the workspace (agents/chat.ts). */
   noWorkspace: z.boolean().optional(),
 });

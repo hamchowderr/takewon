@@ -60,7 +60,7 @@ function need(id: string | undefined, open: string | null): string {
   return chosen;
 }
 
-export const dashOverview = createTool({
+const dashOverview = createTool({
   id: "dash_overview",
   description:
     "Where the person is in the dashboard: the automation open on their screen (if any) and every automation their team has, with whether each is on and how its last run went. Call this first when you don't know what they are looking at.",
@@ -114,7 +114,7 @@ export const dashOverview = createTool({
   },
 });
 
-export const describeAutomation = createTool({
+const describeAutomation = createTool({
   id: "describe_automation",
   description:
     "Read an automation as short text: what starts it, each step in running order with its id and settings, what still stops it running, and whether it is on. Always read before you change one.",
@@ -132,7 +132,7 @@ export const describeAutomation = createTool({
   },
 });
 
-export const listStepTypes = createTool({
+const listStepTypes = createTool({
   id: "list_step_types",
   description:
     "Every kind of trigger and step an automation can be built from, one line each: its type name, what it takes and gives, and what it does. Pass a type to get the settings that one accepts instead.",
@@ -336,7 +336,7 @@ export function asSent(op: z.infer<typeof operation>): z.infer<typeof operation>
   return { ...op, trigger: triggerAsSent(op.trigger) };
 }
 
-export const changeAutomation = createTool({
+const changeAutomation = createTool({
   id: "change_automation",
   description:
     "Change an automation: add, remove, connect or re-set steps, change what starts it, rename it. Send every change for one request together; they are made in order and either all are saved or none. Leave file settings empty: each step takes the nearest fitting file before it by itself, and brand settings (logo, colour, font, music) come from the team. Returns the automation as it now reads and what still stops it running.",
@@ -357,7 +357,7 @@ export const changeAutomation = createTool({
   },
 });
 
-export const createAutomation = createTool({
+const createAutomation = createTool({
   id: "create_automation",
   description:
     "Make a new, empty automation for the team (switched off) and return its id. Then build it with change_automation, passing that id.",
@@ -381,7 +381,7 @@ export const createAutomation = createTool({
   },
 });
 
-export const switchAutomation = createTool({
+const switchAutomation = createTool({
   id: "switch_automation",
   description:
     "Switch an automation on, so its trigger starts it with nobody logged in, or off. It can only be switched on once describe_automation reports no problems.",

@@ -19,7 +19,7 @@ import { ChannelMeetings } from "./microsoft-channels";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Microsoft sends someone back, by the result in the address. */
-export const MICROSOFT_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const MICROSOFT_RESULTS: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Your Microsoft account is connected" },
   shared: { ok: true, text: "Meetings shared with you now come in too" },
   channels: { ok: true, text: "Now pick the channels to bring in" },

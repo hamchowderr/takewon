@@ -124,9 +124,7 @@ type Model = {
   readonly specificationVersion: string;
   readonly provider: string;
   readonly modelId: string;
-  readonly supportedUrls:
-    | Record<string, RegExp[]>
-    | PromiseLike<Record<string, RegExp[]>>;
+  readonly supportedUrls: Record<string, RegExp[]> | PromiseLike<Record<string, RegExp[]>>;
   doGenerate(options: CallOptions): PromiseLike<unknown>;
   doStream(options: CallOptions): PromiseLike<unknown>;
 };

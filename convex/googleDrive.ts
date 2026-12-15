@@ -257,9 +257,7 @@ export const saveConnection = internalMutation({
       }
       await ctx.db.replace(mine._id, fields);
     }
-    const connectionId = mine
-      ? mine._id
-      : await ctx.db.insert("googleDriveConnections", fields);
+    const connectionId = mine ? mine._id : await ctx.db.insert("googleDriveConnections", fields);
     await ctx.scheduler.runAfter(0, internal.googleDrive.scanLater, { connectionId });
     return "connected";
   },

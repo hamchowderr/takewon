@@ -3,14 +3,7 @@
 import { api } from "@convex/_generated/api";
 import { agentToolInfo, type ToolSetting } from "@takewon/automation-core";
 import { useMutation, useQuery } from "convex/react";
-import {
-  AppWindow,
-  FolderTree,
-  Play,
-  Power,
-  Search,
-  Workflow,
-} from "lucide-react";
+import { AppWindow, FolderTree, Play, Power, Search, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -136,9 +129,7 @@ function ToolRow({
         <span className={cn("text-sm font-medium", missing && "text-muted-foreground")}>
           {tool.title}
         </span>
-        <span className="text-muted-foreground text-sm">
-          {tool.text}
-        </span>
+        <span className="text-muted-foreground text-sm">{tool.text}</span>
       </div>
       {missing ? (
         <span className="text-muted-foreground shrink-0 text-sm whitespace-nowrap">

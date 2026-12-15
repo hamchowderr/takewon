@@ -19,7 +19,7 @@ import { FlowStrip } from "./flow-strip";
 const card =
   "min-w-0 hover:bg-muted focus-visible:ring-ring/50 flex flex-col gap-3 rounded-xl bg-surface p-4 text-left outline-none transition-colors focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-60";
 
-export function TemplateCard({
+function TemplateCard({
   starter,
   disabled,
   onPick,

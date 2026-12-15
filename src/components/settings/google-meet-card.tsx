@@ -19,7 +19,7 @@ import { MeetPastRecordings, when } from "./google-meet-past";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
 
 /** What Settings says when Google sends someone back, by the result in the address. */
-export const MEET_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const MEET_RESULTS: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Your Google Meet is connected" },
   cancelled: { ok: false, text: "Nothing changed: Google was closed before it finished." },
   expired: { ok: false, text: "That took too long. Press the button again." },

@@ -1085,131 +1085,132 @@ function Editor({ automation }: { automation: Loaded }) {
                 <BrandContext value={brand}>
                   <AddAfterContext value={addAfter}>
                     <AgentPartsContext value={showAgentPart}>
-                    <InsertOnEdgeContext value={insertOnEdge}>
-                      <ReactFlow
-                        nodes={[...notes.noteNodes, ...shownNodes]}
-                        edges={shownEdges}
-                        nodeTypes={canvasNodeTypes}
-                        edgeTypes={edgeTypes}
-                        style={CANVAS_LINES}
-                        minZoom={0.25}
-                        onNodesChange={(changes) => {
-                          // Notes are kept apart from the steps: they are saved as they change.
-                          const all = changes.toArray();
-                          const forNotes = all.filter((change) => isNoteId(change.id));
-                          const forSteps = all.filter((change) => !isNoteId(change.id));
-                          if (forNotes.length > 0) {
-                            notes.onNoteChanges(forNotes as NodeChange<NoteFlowNode>[]);
-                          }
-                          if (forSteps.length > 0) {
-                            onNodesChange(new NodeChangeset(forSteps as NodeChange<FlowNode>[]));
-                          }
-                        }}
-                        onNodeDragStop={(_event, _node, moved) => {
-                          for (const node of moved) {
-                            if (isNoteId(node.id)) notes.onNoteDragStop(node.id, node.position);
-                          }
-                        }}
-                        onEdgesChange={(changes) => {
-                          // Lines from a trigger are drawn, not kept: only which is chosen is.
-                          const all = changes.toArray();
-                          const fromTrigger = (id: string) =>
-                            isTriggerId(id.split(">")[0]) && !edges.some((edge) => edge.id === id);
-                          const mine = all.filter(
-                            (change) => "id" in change && fromTrigger(change.id),
-                          );
-                          if (mine.length > 0) {
-                            setChosenStarts((current) => {
-                              const next = new Set(current);
-                              for (const change of mine) {
-                                if (change.type === "select") {
-                                  if (change.selected) next.add(change.id);
-                                  else next.delete(change.id);
-                                } else if (change.type === "remove") next.delete(change.id);
-                              }
-                              return next;
-                            });
-                          }
-                          const rest = all.filter((change) => !mine.includes(change));
-                          if (rest.length > 0) onEdgesChange(new EdgeChangeset(rest));
-                        }}
-                        onConnect={onConnect}
-                        onConnectEnd={onConnectEnd}
-                        isValidConnection={isValidConnection}
-                        onReconnectStart={(_event, edge) => {
-                          moving.current = edge;
-                        }}
-                        onReconnect={onReconnect}
-                        onReconnectEnd={() => {
-                          moving.current = null;
-                        }}
-                        // Felt like n8n's canvas: a line snaps to a step let go of near it,
-                        // steps land on the dots, and scrolling moves around (pinch or
-                        // Ctrl+scroll zooms).
-                        connectionRadius={CONNECT_RADIUS}
-                        snapToGrid
-                        snapGrid={GRID}
-                        panOnScroll
-                        onBeforeDelete={async ({ nodes: picked, edges: picks }) => {
-                          let doomed = picked;
-                          let cut = picks;
-                          // A line from a trigger, deleted, means it no longer starts that step.
-                          const unstarted = cut.filter(
-                            (edge) =>
-                              isTriggerId(edge.source) &&
-                              !doomed.some(
-                                (node) => node.id === edge.source || node.id === edge.target,
-                              ),
-                          );
-                          const doomedTriggers = doomed.filter((node) => node.type === "trigger");
-                          if (unstarted.length > 0 || doomedTriggers.length > 0) {
-                            change([
-                              ...unstarted.map((edge) => ({
-                                op: "disconnect" as const,
-                                source: edge.source,
-                                target: edge.target,
-                              })),
-                              ...doomedTriggers.map((node) => ({
-                                op: "removeTrigger" as const,
-                                id: node.id,
-                              })),
-                            ]);
-                            setChosenStarts(new Set());
-                          }
-                          doomed = doomed.filter((node) => node.type !== "trigger");
-                          cut = cut.filter((edge) => !isTriggerId(edge.source));
-                          // Deleting steps with the keyboard goes the same way as Remove step.
-                          if (doomed.length === 0) {
-                            return cut.length > 0 ? { nodes: doomed, edges: cut } : false;
-                          }
-                          const doomedNotes = doomed.filter((node) => isNoteId(node.id));
-                          if (doomedNotes.length > 0) {
-                            void notes.removeNotes(doomedNotes.map((node) => node.id));
-                          }
-                          const doomedSteps = doomed.filter((node) => !isNoteId(node.id));
-                          if (doomedSteps.length > 0)
-                            removeSteps(doomedSteps.map((node) => node.id));
-                          return false;
-                        }}
-                        forceColorMode={resolvedTheme === "dark" ? "dark" : "light"}
-                        fitView
-                        fitViewOptions={FIT_VIEW}
-                      >
-                        <Background gap={GRID[0]} />
-                        {stepNodes.length > 5 && (
-                          <MiniMap
-                            pannable
-                            zoomable
-                            position="bottom-right"
-                            className="!bg-card overflow-hidden rounded-lg shadow-md"
-                            style={{ width: 168, height: 96 }}
-                            nodeColor="var(--muted-foreground)"
-                            nodeBorderRadius={12}
-                            maskColor="color-mix(in oklab, var(--muted) 70%, transparent)"
-                          />
-                        )}
-                      </ReactFlow>
-                    </InsertOnEdgeContext>
+                      <InsertOnEdgeContext value={insertOnEdge}>
+                        <ReactFlow
+                          nodes={[...notes.noteNodes, ...shownNodes]}
+                          edges={shownEdges}
+                          nodeTypes={canvasNodeTypes}
+                          edgeTypes={edgeTypes}
+                          style={CANVAS_LINES}
+                          minZoom={0.25}
+                          onNodesChange={(changes) => {
+                            // Notes are kept apart from the steps: they are saved as they change.
+                            const all = changes.toArray();
+                            const forNotes = all.filter((change) => isNoteId(change.id));
+                            const forSteps = all.filter((change) => !isNoteId(change.id));
+                            if (forNotes.length > 0) {
+                              notes.onNoteChanges(forNotes as NodeChange<NoteFlowNode>[]);
+                            }
+                            if (forSteps.length > 0) {
+                              onNodesChange(new NodeChangeset(forSteps as NodeChange<FlowNode>[]));
+                            }
+                          }}
+                          onNodeDragStop={(_event, _node, moved) => {
+                            for (const node of moved) {
+                              if (isNoteId(node.id)) notes.onNoteDragStop(node.id, node.position);
+                            }
+                          }}
+                          onEdgesChange={(changes) => {
+                            // Lines from a trigger are drawn, not kept: only which is chosen is.
+                            const all = changes.toArray();
+                            const fromTrigger = (id: string) =>
+                              isTriggerId(id.split(">")[0]) &&
+                              !edges.some((edge) => edge.id === id);
+                            const mine = all.filter(
+                              (change) => "id" in change && fromTrigger(change.id),
+                            );
+                            if (mine.length > 0) {
+                              setChosenStarts((current) => {
+                                const next = new Set(current);
+                                for (const change of mine) {
+                                  if (change.type === "select") {
+                                    if (change.selected) next.add(change.id);
+                                    else next.delete(change.id);
+                                  } else if (change.type === "remove") next.delete(change.id);
+                                }
+                                return next;
+                              });
+                            }
+                            const rest = all.filter((change) => !mine.includes(change));
+                            if (rest.length > 0) onEdgesChange(new EdgeChangeset(rest));
+                          }}
+                          onConnect={onConnect}
+                          onConnectEnd={onConnectEnd}
+                          isValidConnection={isValidConnection}
+                          onReconnectStart={(_event, edge) => {
+                            moving.current = edge;
+                          }}
+                          onReconnect={onReconnect}
+                          onReconnectEnd={() => {
+                            moving.current = null;
+                          }}
+                          // Felt like n8n's canvas: a line snaps to a step let go of near it,
+                          // steps land on the dots, and scrolling moves around (pinch or
+                          // Ctrl+scroll zooms).
+                          connectionRadius={CONNECT_RADIUS}
+                          snapToGrid
+                          snapGrid={GRID}
+                          panOnScroll
+                          onBeforeDelete={async ({ nodes: picked, edges: picks }) => {
+                            let doomed = picked;
+                            let cut = picks;
+                            // A line from a trigger, deleted, means it no longer starts that step.
+                            const unstarted = cut.filter(
+                              (edge) =>
+                                isTriggerId(edge.source) &&
+                                !doomed.some(
+                                  (node) => node.id === edge.source || node.id === edge.target,
+                                ),
+                            );
+                            const doomedTriggers = doomed.filter((node) => node.type === "trigger");
+                            if (unstarted.length > 0 || doomedTriggers.length > 0) {
+                              change([
+                                ...unstarted.map((edge) => ({
+                                  op: "disconnect" as const,
+                                  source: edge.source,
+                                  target: edge.target,
+                                })),
+                                ...doomedTriggers.map((node) => ({
+                                  op: "removeTrigger" as const,
+                                  id: node.id,
+                                })),
+                              ]);
+                              setChosenStarts(new Set());
+                            }
+                            doomed = doomed.filter((node) => node.type !== "trigger");
+                            cut = cut.filter((edge) => !isTriggerId(edge.source));
+                            // Deleting steps with the keyboard goes the same way as Remove step.
+                            if (doomed.length === 0) {
+                              return cut.length > 0 ? { nodes: doomed, edges: cut } : false;
+                            }
+                            const doomedNotes = doomed.filter((node) => isNoteId(node.id));
+                            if (doomedNotes.length > 0) {
+                              void notes.removeNotes(doomedNotes.map((node) => node.id));
+                            }
+                            const doomedSteps = doomed.filter((node) => !isNoteId(node.id));
+                            if (doomedSteps.length > 0)
+                              removeSteps(doomedSteps.map((node) => node.id));
+                            return false;
+                          }}
+                          forceColorMode={resolvedTheme === "dark" ? "dark" : "light"}
+                          fitView
+                          fitViewOptions={FIT_VIEW}
+                        >
+                          <Background gap={GRID[0]} />
+                          {stepNodes.length > 5 && (
+                            <MiniMap
+                              pannable
+                              zoomable
+                              position="bottom-right"
+                              className="!bg-card overflow-hidden rounded-lg shadow-md"
+                              style={{ width: 168, height: 96 }}
+                              nodeColor="var(--muted-foreground)"
+                              nodeBorderRadius={12}
+                              maskColor="color-mix(in oklab, var(--muted) 70%, transparent)"
+                            />
+                          )}
+                        </ReactFlow>
+                      </InsertOnEdgeContext>
                     </AgentPartsContext>
                   </AddAfterContext>
                 </BrandContext>

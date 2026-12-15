@@ -209,8 +209,8 @@ export function AgentStepMain({
             Remember Between Runs
           </FieldLabel>
           <FieldDescription className="text-sm">
-            The agent keeps notes and its past answers for this automation, so later runs can
-            build on them. Only this automation uses them. Tests read them but add nothing.
+            The agent keeps notes and its past answers for this automation, so later runs can build
+            on them. Only this automation uses them. Tests read them but add nothing.
           </FieldDescription>
         </div>
       </Field>

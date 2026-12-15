@@ -24,7 +24,7 @@ import { useActiveTeam } from "@/lib/team-context";
 import { SettingsSection } from "./settings-shell";
 
 /** What Settings says when Discord sends someone back, by the result in the address. */
-export const DISCORD_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const DISCORD_RESULTS: Record<string, { ok: boolean; text: string }> = {
   added: { ok: true, text: "The agent is in your Discord server" },
   linked: { ok: true, text: "Your Discord is linked" },
   cancelled: { ok: false, text: "Nothing changed: Discord was closed before it finished." },

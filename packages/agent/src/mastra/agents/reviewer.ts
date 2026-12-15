@@ -1,6 +1,6 @@
-import type { AgentControllerSubagent } from '@mastra/core/agent-controller';
-import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
-import { env } from '../../lib/env';
+import type { AgentControllerSubagent } from "@mastra/core/agent-controller";
+import { WORKSPACE_TOOLS } from "@mastra/core/workspace";
+import { env } from "../../lib/env";
 
 /**
  * # Reviewer Subagent (mastra-chat-kit)
@@ -20,8 +20,8 @@ import { env } from '../../lib/env';
  * which decides what to act on.
  */
 export const reviewerSubagent: AgentControllerSubagent = {
-  id: 'review',
-  name: 'Reviewer',
+  id: "review",
+  name: "Reviewer",
   description:
     'Review specialist with READ-ONLY workspace access: audits code or written drafts and reports concrete, prioritized findings. Delegate "review / check / audit / what is wrong with this" tasks to it. It cannot edit or run anything.',
   instructions: `You review work that already exists in the workspace. You have read-only access — you cannot edit, create, delete, or run anything, so never promise to fix something yourself.

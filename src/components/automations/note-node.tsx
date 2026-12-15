@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export const NOTE_PREFIX = "note:";
 
-export type NoteNodeData = { noteId: Id<"automationNotes">; text: string; readOnly?: boolean };
+type NoteNodeData = { noteId: Id<"automationNotes">; text: string; readOnly?: boolean };
 export type NoteFlowNode = Node<NoteNodeData, "note">;
 
 /** A saved note as the canvas holds it. */
