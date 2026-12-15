@@ -22,6 +22,7 @@ import { advance } from "./runner";
 import { enqueueAll } from "./runToolkitStep";
 import { failStep } from "./runNodes";
 import { filesFor } from "./runStart";
+import { stepsByNode } from "./runSteps";
 
 // One If sorts this many files at most.
 const MAX_FILES_PER_IF = 100;
@@ -129,11 +130,7 @@ export async function finishCheck(
   step: Doc<"runSteps">,
   jobs: Doc<"jobs">[],
 ) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, run._id);
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
   if (!node || conditionProblem(node.input)) {
     await failStep(ctx, run, step, byNode, "This step's settings could not be read.");
@@ -202,11 +199,7 @@ export async function finishWait(ctx: MutationCtx, runStepId: Id<"runSteps">) {
   if (!step || step.status !== "running" || step.stage !== "wait") return;
   const run = await ctx.db.get(step.runId);
   if (!run || (run.status !== "running" && run.status !== "waiting")) return;
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, run._id);
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
   await ctx.db.patch(step._id, {
     status: "done",

@@ -7,7 +7,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { decryptSecret } from "./lib/crypto";
+import { decryptSecret, randomHex } from "./lib/crypto";
 import { sameSecret } from "./lib/hmac";
 import { RENEW_WATCH_MS, WATCH_MS } from "./lib/microsoft";
 import { joinPath, type OneDriveItem, pickOneDriveFile } from "./lib/oneDrive";
@@ -31,11 +31,6 @@ const MAX_CATCH_UP_PAGES = 10;
 /** Where Microsoft sends its notices about OneDrive changes. */
 export function eventsUrl(): string {
   return `${(process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "")}/onedrive/events`;
-}
-
-function randomText(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** The OneDrive connections with folders to watch. */
@@ -125,7 +120,7 @@ export const watch = internalAction({
         }
       }
       if (!running) {
-        const clientState = randomText();
+        const clientState = randomHex();
         // Microsoft checks the address answers before it agrees (see http.ts).
         const made = await graph(token, "/subscriptions", {
           method: "POST",

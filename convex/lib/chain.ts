@@ -18,6 +18,7 @@ import { advance } from "./runner";
 import { teamEnabledWithTrigger, triggersOfKind } from "./triggers";
 import { failStep } from "./runNodes";
 import { startRun } from "./runStart";
+import { stepsByNode } from "./runSteps";
 
 /** The automations that led to a run, itself last. Older runs only know themselves. */
 export function chainOf(run: Doc<"runs">): Id<"automations">[] {
@@ -240,11 +241,7 @@ async function finishWaitingStep(
   if (!step || (step.status !== "running" && step.status !== "pending")) return;
   const parent = await ctx.db.get(step.runId);
   if (!parent || (parent.status !== "running" && parent.status !== "waiting")) return;
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", parent._id))
-    .take(200);
-  const byNode = new Map(steps.map((other) => [other.nodeId, other]));
+  const byNode = await stepsByNode(ctx, parent._id);
   const now = Date.now();
   if (status === "done") {
     await ctx.db.patch(step._id, {

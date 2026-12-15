@@ -5,6 +5,7 @@
 // Nothing here is used by the product.
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
+import { read, send, signInAtOnce } from "./stand-in-http.mjs";
 
 import {
   DROPBOX,
@@ -14,19 +15,6 @@ import {
   dropboxFile,
   dropboxFolder,
 } from "./dropbox-data.mjs";
-
-function read(request) {
-  return new Promise((resolve) => {
-    let body = "";
-    request.on("data", (chunk) => (body += chunk));
-    request.on("end", () => resolve(body));
-  });
-}
-
-function send(response, status, value) {
-  response.writeHead(status, { "content-type": "application/json" });
-  response.end(JSON.stringify(value));
-}
 
 function startingTree() {
   return [
@@ -60,12 +48,8 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", DROPBOX);
   const path = url.pathname;
   if (path === "/oauth2/authorize") {
-    const back = new URL(url.searchParams.get("redirect_uri") ?? "");
-    notify = `${back.origin}/dropbox/events`;
-    back.searchParams.set("code", "stand-in-code");
-    back.searchParams.set("state", url.searchParams.get("state") ?? "");
-    response.writeHead(302, { location: back.toString() });
-    return response.end();
+    notify = `${signInAtOnce(url, response).origin}/dropbox/events`;
+    return;
   }
   if (path === "/oauth2/token" && request.method === "POST") {
     await read(request);

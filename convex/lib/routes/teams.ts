@@ -1,8 +1,9 @@
 import { internal } from "../../_generated/api";
 import { httpAction } from "../../_generated/server";
-import { fromAgent } from "../agentToken";
+
 import { DEFAULT_BOT_NAME, teamsAppPackage } from "../teamsApp";
 import type { HttpRouter } from "convex/server";
+import { agentBody } from "./agentBody";
 
 export function teamsRoutes(http: HttpRouter): void {
   // The agent server asks who wrote to the bot in Microsoft Teams. Teams' ids and addresses
@@ -11,17 +12,9 @@ export function teamsRoutes(http: HttpRouter): void {
     path: "/teams/person",
     method: "POST",
     handler: httpAction(async (ctx, request) => {
-      if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
-      let body: Record<string, unknown>;
-      try {
-        body = (await request.json()) as Record<string, unknown>;
-      } catch {
-        return new Response("Body must be JSON", { status: 400 });
-      }
-      const text = (key: string) => {
-        const value = body[key];
-        return typeof value === "string" && value.length > 0 && value.length <= 512 ? value : "";
-      };
+      const asked = await agentBody(request);
+      if (asked instanceof Response) return asked;
+      const { text } = asked;
       const tenantId = text("tenantId");
       const aadObjectId = text("aadObjectId");
       if (!tenantId || !aadObjectId) {
@@ -51,17 +44,9 @@ export function teamsRoutes(http: HttpRouter): void {
     path: "/teams/alert-action",
     method: "POST",
     handler: httpAction(async (ctx, request) => {
-      if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
-      let body: Record<string, unknown>;
-      try {
-        body = (await request.json()) as Record<string, unknown>;
-      } catch {
-        return new Response("Body must be JSON", { status: 400 });
-      }
-      const text = (key: string) => {
-        const value = body[key];
-        return typeof value === "string" && value.length > 0 && value.length <= 512 ? value : "";
-      };
+      const asked = await agentBody(request);
+      if (asked instanceof Response) return asked;
+      const { body, text } = asked;
       const decision = text("decision");
       const runStepId = text("runStepId");
       if (!text("tenantId") || !text("aadObjectId") || !runStepId) {
@@ -96,17 +81,9 @@ export function teamsRoutes(http: HttpRouter): void {
     path: "/teams/review-reply",
     method: "POST",
     handler: httpAction(async (ctx, request) => {
-      if (!(await fromAgent(request))) return new Response("Not the agent server", { status: 401 });
-      let body: Record<string, unknown>;
-      try {
-        body = (await request.json()) as Record<string, unknown>;
-      } catch {
-        return new Response("Body must be JSON", { status: 400 });
-      }
-      const text = (key: string, limit = 512) => {
-        const value = body[key];
-        return typeof value === "string" && value.length > 0 && value.length <= limit ? value : "";
-      };
+      const asked = await agentBody(request);
+      if (asked instanceof Response) return asked;
+      const { text } = asked;
       const fields = {
         tenantId: text("tenantId"),
         aadObjectId: text("aadObjectId"),

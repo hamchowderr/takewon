@@ -1,0 +1,30 @@
+import { describe, expect, test } from "vitest";
+import { backend } from "../../test.setup";
+
+// Every provider's sign-in return address sends a person back to the right settings page
+// when the sign-in came back without a code, saying whether they cancelled.
+
+const RETURNS = [
+  ["/discord/callback", "/settings/integrations/discord?discord="],
+  ["/discord/role-callback", "/discord/linked-role?discord="],
+  ["/slack/callback", "/settings/integrations/slack?slack="],
+  ["/zoom/callback", "/settings/integrations/zoom?zoom="],
+  ["/dropbox/callback", "/settings/integrations/dropbox?dropbox="],
+  ["/google-meet/callback", "/settings/integrations/google-meet?meet="],
+  ["/google-meet/callback?state=drive.abc", "/settings/integrations/google-drive?drive="],
+] as const;
+
+async function back(path: string, query: string) {
+  const t = backend();
+  const join = path.includes("?") ? "&" : "?";
+  const answer = await t.fetch(`${path}${query ? join + query : ""}`, { method: "GET" });
+  expect(answer.status).toBe(302);
+  return answer.headers.get("location") ?? "";
+}
+
+describe("coming back from a sign-in without a code", () => {
+  test.each(RETURNS)("%s goes back to its page, cancelled or refused", async (path, page) => {
+    expect(await back(path, "error=access_denied")).toContain(`${page}cancelled`);
+    expect(await back(path, "error=server_error")).toContain(`${page}refused`);
+  });
+});

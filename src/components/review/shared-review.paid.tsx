@@ -2,11 +2,10 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { threadComments } from "@takewon/review-core";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ArrowLeft, Check, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { type Agency, AgencyMark, brandStyle } from "@/components/portal.paid/agency-mark";
@@ -19,12 +18,9 @@ import { errorMessage } from "@/lib/catalog";
 import { useNarrow } from "@/hooks/use-narrow";
 import { cn } from "@/lib/utils";
 
-import { ClipStage, isStill, type Mark } from "./clip-stage";
-import { CompareButton, CompareStage } from "./compare-stage";
-import { CommentPanel } from "./comment-panel";
-import { MarkTools, useFrameDrawing } from "./frame-drawing";
 import { useUndoableDelete } from "./undo-delete";
 import { ClipList, type Here, HereNow } from "./review-room";
+import { ClipWorkspace } from "./clip-workspace";
 import { type Typist, useTypingSignal } from "./typing";
 import { readStored, writeStored } from "@/lib/stored";
 
@@ -195,11 +191,6 @@ function Workspace({
   onVersion: (version: number) => void;
   typing: Typist[];
 }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [time, setTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [active, setActive] = useState<string | null>(null);
   const all = useQuery(api.paid.sharedReview.comments, {
     token,
     clipId: clip._id,
@@ -217,156 +208,23 @@ function Workspace({
       void sayTyping({ token, guestId: guest.id, name: guest.name, typing: place }).catch(() => {}),
   );
 
-  const [comparing, setComparing] = useState(false);
-  const url = clip.versions[version - 1].url;
-  const timed = !isStill(url);
-  const threads = threadComments(
-    (all ?? []).filter((entry) => entry.version === version && !undoable.hidden.has(entry.id)),
-  );
-  const marks: Mark[] = threads.map(({ root }) => ({
-    id: root.id,
-    time: root.time,
-    authorId: root.authorId,
-    authorName: root.authorName,
-    resolved: root.resolved,
-  }));
-
-  const sketch = useFrameDrawing({ video, threads, active: active, time, playing });
-
-  function seek(seconds: number) {
-    const player = video.current;
-    if (!player) return;
-    player.currentTime = seconds;
-    setTime(seconds);
-  }
-
-  /** Picks a thread; one with a drawing also stops the clip at its moment to show it. */
-  function pick(id: string | null) {
-    setActive(id);
-    const root = threads.find((thread) => thread.root.id === id)?.root;
-    if (root?.drawing && !sketch.marking) {
-      video.current?.pause();
-      seek(root.time);
-    }
-  }
-
-  if (comparing) {
-    return (
-      <CompareStage
-        title={clip.title}
-        versions={clip.versions}
-        initial={version}
-        onClose={(next) => {
-          setComparing(false);
-          onVersion(next);
-        }}
-      />
-    );
-  }
-
   return (
-    <div className="stage-row flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:flex-row">
-      <ClipStage
-        url={url}
-        video={video}
-        time={time}
-        duration={duration}
-        playing={playing}
-        marks={marks}
-        activeMark={active}
-        onTime={setTime}
-        onDuration={(seconds) => setDuration(Number.isFinite(seconds) ? seconds : 0)}
-        onPlaying={setPlaying}
-        onSeek={seek}
-        drawing={sketch.stage}
-        footer={<MarkTools {...sketch.tools} />}
-        onMark={(mark) => {
-          video.current?.pause();
-          seek(mark.time);
-          setActive(mark.id);
-          document
-            .getElementById(`thread-${mark.id}`)
-            ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-        }}
-        header={
-          <>
-            <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
-              {count > 1 && (
-                <span className="text-zinc-400">
-                  Clip {index + 1} of {count} ·{" "}
-                </span>
-              )}
-              {clip.title}
-            </h2>
-            {clip.versions.length > 1 && (
-              <div
-                role="group"
-                aria-label="Version"
-                className="flex rounded-lg bg-white/10 p-0.5 text-xs"
-              >
-                {clip.versions.map((_, at) => (
-                  <button
-                    key={at}
-                    type="button"
-                    aria-pressed={version === at + 1}
-                    onClick={() => onVersion(at + 1)}
-                    className={cn(
-                      "rounded-md px-2.5 py-1 text-zinc-300 outline-none transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/60",
-                      version === at + 1 && "bg-white/20 font-medium text-white",
-                    )}
-                  >
-                    Version {at + 1}
-                  </button>
-                ))}
-              </div>
-            )}
-            {clip.versions.length > 1 && <CompareButton onClick={() => setComparing(true)} />}
-          </>
-        }
-      />
-      <CommentPanel
-        guest
-        threads={threads}
-        loading={all === undefined}
-        people={[]}
-        timed={timed}
-        moment={time}
-        active={active}
-        onActive={pick}
-        drawing={sketch.composer}
-        typing={typing}
-        onTyping={(threadId, active) => signal({ clipId: clip._id, version, threadId }, active)}
-        onSeek={(seconds) => {
-          video.current?.pause();
-          seek(seconds);
-        }}
-        onComposerFocus={() => video.current?.pause()}
-        onSend={async (body, parentId) => {
-          try {
-            const id = await comment({
-              token,
-              guestId: guest.id,
-              name: guest.name,
-              clipId: clip._id,
-              body,
-              time: timed ? (video.current?.currentTime ?? time) : 0,
-              version,
-              parentId: parentId as Id<"reviewComments"> | undefined,
-              drawing: parentId ? undefined : sketch.pending,
-            });
-            if (!parentId) {
-              sketch.sent();
-              setActive(id);
-            }
-            return true;
-          } catch (error) {
-            toast.error(errorMessage(error, "The comment could not be saved."));
-            return false;
-          }
-        }}
-        onDelete={(id) => undoable.deleteComment(id)}
-      />
-    </div>
+    <ClipWorkspace
+      guest
+      clip={clip}
+      version={version}
+      onVersion={onVersion}
+      comments={all}
+      hidden={undoable.hidden}
+      label={count > 1 ? `Clip ${index + 1} of ${count} · ` : undefined}
+      people={[]}
+      typing={typing}
+      onTyping={(threadId, active) => signal({ clipId: clip._id, version, threadId }, active)}
+      save={(entry) =>
+        comment({ token, guestId: guest.id, name: guest.name, clipId: clip._id, ...entry })
+      }
+      onDelete={(id) => undoable.deleteComment(id)}
+    />
   );
 }
 

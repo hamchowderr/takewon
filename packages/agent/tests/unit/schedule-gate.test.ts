@@ -3,7 +3,7 @@ import {
   mayFire,
   ownerOf,
   scheduleHooks,
-  useDashboardForTests,
+  useScheduleGateDashboardForTests,
 } from "../../src/mastra/takewon/schedule-gate";
 import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 
@@ -11,7 +11,7 @@ import { forgetSessions, rememberSession } from "../../src/mastra/takewon/sessio
 // first: none once the team's trial is over, or the team or person is blocked.
 
 afterEach(() => {
-  useDashboardForTests();
+  useScheduleGateDashboardForTests();
   forgetSessions();
 });
 
@@ -47,13 +47,16 @@ describe("who a schedule is for", () => {
 describe("before a schedule fires", () => {
   it("fires when the dashboard says yes, asking with the team and person", async () => {
     const asked = vi.fn(async () => ({ ok: true as const }));
-    useDashboardForTests(asked);
+    useScheduleGateDashboardForTests(asked);
     expect(await mayFire({ metadata: { organizationId: "team_1", userId: "user_1" } })).toBe(true);
     expect(asked).toHaveBeenCalledWith({ organizationId: "team_1", userId: "user_1" });
   });
 
   it("is skipped once the trial is over or the team is blocked", async () => {
-    useDashboardForTests(async () => ({ ok: false, message: "Your free trial has ended." }));
+    useScheduleGateDashboardForTests(async () => ({
+      ok: false,
+      message: "Your free trial has ended.",
+    }));
     const schedule = { metadata: { organizationId: "team_1" } };
     expect(await mayFire(schedule)).toBe(false);
     // Mastra skips a fire whose prepare hook answers null.
@@ -61,13 +64,13 @@ describe("before a schedule fires", () => {
   });
 
   it("is skipped when the dashboard cannot be reached; the next fire asks again", async () => {
-    useDashboardForTests(async () => null);
+    useScheduleGateDashboardForTests(async () => null);
     expect(await mayFire({ metadata: { organizationId: "team_1" } })).toBe(false);
   });
 
   it("a schedule with no team on it fires as before, without asking", async () => {
     const asked = vi.fn();
-    useDashboardForTests(asked);
+    useScheduleGateDashboardForTests(asked);
     expect(await mayFire({})).toBe(true);
     expect(await scheduleHooks.prepare({ schedule: {} })).toBeUndefined();
     expect(asked).not.toHaveBeenCalled();

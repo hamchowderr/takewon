@@ -41,27 +41,18 @@ import { onStylePreviewJob } from "./stylePreviews";
 import { wordsForJob } from "./lib/disclosure";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
 import { UploadLinkError, withUploadLinks } from "./storage";
-import {
-  GoogleSignInError,
-  googleMeetDownloadHeaders,
-  onGoogleMeetJobFinished,
-} from "./googleMeet";
+import { GoogleSignInError, googleMeetDownloadHeaders } from "./googleMeet";
 
-import {
-  DriveSignInError,
-  googleDriveDownloadHeaders,
-  onGoogleDriveJobFinished,
-} from "./googleDrive";
-import { downloadUrlFor as oneDriveDownloadUrlFor, onOneDriveJobFinished } from "./oneDriveFiles";
+import { DriveSignInError, googleDriveDownloadHeaders } from "./googleDrive";
+import { downloadUrlFor as oneDriveDownloadUrlFor } from "./oneDriveFiles";
 import { OneDriveSignInError } from "./oneDrive";
-import { downloadHeadersFor, onZoomJobFinished, ZoomSignInError } from "./zoom";
+import { downloadHeadersFor, ZoomSignInError } from "./zoom";
 import { onJobFinished } from "./lib/runFinish";
 import { downloadUrlFor as dropboxDownloadUrlFor } from "./lib/dropboxApi";
 import { DropboxSignInError } from "./lib/dropboxApi";
-import { onDropboxJobFinished } from "./lib/dropboxApi";
 import { downloadUrlFor } from "./lib/microsoftGraph";
 import { MicrosoftSignInError } from "./lib/microsoftGraph";
-import { onMicrosoftJobFinished } from "./lib/microsoftGraph";
+import { onImportJobFinished } from "./lib/importJobs";
 
 // A Convex document holds at most 1 MB, so a larger result is kept as its links only.
 const MAX_RESULT_CHARS = 700_000;
@@ -539,33 +530,8 @@ export const finish = internalMutation({
       ...(!args.ok && permanent ? { permanent: true } : {}),
     });
     if (job.runStepId) await onJobFinished(ctx, job.runStepId);
-    // A Zoom recording on its way in: it becomes an upload, or the import says why not.
-    await onZoomJobFinished(ctx, job, args.ok, args.ok ? null : (args.error ?? "The step failed."));
-    await onGoogleMeetJobFinished(
-      ctx,
-      job,
-      args.ok,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    await onMicrosoftJobFinished(
-      ctx,
-      job,
-      args.ok,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    await onDropboxJobFinished(
-      ctx,
-      job,
-      args.ok,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    await onGoogleDriveJobFinished(
-      ctx,
-      job,
-      args.ok,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    await onOneDriveJobFinished(
+    // A recording or drive file on its way in: it becomes an upload, or says why not.
+    await onImportJobFinished(
       ctx,
       job,
       args.ok,
@@ -662,37 +628,7 @@ export const giveUp = internalMutation({
       finishedAt: Date.now(),
     });
     if (job.runStepId) await onJobFinished(ctx, job.runStepId);
-    await onZoomJobFinished(ctx, job, false, "The toolkit never reported a result for this job.");
-    await onGoogleMeetJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
-    await onMicrosoftJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
-    await onDropboxJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
-    await onGoogleDriveJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
-    await onOneDriveJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
+    await onImportJobFinished(ctx, job, false, "The toolkit never reported a result for this job.");
     await onLinkJobFinished(ctx, job, null, "The toolkit never reported a result for this job.");
     await onLookJobFinished(ctx, job);
     await onStylePreviewJob(ctx, (await ctx.db.get(job._id))!);

@@ -3,25 +3,13 @@
 // client id it issued), the token, revoke and model-list requests. Nothing here is used by
 // the product.
 import { createServer } from "node:http";
+import { read, send } from "./stand-in-http.mjs";
 
 export const CHATGPT_PORT = 8776;
 const BASE = `http://127.0.0.1:${CHATGPT_PORT}`;
 const ISSUED = "oaiapp_stand_in";
 
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
-
-function read(request) {
-  return new Promise((resolve) => {
-    let body = "";
-    request.on("data", (chunk) => (body += chunk));
-    request.on("end", () => resolve(body));
-  });
-}
-
-function send(response, status, value) {
-  response.writeHead(status, { "content-type": "application/json" });
-  response.end(JSON.stringify(value));
-}
 
 // The nonce each code was asked with, so the ID token carries it back.
 const nonces = new Map();

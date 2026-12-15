@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { importResult, importStatus, linkStartTable } from "./shared";
 
 export const cloudDrivesTables = {
   // A team member's own Dropbox, connected from Settings. Files added to the folders they
@@ -66,14 +67,7 @@ export const cloudDrivesTables = {
     .index("by_subscription", ["subscriptionId"]),
 
   // A OneDrive sign-in someone started from Settings, matched when Microsoft sends them back.
-  oneDriveLinkStarts: defineTable({
-    nonce: v.string(),
-    organizationId: v.string(),
-    userId: v.string(),
-    createdAt: v.number(),
-  })
-    .index("by_nonce", ["nonce"])
-    .index("by_organization", ["organizationId"]),
+  oneDriveLinkStarts: linkStartTable(),
 
   // A OneDrive folder a member watches: only the files right in it. Folders are told
   // apart by OneDrive's id, which stays the same when a folder is renamed or moved.
@@ -101,29 +95,15 @@ export const cloudDrivesTables = {
     contentHash: v.string(),
     size: v.number(),
     modifiedAt: v.number(),
-    status: v.union(
-      v.literal("importing"),
-      v.literal("done"),
-      v.literal("failed"),
-      v.literal("duplicate"),
-    ),
-    uploadId: v.optional(v.id("uploads")),
-    jobId: v.optional(v.id("jobs")),
-    error: v.optional(v.string()),
+    status: importStatus,
+    ...importResult,
   })
     .index("by_organization", ["organizationId"])
     .index("by_item", ["organizationId", "itemId"])
     .index("by_hash", ["organizationId", "contentHash"]),
 
   // A Dropbox sign-in someone started from Settings, matched when Dropbox sends them back.
-  dropboxLinkStarts: defineTable({
-    nonce: v.string(),
-    organizationId: v.string(),
-    userId: v.string(),
-    createdAt: v.number(),
-  })
-    .index("by_nonce", ["nonce"])
-    .index("by_organization", ["organizationId"]),
+  dropboxLinkStarts: linkStartTable(),
 
   // A Dropbox folder a member watches. Its subfolders are watched too. `cursor` is where
   // Dropbox's list of changes in it was read up to.
@@ -147,9 +127,7 @@ export const cloudDrivesTables = {
     organizationId: v.string(),
     url: v.string(),
     status: v.union(v.literal("importing"), v.literal("done"), v.literal("failed")),
-    uploadId: v.optional(v.id("uploads")),
-    jobId: v.optional(v.id("jobs")),
-    error: v.optional(v.string()),
+    ...importResult,
     // Brought in to copy its look: the study starts once its size and length are read.
     forLook: v.optional(v.union(v.literal("waiting"), v.literal("started"), v.literal("failed"))),
     // Put away by someone, so it no longer shows.
@@ -176,15 +154,8 @@ export const cloudDrivesTables = {
     contentHash: v.string(),
     size: v.number(),
     modifiedAt: v.number(),
-    status: v.union(
-      v.literal("importing"),
-      v.literal("done"),
-      v.literal("failed"),
-      v.literal("duplicate"),
-    ),
-    uploadId: v.optional(v.id("uploads")),
-    jobId: v.optional(v.id("jobs")),
-    error: v.optional(v.string()),
+    status: importStatus,
+    ...importResult,
   })
     .index("by_organization", ["organizationId"])
     .index("by_file", ["organizationId", "fileId"])
@@ -286,14 +257,7 @@ export const cloudDrivesTables = {
 
   // A Google Drive sign-in someone started from Settings, matched when Google sends them
   // back.
-  googleDriveLinkStarts: defineTable({
-    nonce: v.string(),
-    organizationId: v.string(),
-    userId: v.string(),
-    createdAt: v.number(),
-  })
-    .index("by_nonce", ["nonce"])
-    .index("by_organization", ["organizationId"]),
+  googleDriveLinkStarts: linkStartTable(),
 
   // A Google Drive folder a member watches: the files right in it come in.
   googleDriveFolders: defineTable({
@@ -319,15 +283,8 @@ export const cloudDrivesTables = {
     contentHash: v.string(),
     size: v.number(),
     modifiedAt: v.number(),
-    status: v.union(
-      v.literal("importing"),
-      v.literal("done"),
-      v.literal("failed"),
-      v.literal("duplicate"),
-    ),
-    uploadId: v.optional(v.id("uploads")),
-    jobId: v.optional(v.id("jobs")),
-    error: v.optional(v.string()),
+    status: importStatus,
+    ...importResult,
   })
     .index("by_organization", ["organizationId"])
     .index("by_file", ["organizationId", "fileId"])

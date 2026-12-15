@@ -35,6 +35,7 @@ import { startStageWork } from "../stages";
 import { enqueueAll } from "./runToolkitStep";
 import { failStep, templateSteps } from "./runNodes";
 import { incomingFiles } from "./runStart";
+import { stepsByNode } from "./runSteps";
 
 type StepsByNode = Map<string, Doc<"runSteps">>;
 
@@ -187,15 +188,12 @@ export async function pauseAgentStep(
     ? agentToolsOf(node.input.tools).find((one) => one.name === paused.tool)
     : undefined;
   if (!tool) {
-    const steps = await ctx.db
-      .query("runSteps")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .take(200);
+    const byNode = await stepsByNode(ctx, run._id);
     await failStep(
       ctx,
       run,
       step,
-      new Map(steps.map((other) => [other.nodeId, other])),
+      byNode,
       `The agent asked to use ${paused.tool}, which this step does not offer.`,
     );
     await advance(ctx, run._id);

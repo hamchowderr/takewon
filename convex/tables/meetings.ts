@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { importResult, importStatus, linkStartTable } from "./shared";
 
 export const meetingsTables = {
   // A team member's own Zoom account, connected from Settings so the cloud recordings of
@@ -53,9 +54,7 @@ export const meetingsTables = {
     topic: v.string(),
     startTime: v.number(),
     status: v.union(v.literal("importing"), v.literal("done"), v.literal("failed")),
-    uploadId: v.optional(v.id("uploads")),
-    jobId: v.optional(v.id("jobs")),
-    error: v.optional(v.string()),
+    ...importResult,
     // The download token Zoom sent with the event (good for a day), encrypted. Left out
     // for a recording brought in by hand: the account's own sign-in is used.
     downloadTokenCipher: v.optional(v.string()),
@@ -98,14 +97,7 @@ export const meetingsTables = {
     .index("by_google_user", ["googleUserId"]),
 
   // A Google sign-in someone started from Settings, matched when Google sends them back.
-  googleMeetLinkStarts: defineTable({
-    nonce: v.string(),
-    organizationId: v.string(),
-    userId: v.string(),
-    createdAt: v.number(),
-  })
-    .index("by_nonce", ["nonce"])
-    .index("by_organization", ["organizationId"]),
+  googleMeetLinkStarts: linkStartTable(),
 
   // One Meet recording being brought in, or brought in: the toolkit streams the file from
   // the organizer's Drive straight into the team's folder, then it becomes an upload.
@@ -120,15 +112,8 @@ export const meetingsTables = {
     startTime: v.number(),
     // "duplicate": the file was already in Uploads some other way (uploadId points at it),
     // so it was not brought in again.
-    status: v.union(
-      v.literal("importing"),
-      v.literal("done"),
-      v.literal("failed"),
-      v.literal("duplicate"),
-    ),
-    uploadId: v.optional(v.id("uploads")),
-    jobId: v.optional(v.id("jobs")),
-    error: v.optional(v.string()),
+    status: importStatus,
+    ...importResult,
   })
     .index("by_organization", ["organizationId"])
     .index("by_file", ["organizationId", "driveFileId"]),
@@ -222,9 +207,7 @@ export const meetingsTables = {
     topic: v.string(),
     startTime: v.number(),
     status: v.union(v.literal("importing"), v.literal("done"), v.literal("failed")),
-    uploadId: v.optional(v.id("uploads")),
-    jobId: v.optional(v.id("jobs")),
-    error: v.optional(v.string()),
+    ...importResult,
   })
     .index("by_organization", ["organizationId"])
     .index("by_item", ["organizationId", "itemId"]),

@@ -35,6 +35,7 @@ import { brandOfRun } from "./lib/queue";
 import { publishedTeamAgent } from "./teamAgent";
 import { answerCost } from "./moments";
 import { signAgentToken } from "./reviewAgent";
+import { stepAt } from "./lib/runSteps";
 
 // The agent may read long transcripts and call tools; give it time.
 const AGENT_TIMEOUT_MS = 240_000;
@@ -46,10 +47,9 @@ const MAX_EARLIER = 20_000;
 export const load = internalQuery({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "think") return null;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+    const found = await stepAt(ctx, args.runStepId, "think");
+    if (!found) return null;
+    const { step, run } = found;
     const node = nodeOfStep(run, step);
     if (node?.kind !== "agent") return null;
     const steps = await ctx.db

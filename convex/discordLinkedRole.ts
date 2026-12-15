@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { getCaller } from "./lib/caller";
+import { randomHex } from "./lib/crypto";
 
 /**
  * Discord Linked Roles for the community server. The dashboard's Discord app vouches for
@@ -65,8 +66,7 @@ export const start = mutation({
         message: "Discord is not set up on this dashboard yet.",
       });
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const nonce = randomHex();
     await ctx.db.insert("discordRoleLinkStarts", {
       nonce,
       userId: user._id,

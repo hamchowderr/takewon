@@ -12,6 +12,7 @@ import {
 } from "./_generated/server";
 import { createAuth } from "./auth";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { unlinkMember } from "./lib/connections";
 import { connectPageUrl } from "./lib/chatConnect";
 import { botHearsGroup, botUsername, telegramReady } from "./lib/chatAlerts/telegram";
 
@@ -191,16 +192,7 @@ export const setReviewGroup = mutation({
 /** Forgets the caller's own Telegram on this team. Alerts stop going there. */
 export const unlinkMe = mutation({
   args: { organizationId: v.string() },
-  handler: async (ctx, args) => {
-    const { userId } = await requireMember(ctx, args.organizationId);
-    const row = await ctx.db
-      .query("telegramPeople")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", args.organizationId).eq("userId", userId),
-      )
-      .unique();
-    if (row) await ctx.db.delete(row._id);
-  },
+  handler: async (ctx, args) => await unlinkMember(ctx, "telegramPeople", args.organizationId),
 });
 
 export type LinkResult =

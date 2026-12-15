@@ -28,5 +28,41 @@
     "src/lib/auth/**"
   ],
   "ignoreDependencies": ["@tailwindcss/turbopack"],
-  "usedClassMembers": ["id", "description"]
+  "usedClassMembers": ["id", "description"],
+  "duplicates": {
+    "ignore": [
+      "src/components/ui/**",
+      "src/components/ai-elements/**",
+      "src/components/kibo-ui/**",
+      "src/components/chat/**",
+      "src/components/chat-panel/**",
+      "src/lib/agent-controller/**",
+      "src/lib/auth/**",
+      "src/components/auth/additional-field.tsx",
+      "src/components/auth/auth-form.tsx",
+      "src/components/auth/auth-provider.tsx",
+      "src/components/auth/auth-redirect.tsx",
+      "src/components/auth/auth-result.tsx",
+      "src/components/auth/auth.tsx",
+      "src/components/auth/delete-user/**",
+      "src/components/auth/error-toaster.tsx",
+      "src/components/auth/forgot-password.tsx",
+      "src/components/auth/last-login-method/**",
+      "src/components/auth/open-email-button.tsx",
+      "src/components/auth/organization/**",
+      "src/components/auth/password-strength-meter.tsx",
+      "src/components/auth/provider-button.tsx",
+      "src/components/auth/provider-buttons.tsx",
+      "src/components/auth/reauthentication.tsx",
+      "src/components/auth/reset-link-sent.tsx",
+      "src/components/auth/reset-password.tsx",
+      "src/components/auth/settings/**",
+      "src/components/auth/sign-in.tsx",
+      "src/components/auth/sign-out.tsx",
+      "src/components/auth/sign-up.tsx",
+      "src/components/auth/use-is-hydrated.ts",
+      "src/components/auth/user/**",
+      "src/components/auth/verify-email.tsx"
+    ]
+  }
 }

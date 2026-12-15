@@ -40,7 +40,7 @@ import {
   type TeamsPerson,
   teamsReady,
   teamsReviewRepliesOnly,
-  useDashboardForTests,
+  useTeamsDashboardForTests,
   usePressDashboardForTests,
   useReviewDashboardForTests,
 } from "../../src/mastra/takewon/teams";
@@ -49,7 +49,7 @@ import {
 // account and organization), which Teams team it was in, and that the agent acts as them.
 
 afterEach(() => {
-  useDashboardForTests();
+  useTeamsDashboardForTests();
   usePressDashboardForTests();
   useReviewDashboardForTests();
   forgetSessions();
@@ -137,7 +137,7 @@ describe("what the dashboard is asked about a Teams message", () => {
 describe("who the agent works for in Teams", () => {
   it("acts as the linked teammate who wrote", async () => {
     const asked: Record<string, string>[] = [];
-    useDashboardForTests(async (body) => {
+    useTeamsDashboardForTests(async (body) => {
       asked.push(body);
       return ADA;
     });
@@ -153,7 +153,7 @@ describe("who the agent works for in Teams", () => {
   });
 
   it("tells someone who has not linked their Microsoft account how to, and does nothing else", async () => {
-    useDashboardForTests(async () => ({ ok: false, reason: "not_linked" }));
+    useTeamsDashboardForTests(async () => ({ ok: false, reason: "not_linked" }));
     const t = thread();
     const next = vi.fn();
     await asTheTeamsWriter(t as never, message(), next, context() as never);
@@ -163,7 +163,7 @@ describe("who the agent works for in Teams", () => {
 
   it("passes on the dashboard's own words when it says no", async () => {
     const said = "Your free trial has ended, so nothing new starts.";
-    useDashboardForTests(async () => ({ ok: false, reason: "refused", message: said }));
+    useTeamsDashboardForTests(async () => ({ ok: false, reason: "refused", message: said }));
     const t = thread();
     await asTheTeamsWriter(t as never, message(), vi.fn(), context() as never);
     expect(t.post).toHaveBeenCalledWith(said);
@@ -171,7 +171,7 @@ describe("who the agent works for in Teams", () => {
 
   it("ignores bots, and says so plainly when it cannot tell who wrote", async () => {
     const asked = vi.fn(async () => ADA);
-    useDashboardForTests(asked);
+    useTeamsDashboardForTests(asked);
     const t = thread();
     await asTheTeamsWriter(t as never, message(IN_A_CHANNEL, true), vi.fn(), context() as never);
     expect(t.post).not.toHaveBeenCalled();
@@ -188,7 +188,7 @@ describe("who the agent works for in Teams", () => {
 
 describe("which chat app a message goes through", () => {
   it("sends a Teams thread to the Teams writer check", async () => {
-    useDashboardForTests(async () => ({ ok: false, reason: "not_connected" }));
+    useTeamsDashboardForTests(async () => ({ ok: false, reason: "not_connected" }));
     const t = thread("teams:abc:def");
     await byPlatform(t as never, message(), vi.fn(), context() as never);
     expect(t.post).toHaveBeenCalledWith(expect.stringContaining("not linked to a team"));
@@ -340,7 +340,7 @@ describe("replies in a Teams review thread", () => {
       return { handled: true, added: true, message: null };
     });
     const person = vi.fn(async () => ADA);
-    useDashboardForTests(person);
+    useTeamsDashboardForTests(person);
     const t = thread();
     const next = vi.fn();
     await asTheTeamsWriter(t as never, said(IN_A_THREAD, "looks good"), next, context() as never);
@@ -363,7 +363,7 @@ describe("replies in a Teams review thread", () => {
 
   it("a thread that is not a review is left alone untagged, and answered when tagged", async () => {
     useReviewDashboardForTests(async () => ({ handled: false }));
-    useDashboardForTests(async () => ADA);
+    useTeamsDashboardForTests(async () => ADA);
     const t = thread();
     const next = vi.fn(async () => undefined);
     await teamsReviewRepliesOnly(
@@ -418,7 +418,7 @@ describe("what the Teams Store asks of the bot", () => {
 
   it("answers hi, hello and help at once, linked or not, without the agent", async () => {
     const asked = vi.fn(async () => ADA);
-    useDashboardForTests(asked);
+    useTeamsDashboardForTests(asked);
     for (const text of ["help", "Help!", "<at>takewon</at> help", "hi", "Hello", "@takewon hey"]) {
       const t = thread();
       const next = vi.fn();
@@ -544,7 +544,7 @@ describe("what the Teams Store asks of the bot", () => {
   });
 
   it("types while it finds who wrote and while the agent answers", async () => {
-    useDashboardForTests(async () => ADA);
+    useTeamsDashboardForTests(async () => ADA);
     const t = { ...thread(), startTyping: vi.fn(async () => undefined) };
     await asTheTeamsWriter(
       t as never,

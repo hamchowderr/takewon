@@ -3,6 +3,7 @@
 // account's Meet recordings with their Drive files, and the folders of that Drive with
 // their videos, sounds and pictures. Nothing here is used by the product.
 import { createServer } from "node:http";
+import { read, send, signInAtOnce } from "./stand-in-http.mjs";
 
 import {
   DRIVE_FOLDERS,
@@ -21,19 +22,6 @@ const SCOPES =
   "openid email profile https://www.googleapis.com/auth/drive.meet.readonly https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file";
 const FOLDER = "application/vnd.google-apps.folder";
 
-function read(request) {
-  return new Promise((resolve) => {
-    let body = "";
-    request.on("data", (chunk) => (body += chunk));
-    request.on("end", () => resolve(body));
-  });
-}
-
-function send(response, status, value) {
-  response.writeHead(status, { "content-type": "application/json" });
-  response.end(JSON.stringify(value));
-}
-
 // Who is signed in to Google. A browser test names its own account (POST /stand-in/user),
 // since one Google account can be connected to only one team.
 let user = GOOGLE_USER;
@@ -48,11 +36,8 @@ let changes = [];
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", GOOGLE);
   if (url.pathname === "/o/oauth2/v2/auth") {
-    const back = new URL(url.searchParams.get("redirect_uri") ?? "");
-    back.searchParams.set("code", "stand-in-code");
-    back.searchParams.set("state", url.searchParams.get("state") ?? "");
-    response.writeHead(302, { location: back.toString() });
-    return response.end();
+    signInAtOnce(url, response);
+    return;
   }
   if (url.pathname === "/token" && request.method === "POST") {
     await read(request);

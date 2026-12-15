@@ -14,6 +14,7 @@ import { internal } from "./_generated/api";
 import { stagePool } from "./lib/pools";
 import { advance } from "./lib/runner";
 import { failStep } from "./lib/runNodes";
+import { stepsByNode } from "./lib/runSteps";
 
 export const STAGE_ERROR =
   "This step stopped before it finished, so it was ended. Pick the run up where it stopped to try it again.";
@@ -74,17 +75,8 @@ export const ended = internalMutation({
       stage: context.stage,
       error: result.kind === "failed" ? result.error : "canceled",
     });
-    const steps = await ctx.db
-      .query("runSteps")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .take(200);
-    await failStep(
-      ctx,
-      run,
-      step,
-      new Map(steps.map((other) => [other.nodeId, other])),
-      STAGE_ERROR,
-    );
+    const byNode = await stepsByNode(ctx, run._id);
+    await failStep(ctx, run, step, byNode, STAGE_ERROR);
     await advance(ctx, run._id);
   },
 });
