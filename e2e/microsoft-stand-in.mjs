@@ -5,8 +5,7 @@
 // search that finds recordings other people shared with you.
 // Nothing here is used by the product.
 import { randomUUID } from "node:crypto";
-import { createServer } from "node:http";
-import { read, send, signInAtOnce } from "./stand-in-http.mjs";
+import { read, readJson, routeServer, signInAtOnce } from "./stand-in-http.mjs";
 
 import {
   MICROSOFT,
@@ -50,232 +49,267 @@ function withPath(item) {
   return { ...item, parentReference: { ...item.parentReference, path } };
 }
 
-const server = createServer(async (request, response) => {
-  const url = new URL(request.url ?? "/", MICROSOFT);
-  const path = url.pathname;
-  if (path === "/common/oauth2/v2.0/authorize") {
-    signInAtOnce(url, response);
-    return;
+const DOWNLOAD = "http://127.0.0.1:8766/clip.webm";
+const notFound = [404, { error: { code: "itemNotFound" } }];
+
+/** A file with the address Graph gives for downloading it; not found when missing. */
+const downloadable = (file) =>
+  file ? [200, { ...file, "@microsoft.graph.downloadUrl": DOWNLOAD }] : notFound;
+
+/** The item id after `prefix` in a Graph path. */
+const idAfter = (path, prefix, suffix = "") =>
+  decodeURIComponent(path.slice(prefix.length, suffix ? -suffix.length : undefined));
+
+/**
+ * Tells the watches Microsoft has that the OneDrive changed, as it does; `only` picks
+ * which. Returns how many took the news (answered 202).
+ */
+async function tellWatches(only = () => true) {
+  let told = 0;
+  for (const [subscriptionId, watch] of watches) {
+    if (!only(watch)) continue;
+    const answer = await fetch(watch.notificationUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        value: [{ subscriptionId, clientState: watch.clientState, changeType: "updated" }],
+      }),
+    });
+    if (answer.status === 202) told++;
   }
-  if (path === "/common/oauth2/v2.0/token" && request.method === "POST") {
+  return told;
+}
+const isFilesWatch = (watch) => String(watch.notificationUrl).endsWith("/onedrive/events");
+
+/** Requests for one exact path, by "METHOD path", or "* path" for any method. */
+const EXACT = {
+  "* /common/oauth2/v2.0/authorize": ({ url, response }) => {
+    signInAtOnce(url, response);
+  },
+  async "POST /common/oauth2/v2.0/token"({ request }) {
     await read(request);
     // The id token names the account's organization, as Microsoft's does ("tid").
     const claims = Buffer.from(JSON.stringify({ tid: user.tid, oid: user.id })).toString(
       "base64url",
     );
-    return send(response, 200, {
-      access_token: "stand-in-access",
-      refresh_token: "stand-in-refresh",
-      id_token: `e30.${claims}.stand-in`,
-      expires_in: 3600,
-    });
-  }
-  // The Teams bot's own token, and the parts of the Bot Framework API the dashboard uses:
-  // a team's channels, and posting to one. Posts are kept for the tests to read.
-  if (path === "/botframework.com/oauth2/v2.0/token" && request.method === "POST") {
+    return [
+      200,
+      {
+        access_token: "stand-in-access",
+        refresh_token: "stand-in-refresh",
+        id_token: `e30.${claims}.stand-in`,
+        expires_in: 3600,
+      },
+    ];
+  },
+  // The Teams bot's own token.
+  async "POST /botframework.com/oauth2/v2.0/token"({ request }) {
     await read(request);
-    return send(response, 200, { access_token: "stand-in-bot", expires_in: 3600 });
-  }
-  if (path.startsWith("/bot/v3/teams/") && path.endsWith("/conversations")) {
-    return send(response, 200, {
-      conversations: [
-        { id: TEAMS_TEAM.id, name: null },
-        { id: "19:edits@thread.tacv2", name: "Edits" },
-      ],
-    });
-  }
-  if (path === `/bot/v3/teams/${encodeURIComponent(TEAMS_TEAM.id)}`) {
-    return send(response, 200, { id: TEAMS_TEAM.id, name: TEAMS_TEAM.name });
-  }
-  if (path.startsWith("/bot/v3/conversations/") && request.method === "POST") {
-    // Ids carry when the stand-in started: the local Convex database outlives it, and a
-    // thread remembered from an earlier run must not answer to the same id.
-    const id = `${STARTED}-${posts.length + 1}`;
-    posts.push({ path, method: "POST", body: JSON.parse(await read(request)), id });
-    return send(response, 201, { id });
-  }
-  // Changing a message the bot posted, such as an approval card once it is decided.
-  if (path.startsWith("/bot/v3/conversations/") && request.method === "PUT") {
-    posts.push({ path, method: "PUT", body: JSON.parse(await read(request)) });
-    return send(response, 200, { id: decodeURIComponent(path.split("/").pop() ?? "") });
-  }
-  if (path === "/stand-in/posts") return send(response, 200, posts);
-  if (path === "/v1.0/organization") {
-    return send(response, 200, { value: [{ id: user.tid, displayName: "Harbour Films Ltd" }] });
-  }
-  if (path === "/stand-in/user" && request.method === "POST") {
-    user = { ...MICROSOFT_USER, ...JSON.parse((await read(request)) || "{}") };
+    return [200, { access_token: "stand-in-bot", expires_in: 3600 }];
+  },
+  [`* /bot/v3/teams/${encodeURIComponent(TEAMS_TEAM.id)}`]: () => [
+    200,
+    { id: TEAMS_TEAM.id, name: TEAMS_TEAM.name },
+  ],
+  "* /stand-in/posts": () => [200, posts],
+  "* /v1.0/organization": () => [
+    200,
+    { value: [{ id: user.tid, displayName: "Harbour Films Ltd" }] },
+  ],
+  async "POST /stand-in/user"({ request }) {
+    user = { ...MICROSOFT_USER, ...(await readJson(request)) };
     files = [recording("past-1", "Client Kickoff", 2 * 24 * 60)];
     shared = [];
     channelFiles = [];
     tree = [...ONEDRIVE_TREE];
     added = [];
-    return send(response, 200, user);
-  }
-  if (path === "/stand-in/recording" && request.method === "POST") {
-    const { id, topic } = JSON.parse(await read(request));
+    return [200, user];
+  },
+  async "POST /stand-in/recording"({ request }) {
+    const { id, topic } = await readJson(request);
     files.unshift(recording(id, topic, 0));
-    // Microsoft tells every watch that the OneDrive changed.
-    for (const [subscriptionId, watch] of watches) {
-      await fetch(watch.notificationUrl, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          value: [{ subscriptionId, clientState: watch.clientState, changeType: "updated" }],
-        }),
-      });
-    }
-    return send(response, 200, { watches: watches.size });
-  }
-  if (path === "/stand-in/onedrive-watches") {
-    const count = [...watches.values()].filter((one) =>
-      String(one.notificationUrl).endsWith("/onedrive/events"),
-    ).length;
-    return send(response, 200, { count });
-  }
+    await tellWatches();
+    return [200, { watches: watches.size }];
+  },
+  "* /stand-in/onedrive-watches": () => [
+    200,
+    { count: [...watches.values()].filter(isFilesWatch).length },
+  ],
   // Someone adds a file to a OneDrive folder; Microsoft tells the OneDrive files watches.
-  if (path === "/stand-in/onedrive-file" && request.method === "POST") {
-    const { id, name, folderId } = JSON.parse(await read(request));
+  async "POST /stand-in/onedrive-file"({ request }) {
+    const { id, name, folderId } = await readJson(request);
     const item = oneDriveFile(id, name, folderId, "video/mp4");
     tree.push(item);
     added.push(item);
-    let told = 0;
-    for (const [subscriptionId, watch] of watches) {
-      if (!String(watch.notificationUrl).endsWith("/onedrive/events")) continue;
-      const answer = await fetch(watch.notificationUrl, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          value: [{ subscriptionId, clientState: watch.clientState, changeType: "updated" }],
-        }),
-      });
-      if (answer.status === 202) told++;
-    }
-    return send(response, 200, { told });
-  }
-  if (path === "/stand-in/shared" && request.method === "POST") {
-    const { id, topic, size } = JSON.parse(await read(request));
+    return [200, { told: await tellWatches(isFilesWatch) }];
+  },
+  async "POST /stand-in/shared"({ request }) {
+    const { id, topic, size } = await readJson(request);
     shared.unshift({ ...recording(id, topic, 0), size });
-    return send(response, 200, { shared: shared.length });
-  }
-  if (path === "/stand-in/channel-recording" && request.method === "POST") {
-    const { id, topic, size } = JSON.parse(await read(request));
+    return [200, { shared: shared.length }];
+  },
+  async "POST /stand-in/channel-recording"({ request }) {
+    const { id, topic, size } = await readJson(request);
     channelFiles.unshift({ ...recording(id, topic, 0), size });
     // Microsoft does not tell OneDrive watches about channel files; the dashboard looks
     // every 15 minutes. To keep the test short, the stand-in nudges the watches instead.
-    for (const [subscriptionId, watch] of watches) {
-      await fetch(watch.notificationUrl, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          value: [{ subscriptionId, clientState: watch.clientState, changeType: "updated" }],
-        }),
-      });
-    }
-    return send(response, 200, { watches: watches.size });
-  }
-  if (path === "/v1.0/me/joinedTeams") {
-    return send(response, 200, { value: [{ id: "team-video", displayName: "Video team" }] });
-  }
-  if (path === "/v1.0/teams/team-video/channels") {
-    return send(response, 200, {
+    await tellWatches();
+    return [200, { watches: watches.size }];
+  },
+  "* /v1.0/me/joinedTeams": () => [
+    200,
+    { value: [{ id: "team-video", displayName: "Video team" }] },
+  ],
+  "* /v1.0/teams/team-video/channels": () => [
+    200,
+    {
       value: [
         { id: "19:general", displayName: "General" },
         { id: "19:edits", displayName: "Edits" },
       ],
-    });
-  }
-  if (path.startsWith("/v1.0/teams/team-video/channels/") && path.endsWith("/filesFolder")) {
-    return send(response, 200, {
-      id: "folder-channel",
-      name: "Channel",
-      folder: {},
-      parentReference: { driveId: "drive-team" },
-    });
-  }
-  if (path === "/v1.0/drives/drive-team/items/folder-channel:/Recordings:/children") {
-    return send(response, 200, { value: channelFiles });
-  }
-  if (path.startsWith("/v1.0/drives/drive-team/items/")) {
-    const id = decodeURIComponent(path.slice("/v1.0/drives/drive-team/items/".length));
-    const file = channelFiles.find((one) => one.id === id);
-    if (!file) return send(response, 404, { error: { code: "itemNotFound" } });
-    return send(response, 200, {
-      ...file,
-      "@microsoft.graph.downloadUrl": "http://127.0.0.1:8766/clip.webm",
-    });
-  }
-  if (path === "/v1.0/me") return send(response, 200, user);
-  if (path.startsWith("/v1.0/me/drive/search(")) {
-    return send(response, 200, {
-      value: shared.map((file) => ({
-        id: `hit-${file.id}`,
-        name: file.name,
-        remoteItem: { id: file.id, parentReference: { driveId: "drive-colleague" } },
-      })),
-    });
-  }
-  if (path.startsWith("/v1.0/drives/drive-colleague/items/")) {
-    const id = decodeURIComponent(path.slice("/v1.0/drives/drive-colleague/items/".length));
-    const file = shared.find((one) => one.id === id);
-    if (!file) return send(response, 404, { error: { code: "itemNotFound" } });
-    return send(response, 200, {
-      ...file,
-      "@microsoft.graph.downloadUrl": "http://127.0.0.1:8766/clip.webm",
-    });
-  }
-  if (path === "/v1.0/me/drive/special/recordings") {
-    return send(response, 200, { id: "folder-rec", name: "Recordings", folder: {} });
-  }
-  if (path === "/v1.0/me/drive/items/folder-rec/children") {
-    return send(response, 200, { value: files });
-  }
-  // The whole OneDrive in one page, and one folder's files.
-  if (path === "/v1.0/me/drive/root/delta") {
+    },
+  ],
+  "* /v1.0/drives/drive-team/items/folder-channel:/Recordings:/children": () => [
+    200,
+    { value: channelFiles },
+  ],
+  "* /v1.0/me": () => [200, user],
+  "* /v1.0/me/drive/special/recordings": () => [
+    200,
+    { id: "folder-rec", name: "Recordings", folder: {} },
+  ],
+  "* /v1.0/me/drive/items/folder-rec/children": () => [200, { value: files }],
+  // The whole OneDrive in one page. No token: everything. "latest": nothing, just where
+  // changes start. A number: what was added since then.
+  "* /v1.0/me/drive/root/delta"({ url }) {
     const token = url.searchParams.get("token");
-    // No token: everything. "latest": nothing, just where changes start. A number: what
-    // was added since then.
     const value = token === null ? tree : token === "latest" ? [] : added.slice(Number(token) || 0);
-    return send(response, 200, {
-      value,
-      "@odata.deltaLink": `${MICROSOFT}/v1.0/me/drive/root/delta?token=${added.length}`,
-    });
-  }
-  if (path.startsWith("/v1.0/me/drive/items/") && path.endsWith("/children")) {
-    const id = decodeURIComponent(path.slice("/v1.0/me/drive/items/".length, -"/children".length));
-    return send(response, 200, {
-      value: tree.filter((one) => one.parentReference?.id === id).map(withPath),
-    });
-  }
-  if (path.startsWith("/v1.0/me/drive/items/")) {
-    const id = decodeURIComponent(path.slice("/v1.0/me/drive/items/".length));
-    const file = files.find((one) => one.id === id) ?? tree.find((one) => one.id === id);
-    if (!file) return send(response, 404, { error: { code: "itemNotFound" } });
-    return send(response, 200, {
-      ...withPath(file),
-      "@microsoft.graph.downloadUrl": "http://127.0.0.1:8766/clip.webm",
-    });
-  }
-  if (path === "/v1.0/subscriptions" && request.method === "POST") {
-    const body = JSON.parse(await read(request));
+    return [
+      200,
+      {
+        value,
+        "@odata.deltaLink": `${MICROSOFT}/v1.0/me/drive/root/delta?token=${added.length}`,
+      },
+    ];
+  },
+  async "POST /v1.0/subscriptions"({ request }) {
+    const body = await readJson(request);
     // Microsoft checks the address answers with its token before agreeing to the watch.
     const check = await fetch(`${body.notificationUrl}?validationToken=stand-in-check`, {
       method: "POST",
     }).catch(() => null);
     if (!check || (await check.text()) !== "stand-in-check") {
-      return send(response, 400, { error: { code: "ValidationError" } });
+      return [400, { error: { code: "ValidationError" } }];
     }
     const id = randomUUID();
     watches.set(id, body);
-    return send(response, 201, { id, expirationDateTime: body.expirationDateTime });
-  }
-  if (path.startsWith("/v1.0/subscriptions/")) {
-    const id = decodeURIComponent(path.slice("/v1.0/subscriptions/".length));
-    if (request.method === "DELETE") watches.delete(id);
-    return send(response, watches.has(id) || request.method === "DELETE" ? 200 : 404, { id });
-  }
-  if (path === "/health") return send(response, 200, { ok: true });
-  send(response, 404, { error: { code: "unknown" } });
+    return [201, { id, expirationDateTime: body.expirationDateTime }];
+  },
+  "* /health": () => [200, { ok: true }],
+};
+
+const TEAM_ITEMS = "/v1.0/drives/drive-team/items/";
+const COLLEAGUE_ITEMS = "/v1.0/drives/drive-colleague/items/";
+const MY_ITEMS = "/v1.0/me/drive/items/";
+
+/** Requests for a family of paths, tried in order: [matches(path, method), answer]. */
+const FAMILIES = [
+  // The parts of the Bot Framework API the dashboard uses: a team's channels, and posting
+  // to one. Posts are kept for the tests to read.
+  [
+    (path) => path.startsWith("/bot/v3/teams/") && path.endsWith("/conversations"),
+    () => [
+      200,
+      {
+        conversations: [
+          { id: TEAMS_TEAM.id, name: null },
+          { id: "19:edits@thread.tacv2", name: "Edits" },
+        ],
+      },
+    ],
+  ],
+  [
+    (path, method) => path.startsWith("/bot/v3/conversations/") && method === "POST",
+    async ({ request, path }) => {
+      // Ids carry when the stand-in started: the local Convex database outlives it, and a
+      // thread remembered from an earlier run must not answer to the same id.
+      const id = `${STARTED}-${posts.length + 1}`;
+      posts.push({ path, method: "POST", body: JSON.parse(await read(request)), id });
+      return [201, { id }];
+    },
+  ],
+  // Changing a message the bot posted, such as an approval card once it is decided.
+  [
+    (path, method) => path.startsWith("/bot/v3/conversations/") && method === "PUT",
+    async ({ request, path }) => {
+      posts.push({ path, method: "PUT", body: JSON.parse(await read(request)) });
+      return [200, { id: decodeURIComponent(path.split("/").pop() ?? "") }];
+    },
+  ],
+  [
+    (path) => path.startsWith("/v1.0/teams/team-video/channels/") && path.endsWith("/filesFolder"),
+    () => [
+      200,
+      {
+        id: "folder-channel",
+        name: "Channel",
+        folder: {},
+        parentReference: { driveId: "drive-team" },
+      },
+    ],
+  ],
+  [
+    (path) => path.startsWith(TEAM_ITEMS),
+    ({ path }) => downloadable(channelFiles.find((one) => one.id === idAfter(path, TEAM_ITEMS))),
+  ],
+  // The search that finds recordings other people shared with the account.
+  [
+    (path) => path.startsWith("/v1.0/me/drive/search("),
+    () => [
+      200,
+      {
+        value: shared.map((file) => ({
+          id: `hit-${file.id}`,
+          name: file.name,
+          remoteItem: { id: file.id, parentReference: { driveId: "drive-colleague" } },
+        })),
+      },
+    ],
+  ],
+  [
+    (path) => path.startsWith(COLLEAGUE_ITEMS),
+    ({ path }) => downloadable(shared.find((one) => one.id === idAfter(path, COLLEAGUE_ITEMS))),
+  ],
+  // One folder's files.
+  [
+    (path) => path.startsWith(MY_ITEMS) && path.endsWith("/children"),
+    ({ path }) => {
+      const id = idAfter(path, MY_ITEMS, "/children");
+      return [200, { value: tree.filter((one) => one.parentReference?.id === id).map(withPath) }];
+    },
+  ],
+  [
+    (path) => path.startsWith(MY_ITEMS),
+    ({ path }) => {
+      const id = idAfter(path, MY_ITEMS);
+      const file = files.find((one) => one.id === id) ?? tree.find((one) => one.id === id);
+      return downloadable(file && withPath(file));
+    },
+  ],
+  [
+    (path) => path.startsWith("/v1.0/subscriptions/"),
+    ({ path, request }) => {
+      const id = idAfter(path, "/v1.0/subscriptions/");
+      if (request.method === "DELETE") watches.delete(id);
+      return [watches.has(id) || request.method === "DELETE" ? 200 : 404, { id }];
+    },
+  ],
+];
+
+const server = routeServer(MICROSOFT, {
+  exact: EXACT,
+  families: FAMILIES,
+  missing: [404, { error: { code: "unknown" } }],
 });
 
 server.listen(MICROSOFT_PORT, "127.0.0.1");

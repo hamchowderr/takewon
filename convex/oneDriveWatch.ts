@@ -161,7 +161,7 @@ async function bring(
   ctx: ActionCtx,
   connectionId: Id<"oneDriveConnections">,
   item: OneDriveItem,
-  folders: Map<string, string>,
+  folders: Folders,
 ): Promise<"no_toolkit" | "ok"> {
   const file = pickOneDriveFile(item);
   if (!file) return "ok";
@@ -199,68 +199,120 @@ export const check = internalAction({
       fields: { lastCheckedAt: Date.now() },
     });
 
-    let next = row.deltaLink;
-    if (!next) {
-      // Where the changes start, asked first so nothing slips between it and the reading.
-      const latest = await graph(token, `/me/drive/root/delta?token=latest&$select=id`);
-      const body = (latest.ok ? await latest.json() : {}) as { "@odata.deltaLink"?: string };
-      if (!body["@odata.deltaLink"]) return "refused";
-      for (const [folderId] of folders) {
-        let page: string | undefined =
-          `/me/drive/items/${encodeURIComponent(folderId)}/children?$top=200&$select=${ITEM_FIELDS}`;
-        for (let n = 0; n < MAX_CATCH_UP_PAGES && page; n++) {
-          const response = await graph(token, page);
-          if (!response.ok) break;
-          const listed = (await response.json()) as {
-            value?: OneDriveItem[];
-            "@odata.nextLink"?: string;
-          };
-          for (const item of listed.value ?? []) {
-            if ((await bring(ctx, row._id, item, folders)) === "no_toolkit") return "no_toolkit";
-          }
-          page = listed["@odata.nextLink"];
-        }
-      }
-      await ctx.runMutation(internal.oneDrive.patchConnection, {
-        connectionId: row._id,
-        fields: { deltaLink: body["@odata.deltaLink"] },
-      });
-      return "started";
-    }
-
-    for (let n = 0; n < MAX_DELTA_PAGES && next; n++) {
-      const response = await graph(token, next);
-      if (response.status === 410) {
-        // Microsoft lost track of the place: start again from a fresh one.
-        await ctx.runMutation(internal.oneDriveWatch.clear, {
-          connectionId: row._id,
-          what: "delta",
-        });
-        await ctx.scheduler.runAfter(0, internal.oneDriveWatch.check, args);
-        return "started";
-      }
-      if (!response.ok) return "refused";
-      const body = (await response.json()) as {
-        value?: OneDriveItem[];
-        "@odata.nextLink"?: string;
-        "@odata.deltaLink"?: string;
-      };
-      for (const item of body.value ?? []) {
-        // Without a toolkit the place is kept, so these files come in once there is one.
-        if ((await bring(ctx, row._id, item, folders)) === "no_toolkit") return "no_toolkit";
-      }
-      next = body["@odata.nextLink"] ?? body["@odata.deltaLink"];
-      if (next) {
-        await ctx.runMutation(internal.oneDrive.patchConnection, {
-          connectionId: row._id,
-          fields: { deltaLink: next },
-        });
-      }
-      if (body["@odata.deltaLink"]) break;
-    }
-    return "started";
+    if (!row.deltaLink) return await firstLook(ctx, row._id, token, folders);
+    return await readChanges(ctx, row._id, token, folders, row.deltaLink);
   },
 });
+
+type Folders = Map<string, string>;
+
+/** Brings in each file; stops at the first that finds no toolkit. */
+async function bringAll(
+  ctx: ActionCtx,
+  connectionId: Id<"oneDriveConnections">,
+  items: OneDriveItem[],
+  folders: Folders,
+): Promise<"no_toolkit" | "ok"> {
+  for (const item of items) {
+    if ((await bring(ctx, connectionId, item, folders)) === "no_toolkit") return "no_toolkit";
+  }
+  return "ok";
+}
+
+/**
+ * The first look: marks where the changes start, asked first so nothing slips between it
+ * and the reading, then reads each watched folder.
+ */
+async function firstLook(
+  ctx: ActionCtx,
+  connectionId: Id<"oneDriveConnections">,
+  token: string,
+  folders: Folders,
+): Promise<CheckOutcome> {
+  const latest = await graph(token, `/me/drive/root/delta?token=latest&$select=id`);
+  const body = (latest.ok ? await latest.json() : {}) as { "@odata.deltaLink"?: string };
+  if (!body["@odata.deltaLink"]) return "refused";
+  for (const [folderId] of folders) {
+    if ((await catchUpFolder(ctx, connectionId, token, folderId, folders)) === "no_toolkit") {
+      return "no_toolkit";
+    }
+  }
+  await keepPlace(ctx, connectionId, body["@odata.deltaLink"]);
+  return "started";
+}
+
+/** Reads one watched folder, a page at a time, up to the catch-up limit. */
+async function catchUpFolder(
+  ctx: ActionCtx,
+  connectionId: Id<"oneDriveConnections">,
+  token: string,
+  folderId: string,
+  folders: Folders,
+): Promise<"no_toolkit" | "ok"> {
+  let page: string | undefined =
+    `/me/drive/items/${encodeURIComponent(folderId)}/children?$top=200&$select=${ITEM_FIELDS}`;
+  for (let n = 0; n < MAX_CATCH_UP_PAGES && page; n++) {
+    const response = await graph(token, page);
+    if (!response.ok) break;
+    const listed = (await response.json()) as {
+      value?: OneDriveItem[];
+      "@odata.nextLink"?: string;
+    };
+    if ((await bringAll(ctx, connectionId, listed.value ?? [], folders)) === "no_toolkit") {
+      return "no_toolkit";
+    }
+    page = listed["@odata.nextLink"];
+  }
+  return "ok";
+}
+
+/** Later looks: reads only what changed since the kept place, and keeps the new place. */
+async function readChanges(
+  ctx: ActionCtx,
+  connectionId: Id<"oneDriveConnections">,
+  token: string,
+  folders: Folders,
+  from: string,
+): Promise<CheckOutcome> {
+  let next: string | undefined = from;
+  for (let n = 0; n < MAX_DELTA_PAGES && next; n++) {
+    const response = await graph(token, next);
+    // Microsoft lost track of the place: start again from a fresh one.
+    if (response.status === 410) return await startOver(ctx, connectionId);
+    if (!response.ok) return "refused";
+    const body = (await response.json()) as {
+      value?: OneDriveItem[];
+      "@odata.nextLink"?: string;
+      "@odata.deltaLink"?: string;
+    };
+    // Without a toolkit the place is kept, so these files come in once there is one.
+    if ((await bringAll(ctx, connectionId, body.value ?? [], folders)) === "no_toolkit") {
+      return "no_toolkit";
+    }
+    next = body["@odata.nextLink"] ?? body["@odata.deltaLink"];
+    if (next) await keepPlace(ctx, connectionId, next);
+    if (body["@odata.deltaLink"]) break;
+  }
+  return "started";
+}
+
+async function startOver(ctx: ActionCtx, connectionId: Id<"oneDriveConnections">) {
+  await ctx.runMutation(internal.oneDriveWatch.clear, { connectionId, what: "delta" });
+  await ctx.scheduler.runAfter(0, internal.oneDriveWatch.check, { connectionId });
+  return "started" as const;
+}
+
+/** Keeps where the reading got to, so the next look starts there. */
+async function keepPlace(
+  ctx: ActionCtx,
+  connectionId: Id<"oneDriveConnections">,
+  deltaLink: string,
+) {
+  await ctx.runMutation(internal.oneDrive.patchConnection, {
+    connectionId,
+    fields: { deltaLink },
+  });
+}
 
 /**
  * Every 15 minutes: renews watches that are running out, and looks in each watched

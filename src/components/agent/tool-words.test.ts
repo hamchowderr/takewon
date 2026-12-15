@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { errorWords, resultWords, toolWords } from "./tool-words";
+import { resultWords } from "./tool-results";
+import { errorWords, toolWords } from "./tool-words";
 
 /** Something shaped like a tool id: snake_case, camelCase or a dotted/dashed name. */
 const TOOL_ID = /\b[a-z]+(?:[_.-][a-z0-9]+)+\b|\b[a-z]+[A-Z][A-Za-z]*\b/;

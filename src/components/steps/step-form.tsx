@@ -16,7 +16,8 @@ import { Field, FieldGroup } from "@/components/ui/field";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
-import { StepFields, toInput, useStepFields } from "./step-fields";
+import { StepFields } from "./setting-fields";
+import { toInput, useStepFields } from "./step-fields";
 
 /**
  * The test bench for one step: a form built from the step's schema in the catalog, and

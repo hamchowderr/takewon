@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { type ShownStepStatus, StatusIcon } from "./run-status";
 import { useTeamStepsVersion } from "@/lib/team-steps-sync";
 import { AGENT_WIDTH, AgentParts } from "./agent-parts";
+import { secondLine } from "./step-second-line";
 import { RUN_TRIGGER_ICONS, TRIGGER_ICONS, TRIGGER_TINT, nodeLook, toolLook } from "./node-look";
 
 type StepNodeData = {
@@ -88,25 +89,10 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
   const ways = branchesOfKind(node.kind);
   const look = nodeLook({ ...node, input: node.input });
   const addAfter = useContext(AddAfterContext);
-  const brand = useContext(BrandContext);
-  const nodeType = nodeTypeOf(node);
-  const missing = status ? [] : missingSettings({ ...node, position: { x: 0, y: 0 } }, brand);
-  const missingBrand = status || !nodeType ? [] : missingBrandOf(nodeType, node.input, brand);
-  // A step such as Music Under Each Variant runs only once the team has set its music.
-  const waitsFor = status || !nodeType ? null : passedOverWithout(nodeType, node.input, brand);
-  const second = node.off
-    ? "Turned off"
-    : note
-      ? note
-      : jobCount && jobCount > 1 && status && status !== "pending" && ways.length === 0
-        ? `${jobCount} ${node.kind === "clips" ? "clips" : "files"}`
-        : missingBrand.length > 0
-          ? `Needs your ${BRAND_WORDS[missingBrand[0]]}`
-          : missing.length > 0
-            ? "Needs settings"
-            : waitsFor
-              ? `Passed over until you add ${BRAND_WORDS[waitsFor]}`
-              : look.kind;
+  const needs = stepNeeds(node, status, useContext(BrandContext));
+  const second = secondLine({ node, status, jobCount, note, ways, kindName: look.kind, ...needs });
+  const tone =
+    needs.missing.length > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground";
   const agent = node.kind === "agent";
   return (
     <div className="relative" data-node={id}>
@@ -117,11 +103,7 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
           // The Agent box is wide, its name inside, so its three points have room below it.
           agent && "justify-start gap-2 px-3",
           selected && "picked-ring",
-          status === "running" && "border-primary",
-          status === "retrying" && "border-amber-500/70",
-          status === "done" && "border-emerald-600/60",
-          status === "failed" && "border-destructive",
-          status === "skipped" && "opacity-50",
+          status && STATUS_TILE[status],
           node.off && "border-muted-foreground/40 border-dashed opacity-50",
         )}
         style={agent ? { width: AGENT_WIDTH } : undefined}
@@ -140,14 +122,7 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
         {agent && (
           <span className="grid min-w-0 text-left leading-tight">
             <span className="truncate text-sm font-medium">{nodeTitle(node)}</span>
-            <span
-              className={cn(
-                "truncate text-[11px]",
-                missing.length > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
-              )}
-            >
-              {second}
-            </span>
+            <span className={cn("truncate text-[11px]", tone)}>{second}</span>
           </span>
         )}
         {status && status !== "pending" && (
@@ -155,113 +130,178 @@ function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
             <StatusIcon status={status} />
           </span>
         )}
-        {missing.length > 0 && (
-          <span
-            className="bg-card absolute -top-1.5 -right-1.5 rounded-full p-0.5 text-amber-600 dark:text-amber-400"
-            title={
-              missingBrand.length > 0
-                ? `Add your team's ${missingBrand.map((key) => BRAND_WORDS[key]).join(" and ")} in Settings`
-                : `Still needs: ${missing.join(", ")}`
-            }
-          >
-            <TriangleAlert className="size-4" aria-hidden="true" />
-          </span>
+        {needs.missing.length > 0 && (
+          <MissingMark missing={needs.missing} missingBrand={needs.missingBrand} />
         )}
-        {ways.length === 0 ? (
-          <Handle type="source" position={Position.Right} className={handle} />
-        ) : (
-          // An If has a way out for the files that pass and one for the rest, each named.
-          ways.map((way, index) => (
-            <span key={way}>
-              <span
-                className="text-muted-foreground pointer-events-none absolute right-2 -translate-y-1/2 text-[10px] leading-none font-medium"
-                style={{ top: `${WAY_TOP[index]}%` }}
-              >
-                {BRANCH_LABELS[way] ?? way}
-              </span>
-              <Handle
-                id={way}
-                type="source"
-                position={Position.Right}
-                className={handle}
-                style={{ top: `${WAY_TOP[index]}%` }}
-              />
-            </span>
-          ))
-        )}
-        {canFailOver(node.kind) && (
-          // The way out for when the step fails, low on its right, in the colour of an error.
-          // Always there, so lines can attach to it; seen only when it is used or chosen.
-          // It comes after the usual way out: a line that names no way joins the first one.
-          <span className={cn(!failWay && "pointer-events-none opacity-0")} aria-hidden={!failWay}>
-            {failWay === "used" && (
-              <span
-                className="text-destructive pointer-events-none absolute right-2 -translate-y-1/2 text-[10px] leading-none font-medium"
-                style={{ top: `${FAIL_TOP}%` }}
-              >
-                Fails
-              </span>
-            )}
-            <Handle
-              id={FAILURE_WAY}
-              type="source"
-              position={Position.Right}
-              isConnectable={Boolean(failWay)}
-              className="!border-background !bg-destructive !size-2.5 !border-2"
-              style={{ top: `${FAIL_TOP}%` }}
-              title="Drag to the step that runs when this one fails"
-            />
-          </span>
-        )}
+        <WaysOut ways={ways} />
+        {canFailOver(node.kind) && <FailWayOut failWay={failWay} />}
       </div>
-      {last && addAfter && ways.length === 0 && (
-        <button
-          type="button"
-          aria-label={`Add a step after ${nodeTitle(node)}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            addAfter(id);
-          }}
-          className={cn(plus, "top-1/2 size-7")}
-        >
-          <Plus className="size-4" aria-hidden="true" />
-        </button>
+      {addAfter && (
+        <AddAfterButtons
+          id={id}
+          title={nodeTitle(node)}
+          ways={ways}
+          last={last}
+          openWays={openWays}
+          addAfter={addAfter}
+        />
       )}
-      {addAfter &&
-        ways.map(
-          (way, index) =>
-            openWays?.includes(way) && (
-              <button
-                key={way}
-                type="button"
-                aria-label={`Add a step after ${nodeTitle(node)}, on ${BRANCH_LABELS[way] ?? way}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  addAfter(id, way);
-                }}
-                className={cn(plus, "size-6")}
-                style={{ top: `${WAY_TOP[index]}%` }}
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-              </button>
-            ),
-        )}
       {agent ? (
         <AgentParts nodeId={id} input={node.input} toolLook={toolLook} />
       ) : (
         <div className={caption}>
           <span className="truncate text-sm font-medium">{nodeTitle(node)}</span>
-          <span
-            className={cn(
-              "truncate text-xs",
-              missing.length > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
-            )}
-          >
-            {second}
-          </span>
+          <span className={cn("truncate text-xs", tone)}>{second}</span>
         </div>
       )}
     </div>
+  );
+}
+
+/** The tile's edge for each status a step shows in a run. */
+const STATUS_TILE: Partial<Record<ShownStepStatus, string>> = {
+  running: "border-primary",
+  retrying: "border-amber-500/70",
+  done: "border-emerald-600/60",
+  failed: "border-destructive",
+  skipped: "opacity-50",
+};
+
+/** In the editor (no status), what a step still needs before it can run. */
+function stepNeeds(node: StepNodeData["node"], status: ShownStepStatus | undefined, brand: Brand) {
+  if (status) return { missing: [], missingBrand: [], waitsFor: null };
+  const nodeType = nodeTypeOf(node);
+  return {
+    missing: missingSettings({ ...node, position: { x: 0, y: 0 } }, brand),
+    missingBrand: nodeType ? missingBrandOf(nodeType, node.input, brand) : [],
+    // A step such as Music Under Each Variant runs only once the team has set its music.
+    waitsFor: nodeType ? passedOverWithout(nodeType, node.input, brand) : null,
+  };
+}
+
+/** A warning in the tile's corner naming what the step still needs. */
+function MissingMark({
+  missing,
+  missingBrand,
+}: {
+  missing: string[];
+  missingBrand: (keyof typeof BRAND_WORDS)[];
+}) {
+  return (
+    <span
+      className="bg-card absolute -top-1.5 -right-1.5 rounded-full p-0.5 text-amber-600 dark:text-amber-400"
+      title={
+        missingBrand.length > 0
+          ? `Add your team's ${missingBrand.map((key) => BRAND_WORDS[key]).join(" and ")} in Settings`
+          : `Still needs: ${missing.join(", ")}`
+      }
+    >
+      <TriangleAlert className="size-4" aria-hidden="true" />
+    </span>
+  );
+}
+
+/** The step's way out, or for an If one named way out for the files that pass and one for the rest. */
+function WaysOut({ ways }: { ways: readonly string[] }) {
+  if (ways.length === 0)
+    return <Handle type="source" position={Position.Right} className={handle} />;
+  return ways.map((way, index) => (
+    <span key={way}>
+      <span
+        className="text-muted-foreground pointer-events-none absolute right-2 -translate-y-1/2 text-[10px] leading-none font-medium"
+        style={{ top: `${WAY_TOP[index]}%` }}
+      >
+        {BRANCH_LABELS[way] ?? way}
+      </span>
+      <Handle
+        id={way}
+        type="source"
+        position={Position.Right}
+        className={handle}
+        style={{ top: `${WAY_TOP[index]}%` }}
+      />
+    </span>
+  ));
+}
+
+/**
+ * The way out for when the step fails, low on its right, in the colour of an error.
+ * Always there, so lines can attach to it; seen only when it is used or chosen.
+ * It comes after the usual way out: a line that names no way joins the first one.
+ */
+function FailWayOut({ failWay }: { failWay?: StepNodeData["failWay"] }) {
+  return (
+    <span className={cn(!failWay && "pointer-events-none opacity-0")} aria-hidden={!failWay}>
+      {failWay === "used" && (
+        <span
+          className="text-destructive pointer-events-none absolute right-2 -translate-y-1/2 text-[10px] leading-none font-medium"
+          style={{ top: `${FAIL_TOP}%` }}
+        >
+          Fails
+        </span>
+      )}
+      <Handle
+        id={FAILURE_WAY}
+        type="source"
+        position={Position.Right}
+        isConnectable={Boolean(failWay)}
+        className="!border-background !bg-destructive !size-2.5 !border-2"
+        style={{ top: `${FAIL_TOP}%` }}
+        title="Drag to the step that runs when this one fails"
+      />
+    </span>
+  );
+}
+
+/** In the editor, a "+" after a last step, and after each way out of an If nothing hangs off. */
+function AddAfterButtons({
+  id,
+  title,
+  ways,
+  last,
+  openWays,
+  addAfter,
+}: {
+  id: string;
+  title: string;
+  ways: readonly string[];
+  last?: boolean;
+  openWays?: string[];
+  addAfter: (nodeId: string, way?: string) => void;
+}) {
+  if (ways.length === 0) {
+    if (!last) return null;
+    return (
+      <button
+        type="button"
+        aria-label={`Add a step after ${title}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          addAfter(id);
+        }}
+        className={cn(plus, "top-1/2 size-7")}
+      >
+        <Plus className="size-4" aria-hidden="true" />
+      </button>
+    );
+  }
+  return ways.map(
+    (way, index) =>
+      openWays?.includes(way) && (
+        <button
+          key={way}
+          type="button"
+          aria-label={`Add a step after ${title}, on ${BRANCH_LABELS[way] ?? way}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            addAfter(id, way);
+          }}
+          className={cn(plus, "size-6")}
+          style={{ top: `${WAY_TOP[index]}%` }}
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+        </button>
+      ),
   );
 }
 

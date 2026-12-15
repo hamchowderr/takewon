@@ -210,4 +210,42 @@ describe("renaming a file on the Files page", () => {
     );
     expect(urls).toEqual([captioned(0)]);
   });
+
+  test("a watched folder follows when its folder moves, on every trigger", async () => {
+    const { t, teamId, automationId } = await team();
+    const drop = { kind: "folder" as const, prefix: "drop/", fileType: "video" as const };
+    await t.run((ctx) =>
+      ctx.db.patch(automationId, {
+        trigger: drop,
+        moreTriggers: [
+          { id: "t2", trigger: { ...drop, prefix: "drop/raw/" }, starts: [] },
+          { id: "t3", trigger: { kind: "upload", fileType: "video" }, starts: [] },
+        ],
+      }),
+    );
+    await t.mutation(internal.fileRecords.followLinks, {
+      organizationId: teamId,
+      moves: [],
+      folders: [{ from: "drop/", to: "incoming/" }],
+    });
+    const automation = (await t.run((ctx) => ctx.db.get(automationId)))!;
+    expect(automation.trigger).toEqual({ ...drop, prefix: "incoming/" });
+    expect(automation.moreTriggers?.map(({ trigger }) => trigger)).toEqual([
+      { ...drop, prefix: "incoming/raw/" },
+      { kind: "upload", fileType: "video" },
+    ]);
+  });
+
+  test("a folder move leaves an automation that watches another folder as it was", async () => {
+    const { t, teamId, automationId } = await team();
+    const other = { kind: "folder" as const, prefix: "podcasts/", fileType: "video" as const };
+    await t.run((ctx) => ctx.db.patch(automationId, { trigger: other }));
+    await t.mutation(internal.fileRecords.followLinks, {
+      organizationId: teamId,
+      moves: [],
+      folders: [{ from: "drop/", to: "incoming/" }],
+    });
+    const after = (await t.run((ctx) => ctx.db.get(automationId)))!;
+    expect(after.trigger).toEqual(other);
+  });
 });

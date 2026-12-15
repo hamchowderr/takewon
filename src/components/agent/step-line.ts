@@ -1,6 +1,7 @@
 import type { StepCall, StepLine, StepResult } from "@/components/agent/turn-steps";
 
-import { resultWords, toolWords } from "./tool-words";
+import { resultWords } from "./tool-results";
+import { toolWords } from "./tool-words";
 
 /**
  * One thing the agent did, as plain words with short facts under it once it is done:

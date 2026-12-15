@@ -30,6 +30,28 @@ export type Tab = "words" | "storyboard" | "thumbnails" | "made" | "runs" | "det
 type Item = NonNullable<FunctionReturnType<typeof api.library.get>>;
 type Translation = FunctionReturnType<typeof api.translations.list>[number];
 
+/**
+ * Which tabs a file has. A caption file (SRT, WebVTT, ASS) shows its lines the same way as
+ * spoken words; a line opens the video it captions at that moment. Thumbnails have their own
+ * tab, a row per version; everything else made from it is under Made from this.
+ */
+export function itemParts<Child extends { thumbnail: unknown }>(item: {
+  kind: string;
+  source: string;
+  captionFormat: string | null;
+  children: Child[];
+}) {
+  const speaks = item.kind === "video" || item.kind === "audio";
+  const captions = item.captionFormat !== null;
+  return {
+    captions,
+    hasWords: speaks || captions,
+    hasStoryboard: item.source === "upload" && speaks && !captions,
+    thumbnails: item.children.filter((child) => child.thumbnail),
+    made: item.children.filter((child) => !child.thumbnail),
+  };
+}
+
 /** What is being done with the file in the background, each with its own colour. */
 export function itemWorks(
   item: Item,

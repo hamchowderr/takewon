@@ -2,8 +2,7 @@
 // signs in at once and sends the person back), its token and user requests, and one
 // account's Meet recordings with their Drive files, and the folders of that Drive with
 // their videos, sounds and pictures. Nothing here is used by the product.
-import { createServer } from "node:http";
-import { read, send, signInAtOnce } from "./stand-in-http.mjs";
+import { read, readJson, routeServer, signInAtOnce } from "./stand-in-http.mjs";
 
 import {
   DRIVE_FOLDERS,
@@ -33,112 +32,126 @@ let drive = driveFiles();
 let made = [];
 let changes = [];
 
-const server = createServer(async (request, response) => {
-  const url = new URL(request.url ?? "/", GOOGLE);
-  if (url.pathname === "/o/oauth2/v2/auth") {
-    signInAtOnce(url, response);
-    return;
-  }
-  if (url.pathname === "/token" && request.method === "POST") {
-    await read(request);
-    return send(response, 200, {
-      access_token: "stand-in-access",
-      refresh_token: "stand-in-refresh",
-      expires_in: 3599,
-      scope: SCOPES,
-    });
-  }
-  if (url.pathname === "/revoke") return send(response, 200, {});
-  if (url.pathname === "/stand-in/user" && request.method === "POST") {
-    user = { ...GOOGLE_USER, ...JSON.parse((await read(request)) || "{}") };
-    meetings = [meeting()];
-    drive = driveFiles();
-    made = [];
-    changes = [];
-    return send(response, 200, user);
-  }
-  if (url.pathname === "/stand-in/meeting" && request.method === "POST") {
-    const { id, title } = JSON.parse((await read(request)) || "{}");
-    meetings.push(meeting(id, title, 0));
-    return send(response, 200, { ok: true });
-  }
-  if (url.pathname === "/v1/userinfo") return send(response, 200, user);
-  // Drive's files Meet made: every meeting's recording, one from long ago, one someone else
-  // shared, and one Meet named only by its meeting code.
-  const files = () => [
-    ...meetings.map((one) => one.file),
-    oldRecording(),
-    sharedRecording(),
-    codeNamedRecording(),
-  ];
-  // A file someone adds to a Drive folder: it shows up in Drive's list of changes.
-  if (url.pathname === "/stand-in/drive-file" && request.method === "POST") {
-    const { name, folderId, size } = JSON.parse((await read(request)) || "{}");
-    const file = driveFile(`driveMediaAdded${drive.length}0000`, name, "video/mp4", folderId, size);
-    drive.push(file);
-    changes.push({ fileId: file.id, removed: false, file });
-    return send(response, 200, file);
-  }
-  if (url.pathname === "/drive/v3/changes/startPageToken") {
-    return send(response, 200, { startPageToken: String(changes.length) });
-  }
-  if (url.pathname === "/drive/v3/changes") {
-    const from = Number(url.searchParams.get("pageToken") ?? "0") || 0;
-    return send(response, 200, {
-      changes: changes.slice(from),
-      newStartPageToken: String(changes.length),
-    });
-  }
-  const q = url.searchParams.get("q") ?? "";
-  // Folders the app makes for finished clips, and the Drive's own folders when asked for.
-  if (url.pathname === "/drive/v3/files" && request.method === "POST") {
-    const body = JSON.parse((await read(request)) || "{}");
-    const folder = { id: `driveFolderMade${made.length}000000`, mimeType: FOLDER, ...body };
-    made.push(folder);
-    return send(response, 200, folder);
-  }
-  if (url.pathname === "/drive/v3/files" && q.includes(FOLDER)) {
-    return send(response, 200, { files: [...DRIVE_FOLDERS, ...made] });
-  }
-  // The watched-folders query asks for sounds too; Meet's recordings query asks for videos only.
-  if (url.pathname === "/drive/v3/files" && q.includes("mimeType contains 'audio/'")) {
-    const parent = /'([^']+)' in parents/.exec(q)?.[1];
-    return send(response, 200, {
-      files: drive.filter(
-        (one) =>
-          /^(video|audio|image)\//.test(one.mimeType) && (!parent || one.parents.includes(parent)),
-      ),
-    });
-  }
-  if (url.pathname === "/drive/v3/files") {
-    // One page, newest first, is all the browser tests need. The narrowings the watcher
-    // adds for the person's own and for shared recordings are honoured as Drive would: without them a check
-    // with shared recordings on took every file in Drive as newly shared.
-    const q = url.searchParams.get("q") ?? "";
-    const notMine = q.includes("not 'me' in owners");
-    const onlyMine = !notMine && q.includes("'me' in owners");
-    const after = Date.parse(/createdTime > '([^']+)'/.exec(q)?.[1] ?? "");
-    return send(response, 200, {
-      files: files()
-        .filter(
-          (one) => !notMine || (one.owners ?? [{ me: true }]).every((owner) => owner.me === false),
-        )
-        .filter(
-          (one) => !onlyMine || (one.owners ?? [{ me: true }]).some((owner) => owner.me !== false),
-        )
-        .filter((one) => !Number.isFinite(after) || Date.parse(one.createdTime) > after)
-        .sort((a, b) => b.createdTime.localeCompare(a.createdTime)),
-    });
-  }
-  const file = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
-  if (file) {
-    const folder = [...DRIVE_FOLDERS, ...made].find((one) => one.id === file[1]);
-    if (folder) return send(response, 200, { mimeType: FOLDER, trashed: false, ...folder });
-    const found = [...files(), ...drive].find((one) => one.id === file[1]);
-    return found ? send(response, 200, found) : send(response, 404, {});
-  }
-  if (url.pathname === "/health") return send(response, 200, { ok: true });
-  send(response, 404, { message: "unknown" });
+// Drive's files Meet made: every meeting's recording, one from long ago, one someone else
+// shared, and one Meet named only by its meeting code.
+const recordings = () => [
+  ...meetings.map((one) => one.file),
+  oldRecording(),
+  sharedRecording(),
+  codeNamedRecording(),
+];
+
+const ownersOf = (file) => file.owners ?? [{ me: true }];
+
+/**
+ * Meet's recordings, newest first, in one page (all the browser tests need). The
+ * narrowings the watcher adds for the person's own and for shared recordings are
+ * honoured as Drive would: without them a check with shared recordings on took every
+ * file in Drive as newly shared.
+ */
+function meetRecordings(q) {
+  const notMine = q.includes("not 'me' in owners");
+  const onlyMine = !notMine && q.includes("'me' in owners");
+  const after = Date.parse(/createdTime > '([^']+)'/.exec(q)?.[1] ?? "");
+  return recordings()
+    .filter((one) => !notMine || ownersOf(one).every((owner) => owner.me === false))
+    .filter((one) => !onlyMine || ownersOf(one).some((owner) => owner.me !== false))
+    .filter((one) => !Number.isFinite(after) || Date.parse(one.createdTime) > after)
+    .sort((a, b) => b.createdTime.localeCompare(a.createdTime));
+}
+
+/** The videos, sounds and pictures in the Drive, or in one folder of it. */
+function driveMedia(q) {
+  const parent = /'([^']+)' in parents/.exec(q)?.[1];
+  return drive.filter(
+    (one) =>
+      /^(video|audio|image)\//.test(one.mimeType) && (!parent || one.parents.includes(parent)),
+  );
+}
+
+/**
+ * Drive's file list: the Drive's own folders when asked for folders; its media for the
+ * watched-folders query, which asks for sounds too; otherwise Meet's recordings, which
+ * asks for videos only.
+ */
+function listFiles(q) {
+  if (q.includes(FOLDER)) return [...DRIVE_FOLDERS, ...made];
+  if (q.includes("mimeType contains 'audio/'")) return driveMedia(q);
+  return meetRecordings(q);
+}
+
+/** One Drive file or folder, by id. */
+function oneFile({ path }) {
+  const id = path.slice("/drive/v3/files/".length);
+  const folder = [...DRIVE_FOLDERS, ...made].find((one) => one.id === id);
+  if (folder) return [200, { mimeType: FOLDER, trashed: false, ...folder }];
+  const found = [...recordings(), ...drive].find((one) => one.id === id);
+  return found ? [200, found] : [404, {}];
+}
+
+const server = routeServer(GOOGLE, {
+  exact: {
+    "* /o/oauth2/v2/auth": ({ url, response }) => {
+      signInAtOnce(url, response);
+    },
+    async "POST /token"({ request }) {
+      await read(request);
+      return [
+        200,
+        {
+          access_token: "stand-in-access",
+          refresh_token: "stand-in-refresh",
+          expires_in: 3599,
+          scope: SCOPES,
+        },
+      ];
+    },
+    "* /revoke": () => [200, {}],
+    async "POST /stand-in/user"({ request }) {
+      user = { ...GOOGLE_USER, ...(await readJson(request)) };
+      meetings = [meeting()];
+      drive = driveFiles();
+      made = [];
+      changes = [];
+      return [200, user];
+    },
+    async "POST /stand-in/meeting"({ request }) {
+      const { id, title } = await readJson(request);
+      meetings.push(meeting(id, title, 0));
+      return [200, { ok: true }];
+    },
+    "* /v1/userinfo": () => [200, user],
+    // A file someone adds to a Drive folder: it shows up in Drive's list of changes.
+    async "POST /stand-in/drive-file"({ request }) {
+      const { name, folderId, size } = await readJson(request);
+      const file = driveFile(
+        `driveMediaAdded${drive.length}0000`,
+        name,
+        "video/mp4",
+        folderId,
+        size,
+      );
+      drive.push(file);
+      changes.push({ fileId: file.id, removed: false, file });
+      return [200, file];
+    },
+    "* /drive/v3/changes/startPageToken": () => [200, { startPageToken: String(changes.length) }],
+    "* /drive/v3/changes"({ url }) {
+      const from = Number(url.searchParams.get("pageToken") ?? "0") || 0;
+      return [200, { changes: changes.slice(from), newStartPageToken: String(changes.length) }];
+    },
+    // Folders the app makes for finished clips.
+    async "POST /drive/v3/files"({ request }) {
+      const body = await readJson(request);
+      const folder = { id: `driveFolderMade${made.length}000000`, mimeType: FOLDER, ...body };
+      made.push(folder);
+      return [200, folder];
+    },
+    "* /drive/v3/files": ({ url }) => [200, { files: listFiles(url.searchParams.get("q") ?? "") }],
+    "* /health": () => [200, { ok: true }],
+  },
+  families: [[(path) => /^\/drive\/v3\/files\/[^/]+$/.test(path), oneFile]],
+  missing: [404, { message: "unknown" }],
 });
 
 server.listen(GOOGLE_PORT, "127.0.0.1");

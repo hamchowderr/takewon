@@ -226,112 +226,73 @@ const SITE_PAGE = `<!doctype html><html><head><title>Okafor Ads</title>
 const SITE_CSS =
   ":root{--primary:#e4572e;--ink:#111111;--bg:#ffffff} body{font-family:Lato,sans-serif;color:var(--ink);background:var(--bg)} h1{font-family:Oswald}";
 
-// Every name serves the same short clip, and every .jpg the same still of it.
-createServer((request, response) => {
-  // An upload from the browser: the bucket takes the bytes (and allows the PUT first).
-  if (request.method === "OPTIONS" || request.method === "PUT") {
-    // A part of an upload in parts: its link names the upload and the part.
-    const link = new URL(request.url, FILES);
-    const part = Number(link.searchParams.get("partNumber"));
-    const into = partUploads.get(link.searchParams.get("uploadId"));
-    let bytes = 0;
-    request.on("data", (chunk) => (bytes += chunk.length));
-    request.on("end", () => {
-      if (request.method === "PUT" && into && part) into.parts.set(part, bytes);
-      response
-        .writeHead(200, {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "GET, PUT",
-          "Access-Control-Allow-Headers": "*",
-          // As the bucket's CORS rule must, so the browser can read each part's ETag.
-          "Access-Control-Expose-Headers": "ETag",
-          ETag: `"part-${part || "whole"}"`,
-        })
-        .end();
-    });
-    return;
+/** Sends a file from disk as it is. */
+function sendFile(response, file, type, head = {}) {
+  response.writeHead(200, { ...head, "Content-Type": type, "Content-Length": statSync(file).size });
+  createReadStream(file).pipe(response);
+}
+
+/** Sends text made here. */
+const sendText = (response, type, text) => {
+  response.writeHead(200, { "Content-Type": type });
+  response.end(text);
+};
+
+/** An upload from the browser: the bucket takes the bytes (and allows the PUT first). */
+function takeUpload(request, response) {
+  // A part of an upload in parts: its link names the upload and the part.
+  const link = new URL(request.url, FILES);
+  const part = Number(link.searchParams.get("partNumber"));
+  const into = partUploads.get(link.searchParams.get("uploadId"));
+  let bytes = 0;
+  request.on("data", (chunk) => (bytes += chunk.length));
+  request.on("end", () => {
+    if (request.method === "PUT" && into && part) into.parts.set(part, bytes);
+    response
+      .writeHead(200, {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, PUT",
+        "Access-Control-Allow-Headers": "*",
+        // As the bucket's CORS rule must, so the browser can read each part's ETag.
+        "Access-Control-Expose-Headers": "ETag",
+        ETag: `"part-${part || "whole"}"`,
+      })
+      .end();
+  });
+}
+
+/** A file a real toolkit job made, from the folder it made it in. */
+function madeFile(request, response) {
+  const file = join(made, basename(request.url));
+  try {
+    sendFile(response, file, TYPES[file.split(".").pop()] ?? "application/octet-stream");
+  } catch {
+    response.writeHead(404).end();
   }
-  // A small brand website for the style setup to read: a page and its stylesheet.
-  if (request.url === "/stand-in/site") {
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    response.end(SITE_PAGE);
-    return;
+}
+
+const CAROUSEL_LOOKS = ["headline", "notebook", "magazine", "minimal-dark"];
+
+/** A carousel's files: each slide one of the layout pictures, the PDF and zip a few bytes. */
+function carouselFile(request, response) {
+  const name = basename(request.url.split("?")[0]);
+  const slide = /_slide-(\d+)\.png$/.exec(name);
+  if (!slide) {
+    return sendText(
+      response,
+      name.endsWith(".pdf") ? "application/pdf" : "application/zip",
+      "stand-in",
+    );
   }
-  if (request.url === "/stand-in/site.css") {
-    response.writeHead(200, { "Content-Type": "text/css" });
-    response.end(SITE_CSS);
-    return;
-  }
-  // What the stand-in transcribe "heard", in Whisper's shape, as the toolkit uploads it.
-  if (request.url.startsWith("/segments-talk.json")) {
-    response.writeHead(200, { "Content-Type": "application/json" });
-    response.end(JSON.stringify(TALK_SEGMENTS));
-    return;
-  }
-  if (request.url.startsWith("/segments.json")) {
-    response.writeHead(200, { "Content-Type": "application/json" });
-    response.end(JSON.stringify(SEGMENTS));
-    return;
-  }
-  if (request.url.startsWith("/stand-in/made/")) {
-    const file = join(made, basename(request.url));
-    const type = TYPES[file.split(".").pop()] ?? "application/octet-stream";
-    try {
-      response.writeHead(200, { "Content-Type": type, "Content-Length": statSync(file).size });
-      createReadStream(file).pipe(response);
-    } catch {
-      response.writeHead(404).end();
-    }
-    return;
-  }
-  // Every caption file the bucket is asked for: the same two lines.
-  if (/\.(srt|vtt|ass)(\?|$)/.test(request.url)) {
-    response.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-    response.end(CAPTIONS);
-    return;
-  }
-  const thumbnail = /\.jpg(\?|$)/.test(request.url) ? thumbnailOf(request.url) : null;
-  if (thumbnail) {
-    response.writeHead(200, {
-      "Content-Type": "image/jpeg",
-      "Content-Length": statSync(thumbnail).size,
-    });
-    createReadStream(thumbnail).pipe(response);
-    return;
-  }
-  // A carousel's files: each slide one of the layout pictures, the PDF and zip a few bytes.
-  if (request.url.startsWith("/stand-in/carousel/")) {
-    const name = basename(request.url.split("?")[0]);
-    const slide = /_slide-(\d+)\.png$/.exec(name);
-    if (slide) {
-      const looks = ["headline", "notebook", "magazine", "minimal-dark"];
-      const picture = fileURLToPath(
-        new URL(
-          `../public/carousel-layouts/${looks[(Number(slide[1]) - 1) % looks.length]}.webp`,
-          import.meta.url,
-        ),
-      );
-      response.writeHead(200, {
-        "Content-Type": "image/webp",
-        "Content-Length": statSync(picture).size,
-      });
-      createReadStream(picture).pipe(response);
-      return;
-    }
-    response.writeHead(200, {
-      "Content-Type": name.endsWith(".pdf") ? "application/pdf" : "application/zip",
-    });
-    response.end("stand-in");
-    return;
-  }
-  if (request.url.endsWith(".jpg")) {
-    response.writeHead(200, {
-      "Content-Type": "image/jpeg",
-      "Content-Length": statSync(still).size,
-    });
-    createReadStream(still).pipe(response);
-    return;
-  }
+  const look = CAROUSEL_LOOKS[(Number(slide[1]) - 1) % CAROUSEL_LOOKS.length];
+  const picture = fileURLToPath(
+    new URL(`../public/carousel-layouts/${look}.webp`, import.meta.url),
+  );
+  sendFile(response, picture, "image/webp");
+}
+
+/** The clip a name stands for, all of it or the range asked for, so players can seek. */
+function serveClip(request, response) {
   const served = clipFor(request.url);
   const size = statSync(served).size;
   const range = /bytes=(\d*)-(\d*)/.exec(request.headers.range ?? "");
@@ -340,19 +301,59 @@ createServer((request, response) => {
     "Accept-Ranges": "bytes",
     "Access-Control-Allow-Origin": "*",
   };
-  if (range) {
-    const start = range[1] ? Number(range[1]) : 0;
-    const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-    response.writeHead(206, {
-      ...head,
-      "Content-Range": `bytes ${start}-${end}/${size}`,
-      "Content-Length": end - start + 1,
-    });
-    createReadStream(served, { start, end }).pipe(response);
-  } else {
-    response.writeHead(200, { ...head, "Content-Length": size });
-    createReadStream(served).pipe(response);
-  }
+  if (!range) return sendFile(response, served, head["Content-Type"], head);
+  const start = range[1] ? Number(range[1]) : 0;
+  const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  response.writeHead(206, {
+    ...head,
+    "Content-Range": `bytes ${start}-${end}/${size}`,
+    "Content-Length": end - start + 1,
+  });
+  createReadStream(served, { start, end }).pipe(response);
+}
+
+/** What the file server answers, tried in order: [matches(request), answer]. */
+const FILE_ROUTES = [
+  [(request) => request.method === "OPTIONS" || request.method === "PUT", takeUpload],
+  // A small brand website for the style setup to read: a page and its stylesheet.
+  [
+    (request) => request.url === "/stand-in/site",
+    (_, response) => sendText(response, "text/html; charset=utf-8", SITE_PAGE),
+  ],
+  [
+    (request) => request.url === "/stand-in/site.css",
+    (_, response) => sendText(response, "text/css", SITE_CSS),
+  ],
+  // What the stand-in transcribe "heard", in Whisper's shape, as the toolkit uploads it.
+  [
+    (request) => request.url.startsWith("/segments-talk.json"),
+    (_, response) => sendText(response, "application/json", JSON.stringify(TALK_SEGMENTS)),
+  ],
+  [
+    (request) => request.url.startsWith("/segments.json"),
+    (_, response) => sendText(response, "application/json", JSON.stringify(SEGMENTS)),
+  ],
+  [(request) => request.url.startsWith("/stand-in/made/"), madeFile],
+  // Every caption file the bucket is asked for: the same two lines.
+  [
+    (request) => /\.(srt|vtt|ass)(\?|$)/.test(request.url),
+    (_, response) => sendText(response, "text/plain; charset=utf-8", CAPTIONS),
+  ],
+  [
+    (request) => /\.jpg(\?|$)/.test(request.url) && thumbnailOf(request.url),
+    (request, response) => sendFile(response, thumbnailOf(request.url), "image/jpeg"),
+  ],
+  [(request) => request.url.startsWith("/stand-in/carousel/"), carouselFile],
+  [
+    (request) => request.url.endsWith(".jpg"),
+    (_, response) => sendFile(response, still, "image/jpeg"),
+  ],
+];
+
+// Every name serves the same short clip, and every .jpg the same still of it.
+createServer((request, response) => {
+  const route = FILE_ROUTES.find(([matches]) => matches(request));
+  (route ? route[1] : serveClip)(request, response);
 }).listen(FILES_PORT, "127.0.0.1");
 
 let failing = null;
@@ -360,244 +361,236 @@ let failing = null;
 let holding = null;
 let held = [];
 
-createServer((request, response) => {
-  const chunks = [];
-  request.on("data", (chunk) => chunks.push(chunk));
-  request.on("end", async () => {
-    const real = request.url.startsWith("/v1/code/execute/python")
-      ? python
-      : request.url.startsWith("/v1/ffmpeg/compose")
-        ? compose
-        : null;
-    if (real) {
-      try {
-        const result = await real(JSON.parse(Buffer.concat(chunks).toString() || "{}"));
-        response.writeHead(200, { "Content-Type": "application/json" });
-        response.end(JSON.stringify({ code: 200, job_id: "stand-in", response: result }));
-      } catch (error) {
-        response.writeHead(500, { "Content-Type": "application/json" });
-        response.end(JSON.stringify({ code: 500, message: String(error) }));
-      }
-      return;
+/** The toolkit's usual answers: plain, and for a job. */
+const ok = (response) => ({ code: 200, response, message: "success" });
+const jobDone = (response) => ({ code: 200, job_id: "stand-in", response, message: "success" });
+
+/** The fork's uploads in parts, one answer per step; null when a part is missing. */
+const PART_STEPS = {
+  start(body) {
+    const uploadId = `parts-${partUploads.size + joined.size + 1}`;
+    partUploads.set(uploadId, { key: body.key, parts: new Map() });
+    return { key: body.key, upload_id: uploadId };
+  },
+  sign(body) {
+    return {
+      parts: body.part_numbers.map((number) => ({
+        part_number: number,
+        url: `${FILES}/${body.key}?uploadId=${body.upload_id}&partNumber=${number}`,
+      })),
+      expires_in: body.expires_in ?? 3600,
+    };
+  },
+  complete(body) {
+    const upload = partUploads.get(body.upload_id);
+    const sent = body.parts.every(
+      (part) => upload?.parts.has(part.part_number) && part.etag === `"part-${part.part_number}"`,
+    );
+    if (!sent) return null;
+    joined.set(body.key, {
+      parts: body.parts.length,
+      bytes: [...upload.parts.values()].reduce((sum, bytes) => sum + bytes, 0),
+    });
+    partUploads.delete(body.upload_id);
+    return { key: body.key, etag: `stand-in-${body.parts.length}` };
+  },
+  abort(body) {
+    partUploads.delete(body.upload_id);
+    return { key: body.key, cancelled: true };
+  },
+};
+
+function uploadInParts(url, body) {
+  const step = url.slice("/v1/storage/upload/".length);
+  if (!Object.hasOwn(PART_STEPS, step)) return ok(null);
+  const answer = PART_STEPS[step](body);
+  return answer === null
+    ? { code: 400, response: null, message: "A part is missing." }
+    : ok(answer);
+}
+
+/** A copy lands in the bucket, with every folder on its way. */
+function keepCopy(body) {
+  const to = String(body.destination);
+  copied.set(to, { key: to, etag: "stand-in", size: 48_213, last_modified: Date.now() });
+  const parts = to
+    .replace(/^teams\/[^/]+\//, "")
+    .split("/")
+    .slice(0, -1);
+  for (let depth = 1; depth <= parts.length; depth++) {
+    folders.add(`${parts.slice(0, depth).join("/")}/`);
+  }
+}
+
+/** The files kept under `asked`: with folders asked for, only those straight inside. */
+const filesUnder = (asked, onlyInside) =>
+  [...copied.values()].filter(
+    (file) =>
+      file.key.startsWith(asked) && (!onlyInside || !file.key.slice(asked.length).includes("/")),
+  );
+
+/** The folders straight inside `prefix`, named inside the team's own `team` folder. */
+const foldersInside = (team, prefix) =>
+  [...folders]
+    .filter(
+      (key) =>
+        key.startsWith(prefix) && key !== prefix && !key.slice(prefix.length, -1).includes("/"),
+    )
+    .map((key) => `${team}${key}`)
+    .sort();
+
+/**
+ * Where a storage request asks about. The dashboard keeps each team inside teams/<id>/;
+ * every team here gets the same folders, kept from inside its own.
+ */
+function placeOf(body) {
+  const asked = String(body.prefix ?? "");
+  const team = /^teams\/[^/]+\//.exec(asked)?.[0] ?? "";
+  return { asked, team, prefix: asked.slice(team.length) };
+}
+
+/** The bucket's answer to each storage request, by its name after /v1/storage/. */
+const STORAGE = {
+  info: () => ({ provider: "s3", bucket: "stand-in", endpoint: FILES, public_url: null }),
+  sign: (body) => ({ url: `${FILES}/${body.key}`, method: body.method ?? "GET" }),
+  "sign/many": (body) => ({
+    links: (body.keys ?? []).map((key) => ({ key, url: `${FILES}/${key}` })),
+    method: body.method ?? "GET",
+    expires_in: body.expires_in ?? 3600,
+  }),
+  list(body) {
+    const { asked, team, prefix } = placeOf(body);
+    return {
+      files: filesUnder(asked, body.folders),
+      folders: foldersInside(team, prefix),
+      next_token: null,
+    };
+  },
+  exists: () => ({ exists: false }),
+  copy(body) {
+    keepCopy(body);
+    return { key: body.destination, etag: "stand-in" };
+  },
+  delete: (body) => ({ deleted: body.keys ?? [], failed: [] }),
+  folder(body) {
+    const { prefix } = placeOf(body);
+    if (prefix) folders.add(prefix);
+    return { prefix: body.prefix };
+  },
+};
+
+/** The fork's storage requests: its bucket is the file server above. */
+function storage(url, body) {
+  const name = url.slice("/v1/storage/".length);
+  return ok(Object.hasOwn(STORAGE, name) ? STORAGE[name](body) : null);
+}
+
+/**
+ * A video from a link (yt-dlp). A link with "needs-sign-in" in it answers like YouTube
+ * does to a server with no cookies.
+ */
+function download(body) {
+  if (String(body.media_url).includes("needs-sign-in") && !body.cookie) {
+    return {
+      status: 500,
+      json: {
+        code: 500,
+        message: "ERROR: [youtube] abc: Sign in to confirm you're not a bot. Use --cookies",
+      },
+    };
+  }
+  const key = String(body.filename ?? "video.mp4").replace(/\.mp4$/, ".webm");
+  return ok({
+    media: {
+      media_url: `${FILES}/${key}`,
+      title: "Crew interview reel",
+      ext: "webm",
+      width: 180,
+      height: 320,
+      duration: 6,
+    },
+  });
+}
+
+/** Make Thumbnails: each version for each platform, named as the toolkit names them. */
+function thumbnails(body) {
+  const job = randomUUID();
+  const images = [];
+  for (let version = 1; version <= (body.versions ?? 1); version++) {
+    for (const platform of body.platforms ?? []) {
+      images.push({
+        platform,
+        version,
+        layout: body.layout,
+        url: `${FILES}/stand-in/${job}_v${version}_thumbnail_${platform}.jpg`,
+      });
     }
-    // A test can make one endpoint refuse its jobs until it says otherwise:
-    // POST /__stand-in/fail {"path": "/v1/video/thumbnail"}, and {"path": null} to stop.
-    if (request.url === "/__stand-in/fail") {
-      failing = JSON.parse(Buffer.concat(chunks).toString() || "{}").path ?? null;
-      response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ failing }));
-      return;
-    }
-    // A test can hold one endpoint's jobs, so its step stays working:
-    // POST /__stand-in/hold {"path": "/v1/video/trim"}, and {"path": null} to let them go.
-    if (request.url === "/__stand-in/hold") {
-      holding = JSON.parse(Buffer.concat(chunks).toString() || "{}").path ?? null;
-      if (!holding) for (const go of held.splice(0)) go();
-      response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ holding }));
-      return;
-    }
-    if (holding && request.url.startsWith(holding)) {
-      await new Promise((go) => held.push(go));
-    }
-    if (failing && request.url.startsWith(failing)) {
-      response.writeHead(400, { "Content-Type": "application/json" });
-      response.end(
-        JSON.stringify({ code: 400, message: "The picture time is past the end of the video." }),
-      );
-      return;
-    }
-    // A video from a link (yt-dlp). A link with "needs-sign-in" in it answers like YouTube
-    // does to a server with no cookies.
-    if (request.url.startsWith("/v1/BETA/media/download")) {
-      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
-      if (String(body.media_url).includes("needs-sign-in") && !body.cookie) {
-        response.writeHead(500, { "Content-Type": "application/json" });
-        response.end(
-          JSON.stringify({
-            code: 500,
-            message: "ERROR: [youtube] abc: Sign in to confirm you're not a bot. Use --cookies",
-          }),
-        );
-        return;
-      }
-      response.writeHead(200, { "Content-Type": "application/json" });
-      const key = String(body.filename ?? "video.mp4").replace(/\.mp4$/, ".webm");
-      response.end(
-        JSON.stringify({
-          code: 200,
-          response: {
-            media: {
-              media_url: `${FILES}/${key}`,
-              title: "Crew interview reel",
-              ext: "webm",
-              width: 180,
-              height: 320,
-              duration: 6,
-            },
-          },
-          message: "success",
-        }),
-      );
-      return;
-    }
-    response.writeHead(200, { "Content-Type": "application/json" });
-    if (request.url.startsWith("/v1/toolkit/health")) {
-      // What the fork's health route says about a 4-CPU box with a little work on.
-      response.end(
-        JSON.stringify({
-          code: 200,
-          response: {
-            build_number: "214",
-            cpus: 4,
-            cpu_percent: 38.5,
-            memory: { used: 2_900_000_000, limit: 8_000_000_000 },
-            disk: { free: 59_000_000_000, total: 100_000_000_000 },
-            uptime_seconds: 273_600,
-            queue: { shared: true, waiting: 1, workers: 4, busy: 2 },
-            jobs: { queued: 1, running: 2, done: 318 },
-          },
-          message: "success",
-        }),
-      );
-      return;
-    }
-    if (request.url.startsWith("/v1/toolkit/authenticate")) {
-      response.end(JSON.stringify({ code: 200, response: "Authorized", build_number: "204" }));
-      return;
-    }
-    // What reached the bucket through uploads in parts, for a test to check.
-    if (request.url === "/__stand-in/joined") {
-      response.end(JSON.stringify(Object.fromEntries(joined)));
-      return;
-    }
-    // The fork's uploads in parts.
-    if (request.url.startsWith("/v1/storage/upload/")) {
-      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
-      const step = request.url.slice("/v1/storage/upload/".length);
-      let answer = null;
-      if (step === "start") {
-        const uploadId = `parts-${partUploads.size + joined.size + 1}`;
-        partUploads.set(uploadId, { key: body.key, parts: new Map() });
-        answer = { key: body.key, upload_id: uploadId };
-      } else if (step === "sign") {
-        answer = {
-          parts: body.part_numbers.map((number) => ({
-            part_number: number,
-            url: `${FILES}/${body.key}?uploadId=${body.upload_id}&partNumber=${number}`,
-          })),
-          expires_in: body.expires_in ?? 3600,
-        };
-      } else if (step === "complete") {
-        const upload = partUploads.get(body.upload_id);
-        const sent = body.parts.every(
-          (part) =>
-            upload?.parts.has(part.part_number) && part.etag === `"part-${part.part_number}"`,
-        );
-        if (!sent) {
-          response.end(
-            JSON.stringify({ code: 400, response: null, message: "A part is missing." }),
-          );
-          return;
-        }
-        joined.set(body.key, {
-          parts: body.parts.length,
-          bytes: [...upload.parts.values()].reduce((sum, bytes) => sum + bytes, 0),
-        });
-        partUploads.delete(body.upload_id);
-        answer = { key: body.key, etag: `stand-in-${body.parts.length}` };
-      } else if (step === "abort") {
-        partUploads.delete(body.upload_id);
-        answer = { key: body.key, cancelled: true };
-      }
-      response.end(JSON.stringify({ code: 200, response: answer, message: "success" }));
-      return;
-    }
-    // The fork's storage requests: its bucket is the file server above.
-    if (request.url.startsWith("/v1/storage/")) {
-      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
-      // The dashboard keeps each team inside teams/<id>/; every team here gets the same
-      // folders, kept from inside its own.
-      const asked = String(body.prefix ?? "");
-      const team = /^teams\/[^/]+\//.exec(asked)?.[0] ?? "";
-      const prefix = asked.slice(team.length);
-      if (request.url === "/v1/storage/folder" && prefix) folders.add(prefix);
-      if (request.url === "/v1/storage/copy") {
-        const to = String(body.destination);
-        copied.set(to, { key: to, etag: "stand-in", size: 48_213, last_modified: Date.now() });
-        const parts = to
-          .replace(/^teams\/[^/]+\//, "")
-          .split("/")
-          .slice(0, -1);
-        for (let depth = 1; depth <= parts.length; depth++) {
-          folders.add(`${parts.slice(0, depth).join("/")}/`);
-        }
-      }
-      // With folders asked for, only the files straight inside; otherwise all below.
-      const listed = [...copied.values()].filter(
-        (file) =>
-          file.key.startsWith(asked) &&
-          (!body.folders || !file.key.slice(asked.length).includes("/")),
-      );
-      // The folders straight inside the one asked about.
-      const inside = [...folders]
-        .filter(
-          (key) =>
-            key.startsWith(prefix) && key !== prefix && !key.slice(prefix.length, -1).includes("/"),
-        )
-        .map((key) => `${team}${key}`);
-      const answers = {
-        info: { provider: "s3", bucket: "stand-in", endpoint: FILES, public_url: null },
-        sign: { url: `${FILES}/${body.key}`, method: body.method ?? "GET" },
-        "sign/many": {
-          links: (body.keys ?? []).map((key) => ({ key, url: `${FILES}/${key}` })),
-          method: body.method ?? "GET",
-          expires_in: body.expires_in ?? 3600,
-        },
-        list: { files: listed, folders: inside.sort(), next_token: null },
-        exists: { exists: false },
-        copy: { key: body.destination, etag: "stand-in" },
-        delete: { deleted: body.keys ?? [], failed: [] },
-        folder: { prefix: body.prefix },
-      };
-      const answer = answers[request.url.slice("/v1/storage/".length)];
-      response.end(JSON.stringify({ code: 200, response: answer ?? null, message: "success" }));
-      return;
-    }
-    // Real footage for a recording: its details and cuts read from the file itself.
-    // So does the talk, which is longer than the stand-in clip.
-    let asked = "";
-    try {
-      asked = String(JSON.parse(Buffer.concat(chunks).toString() || "{}").media_url ?? "");
-    } catch {}
-    if ((ownClip || /talk/.test(asked)) && request.url.startsWith("/v1/media/metadata")) {
-      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
-      response.end(
-        JSON.stringify({
-          code: 200,
-          response: await probe(clipFor(String(body.media_url))),
-          message: "success",
-        }),
-      );
-      return;
-    }
-    if (ownClip && request.url.startsWith("/v1/media/look")) {
-      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
-      response.end(
-        JSON.stringify({
-          code: 200,
-          response: { media: await cutsIn(clipFor(String(body.media_url))) },
-          message: "success",
-        }),
-      );
-      return;
-    }
-    // What the toolkit reads from a file: the stand-in clip's own details.
-    if (request.url.startsWith("/v1/media/metadata")) {
-      response.end(
-        JSON.stringify({
-          code: 200,
-          response: {
+  }
+  return jobDone({ layout: body.layout, images });
+}
+
+/** A carousel answers with a file per slide, its PDF and its zip, named after the job. */
+function carousel(body) {
+  // Named after the job, as the toolkit names its files, so Takewon gives them readable names.
+  const job = randomUUID();
+  const slides = (body.slides ?? []).map(
+    (_, at) => `${FILES}/stand-in/carousel/${job}_slide-${String(at + 1).padStart(2, "0")}.png`,
+  );
+  return jobDone({
+    slides,
+    pdf_url: `${FILES}/stand-in/carousel/${job}_carousel.pdf`,
+    zip_url: `${FILES}/stand-in/carousel/${job}_slides.zip`,
+    count: slides.length,
+    layout: body.layout ?? "headline",
+  });
+}
+
+/** A split answers with its clips, a thumbnail with a still; anything else with one file. */
+function oneFile(url) {
+  if (url.startsWith("/v1/video/split")) {
+    return jobDone(CLIPS.map((name) => ({ file_url: `${FILES}/${name}.webm` })));
+  }
+  if (url.startsWith("/v1/video/thumbnail")) return jobDone(`${FILES}/still.jpg`);
+  // A trim's cut sits inside the bucket, as the toolkit puts it, so it can be kept in Finished/.
+  if (url.startsWith("/v1/video/trim")) return jobDone(`${FILES}/stand-in/tighter-cut.webm`);
+  return jobDone(`${FILES}/tighter-cut.webm`);
+}
+
+/** Real footage for a recording, and the talk, which is longer than the stand-in clip. */
+const realFootage = (body) => ownClip || /talk/.test(String(body.media_url ?? ""));
+
+/**
+ * The toolkit's routes, first match wins. Each answers with the JSON to send, or
+ * { status, json } for another status than 200.
+ */
+const ROUTES = [
+  // What the fork's health route says about a 4-CPU box with a little work on.
+  [
+    "/v1/toolkit/health",
+    () =>
+      ok({
+        build_number: "214",
+        cpus: 4,
+        cpu_percent: 38.5,
+        memory: { used: 2_900_000_000, limit: 8_000_000_000 },
+        disk: { free: 59_000_000_000, total: 100_000_000_000 },
+        uptime_seconds: 273_600,
+        queue: { shared: true, waiting: 1, workers: 4, busy: 2 },
+        jobs: { queued: 1, running: 2, done: 318 },
+      }),
+  ],
+  ["/v1/toolkit/authenticate", () => ({ code: 200, response: "Authorized", build_number: "204" })],
+  ["/v1/BETA/media/download", (body) => download(body)],
+  ["/v1/storage/upload/", (body, url) => uploadInParts(url, body)],
+  ["/v1/storage/", (body, url) => storage(url, body)],
+  // Real footage: its details and cuts read from the file itself.
+  [
+    "/v1/media/metadata",
+    async (body) =>
+      realFootage(body)
+        ? ok(await probe(clipFor(String(body.media_url))))
+        : // What the toolkit reads from a file: the stand-in clip's own details.
+          ok({
             duration: 6,
             format: "matroska,webm",
             has_video: true,
@@ -606,113 +599,108 @@ createServer((request, response) => {
             height: 320,
             fps: 25,
             video_codec: "vp9",
-          },
-          message: "success",
-        }),
-      );
-      return;
-    }
-    // The footage check measures the stand-in clip: small, upright, with no sound.
-    if (request.url.startsWith("/v1/media/check")) {
-      response.end(
-        JSON.stringify({
-          code: 200,
-          response: {
-            duration: 6,
-            has_video: true,
-            has_audio: false,
-            width: 180,
-            height: 320,
-            rotation: 0,
-            fps: 25,
-            checked_seconds: 6,
-            black: [],
-            frozen: [],
-          },
-          message: "success",
-        }),
-      );
-      return;
-    }
-    // A transcription kept as files at the toolkit, as with response_type "cloud".
-    if (request.url.startsWith("/v1/media/transcribe")) {
-      response.end(
-        JSON.stringify({
-          code: 200,
-          job_id: "stand-in",
-          response: {
-            text: null,
-            srt: null,
-            segments: null,
-            text_url: null,
-            srt_url: null,
-            segments_url: `${FILES}/${/talk/.test(asked) ? "segments-talk" : "segments"}.json`,
-          },
-          message: "success",
-        }),
-      );
-      return;
-    }
-    // Make Thumbnails: each version for each platform, named as the toolkit names them.
-    if (request.url.startsWith("/v1/image/thumbnail")) {
-      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
-      const job = randomUUID();
-      const images = [];
-      for (let version = 1; version <= (body.versions ?? 1); version++) {
-        for (const platform of body.platforms ?? []) {
-          images.push({
-            platform,
-            version,
-            layout: body.layout,
-            url: `${FILES}/stand-in/${job}_v${version}_thumbnail_${platform}.jpg`,
-          });
-        }
-      }
-      response.end(
-        JSON.stringify({
-          code: 200,
-          job_id: "stand-in",
-          response: { layout: body.layout, images },
-          message: "success",
-        }),
-      );
-      return;
-    }
-    // A carousel answers with a file per slide, its PDF and its zip, named after the job.
-    if (request.url.startsWith("/v1/image/carousel")) {
-      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
-      // Named after the job, as the toolkit names its files, so Takewon gives them readable names.
-      const job = randomUUID();
-      const slides = (body.slides ?? []).map(
-        (_, at) => `${FILES}/stand-in/carousel/${job}_slide-${String(at + 1).padStart(2, "0")}.png`,
-      );
-      response.end(
-        JSON.stringify({
-          code: 200,
-          job_id: "stand-in",
-          response: {
-            slides,
-            pdf_url: `${FILES}/stand-in/carousel/${job}_carousel.pdf`,
-            zip_url: `${FILES}/stand-in/carousel/${job}_slides.zip`,
-            count: slides.length,
-            layout: body.layout ?? "headline",
-          },
-          message: "success",
-        }),
-      );
-      return;
-    }
-    // A split answers with its clips, a thumbnail with a still; anything else with one file.
-    const result = request.url.startsWith("/v1/video/split")
-      ? CLIPS.map((name) => ({ file_url: `${FILES}/${name}.webm` }))
-      : request.url.startsWith("/v1/video/thumbnail")
-        ? `${FILES}/still.jpg`
-        : // A trim's cut sits inside the bucket, as the toolkit puts it, so it can be kept in Finished/.
-          request.url.startsWith("/v1/video/trim")
-          ? `${FILES}/stand-in/tighter-cut.webm`
-          : `${FILES}/tighter-cut.webm`;
-    response.end(
-      JSON.stringify({ code: 200, job_id: "stand-in", response: result, message: "success" }),
-    );
+          }),
+  ],
+  [
+    "/v1/media/look",
+    async (body, url) =>
+      ownClip ? ok({ media: await cutsIn(clipFor(String(body.media_url))) }) : oneFile(url),
+  ],
+  // The footage check measures the stand-in clip: small, upright, with no sound.
+  [
+    "/v1/media/check",
+    () =>
+      ok({
+        duration: 6,
+        has_video: true,
+        has_audio: false,
+        width: 180,
+        height: 320,
+        rotation: 0,
+        fps: 25,
+        checked_seconds: 6,
+        black: [],
+        frozen: [],
+      }),
+  ],
+  // A transcription kept as files at the toolkit, as with response_type "cloud".
+  [
+    "/v1/media/transcribe",
+    (body) =>
+      jobDone({
+        text: null,
+        srt: null,
+        segments: null,
+        text_url: null,
+        srt_url: null,
+        segments_url: `${FILES}/${/talk/.test(String(body.media_url ?? "")) ? "segments-talk" : "segments"}.json`,
+      }),
+  ],
+  ["/v1/image/thumbnail", (body) => thumbnails(body)],
+  ["/v1/image/carousel", (body) => carousel(body)],
+];
+
+/** Requests a test sends to steer the stand-in, by exact address. */
+const CONTROLS = {
+  // A test can make one endpoint refuse its jobs until it says otherwise:
+  // POST /__stand-in/fail {"path": "/v1/video/thumbnail"}, and {"path": null} to stop.
+  "/__stand-in/fail": (body) => {
+    failing = body.path ?? null;
+    return { failing };
+  },
+  // A test can hold one endpoint's jobs, so its step stays working:
+  // POST /__stand-in/hold {"path": "/v1/video/trim"}, and {"path": null} to let them go.
+  "/__stand-in/hold": (body) => {
+    holding = body.path ?? null;
+    if (!holding) for (const go of held.splice(0)) go();
+    return { holding };
+  },
+  // What reached the bucket through uploads in parts, for a test to check.
+  "/__stand-in/joined": () => Object.fromEntries(joined),
+};
+
+/** Runs Python and FFmpeg compose for real; null for every other route. */
+async function runForReal(url, body) {
+  const real = url.startsWith("/v1/code/execute/python")
+    ? python
+    : url.startsWith("/v1/ffmpeg/compose")
+      ? compose
+      : null;
+  if (!real) return null;
+  try {
+    return jobDone(await real(body));
+  } catch (error) {
+    return { status: 500, json: { code: 500, message: String(error) } };
+  }
+}
+
+/** What the stand-in toolkit answers a request with. */
+async function answer(url, body) {
+  const done = await runForReal(url, body);
+  if (done) return done;
+  if (Object.hasOwn(CONTROLS, url)) return CONTROLS[url](body);
+  if (holding && url.startsWith(holding)) await new Promise((go) => held.push(go));
+  if (failing && url.startsWith(failing)) {
+    return {
+      status: 400,
+      json: { code: 400, message: "The picture time is past the end of the video." },
+    };
+  }
+  const route = ROUTES.find(([prefix]) => url.startsWith(prefix));
+  return route ? await route[1](body, url) : oneFile(url);
+}
+
+createServer((request, response) => {
+  const chunks = [];
+  request.on("data", (chunk) => chunks.push(chunk));
+  request.on("end", async () => {
+    let body = {};
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+    } catch {}
+    const given = await answer(request.url, body);
+    const { status, json } = given && "status" in given ? given : { status: 200, json: given };
+    response.writeHead(status, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(json));
   });
 }).listen(TOOLKIT_PORT, "127.0.0.1");

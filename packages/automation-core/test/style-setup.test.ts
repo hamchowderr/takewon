@@ -229,6 +229,37 @@ describe("reading a guide", () => {
     expect(findings.avoid).toEqual(["Make", "Zapier", "no server required"]);
   });
 
+  it("reads a guide's tagline, link, handles and plain fonts, and skips an http logo", () => {
+    const guide = [
+      "---",
+      "name: Salt House",
+      "description: A studio for podcasts.",
+      "tagline: Small shows, big sound.",
+      "logo: http://salthouse.example/logo.png",
+      "website: https://salthouse.example",
+      "colors:",
+      '  primary: "#e4572e"',
+      "  note: not a colour",
+      "typography:",
+      '  title: "Oswald, sans-serif"',
+      "  paragraph: { font: Lato }",
+      "handles:",
+      "  instagram: '@salthouse'",
+      "---",
+    ].join("\n");
+    const findings = readGuide(guide);
+    expect(findings).toMatchObject({
+      name: "Salt House",
+      description: "A studio for podcasts.",
+      motto: "Small shows, big sound.",
+      link: "https://salthouse.example",
+      fonts: { heading: "Oswald", body: "Lato" },
+    });
+    expect(findings.logo).toBeUndefined();
+    expect(findings.colors.primary).toBe("#e4572e");
+    expect(findings.handles.instagram).toBe("salthouse");
+  });
+
   it("reads a DESIGN.md front matter", () => {
     const design = `---\nname: Example Studio\ncolors:\n  primary: "#e4572e"\n  primary-hover: "#c94320"\n  ink: "#111111"\ntypography:\n  headline:\n    fontFamily: "Oswald, sans-serif"\n  body:\n    fontFamily: "Lato, sans-serif"\n---\n\n# Design`;
     const findings = readGuide(design);

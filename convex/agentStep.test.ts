@@ -331,6 +331,20 @@ describe("Agent step", () => {
     expect(run.status).toBe("failed");
   });
 
+  test("an agent server that cannot be reached says so", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if (!String(input).startsWith(AGENT_URL)) return Response.json({}, { status: 202 });
+      throw new TypeError("fetch failed");
+    });
+    const { t, start, state } = await setUp({ prompt: "Write a post." });
+    await start();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { agent } = await state();
+    expect(agent.status).toBe("failed");
+    expect(agent.error).toBe("The agent could not be reached.");
+  });
+
   test("without an agent server the step says who sets it up", async () => {
     vi.useFakeTimers();
     const { t, start, state } = await setUp({ prompt: "Write a post." }, false);

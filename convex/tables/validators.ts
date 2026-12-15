@@ -185,7 +185,7 @@ export const moreTriggersValidator = v.array(
 
 /**
  * One change to an automation, as the canvas and the agent send it. The shapes are the
- * `Operation` type in packages/automation-core/src/operations.ts.
+ * `Operation` type in packages/automation-core/src/operations/draft.ts.
  */
 export const operationValidator = v.union(
   v.object({

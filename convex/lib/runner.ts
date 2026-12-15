@@ -85,14 +85,7 @@ export async function advance(ctx: MutationCtx, runId: Id<"runs">): Promise<void
       string,
       NodeStatus
     >;
-    // The ways out each finished If used. A way that got no files leads nowhere this run.
-    const taken: Taken = Object.fromEntries(
-      steps.flatMap((step) =>
-        step.branches
-          ? [[step.nodeId, Object.keys(step.branches).filter((way) => step.branches![way].length)]]
-          : [],
-      ),
-    );
+    const taken = takenWays(steps);
 
     // Steps behind a way no file went are passed over, which can pass over more behind them.
     const passedOver = passedOverNodes(nodes, edges, status, taken);
@@ -108,57 +101,8 @@ export async function advance(ctx: MutationCtx, runId: Id<"runs">): Promise<void
       const open = steps.filter((step) =>
         ["pending", "running", "waiting_approval"].includes(step.status),
       );
-      if (open.length === 0) {
-        // A step that failed with a way for when it fails was dealt with; the run is fine.
-        const failed = steps.find(
-          (step) => step.status === "failed" && !failsOver(step.nodeId, edges),
-        );
-        // A failed run where another branch got to its end still made something worth
-        // keeping, such as the YouTube Shorts clips when the TikTok ones failed.
-        const partly = failed !== undefined && finishedFiles(run, steps).length > 0;
-        await ctx.db.patch(runId, {
-          status: failed ? "failed" : "done",
-          error: failed?.error ?? null,
-          finishedAt: Date.now(),
-          ...(partly ? { partly: true } : {}),
-        });
-        // A step waiting on this run moves on, and automations that follow it start.
-        await runEnded(ctx, run, failed ? "failed" : "done", failed?.error ?? null);
-        // A run for a project puts its finished files in the project's empty slots.
-        if (!failed && run.projectId && !run.test) await fillProjectSlots(ctx, run);
-        // Its finished files go into the team's folder, so they show in Files.
-        if (!failed || partly)
-          await ctx.scheduler.runAfter(0, internal.files.keepFinished, { runId });
-        // A person who rejects at an approval step already knows, one that ran out of
-        // time has its own alert, and a step with a way for when it fails was dealt with;
-        // anything else that ends a run is something the team should hear about.
-        const broken = steps.find(
-          (step) =>
-            step.status === "failed" &&
-            !step.decidedBy &&
-            !step.decidedAutomatically &&
-            // Check Footage already told the team what was wrong.
-            !step.footage?.stopped &&
-            !failsOver(step.nodeId, edges),
-        );
-        if (broken && !run.test) await alertTeam(ctx, run, broken, partly);
-      } else {
-        // An Agent step working on its files is waiting when none of them is going on.
-        const working = open.some(
-          (step) =>
-            step.status === "running" &&
-            !(
-              step.stage === "files" &&
-              !all.some(
-                (one) =>
-                  one.parentStepId === step._id &&
-                  (one.status === "running" || one.status === "pending"),
-              )
-            ),
-        );
-        const next = working ? "running" : "waiting";
-        if (run.status !== next) await ctx.db.patch(runId, { status: next });
-      }
+      if (open.length === 0) await finishRun(ctx, run, steps, edges);
+      else await markWorking(ctx, run, open, all);
       break;
     }
     for (const node of ready) {
@@ -167,6 +111,82 @@ export async function advance(ctx: MutationCtx, runId: Id<"runs">): Promise<void
     }
   }
   await pump(ctx, run.organizationId);
+}
+
+/** The ways out each finished If used. A way that got no files leads nowhere this run. */
+function takenWays(steps: Doc<"runSteps">[]): Taken {
+  return Object.fromEntries(
+    steps.flatMap((step) =>
+      step.branches
+        ? [[step.nodeId, Object.keys(step.branches).filter((way) => step.branches![way].length)]]
+        : [],
+    ),
+  );
+}
+
+/**
+ * Closes a run that has nothing left to do: done, or failed when a step failed with no
+ * way for when it fails. Then everything that follows a run's end happens.
+ */
+async function finishRun(
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  steps: Doc<"runSteps">[],
+  edges: AutomationEdge[],
+): Promise<void> {
+  // A step that failed with a way for when it fails was dealt with; the run is fine.
+  const failed = steps.find((step) => step.status === "failed" && !failsOver(step.nodeId, edges));
+  // A failed run where another branch got to its end still made something worth
+  // keeping, such as the YouTube Shorts clips when the TikTok ones failed.
+  const partly = failed !== undefined && finishedFiles(run, steps).length > 0;
+  await ctx.db.patch(run._id, {
+    status: failed ? "failed" : "done",
+    error: failed?.error ?? null,
+    finishedAt: Date.now(),
+    ...(partly ? { partly: true } : {}),
+  });
+  // A step waiting on this run moves on, and automations that follow it start.
+  await runEnded(ctx, run, failed ? "failed" : "done", failed?.error ?? null);
+  // A run for a project puts its finished files in the project's empty slots.
+  if (!failed && run.projectId && !run.test) await fillProjectSlots(ctx, run);
+  // Its finished files go into the team's folder, so they show in Files.
+  if (!failed || partly)
+    await ctx.scheduler.runAfter(0, internal.files.keepFinished, { runId: run._id });
+  // A person who rejects at an approval step already knows, one that ran out of time has
+  // its own alert, and a step with a way for when it fails was dealt with; anything else
+  // that ends a run is something the team should hear about.
+  const broken = steps.find(
+    (step) =>
+      step.status === "failed" &&
+      !step.decidedBy &&
+      !step.decidedAutomatically &&
+      // Check Footage already told the team what was wrong.
+      !step.footage?.stopped &&
+      !failsOver(step.nodeId, edges),
+  );
+  if (broken && !run.test) await alertTeam(ctx, run, broken, partly);
+}
+
+/**
+ * A run with steps still open is running while one of them is at work, and waiting
+ * otherwise. An Agent step working on its files is waiting when none of them is going on.
+ */
+async function markWorking(
+  ctx: MutationCtx,
+  run: Doc<"runs">,
+  open: Doc<"runSteps">[],
+  all: Doc<"runSteps">[],
+): Promise<void> {
+  const filesGoingOn = (step: Doc<"runSteps">) =>
+    all.some(
+      (one) =>
+        one.parentStepId === step._id && (one.status === "running" || one.status === "pending"),
+    );
+  const working = open.some(
+    (step) => step.status === "running" && !(step.stage === "files" && !filesGoingOn(step)),
+  );
+  const next = working ? "running" : "waiting";
+  if (run.status !== next) await ctx.db.patch(run._id, { status: next });
 }
 
 /**

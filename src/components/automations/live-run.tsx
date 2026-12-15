@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { logicNote } from "./run-steps";
+import { logicNote } from "./step-sentence";
 import { type ShownStepStatus, shownStatus, StatusIcon } from "./run-status";
 
 type Latest = NonNullable<FunctionReturnType<typeof api.runs.latestForAutomation>>;

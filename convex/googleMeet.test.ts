@@ -28,6 +28,136 @@ let driveLists: URLSearchParams[] = [];
 let calendarAsks: string[] = [];
 const PICTURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
+const refused = () => new Response("no", { status: 401 });
+
+/** Google's token requests: a code for tokens, or the refresh token for a new access token. */
+function tokenAnswer(form: URLSearchParams) {
+  if (
+    form.get("client_id") !== "google-client-id" ||
+    form.get("client_secret") !== "google-client-secret"
+  ) {
+    return Response.json({ error: "invalid_client" }, { status: 401 });
+  }
+  if (form.get("grant_type") === "refresh_token") {
+    if (!refreshWorks || form.get("refresh_token") !== "refresh-1") {
+      return Response.json({ error: "invalid_grant" }, { status: 400 });
+    }
+    refreshes++;
+    // Google keeps the same refresh token and sends none back.
+    return Response.json({ access_token: `access-renewed-${refreshes}`, expires_in: 3599 });
+  }
+  const code = form.get("code") ?? "";
+  if (!codes[code] || form.get("redirect_uri") !== "https://site.test/google-meet/callback") {
+    return Response.json({ error: "invalid_grant" }, { status: 400 });
+  }
+  return Response.json({
+    access_token: `access-${code}`,
+    refresh_token: "refresh-1",
+    expires_in: 3599,
+    scope: granted,
+  });
+}
+
+const isMine = (file: Record<string, unknown>) =>
+  Boolean((file.owners as { me?: boolean }[] | undefined)?.some((owner) => owner.me));
+
+/** Narrows to the person's own files, or to files others own, as the query asks. */
+function ownedAsAsked(q: string, file: Record<string, unknown>) {
+  if (q.includes("not 'me' in owners")) return !isMine(file);
+  if (q.includes("'me' in owners")) return isMine(file);
+  return true;
+}
+
+/** Drive lists the videos Meet made, newest first, a page at a time. */
+function driveList(url: URL) {
+  driveLists.push(url.searchParams);
+  const size = Number(url.searchParams.get("pageSize"));
+  const from = Number(url.searchParams.get("pageToken") ?? 0);
+  const q = url.searchParams.get("q") ?? "";
+  const after = /createdTime > '([^']+)'/.exec(q)?.[1];
+  const all = Object.values(driveFiles)
+    .filter((one) => String(one.mimeType).startsWith("video/") && !one.trashed)
+    .filter((one) => ownedAsAsked(q, one))
+    .filter((one) => !after || String(one.createdTime) > after)
+    .sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
+  return Response.json({
+    files: all.slice(from, from + size),
+    ...(from + size < all.length ? { nextPageToken: String(from + size) } : {}),
+  });
+}
+
+/** One Meet recording, by its name. */
+function oneRecording(name: string) {
+  const found = Object.values(recordings)
+    .flat()
+    .find((one) => (one as { name: string }).name === name);
+  return found ? Response.json(found) : new Response("no", { status: 404 });
+}
+
+/** Meet, Drive and Calendar, once signed in: [pattern on the path, answer]. */
+const SIGNED_IN: [RegExp, (url: URL, match: RegExpExecArray) => Response][] = [
+  [
+    /^\/v2\/conferenceRecords$/,
+    (url) => {
+      conferenceFilters.push(url.searchParams.get("filter") ?? "");
+      return Response.json({ conferenceRecords: conferences });
+    },
+  ],
+  [
+    /^\/v2\/(conferenceRecords\/[^/]+)\/recordings$/,
+    (_, match) => Response.json({ recordings: recordings[match[1]] ?? [] }),
+  ],
+  [/^\/v2\/(conferenceRecords\/[^/]+\/recordings\/[^/]+)$/, (_, match) => oneRecording(match[1])],
+  [/^\/drive\/v3\/files$/, driveList],
+  [
+    /^\/drive\/v3\/files\/([^/]+)$/,
+    (_, match) =>
+      driveFiles[match[1]]
+        ? Response.json(driveFiles[match[1]])
+        : new Response("no", { status: 404 }),
+  ],
+  [
+    /^\/calendar\//,
+    (url) => {
+      calendarAsks.push(url.pathname);
+      return new Response("no", { status: 403 });
+    },
+  ],
+  [/^\/thumb\/([^/]+)$/, () => new Response(PICTURE, { headers: { "content-type": "image/png" } })],
+];
+
+/** Google before signing in: tokens, signing out and who you are. */
+function accountAnswer(url: URL, init: RequestInit | undefined, bearer: string) {
+  if (url.href === `${G}/token`) return tokenAnswer(new URLSearchParams(String(init?.body ?? "")));
+  if (url.href === `${G}/revoke`) {
+    revoked.push(new URLSearchParams(String(init?.body ?? "")).get("token") ?? "");
+    return Response.json({});
+  }
+  if (url.href === `${G}/v1/userinfo`) {
+    const code = bearer.replace("access-", "");
+    return codes[code] ? Response.json(codes[code]) : refused();
+  }
+  return null;
+}
+
+/** Google and the toolkit, as the backend reaches them. */
+async function googleFetch(input: string | URL, init?: RequestInit) {
+  const url = new URL(String(input));
+  const bearer = String(new Headers(init?.headers).get("authorization")).replace("Bearer ", "");
+  const account = accountAnswer(url, init, bearer);
+  if (account) return account;
+  if (!bearer.startsWith("access-") && url.origin === G) return refused();
+  for (const [pattern, answer] of SIGNED_IN) {
+    const match = pattern.exec(url.pathname);
+    if (match) return answer(url, match);
+  }
+  if (url.href.startsWith("https://toolkit.example/")) {
+    toolkitCalls.push({ url: url.href, body: JSON.parse(String(init?.body ?? "{}")) });
+    return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
+  }
+  return new Response("unknown", { status: 404 });
+}
+
 beforeEach(() => {
   // Work the backend schedules (the workpool, Google sign-out) waits for the test to run it,
   // so none of it logs after the file's environment is gone.
@@ -49,107 +179,7 @@ beforeEach(() => {
   driveFiles = {};
   driveLists = [];
   calendarAsks = [];
-  vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
-    const url = new URL(String(input));
-    const headers = new Headers(init?.headers);
-    const bearer = String(headers.get("authorization")).replace("Bearer ", "");
-    const signedIn = bearer.startsWith("access-");
-    if (url.href === `${G}/token`) {
-      const form = new URLSearchParams(String(init?.body ?? ""));
-      if (
-        form.get("client_id") !== "google-client-id" ||
-        form.get("client_secret") !== "google-client-secret"
-      ) {
-        return Response.json({ error: "invalid_client" }, { status: 401 });
-      }
-      if (form.get("grant_type") === "refresh_token") {
-        if (!refreshWorks || form.get("refresh_token") !== "refresh-1") {
-          return Response.json({ error: "invalid_grant" }, { status: 400 });
-        }
-        refreshes++;
-        // Google keeps the same refresh token and sends none back.
-        return Response.json({ access_token: `access-renewed-${refreshes}`, expires_in: 3599 });
-      }
-      if (
-        !codes[form.get("code") ?? ""] ||
-        form.get("redirect_uri") !== "https://site.test/google-meet/callback"
-      ) {
-        return Response.json({ error: "invalid_grant" }, { status: 400 });
-      }
-      return Response.json({
-        access_token: `access-${form.get("code")}`,
-        refresh_token: "refresh-1",
-        expires_in: 3599,
-        scope: granted,
-      });
-    }
-    if (url.href === `${G}/revoke`) {
-      revoked.push(new URLSearchParams(String(init?.body ?? "")).get("token") ?? "");
-      return Response.json({});
-    }
-    if (url.href === `${G}/v1/userinfo`) {
-      const code = bearer.replace("access-", "");
-      return codes[code] ? Response.json(codes[code]) : new Response("no", { status: 401 });
-    }
-    if (!signedIn && url.origin === G) return new Response("no", { status: 401 });
-    if (url.pathname === "/v2/conferenceRecords") {
-      conferenceFilters.push(url.searchParams.get("filter") ?? "");
-      return Response.json({ conferenceRecords: conferences });
-    }
-    const recordingsOf = /^\/v2\/(conferenceRecords\/[^/]+)\/recordings$/.exec(url.pathname);
-    if (recordingsOf) return Response.json({ recordings: recordings[recordingsOf[1]] ?? [] });
-    const oneRecording = /^\/v2\/(conferenceRecords\/[^/]+\/recordings\/[^/]+)$/.exec(url.pathname);
-    if (oneRecording) {
-      const found = Object.values(recordings)
-        .flat()
-        .find((one) => (one as { name: string }).name === oneRecording[1]);
-      return found ? Response.json(found) : new Response("no", { status: 404 });
-    }
-    if (url.pathname === "/drive/v3/files") {
-      // Drive lists the videos Meet made, newest first, a page at a time.
-      driveLists.push(url.searchParams);
-      const size = Number(url.searchParams.get("pageSize"));
-      const from = Number(url.searchParams.get("pageToken") ?? 0);
-      const q = url.searchParams.get("q") ?? "";
-      const after = /createdTime > '([^']+)'/.exec(q)?.[1];
-      const all = Object.values(driveFiles)
-        .filter((one) => String(one.mimeType).startsWith("video/") && !one.trashed)
-        .filter((one) => {
-          const mine = Boolean(
-            (one.owners as { me?: boolean }[] | undefined)?.some((owner) => owner.me),
-          );
-          if (q.includes("not 'me' in owners")) return !mine;
-          if (q.includes("'me' in owners")) return mine;
-          return true;
-        })
-        .filter((one) => !after || String(one.createdTime) > after)
-        .sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
-      const page = all.slice(from, from + size);
-      return Response.json({
-        files: page,
-        ...(from + size < all.length ? { nextPageToken: String(from + size) } : {}),
-      });
-    }
-    const file = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
-    if (file) {
-      return driveFiles[file[1]]
-        ? Response.json(driveFiles[file[1]])
-        : new Response("no", { status: 404 });
-    }
-    if (url.pathname.startsWith("/calendar/")) {
-      calendarAsks.push(url.pathname);
-      return new Response("no", { status: 403 });
-    }
-    const picture = /^\/thumb\/([^/]+)$/.exec(url.pathname);
-    if (picture) {
-      return new Response(PICTURE, { headers: { "content-type": "image/png" } });
-    }
-    if (url.href.startsWith("https://toolkit.example/")) {
-      toolkitCalls.push({ url: url.href, body: JSON.parse(String(init?.body ?? "{}")) });
-      return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
-    }
-    return new Response("unknown", { status: 404 });
-  });
+  vi.stubGlobal("fetch", googleFetch);
 });
 
 afterEach(() => {
