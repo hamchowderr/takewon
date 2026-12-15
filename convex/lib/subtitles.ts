@@ -9,7 +9,10 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { listenRequest, wordsFor } from "./moments";
 import { outputNamesOf, startingFileName } from "./outputs";
-import { enqueueAll, failStep, filesFor, incomingFiles } from "./runner";
+
+import { enqueueAll } from "./runToolkitStep";
+import { failStep } from "./runNodes";
+import { filesFor, incomingFiles } from "./runStart";
 
 /** Once the files are written: the step is done and hands on the files that reached it. */
 export async function finishSubtitles(

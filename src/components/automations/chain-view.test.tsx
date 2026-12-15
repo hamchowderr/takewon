@@ -134,7 +134,7 @@ describe("the chain view", () => {
   });
 
   test("counts the linked automations above the canvas", () => {
-    answerQuery(api.automations.chainView, VIEW);
+    answerQuery(api.automationFollowOns.chainView, VIEW);
     renderInApp(<ChainView automationId={BRAND} />);
     expect(
       screen.getByText(/^3 automations that start each other\. Each still runs on its own/),
@@ -142,7 +142,7 @@ describe("the chain view", () => {
   });
 
   test("says when nothing is linked yet", () => {
-    answerQuery(api.automations.chainView, {
+    answerQuery(api.automationFollowOns.chainView, {
       columns: [[CLIPS]],
       links: [],
       automations: [member(CLIPS, "social-clips")],

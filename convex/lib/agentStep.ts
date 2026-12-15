@@ -30,15 +30,11 @@ import { fileNames } from "./fileNames";
 import { toolEntry, withEntry } from "./agentLog";
 import { collectUrls } from "./outputs";
 import { brandOfRun } from "./queue";
-import {
-  advance,
-  bookAgentRetry,
-  enqueueAll,
-  failStep,
-  incomingFiles,
-  templateSteps,
-} from "./runner";
+import { advance, bookAgentRetry } from "./runner";
 import { startStageWork } from "../stages";
+import { enqueueAll } from "./runToolkitStep";
+import { failStep, templateSteps } from "./runNodes";
+import { incomingFiles } from "./runStart";
 
 type StepsByNode = Map<string, Doc<"runSteps">>;
 

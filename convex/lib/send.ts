@@ -7,7 +7,9 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { outboundPool } from "./pools";
-import { advance, failStep, incomingFiles } from "./runner";
+import { advance } from "./runner";
+import { failStep } from "./runNodes";
+import { incomingFiles } from "./runStart";
 
 type StepsByNode = Map<string, Doc<"runSteps">>;
 

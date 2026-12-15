@@ -35,8 +35,8 @@ export function StepTest({
   runId: Id<"runs"> | undefined;
   onStarted: (runId: Id<"runs">) => void;
 }) {
-  const testStep = useMutation(api.automations.testStep);
-  const testFromRun = useMutation(api.automations.testStepFromRun);
+  const testStep = useMutation(api.automationTries.testStep);
+  const testFromRun = useMutation(api.automationTries.testStepFromRun);
   const [choosing, setChoosing] = useState(false);
   const [pickingRun, setPickingRun] = useState(false);
   const run = useQuery(api.runs.get, runId ? { runId } : "skip");

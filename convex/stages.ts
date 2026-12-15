@@ -12,7 +12,8 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { stagePool } from "./lib/pools";
-import { advance, failStep } from "./lib/runner";
+import { advance } from "./lib/runner";
+import { failStep } from "./lib/runNodes";
 
 export const STAGE_ERROR =
   "This step stopped before it finished, so it was ended. Pick the run up where it stopped to try it again.";

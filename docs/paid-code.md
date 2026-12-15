@@ -51,7 +51,7 @@ Core code reaches paid code only at these places. ESLint (`no-restricted-imports
 | Core file                                                                          | Paid code it uses                               | Why                                                           |
 | ---------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
 | `convex/clients.ts`                                                                | `removePortal` from `convex/paid/portal`        | Deleting a client also removes its portal.                    |
-| `convex/mcp.ts`, `convex/runs.ts`                                                  | `approvalView` from `convex/lib/approvals.paid` | Showing who is asked to approve a step.                       |
+| `convex/lib/mcpViews.ts`, `convex/runs.ts`                                         | `approvalView` from `convex/lib/approvals.paid` | Showing who is asked to approve a step.                       |
 | `packages/automation-core/src/index.ts`, `logic.ts`, `registry.ts`, `workflows.ts` | `approval.paid`                                 | The Approval step reads its reviewer and time-limit settings. |
 | `src/components/automations/node-panel.tsx`, `workflow-bar.tsx`                    | `approval-panel.paid`                           | The reviewer settings of an Approval step.                    |
 | `src/components/automations/run-steps.tsx`, `clips-run.tsx`                        | `approval-status.paid`                          | Who a waiting approval is with.                               |

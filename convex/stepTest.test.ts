@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { standAlone } from "./automations";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { standAlone } from "./automationTries";
 
 const FILE = "https://files.example/uploads/station_interview.mp4?X-Amz-Signature=abc";
 
@@ -70,7 +71,7 @@ async function setUp({ toolkit = true } = {}) {
 describe("testing one step on its own", () => {
   test("runs only that step, on the chosen file, even where it pointed at an earlier step", async () => {
     const { maya, automationId, look } = await setUp();
-    const runId = await maya.as.mutation(api.automations.testStep, {
+    const runId = await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: CAPTION,
       fileUrl: FILE,
@@ -87,7 +88,7 @@ describe("testing one step on its own", () => {
 
   test("does the step's work even while the step is turned off", async () => {
     const { maya, automationId, look } = await setUp();
-    const runId = await maya.as.mutation(api.automations.testStep, {
+    const runId = await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: { ...CAPTION, off: true },
       fileUrl: FILE,
@@ -99,7 +100,7 @@ describe("testing one step on its own", () => {
 
   test("shows as a test in the runs list, named after the step", async () => {
     const { maya, automationId } = await setUp();
-    await maya.as.mutation(api.automations.testStep, {
+    await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: CAPTION,
       fileUrl: FILE,
@@ -110,7 +111,7 @@ describe("testing one step on its own", () => {
 
   test("a test that fails tells nobody, since the person testing is watching", async () => {
     const { maya, automationId, look } = await setUp({ toolkit: false });
-    const runId = await maya.as.mutation(api.automations.testStep, {
+    const runId = await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: CAPTION,
       fileUrl: FILE,
@@ -123,13 +124,13 @@ describe("testing one step on its own", () => {
   test("logic steps and people outside the team cannot test", async () => {
     const { maya, outsider, automationId } = await setUp();
     await expect(
-      maya.as.mutation(api.automations.testStep, {
+      maya.as.mutation(api.automationTries.testStep, {
         automationId,
         node: { id: "w", kind: "wait", input: {}, position: { x: 0, y: 0 } },
       }),
     ).rejects.toThrow(/Only steps that do work/);
     await expect(
-      outsider.as.mutation(api.automations.testStep, {
+      outsider.as.mutation(api.automationTries.testStep, {
         automationId,
         node: CAPTION,
         fileUrl: FILE,
@@ -140,7 +141,7 @@ describe("testing one step on its own", () => {
   test("a file address must be a web address", async () => {
     const { maya, automationId } = await setUp();
     await expect(
-      maya.as.mutation(api.automations.testStep, {
+      maya.as.mutation(api.automationTries.testStep, {
         automationId,
         node: CAPTION,
         fileUrl: "file:///etc/passwd",
@@ -169,7 +170,7 @@ describe("a step's settings, made to stand alone", () => {
 describe("running a test again", () => {
   test("tests the same step again, not the whole automation", async () => {
     const { maya, automationId, look } = await setUp({ toolkit: false });
-    const first = await maya.as.mutation(api.automations.testStep, {
+    const first = await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: CAPTION,
       fileUrl: FILE,

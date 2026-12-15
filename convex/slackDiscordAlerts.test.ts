@@ -1,8 +1,9 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 // Alerts in Slack and Discord: an approval waiting arrives as a direct message with
 // Approve and Send back, a press decides it as the member who pressed it, and every

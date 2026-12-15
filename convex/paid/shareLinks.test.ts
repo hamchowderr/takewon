@@ -73,7 +73,7 @@ describe("share links that just work", () => {
 
   test("a run started with a share link works on the download link from its first step", async () => {
     const { t, maya, automationId } = await setUp();
-    const runId = await maya.as.mutation(api.automations.testStep, {
+    const runId = await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: {
         id: "caption",
@@ -100,7 +100,7 @@ describe("share links that just work", () => {
 
   test("a folder link in an automation fails the step and says why", async () => {
     const { t, maya, automationId } = await setUp();
-    const runId = await maya.as.mutation(api.automations.testStep, {
+    const runId = await maya.as.mutation(api.automationTries.testStep, {
       automationId,
       node: {
         id: "caption",

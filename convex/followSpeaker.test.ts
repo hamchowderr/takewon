@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 const FILE = "https://files.example/uploads/interview.mp4";
 type Compose = { filters?: { filter: string }[]; outputs: { options: { option: string }[] }[] };

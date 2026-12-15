@@ -22,8 +22,9 @@ import {
   VERSION_LIMIT,
 } from "./lib/reviews";
 import { decideProjectSlots, forgetProjectRoom, mirrorClipVersion } from "./lib/projects";
-import { decideApproval } from "./lib/runner";
+
 import { toReviewChannels } from "./lib/reviewChannels";
+import { decideApproval } from "./lib/runFinish";
 
 // A review shows this many comments at most; a room is for one round of notes.
 const COMMENTS_SHOWN = 500;

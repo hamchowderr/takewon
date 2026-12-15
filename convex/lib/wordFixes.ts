@@ -15,7 +15,7 @@ import { ConvexError } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { knownWordsFor } from "./knownWords";
-import { incomingFiles } from "./runner";
+import { incomingFiles } from "./runStart";
 import { WORDS_PER_ROW } from "./moments";
 
 // The most words one file shows to fix: a song or an episode of about an hour.

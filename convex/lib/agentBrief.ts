@@ -12,7 +12,7 @@ import {
 } from "@takewon/automation-core";
 import { v } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
-import { agentSkillValidator, toolSettingValidator } from "../schema";
+import { agentSkillValidator, toolSettingValidator } from "../tables/validators";
 import { captionSetupOf } from "./captions";
 import { PLAN_PREFIX, planModelId } from "./chatgptPlan";
 import { getEdition } from "./edition";

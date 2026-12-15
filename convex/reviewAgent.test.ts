@@ -2,9 +2,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { wordAlert } from "./lib/chatAlerts";
 import { encryptSecret } from "./lib/crypto";
-import { startRun } from "./lib/runner";
+
 import { signAgentToken } from "./reviewAgent";
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 // Someone writes "@Agent" in a review comment. Convex asks the agent server (stood in for
 // here by a stubbed fetch) and writes its answer in the thread.

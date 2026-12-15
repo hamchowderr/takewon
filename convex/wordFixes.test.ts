@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
 import { COVER_ART_STEP, knownWordsFor } from "./lib/knownWords";
-import { startRun } from "./lib/runner";
+import { startRun } from "./lib/runStart";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 const SONG = "https://files.example/Uploads/I%20Just.mp3";

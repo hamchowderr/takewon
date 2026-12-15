@@ -18,7 +18,10 @@ import { getStep } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { advance, enqueueAll, failStep, filesFor } from "./runner";
+import { advance } from "./runner";
+import { enqueueAll } from "./runToolkitStep";
+import { failStep } from "./runNodes";
+import { filesFor } from "./runStart";
 
 // One If sorts this many files at most.
 const MAX_FILES_PER_IF = 100;

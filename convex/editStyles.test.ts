@@ -2,8 +2,9 @@ import { CLEANUP_DEFAULTS } from "@takewon/automation-core";
 import { describe, expect, test } from "vitest";
 import type { Id } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 const at = { x: 0, y: 0 };
 

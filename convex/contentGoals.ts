@@ -11,12 +11,13 @@ import {
 } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { automationProblem, followedBy, randomToken, storageProblem } from "./automations";
+import { automationProblem, randomToken, storageProblem } from "./lib/automationRules";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { librarySettingsOf } from "./lib/library";
 import { planFor } from "./lib/plan";
 import { brandOf, DEFAULT_PARALLEL_JOBS } from "./lib/queue";
 import { recordVersion } from "./lib/versions";
+import { followedBy } from "./lib/automationRules";
 
 function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });

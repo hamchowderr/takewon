@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 const FILE = "https://files.example/uploads/Station Interview.mp4";
 const TRIMMED = "https://files.example/out/trimmed.mp4";
@@ -58,7 +59,9 @@ describe("ready-made follow-ons", () => {
   test("are suggested after an automation, and built and switched on in one go", async () => {
     const { owner, make, get } = await setUp();
     const lyric = await make("lyric-video");
-    expect(await owner.as.query(api.automations.followOns, { automationId: lyric })).toEqual({
+    expect(
+      await owner.as.query(api.automationFollowOns.followOns, { automationId: lyric }),
+    ).toEqual({
       following: [],
       suggestions: ["lyric-video-vertical"],
     });
@@ -75,7 +78,9 @@ describe("ready-made follow-ons", () => {
     });
 
     // Once it is set up it is no longer suggested, and shows as running after it instead.
-    expect(await owner.as.query(api.automations.followOns, { automationId: lyric })).toEqual({
+    expect(
+      await owner.as.query(api.automationFollowOns.followOns, { automationId: lyric }),
+    ).toEqual({
       following: [
         {
           automationId: made.automationId,
@@ -160,7 +165,9 @@ describe("ready-made follow-ons", () => {
         updatedAt: Date.now(),
       }),
     );
-    const followOns = await owner.as.query(api.automations.followOns, { automationId: older });
+    const followOns = await owner.as.query(api.automationFollowOns.followOns, {
+      automationId: older,
+    });
     expect(followOns.suggestions).toEqual(["episode-video-youtube"]);
     const described = await owner.as.query(api.automations.describe, { automationId: older });
     expect(described.followOns).toEqual([
@@ -190,7 +197,7 @@ describe("ready-made follow-ons", () => {
       }),
     ).rejects.toThrow();
     await expect(
-      stranger.as.query(api.automations.followOns, { automationId: clips }),
+      stranger.as.query(api.automationFollowOns.followOns, { automationId: clips }),
     ).rejects.toThrow();
   });
 });
@@ -363,16 +370,18 @@ describe("follow-ons for automations built from scratch, and on Home", () => {
       }),
     );
     expect(
-      (await owner.as.query(api.automations.followOns, { automationId: own })).suggestions,
+      (await owner.as.query(api.automationFollowOns.followOns, { automationId: own })).suggestions,
     ).toEqual(["ready-to-post", "every-shape-after-captions", "thumbnail-choices-after"]);
 
     // Off automations are not suggested on Home; on ones get one each, never the same twice.
     const clips = await make("social-clips");
-    expect(await owner.as.query(api.automations.teamFollowOns, { organizationId: team })).toEqual([
-      { automationId: own, automationName: "My trims", starterId: "ready-to-post" },
-    ]);
+    expect(
+      await owner.as.query(api.automationFollowOns.teamFollowOns, { organizationId: team }),
+    ).toEqual([{ automationId: own, automationName: "My trims", starterId: "ready-to-post" }]);
     await t.run((ctx) => ctx.db.patch(clips, { enabled: true, updatedAt: Date.now() + 1000 }));
-    expect(await owner.as.query(api.automations.teamFollowOns, { organizationId: team })).toEqual([
+    expect(
+      await owner.as.query(api.automationFollowOns.teamFollowOns, { organizationId: team }),
+    ).toEqual([
       { automationId: clips, automationName: "Clips For Social", starterId: "brand-every-clip" },
       { automationId: own, automationName: "My trims", starterId: "ready-to-post" },
     ]);
@@ -381,7 +390,7 @@ describe("follow-ons for automations built from scratch, and on Home", () => {
   test("Home's picks are only for the team's own members", async () => {
     const { team, stranger } = await setUp();
     await expect(
-      stranger.as.query(api.automations.teamFollowOns, { organizationId: team }),
+      stranger.as.query(api.automationFollowOns.teamFollowOns, { organizationId: team }),
     ).rejects.toThrow();
   });
 });
