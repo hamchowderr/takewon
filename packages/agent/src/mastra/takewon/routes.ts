@@ -16,15 +16,13 @@ import {
   submitBatch,
 } from "./moments-batch";
 import { reviewPrompt, reviewQuestion } from "./review";
-import {
-  findPage,
-  findRequest,
-  makeTake,
-  saveSite,
-  siteRequest,
-  TakeProblem,
-  takeRequest,
-} from "./page-recording";
+import { makeTake } from "./page-recording";
+import { findPage } from "./page-recording-find";
+import { findRequest } from "./page-recording-find";
+import { saveSite } from "./page-recording-rehearse";
+import { siteRequest } from "./page-recording-rehearse";
+import { TakeProblem } from "./page-recording-browser";
+import { takeRequest } from "./page-recording-browser";
 import { scenesAgent, scenesPrompt, scenesRequest } from "./scenes";
 import { agentStepRequest, agentStepResume } from "./agent-step";
 import {

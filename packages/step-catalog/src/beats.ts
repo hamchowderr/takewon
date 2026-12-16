@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type Beats, type StepDefinition, StepSetupError } from "./define";
-import { composeParts } from "./editing";
+import { composeParts } from "./editing-parts";
 
 /**
  * Beat sync: clips and pictures cut together so every cut lands on a beat of the music.

@@ -1,7 +1,8 @@
 import { allSteps } from "@takewon/step-catalog";
 import { describe, expect, it } from "vitest";
 
-import { allNodeTypes, getNodeType, type JsonSchema } from "../src/registry";
+import { allNodeTypes, getNodeType } from "../src/registry";
+import type { JsonSchema } from "../src/registry-types";
 
 /** Every setting in a schema, nested ones included, with its path. */
 function settingsOf(schema: JsonSchema, path = ""): [string, Record<string, unknown>][] {

@@ -4,12 +4,12 @@ import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
 import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
 import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
 import {
-  MOTION_INSTRUCTIONS,
-  motionGuide,
   TAKEWON_INSTRUCTIONS,
   TAKEWON_READ_TOOLS,
   takewonTools,
 } from "../../src/mastra/takewon/tools";
+import { MOTION_INSTRUCTIONS } from "../../src/mastra/takewon/automation-tools";
+import { motionGuide } from "../../src/mastra/takewon/automation-tools";
 
 /** Motion graphics: when the agent adds the steps, where the style lives, and motion_guide. */
 const USER = "u-motion";

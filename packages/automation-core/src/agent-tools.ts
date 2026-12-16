@@ -5,9 +5,10 @@
  * the Agent step, which the agent names and the run turns back into addresses.
  */
 import { getStep } from "@takewon/step-catalog";
-import { type AgentFieldType, type AgentFile } from "./agent-step";
+import type { AgentFieldType, AgentFile } from "./agent-step";
 import { titleCase } from "./insert-data";
-import { getNodeType, type NodeType } from "./registry";
+import { getNodeType } from "./registry";
+import type { NodeType } from "./registry-types";
 
 export interface AgentTool {
   /** The step it runs: "step:<catalog id>". */

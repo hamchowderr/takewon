@@ -1,6 +1,8 @@
 import type { Brand } from "../brand";
 import type { CaptionLook } from "../captions";
-import { type MotionBusy, type MotionLook, getPreset } from "../motion";
+import { getPreset } from "../motion-presets";
+import type { MotionBusy } from "../motion-pieces";
+import type { MotionLook } from "../motion-pieces";
 import type { BrandColors, SocialPlatform, StyleFindings } from "./findings";
 
 /** Where a value in the proposal came from, shown beside it on the style board. */

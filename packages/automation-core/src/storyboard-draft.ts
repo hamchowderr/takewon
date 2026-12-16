@@ -6,7 +6,7 @@
  * because each clip holds only its own sentence. A long pause, or a spoken marker such as
  * "next", "step two" or "moving on", starts a new chapter.
  */
-import { findRetakes } from "./cleanup";
+import { findRetakes } from "./cleanup-takes";
 import { sentencesOf, type Word, wordKey } from "./moments";
 
 /** One line of the draft and the stretch of the recording it is said in, in seconds. */

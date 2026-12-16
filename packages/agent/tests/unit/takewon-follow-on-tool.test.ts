@@ -6,8 +6,8 @@ import {
   TAKEWON_EDIT_TOOLS,
   TAKEWON_INSTRUCTIONS,
   takewonTools,
-  setUpFollowOn,
 } from "../../src/mastra/takewon/tools";
+import { setUpFollowOn } from "../../src/mastra/takewon/workflow-tools";
 
 /** The tool that builds a ready-made follow-on after an automation. Convex is stood in for. */
 const USER = "u-follow";

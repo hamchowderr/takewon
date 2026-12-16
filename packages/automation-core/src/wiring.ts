@@ -15,7 +15,7 @@ import { getStep } from "@takewon/step-catalog";
 
 import { fileFamily } from "./files";
 import type { AutomationEdge, AutomationNode } from "./graph";
-import type { NodeType } from "./registry";
+import type { NodeType } from "./registry-types";
 
 export type FileKind = "video" | "audio" | "image" | "media" | "any";
 

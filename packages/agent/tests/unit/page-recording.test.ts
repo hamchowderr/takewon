@@ -1,28 +1,25 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  type BrowserOptions,
-  askTool,
-  findPrompt,
-  makeTake,
-  type PassBrowser,
-  pathFrom,
-  pathOnSite,
-  recordingTools,
-  recordPath,
-  rehearsalPrompt,
-  stepOfAction,
-  rehearsalKnowledge,
-  saveSite,
-  SITE_QUESTION,
-  sitePage,
-  siteRequest,
-  TakeProblem,
-  useBrowserForTests,
-  usePaceForTests,
-  useSiteWriterForTests,
-} from "../../src/mastra/takewon/page-recording";
+import { makeTake, recordPath } from "../../src/mastra/takewon/page-recording";
+import { pathOnSite } from "../../src/mastra/takewon/page-recording-find";
+import { findPrompt } from "../../src/mastra/takewon/page-recording-find";
+import { askTool } from "../../src/mastra/takewon/page-recording-find";
+import { SITE_QUESTION } from "../../src/mastra/takewon/page-recording-find";
+import { pathFrom } from "../../src/mastra/takewon/page-recording-rehearse";
+import { saveSite } from "../../src/mastra/takewon/page-recording-rehearse";
+import { useSiteWriterForTests } from "../../src/mastra/takewon/page-recording-rehearse";
+import { sitePage } from "../../src/mastra/takewon/page-recording-rehearse";
+import { siteRequest } from "../../src/mastra/takewon/page-recording-rehearse";
+import { rehearsalKnowledge } from "../../src/mastra/takewon/page-recording-rehearse";
+import { recordingTools } from "../../src/mastra/takewon/page-recording-rehearse";
+import { stepOfAction } from "../../src/mastra/takewon/page-recording-rehearse";
+import { rehearsalPrompt } from "../../src/mastra/takewon/page-recording-rehearse";
+import { usePaceForTests } from "../../src/mastra/takewon/page-recording-browser";
+import { useBrowserForTests } from "../../src/mastra/takewon/page-recording-browser";
+import type { BrowserOptions } from "../../src/mastra/takewon/page-recording-browser";
+import type { PassBrowser } from "../../src/mastra/takewon/page-recording-browser";
+import { TakeProblem } from "../../src/mastra/takewon/page-recording-browser";
 import { createTakewonRoutes } from "../../src/mastra/takewon/routes";
 import {
   describeStep,

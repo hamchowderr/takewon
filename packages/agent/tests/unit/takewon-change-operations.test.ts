@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asSent } from "../../src/mastra/takewon/tools";
+import { asSent } from "../../src/mastra/takewon/automation-tools";
 import { plainError } from "../../src/mastra/takewon/convex";
 
 // Both found by a real model run (recorded 2026-11-17).

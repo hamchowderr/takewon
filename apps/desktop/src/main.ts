@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import { startConnect, type Api } from "./connect";
-import { startRun, type RunApi } from "./run";
+import { startRun } from "./run";
+import type { RunApi } from "./run-api";
 
 const api: Api = {
   saved: () => invoke("saved_servers"),
