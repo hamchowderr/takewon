@@ -1,18 +1,15 @@
-import { type AutomationNode, nodeTypeOf, triggersOf } from "@takewon/automation-core";
+import { triggersOf } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
 import { runEnded } from "./lib/chain";
 import { approvalView } from "./lib/approvals.paid";
 import { agentToolAskOf } from "./lib/agentStep";
-import { agentHistoryOf } from "./lib/agentLog";
 import { membersOf } from "./lib/members";
 import { isMember, requireMember } from "./lib/authz";
-import { factsOf } from "./lib/facts";
 import { loggedJob } from "./lib/stepLog";
 import { finishWait } from "./lib/logic";
 import { reachedBefore } from "./lib/testFrom";
-import { fileNames } from "./lib/fileNames";
 import { pickUp as pickUpRun, pickUpCheck, stepsOf } from "./lib/pickUp";
 import { pump, releaseEndedJob } from "./lib/queue";
 import {
@@ -22,53 +19,15 @@ import {
   sourcesOf,
 } from "@takewon/timeline-export";
 import { captionsOf, cutListOf, editorsOf, finishedFiles } from "./lib/exports";
-import { outputNamesOf, outputPlatformsOf, startingFileName } from "./lib/outputs";
-import { aiLimitOf } from "./aiSpend";
-import { retriesFor, retryAgentStepNow, retryStepNow } from "./lib/runner";
+import { outputNamesOf, startingFileName } from "./lib/outputs";
+import { retryAgentStepNow, retryStepNow } from "./lib/runner";
 import { approvalTimeUp as decideWhenTimeIsUp, decideApproval } from "./lib/runFinish";
 import { startRun } from "./lib/runStart";
-import { filesShown, keepFixedWords, wordsToFix } from "./lib/wordFixes";
+import { keepFixedWords } from "./lib/wordFixes";
+import { runView } from "./lib/runs/view";
+import { testName, summary } from "./lib/runs/summary";
 
 export { startingFileName };
-
-/** The name of the step a test run tried. */
-function testName(run: Doc<"runs">): string {
-  const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === run.test);
-  return node ? (node.label ?? nodeTypeOf(node)?.title ?? "a step") : "a step";
-}
-
-function summary(run: Doc<"runs">) {
-  return {
-    _id: run._id,
-    automationId: run.automationId,
-    automationName: run.automationName,
-    status: run.status,
-    triggerKind: run.triggerKind,
-    error: run.error,
-    startedAt: run._creationTime,
-    finishedAt: run.finishedAt,
-    // How many times steps in the run tried again after failing.
-    retries: run.retries ?? 0,
-    // How many times someone picked it up where it stopped after it failed.
-    pickedUp: run.pickedUp ?? 0,
-    // It failed, but a branch of it finished and its files were kept.
-    partly: run.status === "failed" && run.partly === true,
-    // For a test of one step: that step's name, as it was when tested.
-    testOf: run.test ? testName(run) : null,
-  };
-}
-
-/** Enough of another run to link to it. */
-function linkTo(run: Doc<"runs">) {
-  return {
-    runId: run._id,
-    automationId: run.automationId,
-    automationName: run.automationName,
-    status: run.status,
-    // How it came from the run it links from: a step that ran it, or following it.
-    how: run.triggerKind === "finished" ? ("followed" as const) : ("step" as const),
-  };
-}
 
 /** An automation's most recent runs, newest first. */
 export const listForAutomation = query({
@@ -160,173 +119,7 @@ export const latestForAutomation = query({
 /** One run with the live state of every step. */
 export const get = query({
   args: { runId: v.id("runs") },
-  handler: async (ctx, args) => {
-    const run = await ctx.db.get(args.runId);
-    if (!run) return null;
-    if (!(await isMember(ctx, run.organizationId))) return null;
-    const { userId } = await requireMember(ctx, run.organizationId);
-    const all = await ctx.db
-      .query("runSteps")
-      .withIndex("by_run", (q) => q.eq("runId", args.runId))
-      .take(400);
-    // The files of an Agent step set to once per file show under that step.
-    const steps = all.filter((step) => step.parentStepId === undefined);
-    const filesOf = new Map<Id<"runSteps">, Doc<"runSteps">[]>();
-    for (const one of all) {
-      if (one.parentStepId)
-        filesOf.set(one.parentStepId, [...(filesOf.get(one.parentStepId) ?? []), one]);
-    }
-    const fileNamesOf = new Map(
-      fileNames(all.flatMap((step) => (step.agentFile ? [step.agentFile] : []))).map((one) => [
-        one.url,
-        one.name,
-      ]),
-    );
-    const approvalNodes = new Set(
-      (run.nodes as { id: string; kind: string }[])
-        // An Agent step can wait on a person too, for a tool that asks first.
-        .filter((node) => node.kind === "approval" || node.kind === "agent")
-        .map((node) => node.id),
-    );
-    const members = approvalNodes.size > 0 ? await membersOf(ctx, run.organizationId) : [];
-    /** One file of an Agent step set to once per file: how it went and what it answered. */
-    const fileView = async (step: Doc<"runSteps">) => ({
-      _id: step._id,
-      file: fileNamesOf.get(step.agentFile ?? "") ?? "",
-      url: step.agentFile ?? "",
-      status: step.status,
-      error: step.error,
-      startedAt: step.startedAt,
-      finishedAt: step.finishedAt,
-      retries: step.retries ?? 0,
-      retryAt: step.retryAt ?? null,
-      aiSpent: step.aiSpent ?? null,
-      answer: step.answer ?? null,
-      toolUses: step.toolUses ?? null,
-      wouldSend: step.wouldSend ?? null,
-      ...(await agentHistoryOf(ctx, step)),
-      // Waiting on a person for a tool that asks first: who is asked.
-      approval:
-        step.status === "waiting_approval" ? approvalView(step, run, members, userId) : null,
-      toolAsk: agentToolAskOf(step, run),
-    });
-    const parent = run.parentRunId ? await ctx.db.get(run.parentRunId) : null;
-    const started = await ctx.db
-      .query("runs")
-      .withIndex("by_parentRun", (q) => q.eq("parentRunId", args.runId))
-      .take(50);
-    return {
-      ...summary(run),
-      // For a test of one step: the step it tested, and the past run it reused, if any.
-      testNode: run.test ?? null,
-      testFrom: run.testFrom ?? null,
-      // Whether the run's cuts can be opened in a video editor.
-      hasCuts: (await cutListOf(ctx, run, steps)) !== null,
-      trigger: run.trigger,
-      // The file that started the run, by name, when a file did.
-      startedWith: startingFileName(run.trigger),
-      // Readable names for the run's files, by link.
-      outputNames: outputNamesOf(run, steps),
-      // The platform each clip was made for, by link, such as "TikTok".
-      outputPlatforms: outputPlatformsOf(run, steps),
-      // How many times a failed step tries again for this team.
-      retryLimit: await retriesFor(ctx, run.organizationId),
-      // Whether it can be picked up where it stopped, and from which step, or why not.
-      pickUp: run.status === "failed" ? pickUpCheck(run, steps) : null,
-      // The edit styles its Edit In A Style steps used, with the strength.
-      editStyles: (run.editStyles ?? []).map(({ name, strength }) => ({ name, strength })),
-      // The run that started this one, when another run did.
-      startedByRun: parent ? linkTo(parent) : null,
-      // Runs this one started: by a Run an automation step, or by being followed.
-      startedRuns: started.map(linkTo),
-      // Waiting for the automation's other runs, when it runs only a few at a time: how
-      // many it runs at once. Null when the run is not waiting for its turn.
-      waitingForTurn: run.heldForSlot
-        ? ((await ctx.db.get(run.automationId))?.runsAtOnce ?? null)
-        : null,
-      // What the run's AI steps spent, in millionths of a dollar, and the team's limit.
-      aiSpent: run.aiSpent ?? 0,
-      aiLimit: (await aiLimitOf(ctx, run.organizationId)) ?? null,
-      nodes: run.nodes,
-      edges: run.edges,
-      steps: await Promise.all(
-        steps.map(async (step) => {
-          const jobs = await Promise.all(step.jobIds.map((jobId) => ctx.db.get(jobId)));
-          return {
-            _id: step._id,
-            nodeId: step.nodeId,
-            status: step.status,
-            outputs: step.outputs,
-            error: step.error,
-            startedAt: step.startedAt,
-            finishedAt: step.finishedAt,
-            jobs: jobs
-              .filter((job) => job !== null)
-              .map((job) => ({ _id: job._id, status: job.status, outputs: job.outputs })),
-            // What the step found out, readable: a transcript, a length. Only for one file,
-            // since a list of facts per file would bury the page.
-            facts: jobs.length === 1 && jobs[0]?.status === "done" ? factsOf(jobs[0].result) : [],
-            stage: step.stage,
-            plan: step.plan,
-            // For Best Moments: what it picked. For Chapters: the chapters it placed.
-            moments: step.moments ?? null,
-            chapters: step.chapters ?? null,
-            // For Add B-Roll: each cutaway laid over the video, and where its footage is from.
-            cutaways: step.cutaways ?? null,
-            // For Add Motion Graphics and Add Sound Effects: what it put on each video, and when.
-            placed: step.placed ?? null,
-            // For Clean Up Pauses And Retakes: what it took out of each video.
-            cleaned: step.cleaned ?? null,
-            // For Check Footage: each file it checked and what is wrong with it.
-            footage: step.footage ?? null,
-            // For Length Cuts and Hook And Ending Variants: the paid-ad disclosure kept.
-            disclosures: step.disclosures ?? null,
-            // For Translate Subtitles: each video's subtitle file in each language.
-            subtitles: step.subtitles ?? null,
-            pickNote: step.pickNote ?? null,
-            // For a step that asks the AI: what it spent, in millionths of a dollar.
-            aiSpent: step.aiSpent ?? null,
-            // For an If: the files that left by each way. For a Wait: when it carries on.
-            branches: step.branches,
-            resumeAt: step.resumeAt,
-            // For a Run an automation step: the run it started.
-            childRunId: step.childRunId ?? null,
-            retries: step.retries ?? 0,
-            // Set while the step waits to try again.
-            retryAt: step.retryAt ?? null,
-            retryError: step.retryError ?? null,
-            // For an approval step: who is asked, by when, and who decided.
-            // An Agent step shows it only while it waits on a person.
-            approval:
-              approvalNodes.has(step.nodeId) &&
-              (step.status === "waiting_approval" || !step.agentPause)
-                ? approvalView(step, run, members, userId)
-                : null,
-            // For an approval set to let the reviewer fix the words: the words of each file.
-            wordsToFix:
-              approvalNodes.has(step.nodeId) &&
-              step.status === "waiting_approval" &&
-              !step.agentPause
-                ? await wordsToFix(ctx, run, step, await filesShown(ctx, run, step))
-                : null,
-            // For an Agent step waiting on a tool that asks first: what the agent wants to do.
-            toolAsk: agentToolAskOf(step, run),
-            // For an Agent step: its answer, the tools it used, and in a test, what it would
-            // have sent out.
-            answer: step.answer ?? null,
-            toolUses: step.toolUses ?? null,
-            wouldSend: step.wouldSend ?? null,
-            // For an Agent step: what it did, what it ran with, and its trace.
-            ...(await agentHistoryOf(ctx, step)),
-            // For an Agent step set to once per file: each file, in order. Null otherwise.
-            files: filesOf.has(step._id)
-              ? await Promise.all(filesOf.get(step._id)!.map(fileView))
-              : null,
-          };
-        }),
-      ),
-    };
-  },
+  handler: (ctx, args) => runView(ctx, args, approvalView),
 });
 
 /** The most jobs a step's log lists. */

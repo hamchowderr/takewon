@@ -10,7 +10,7 @@ import {
   type McpTask,
   type McpTasks,
   ToolSaid,
-} from "./mcpServer";
+} from "./mcp/types";
 import { answerText, reviewForm } from "./mcpCall";
 import type { Caller } from "./mcpViews";
 

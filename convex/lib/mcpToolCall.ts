@@ -1,6 +1,6 @@
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
-import { type McpCallContext, ToolSaid } from "./mcpServer";
+import { type McpCallContext, ToolSaid } from "./mcp/types";
 import { type Caller, text } from "./mcpViews";
 
 /** What a tool is called with: who calls, the arguments, and what the app can show. */

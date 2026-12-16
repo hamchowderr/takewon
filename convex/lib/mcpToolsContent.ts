@@ -10,7 +10,7 @@ import {
 } from "@takewon/style-library";
 import { icon } from "./mcpIcons";
 import { SUPPORT_CATEGORIES, SUPPORT_CATEGORY_IDS } from "./supportCategories";
-import type { McpPrompt, McpTool } from "./mcpServer";
+import type { McpPrompt, McpTool } from "./mcp/types";
 import { SCRIPT_FORM, list, projectId, shape, textOrNull } from "./mcpToolsAutomations";
 /** The tools for projects, storyboards, carousels, styles and help. */
 export const CONTENT_TOOLS: McpTool[] = [

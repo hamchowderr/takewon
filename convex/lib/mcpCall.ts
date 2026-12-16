@@ -9,7 +9,7 @@ import {
   stepOfTool,
   stepsNotForChatgpt,
 } from "./mcpChatgpt";
-import { type McpCallContext, type McpForm, NeedsInput, StartedTask, ToolSaid } from "./mcpServer";
+import { type McpCallContext, type McpForm, NeedsInput, StartedTask, ToolSaid } from "./mcp/types";
 import { CONTENT_TOOLS } from "./mcpCallContent";
 import { type McpTool, toolCall, toolIn } from "./mcpToolCall";
 import { automationLink, type Caller, count, text } from "./mcpViews";

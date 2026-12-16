@@ -1,4 +1,4 @@
-import { APP_MIME_TYPE, type McpResource, type McpSkill } from "./mcpServer";
+import { APP_MIME_TYPE, type McpResource, type McpSkill } from "./mcp/types";
 
 /**
  * What the MCP server hands an agent besides its tools: the skill that teaches it to

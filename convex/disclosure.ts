@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 
 import { heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
-import { readWordsFile } from "./moments";
+import { readWordsFile } from "./lib/moments/ask";
 import { finishHearing } from "./lib/runToolkitStep";
 import { stepAt } from "./lib/runSteps";
 

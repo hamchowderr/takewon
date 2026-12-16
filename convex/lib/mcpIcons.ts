@@ -3,7 +3,7 @@
  * one for a light chat and one for a dark one.
  */
 
-import type { McpIcon } from "./mcpServer";
+import type { McpIcon } from "./mcp/types";
 
 const SHAPES = {
   workflow:
