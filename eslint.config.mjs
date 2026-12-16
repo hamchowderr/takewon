@@ -6,6 +6,9 @@ const PAID = ["**/*.paid.*", "**/*.paid/**", "**/paid/**"];
 const TESTS = ["**/*.test.*", "**/test/**", "**/e2e/**"];
 // The core files allowed to import paid code (docs/paid-code.md, "Seams").
 const SEAMS = [
+  "convex/clients.ts",
+  "convex/lib/mcpViews.ts",
+  "convex/runs.ts",
   "packages/automation-core/src/index.ts",
   "packages/automation-core/src/logic.ts",
   "packages/automation-core/src/registry.ts",
@@ -25,7 +28,17 @@ const SEAMS = [
 ];
 
 // Modules that really need Better Auth itself: sign-in, its HTTP routes, and the bots that call its API.
-const MAY_IMPORT_AUTH = [];
+const MAY_IMPORT_AUTH = [
+  "convex/auth.ts",
+  "convex/http.ts",
+  "convex/slack.ts",
+  "convex/discord.ts",
+  "convex/telegram.ts",
+  "convex/microsoftTeamsChat.ts",
+  "convex/blocks.ts",
+  "convex/mcpHttp.ts",
+  "convex/betterAuth/auth.ts",
+];
 const PAID_IMPORT = {
   regex: "\\.paid(\\.|/|$)|(^|/)paid(/|$)",
   message: "Core code reaches paid code only through a seam listed in docs/paid-code.md.",
