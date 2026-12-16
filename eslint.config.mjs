@@ -6,9 +6,6 @@ const PAID = ["**/*.paid.*", "**/*.paid/**", "**/paid/**"];
 const TESTS = ["**/*.test.*", "**/test/**", "**/e2e/**"];
 // The core files allowed to import paid code (docs/paid-code.md, "Seams").
 const SEAMS = [
-  "convex/clients.ts",
-  "convex/lib/mcpViews.ts",
-  "convex/runs.ts",
   "packages/automation-core/src/index.ts",
   "packages/automation-core/src/logic.ts",
   "packages/automation-core/src/registry.ts",
@@ -28,17 +25,7 @@ const SEAMS = [
 ];
 
 // Modules that really need Better Auth itself: sign-in, its HTTP routes, and the bots that call its API.
-const MAY_IMPORT_AUTH = [
-  "convex/auth.ts",
-  "convex/http.ts",
-  "convex/slack.ts",
-  "convex/discord.ts",
-  "convex/telegram.ts",
-  "convex/microsoftTeamsChat.ts",
-  "convex/blocks.ts",
-  "convex/mcpHttp.ts",
-  "convex/betterAuth/auth.ts",
-];
+const MAY_IMPORT_AUTH = [];
 const PAID_IMPORT = {
   regex: "\\.paid(\\.|/|$)|(^|/)paid(/|$)",
   message: "Core code reaches paid code only through a seam listed in docs/paid-code.md.",
@@ -56,31 +43,6 @@ const RECIPES_IMPORT = {
 const OVER_LIMIT = [
   "apps/desktop/src/run.test.ts",
   "apps/desktop/src/run.ts",
-  "convex/agentStep.test.ts",
-  "convex/betterAuth/pluginTables.ts",
-  "convex/broadcasts.ts",
-  "convex/broll.test.ts",
-  "convex/broll.ts",
-  "convex/dropbox.test.ts",
-  "convex/email.ts",
-  "convex/googleDrive.ts",
-  "convex/googleMeet.test.ts",
-  "convex/googleMeet.ts",
-  "convex/jobs.ts",
-  "convex/library.test.ts",
-  "convex/mcp.test.ts",
-  "convex/microsoft.test.ts",
-  "convex/microsoftTeams.test.ts",
-  "convex/microsoftTeams.ts",
-  "convex/moments.test.ts",
-  "convex/moments.ts",
-  "convex/pageRecordings.ts",
-  "convex/reviews.ts",
-  "convex/slackReview.test.ts",
-  "convex/storage.ts",
-  "convex/storyboards.ts",
-  "convex/zoom.test.ts",
-  "convex/zoom.ts",
   "e2e/stand-ins.mjs",
   "packages/agent/src/mastra/lib/work-threads.ts",
   "packages/agent/src/mastra/takewon/page-recording.ts",

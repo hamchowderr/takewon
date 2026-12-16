@@ -1,12 +1,16 @@
 import { guessCost } from "@takewon/automation-core";
 import { internal } from "../../_generated/api";
-import type { FunctionReturnType } from "convex/server";
 import type { Id } from "../../_generated/dataModel";
 import { type ActionCtx } from "../../_generated/server";
-import { pickQuestion } from "../pickAsk";
+import { pickQuestion, type PickStep } from "../pickAsk";
 import { PickError, wordsOfVideo, questionKey, sendBatch, askModel } from "./ask";
 
-type LoadedPick = NonNullable<FunctionReturnType<typeof internal.moments.loadPick>>;
+/** What moments.loadPick returns, spelled out so this file does not type itself from the API. */
+type LoadedPick = PickStep & {
+  organizationId: string;
+  askedBy: string;
+  videos: (Parameters<typeof wordsOfVideo>[2] & Parameters<typeof pickQuestion>[1])[];
+};
 type Question = { url: string; key: string; body: Record<string, unknown> };
 
 /** One question per video, each kept under its key for a saved answer. */
