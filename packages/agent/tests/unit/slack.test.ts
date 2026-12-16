@@ -15,7 +15,7 @@ import {
   asTheWriter,
   convexSiteUrl,
   linkCodeIn,
-  refusalText,
+  slackRefusal,
   signForDashboard,
   type SlackPerson,
   teamIdOfBody,
@@ -196,7 +196,7 @@ describe("who the agent works for", () => {
   });
 
   it("tells someone on the team under another email how to link by hand", () => {
-    expect(refusalText({ ok: false, reason: "not_member", email: "sam@elsewhere.test" })).toMatch(
+    expect(slackRefusal({ ok: false, reason: "not_member", email: "sam@elsewhere.test" })).toMatch(
       /Link my Slack/,
     );
   });
@@ -213,16 +213,18 @@ describe("who the agent works for", () => {
   });
 
   it("says plainly why it cannot help", () => {
-    expect(refusalText(null)).toMatch(/can't reach the dashboard/);
-    expect(refusalText({ ok: false, reason: "no_email", email: null })).toMatch(/users:read.email/);
-    expect(refusalText({ ok: false, reason: "not_connected", email: null })).toMatch(
+    expect(slackRefusal(null)).toMatch(/can't reach the dashboard/);
+    expect(slackRefusal({ ok: false, reason: "no_email", email: null })).toMatch(
+      /users:read.email/,
+    );
+    expect(slackRefusal({ ok: false, reason: "not_connected", email: null })).toMatch(
       /not connected/,
     );
   });
 
   it("links straight to connecting their Slack when the dashboard has its own Slack app", () => {
     const connectUrl = "https://app.example.test/link/slack?team=t1";
-    const text = refusalText({
+    const text = slackRefusal({
       ok: false,
       reason: "not_member",
       email: "sam@elsewhere.test",
@@ -230,13 +232,13 @@ describe("who the agent works for", () => {
     });
     expect(text).toContain(`[connect your Slack](${connectUrl})`);
     expect(text).not.toMatch(/code/);
-    expect(refusalText({ ok: false, reason: "no_email", email: null, connectUrl })).toContain(
+    expect(slackRefusal({ ok: false, reason: "no_email", email: null, connectUrl })).toContain(
       connectUrl,
     );
   });
 
   it("passes on the dashboard's own words when it says no (trial over, blocked, too many)", () => {
     const message = "Your free trial has ended, so nothing new starts.";
-    expect(refusalText({ ok: false, reason: "refused", email: null, message })).toBe(message);
+    expect(slackRefusal({ ok: false, reason: "refused", email: null, message })).toBe(message);
   });
 });

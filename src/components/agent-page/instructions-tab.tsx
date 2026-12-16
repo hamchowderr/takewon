@@ -134,7 +134,7 @@ export function InstructionsTab({ agent }: { agent: LoadedAgent }) {
 }
 
 /** Rules teams write most, offered when there are none yet. */
-export const EXAMPLES = [
+const EXAMPLES = [
   "Captions in our brand colour, never all capitals.",
   "Clips no longer than 30 seconds.",
   "Ask before using music we have not used before.",

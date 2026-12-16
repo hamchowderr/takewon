@@ -15,7 +15,7 @@ import { dash, dashFor } from "./convex";
  * prompt changes; the stored messages, traces and memory keep the link.
  */
 
-export const CHAT_FILE_SCHEME = "takewon-file:";
+const CHAT_FILE_SCHEME = "takewon-file:";
 
 /** A Convex document id: lowercase letters and digits. */
 const UPLOAD_ID = /^[a-z0-9]{10,64}$/;
@@ -37,7 +37,7 @@ export function chatFileLink(uploadId: string): string {
 const MODEL_READS = /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/(plain|markdown|csv))$/;
 
 /** Reads a team upload's bytes as the person asking. Tests stand in for it. */
-export type ReadUpload = (userId: string, uploadId: string) => Promise<Uint8Array>;
+type ReadUpload = (userId: string, uploadId: string) => Promise<Uint8Array>;
 
 const readThroughDashboard: ReadUpload = async (userId, uploadId) => {
   const { client } = dashFor(userId);

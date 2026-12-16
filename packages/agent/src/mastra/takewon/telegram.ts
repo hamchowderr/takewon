@@ -75,7 +75,7 @@ const SETTINGS_HINT =
   'Open Settings in the dashboard, go to Telegram and press "Link my Telegram".';
 
 /** What someone the agent cannot help is told, where they wrote. */
-export function refusalText(person: TelegramPerson | null): string {
+export function telegramRefusal(person: TelegramPerson | null): string {
   if (!person) return "I can't reach the dashboard right now. Try again in a minute.";
   if (person.ok) return "";
   switch (person.reason) {
@@ -132,7 +132,7 @@ export const asTheTelegramWriter: ChannelHandler = async (thread, message: Messa
       })
     : null;
   if (!person?.ok) {
-    await thread.post(refusalText(person));
+    await thread.post(telegramRefusal(person));
     return;
   }
   const resourceId = `channel:${thread.id}`;

@@ -18,7 +18,7 @@ import { HistoryTab } from "./history-tab";
 import { day, type LoadedAgent } from "./types";
 
 /** Where the page's agent stands: which version it uses, and whether a draft waits. */
-export function standing(agent: LoadedAgent | undefined): string {
+function standing(agent: LoadedAgent | undefined): string {
   if (!agent) return "Loading…";
   const inUse = agent.versions.find((version) => version.number === agent.published);
   const using = inUse

@@ -27,7 +27,13 @@
     "src/lib/agent-controller/**",
     "src/lib/auth/**"
   ],
-  "ignoreDependencies": ["@tailwindcss/turbopack"],
+  "ignoreDependencies": ["@tailwindcss/turbopack", "convex-test"],
+  "ignoreExports": [
+    {
+      "file": "packages/agent/src/mastra/takewon/styles.ts",
+      "exports": ["BLOCK_GUIDE"]
+    }
+  ],
   "usedClassMembers": ["id", "description"],
   "duplicates": {
     "ignore": [
