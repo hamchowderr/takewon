@@ -1,19 +1,15 @@
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import {
-  announcementEmail,
   BATCH_LIMIT,
   confirmNewsEmail,
   DEFAULT_APP_NAME,
   failureText,
-  sendBatch,
   sendEmail,
   withUnsubscribe,
-  type AnnouncementAudience,
-  type EmailMessage,
 } from "@takewon/email";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Id } from "./_generated/dataModel";
 import {
   action,
   internalAction,
@@ -21,93 +17,27 @@ import {
   internalQuery,
   mutation,
   query,
-  type ActionCtx,
-  type MutationCtx,
 } from "./_generated/server";
-import { apiBase, loadSending } from "./email";
+import { apiBase, loadSending } from "./lib/emailSending/sending";
 import { normalEmail } from "./lib/news";
 import { newsToken, newsUrl } from "./lib/newsToken";
 import { callerIsOperator, requireOperator } from "./lib/operator";
 import { getCaller } from "./lib/caller";
 import { backgroundPool } from "./lib/pools";
+import { finish, sendOneArgs, sendBroadcastBatch } from "./lib/broadcastEmails/delivery";
+import {
+  draft,
+  type Draft,
+  postalAddress,
+  checkDraft,
+  compose,
+  fromName,
+} from "./lib/broadcastEmails/draft";
 
 // The operator's own emails: product news to people who asked for it, and notices to
 // account holders about their account or the service. Written on the Send An Email page,
 // sent now or at a set time, a hundred at a time through toSend's batch call, each with
 // its own one-click unsubscribe. Sent Emails shows how each one went.
-
-const audience = v.union(
-  v.literal("news"),
-  v.literal("accounts"),
-  v.literal("trial_teams"),
-  v.literal("paid_teams"),
-);
-type Audience = Doc<"broadcasts">["audience"];
-
-const draft = v.object({
-  subject: v.string(),
-  heading: v.optional(v.string()),
-  body: v.string(),
-  button: v.optional(v.object({ label: v.string(), url: v.string() })),
-  audience,
-});
-type Draft = {
-  subject: string;
-  heading?: string;
-  body: string;
-  button?: { label: string; url: string };
-  audience: Audience;
-};
-
-/** What the email calls the reason someone got it. Only "news" is marketing. */
-const kindOf = (value: Audience): AnnouncementAudience => (value === "news" ? "news" : "accounts");
-
-/** The address to print in the footer of other copies (ours prints Otaku Solutions'). */
-const postalAddress = () => process.env.EMAIL_POSTAL_ADDRESS?.trim() || undefined;
-
-function checkDraft(input: Draft): Draft {
-  const subject = input.subject.trim();
-  const body = input.body.trim();
-  if (!subject) throw new ConvexError({ code: "invalid", message: "Write a subject." });
-  if (subject.length > 150)
-    throw new ConvexError({ code: "invalid", message: "Keep the subject under 150 characters." });
-  if (!body) throw new ConvexError({ code: "invalid", message: "Write the email." });
-  if (body.length > 20_000)
-    throw new ConvexError({ code: "invalid", message: "That email is too long to send." });
-  let button = input.button;
-  if (button && (button.label.trim() || button.url.trim())) {
-    if (!button.label.trim() || !/^https:\/\/\S+$/.test(button.url.trim())) {
-      throw new ConvexError({
-        code: "invalid",
-        message: "A button needs a label and an https:// link.",
-      });
-    }
-    button = { label: button.label.trim().slice(0, 60), url: button.url.trim() };
-  } else button = undefined;
-  return {
-    subject,
-    body,
-    audience: input.audience,
-    ...(input.heading?.trim() ? { heading: input.heading.trim().slice(0, 150) } : {}),
-    ...(button ? { button } : {}),
-  };
-}
-
-function compose(input: Draft, appName: string) {
-  return announcementEmail(
-    {
-      subject: input.subject,
-      body: input.body,
-      ...(input.heading ? { heading: input.heading } : {}),
-      ...(input.button ? { button: input.button } : {}),
-    },
-    kindOf(input.audience),
-    { appName },
-    appName === DEFAULT_APP_NAME ? {} : { postalAddress: postalAddress() },
-  );
-}
-
-const fromName = () => process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME;
 
 // ---- The Send An Email page ----
 
@@ -516,62 +446,10 @@ export const claim = internalMutation({
 
 /** Sends one batch through toSend's batch call. */
 export const sendOne = internalAction({
-  args: { broadcastId: v.id("broadcasts"), batch: v.number() },
+  args: sendOneArgs,
   returns: v.null(),
-  handler: async (ctx, args) => {
-    const claimed = await ctx.runMutation(internal.broadcasts.claim, args);
-    if (!claimed || claimed.rows.length === 0) return null;
-    const sending = await loadSending(ctx);
-    if (!sending) {
-      await settle(
-        ctx,
-        claimed.rows.map((row) => ({ id: row.id, ok: false, detail: "Email isn't set up." })),
-      );
-      return null;
-    }
-    const base = compose(claimed.draft as Draft, sending.fromName);
-    const messages: EmailMessage[] = [];
-    for (const row of claimed.rows) {
-      const token = await newsToken({
-        purpose: "unsubscribe",
-        email: row.email,
-        broadcastId: args.broadcastId,
-      });
-      messages.push({ to: row.email, ...withUnsubscribe(base, newsUrl("unsubscribe", token)) });
-    }
-    const result = await sendBatch(
-      sending.apiKey,
-      { email: sending.fromEmail, name: sending.fromName },
-      messages,
-      { timeoutMs: 60_000, baseUrl: apiBase() },
-    );
-    if (!result.ok) {
-      const detail = failureText(result.reason, result.detail);
-      console.error(`Broadcast batch ${args.batch} was not sent: ${detail}`);
-      await settle(
-        ctx,
-        claimed.rows.map((row) => ({ id: row.id, ok: false, detail })),
-      );
-      return null;
-    }
-    await settle(
-      ctx,
-      claimed.rows.map((row, index) => {
-        const outcome = result.results[index];
-        return outcome.ok
-          ? { id: row.id, ok: true, ...(outcome.messageId ? { messageId: outcome.messageId } : {}) }
-          : { id: row.id, ok: false, detail: outcome.detail };
-      }),
-    );
-    return null;
-  },
+  handler: (ctx, args) => sendBroadcastBatch(ctx, args),
 });
-
-type Outcome = { id: Id<"broadcastDeliveries">; ok: boolean; detail?: string; messageId?: string };
-
-async function settle(ctx: ActionCtx, outcomes: Outcome[]) {
-  await ctx.runMutation(internal.broadcasts.record, { outcomes });
-}
 
 export const record = internalMutation({
   args: {
@@ -654,17 +532,6 @@ export const batchDone = internalMutation({
     return null;
   },
 });
-
-async function finish(ctx: MutationCtx, broadcastId: Id<"broadcasts">) {
-  const broadcast = await ctx.db.get(broadcastId);
-  if (!broadcast || broadcast.status !== "sending") return;
-  const failedAll = broadcast.sent === 0 && broadcast.failed > 0;
-  await ctx.db.patch(broadcastId, {
-    status: failedAll ? "failed" : "sent",
-    finishedAt: Date.now(),
-    ...(failedAll ? { problem: "None of the emails went out. See why below." } : {}),
-  });
-}
 
 // ---- The website sign-up's confirmation email ----
 

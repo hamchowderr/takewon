@@ -33,7 +33,6 @@ import { onLookJobFinished } from "./looks";
 import { onStylePreviewJob } from "./stylePreviews";
 import { wordsForJob } from "./lib/disclosure";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
-
 import { onJobFinished } from "./lib/runFinish";
 import { onImportJobFinished } from "./lib/importJobs";
 import { linkJobOf, toPublic, madeForOf, namesOfJob } from "./lib/jobs/views";

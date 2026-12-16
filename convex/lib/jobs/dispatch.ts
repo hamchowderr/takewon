@@ -5,12 +5,12 @@ import type { Id } from "../../_generated/dataModel";
 import { type ActionCtx } from "../../_generated/server";
 import { decryptSecret } from "../crypto";
 
-import { UploadLinkError, withUploadLinks } from "../../storage";
-import { GoogleSignInError } from "../../googleMeet";
+import { UploadLinkError, withUploadLinks } from "../uploads/links";
+import { GoogleSignInError } from "../googleMeetApp/tokens";
 
-import { DriveSignInError } from "../../googleDrive";
+import { DriveSignInError } from "../googleDriveApp/tokens";
 import { OneDriveSignInError } from "../../oneDrive";
-import { ZoomSignInError } from "../../zoom";
+import { ZoomSignInError } from "../zoomApp/tokens";
 import { DropboxSignInError } from "../dropboxApi";
 import { MicrosoftSignInError } from "../microsoftGraph";
 import { withZoomSignIn, withMicrosoftLink, withVideoCookies } from "./send";

@@ -8,13 +8,34 @@ import {
   internalQuery,
   mutation,
   query,
-  type ActionCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
 import { spendLinkStart, unlinkMember } from "./lib/connections";
-import { getEdition } from "./lib/edition";
 import { formAnswer } from "./lib/chatAlerts/toolAnswers";
 import { randomHex } from "./lib/crypto";
+import {
+  TEAMS_SIGN_IN_SCOPES,
+  TEAMS_STATE_PREFIX,
+  type Kind,
+  microsoftLogin,
+  redirectUri,
+  signInReady,
+  botReady,
+  teamsInstall,
+  globalServiceUrl,
+} from "./lib/microsoftTeamsApp/app";
+import {
+  type TeamsChannel,
+  channelsOf,
+  keepTeamNames,
+  outcome,
+} from "./lib/microsoftTeamsApp/channels";
+import {
+  saveLinkArgs,
+  saveTeamsLink,
+  finishLinkArgs,
+  finishTeamsLink,
+} from "./lib/microsoftTeamsApp/link";
 
 /**
  * The agent in Microsoft Teams, and alerts posted to a Teams channel.
@@ -32,74 +53,6 @@ import { randomHex } from "./lib/crypto";
  * Sign-ins go through the dashboard's Microsoft app (MICROSOFT_CLIENT_ID and
  * MICROSOFT_CLIENT_SECRET) and come back to /microsoft/callback with a "teams." state.
  */
-
-/** What a Teams link sign-in asks for: only who you are and your organization. */
-export const TEAMS_SIGN_IN_SCOPES = "openid profile User.Read";
-/** Sign-ins for Teams carry this before their nonce, so /microsoft/callback can tell. */
-export const TEAMS_STATE_PREFIX = "teams.";
-
-type Kind = "organization" | "person";
-
-function microsoftLogin(): string {
-  return (process.env.MICROSOFT_LOGIN_URL ?? "https://login.microsoftonline.com/common").replace(
-    /\/+$/,
-    "",
-  );
-}
-
-function graphBase(): string {
-  return (process.env.MICROSOFT_GRAPH_URL ?? "https://graph.microsoft.com/v1.0").replace(
-    /\/+$/,
-    "",
-  );
-}
-
-/** Where the bot gets its own token: Microsoft's sign-in for apps. */
-function botLogin(): string {
-  return (process.env.TEAMS_LOGIN_URL ?? "https://login.microsoftonline.com").replace(/\/+$/, "");
-}
-
-function redirectUri(): string {
-  return `${(process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "")}/microsoft/callback`;
-}
-
-export function site(): string {
-  return (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-}
-
-/** Whether people can sign in with Microsoft here. */
-function signInReady(): boolean {
-  return Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
-}
-
-/** Whether this dashboard has a Teams bot set up. */
-function botReady(): boolean {
-  return Boolean(process.env.TEAMS_APP_ID && process.env.TEAMS_APP_PASSWORD);
-}
-
-/** Back to Settings, saying how the Microsoft sign-in went. */
-export function settingsUrl(result: string): string {
-  return `${site()}/settings/integrations/teams?teams=${encodeURIComponent(result)}`;
-}
-
-/** Where a team downloads the dashboard's Teams app to upload to its Teams. */
-export function appPackageUrl(): string {
-  return `${(process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "")}/teams/app.zip`;
-}
-
-/**
- * How a team adds the app to Teams. The hosted app installs from takewon's Teams Store
- * listing, one click like the other chat apps: TEAMS_STORE_URL, set once Microsoft lists it
- * (null until then). A self-hoster runs their own bot, which Microsoft only lets them add by
- * uploading its app file.
- */
-export function teamsInstall():
-  { kind: "store"; storeUrl: string | null } | { kind: "upload"; appPackageUrl: string } {
-  if (getEdition() === "hosted") {
-    return { kind: "store", storeUrl: process.env.TEAMS_STORE_URL?.trim() || null };
-  }
-  return { kind: "upload", appPackageUrl: appPackageUrl() };
-}
 
 /** What Settings shows about Teams: the team's organization, alerts and the viewer's link. */
 export const forTeam = query({
@@ -259,156 +212,19 @@ export const takeStart = internalMutation({
 
 /** Saves what a Microsoft sign-in found. Returns how it went, for the Settings page. */
 export const saveLink = internalMutation({
-  args: {
-    organizationId: v.string(),
-    userId: v.string(),
-    aadObjectId: v.string(),
-    name: v.string(),
-    tenant: v.optional(v.object({ id: v.string(), name: v.string() })),
-  },
+  args: saveLinkArgs,
   returns: v.string(),
-  handler: async (ctx, args) => {
-    const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
-      userId: args.userId,
-      organizationId: args.organizationId,
-    });
-    if (!role) return "not_member";
-    let result = "linked";
-    if (args.tenant) {
-      if (!MANAGER_ROLES.includes(role as "owner")) return "not_manager";
-      const taken = await ctx.db
-        .query("teamsTenants")
-        .withIndex("by_tenant", (q) => q.eq("tenantId", args.tenant!.id))
-        .unique();
-      if (taken && taken.organizationId !== args.organizationId) return "taken";
-      const ours = await ctx.db
-        .query("teamsTenants")
-        .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-        .unique();
-      if (ours && ours.tenantId !== args.tenant.id) {
-        // A team has one Microsoft organization: a new one replaces the old.
-        await ctx.db.delete(ours._id);
-      }
-      if (taken) await ctx.db.patch(taken._id, { tenantName: args.tenant.name });
-      else {
-        await ctx.db.insert("teamsTenants", {
-          organizationId: args.organizationId,
-          tenantId: args.tenant.id,
-          tenantName: args.tenant.name,
-          addedBy: args.userId,
-          addedAt: Date.now(),
-        });
-      }
-      result = "added";
-    }
-    // One Microsoft account per member, and one member per Microsoft account on a team.
-    const mine = await ctx.db
-      .query("teamsPeople")
-      .withIndex("by_member", (q) =>
-        q.eq("organizationId", args.organizationId).eq("userId", args.userId),
-      )
-      .unique();
-    const theirs = await ctx.db
-      .query("teamsPeople")
-      .withIndex("by_aad_user", (q) =>
-        q.eq("aadObjectId", args.aadObjectId).eq("organizationId", args.organizationId),
-      )
-      .unique();
-    if (theirs && theirs.userId !== args.userId) await ctx.db.delete(theirs._id);
-    const fields = {
-      organizationId: args.organizationId,
-      userId: args.userId,
-      aadObjectId: args.aadObjectId,
-      name: args.name,
-      linkedAt: Date.now(),
-    };
-    if (mine) await ctx.db.replace(mine._id, fields);
-    else await ctx.db.insert("teamsPeople", fields);
-    return result;
-  },
+  handler: (ctx, args) => saveTeamsLink(ctx, args),
 });
-
-/** The organization ("tid") a Microsoft id token names, read from its middle part. */
-export function tenantOfIdToken(idToken: string | undefined): string | null {
-  const middle = idToken?.split(".")[1];
-  if (!middle) return null;
-  try {
-    const claims = JSON.parse(atob(middle.replace(/-/g, "+").replace(/_/g, "/"))) as {
-      tid?: unknown;
-    };
-    return typeof claims.tid === "string" ? claims.tid : null;
-  } catch {
-    return null;
-  }
-}
-
-/** A personal Microsoft account's organization: those accounts cannot use Teams bots here. */
-const PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 /**
  * Finishes a Microsoft sign-in for Teams: reads who signed in and their organization,
  * saves the link, and says where to send them.
  */
 export const finishLink = internalAction({
-  args: { code: v.string(), nonce: v.string() },
+  args: finishLinkArgs,
   returns: v.string(),
-  handler: async (ctx, args): Promise<string> => {
-    const start = await ctx.runMutation(internal.microsoftTeams.takeStart, { nonce: args.nonce });
-    if (!start) return settingsUrl("expired");
-    if (!signInReady()) return settingsUrl("not_ready");
-    try {
-      const tokenResponse = await fetch(`${microsoftLogin()}/oauth2/v2.0/token`, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          client_id: process.env.MICROSOFT_CLIENT_ID ?? "",
-          client_secret: process.env.MICROSOFT_CLIENT_SECRET ?? "",
-          scope: TEAMS_SIGN_IN_SCOPES,
-          grant_type: "authorization_code",
-          code: args.code,
-          redirect_uri: redirectUri(),
-        }).toString(),
-      });
-      if (!tokenResponse.ok) return settingsUrl("refused");
-      const token = (await tokenResponse.json()) as { access_token?: string; id_token?: string };
-      if (!token.access_token) return settingsUrl("refused");
-      const headers = { authorization: `Bearer ${token.access_token}` };
-      const meResponse = await fetch(`${graphBase()}/me`, { headers });
-      if (!meResponse.ok) return settingsUrl("refused");
-      const me = (await meResponse.json()) as {
-        id?: string;
-        displayName?: string;
-        userPrincipalName?: string;
-      };
-      if (!me.id) return settingsUrl("refused");
-      const tenantId = tenantOfIdToken(token.id_token);
-      if (!tenantId || tenantId === PERSONAL_TENANT) return settingsUrl("personal_account");
-      let tenant: { id: string; name: string } | undefined;
-      if (start.kind === "organization") {
-        let name = "Microsoft organization";
-        const orgResponse = await fetch(`${graphBase()}/organization?$select=id,displayName`, {
-          headers,
-        });
-        if (orgResponse.ok) {
-          const found = (await orgResponse.json()) as {
-            value?: { id?: string; displayName?: string }[];
-          };
-          name = found.value?.find((one) => one.id === tenantId)?.displayName || name;
-        }
-        tenant = { id: tenantId, name };
-      }
-      const result = await ctx.runMutation(internal.microsoftTeams.saveLink, {
-        organizationId: start.organizationId,
-        userId: start.userId,
-        aadObjectId: me.id,
-        name: me.displayName || me.userPrincipalName || "Microsoft account",
-        ...(tenant ? { tenant } : {}),
-      });
-      return settingsUrl(result);
-    } catch {
-      return settingsUrl("unreachable");
-    }
-  },
+  handler: (ctx, args): Promise<string> => finishTeamsLink(ctx, args),
 });
 
 // Who wrote in Teams.
@@ -557,44 +373,7 @@ export const personalTargets = internalQuery({
   },
 });
 
-/**
- * Teams' own address for starting a chat when no message has told us one. Microsoft asks
- * that the address from an incoming message is used whenever there is one; this is only
- * for a member who has never written to the bot. TEAMS_SERVICE_URL sets it for a
- * government cloud.
- */
-export function globalServiceUrl(): string {
-  return process.env.TEAMS_SERVICE_URL?.trim() || "https://smba.trafficmanager.net/teams/";
-}
-
 // Alerts in a Teams channel.
-
-/** A token for the dashboard's bot to post with. Null when it is not set up or refused. */
-export async function botToken(): Promise<string | null> {
-  const appId = process.env.TEAMS_APP_ID;
-  const password = process.env.TEAMS_APP_PASSWORD;
-  if (!appId || !password) return null;
-  const tenant = process.env.TEAMS_APP_TENANT_ID || "botframework.com";
-  const response = await fetch(`${botLogin()}/${tenant}/oauth2/v2.0/token`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "client_credentials",
-      client_id: appId,
-      client_secret: password,
-      scope: "https://api.botframework.com/.default",
-    }).toString(),
-  });
-  if (!response.ok) return null;
-  const token = (await response.json()) as { access_token?: string };
-  return token.access_token ?? null;
-}
-
-export type TeamsChannel = {
-  id: string;
-  name: string;
-  teamName: string;
-};
 
 export const alertSetup = internalQuery({
   args: { organizationId: v.string() },
@@ -611,67 +390,6 @@ export const alertSetup = internalQuery({
     return { tenant, seen };
   },
 });
-
-/** Every channel of the Teams teams the bot was seen in, with where to post to each. */
-type FoundChannel = TeamsChannel & {
-  serviceUrl: string;
-  teamRowId: Id<"teamsTeams">;
-  /** True when Teams was just asked for the team's name. */
-  named: boolean;
-};
-
-async function channelsOf(seen: Doc<"teamsTeams">[]): Promise<FoundChannel[] | null> {
-  const token = await botToken();
-  if (!token) return null;
-  const found: FoundChannel[] = [];
-  for (const team of seen) {
-    const base = team.serviceUrl.replace(/\/+$/, "");
-    // Teams leaves the team's name out of most messages, so ask Teams for it when missing.
-    // "Team" is what older copies stored in its place.
-    let teamName = team.teamName;
-    let named = false;
-    if (!teamName || teamName === "Team") {
-      const about = await fetch(`${base}/v3/teams/${encodeURIComponent(team.teamId)}`, {
-        headers: { authorization: `Bearer ${token}` },
-      });
-      const name = about.ok ? ((await about.json()) as { name?: string | null }).name : null;
-      if (name) {
-        teamName = name;
-        named = true;
-      }
-    }
-    const response = await fetch(
-      `${base}/v3/teams/${encodeURIComponent(team.teamId)}/conversations`,
-      { headers: { authorization: `Bearer ${token}` } },
-    );
-    if (!response.ok) continue;
-    const body = (await response.json()) as {
-      conversations?: { id?: string; name?: string | null }[];
-    };
-    for (const channel of body.conversations ?? []) {
-      if (!channel.id) continue;
-      found.push({
-        id: channel.id,
-        // Teams leaves the General channel unnamed.
-        name: channel.name || "General",
-        teamName,
-        serviceUrl: team.serviceUrl,
-        teamRowId: team._id,
-        named,
-      });
-    }
-  }
-  return found;
-}
-
-/** Saves the team names Teams gave back, so Settings and later lists show them. */
-async function keepTeamNames(ctx: ActionCtx, found: FoundChannel[] | null) {
-  const named = new Map<Id<"teamsTeams">, string>();
-  for (const one of found ?? []) if (one.named) named.set(one.teamRowId, one.teamName);
-  for (const [id, teamName] of named) {
-    await ctx.runMutation(internal.microsoftTeams.nameTeam, { id, teamName });
-  }
-}
 
 export const nameTeam = internalMutation({
   args: { id: v.id("teamsTeams"), teamName: v.string() },
@@ -693,11 +411,6 @@ export const channels = action({
     return found?.map(({ id, name, teamName }) => ({ id, name, teamName })) ?? null;
   },
 });
-
-const outcome = v.union(
-  v.object({ ok: v.literal(true) }),
-  v.object({ ok: v.literal(false), detail: v.string() }),
-);
 
 /** Picks the channel alerts go to, or none. Owners and admins only. */
 export const setAlertChannel = action({
@@ -751,11 +464,6 @@ export const saveAlertChannel = internalMutation({
     });
   },
 });
-
-/** Markdown special characters taken literally, so a name cannot change the message. */
-export function plain(text: string): string {
-  return text.replace(/([\\`*_[\]<>#|])/g, "\\$1");
-}
 
 /**
  * Who an approval in a Teams alert waits for: each reviewer it names, with their Microsoft

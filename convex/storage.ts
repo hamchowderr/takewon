@@ -1,16 +1,4 @@
-import {
-  BRAND_FOLDER,
-  type EditStrength,
-  MAX_FILE_BYTES,
-  MAX_FILE_TEXT,
-  MAX_PARTS,
-  planParts,
-  readFileDetails,
-  readUploadRef,
-  uploadKind,
-  type PartsPlan,
-  UPLOADS_FOLDER,
-} from "@takewon/automation-core";
+import { readFileDetails, uploadKind, type PartsPlan } from "@takewon/automation-core";
 import { callStep, getStep } from "@takewon/step-catalog";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -18,99 +6,33 @@ import type { Doc } from "./_generated/dataModel";
 import {
   action,
   internalAction,
-  type ActionCtx,
   internalMutation,
   internalQuery,
   mutation,
-  type MutationCtx,
   query,
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { editStyleChoiceValidator, editStyleEntryOf } from "./lib/editStyles";
 import {
-  abortParts,
   BucketError,
   bucketForFile,
   bucketOf,
-  completeParts,
   presign,
-  presignMany,
-  signParts,
-  startPartsUpload,
   storageConnection,
-  type Bucket,
   type StoredOn,
 } from "./lib/bucket";
-import { addUploadToLibrary, deleteLibraryItem } from "./lib/library";
+import { deleteLibraryItem } from "./lib/library";
 import { freeUploadKey } from "./lib/uploadKeys";
 import { fileDetailsValidator } from "./tables/validators";
-
-const UPLOAD_LINK_SECONDS = 60 * 60;
-// The longest a signed link may live (SigV4 limit). Long enough for a job to fetch it.
-const READ_LINK_SECONDS = 7 * 24 * 60 * 60;
-// Parts are signed in batches as the browser goes, so links never sit unused for long.
-const MAX_PARTS_PER_SIGN = 100;
-// Previews in the Library: long enough for a working session, then asked for again.
-const PREVIEW_LINK_SECONDS = 6 * 60 * 60;
-const MAX_PREVIEW_LINKS = 25;
-
-const NO_STORAGE = "Connect your toolkit first, so there is somewhere for your files to go.";
-
-/** The apps the desktop app brings files in from, each its own folder in Uploads. */
-export const FROM_COMPUTER = [
-  "Zoom",
-  "OBS",
-  "Screen Recordings",
-  "CapCut",
-  "Downloads",
-  "Google Drive",
-  "OneDrive",
-  "Dropbox",
-  "iCloud Drive",
-  "This Computer",
-] as const;
-const fromComputerValidator = v.union(...FROM_COMPUTER.map((name) => v.literal(name)));
-
-/** What the browser needs to send a new upload: one link, or the plan for sending it in parts. */
-export const sendPlanValidator = {
-  uploadUrl: v.union(v.null(), v.string()),
-  parts: v.union(v.null(), v.object({ partSize: v.number(), partCount: v.number() })),
-};
-
-/** Refuses a size the bucket cannot take. */
-export function checkUploadSize(size: number) {
-  if (!(size > 0) || size > MAX_FILE_BYTES) {
-    throw new ConvexError({ code: "too_large", message: `Files can be up to ${MAX_FILE_TEXT}.` });
-  }
-}
-
-/**
- * Gets a new upload ready to send: a PUT link for a small file, or an upload in parts for a
- * big one (its parts are signed later, a batch at a time).
- */
-export async function prepareSend(
-  bucket: Bucket,
-  key: string,
-  size: number,
-  contentType: string,
-  // In parts whatever the size: a copy made here, a part at a time, never holds the
-  // whole file (an action has little memory).
-  inParts = false,
-): Promise<{ uploadUrl: string | null; parts: PartsPlan | null; partsUploadId: string | null }> {
-  const parts = planParts(size) ?? (inParts ? { partSize: size, partCount: 1 } : null);
-  if (!parts) {
-    return {
-      uploadUrl: await presign(bucket, "PUT", key, UPLOAD_LINK_SECONDS),
-      parts,
-      partsUploadId: null,
-    };
-  }
-  return {
-    uploadUrl: null,
-    parts,
-    partsUploadId: await startPartsUpload(bucket, key, contentType),
-  };
-}
+import { previewLinksArgs, previewLinksFor } from "./lib/uploads/links";
+import { signPartsOf, joinPartsOf, cancelUploadOf, finishReady } from "./lib/uploads/parts";
+import {
+  READ_LINK_SECONDS,
+  NO_STORAGE,
+  fromComputerValidator,
+  sendPlanValidator,
+} from "./lib/uploads/send";
+import { startUploadAs } from "./lib/uploads/start";
 
 /**
  * The team's bucket, as its toolkit reports it. Null until a toolkit is connected: files
@@ -172,103 +94,6 @@ export const startUpload = action({
   },
 });
 
-/** A chat app an upload came from, through the upload page the agent sent (chatUploads.ts). */
-export type UploadSource = "slack" | "discord" | "telegram" | "teams_chat";
-
-/**
- * Starts an upload for someone already known to be on the team: records the file and
- * gets the one-time link (or the plan for parts) the bytes go to.
- */
-export async function startUploadAs(
-  ctx: ActionCtx,
-  args: {
-    organizationId: string;
-    userId: string;
-    fileName: string;
-    contentType: string;
-    size: number;
-    purpose?: "brand" | "chat";
-    skipAutomations?: Doc<"automations">["_id"][];
-    brandAsMe?: boolean;
-    editStyle?: { id: string; strength: EditStrength };
-    source?: UploadSource;
-    inParts?: boolean;
-    fromComputer?: (typeof FROM_COMPUTER)[number];
-  },
-): Promise<{ uploadId: Doc<"uploads">["_id"]; uploadUrl: string | null; parts: PartsPlan | null }> {
-  checkUploadSize(args.size);
-  const storage = await ctx.runQuery(internal.storage.load, {
-    organizationId: args.organizationId,
-  });
-  if (!storage) throw new ConvexError({ code: "no_storage", message: NO_STORAGE });
-  if (args.fromComputer) {
-    const already: boolean = await ctx.runQuery(internal.storage.hasSameSize, {
-      organizationId: args.organizationId,
-      size: args.size,
-    });
-    if (already) {
-      throw new ConvexError({
-        code: "already_in",
-        message: "A file of exactly this size is already in Uploads.",
-      });
-    }
-  }
-  // Inside the team's own folder, like every key (see lib/bucket.ts).
-  // Its own name, in Uploads (brand files in Brand), never on top of another file.
-  const key: string = await ctx.runQuery(internal.storage.freeKey, {
-    organizationId: args.organizationId,
-    folder:
-      args.purpose === "brand"
-        ? BRAND_FOLDER
-        : args.purpose === "chat"
-          ? `${UPLOADS_FOLDER}Chat/`
-          : args.fromComputer
-            ? `${UPLOADS_FOLDER}${args.fromComputer}/`
-            : UPLOADS_FOLDER,
-    fileName: args.fileName,
-  });
-  const contentType = args.contentType || "application/octet-stream";
-  const plan = await prepareSend(
-    await bucketOf(storage),
-    key,
-    args.size,
-    contentType,
-    args.inParts,
-  );
-  const uploadId = await ctx.runMutation(internal.storage.recordUpload, {
-    organizationId: args.organizationId,
-    key,
-    fileName: args.fileName.slice(0, 200),
-    contentType,
-    size: args.size,
-    createdBy: args.userId,
-    ...(args.purpose ? { purpose: args.purpose } : {}),
-    ...(args.source ? { source: args.source } : {}),
-    ...(plan.partsUploadId ? { partsUploadId: plan.partsUploadId } : {}),
-    ...(args.skipAutomations?.length
-      ? { skipAutomations: args.skipAutomations.slice(0, 100) }
-      : {}),
-    ...(args.brandAsMe && args.purpose !== "brand" ? { brandUserId: args.userId } : {}),
-    ...(args.editStyle ? { editStyle: args.editStyle } : {}),
-  });
-  return { uploadId, uploadUrl: plan.uploadUrl, parts: plan.parts };
-}
-
-/** The bucket and parts upload behind an upload still being sent in parts. */
-export async function partsOfUpload(ctx: ActionCtx, upload: Doc<"uploads">) {
-  if (upload.status !== "uploading" || !upload.partsUploadId) {
-    throw new ConvexError({
-      code: "not_uploading",
-      message: "This file is not being sent in parts.",
-    });
-  }
-  const storage = await ctx.runQuery(internal.storage.load, {
-    organizationId: upload.organizationId,
-  });
-  if (!storage) throw new ConvexError({ code: "no_storage", message: NO_STORAGE });
-  return { upload, partsUploadId: upload.partsUploadId, bucket: await bucketOf(storage) };
-}
-
 /** PUT links for the next parts of a file being sent in parts. */
 export const signUploadParts = action({
   args: { uploadId: v.id("uploads"), partNumbers: v.array(v.number()) },
@@ -278,32 +103,6 @@ export const signUploadParts = action({
     return await signPartsOf(ctx, upload, args.partNumbers);
   },
 });
-
-/** PUT links for the next parts of an upload whose caller is already checked. */
-export async function signPartsOf(
-  ctx: ActionCtx,
-  found: Doc<"uploads">,
-  partNumbers: number[],
-): Promise<{ partNumber: number; url: string }[]> {
-  if (partNumbers.length === 0 || partNumbers.length > MAX_PARTS_PER_SIGN) {
-    throw new ConvexError({
-      code: "invalid_input",
-      message: `Ask for 1 to ${MAX_PARTS_PER_SIGN} parts at a time.`,
-    });
-  }
-  const { upload, partsUploadId, bucket } = await partsOfUpload(ctx, found);
-  const plan = planParts(upload.size);
-  const most = Math.min(plan?.partCount ?? 0, MAX_PARTS);
-  for (const number of partNumbers) {
-    if (!Number.isInteger(number) || number < 1 || number > most) {
-      throw new ConvexError({
-        code: "invalid_input",
-        message: `This file has parts 1 to ${most}.`,
-      });
-    }
-  }
-  return await signParts(bucket, upload.key, partsUploadId, partNumbers, UPLOAD_LINK_SECONDS);
-}
 
 /** Joins the parts the browser sent into the file. Then `finishUpload` marks it ready. */
 export const completeUploadParts = action({
@@ -318,90 +117,6 @@ export const completeUploadParts = action({
     return null;
   },
 });
-
-/** Joins an upload's parts, for a caller already checked. */
-export async function joinPartsOf(
-  ctx: ActionCtx,
-  found: Doc<"uploads">,
-  parts: { partNumber: number; etag: string }[],
-): Promise<void> {
-  const { upload, partsUploadId, bucket } = await partsOfUpload(ctx, found);
-  const plan = planParts(upload.size);
-  const numbers = new Set(parts.map((part) => part.partNumber));
-  if (!plan || parts.length !== plan.partCount || numbers.size !== plan.partCount) {
-    throw new ConvexError({
-      code: "invalid_input",
-      message: "Every part has to be sent before the file can be put together.",
-    });
-  }
-  await completeParts(bucket, upload.key, partsUploadId, parts);
-  await ctx.runMutation(internal.storage.partsJoined, { uploadId: upload._id });
-}
-
-/**
- * Copies a file from another service into an upload started `inParts`, a part at a time
- * as it arrives, so the whole file is never held at once. Then the parts are joined; the
- * caller marks it ready. Parts are 8 MiB (the bucket takes 5 MiB and up, the last any size).
- */
-export async function copyIntoUpload(
-  ctx: ActionCtx,
-  found: Doc<"uploads">,
-  body: ReadableStream<Uint8Array>,
-): Promise<void> {
-  const { upload, partsUploadId, bucket } = await partsOfUpload(ctx, found);
-  const sent: { partNumber: number; etag: string }[] = [];
-  const reader = body.getReader();
-  let held: Uint8Array[] = [];
-  let heldBytes = 0;
-  let total = 0;
-  const sendHeld = async () => {
-    const part = new Uint8Array(heldBytes);
-    let at = 0;
-    for (const piece of held) {
-      part.set(piece, at);
-      at += piece.length;
-    }
-    held = [];
-    heldBytes = 0;
-    const partNumber = sent.length + 1;
-    if (partNumber > MAX_PARTS) {
-      throw new ConvexError({ code: "too_large", message: `Files can be up to ${MAX_FILE_TEXT}.` });
-    }
-    const [link] = await signParts(
-      bucket,
-      upload.key,
-      partsUploadId,
-      [partNumber],
-      UPLOAD_LINK_SECONDS,
-    );
-    const answer = await fetch(link!.url, {
-      method: "PUT",
-      body: part,
-      signal: AbortSignal.timeout(120_000),
-    });
-    const etag = answer.headers.get("etag");
-    if (!answer.ok || !etag) {
-      throw new ConvexError({ code: "upload_failed", message: "The bucket did not take a part." });
-    }
-    sent.push({ partNumber, etag });
-  };
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    held.push(value);
-    heldBytes += value.length;
-    total += value.length;
-    if (total > MAX_FILE_BYTES) {
-      throw new ConvexError({ code: "too_large", message: `Files can be up to ${MAX_FILE_TEXT}.` });
-    }
-    if (heldBytes >= COPY_PART_BYTES) await sendHeld();
-  }
-  if (heldBytes > 0 || sent.length === 0) await sendHeld();
-  await completeParts(bucket, upload.key, partsUploadId, sent);
-  await ctx.runMutation(internal.storage.partsCopied, { uploadId: upload._id, size: total });
-}
-
-const COPY_PART_BYTES = 8 * 1024 * 1024;
 
 /** A copied file's parts are joined: its size is what actually arrived. */
 export const partsCopied = internalMutation({
@@ -421,24 +136,6 @@ export const cancelUpload = action({
     return null;
   },
 });
-
-/** Drops an upload still being sent, for a caller already checked. */
-export async function cancelUploadOf(ctx: ActionCtx, upload: Doc<"uploads">): Promise<void> {
-  if (upload.status !== "uploading") return;
-  if (upload.partsUploadId) {
-    const storage = await ctx.runQuery(internal.storage.load, {
-      organizationId: upload.organizationId,
-    });
-    if (storage) {
-      try {
-        await abortParts(await bucketOf(storage), upload.key, upload.partsUploadId);
-      } catch {
-        // The bucket drops unfinished parts on its own in time; the record still goes.
-      }
-    }
-  }
-  await ctx.runMutation(internal.storage.dropUnfinished, { uploadId: upload._id });
-}
 
 export const partsJoined = internalMutation({
   args: { uploadId: v.id("uploads") },
@@ -465,26 +162,6 @@ export const finishUpload = mutation({
     await finishReady(ctx, upload);
   },
 });
-
-/**
- * Marks a sent upload ready, for a caller already checked: it joins the content library,
- * its details are read, and automations set to run on an upload start.
- */
-export async function finishReady(ctx: MutationCtx, upload: Doc<"uploads">): Promise<void> {
-  if (upload.status === "ready") return;
-  if (upload.partsUploadId) {
-    // Sent in parts: the parts must be put together (completeUploadParts) first.
-    throw new ConvexError({
-      code: "not_joined",
-      message: "The file's parts are not put together yet.",
-    });
-  }
-  await ctx.db.patch(upload._id, { status: "ready" });
-  // Every file someone brings in joins the content library, with its short ID.
-  await addUploadToLibrary(ctx, { ...upload, status: "ready" });
-  // Reads the file's details, then starts any automation set to run on an upload.
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
-}
 
 /** Removes the record of an upload. The file itself stays in the team's bucket. */
 export const removeUpload = mutation({
@@ -592,54 +269,10 @@ export const linkFor = action({
  * videos, sounds and pictures of the caller's own team get one; anything else is left out.
  */
 export const previewLinks = action({
-  args: { organizationId: v.string(), uploadIds: v.array(v.id("uploads")) },
+  args: previewLinksArgs,
   returns: v.array(v.object({ uploadId: v.id("uploads"), url: v.string() })),
-  handler: async (ctx, args): Promise<{ uploadId: Doc<"uploads">["_id"]; url: string }[]> => {
-    if (args.uploadIds.length > MAX_PREVIEW_LINKS) {
-      throw new ConvexError({
-        code: "too_many",
-        message: `Ask for up to ${MAX_PREVIEW_LINKS} previews at a time.`,
-      });
-    }
-    const targets = await ctx.runQuery(internal.storage.previewTargets, args);
-    if (targets.length === 0) return [];
-    const storage = await ctx.runQuery(internal.storage.load, {
-      organizationId: args.organizationId,
-    });
-    if (!storage) return [];
-    // Files on the same storage are signed together, in one request to the toolkit.
-    const groups = new Map<string, { bucket: Bucket; targets: typeof targets }>();
-    for (const target of targets) {
-      const on = target.storedOn ? JSON.stringify(target.storedOn) : "";
-      let group = groups.get(on);
-      if (!group) {
-        try {
-          group = { bucket: await bucketForFile(storage, target), targets: [] };
-        } catch {
-          // A file on a storage the team can no longer reach shows without a preview.
-          continue;
-        }
-        groups.set(on, group);
-      }
-      group.targets.push(target);
-    }
-    const links: { uploadId: Doc<"uploads">["_id"]; url: string }[] = [];
-    for (const group of groups.values()) {
-      try {
-        const urls = await presignMany(
-          group.bucket,
-          group.targets.map((target) => target.key),
-          PREVIEW_LINK_SECONDS,
-        );
-        group.targets.forEach((target, index) =>
-          links.push({ uploadId: target.uploadId, url: urls[index] }),
-        );
-      } catch {
-        // The toolkit could not sign: these files show without a preview.
-      }
-    }
-    return links;
-  },
+  handler: (ctx, args): Promise<{ uploadId: Doc<"uploads">["_id"]; url: string }[]> =>
+    previewLinksFor(ctx, args),
 });
 
 /** The keys behind the uploads asked for, once the caller is checked as a team member. */
@@ -784,52 +417,6 @@ export const uploadForTeam = internalQuery({
     return { key: upload.key, ...(upload.storedOn ? { storedOn: upload.storedOn } : {}) };
   },
 });
-
-export class UploadLinkError extends Error {}
-
-/**
- * Swaps every "upload:<id>" pointer inside a job's input for a fresh link the toolkit can
- * fetch. Settings keep the pointer, because a signed link stops working after a week.
- */
-export async function withUploadLinks(
-  ctx: ActionCtx,
-  organizationId: string,
-  input: unknown,
-): Promise<unknown> {
-  const ids = new Set<string>();
-  const find = (value: unknown) => {
-    const id = readUploadRef(value);
-    if (id) ids.add(id);
-    else if (Array.isArray(value)) value.forEach(find);
-    else if (value && typeof value === "object") Object.values(value).forEach(find);
-  };
-  find(input);
-  if (ids.size === 0) return input;
-
-  const storage = await ctx.runQuery(internal.storage.load, { organizationId });
-  if (!storage) throw new UploadLinkError(NO_STORAGE);
-  const links = new Map<string, string>();
-  for (const uploadId of ids) {
-    const upload = await ctx.runQuery(internal.storage.uploadForTeam, { uploadId, organizationId });
-    if (!upload) {
-      throw new UploadLinkError("A file this step uses is no longer in your uploads.");
-    }
-    links.set(
-      uploadId,
-      await presign(await bucketForFile(storage, upload), "GET", upload.key, READ_LINK_SECONDS),
-    );
-  }
-  const swap = (value: unknown): unknown => {
-    const id = readUploadRef(value);
-    if (id) return links.get(id);
-    if (Array.isArray(value)) return value.map(swap);
-    if (value && typeof value === "object") {
-      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, swap(item)]));
-    }
-    return value;
-  };
-  return swap(input);
-}
 
 export const recordUpload = internalMutation({
   args: {

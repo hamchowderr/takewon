@@ -1,31 +1,33 @@
-import { teamFolder } from "@takewon/automation-core";
-import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
 import {
   action,
-  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
   mutation,
   query,
-  type QueryCtx,
 } from "./_generated/server";
 import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
 import { latestOnTeam, spendLinkStart } from "./lib/connections";
 import { decryptSecret, encryptSecret, randomHex } from "./lib/crypto";
 
-import { enqueueJob } from "./lib/queue";
+import { pickRecordingFile, startOf } from "./lib/zoom";
 import {
-  isFromZoom,
-  hmacHex,
-  pickRecordingFile,
-  recordingFileName,
-  startOf,
-  type ZoomMeeting,
-} from "./lib/zoom";
+  appFor,
+  oauthBase,
+  apiBase,
+  redirectUri,
+  ready,
+  settingsUrl,
+  basicAuth,
+  personalOf,
+  wholeOf,
+} from "./lib/zoomApp/app";
+import { takeEventArgs, takeZoomEvent, type EventAnswer } from "./lib/zoomApp/events";
+import { type StartOutcome, startImportArgs, startZoomImport } from "./lib/zoomApp/import";
+import { pastMeetings, type PastRecording, type Mine } from "./lib/zoomApp/past";
+import { type ZoomTokens } from "./lib/zoomApp/tokens";
 
 /**
  * Zoom meetings, brought in by themselves. The dashboard has ONE Zoom app, set up once by
@@ -42,117 +44,6 @@ import {
  * one, so it sits beside the per-person app rather than replacing it. An admin connects
  * the whole Zoom account once and every host's recordings in it come to the team.
  */
-
-/** An access token with less than this left is renewed before it is used. */
-const RENEW_MS = 5 * 60 * 1000;
-/** Zoom's download token is good for a day; past this, the account's sign-in is used. */
-const DOWNLOAD_TOKEN_MS = 23 * 60 * 60 * 1000;
-/** How far back "Bring in a past recording" looks. */
-const PAST_DAYS = 30;
-
-/** What the dashboard asks Zoom for: who you are, your recordings, and recording events. */
-export const ZOOM_SCOPES = [
-  "user:read:user",
-  "cloud_recording:read:list_user_recordings",
-  "cloud_recording:read:recording",
-];
-
-/**
- * What the whole-account app asks Zoom for: the admin, the account's users, and each host's
- * recordings. Zoom has no one-call list of a whole account's recordings outside master
- * (reseller) accounts, so past recordings are listed host by host.
- */
-export const ZOOM_ACCOUNT_SCOPES = [
-  "user:read:user:admin",
-  "user:read:list_users:admin",
-  "cloud_recording:read:list_user_recordings:admin",
-  "cloud_recording:read:recording:admin",
-];
-
-/** How many of an account's hosts are asked for their recordings at once. */
-const HOSTS_AT_ONCE = 5;
-
-/** One of the dashboard's two Zoom apps: per person, or the whole account. */
-interface ZoomApp {
-  clientId: string;
-  clientSecret: string;
-  webhookSecret: string;
-}
-
-function appFor(wholeAccount: boolean | undefined): ZoomApp {
-  const prefix = wholeAccount ? "ZOOM_ACCOUNT_" : "ZOOM_";
-  return {
-    clientId: process.env[`${prefix}CLIENT_ID`] ?? "",
-    clientSecret: process.env[`${prefix}CLIENT_SECRET`] ?? "",
-    webhookSecret: process.env[`${prefix}WEBHOOK_SECRET`] ?? "",
-  };
-}
-
-function oauthBase(): string {
-  return (process.env.ZOOM_OAUTH_URL ?? "https://zoom.us").replace(/\/+$/, "");
-}
-
-function apiBase(): string {
-  return (process.env.ZOOM_API_URL ?? "https://api.zoom.us/v2").replace(/\/+$/, "");
-}
-
-function site(): string {
-  return (process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "");
-}
-
-/** Where Zoom sends people back to after they sign in. */
-export function redirectUri(): string {
-  return `${site()}/zoom/callback`;
-}
-
-/** Where Zoom sends its events: each app has its own address. */
-export function eventsUrl(wholeAccount = false): string {
-  return `${site()}/zoom/${wholeAccount ? "account-events" : "events"}`;
-}
-
-/** Whether this dashboard has that Zoom app set up. */
-function ready(wholeAccount = false): boolean {
-  const app = appFor(wholeAccount);
-  return Boolean(app.clientId && app.clientSecret && app.webhookSecret);
-}
-
-/** Back to Settings, saying how the Zoom sign-in went. */
-export function settingsUrl(result: string): string {
-  const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${base}/settings/integrations/zoom?zoom=${encodeURIComponent(result)}`;
-}
-
-function basicAuth(wholeAccount?: boolean): string {
-  const app = appFor(wholeAccount);
-  return `Basic ${btoa(`${app.clientId}:${app.clientSecret}`)}`;
-}
-
-type Connection = Doc<"zoomConnections">;
-
-/** A member's own Zoom on a team (not a whole account they connected). */
-async function personalOf(
-  ctx: { db: QueryCtx["db"] },
-  organizationId: string,
-  userId: string,
-): Promise<Connection | null> {
-  const rows = await ctx.db
-    .query("zoomConnections")
-    .withIndex("by_member", (q) => q.eq("organizationId", organizationId).eq("userId", userId))
-    .take(10);
-  return rows.find((one) => !one.wholeAccount) ?? null;
-}
-
-/** The whole Zoom account connected to a team, if any. */
-async function wholeOf(
-  ctx: { db: QueryCtx["db"] },
-  organizationId: string,
-): Promise<Connection | null> {
-  const rows = await ctx.db
-    .query("zoomConnections")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .take(100);
-  return rows.find((one) => one.wholeAccount) ?? null;
-}
 
 /** What Settings shows about Zoom: the viewer's own account, the team's, and what came in. */
 export const forTeam = query({
@@ -446,12 +337,6 @@ export const finishLink = internalAction({
 
 // Tokens.
 
-interface ZoomTokens {
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-}
-
 export const connection = internalQuery({
   args: { connectionId: v.id("zoomConnections") },
   handler: async (ctx, args) => await ctx.db.get(args.connectionId),
@@ -469,85 +354,12 @@ export const saveTokens = internalMutation({
   },
 });
 
-export class ZoomSignInError extends Error {}
-
-/**
- * A working access token for a connected Zoom account, renewed when it runs low. Zoom
- * hands out a new refresh token each time, so the new one is kept straight away.
- */
-export async function accessTokenFor(
-  ctx: ActionCtx,
-  connectionId: Id<"zoomConnections">,
-): Promise<string> {
-  const row: Doc<"zoomConnections"> | null = await ctx.runQuery(internal.zoom.connection, {
-    connectionId,
-  });
-  if (!row) throw new ZoomSignInError("This Zoom account is no longer connected.");
-  if (row.expiresAt - Date.now() > RENEW_MS) return await decryptSecret(row.accessTokenCipher);
-  const response = await fetch(`${oauthBase()}/oauth/token`, {
-    method: "POST",
-    headers: {
-      authorization: basicAuth(row.wholeAccount),
-      "content-type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: await decryptSecret(row.refreshTokenCipher),
-    }).toString(),
-  });
-  const token = (response.ok ? await response.json() : {}) as Partial<ZoomTokens>;
-  if (!token.access_token || !token.refresh_token) {
-    throw new ZoomSignInError("Zoom no longer accepts this account's sign-in. Connect Zoom again.");
-  }
-  await ctx.runMutation(internal.zoom.saveTokens, {
-    connectionId,
-    accessTokenCipher: await encryptSecret(token.access_token),
-    refreshTokenCipher: await encryptSecret(token.refresh_token),
-    expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
-  });
-  return token.access_token;
-}
-
 export const importForJob = internalQuery({
   args: { zoomImportId: v.id("zoomImports") },
   handler: async (ctx, args) => await ctx.db.get(args.zoomImportId),
 });
 
-/**
- * The sign-in header the toolkit sends to Zoom when it fetches a recording. Made when the
- * job is sent, so it is never kept with the job: Zoom's own download token while it is
- * good, otherwise the account's sign-in.
- */
-export async function downloadHeadersFor(
-  ctx: ActionCtx,
-  zoomImportId: Id<"zoomImports">,
-): Promise<{ Authorization: string }> {
-  const found: Doc<"zoomImports"> | null = await ctx.runQuery(internal.zoom.importForJob, {
-    zoomImportId,
-  });
-  if (!found) throw new ZoomSignInError("This Zoom recording is no longer being brought in.");
-  if (found.downloadTokenCipher && Date.now() - found._creationTime < DOWNLOAD_TOKEN_MS) {
-    return { Authorization: `Bearer ${await decryptSecret(found.downloadTokenCipher)}` };
-  }
-  return { Authorization: `Bearer ${await accessTokenFor(ctx, found.connectionId)}` };
-}
-
 // Bringing a recording in.
-
-const meetingValidator = v.object({
-  uuid: v.string(),
-  topic: v.string(),
-  startTime: v.number(),
-  file: v.object({
-    id: v.string(),
-    downloadUrl: v.string(),
-    extension: v.union(v.literal("mp4"), v.literal("m4a")),
-    contentType: v.string(),
-    size: v.number(),
-  }),
-});
-
-type StartOutcome = "started" | "already" | "no_toolkit" | "gone";
 
 /**
  * Starts bringing one recording in: records an upload that is on its way, and has the
@@ -555,85 +367,8 @@ type StartOutcome = "started" | "already" | "no_toolkit" | "gone";
  * in, or on its way, is left alone; one that failed is tried again.
  */
 export const startImport = internalMutation({
-  args: {
-    connectionId: v.id("zoomConnections"),
-    meeting: meetingValidator,
-    downloadTokenCipher: v.optional(v.string()),
-  },
-  handler: async (ctx, args): Promise<StartOutcome> => {
-    const connection = await ctx.db.get(args.connectionId);
-    if (!connection) return "gone";
-    const { organizationId } = connection;
-    const before = await ctx.db
-      .query("zoomImports")
-      .withIndex("by_file", (q) =>
-        q.eq("organizationId", organizationId).eq("recordingFileId", args.meeting.file.id),
-      )
-      .first();
-    if (before && before.status !== "failed") return "already";
-
-    const fileName = recordingFileName(
-      args.meeting.topic,
-      args.meeting.startTime,
-      args.meeting.file.extension,
-    );
-    const key = await freeUploadKey(ctx, organizationId, "Uploads/Zoom/", fileName);
-    const importId =
-      before?._id ??
-      (await ctx.db.insert("zoomImports", {
-        organizationId,
-        connectionId: connection._id,
-        meetingUuid: args.meeting.uuid,
-        recordingFileId: args.meeting.file.id,
-        topic: args.meeting.topic,
-        startTime: args.meeting.startTime,
-        status: "importing",
-      }));
-    const queued = await enqueueJob(ctx, {
-      organizationId,
-      stepId: "storage-upload-s3",
-      input: {
-        file_url: args.meeting.file.downloadUrl,
-        // The toolkit names files by their key in the bucket: the team's own folder.
-        filename: `${teamFolder(organizationId)}${key}`,
-      },
-      createdBy: connection.userId,
-    });
-    if (!queued.ok) {
-      await ctx.db.patch(importId, {
-        status: "failed",
-        connectionId: connection._id,
-        error:
-          queued.code === "no_toolkit"
-            ? "Connect your toolkit first, so there is somewhere for recordings to go."
-            : queued.message,
-      });
-      return "no_toolkit";
-    }
-    const uploadId = await ctx.db.insert("uploads", {
-      organizationId,
-      key,
-      fileName,
-      contentType: args.meeting.file.contentType,
-      size: args.meeting.file.size,
-      status: "uploading",
-      createdBy: connection.userId,
-      source: "zoom",
-    });
-    await ctx.db.patch(queued.jobId, { zoomImportId: importId });
-    await ctx.db.patch(importId, {
-      connectionId: connection._id,
-      status: "importing",
-      uploadId,
-      jobId: queued.jobId,
-      error: undefined,
-      downloadTokenCipher: args.downloadTokenCipher,
-    });
-    // Sent on separately, so bringing in several files never clashes with jobs other
-    // work on the team is starting or finishing at the same moment.
-    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, { organizationId });
-    return "started";
-  },
+  args: startImportArgs,
+  handler: (ctx, args): Promise<StartOutcome> => startZoomImport(ctx, args),
 });
 
 /**
@@ -656,97 +391,6 @@ export const mine = internalQuery({
     };
   },
 });
-
-/** The caller's cloud recordings from the last 30 days, newest first. */
-async function pastMeetings(
-  ctx: ActionCtx,
-  connectionId: Id<"zoomConnections">,
-  wholeAccount: boolean,
-): Promise<ZoomMeeting[]> {
-  let token: string;
-  try {
-    token = await accessTokenFor(ctx, connectionId);
-  } catch (error) {
-    throw new ConvexError({ code: "zoom_sign_in", message: (error as Error).message });
-  }
-  const to = new Date();
-  const from = new Date(to.getTime() - PAST_DAYS * 24 * 60 * 60 * 1000);
-  const range = { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
-  // A person's Zoom lists only their own. A whole account is listed host by host: Zoom's
-  // one-call account list is only for master accounts and refuses everyone else.
-  const hosts = wholeAccount ? await accountHosts(token) : ["me"];
-  const meetings: ZoomMeeting[] = [];
-  for (let start = 0; start < hosts.length; start += HOSTS_AT_ONCE) {
-    const batch = hosts.slice(start, start + HOSTS_AT_ONCE);
-    const lists = await Promise.all(
-      batch.map((host) =>
-        zoomList<{ meetings?: ZoomMeeting[] }>(
-          token,
-          `users/${encodeURIComponent(host)}/recordings`,
-          {
-            ...range,
-            page_size: "300",
-          },
-        ),
-      ),
-    );
-    for (const list of lists) meetings.push(...(list.meetings ?? []));
-  }
-  return meetings.sort((a, b) => Date.parse(b.start_time ?? "") - Date.parse(a.start_time ?? ""));
-}
-
-/** Everyone active in the connected Zoom account, by their Zoom user id. */
-async function accountHosts(token: string): Promise<string[]> {
-  const ids: string[] = [];
-  let next = "";
-  do {
-    const page = await zoomList<{ users?: { id: string }[]; next_page_token?: string }>(
-      token,
-      "users",
-      { status: "active", page_size: "300", ...(next ? { next_page_token: next } : {}) },
-    );
-    ids.push(...(page.users ?? []).map((one) => one.id));
-    next = page.next_page_token ?? "";
-  } while (next);
-  return ids;
-}
-
-/** One GET to Zoom's API; a refusal carries Zoom's own reason, so it can be acted on. */
-async function zoomList<T>(token: string, path: string, query: Record<string, string>): Promise<T> {
-  const url = new URL(`${apiBase()}/${path}`);
-  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-  let response: Response;
-  try {
-    response = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
-  } catch {
-    throw new ConvexError({
-      code: "unreachable",
-      message: "Zoom could not be reached. Try again.",
-    });
-  }
-  if (!response.ok) {
-    const reason = await response
-      .json()
-      .then((body: { message?: unknown }) => (typeof body.message === "string" ? body.message : ""))
-      .catch(() => "");
-    throw new ConvexError({
-      code: "zoom_refused",
-      message: `Zoom did not list your recordings (HTTP ${response.status})${reason ? `: ${reason}` : "."}`,
-    });
-  }
-  return (await response.json()) as T;
-}
-
-export interface PastRecording {
-  meetingUuid: string;
-  topic: string;
-  startTime: number;
-  minutes: number | null;
-  size: number;
-  brought: boolean;
-}
-
-type Mine = { connectionId: Id<"zoomConnections">; wholeAccount: boolean; brought: string[] };
 
 /** The caller's recent Zoom recordings, saying which have been brought in already. */
 export const pastRecordings = action({
@@ -846,91 +490,11 @@ export const forgetZoomUser = internalMutation({
   },
 });
 
-type EventAnswer = { status: number; json?: Record<string, string> };
-
 /**
  * One event from Zoom, checked against the app's secret token: the check Zoom makes when
  * the address is saved, a finished recording, or someone removing the app.
  */
 export const takeEvent = internalAction({
-  args: {
-    body: v.string(),
-    timestamp: v.string(),
-    signature: v.string(),
-    // True: the event came to the whole-account app's address.
-    wholeAccount: v.optional(v.boolean()),
-  },
-  handler: async (ctx, args): Promise<EventAnswer> => {
-    const whole = args.wholeAccount ?? false;
-    const secret = appFor(whole).webhookSecret;
-    if (!secret) return { status: 503 };
-    let event: {
-      event?: string;
-      download_token?: string;
-      payload?: {
-        plainToken?: string;
-        user_id?: string;
-        account_id?: string;
-        object?: ZoomMeeting;
-      };
-    };
-    try {
-      event = JSON.parse(args.body);
-    } catch {
-      return { status: 400 };
-    }
-    // Zoom checks the address is ours when it is saved, and every few days after.
-    if (event.event === "endpoint.url_validation") {
-      const plainToken = event.payload?.plainToken;
-      if (typeof plainToken !== "string" || !plainToken) return { status: 400 };
-      return {
-        status: 200,
-        json: { plainToken, encryptedToken: await hmacHex(secret, plainToken) },
-      };
-    }
-    if (!(await isFromZoom(secret, args.timestamp, args.body, args.signature, Date.now()))) {
-      return { status: 401 };
-    }
-
-    if (event.event === "app_deauthorized") {
-      if (whole && event.payload?.account_id) {
-        await ctx.runMutation(internal.zoom.forgetZoomUser, {
-          zoomUserId: event.payload.user_id ?? "",
-          zoomAccountId: event.payload.account_id,
-        });
-      } else if (!whole && event.payload?.user_id) {
-        await ctx.runMutation(internal.zoom.forgetZoomUser, { zoomUserId: event.payload.user_id });
-      }
-      return { status: 204 };
-    }
-
-    if (event.event === "recording.completed") {
-      const meeting = event.payload?.object;
-      const file = pickRecordingFile(meeting?.recording_files);
-      if (!meeting?.host_id || !meeting.uuid || !file) return { status: 204 };
-      const accountId = event.payload?.account_id ?? "";
-      if (whole && !accountId) return { status: 204 };
-      const connections = await ctx.runQuery(internal.zoom.connectionsOf, {
-        zoomUserId: meeting.host_id,
-        ...(whole ? { zoomAccountId: accountId } : {}),
-      });
-      for (const connection of connections) {
-        if (!connection.autoImport) continue;
-        await ctx.runMutation(internal.zoom.startImport, {
-          connectionId: connection._id,
-          meeting: {
-            uuid: meeting.uuid,
-            topic: meeting.topic || "Zoom meeting",
-            startTime: startOf(meeting, Date.now()),
-            file,
-          },
-          ...(event.download_token
-            ? { downloadTokenCipher: await encryptSecret(event.download_token) }
-            : {}),
-        });
-      }
-    }
-    // Events the app does not use are still answered, so Zoom does not send them again.
-    return { status: 204 };
-  },
+  args: takeEventArgs,
+  handler: (ctx, args): Promise<EventAnswer> => takeZoomEvent(ctx, args),
 });

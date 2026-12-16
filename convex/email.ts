@@ -1,32 +1,18 @@
-import { explainFailure } from "@takewon/automation-core";
 import {
-  checkKey,
-  DEFAULT_APP_NAME,
   failureText,
-  isEmailAddress,
   digestEmail,
-  type DigestItem,
-  sendEmail,
-  senderProblem,
   testEmail,
-  thanksEmail,
-  trialTipEmail,
   trialEndedEmail,
   trialEndingEmail,
   welcomeEmail,
   betaInviteEmail,
   betaCheckInEmail,
   licenceKeyEmail,
-  withUnsubscribe,
-  type Composed,
-  type SendResult,
 } from "@takewon/email";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
 import {
   action,
-  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -35,18 +21,11 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
-import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { getEdition } from "./lib/edition";
 import { isFor } from "./lib/alerts";
 import { noteProblem } from "./lib/news";
 import { buyUrl, trialsOn } from "./lib/trial";
-import { tip as trialTip } from "./trialTips";
-import {
-  readUnsubscribeToken,
-  unsubscribeToken,
-  unsubscribeUrl,
-  type UnsubscribeScope,
-} from "./lib/unsubscribe";
+import { readUnsubscribeToken } from "./lib/unsubscribe";
 import {
   alertHref,
   emailsRightAway,
@@ -56,28 +35,25 @@ import {
 } from "./lib/notifications";
 import { emailBranding } from "./lib/emailBranding";
 import { alertEmail } from "./lib/alertEmail";
+import { digestForArgs, digestForPerson } from "./lib/emailSending/digest";
+import {
+  outcome,
+  fromEnvironment,
+  siteUrl,
+  SETTINGS_PATH,
+  loadSending,
+  optOut,
+  deliver,
+  connectArgs,
+  connectSending,
+} from "./lib/emailSending/sending";
+import { getArgs, emailSettings } from "./lib/emailSending/settings";
+import { sendTrialTipArgs, sendTrialTipEmail } from "./lib/emailSending/trial";
 
 // Email goes out through toSend (https://tosend.com). There is one sending account for
 // the whole dashboard, because sign-in emails are sent before anyone is on a team. It is
 // set once: in Settings (kept in `emailConnections`, key encrypted), or by whoever runs
 // the deployment with TOSEND_API_KEY and EMAIL_FROM, which win when both are present.
-
-const outcome = v.union(
-  v.object({ ok: v.literal(true) }),
-  v.object({ ok: v.literal(false), detail: v.string() }),
-);
-
-export type Sending = { apiKey: string; fromEmail: string; fromName: string; saved: boolean };
-
-function fromEnvironment(): Omit<Sending, "saved"> | null {
-  const apiKey = process.env.TOSEND_API_KEY?.trim();
-  const fromEmail = process.env.EMAIL_FROM?.trim();
-  if (!apiKey || !fromEmail) return null;
-  return { apiKey, fromEmail, fromName: process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME };
-}
-
-/** Only for tests: points the app at a stand-in for toSend. */
-export const apiBase = () => process.env.TOSEND_API_URL?.trim() || undefined;
 
 /** Whether email is set up at all. Public: the sign-in page asks before offering a reset. */
 export const status = query({
@@ -97,46 +73,8 @@ export async function emailConfigured(ctx: QueryCtx): Promise<boolean> {
  * notification settings (convex/notifications.ts).
  */
 export const get = query({
-  args: { organizationId: v.string() },
-  handler: async (ctx, args) => {
-    const { role } = await requireMember(ctx, args.organizationId);
-    const environment = fromEnvironment();
-    if (environment) {
-      return {
-        configured: true,
-        source: "deployment" as const,
-        fromEmail: environment.fromEmail,
-        fromName: environment.fromName,
-        apiKeyHint: null,
-        failing: null,
-        canEdit: false,
-      };
-    }
-    const saved = await ctx.db.query("emailConnections").first();
-    // The hosted edition sends from the operator's account, so teams there set nothing.
-    const mayManage = getEdition() === "self-hosted" && MANAGER_ROLES.includes(role);
-    if (!saved) {
-      return {
-        configured: false,
-        source: null,
-        fromEmail: null,
-        fromName: null,
-        apiKeyHint: null,
-        failing: null,
-        canEdit: mayManage,
-      };
-    }
-    const own = saved.organizationId === args.organizationId;
-    return {
-      configured: true,
-      source: own ? ("settings" as const) : ("deployment" as const),
-      fromEmail: saved.fromEmail,
-      fromName: saved.fromName ?? DEFAULT_APP_NAME,
-      apiKeyHint: own ? saved.apiKeyHint : null,
-      failing: own && saved.status === "failing" ? saved.lastError : null,
-      canEdit: mayManage && own,
-    };
-  },
+  args: getArgs,
+  handler: (ctx, args) => emailSettings(ctx, args),
 });
 
 /**
@@ -144,55 +82,9 @@ export const get = query({
  * key encrypted. Leaving the key empty keeps the saved one. Owners and admins only.
  */
 export const connect = action({
-  args: {
-    organizationId: v.string(),
-    apiKey: v.string(),
-    fromEmail: v.string(),
-    fromName: v.string(),
-  },
+  args: connectArgs,
   returns: outcome,
-  handler: async (ctx, args) => {
-    const { userId, saved } = await ctx.runQuery(internal.email.authorize, {
-      organizationId: args.organizationId,
-    });
-    const fromEmail = args.fromEmail.trim().toLowerCase();
-    const fromName = args.fromName.trim().slice(0, 60);
-    if (!isEmailAddress(fromEmail)) {
-      return {
-        ok: false as const,
-        detail: "Enter one email address, such as alerts@yourdomain.com.",
-      };
-    }
-    const typed = args.apiKey.trim();
-    const apiKey = typed || (saved ? await decryptSecret(saved.apiKeyCipher) : "");
-    if (!apiKey) return { ok: false as const, detail: "Enter your toSend API key." };
-
-    const check = await checkKey(apiKey, {
-      timeoutMs: 15_000,
-      baseUrl: apiBase(),
-    });
-    if (!check.ok) {
-      return {
-        ok: false as const,
-        detail:
-          check.reason === "unauthorized"
-            ? "toSend did not accept this API key. Copy a sending key from your toSend dashboard."
-            : "toSend could not be reached. Try again in a minute.",
-      };
-    }
-    const problem = senderProblem(fromEmail, check.domains);
-    if (problem) return { ok: false as const, detail: problem };
-
-    await ctx.runMutation(internal.email.save, {
-      organizationId: args.organizationId,
-      apiKeyCipher: typed ? await encryptSecret(apiKey) : saved!.apiKeyCipher,
-      apiKeyHint: apiKey.slice(-4),
-      fromEmail,
-      fromName: fromName || undefined,
-      createdBy: userId,
-    });
-    return { ok: true as const };
-  },
+  handler: (ctx, args) => connectSending(ctx, args),
 });
 
 /** Sends a test email to the person asking. Owners and admins only. */
@@ -253,13 +145,6 @@ export const send = internalAction({
     await deliver(ctx, sending, args);
   },
 });
-
-/** Where a link in an email goes, on this dashboard's own address. */
-export function siteUrl(path: string): string {
-  return `${(process.env.SITE_URL ?? "").replace(/\/+$/, "")}${path}`;
-}
-
-const SETTINGS_PATH = "/settings/notifications";
 
 /**
  * Emails an alert straight away to the members it is for who want that kind by email.
@@ -490,54 +375,8 @@ export const sendTrialReminder = internalAction({
  * trialTips.tipFor says it should still go (convex/trialTips.ts). Each goes once.
  */
 export const sendTrialTip = internalAction({
-  args: {
-    organizationId: v.string(),
-    tip: trialTip,
-    runId: v.optional(v.id("runs")),
-    // Moving previews of the clips, for the "clips ready" tip.
-    previews: v.optional(v.array(v.string())),
-  },
-  handler: async (ctx, args) => {
-    const sending = await loadSending(ctx);
-    if (!sending) return;
-    const found = await ctx.runQuery(internal.trialTips.tipFor, {
-      organizationId: args.organizationId,
-      tip: args.tip,
-    });
-    if (!found) return;
-    const branding = emailBranding(sending.fromName);
-    const name = found.name || undefined;
-    const composed =
-      args.tip === "thanks"
-        ? thanksEmail({ name, teamName: found.teamName, homeUrl: siteUrl("/") }, branding)
-        : await optOut(
-            trialTipEmail(
-              {
-                tip: args.tip === "come_back_later" ? "come_back" : args.tip,
-                name,
-                teamName: found.teamName,
-                uploadsUrl: siteUrl("/library"),
-                readyMadeUrl: siteUrl("/automations/new"),
-                ...(args.runId ? { runUrl: siteUrl(`/runs/${args.runId}`) } : {}),
-                ...(args.previews?.length ? { previews: args.previews } : {}),
-                buyUrl: buyUrl(),
-                homeUrl: siteUrl("/"),
-                settingsUrl: siteUrl(SETTINGS_PATH),
-              },
-              branding,
-            ),
-            found.userId,
-            args.organizationId,
-            "trial_tips",
-          );
-    const result = await deliver(ctx, sending, { to: found.email, ...composed });
-    if (result.ok) {
-      await ctx.runMutation(internal.trialTips.recordSent, {
-        organizationId: args.organizationId,
-        tip: args.tip,
-      });
-    }
-  },
+  args: sendTrialTipArgs,
+  handler: (ctx, args) => sendTrialTipEmail(ctx, args),
 });
 
 export const trialReminderFor = internalQuery({
@@ -618,94 +457,9 @@ export const alertRecipients = internalQuery({
 
 /** What goes in one member's daily summary, and where it is sent. */
 export const digestFor = internalQuery({
-  args: { preferenceId: v.id("notificationPreferences"), since: v.number(), until: v.number() },
-  handler: async (ctx, args) => {
-    const preference = await ctx.db.get(args.preferenceId);
-    if (!preference) return null;
-    const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
-      organizationId: preference.organizationId,
-    });
-    const member = team.members.find((candidate) => candidate.userId === preference.userId);
-    if (!member) return null;
-    const alerts = await ctx.db
-      .query("alerts")
-      .withIndex("by_organization", (q) =>
-        q
-          .eq("organizationId", preference.organizationId)
-          .gt("_creationTime", args.since)
-          .lte("_creationTime", args.until),
-      )
-      .take(500);
-    const items: DigestItem[] = [];
-    for (const alert of alerts) {
-      if (!isFor(alert, member.userId)) continue;
-      if (!wants(preference, alert.kind, "email")) continue;
-      // Those were emailed when they happened.
-      if (emailsRightAway(preference, alert.kind)) continue;
-      items.push({ ...digestLine(alert), url: siteUrl(alertHref(alert)) });
-    }
-    return {
-      email: member.email,
-      userId: member.userId,
-      organizationId: preference.organizationId,
-      teamName: team.teamName,
-      items,
-    };
-  },
+  args: digestForArgs,
+  handler: (ctx, args) => digestForPerson(ctx, args),
 });
-
-function digestLine(alert: Doc<"alerts">): Omit<DigestItem, "url"> {
-  switch (alert.kind) {
-    case "mention":
-      return {
-        title: `${alert.from ?? "Someone"} mentioned you in ${alert.automationName}`,
-        detail: alert.message,
-      };
-    case "agent_answer":
-      return {
-        title: `The agent answered you in ${alert.automationName}`,
-        detail: alert.message,
-      };
-    case "ready_for_review":
-      return {
-        title: `${alert.stepName ?? "A deliverable"} in ${alert.automationName} is ready for review`,
-      };
-    case "client_feedback":
-      return {
-        title: `${alert.from ?? "A client"} left feedback on ${alert.automationName}`,
-        detail: alert.message,
-      };
-    case "approval_timed_out":
-      return {
-        title: `${alert.automationName}: an approval ran out of time`,
-        detail: alert.message,
-      };
-    case "clip_finished":
-      return { title: `${alert.automationName} finished`, detail: alert.message };
-    case "footage_problem":
-      return {
-        title: `${alert.automationName}: footage needs another look`,
-        detail: alert.message.split("\n")[0],
-      };
-    case "rights_ending":
-      return {
-        title: alert.stepName
-          ? `${alert.automationName}'s rights for ${alert.stepName} end soon`
-          : `Usage rights for ${alert.automationName} end soon`,
-        detail: alert.message,
-      };
-    case "approval_waiting":
-      return {
-        title: `${alert.automationName} is waiting for your approval`,
-        detail: alert.message,
-      };
-    default:
-      return {
-        title: `${alert.automationName} failed`,
-        detail: `${alert.stepName ? `${alert.stepName}: ` : ""}${explainFailure(alert.message).reason}`,
-      };
-  }
-}
 
 export const save = internalMutation({
   args: {
@@ -734,31 +488,6 @@ export const recordOutcome = internalMutation({
     await ctx.db.patch(existing._id, { status: next, lastError: args.error });
   },
 });
-
-export async function loadSending(ctx: ActionCtx): Promise<Sending | null> {
-  const environment = fromEnvironment();
-  if (environment) return { ...environment, saved: false };
-  const row = await ctx.runQuery(internal.email.saved, {});
-  if (!row) return null;
-  return {
-    apiKey: await decryptSecret(row.apiKeyCipher),
-    fromEmail: row.fromEmail,
-    fromName: row.fromName ?? DEFAULT_APP_NAME,
-    saved: true,
-  };
-}
-
-/** An email people can opt out of, with its one-click unsubscribe for this person. */
-async function optOut(
-  email: Composed,
-  userId: string,
-  organizationId: string,
-  scope: UnsubscribeScope,
-): Promise<Composed> {
-  if (!process.env.CONVEX_SITE_URL || !process.env.BETTER_AUTH_SECRET) return email;
-  const token = await unsubscribeToken({ userId, organizationId, scope });
-  return withUnsubscribe(email, unsubscribeUrl(token));
-}
 
 /**
  * Switches off what an unsubscribe link names: one kind of email, or every alert email
@@ -814,33 +543,3 @@ export const recordProblem = internalMutation({
     await noteProblem(ctx, email, args.kind);
   },
 });
-
-/** Sends, and keeps the saved connection's state in step so Settings can say what is wrong. */
-async function deliver(
-  ctx: ActionCtx,
-  sending: Sending,
-  message: {
-    to: string;
-    subject: string;
-    text: string;
-    html: string;
-    headers?: Record<string, string>;
-    replyTo?: string;
-  },
-): Promise<SendResult> {
-  const result = await sendEmail(
-    sending.apiKey,
-    { email: sending.fromEmail, name: sending.fromName },
-    message,
-    { timeoutMs: 20_000, baseUrl: apiBase() },
-  );
-  if (!result.ok) console.error(`Email "${message.subject}" was not sent: ${result.detail}`);
-  // A busy moment or one refused address says nothing about the setup.
-  const lasting = !result.ok && ["unauthorized", "billing", "domain"].includes(result.reason);
-  if (sending.saved && (result.ok || lasting)) {
-    await ctx.runMutation(internal.email.recordOutcome, {
-      error: result.ok ? null : failureText(result.reason, result.detail),
-    });
-  }
-  return result;
-}

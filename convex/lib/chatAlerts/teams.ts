@@ -10,7 +10,7 @@
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import type { ActionCtx } from "../../_generated/server";
-import { botToken } from "../../microsoftTeams";
+import { botToken } from "../microsoftTeamsApp/channels";
 import { DEFAULT_BOT_NAME } from "../teamsApp";
 import type { AgentToolAskSetting } from "@takewon/automation-core";
 import { actionIdFor } from "./chatFormats";

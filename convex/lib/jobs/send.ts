@@ -8,11 +8,11 @@ import type { Doc } from "../../_generated/dataModel";
 import { type ActionCtx, type MutationCtx } from "../../_generated/server";
 import { decryptSecret } from "../crypto";
 
-import { googleMeetDownloadHeaders } from "../../googleMeet";
+import { googleMeetDownloadHeaders } from "../googleMeetApp/tokens";
 
-import { googleDriveDownloadHeaders } from "../../googleDrive";
+import { googleDriveDownloadHeaders } from "../googleDriveApp/tokens";
 import { downloadUrlFor as oneDriveDownloadUrlFor } from "../../oneDriveFiles";
-import { downloadHeadersFor } from "../../zoom";
+import { downloadHeadersFor } from "../zoomApp/tokens";
 import { downloadUrlFor as dropboxDownloadUrlFor } from "../dropboxApi";
 import { downloadUrlFor } from "../microsoftGraph";
 

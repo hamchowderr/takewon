@@ -39,7 +39,7 @@ import {
   putFolder,
 } from "./lib/bucket";
 import { AD_FILES_NAME, type AdFile, adFilesCsv, adFolder, takeFolder } from "./lib/adFiles";
-import { checkUploadSize, prepareSend, sendPlanValidator } from "./storage";
+import { checkUploadSize, prepareSend, sendPlanValidator } from "./lib/uploads/send";
 import {
   FINISHED_FOLDER,
   MAX_OBJECTS,

@@ -1,119 +1,37 @@
-import { supportReplyEmail, supportTicketEmail, DEFAULT_APP_NAME } from "@takewon/email";
+import { supportReplyEmail } from "@takewon/email";
 import type { Ticket } from "convex-support-tickets";
 import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
-import { type MutationCtx, internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
-import { type Caller, getCaller } from "./lib/caller";
-import { limiter, waitLabel } from "./lib/limits";
-import { callerIsOperator, operatorEmails, requireOperator } from "./lib/operator";
-import { stepLogOf, support } from "./lib/support";
-import { isSupportCategory, type SupportVia } from "./lib/supportCategories";
+import { getCaller } from "./lib/caller";
+import { callerIsOperator, requireOperator } from "./lib/operator";
+import { support } from "./lib/support";
+import { isSupportCategory } from "./lib/supportCategories";
+import {
+  HELP_PATH,
+  siteUrl,
+  branding,
+  signedIn,
+  spend,
+  ownTicket,
+  tellOperator,
+} from "./lib/supportTickets/common";
+import { openRequest } from "./lib/supportTickets/open";
+import {
+  customerView,
+  customerTicket,
+  shownMessage,
+  staffTicket,
+  staffView,
+} from "./lib/supportTickets/views";
 
 // Support tickets. Customers ask for help from the Get help page (/help) and see the
 // answers there; whoever runs this copy (the operator, OPERATOR_EMAILS) answers from the
 // Support page under Admin (/admin/support). The tickets themselves live in the
 // convex-support-tickets component (packages/support-tickets); this file decides who
 // may see and do what, and sends the emails. support@takewon.com stays a backup way in.
-
-const HELP_PATH = "/help";
-const ADMIN_PATH = "/admin/support";
-
-function siteUrl(path: string): string {
-  return `${(process.env.SITE_URL ?? "").replace(/\/+$/, "")}${path}`;
-}
-
-const branding = () => ({ appName: process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME });
-
-async function signedIn(ctx: Parameters<typeof getCaller>[0]): Promise<Caller> {
-  const caller = await getCaller(ctx);
-  if (!caller) throw new ConvexError({ code: "unauthenticated", message: "Sign in first." });
-  return caller;
-}
-
-async function spend(ctx: MutationCtx, userId: string) {
-  const status = await limiter.limit(ctx, "supportMessage", { key: userId });
-  if (!status.ok) {
-    throw new ConvexError({
-      code: "rate_limited",
-      message: `That's a lot of messages at once. Try again ${waitLabel(status.retryAfter)}.`,
-    });
-  }
-}
-
-/** The caller's own ticket, or "not found": nobody learns whether someone else's exists. */
-async function ownTicket(ctx: Parameters<typeof getCaller>[0], ticketId: string) {
-  const caller = await signedIn(ctx);
-  const found = await support.get(ctx, ticketId).catch(() => null);
-  if (!found || found.ticket.requesterId !== caller._id) {
-    throw new ConvexError({ code: "not_found", message: "That request is gone." });
-  }
-  return { caller, found };
-}
-
-/** What a customer sees of a ticket in their list: no notes, no context. */
-function customerView(ticket: Ticket) {
-  return {
-    id: ticket._id,
-    number: ticket.number,
-    subject: ticket.subject,
-    status: ticket.status,
-    preview: ticket.preview,
-    lastMessageAt: ticket.lastMessageAt,
-    answered: ticket.lastPublicFrom === "staff",
-    unread: ticket.customerUnread,
-    category: ticket.category ?? null,
-    via: ticket.via ?? null,
-    // The Factory reported the problem fixed (see factory.ts).
-    fixed: ticket.handoffStatus === "fixed",
-  };
-}
-
-const customerTicket = v.object({
-  id: v.string(),
-  number: v.number(),
-  subject: v.string(),
-  status: v.union(v.literal("open"), v.literal("closed")),
-  preview: v.string(),
-  lastMessageAt: v.number(),
-  answered: v.boolean(),
-  unread: v.boolean(),
-  category: v.union(v.null(), v.string()),
-  via: v.union(v.null(), v.string()),
-  fixed: v.boolean(),
-});
-
-const shownMessage = v.object({
-  id: v.string(),
-  at: v.number(),
-  from: v.union(v.literal("customer"), v.literal("staff")),
-  authorName: v.string(),
-  body: v.string(),
-  private: v.boolean(),
-});
-
-/** Emails the operator about a new request or a new message on one. */
-async function tellOperator(
-  ctx: MutationCtx,
-  args: { kind: "new" | "message"; ticket: Ticket; from: string; body: string },
-) {
-  const message = supportTicketEmail(
-    {
-      kind: args.kind,
-      number: args.ticket.number,
-      subject: args.ticket.subject,
-      from: args.from,
-      teamName: args.ticket.context?.team,
-      body: args.body,
-      ticketUrl: siteUrl(`${ADMIN_PATH}?ticket=${args.ticket._id}`),
-    },
-    branding(),
-  );
-  for (const to of operatorEmails()) {
-    await ctx.scheduler.runAfter(0, internal.email.send, { to, ...message });
-  }
-}
 
 // ---------------------------------------------------------------------------------------
 // The customer's side: the Get help page.
@@ -169,81 +87,6 @@ export const conversation = query({
     };
   },
 });
-
-/** The person asking, as a request needs them. */
-type Asker = { _id: string; name: string; email: string };
-
-/**
- * Opens a request for someone on a team. Keeps the team, the page they were on and the
- * team's latest runs with it, so support doesn't have to ask. Used by the Get Help form,
- * by the assistant in chat (as the person) and by AI apps over MCP.
- */
-async function openRequest(
-  ctx: MutationCtx,
-  asker: Asker,
-  args: {
-    organizationId: string;
-    subject: string;
-    body: string;
-    category?: string;
-    via?: SupportVia;
-    page?: string;
-    browser?: string;
-    /** A problem report: keeps the latest failed run's id and step log. */
-    problem?: boolean;
-  },
-) {
-  await spend(ctx, asker._id);
-  const teams = await ctx.runQuery(components.betterAuth.members.teamsFor, {
-    userId: asker._id,
-  });
-  const team = teams.find((each) => each.id === args.organizationId);
-  const latest = await ctx.db
-    .query("runs")
-    .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-    .order("desc")
-    .first();
-  const failed = await ctx.db
-    .query("runs")
-    .withIndex("by_organization_and_status", (q) =>
-      q.eq("organizationId", args.organizationId).eq("status", "failed"),
-    )
-    .order("desc")
-    .first();
-  const context: Record<string, string> = {};
-  if (team) context.team = team.name;
-  if (args.page) context.page = args.page.slice(0, 300);
-  if (args.browser) context.browser = args.browser.slice(0, 300);
-  // Support can't open a team's runs, so the facts that matter travel with the request.
-  if (latest) {
-    context.latestRun = `${latest.automationName}: ${latest.status} (${latest._id})`;
-  }
-  if (failed) {
-    context.latestFailedRun = `${failed.automationName} (${failed._id})${failed.error ? `: ${failed.error.slice(0, 300)}` : ""}`;
-    if (args.problem) {
-      context.failedRunId = failed._id;
-      context.stepLog = await stepLogOf(ctx, failed);
-    }
-  }
-
-  const opened = await support.open(ctx, {
-    requester: { id: asker._id, name: asker.name || asker.email, email: asker.email },
-    scope: args.organizationId,
-    subject: args.subject,
-    body: args.body,
-    // Anything not on the list (an older screen, a guess) is filed as "Something else".
-    category: isSupportCategory(args.category) ? args.category : "other",
-    ...(args.via ? { via: args.via } : {}),
-    context,
-  });
-  const ticket = (await support.get(ctx, opened.ticketId))!.ticket;
-  await tellOperator(ctx, { kind: "new", ticket, from: ticket.requesterName, body: args.body });
-  return {
-    ticketId: opened.ticketId,
-    number: opened.number,
-    address: `${HELP_PATH}?ticket=${opened.ticketId}`,
-  };
-}
 
 const opened = v.object({ ticketId: v.string(), number: v.number(), address: v.string() });
 
@@ -366,67 +209,6 @@ export const markRead = mutation({
 
 // ---------------------------------------------------------------------------------------
 // The operator's side: the Support page under Admin.
-
-const staffTicket = v.object({
-  id: v.string(),
-  number: v.number(),
-  subject: v.string(),
-  status: v.union(v.literal("open"), v.literal("closed")),
-  requesterName: v.string(),
-  requesterEmail: v.string(),
-  team: v.union(v.null(), v.string()),
-  preview: v.string(),
-  lastMessageAt: v.number(),
-  waitingOnUs: v.boolean(),
-  unread: v.boolean(),
-  category: v.union(v.null(), v.string()),
-  via: v.union(v.null(), v.string()),
-  factory: v.union(
-    v.null(),
-    v.object({
-      status: v.union(v.literal("sent"), v.literal("fixed")),
-      summary: v.string(),
-      sentAt: v.number(),
-      sentByName: v.string(),
-      beadId: v.union(v.null(), v.string()),
-      reason: v.union(v.null(), v.string()),
-      fixedAt: v.union(v.null(), v.number()),
-    }),
-  ),
-});
-
-/** Where a request stands with the Factory, for the platform admin. */
-function factoryView(ticket: Ticket) {
-  if (!ticket.handoffStatus || !ticket.handoff) return null;
-  return {
-    status: ticket.handoffStatus,
-    summary: ticket.handoff.summary,
-    sentAt: ticket.handoff.sentAt,
-    sentByName: ticket.handoff.sentByName,
-    beadId: ticket.handoff.workId ?? null,
-    reason: ticket.handoff.reason ?? null,
-    fixedAt: ticket.handoff.fixedAt ?? null,
-  };
-}
-
-function staffView(ticket: Ticket) {
-  return {
-    id: ticket._id,
-    number: ticket.number,
-    subject: ticket.subject,
-    status: ticket.status,
-    requesterName: ticket.requesterName,
-    requesterEmail: ticket.requesterEmail,
-    team: ticket.context?.team ?? null,
-    preview: ticket.preview,
-    lastMessageAt: ticket.lastMessageAt,
-    waitingOnUs: ticket.status === "open" && ticket.lastPublicFrom === "customer",
-    unread: ticket.staffUnread,
-    category: ticket.category ?? null,
-    via: ticket.via ?? null,
-    factory: factoryView(ticket),
-  };
-}
 
 /**
  * Open or closed requests, the latest first, with how many are open and unread and how
