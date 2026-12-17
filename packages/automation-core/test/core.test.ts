@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getStep } from "@takewon/step-catalog";
+import { getStep, HOOK_TITLE_STEP } from "@takewon/step-catalog";
 import {
   fileFamily,
   STARTER_CATEGORIES,
@@ -271,7 +271,8 @@ describe("Old Talk To Posts", () => {
       ["chapters_1", "moments_1"],
       ["moments_1", "follow_1"],
       ["follow_1", "caption_1"],
-      ["caption_1", "loudness_1"],
+      ["caption_1", "hook_1"],
+      ["hook_1", "loudness_1"],
       ["chapters_1", "transcribe_1"],
     ]);
   });
@@ -285,6 +286,23 @@ describe("Old Talk To Posts", () => {
     ).toMatchObject({
       loudness: -14,
     });
+  });
+
+  it("writes each clip's own title across its first 3 seconds, over the captions", () => {
+    const hook = talk.nodes.find((node) => node.id === "hook_1")!;
+    expect(hook.stepId).toBe(HOOK_TITLE_STEP);
+    const step = getStep(HOOK_TITLE_STEP)!;
+    expect(step.clipInputs).toEqual({ title: "clip_title" });
+    expect(step.input.parse({ ...hook.input, video_url: "https://x.test/a.mp4" })).toMatchObject({
+      seconds: 3,
+    });
+  });
+
+  it("puts no hook title on the other ready-mades", () => {
+    const others = STARTERS.filter((starter) => starter.id !== "old-talk-to-posts");
+    expect(
+      others.filter((starter) => starter.nodes.some((node) => node.stepId === HOOK_TITLE_STEP)),
+    ).toEqual([]);
   });
 
   it("writes a carousel from the whole talk, on its own branch", () => {
