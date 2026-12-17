@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
-import { enqueueJob } from "./lib/queue";
+import { enqueueJob, pump, waitReason } from "./lib/queue";
 import { addPerson, addTeam, backend } from "./test.setup";
 import { connectToolkit } from "./test.toolkit";
 
@@ -56,6 +56,36 @@ describe("a Transcribe job on a file already transcribed", () => {
     expect(reused.result).toEqual(TRANSCRIPT);
     expect(reused.outputs).toEqual(["https://r2.example/x.srt"]);
     expect(toolkit).not.toHaveBeenCalled();
+  });
+
+  test("gives back its place in the team's queue, so later jobs are not held up", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}")),
+    );
+    const { t, salt, maya, job } = await setUp();
+    // One job at a time, as a team on the shared toolkit has: a place kept would block it.
+    await t.run((ctx) =>
+      ctx.db.insert("teamSettings", { organizationId: salt, maxParallelJobs: 1 }),
+    );
+    const again = await t.run(async (ctx) => {
+      const queued = await enqueueJob(ctx, {
+        organizationId: salt,
+        stepId: "media-transcribe",
+        input: { media_url: `${TALK}?X-Amz-Signature=f`, language: "en" },
+        createdBy: maya.id,
+      });
+      if (!queued.ok) throw new Error(queued.message);
+      // As a run starting a step does: the job is put in line in the same mutation.
+      await pump(ctx, salt);
+      return queued.jobId;
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const reused = await job(again);
+    expect(reused.status).toBe("done");
+    expect(reused.queueItemId).toBeUndefined();
+    expect(await t.run((ctx) => waitReason(ctx, salt))).toBeNull();
   });
 
   test("in another language is transcribed again", async () => {
