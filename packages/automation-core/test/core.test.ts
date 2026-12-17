@@ -229,7 +229,7 @@ describe("the ready-made list", () => {
   });
 
   it("has every ready-made step and the researched workflows", () => {
-    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(46);
+    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(47);
     expect(STARTERS.filter((starter) => starter.group === "recipe")).toHaveLength(49);
   });
 
@@ -252,6 +252,29 @@ describe("Lyric Video With Highlighted Words", () => {
       ["cover_1", "approval"],
       ["approval", "caption_1"],
     ]);
+  });
+});
+
+describe("Old Talk To Posts", () => {
+  const talk = STARTERS.find((starter) => starter.id === "old-talk-to-posts")!;
+
+  it("starts only on videos of 10 minutes or more", () => {
+    expect(talk.trigger).toEqual({ kind: "upload", fileType: "video", minSeconds: 600 });
+  });
+
+  it("cuts five moments that follow the speaker before captions, beside a transcript", () => {
+    expect(talk.nodes.find((node) => node.id === "moments_1")?.input).toMatchObject({ count: 5 });
+    expect(talk.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ["chapters_1", "moments_1"],
+      ["moments_1", "follow_1"],
+      ["follow_1", "caption_1"],
+      ["chapters_1", "transcribe_1"],
+    ]);
+  });
+
+  it("writes a carousel from the whole talk, on its own branch", () => {
+    const carousel = talk.nodes.find((node) => node.kind === "carousel")!;
+    expect(talk.edges.some((edge) => [edge.source, edge.target].includes(carousel.id))).toBe(false);
   });
 });
 
