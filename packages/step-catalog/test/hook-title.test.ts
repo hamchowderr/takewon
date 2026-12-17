@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   getStep,
   HOOK_TITLE_STEP,
+  hookLayout,
   hookLines,
   StepSetupError,
   userInputJsonSchema,
@@ -147,4 +148,23 @@ describe.skipIf(!hasFfmpeg)("Hook Title At The Start on a real FFmpeg", () => {
     ]).toString();
     expect(streams).toContain("audio");
   }, 120_000);
+});
+
+describe("hookLayout", () => {
+  it("keeps a tall clip's title below the apps' buttons and inside the width", () => {
+    const layout = hookLayout("Profit is not the purpose of your business", 1080, 1920);
+    expect(layout.top).toBe(Math.round(1920 * 0.13));
+    expect(layout.size).toBeLessThanOrEqual(Math.round(1920 * 0.042));
+    const widest = Math.max(...layout.lines.map((line) => line.length));
+    expect(widest * layout.size * 0.55).toBeLessThanOrEqual(1080 * 0.84 + 1);
+  });
+
+  it("uses longer lines and a higher place on a wide clip", () => {
+    const words = "Why picking a niche beats chasing every client";
+    const wide = hookLayout(words, 1920, 1080);
+    const tall = hookLayout(words, 1080, 1920);
+    expect(wide.lines.length).toBeLessThanOrEqual(tall.lines.length);
+    expect(wide.top).toBe(Math.round(1080 * 0.07));
+    expect(wide.step).toBeGreaterThan(wide.size);
+  });
 });

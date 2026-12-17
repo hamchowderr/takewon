@@ -102,6 +102,25 @@ export function hookLines(title: string, longest: number): string[] {
   return kept;
 }
 
+/**
+ * Where the title's lines sit on a video of this size. About 0.55 of a font size per letter,
+ * so the widest line fills about 84% of the width, never taller than a phone keeps readable
+ * without covering the face; below the top of a tall clip, where the apps put their own
+ * buttons and tabs.
+ */
+export function hookLayout(words: string, width: number, height: number) {
+  const tall = height >= width;
+  const lines = hookLines(words, tall ? LINE_TALL : LINE_WIDE);
+  const widest = Math.max(...lines.map((line) => line.length), 8);
+  const size = Math.round(
+    Math.min((width * 0.84) / (widest * 0.55), tall ? height * 0.042 : height * 0.075),
+  );
+  const pad = Math.max(4, Math.round(size * 0.28));
+  const step = size + pad * 2 + Math.round(size * 0.12);
+  const top = Math.round(height * (tall ? 0.13 : 0.07));
+  return { lines, size, pad, step, top };
+}
+
 export const hookTitleRecipes: StepDefinition[] = [
   {
     ...editStep({
@@ -150,20 +169,7 @@ export const hookTitleRecipes: StepDefinition[] = [
             "The video's size could not be read, so the title cannot be fitted to it.",
           );
         }
-        const { width, height } = video;
-        const tall = height >= width;
-        const longest = tall ? LINE_TALL : LINE_WIDE;
-        const lines = hookLines(words, longest);
-        const widest = Math.max(...lines.map((line) => line.length), 8);
-        // About 0.55 of a font size per letter, so the widest line fills about 84% of the width,
-        // never taller than a phone keeps readable without covering the face.
-        const size = Math.round(
-          Math.min((width * 0.84) / (widest * 0.55), tall ? height * 0.042 : height * 0.075),
-        );
-        const pad = Math.max(4, Math.round(size * 0.28));
-        const step = size + pad * 2 + Math.round(size * 0.12);
-        // Below the top of a tall clip, where the apps put their own buttons and tabs.
-        const top = Math.round(height * (tall ? 0.13 : 0.07));
+        const { size, pad, step, top, lines } = hookLayout(words, video.width, video.height);
         const wordsColour = b.text_color || wordsColourOn(b.box_color);
         const until = Math.round(b.seconds * 1000) / 1000;
         const drawn = lines.map(
