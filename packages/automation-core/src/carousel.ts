@@ -1,5 +1,6 @@
 import {
   CAROUSEL_LAYOUT_IDS,
+  CAROUSEL_NUMBER_MAX,
   type CarouselLayout,
   type CarouselSize,
   MAX_CAROUSEL_SLIDES,
@@ -107,7 +108,8 @@ export function carouselPicksFrom(answer: unknown): CarouselPick[] {
             .filter(Boolean)
             .slice(0, 6)
         : [],
-      number: str(one.number, 12),
+      // Never cut: a figure too long to show big becomes a text slide (carouselFromPicks).
+      number: str(one.number, 200),
       said: str(one.said, 2000),
     };
     return pick.said && (pick.title || pick.items.length > 0 || pick.number) ? pick : null;
@@ -179,7 +181,12 @@ function checkedSlide(
     return null;
   }
   if (pick.kind === "list" && pick.items.length === 0) return null;
-  const slide: PlannedSlide = { kind: pick.kind, at: saidWords[0]!.start };
+  const at = saidWords[0]!.start;
+  // A figure too long to show big ("$500 to $1,000") is shown whole as a text slide.
+  if (pick.kind === "number" && pick.number.length > CAROUSEL_NUMBER_MAX) {
+    return { kind: "point", at, title: pick.number, ...(pick.title ? { body: pick.title } : {}) };
+  }
+  const slide: PlannedSlide = { kind: pick.kind, at };
   if (pick.title) slide.title = pick.title;
   if (pick.body && pick.kind !== "quote") slide.body = pick.body;
   if (pick.kind === "list") slide.items = pick.items;
