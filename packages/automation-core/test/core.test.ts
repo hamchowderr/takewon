@@ -288,6 +288,17 @@ describe("Old Talk To Posts", () => {
     });
   });
 
+  it("skips moments on crowded slides and shows a slide whole instead of cropping it", () => {
+    const moments = talk.nodes.find((node) => node.id === "moments_1")!;
+    expect(momentSettings(moments.input).skipCrowded).toBe(true);
+    const follow = talk.nodes.find((node) => node.id === "follow_1")!;
+    const step = getStep(follow.stepId!)!;
+    expect(step.input.parse({ ...follow.input, video_url: "https://x.test/a.mp4" })).toMatchObject({
+      screens: "fit",
+      follow: "speaker",
+    });
+  });
+
   it("writes each clip's own title in the captions' place for its first 3 seconds", () => {
     const hook = talk.nodes.find((node) => node.id === "hook_1")!;
     expect(hook.stepId).toBe(HOOK_TITLE_STEP);

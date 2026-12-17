@@ -119,6 +119,56 @@ describe("sending files one at a time", () => {
     expect(s.inFlight()).toEqual({});
   });
 
+  test("a failed file is handed back with the reason, to send again", async () => {
+    const s = steps();
+    const onFailed = vi.fn();
+    const bad = sendable("bad.mp4", async () => {
+      throw new Error("CORS");
+    });
+    await sendEach([bad], { ...s.steps, onFailed });
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    const [failed] = onFailed.mock.calls[0];
+    expect(failed.file).toBe(bad);
+    expect(failed.reason).toMatch(/CORS rule allows PUT/);
+    expect(s.steps.remove).toHaveBeenCalledWith("id-bad.mp4");
+  });
+
+  test("the backend's own reason is shown when it gives one", async () => {
+    const s = steps();
+    const onFailed = vi.fn();
+    await sendEach(
+      [
+        sendable("big.mp4", async () => {
+          throw Object.assign(new Error("x"), { data: { message: "Files can be up to 4.9 TB." } });
+        }),
+      ],
+      { ...s.steps, onFailed },
+    );
+    expect(onFailed.mock.calls[0][0].reason).toBe("Files can be up to 4.9 TB.");
+  });
+
+  test("in the desktop app, a failed file is written to its log file", async () => {
+    const invoke = vi.fn().mockResolvedValue(null);
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
+    try {
+      const s = steps();
+      await sendEach(
+        [
+          sendable("bad.mp4", async () => {
+            throw new Error("Network error");
+          }),
+        ],
+        { ...s.steps, onFailed: vi.fn() },
+      );
+      expect(invoke).toHaveBeenCalledWith("write_log", {
+        level: "error",
+        message: "upload id-bad.mp4 failed: bad.mp4 (1 bytes): Network error",
+      });
+    } finally {
+      delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    }
+  });
+
   test("a file stopped part way is kept, not removed", async () => {
     const s = steps();
     await sendEach(

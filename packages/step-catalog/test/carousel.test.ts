@@ -190,6 +190,10 @@ describe("slidesProblem", () => {
     );
     expect(slidesProblem(Array(21).fill({ kind: "point", title: "x" }))).toMatch(/at most 20/);
     expect(slidesProblem([{ kind: "point", title: "x", image: "upload:abc" }])).toMatch(/https/);
+    // A figure too long to show big is refused whole, never cut.
+    const range = readSlides("Number: $500 to $1,000\nA clip");
+    expect(range[0]!.number).toBe("$500 to $1,000");
+    expect(slidesProblem(range)).toMatch(/number is too long/);
     expect(slidesProblem(readSlides(SAMPLE))).toBeNull();
   });
 });

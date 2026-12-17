@@ -65,6 +65,17 @@ describe("the Best Moments step's settings", () => {
     expect(screen.getByText("Room before and after")).toBeTruthy();
     expect(screen.getByText("Skip moments already picked from the same video")).toBeTruthy();
   });
+
+  test("can skip moments on crowded slides, off unless switched on", () => {
+    const onChange = panel(MOMENTS);
+    fireEvent.click(screen.getByText("More options"));
+    const crowded = screen.getByLabelText("Skip moments on slides too crowded to read on a phone");
+    expect(crowded.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(crowded);
+    expect(onChange).toHaveBeenLastCalledWith({
+      input: { platform: "TikTok", skipCrowded: true },
+    });
+  });
 });
 
 describe("the Chapters step's settings", () => {

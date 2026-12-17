@@ -1,6 +1,10 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { teamAgentContentValidator, toolSettingValidator } from "./validators";
+import {
+  agentHealthStatusValidator,
+  teamAgentContentValidator,
+  toolSettingValidator,
+} from "./validators";
 
 export const agentTables = {
   // A team's own agent (Settings > Agent > Instructions And Skills): the draft being
@@ -55,4 +59,19 @@ export const agentTables = {
     consentId: v.string(),
     lastUsedAt: v.number(),
   }).index("by_consent", ["consentId"]),
+
+  // Whether the agent server (AGENT_URL) answered its last check, every 5 minutes
+  // (convex/agentHealth.ts). One row; shown in Platform Admin, Servers.
+  agentHealth: defineTable({
+    address: v.union(v.null(), v.string()),
+    status: agentHealthStatusValidator,
+    checkedAt: v.number(),
+    // Checks in a row that failed at this address.
+    failures: v.number(),
+    reason: v.union(v.null(), v.string()),
+    lastAnsweredAt: v.union(v.null(), v.number()),
+    downSince: v.union(v.null(), v.number()),
+    // When the operator was emailed that it went down; cleared once it answers again.
+    alertedAt: v.union(v.null(), v.number()),
+  }),
 };

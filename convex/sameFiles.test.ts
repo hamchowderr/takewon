@@ -129,6 +129,12 @@ async function addUpload(t: Backend, key: string, heard?: string, size = SIZE) {
         words,
         duration: 60,
       });
+      await ctx.db.insert("screenMaps", {
+        organizationId: TEAM,
+        source: `https://bucket.example/teams/${TEAM}/${key}`,
+        every: 2,
+        kinds: "ccsbb",
+      });
     }
     return { uploadId, itemId };
   });
@@ -175,6 +181,9 @@ describe("a file the team already has", () => {
         .collect(),
     );
     expect(frames.map((frame) => frame.time)).toEqual([12]);
+    // So does where its slides are.
+    const maps = await t.run((ctx) => ctx.db.query("screenMaps").collect());
+    expect(maps.find((row) => row.source.endsWith("/talk-copy.mp4"))?.kinds).toBe("ccsbb");
     const upload = await t.run((ctx) => ctx.db.get(again.uploadId));
     expect(upload?.sameAs).toBeDefined();
     expect(upload?.fingerprint).toMatch(new RegExp(`^${SIZE}:`));

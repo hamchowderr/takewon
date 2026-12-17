@@ -3,6 +3,7 @@ import {
   type AutomationEdge,
   type AutomationNode,
   costOfUsage,
+  crowdedStretches,
   guessCost,
   momentSettings,
   sourceKey,
@@ -19,10 +20,19 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
+  type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { advance, bookAgentRetry } from "./lib/runner";
-import { heardFrom, joinWords, keepWords, MAX_WORDS, splitWords, wordsFor } from "./lib/moments";
+import {
+  heardFrom,
+  joinWords,
+  keepWords,
+  MAX_WORDS,
+  screenMapOf,
+  splitWords,
+  wordsFor,
+} from "./lib/moments";
 import { finishPicking } from "./lib/pickFinish";
 import { carriedOutByOf, isPickKind, type PickStep, pickQuestion } from "./lib/pickAsk";
 import { motionPlanOf } from "./lib/motion";
@@ -118,7 +128,8 @@ async function videosToPick(
   node: AutomationNode,
   jobs: Doc<"jobs">[],
 ) {
-  const skipPicked = node.kind === "moments" && momentSettings(node.input).skipPicked;
+  const settings = node.kind === "moments" ? momentSettings(node.input) : null;
+  const skipPicked = settings?.skipPicked === true;
   const videos = [];
   for (const heard of heardFrom(jobs)) {
     const known = await wordsFor(ctx, organizationId, heard.url);
@@ -130,13 +141,16 @@ async function videosToPick(
           )
           .take(500)
       : [];
+    // Busy slides are left for the model to pick around, like parts already used.
+    const map = settings?.skipCrowded ? await screenMapOf(ctx, organizationId, heard.url) : null;
+    const crowded = map ? crowdedStretches(map) : [];
     videos.push({
       url: heard.url,
       duration: heard.duration ?? known?.duration ?? 0,
       wordsFile: heard.wordsFile,
       segments: known ? null : heard.segments,
       words: known ? splitWords(known.words) : null,
-      avoid: avoid.map(({ start, end }) => ({ start, end })),
+      avoid: [...avoid.map(({ start, end }) => ({ start, end })), ...crowded].slice(0, 500),
     });
   }
   return videos;
@@ -177,6 +191,8 @@ export const finishPick = internalMutation({
   args: {
     runStepId: v.id("runSteps"),
     answers: v.array(v.object({ url: v.string(), answer: v.string() })),
+    // The saved answers' keys: forgotten when the step fails on them, so a retry asks anew.
+    keys: v.optional(v.array(v.string())),
     error: v.optional(v.string()),
     // True when the failure may pass, so the step tries again while it has tries left.
     tryAgain: v.optional(v.boolean()),
@@ -195,8 +211,24 @@ export const finishPick = internalMutation({
       return;
     }
     await finishPicking(ctx, run, step, args.answers);
+    // An answer the step could not use is not kept: asked again, the model may do better.
+    if ((await ctx.db.get(step._id))?.status === "failed") {
+      await forgetAnswers(ctx, run.organizationId, args.keys ?? []);
+    }
   },
 });
+
+async function forgetAnswers(ctx: MutationCtx, organizationId: string, keys: string[]) {
+  for (const question of keys) {
+    const found = await ctx.db
+      .query("pickAnswers")
+      .withIndex("by_question", (q) =>
+        q.eq("organizationId", organizationId).eq("question", question),
+      )
+      .first();
+    if (found) await ctx.db.delete(found._id);
+  }
+}
 
 /** Saved answers to these questions (by SHA-256), from the last 30 days. */
 export const savedAnswers = internalQuery({
@@ -513,13 +545,14 @@ export const pick = internalAction({
     const loaded = await ctx.runQuery(internal.moments.loadPick, { runStepId: args.runStepId });
     if (!loaded) return;
     const finish = (
-      answers: { url: string; answer: string }[],
+      answers: { url: string; answer: string; key?: string }[],
       error?: string,
       tryAgain?: boolean,
     ) =>
       ctx.runMutation(internal.moments.finishPick, {
         runStepId: args.runStepId as Id<"runSteps">,
-        answers,
+        answers: answers.map(({ url, answer }) => ({ url, answer })),
+        keys: answers.flatMap(({ key }) => (key ? [key] : [])),
         ...(error !== undefined ? { error } : {}),
         ...(tryAgain ? { tryAgain } : {}),
       });
@@ -606,7 +639,7 @@ async function answerAll(
 ) {
   // What the answers asked this time really cost, in micros.
   let spent = 0;
-  const answers: { url: string; answer: string }[] = [];
+  const answers: { url: string; answer: string; key: string }[] = [];
   try {
     for (const question of questions) {
       let answer = saved.get(question.key);
@@ -619,7 +652,7 @@ async function answerAll(
           answers: [{ question: question.key, answer }],
         });
       }
-      answers.push({ url: question.url, answer });
+      answers.push({ url: question.url, answer, key: question.key });
     }
   } finally {
     if (questions.some(({ key }) => !saved.has(key))) {

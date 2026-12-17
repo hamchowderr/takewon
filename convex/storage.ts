@@ -33,6 +33,7 @@ import {
   bucketForFile,
   bucketOf,
   completeParts,
+  keyExists,
   presign,
   presignMany,
   signParts,
@@ -335,7 +336,13 @@ export async function joinPartsOf(
       message: "Every part has to be sent before the file can be put together.",
     });
   }
-  await completeParts(bucket, upload.key, partsUploadId, parts);
+  try {
+    await completeParts(bucket, upload.key, partsUploadId, parts);
+  } catch (error) {
+    // A join that outlasted the request may still have finished, and asking again then
+    // finds the parts gone: a file already whole in the bucket counts as joined.
+    if (!(await keyExists(bucket, upload.key).catch(() => false))) throw error;
+  }
   await ctx.runMutation(internal.storage.partsJoined, { uploadId: upload._id });
 }
 
