@@ -307,15 +307,57 @@ describe("Carousel From A Video", () => {
     expect(slides.at(-1)).not.toHaveProperty("image");
   });
 
-  test("makes no carousel when the hook cannot be found in what was said", async () => {
+  test("opens with the first point that holds up when the hook cannot be found", async () => {
     const sent = fakeServers({ ...ANSWER, hook: { title: "Hi", said: "words nobody said" } });
     const { t, start, runOf } = await setUp();
     const runId = await start();
     await settled(t);
-    const run = (await runOf(runId))!;
+    expect((await runOf(runId))!.status).toBe("done");
+    const [drawn] = carouselSent(sent);
+    expect(drawn!.body.slides).toMatchObject([
+      { kind: "hook", title: "Ask about success first" },
+      { kind: "number", number: "70%" },
+      { kind: "quote" },
+      { kind: "cta" },
+    ]);
+  });
+
+  test("an answer that makes no carousel is not kept, so running again asks anew", async () => {
+    const unsaid = { kind: "point", title: "Nothing", said: "words nobody said at all" };
+    const sent = fakeServers({
+      hook: { title: "Hi", said: "words nobody said" },
+      slides: [unsaid],
+    });
+    const { t, team, start, runOf } = await setUp();
+    const first = await start();
+    await settled(t);
+    const run = (await runOf(first))!;
     expect(run.status).toBe("failed");
-    expect(run.steps[0]!.error).toMatch(/No hook could be checked/);
+    expect(run.steps[0]!.error).toMatch(/No opening slide could be matched/);
     expect(carouselSent(sent)).toHaveLength(0);
+    const kept = await t.run((ctx) =>
+      ctx.db
+        .query("pickAnswers")
+        .filter((q) => q.eq(q.field("organizationId"), team))
+        .collect(),
+    );
+    expect(kept).toHaveLength(0);
+
+    const asked = () => sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`).length;
+    expect(asked()).toBe(1);
+    await start();
+    await settled(t);
+    expect(asked()).toBe(2);
+  });
+
+  test("an answer that made a carousel is kept, so running again costs nothing", async () => {
+    const sent = fakeServers(ANSWER);
+    const { t, start } = await setUp();
+    await start();
+    await settled(t);
+    await start();
+    await settled(t);
+    expect(sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`)).toHaveLength(1);
   });
 });
 

@@ -20,6 +20,7 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
+  type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { advance, bookAgentRetry } from "./lib/runner";
@@ -190,6 +191,8 @@ export const finishPick = internalMutation({
   args: {
     runStepId: v.id("runSteps"),
     answers: v.array(v.object({ url: v.string(), answer: v.string() })),
+    // The saved answers' keys: forgotten when the step fails on them, so a retry asks anew.
+    keys: v.optional(v.array(v.string())),
     error: v.optional(v.string()),
     // True when the failure may pass, so the step tries again while it has tries left.
     tryAgain: v.optional(v.boolean()),
@@ -208,8 +211,24 @@ export const finishPick = internalMutation({
       return;
     }
     await finishPicking(ctx, run, step, args.answers);
+    // An answer the step could not use is not kept: asked again, the model may do better.
+    if ((await ctx.db.get(step._id))?.status === "failed") {
+      await forgetAnswers(ctx, run.organizationId, args.keys ?? []);
+    }
   },
 });
+
+async function forgetAnswers(ctx: MutationCtx, organizationId: string, keys: string[]) {
+  for (const question of keys) {
+    const found = await ctx.db
+      .query("pickAnswers")
+      .withIndex("by_question", (q) =>
+        q.eq("organizationId", organizationId).eq("question", question),
+      )
+      .first();
+    if (found) await ctx.db.delete(found._id);
+  }
+}
 
 /** Saved answers to these questions (by SHA-256), from the last 30 days. */
 export const savedAnswers = internalQuery({
@@ -526,13 +545,14 @@ export const pick = internalAction({
     const loaded = await ctx.runQuery(internal.moments.loadPick, { runStepId: args.runStepId });
     if (!loaded) return;
     const finish = (
-      answers: { url: string; answer: string }[],
+      answers: { url: string; answer: string; key?: string }[],
       error?: string,
       tryAgain?: boolean,
     ) =>
       ctx.runMutation(internal.moments.finishPick, {
         runStepId: args.runStepId as Id<"runSteps">,
-        answers,
+        answers: answers.map(({ url, answer }) => ({ url, answer })),
+        keys: answers.flatMap(({ key }) => (key ? [key] : [])),
         ...(error !== undefined ? { error } : {}),
         ...(tryAgain ? { tryAgain } : {}),
       });
@@ -619,7 +639,7 @@ async function answerAll(
 ) {
   // What the answers asked this time really cost, in micros.
   let spent = 0;
-  const answers: { url: string; answer: string }[] = [];
+  const answers: { url: string; answer: string; key: string }[] = [];
   try {
     for (const question of questions) {
       let answer = saved.get(question.key);
@@ -632,7 +652,7 @@ async function answerAll(
           answers: [{ question: question.key, answer }],
         });
       }
-      answers.push({ url: question.url, answer });
+      answers.push({ url: question.url, answer, key: question.key });
     }
   } finally {
     if (questions.some(({ key }) => !saved.has(key))) {
