@@ -106,19 +106,7 @@ export const copyKnown = internalMutation({
       }
     }
 
-    const shownHere = await ctx.db
-      .query("screenMaps")
-      .withIndex("by_source", (q) => q.eq("organizationId", organizationId).eq("source", args.to))
-      .first();
-    if (!shownHere && args.from !== args.to) {
-      const shown = await ctx.db
-        .query("screenMaps")
-        .withIndex("by_source", (q) =>
-          q.eq("organizationId", organizationId).eq("source", args.from),
-        )
-        .first();
-      if (shown) await ctx.db.insert("screenMaps", { ...fieldsOf(shown), source: args.to });
-    }
+    await copyScreenMap(ctx, organizationId, args.from, args.to);
 
     const item = await libraryItemOf(ctx, upload._id);
     if (!item) return false;
@@ -150,6 +138,19 @@ export const copyKnown = internalMutation({
  * B-Roll), so the same file is not looked at again. Left alone when this copy has a look
  * of its own or one on its way.
  */
+/** Copies where a file's slides are (screenMaps) to its copy, unless the copy has them. */
+async function copyScreenMap(ctx: MutationCtx, organizationId: string, from: string, to: string) {
+  if (from === to) return;
+  const mapOf = (source: string) =>
+    ctx.db
+      .query("screenMaps")
+      .withIndex("by_source", (q) => q.eq("organizationId", organizationId).eq("source", source))
+      .first();
+  if (await mapOf(to)) return;
+  const shown = await mapOf(from);
+  if (shown) await ctx.db.insert("screenMaps", { ...fieldsOf(shown), source: to });
+}
+
 async function copyLook(ctx: MutationCtx, earlier: Doc<"libraryItems">, item: Doc<"libraryItems">) {
   if (item.look || earlier.look?.status !== "ready") return;
   const frames = ctx.db
