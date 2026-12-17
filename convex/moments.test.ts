@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { encryptSecret } from "./lib/crypto";
 
 import { addPerson, addTeam, backend } from "./test.setup";
 import { startRun } from "./lib/runStart";
+import { WORDS_PER_ROW } from "./lib/moments";
+import { sourceKey } from "@takewon/automation-core";
 
 const TOOLKIT = "https://toolkit.example";
 const AGENT_URL = "https://agent.example";
@@ -23,6 +25,14 @@ function segmentsOf(sentences: string[]) {
     at += 0.5;
     return { id, start: words[0].start, end: words[words.length - 1].end, text: sentence, words };
   });
+}
+
+/** The most items in any one list inside a value: Convex refuses a returned list over 8,192. */
+function longestList(value: unknown): number {
+  if (Array.isArray(value)) return Math.max(value.length, ...value.map(longestList));
+  if (value && typeof value === "object")
+    return Math.max(0, ...Object.values(value).map(longestList));
+  return 0;
 }
 
 const SENTENCES = [
@@ -361,6 +371,63 @@ describe("Best Moments", () => {
     ).toHaveLength(1);
     const questions = sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`);
     expect((questions[1].body.avoid as unknown[]).length).toBe(2);
+  });
+
+  test("a transcript longer than a Convex list can hold is picked from whole, to its last word", async () => {
+    // 11,999 words: past the 8,192 items a function may return in one list.
+    const words = Array.from({ length: 11_988 }, (_, index) => ({
+      t: index % 12 === 11 ? "talk." : "more",
+      s: index * 0.5,
+      e: index * 0.5 + 0.4,
+    }));
+    const closing = "This closing line is only said at the very end.".split(" ");
+    closing.forEach((word, index) => {
+      const at = (11_988 + index) * 0.5;
+      words.push({ t: word, s: at, e: at + 0.4 });
+    });
+    const sent = fakeServers([answerWith("This closing line is only said at the very end")]);
+    const { t, team, start, runOf } = await setUp([momentsNode({ count: 1 })]);
+    await t.run(async (ctx) => {
+      for (let part = 0; part * WORDS_PER_ROW < words.length; part++) {
+        await ctx.db.insert("spokenWords", {
+          organizationId: team,
+          source: sourceKey(FILE),
+          duration: words.length * 0.5,
+          part,
+          parts: Math.ceil(words.length / WORDS_PER_ROW),
+          words: words.slice(part * WORDS_PER_ROW, (part + 1) * WORDS_PER_ROW),
+        });
+      }
+    });
+
+    // The test backend does not refuse long lists as Convex does, so measure what the pick
+    // was handed, at the moment it asks the model.
+    let longest = 0;
+    const answering = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === `${AGENT_URL}/takewon/moments`) {
+        const step = await t.run((ctx) =>
+          ctx.db
+            .query("runSteps")
+            .filter((q) => q.eq(q.field("nodeId"), "moments"))
+            .first(),
+        );
+        const loaded = await t.query(internal.moments.loadPick, { runStepId: step!._id });
+        longest = longestList(loaded);
+      }
+      return answering(input, init);
+    });
+
+    const runId = await start();
+    await settled(t);
+
+    const done = (await runOf(runId))!;
+    expect(done.status).toBe("done");
+    const step = done.steps.find((one) => one.nodeId === "moments")!;
+    expect(step.moments?.map((moment) => moment.text)).toEqual([closing.join(" ")]);
+    expect(sent.filter((one) => one.url === `${AGENT_URL}/takewon/moments`)).toHaveLength(1);
+    expect(longest).toBeGreaterThan(0);
+    expect(longest).toBeLessThanOrEqual(8_192);
   });
 
   test("a fresh signed link to the same file still counts as the same video", async () => {

@@ -22,7 +22,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { advance, bookAgentRetry } from "./lib/runner";
-import { heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
+import { heardFrom, joinWords, keepWords, MAX_WORDS, splitWords, wordsFor } from "./lib/moments";
 import { finishPicking } from "./lib/pickFinish";
 import { carriedOutByOf, isPickKind, type PickStep, pickQuestion } from "./lib/pickAsk";
 import { motionPlanOf } from "./lib/motion";
@@ -135,7 +135,7 @@ async function videosToPick(
       duration: heard.duration ?? known?.duration ?? 0,
       wordsFile: heard.wordsFile,
       segments: known ? null : heard.segments,
-      words: known?.words ?? null,
+      words: known ? splitWords(known.words) : null,
       avoid: avoid.map(({ start, end }) => ({ start, end })),
     });
   }
@@ -365,12 +365,13 @@ export async function wordsOfVideo(
   video: {
     url: string;
     duration: number;
-    words: Word[] | null;
+    /** Kept words, split by `splitWords`. */
+    words: Word[][] | null;
     segments: unknown;
     wordsFile: string | null;
   },
 ): Promise<Word[]> {
-  let words: Word[] | null = video.words;
+  let words: Word[] | null = video.words ? joinWords(video.words) : null;
   if (!words) {
     words =
       (Array.isArray(video.segments) ? wordsFromSegments(video.segments) : null) ??
