@@ -19,6 +19,14 @@ import {
   pickOneDriveFile,
 } from "./lib/oneDrive";
 import { startCloudImport } from "./lib/cloudImport";
+import {
+  libraryCheck,
+  mediaFolders,
+  newTally,
+  type OneDriveMediaFolder,
+  type ScanTally,
+  tallyItems,
+} from "./lib/oneDriveScan";
 import { MAX_FOLDERS, foldersOf } from "./lib/oneDriveFolders";
 import { accessTokenFor, graphBase, OneDriveSignInError } from "./oneDrive";
 
@@ -31,8 +39,6 @@ import { accessTokenFor, graphBase, OneDriveSignInError } from "./oneDrive";
 
 /** How many entries a scan reads at most, so a huge OneDrive still answers in time. */
 const MAX_SCANNED = 40_000;
-/** How many folders a scan lists, the fullest first. */
-const MAX_SCAN_FOLDERS = 300;
 /** How many folders one press can bring in. */
 const MAX_PULL_FOLDERS = 50;
 /** How many files one press brings in at most. */
@@ -101,33 +107,40 @@ export const brought = internalQuery({
   },
 });
 
-export interface OneDriveMediaFolder {
-  folderId: string;
-  path: string;
-  name: string;
-  /** Videos, sounds and pictures right in this folder. */
-  files: number;
-  /** Of those, how many are not in the Library yet. */
-  fresh: number;
-  watched: boolean;
+type ListingPage = { value?: OneDriveItem[]; "@odata.nextLink"?: string };
+
+/** One page of a Graph listing, or the HTTP status Graph refused it with. */
+async function readPage(token: string, path: string): Promise<ListingPage | number> {
+  const response = await graph(token, path);
+  if (!response.ok) return response.status;
+  return (await response.json()) as ListingPage;
 }
 
 /**
- * Where each folder is, from the folders a listing named: Graph's change list does not
- * say where an item is, only which folder it is in, so paths are pieced together.
+ * Reads the whole OneDrive into the tally, up to MAX_SCANNED entries. Says whether it
+ * stopped before the end.
  */
-function pathsOf(folders: Map<string, { name: string; parentId?: string; root: boolean }>) {
-  const known = new Map<string, string>();
-  const pathOf = (id: string, depth = 0): string => {
-    const have = known.get(id);
-    if (have !== undefined) return have;
-    const folder = folders.get(id);
-    if (!folder || folder.root || !folder.parentId || depth > 64) return "/";
-    const path = joinPath(pathOf(folder.parentId, depth + 1), folder.name);
-    known.set(id, path);
-    return path;
-  };
-  return pathOf;
+async function readWholeDrive(
+  token: string,
+  tally: ScanTally,
+  inLibrary: (file: PickedOneDriveFile) => boolean,
+): Promise<boolean> {
+  let read = 0;
+  let next: string | undefined = `/me/drive/root/delta?$select=${ITEM_FIELDS}`;
+  while (next) {
+    const body = await readPage(token, next);
+    if (typeof body === "number") {
+      throw new ConvexError({
+        code: "onedrive_refused",
+        message: `OneDrive did not list your files (HTTP ${body}).`,
+      });
+    }
+    tallyItems(tally, body.value ?? [], inLibrary);
+    read += body.value?.length ?? 0;
+    next = body["@odata.nextLink"];
+    if (next && read >= MAX_SCANNED) return true;
+  }
+  return false;
 }
 
 /**
@@ -144,69 +157,11 @@ export const scan = action({
     const done = await ctx.runQuery(internal.oneDriveFiles.brought, {
       organizationId: args.organizationId,
     });
-    const files = new Set(done.files);
-    const hashes = new Set(done.hashes);
     const token = await signedIn(ctx, found.row);
-    const folders = new Map<string, { name: string; parentId?: string; root: boolean }>();
-    const counts = new Map<string, { files: number; fresh: number }>();
-    let read = 0;
-    let partial = false;
-    let next: string | undefined = `/me/drive/root/delta?$select=${ITEM_FIELDS}`;
-    while (next) {
-      const response = await graph(token, next);
-      if (!response.ok) {
-        throw new ConvexError({
-          code: "onedrive_refused",
-          message: `OneDrive did not list your files (HTTP ${response.status}).`,
-        });
-      }
-      const body = (await response.json()) as {
-        value?: OneDriveItem[];
-        "@odata.nextLink"?: string;
-      };
-      for (const item of body.value ?? []) {
-        if (item.id && item.folder && !item.deleted && !item.package) {
-          folders.set(item.id, {
-            name: item.name ?? "",
-            parentId: item.parentReference?.id,
-            root: Boolean(item.root),
-          });
-        }
-        const picked = pickOneDriveFile(item);
-        if (!picked) continue;
-        const row = counts.get(picked.folderId) ?? { files: 0, fresh: 0 };
-        row.files++;
-        const isIn =
-          files.has(`${picked.itemId}:${picked.contentHash}`) ||
-          (picked.contentHash !== "" && hashes.has(picked.contentHash));
-        if (!isIn) row.fresh++;
-        counts.set(picked.folderId, row);
-      }
-      read += body.value?.length ?? 0;
-      next = body["@odata.nextLink"];
-      if (next && read >= MAX_SCANNED) {
-        partial = true;
-        break;
-      }
-    }
-    const pathOf = pathsOf(folders);
-    const watched = new Set(found.folders.map((one) => one.folderId));
-    const listed: OneDriveMediaFolder[] = [...counts].map(([folderId, count]) => {
-      const path = pathOf(folderId);
-      return {
-        folderId,
-        path,
-        name: path === "/" ? "OneDrive" : path.slice(path.lastIndexOf("/") + 1),
-        ...count,
-        watched: watched.has(folderId),
-      };
-    });
-    return {
-      folders: listed
-        .sort((a, b) => b.files - a.files || a.path.localeCompare(b.path))
-        .slice(0, MAX_SCAN_FOLDERS),
-      partial,
-    };
+    const tally = newTally();
+    const partial = await readWholeDrive(token, tally, libraryCheck(done));
+    const watched = found.folders.map((one) => one.folderId);
+    return { folders: mediaFolders(tally, watched), partial };
   },
 });
 
@@ -233,6 +188,85 @@ export const saveFolder = internalMutation({
   },
 });
 
+/** A press of the button as it goes: where files go and how many have started. */
+type Bringing = {
+  ctx: ActionCtx;
+  token: string;
+  connectionId: Id<"oneDriveConnections">;
+  started: number;
+  /** Set once MAX_BRING files have started and more were left. */
+  more: boolean;
+};
+
+/**
+ * Looks a ticked folder up in OneDrive again, rather than taking it on trust, and
+ * watches it. Returns its id and path.
+ */
+async function watchFolder(
+  bringing: Bringing,
+  folderId: string,
+): Promise<{ id: string; path: string }> {
+  const meta = await graph(
+    bringing.token,
+    `/me/drive/items/${encodeURIComponent(folderId)}?$select=id,name,folder,root,parentReference`,
+  );
+  const folder = (meta.ok ? await meta.json() : {}) as OneDriveItem;
+  if (!folder.id || !folder.folder) {
+    throw new ConvexError({
+      code: "not_found",
+      message: "One of those folders is not in your OneDrive any more.",
+    });
+  }
+  const path = folder.root
+    ? "/"
+    : joinPath(folderPathOf(folder.parentReference?.path), folder.name ?? "");
+  await bringing.ctx.runMutation(internal.oneDriveFiles.saveFolder, {
+    connectionId: bringing.connectionId,
+    folderId: folder.id,
+    path,
+  });
+  return { id: folder.id, path };
+}
+
+/** Starts bringing one file in. False once MAX_BRING files have started. */
+async function bringFile(
+  bringing: Bringing,
+  file: PickedOneDriveFile,
+  folderPath: string,
+): Promise<boolean> {
+  if (bringing.started >= MAX_BRING) {
+    bringing.more = true;
+    return false;
+  }
+  const outcome = await bringing.ctx.runMutation(internal.oneDriveFiles.startImport, {
+    connectionId: bringing.connectionId,
+    file: { ...file, path: joinPath(folderPath, file.name) },
+  });
+  if (outcome === "no_toolkit") {
+    throw new ConvexError({
+      code: "no_toolkit",
+      message: "Connect your toolkit first, so there is somewhere for files to go.",
+    });
+  }
+  if (outcome === "started") bringing.started++;
+  return true;
+}
+
+/** Brings in the files right in a folder, up to 10 pages of them. */
+async function bringFolder(bringing: Bringing, folder: { id: string; path: string }) {
+  let next: string | undefined =
+    `/me/drive/items/${encodeURIComponent(folder.id)}/children?$top=200&$select=${ITEM_FIELDS}`;
+  for (let page = 0; page < 10 && next && !bringing.more; page++) {
+    const body = await readPage(bringing.token, next);
+    if (typeof body === "number") return;
+    for (const item of body.value ?? []) {
+      const file = pickOneDriveFile(item);
+      if (file && !(await bringFile(bringing, file, folder.path))) break;
+    }
+    next = body["@odata.nextLink"];
+  }
+}
+
 /**
  * The one button: watches each ticked folder (only the files right in it, as the scan
  * counted them) and brings in what is already there and not in the Library yet.
@@ -249,62 +283,15 @@ export const pullIn = action({
     const found: Mine = await ctx.runQuery(internal.oneDriveFiles.mine, {
       organizationId: args.organizationId,
     });
-    const token = await signedIn(ctx, found.row);
-    let watching = 0;
-    let started = 0;
-    let more = false;
+    const bringing: Bringing = {
+      ctx,
+      token: await signedIn(ctx, found.row),
+      connectionId: found.row._id,
+      started: 0,
+      more: false,
+    };
     for (const folderId of args.folderIds) {
-      // Each folder is looked up in OneDrive again rather than taken on trust.
-      const meta = await graph(
-        token,
-        `/me/drive/items/${encodeURIComponent(folderId)}?$select=id,name,folder,root,parentReference`,
-      );
-      const folder = (meta.ok ? await meta.json() : {}) as OneDriveItem;
-      if (!folder.id || !folder.folder) {
-        throw new ConvexError({
-          code: "not_found",
-          message: "One of those folders is not in your OneDrive any more.",
-        });
-      }
-      const path = folder.root
-        ? "/"
-        : joinPath(folderPathOf(folder.parentReference?.path), folder.name ?? "");
-      await ctx.runMutation(internal.oneDriveFiles.saveFolder, {
-        connectionId: found.row._id,
-        folderId: folder.id,
-        path,
-      });
-      watching++;
-      let next: string | undefined =
-        `/me/drive/items/${encodeURIComponent(folder.id)}/children?$top=200&$select=${ITEM_FIELDS}`;
-      for (let page = 0; page < 10 && next && !more; page++) {
-        const response = await graph(token, next);
-        if (!response.ok) break;
-        const body = (await response.json()) as {
-          value?: OneDriveItem[];
-          "@odata.nextLink"?: string;
-        };
-        for (const item of body.value ?? []) {
-          const file = pickOneDriveFile(item);
-          if (!file) continue;
-          if (started >= MAX_BRING) {
-            more = true;
-            break;
-          }
-          const outcome = await ctx.runMutation(internal.oneDriveFiles.startImport, {
-            connectionId: found.row._id,
-            file: { ...file, path: joinPath(path, file.name) },
-          });
-          if (outcome === "no_toolkit") {
-            throw new ConvexError({
-              code: "no_toolkit",
-              message: "Connect your toolkit first, so there is somewhere for files to go.",
-            });
-          }
-          if (outcome === "started") started++;
-        }
-        next = body["@odata.nextLink"];
-      }
+      await bringFolder(bringing, await watchFolder(bringing, folderId));
     }
     // From now on, new files in these folders come in by themselves.
     if (!found.row.subscriptionId) {
@@ -312,7 +299,7 @@ export const pullIn = action({
         connectionId: found.row._id,
       });
     }
-    return { watching, started, more };
+    return { watching: args.folderIds.length, started: bringing.started, more: bringing.more };
   },
 });
 

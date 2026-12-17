@@ -1,7 +1,8 @@
 // Starting a run from outside the run engine; lib/runCreate.ts creates it.
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { type RunOptions, type TriggerKind, startRunWith } from "./runCreate";
+import { startRunWith } from "./runCreate";
+import type { RunOptions, TriggerKind } from "./runRecord";
 import { advance } from "./runner";
 
 /**

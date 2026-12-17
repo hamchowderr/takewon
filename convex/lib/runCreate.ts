@@ -1,5 +1,4 @@
 // Creates a run: its own copy of the automation's steps, and who and what it is for.
-import { branchOf, FIRST_TRIGGER, graphProblem, withDownloadLinks } from "@takewon/automation-core";
 import { mustWaitForSlot } from "./runLimit";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -7,33 +6,15 @@ import { withEditStyles } from "./editStyles";
 import { refusalFor } from "./access";
 import { type Advance } from "./runSteps";
 import { workflowRunGraph } from "./workflows";
-
-export type TriggerKind = Doc<"runs">["triggerKind"];
-
-/** How a run is started besides its trigger: see startRunWith. */
-export type RunOptions = {
-  test?: string;
-  /**
-   * Which trigger started it, when the automation has more than one: the run only does
-   * the steps that trigger starts. The first trigger when left out.
-   */
-  triggerId?: string;
-  /** The run that started this one, and the step that waits for it when one does. */
-  parent?: { runId: Id<"runs">; runStepId?: Id<"runSteps">; chain: Id<"automations">[] };
-  /** The project it works for: its finished files fill the project's empty slots. */
-  project?: {
-    projectId: Id<"projects">;
-    deliverableId?: Id<"deliverables">;
-    clientId?: Id<"clients">;
-  };
-  /** Where the run's end is reported, for a webhook call that asked. */
-  callbackUrl?: string;
-  /**
-   * For a test from a past run: that run, and its finished steps before the tested one.
-   * They go into the test as they were, so the tested step reads their files and answers.
-   */
-  from?: { runId: Id<"runs">; steps: Doc<"runSteps">[] };
-};
+import {
+  branchToRun,
+  pendingStep,
+  type RunOptions,
+  type RunPlan,
+  type RunRequest,
+  runRecord,
+  type TriggerKind,
+} from "./runRecord";
 
 /**
  * The upload a run works on: the trigger's `upload_id` when it names one of the uploads,
@@ -83,32 +64,44 @@ export async function startRunWith(
   startedBy: string | null,
   options: RunOptions = {},
 ): Promise<{ ok: true; runId: Id<"runs"> } | { ok: false; message: string }> {
-  const problem = graphProblem(automation.nodes, automation.edges);
-  if (problem) return { ok: false, message: problem };
-  // A test runs exactly the step it was given; any other run only its trigger's branch.
-  const triggerId = options.triggerId ?? FIRST_TRIGGER;
-  const { nodes, edges } = options.test
-    ? { nodes: automation.nodes, edges: automation.edges }
-    : branchOf(automation, triggerId);
-  if (nodes.length === 0) {
-    return { ok: false, message: "That trigger is not connected to any steps yet." };
+  const request: RunRequest = { automation, triggerKind, trigger, startedBy, options };
+  const planned = await planRun(ctx, request);
+  if (!planned.ok) return planned;
+  const { plan } = planned;
+  const runId = await ctx.db.insert("runs", runRecord(request, plan));
+  await insertSteps(ctx, runId, request, plan.nodes);
+  // An automation that runs only a few at a time keeps this one waiting for its turn.
+  if (await mustWaitForSlot(ctx, automation, runId, options.test !== undefined)) {
+    await ctx.db.patch(runId, { status: "waiting", heldForSlot: true });
+    return { ok: true, runId };
   }
+  await advance(ctx, runId);
+  return { ok: true, runId };
+}
+
+/** Works out the run's steps and who and what it is for, or why it cannot start. */
+async function planRun(
+  ctx: MutationCtx,
+  request: RunRequest,
+): Promise<{ ok: true; plan: RunPlan } | { ok: false; message: string }> {
+  const { automation, options } = request;
+  const branch = branchToRun(automation, options);
+  if (!branch.ok) return branch;
   // A team whose free trial is over, or that the operator blocked, keeps everything, but
   // nothing new runs.
-  const refusal = await refusalFor(ctx, automation.organizationId, startedBy);
+  const refusal = await refusalFor(ctx, automation.organizationId, request.startedBy);
   if (refusal) return { ok: false, message: refusal.message };
-  const { parent, project } = options;
   // A project's client wins over the automation's own, so the run is for the right client.
-  const clientId = project ? project.clientId : automation.clientId;
+  const clientId = options.project ? options.project.clientId : automation.clientId;
   // A workflow's review, when the automation is part of one, is added to the run's steps.
   const workflowGraph = await workflowRunGraph(
     ctx,
     automation,
-    nodes,
-    edges,
+    branch.nodes,
+    branch.edges,
     options.test !== undefined,
   );
-  const uploadId = await uploadOfRun(ctx, trigger, parent?.runId);
+  const uploadId = await uploadOfRun(ctx, request.trigger, options.parent?.runId);
   // An Edit In A Style step's style fills the steps after it, in the run's own copy.
   const styled = await withEditStyles(
     ctx,
@@ -118,74 +111,41 @@ export async function startRunWith(
     workflowGraph.edges,
     uploadId ? ((await ctx.db.get(uploadId))?.editStyle ?? null) : null,
   );
-  const graph = { ...workflowGraph, nodes: styled.nodes };
   const brandUserId = clientId
     ? null
-    : await brandUserOfRun(ctx, automation, uploadId, parent?.runId);
+    : await brandUserOfRun(ctx, automation, uploadId, options.parent?.runId);
+  return {
+    ok: true,
+    plan: {
+      triggerId: branch.triggerId,
+      nodes: styled.nodes,
+      edges: workflowGraph.edges,
+      workflowId: workflowGraph.workflowId,
+      clientId,
+      uploadId,
+      brandUserId,
+      editStyles: styled.used,
+    },
+  };
+}
 
-  const runId = await ctx.db.insert("runs", {
-    organizationId: automation.organizationId,
-    automationId: automation._id,
-    automationName: automation.name,
-    status: "running",
-    triggerKind,
-    ...(triggerId !== FIRST_TRIGGER ? { triggerId } : {}),
-    // A Drive or Dropbox share link the trigger handed over becomes its download link,
-    // so every step, and the run page, works with the file itself.
-    trigger: withDownloadLinks(trigger),
-    nodes: graph.nodes,
-    edges: graph.edges,
-    error: null,
-    startedBy,
-    finishedAt: null,
-    ...(options.test ? { test: options.test } : {}),
-    ...(options.from ? { testFrom: options.from.runId } : {}),
-    ...(clientId ? { clientId } : {}),
-    ...(brandUserId ? { brandUserId } : {}),
-    ...(graph.workflowId ? { workflowId: graph.workflowId } : {}),
-    ...(options.callbackUrl ? { callbackUrl: options.callbackUrl } : {}),
-    ...(uploadId ? { uploadId } : {}),
-    ...(styled.used.length > 0 ? { editStyles: styled.used } : {}),
-    ...(project
-      ? {
-          projectId: project.projectId,
-          ...(project.deliverableId ? { deliverableId: project.deliverableId } : {}),
-        }
-      : {}),
-    ...(parent
-      ? {
-          parentRunId: parent.runId,
-          ...(parent.runStepId ? { parentRunStepId: parent.runStepId } : {}),
-          chain: [...parent.chain, automation._id],
-        }
-      : {}),
-  });
-  const copied = new Map((options.from?.steps ?? []).map((step) => [step.nodeId, step]));
-  for (const node of graph.nodes) {
+/** Adds the run's steps: those of a past run a test is from as they were, the rest new. */
+async function insertSteps(
+  ctx: MutationCtx,
+  runId: Id<"runs">,
+  request: RunRequest,
+  nodes: RunPlan["nodes"],
+) {
+  const copied = new Map((request.options.from?.steps ?? []).map((step) => [step.nodeId, step]));
+  for (const node of nodes) {
     const done = copied.get(node.id);
-    if (done) {
-      await ctx.db.insert("runSteps", copiedStep(done, runId));
-      continue;
-    }
-    await ctx.db.insert("runSteps", {
-      runId,
-      organizationId: automation.organizationId,
-      nodeId: node.id,
-      status: "pending",
-      jobIds: [],
-      outputs: [],
-      error: null,
-      startedAt: null,
-      finishedAt: null,
-    });
+    await ctx.db.insert(
+      "runSteps",
+      done
+        ? copiedStep(done, runId)
+        : pendingStep(runId, request.automation.organizationId, node.id),
+    );
   }
-  // An automation that runs only a few at a time keeps this one waiting for its turn.
-  if (await mustWaitForSlot(ctx, automation, runId, options.test !== undefined)) {
-    await ctx.db.patch(runId, { status: "waiting", heldForSlot: true });
-    return { ok: true, runId };
-  }
-  await advance(ctx, runId);
-  return { ok: true, runId };
 }
 
 /**
