@@ -217,17 +217,28 @@ export async function sendStartedUpload(
     throw failed;
   }
   etags.sort((a, b) => a.partNumber - b.partNumber);
+  await joinParts(started.uploadId, etags, Boolean(source.canCarryOn), calls, wait);
+}
+
+/**
+ * Asks the bucket to join the parts, a few times. Every part is in the bucket by then, so a
+ * file from disk that still can't be joined stops (StoppedUpload) and can try again later.
+ */
+async function joinParts(
+  uploadId: Id<"uploads">,
+  parts: { partNumber: number; etag: string }[],
+  canCarryOn: boolean,
+  calls: PartsCalls,
+  wait: (ms: number) => Promise<void>,
+): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
-      await calls.completeParts({ uploadId: started.uploadId, parts: etags });
+      await calls.completeParts({ uploadId, parts });
       return;
     } catch (caught) {
-      if (attempt >= TRIES_TO_JOIN) {
-        // Every part is in the bucket: a file from disk can carry on and try the join again.
-        if (source.canCarryOn) throw new StoppedUpload(caught);
-        throw caught;
-      }
-      await wait(5000 * attempt);
+      if (attempt < TRIES_TO_JOIN) await wait(5000 * attempt);
+      else if (canCarryOn) throw new StoppedUpload(caught);
+      else throw caught;
     }
   }
 }
