@@ -3,7 +3,16 @@ import type { Word } from "@takewon/automation-core";
 import type { FunctionArgs } from "convex/server";
 import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
-import { keepWords, MAX_WORDS, WORDS_PER_ROW, wordsFor } from "./lib/moments";
+import { getStep, KEEP_DISCLOSURE } from "@takewon/step-catalog";
+import { joinEachWords, wordsForJob } from "./lib/disclosure";
+import {
+  joinWords,
+  keepWords,
+  MAX_WORDS,
+  splitWords,
+  WORDS_PER_ROW,
+  wordsFor,
+} from "./lib/moments";
 import { backend } from "./test.setup";
 
 const TEAM = "team-1";
@@ -105,5 +114,31 @@ describe("a video's spoken words", () => {
     });
     const heard = await t.run((ctx) => wordsFor(ctx, TEAM, VIDEO));
     expect(heard?.words).toHaveLength(MAX_WORDS);
+  });
+});
+
+describe("long transcripts handed from a query to an action", () => {
+  test("are split into lists Convex can return, and put back in order", () => {
+    const words = talk(MAX_WORDS);
+    const parts = splitWords(words);
+    expect(parts).toHaveLength(Math.ceil(MAX_WORDS / WORDS_PER_ROW));
+    expect(Math.max(...parts.map((part) => part.length))).toBeLessThanOrEqual(8_192);
+    expect(joinWords(parts)).toEqual(words);
+    expect(splitWords([])).toEqual([]);
+  });
+
+  test("a job's words come split from its query and whole to the toolkit", async () => {
+    const t = backend();
+    await keepWords(actionCtx(t), {
+      organizationId: TEAM,
+      source: VIDEO,
+      duration: 5_000,
+      words: talk(12_000),
+    });
+    const lengthCuts = getStep("recipe-length-cuts")!;
+    const input = { video_url: VIDEO, lengths: "15", disclosure: KEEP_DISCLOSURE };
+    const split = await t.run((ctx) => wordsForJob(ctx, TEAM, lengthCuts, input));
+    expect(Math.max(...split.video_url.map((part) => part.length))).toBeLessThanOrEqual(8_192);
+    expect(joinEachWords(split).video_url).toEqual(talk(12_000));
   });
 });

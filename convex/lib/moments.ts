@@ -29,6 +29,24 @@ export const MAX_WORDS = 30_000;
 // Words kept in one spokenWords row: a Convex list holds 8,192 items.
 export const WORDS_PER_ROW = 5_000;
 
+/**
+ * Words split into lists of at most WORDS_PER_ROW, so a query or mutation can return a long
+ * transcript: Convex refuses a returned list longer than 8,192 items. `joinWords` puts
+ * them back together in the action that reads them.
+ */
+export function splitWords<T>(words: T[]): T[][] {
+  const parts: T[][] = [];
+  for (let at = 0; at < words.length; at += WORDS_PER_ROW) {
+    parts.push(words.slice(at, at + WORDS_PER_ROW));
+  }
+  return parts;
+}
+
+/** The words `splitWords` split, in order. */
+export function joinWords<T>(parts: T[][]): T[] {
+  return parts.flat();
+}
+
 /** The request that finds a video's pauses: a third of a second of quiet or longer. */
 export function silenceRequest(url: string): Record<string, unknown> {
   return { media_url: url, duration: 0.3, noise: "-35dB", mono: true };

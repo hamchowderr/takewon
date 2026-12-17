@@ -10,7 +10,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { TranslateError, translateVideo } from "./captionTranslation";
 import { BucketError, bucketOf, putText } from "./lib/bucket";
-import { wordsFor } from "./lib/moments";
+import { joinWords, splitWords, wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
 import { finishSubtitles, keptTranslation } from "./lib/subtitles";
 import { failStep } from "./lib/runNodes";
@@ -35,7 +35,7 @@ export const load = internalQuery({
     for (const file of step.subtitles ?? []) {
       const heard = await wordsFor(ctx, run.organizationId, file.source);
       const kept = await keptTranslation(ctx, run.organizationId, file.source, file.language);
-      files.push({ ...file, words: heard?.words ?? [], kept: kept?.lines ?? null });
+      files.push({ ...file, words: splitWords(heard?.words ?? []), kept: kept?.lines ?? null });
     }
     return {
       organizationId: run.organizationId,
@@ -113,7 +113,7 @@ export const translate = internalAction({
       const subtitles = [];
       const silent = new Set<string>();
       for (const file of loaded.files) {
-        const words: Word[] = file.words;
+        const words: Word[] = joinWords(file.words);
         const { kept, source, language, name } = file;
         const entry = { source, language, name };
         if (words.length === 0) {
