@@ -151,6 +151,47 @@ describe("carouselFromPicks", () => {
     expect(carouselShortfall(thin.slides)).toMatch(/Too few/);
   });
 
+  it("never cuts a figure: one too long to show big becomes a text slide", () => {
+    const words = said("Most people start editing at the wrong end. Charge $500 to $1,000 a clip.");
+    const hook = picks[0]!;
+    const range = carouselPicksFrom({
+      hook,
+      slides: [
+        {
+          kind: "number",
+          number: "$500 to $1,000",
+          title: "a clip",
+          said: "Charge $500 to $1,000 a clip.",
+        },
+      ],
+    });
+    expect(range[1]!.number).toBe("$500 to $1,000");
+    const { slides } = carouselFromPicks(words, range, carouselNodeSettings({}));
+    expect(slides[1]).toMatchObject({ kind: "point", title: "$500 to $1,000", body: "a clip" });
+    // A short figure is still shown big.
+    const short = carouselPicksFrom({
+      hook,
+      slides: [{ kind: "number", number: "$1,000", title: "a clip", said: "$1,000 a clip." }],
+    });
+    expect(carouselFromPicks(words, short, carouselNodeSettings({})).slides[1]).toMatchObject({
+      kind: "number",
+      number: "$1,000",
+    });
+    // The whole figure must have been said.
+    const unsaid = carouselPicksFrom({
+      hook,
+      slides: [
+        {
+          kind: "number",
+          number: "$500 to $2,000",
+          title: "a clip",
+          said: "Charge $500 to $1,000 a clip.",
+        },
+      ],
+    });
+    expect(carouselFromPicks(words, unsaid, carouselNodeSettings({})).dropped).toBe(1);
+  });
+
   it("hands the toolkit slides that read back the same from text", () => {
     const { slides } = carouselFromPicks(WORDS, picks, carouselNodeSettings({ count: 12 }));
     const drawn = slides.map(drawnSlide);
