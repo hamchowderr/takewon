@@ -25,10 +25,10 @@ import { agentHealthStatusValidator } from "./tables/validators";
 import { isOperator, operatorEmails, requireOperator } from "./lib/operator";
 
 // Checks the agent server every 5 minutes (convex/crons.ts) and keeps the answer for
-// Platform Admin, Agent Server. After FAILURES_BEFORE_ALERT failed checks in a row the
+// Platform Admin, Servers. After FAILURES_BEFORE_ALERT failed checks in a row the
 // operator (OPERATOR_EMAILS) is emailed once; when it answers again they are told so.
 
-const ADMIN_PATH = "/admin/agent";
+const ADMIN_PATH = "/admin/servers";
 
 const branding = () => ({ appName: process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME });
 
@@ -52,7 +52,7 @@ export const check = internalAction({
   },
 });
 
-/** Check Again, on Platform Admin, Agent Server. Counts like any other check. */
+/** Check Again, on Platform Admin, Servers. Counts like any other check. */
 export const checkNow = action({
   args: {},
   returns: v.boolean(),
@@ -117,7 +117,7 @@ function downEmail(row: AgentHealthRow) {
         `Reason: ${row.reason ?? "unknown"}`,
         "Steps that need the agent (Best Moments, Chapters, carousels, the Agent step) fail until it answers. Check AGENT_URL on this backend and that the agent server is running.",
       ],
-      button: { label: "Open Agent Server", url: siteUrl(ADMIN_PATH) },
+      button: { label: "Open Servers", url: siteUrl(ADMIN_PATH) },
       reason: "You get this because you run this copy of the app.",
     },
     branding(),
@@ -130,7 +130,7 @@ function backEmail(row: AgentHealthRow) {
     {
       heading: "The agent server answers again",
       paragraphs: [`${healthAddress(row.address ?? "")} answered its last check.`],
-      button: { label: "Open Agent Server", url: siteUrl(ADMIN_PATH) },
+      button: { label: "Open Servers", url: siteUrl(ADMIN_PATH) },
       reason: "You get this because you run this copy of the app.",
     },
     branding(),
@@ -155,7 +155,7 @@ const readValidator = v.union(
   }),
 );
 
-/** The last check, for the operator only (Platform Admin, Agent Server). */
+/** The last check, for the operator only (Platform Admin, Servers). */
 export const read = query({
   args: {},
   returns: readValidator,

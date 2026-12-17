@@ -10,29 +10,27 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 
-import { OperatorOnly } from "./operator-only";
-
 type Health = NonNullable<FunctionReturnType<typeof api.agentHealth.read>>;
 
 /**
- * Platform Admin, Agent Server: whether the agent server at AGENT_URL answers. It is checked
- * every 5 minutes; after 2 failed checks in a row the people who run this copy are emailed,
- * and emailed again once it answers.
+ * The Agent Server part of Platform Admin, Servers: whether the agent server at AGENT_URL
+ * answers. It is checked every 5 minutes; after 2 failed checks in a row the people who run
+ * this copy are emailed, and emailed again once it answers.
  */
 export function AgentServer() {
   return (
-    <OperatorOnly>
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Agent Server</h1>
-          <p className="text-muted-foreground text-sm">
-            The agent that every team&apos;s AI steps and chat use. Checked every 5 minutes; you get
-            an email after 2 failed checks in a row, and again when it answers.
-          </p>
-        </div>
-        <AgentHealthCard />
+    <section aria-labelledby="agent-server" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 id="agent-server" className="text-lg font-semibold tracking-tight">
+          Agent Server
+        </h2>
+        <p className="text-muted-foreground text-sm">
+          The agent that every team&apos;s AI steps and chat use. Checked every 5 minutes; you get
+          an email after 2 failed checks in a row, and again when it answers.
+        </p>
       </div>
-    </OperatorOnly>
+      <AgentHealthCard />
+    </section>
   );
 }
 

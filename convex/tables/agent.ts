@@ -61,7 +61,7 @@ export const agentTables = {
   }).index("by_consent", ["consentId"]),
 
   // Whether the agent server (AGENT_URL) answered its last check, every 5 minutes
-  // (convex/agentHealth.ts). One row; shown in Platform Admin, Agent Server.
+  // (convex/agentHealth.ts). One row; shown in Platform Admin, Servers.
   agentHealth: defineTable({
     address: v.union(v.null(), v.string()),
     status: agentHealthStatusValidator,

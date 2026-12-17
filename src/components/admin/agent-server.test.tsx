@@ -5,7 +5,6 @@ import { describe, expect, test } from "vitest";
 import { answerQuery } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import { adminRouteFor } from "./admin-routes";
 import { AgentServer } from "./agent-server";
 
 const answering = {
@@ -19,13 +18,8 @@ const answering = {
   alerted: false,
 };
 
-describe("Platform Admin, Agent Server", () => {
-  test("is an Admin page", () => {
-    expect(adminRouteFor("/admin/agent")?.title).toBe("Agent Server");
-  });
-
+describe("Platform Admin, Servers: Agent Server", () => {
   test("shows the agent answering at its address", () => {
-    answerQuery(api.operator.me, true);
     answerQuery(api.agentHealth.read, answering);
     renderInApp(<AgentServer />);
     expect(screen.getByRole("heading", { name: "Agent Server" })).toBeInTheDocument();
@@ -35,7 +29,6 @@ describe("Platform Admin, Agent Server", () => {
   });
 
   test("shows a dead address, why, and that the operator was emailed", () => {
-    answerQuery(api.operator.me, true);
     answerQuery(api.agentHealth.read, {
       ...answering,
       address: "https://old-agent.example",
@@ -51,12 +44,5 @@ describe("Platform Admin, Agent Server", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Could not connect: fetch failed");
     expect(screen.getByText("Failed Checks In A Row")).toBeInTheDocument();
     expect(screen.getByText(/You were emailed/)).toBeInTheDocument();
-  });
-
-  test("nobody else sees it", () => {
-    answerQuery(api.operator.me, false);
-    renderInApp(<AgentServer />);
-    expect(screen.queryByText("Agent Server")).toBeNull();
-    expect(screen.getByText(/Only the people who run this copy/)).toBeInTheDocument();
   });
 });

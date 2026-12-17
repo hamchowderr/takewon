@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 
 import { type Browser, expect, type Page, test } from "./test";
 
-// Platform Admin, Agent Server, in a real browser against a real backend: the operator sees
+// Platform Admin, Servers, in a real browser against a real backend: the operator sees
 // the test agent server answering; with AGENT_URL on a dead address, two checks in a row
 // call it unreachable with the reason; with the right address back, it answers again.
 
@@ -70,9 +70,9 @@ const checkAgain = async () => {
 
 test("the operator finds the agent answering under Platform Admin", async () => {
   await operator.goto("/");
-  await operator.getByRole("link", { name: "Agent Server" }).click();
-  await expect(operator).toHaveURL(/\/admin\/agent$/);
-  await expect(operator.getByRole("heading", { name: "Agent Server" })).toBeVisible();
+  await operator.getByRole("link", { name: "Servers" }).click();
+  await expect(operator).toHaveURL(/\/admin\/servers$/);
+  await expect(operator.getByRole("heading", { name: "Agent Server", level: 2 })).toBeVisible();
   await checkAgain();
   await expect(card().getByText("Answering")).toBeVisible();
   await expect(card().getByText(AGENT, { exact: true })).toBeVisible();
