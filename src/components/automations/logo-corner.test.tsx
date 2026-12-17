@@ -38,8 +38,6 @@ describe("the Add a logo step", () => {
 
   test("shows a logo centred on the bottom edge", () => {
     logoPanel({ corner: "bottom middle" });
-    expect(screen.getByRole("combobox", { name: /Corner/ }).textContent).toContain(
-      "bottom middle",
-    );
+    expect(screen.getByRole("combobox", { name: /Corner/ }).textContent).toContain("bottom middle");
   });
 });
