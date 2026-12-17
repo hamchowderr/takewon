@@ -55,6 +55,7 @@ const MADE_WORDS: Record<string, string> = {
   "recipe-hide-logo": "logo hidden",
   "recipe-cover-art-video": "with cover art",
   "recipe-progress-bar": "with progress bar",
+  "recipe-hook-title": "with hook title",
   "recipe-loudness": "levelled",
   "recipe-web-ready": "web ready",
   "recipe-gif-preview": "GIF preview",

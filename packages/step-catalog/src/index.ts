@@ -4,6 +4,7 @@ import { spotifyCanvasStep } from "./canvas";
 import { micRecipes } from "./mic";
 import type { StepDefinition } from "./define";
 import { editingRecipes } from "./editing";
+import { hookTitleRecipes } from "./hook-title";
 import { progressRecipes } from "./progress";
 import { imageThumbnailKit } from "./thumbnails";
 import { hideLogoStep } from "./hide-logo";
@@ -33,6 +34,7 @@ export * from "./progress";
 export * from "./thumbnails";
 export * from "./carousel";
 export * from "./canvas";
+export * from "./hook-title";
 
 /** Every step a person can run: the toolkit's endpoints, then the ready-made recipes. */
 export const allSteps: StepDefinition[] = [
@@ -47,6 +49,7 @@ export const allSteps: StepDefinition[] = [
   ...beatRecipes,
   ...micRecipes,
   ...progressRecipes,
+  ...hookTitleRecipes,
   imageThumbnailKit,
   makeCarousel,
   spotifyCanvasStep,
