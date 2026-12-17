@@ -1,7 +1,14 @@
 import type { Id } from "@convex/_generated/dataModel";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { NO_ETAG_MESSAGE, PARTS_AT_ONCE, sendStartedUpload, TRIES_PER_PART } from "./send-file";
+import {
+  NO_ETAG_MESSAGE,
+  PARTS_AT_ONCE,
+  sendStartedUpload,
+  StoppedUpload,
+  TRIES_PER_PART,
+  TRIES_TO_JOIN,
+} from "./send-file";
 
 // The bucket as the browser sees it: each PUT link answers with an ETag, unless told to fail.
 const puts: { url: string; size: number }[] = [];
@@ -111,6 +118,52 @@ describe("sending a started upload", () => {
     );
     expect(puts.map((put) => put.url)).toContain("https://r2.example/b?part=2&round=2");
     expect(calls.completeParts).toHaveBeenCalledTimes(1);
+  });
+
+  test("a join that fails once is asked again", async () => {
+    const calls = backend();
+    calls.completeParts.mockRejectedValueOnce(new Error("timed out"));
+    await sendStartedUpload(
+      { uploadId, uploadUrl: null, parts: { partSize: MIB, partCount: 2 } },
+      bigFile(2 * MIB),
+      () => {},
+      calls,
+    );
+    expect(calls.completeParts).toHaveBeenCalledTimes(2);
+  });
+
+  test("a join that keeps failing says why", async () => {
+    const calls = backend();
+    calls.completeParts.mockRejectedValue(new Error("timed out"));
+    await expect(
+      sendStartedUpload(
+        { uploadId, uploadUrl: null, parts: { partSize: MIB, partCount: 2 } },
+        bigFile(2 * MIB),
+        () => {},
+        calls,
+      ),
+    ).rejects.toThrow("timed out");
+    expect(calls.completeParts).toHaveBeenCalledTimes(TRIES_TO_JOIN);
+  });
+
+  test("from disk, a join that keeps failing stops the upload so it can carry on", async () => {
+    const calls = backend();
+    calls.completeParts.mockRejectedValue(new Error("timed out"));
+    const source = {
+      size: 2 * MIB,
+      whole: async () => {},
+      part: async (partNumber: number) => `etag-${partNumber}`,
+      canCarryOn: true,
+    };
+    await expect(
+      sendStartedUpload(
+        { uploadId, uploadUrl: null, parts: { partSize: MIB, partCount: 2 } },
+        source,
+        () => {},
+        calls,
+      ),
+    ).rejects.toBeInstanceOf(StoppedUpload);
+    expect(calls.cancel).not.toHaveBeenCalled();
   });
 
   test("a part that keeps failing drops the upload's parts and says why", async () => {
