@@ -14,11 +14,11 @@ import {
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { reportRunEnd } from "./hooks";
-import { advance } from "./runner";
 import { teamEnabledWithTrigger, triggersOfKind } from "./triggers";
-import { failStep } from "./runNodes";
-import { startRun } from "./runStart";
-import { stepsByNode } from "./runSteps";
+import { startRunWith } from "./runCreate";
+import { type Advance, stepsByNode } from "./runSteps";
+import { failStep } from "./stepFail";
+import { startingFiles } from "./stepFiles";
 
 /** The automations that led to a run, itself last. Older runs only know themselves. */
 export function chainOf(run: Doc<"runs">): Id<"automations">[] {
@@ -95,20 +95,10 @@ export function earlierFilesOf(
   ];
 }
 
-/** What a follower's run was handed besides its own files: see `earlierFilesOf`. */
-export function earlierFiles(trigger: unknown): string[][] {
-  const { earlier } = (trigger ?? {}) as { earlier?: unknown };
-  if (!Array.isArray(earlier)) return [];
-  return earlier
-    .filter((level): level is unknown[] => Array.isArray(level))
-    .map((level) => level.filter((url): url is string => typeof url === "string" && url !== ""))
-    .filter((level) => level.length > 0);
-}
-
 /**
  * Starts the automation a "Run an automation" step names, on the files that reached it.
  * Waiting, the step stays running until that run ends (see `runEnded`); otherwise it is
- * done at once and hands its own files on.
+ * done at once and hands its own files on. `advance` (runner.ts) starts the new run.
  */
 export async function startAutomationStep(
   ctx: MutationCtx,
@@ -117,6 +107,7 @@ export async function startAutomationStep(
   step: Doc<"runSteps">,
   byNode: Map<string, Doc<"runSteps">>,
   files: string[],
+  advance: Advance,
 ): Promise<void> {
   const targetId = targetOf(node);
   const normalized = targetId ? ctx.db.normalizeId("automations", targetId) : null;
@@ -141,7 +132,8 @@ export async function startAutomationStep(
   }
 
   const wait = waitsForRun(node);
-  const started = await startRun(
+  const started = await startRunWith(
+    advance,
     ctx,
     target,
     "automation",
@@ -171,13 +163,15 @@ export async function startAutomationStep(
 
 /**
  * Called once when a run ends. A step waiting on it moves on, with its finished files
- * when it worked; automations that follow it start.
+ * when it worked; automations that follow it start. `advance` is runner.ts's, which calls
+ * this when a run finishes.
  */
 export async function runEnded(
   ctx: MutationCtx,
   run: Doc<"runs">,
   status: "done" | "failed" | "cancelled",
   error: string | null,
+  advance: Advance,
 ): Promise<void> {
   const steps = await ctx.db
     .query("runSteps")
@@ -185,9 +179,9 @@ export async function runEnded(
     .take(200);
   const files = finishedFilesOf(run, steps);
 
-  if (run.parentRunStepId) await finishWaitingStep(ctx, run, status, error, files);
+  if (run.parentRunStepId) await finishWaitingStep(ctx, run, status, error, files, advance);
   // A run of the same automation waiting for its turn can start now.
-  await startWaitingRuns(ctx, run.automationId);
+  await startWaitingRuns(ctx, run.automationId, advance);
   // A webhook that asked to hear how the run went is told.
   await reportRunEnd(ctx, run);
 
@@ -204,7 +198,8 @@ export async function runEnded(
     // Saving refuses links that loop, so this only stops a chain changed while it ran.
     if (matching.length === 0 || chainProblem(chain, follower._id, follower.name)) continue;
     for (const { id: triggerId } of matching)
-      await startRun(
+      await startRunWith(
+        advance,
         ctx,
         follower,
         "finished",
@@ -219,22 +214,13 @@ export async function runEnded(
   }
 }
 
-/** The files a run started with. */
-export function startingFiles(trigger: unknown): string[] {
-  const { files, file_url: fileUrl } = (trigger ?? {}) as { files?: unknown; file_url?: unknown };
-  if (Array.isArray(files)) {
-    const urls = files.filter((url): url is string => typeof url === "string" && url !== "");
-    if (urls.length > 0) return urls;
-  }
-  return typeof fileUrl === "string" && fileUrl !== "" ? [fileUrl] : [];
-}
-
 async function finishWaitingStep(
   ctx: MutationCtx,
   run: Doc<"runs">,
   status: "done" | "failed" | "cancelled",
   error: string | null,
   files: string[],
+  advance: Advance,
 ) {
   const step = await ctx.db.get(run.parentRunStepId!);
   // Still pending: the run ended while the step was starting it, which marks it then.

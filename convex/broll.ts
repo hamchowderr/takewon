@@ -16,7 +16,7 @@ import { encryptSecret } from "./lib/crypto";
 import { getEdition } from "./lib/edition";
 import { advance, bookAgentRetry } from "./lib/runner";
 import { enqueueJob, pump } from "./lib/queue";
-import { failStep } from "./lib/runNodes";
+import { failStep } from "./lib/stepFail";
 import { stepsByNode } from "./lib/runSteps";
 import { type KeyState, builtInKey, keysRow, keyProblem, hitValidator } from "./lib/broll/stock";
 import { MAX_LOOK_AT_ONCE, readLink, framesOf, type WorkVideo, loadStep } from "./lib/broll/work";

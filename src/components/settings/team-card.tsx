@@ -11,14 +11,9 @@ import { useActiveTeam } from "@/lib/team-context";
 
 import { DeleteTeam } from "./delete-team";
 import { MemberActions } from "./member-actions";
+import { roleNames } from "./role-names";
 import { InviteForm, PendingInvite } from "./team-invites.paid";
 import { SettingsSection } from "./settings-shell";
-
-export const roleNames: Record<string, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  member: "Member",
-};
 
 /** "Maya Ortiz" → "MO", for a teammate without a photo. */
 function initials(name: string) {

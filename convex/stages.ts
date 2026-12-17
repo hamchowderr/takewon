@@ -4,44 +4,17 @@
 // restarted), nothing would ever move the step on: it said "Running" until the hourly
 // stuck-step check ended it (stuck.ts). Going through the stage pool, work that is safe to
 // do again is tried again, and whatever still fails ends its step at once with a clear
-// error, so the run finishes and the team can pick it up where it stopped.
+// error, so the run finishes and the team can pick it up where it stopped. The work is
+// started in lib/stageWork.ts.
 import { vOnCompleteArgs } from "@convex-dev/workpool";
-import type { FunctionReference } from "convex/server";
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
-import { internal } from "./_generated/api";
-import { stagePool } from "./lib/pools";
+import { internalMutation } from "./_generated/server";
 import { advance } from "./lib/runner";
-import { failStep } from "./lib/runNodes";
+import { failStep } from "./lib/stepFail";
 import { stepsByNode } from "./lib/runSteps";
 
 export const STAGE_ERROR =
   "This step stopped before it finished, so it was ended. Pick the run up where it stopped to try it again.";
-
-type StageArgs = { runStepId: Id<"runSteps">; live?: boolean };
-
-/**
- * Starts a step's background work. `retry`: the work only reads and saves what it is
- * missing and checks the step is still waiting for it, so running it again is safe.
- */
-export async function startStageWork(
-  ctx: MutationCtx,
-  work: FunctionReference<"action", "internal", StageArgs>,
-  args: StageArgs,
-  retry: boolean,
-): Promise<void> {
-  const step = await ctx.db.get(args.runStepId);
-  await stagePool.enqueueAction(ctx, work, args, {
-    retry,
-    onComplete: internal.stages.ended,
-    context: {
-      runStepId: args.runStepId,
-      stage: step?.stage ?? null,
-      retries: step?.retries ?? 0,
-    },
-  });
-}
 
 /**
  * When the work is over. Work that reported back has already moved its step on. Work that

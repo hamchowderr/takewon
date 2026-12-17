@@ -6,7 +6,7 @@
  */
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { advance } from "./runner";
+import { type Advance } from "./runSteps";
 
 export { RUNS_AT_ONCE } from "@takewon/automation-core";
 
@@ -46,11 +46,12 @@ export async function mustWaitForSlot(
 /**
  * Starts the runs of an automation that were waiting for a slot, oldest first, while
  * fewer than its limit are under way. Called when one of its runs ends, and when the
- * limit is raised or taken away.
+ * limit is raised or taken away. `advance` (runner.ts) starts each one's steps.
  */
 export async function startWaitingRuns(
   ctx: MutationCtx,
   automationId: Id<"automations">,
+  advance: Advance,
 ): Promise<void> {
   const automation = await ctx.db.get(automationId);
   const runs = await underWay(ctx, automationId);

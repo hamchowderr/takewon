@@ -12,7 +12,8 @@ import { InviteForm } from "@/components/settings/team-invites.paid";
 import { answerQuery, mutationOf } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import { FEATURE_PITCH, LockedFeature, PLAN_PAGE } from "./locked-feature";
+import { FEATURE_PITCH } from "./feature-pitch";
+import { LockedFeature, PLAN_PAGE } from "./locked-feature";
 
 const KEY = { source: null, edition: null, updatesUntil: null, holder: null, problem: null };
 

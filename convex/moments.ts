@@ -21,7 +21,7 @@ import { carriedOutByOf, isPickKind, type PickStep } from "./lib/pickAsk";
 import { motionPlanOf } from "./lib/motion";
 import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
-import { failStep } from "./lib/runNodes";
+import { failStep } from "./lib/stepFail";
 import { stepAt, stepsByNode } from "./lib/runSteps";
 import { PickError, mayPass, postToAgent, answerCost } from "./lib/moments/ask";
 import { pickQuestions, savedAnswersOf, guessOf, batchOff, answerAll } from "./lib/moments/pick";

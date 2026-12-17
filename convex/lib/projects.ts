@@ -5,12 +5,10 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { notify } from "./alerts";
 import { finishedFilesOf } from "./chain";
-import { type DeliverableKind, type DeliverableStatus, fileKindOf, slotProblem } from "./packages";
+import { type DeliverableKind, fileKindOf, slotProblem } from "./packages";
 import { CLIP_LIMIT, VERSION_LIMIT } from "./reviews";
 
-import { teamEnabledWithTrigger, triggersOfKind } from "./triggers";
 import { toReviewChannels } from "./reviewChannels";
-import { startRun } from "./runStart";
 
 /** The project's review room, opened the first time a slot gets a version. */
 async function roomFor(ctx: MutationCtx, project: Doc<"projects">): Promise<Doc<"reviews">> {
@@ -37,8 +35,11 @@ export async function putInSlot(
   deliverable: Doc<"deliverables">,
   url: string,
   by: { userId: string | null; name: string },
-  // A run's own files go in without starting more automations, so runs cannot loop.
-  { quiet = false }: { quiet?: boolean } = {},
+  /**
+   * Called when the slot moves to In review, to start the automations that wait for that.
+   * A run's own files go in without it, so runs cannot loop.
+   */
+  moved?: (slot: Doc<"deliverables">) => Promise<void>,
 ): Promise<void> {
   if (!/^https?:\/\//i.test(url)) {
     throw new ConvexError({ code: "invalid_input", message: "That is not a file address." });
@@ -92,9 +93,9 @@ export async function putInSlot(
     updatedAt: now,
   });
   await ctx.db.patch(project._id, { updatedAt: now });
-  if (!quiet && deliverable.status !== "review") {
-    const moved = await ctx.db.get(deliverable._id);
-    if (moved) await slotMoved(ctx, moved, "review");
+  if (moved && deliverable.status !== "review") {
+    const inReview = await ctx.db.get(deliverable._id);
+    if (inReview) await moved(inReview);
   }
 
   const count = deliverable.versions.length + 1;
@@ -137,75 +138,6 @@ export async function mirrorClipVersion(
     status: "review",
     updatedAt: version.addedAt,
   });
-}
-
-/**
- * Deciding a project's review room moves its slots that were in review: approving makes
- * them Approved, asking for changes puts them back In progress.
- */
-export async function decideProjectSlots(
-  ctx: MutationCtx,
-  reviewId: Id<"reviews">,
-  approved: boolean,
-): Promise<void> {
-  const project = await ctx.db
-    .query("projects")
-    .withIndex("by_review", (q) => q.eq("reviewId", reviewId))
-    .first();
-  if (!project) return;
-  const slots = await ctx.db
-    .query("deliverables")
-    .withIndex("by_project", (q) => q.eq("projectId", project._id))
-    .take(200);
-  const now = Date.now();
-  const status = approved ? "approved" : "in_progress";
-  for (const slot of slots) {
-    if (slot.status !== "review") continue;
-    await ctx.db.patch(slot._id, { status, updatedAt: now });
-    await slotMoved(ctx, { ...slot, status }, status);
-  }
-}
-
-/**
- * Starts the team's switched-on automations that wait for a slot of this kind to move to
- * this status. Each gets the slot's newest file and works for the project's client.
- */
-export async function slotMoved(
-  ctx: MutationCtx,
-  slot: Doc<"deliverables">,
-  status: DeliverableStatus,
-): Promise<void> {
-  const waiting = await teamEnabledWithTrigger(ctx, slot.organizationId, "slot");
-  const starting = waiting.flatMap((automation) =>
-    automation.organizationId === slot.organizationId
-      ? triggersOfKind(automation, "slot")
-          .filter(
-            ({ trigger }) =>
-              trigger.status === status &&
-              (trigger.slotKind === "any" || trigger.slotKind === slot.kind),
-          )
-          .map(({ id }) => ({ automation, triggerId: id }))
-      : [],
-  );
-  if (starting.length === 0) return;
-  const project = await ctx.db.get(slot.projectId);
-  if (!project) return;
-  const newest = slot.versions[slot.versions.length - 1]?.url;
-  for (const { automation, triggerId } of starting) {
-    await startRun(
-      ctx,
-      automation,
-      "slot",
-      {
-        ...(newest ? { file_url: newest } : {}),
-        project: project.name,
-        slot: slot.label,
-        status,
-      },
-      null,
-      { project: projectOf(project, slot._id), triggerId },
-    );
-  }
 }
 
 export function projectOf(project: Doc<"projects">, deliverableId?: Id<"deliverables">) {
@@ -251,7 +183,7 @@ export async function fillProjectSlots(ctx: MutationCtx, run: Doc<"runs">): Prom
   const by = { userId: null, name: run.automationName };
   const put = async (slot: Doc<"deliverables">, url: string) => {
     try {
-      await putInSlot(ctx, slot, url, by, { quiet: true });
+      await putInSlot(ctx, slot, url, by);
       return true;
     } catch (caught) {
       // A full slot or review room keeps the file in the run's outputs; the run is fine.

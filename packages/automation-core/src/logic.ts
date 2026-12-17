@@ -9,6 +9,7 @@
 import { sendProblem } from "./send";
 import { approvalProblem } from "./approval.paid";
 import { detailsKind, type FileDetails, formatDuration } from "./details";
+import { MAX_WAIT_MS } from "./wait-limit";
 
 /** The ways out of an If. Files that pass leave by "yes", the rest by "no". */
 export const IF_BRANCHES = ["yes", "no"] as const;
@@ -279,12 +280,6 @@ const UNIT_MS: Record<WaitUnit, number> = {
   hours: 3_600_000,
   days: 86_400_000,
 };
-
-/**
- * The longest a Wait can hold a run. A link to an uploaded file stops working after a
- * week, so a longer wait would hand the next step a file it can no longer open.
- */
-export const MAX_WAIT_MS = 6 * UNIT_MS.days;
 
 /** A problem with a Wait's settings in plain words, or null when they are fine. */
 export function waitProblem(input: Record<string, unknown>): string | null {

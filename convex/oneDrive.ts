@@ -23,7 +23,7 @@ import {
   teamConnections,
 } from "./lib/connections";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
-import { foldersOf, forgetFolders } from "./oneDriveFiles";
+import { foldersOf, forgetFolders } from "./lib/oneDriveFolders";
 
 /**
  * OneDrive files. A member connects their own OneDrive from Settings, picks folders, and

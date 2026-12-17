@@ -24,35 +24,27 @@ import {
 import { getStep, pictureGivenForVideo } from "@takewon/step-catalog";
 import { withTeamSteps } from "./teamSteps";
 import { internal } from "../_generated/api";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { knownWordsFor } from "./knownWords";
 import { knownDetails } from "./logic";
 import { listenRequest, wordsFor } from "./moments";
 import { type DisclosureNote, hearFirst } from "./disclosure";
-import { startSubtitles } from "./subtitles";
 import { captionSetupForWork } from "./kitPicks";
-import { brandOfRun, enqueueJob } from "./queue";
+import { brandOfRun } from "./queue";
 import { runPlaceholders } from "./placeholders";
-import {
-  failStep,
-  pairPartners,
-  passOver,
-  stepSettings,
-  templateSteps,
-  valuesByFile,
-} from "./runNodes";
+import { failStep, passOver } from "./stepFail";
+import { pairPartners, stepSettings, templateSteps, valuesByFile } from "./stepInputs";
 import {
   MAX_JOBS_PER_STEP,
   MAX_VIDEOS_PER_CLIPS_STEP,
   PAUSE_NOISE,
   PAUSE_SECONDS,
-  advance,
+  enqueueAll,
   isEmptySetting,
   lookOf,
-} from "./runner";
-import { filesFor } from "./runStart";
-import { stepsByNode } from "./runSteps";
+} from "./stepJobs";
+import { filesFor } from "./stepFiles";
 
 type StepRequest = Record<string, unknown>;
 type Definition = NonNullable<ReturnType<typeof getStep>>;
@@ -388,45 +380,6 @@ export async function startToolkitStep(
       ...(disclosures.length > 0 ? { disclosures } : {}),
     },
   );
-}
-
-/**
- * After a step's videos were transcribed to find a paid-ad disclosure ("hear", see
- * lib/disclosure.ts): queues its jobs, which now get the words.
- */
-export async function finishHearing(ctx: MutationCtx, run: Doc<"runs">, step: Doc<"runSteps">) {
-  const byNode = await stepsByNode(ctx, run._id);
-  const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
-  if (!node) return;
-  if (node.kind === "subtitles") await startSubtitles(ctx, run, node, step, byNode);
-  else await startToolkitStep(ctx, run, node, step, byNode, undefined, true);
-  await advance(ctx, run._id);
-}
-
-/** Queues jobs for a step, all or nothing. Returns their ids, or the reason it failed. */
-export async function enqueueAll(
-  ctx: MutationCtx,
-  run: Doc<"runs">,
-  step: Doc<"runSteps">,
-  wanted: { stepId: string; input: unknown }[],
-): Promise<{ ok: true; jobIds: Id<"jobs">[] } | { ok: false; message: string }> {
-  const jobIds: Id<"jobs">[] = [];
-  for (const { stepId, input } of wanted) {
-    const queued = await enqueueJob(ctx, {
-      organizationId: run.organizationId,
-      stepId,
-      input,
-      createdBy: run.startedBy ?? "automation",
-      runStepId: step._id,
-    });
-    if (!queued.ok) {
-      // Take back the jobs already queued; none has been sent yet.
-      for (const jobId of jobIds) await ctx.db.delete(jobId);
-      return { ok: false, message: queued.message };
-    }
-    jobIds.push(queued.jobId);
-  }
-  return { ok: true, jobIds };
 }
 
 /** First stage of a "clips" step: read each video's length and find its pauses. */

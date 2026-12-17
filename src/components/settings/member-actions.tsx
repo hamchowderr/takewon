@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { TEAM_MEMBER_WORDS } from "@/lib/auth-words";
 
-import { roleNames } from "./team-card";
+import { roleNames } from "./role-names";
 
 type TeamPerson = {
   id: string;

@@ -16,12 +16,11 @@ import {
 } from "@takewon/automation-core";
 import { getStep } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { advance } from "./runner";
-import { enqueueAll } from "./runToolkitStep";
-import { failStep } from "./runNodes";
-import { filesFor } from "./runStart";
+import { enqueueAll } from "./stepJobs";
+import { failStep } from "./stepFail";
+import { filesFor } from "./stepFiles";
 import { stepsByNode } from "./runSteps";
 
 // One If sorts this many files at most.
@@ -191,20 +190,4 @@ export async function startWait(
     resumeAt: now + length,
   });
   await ctx.scheduler.runAfter(length, internal.runs.wake, { runStepId: step._id });
-}
-
-/** Ends a "wait" step and hands on the files it was holding. Does nothing if the run stopped. */
-export async function finishWait(ctx: MutationCtx, runStepId: Id<"runSteps">) {
-  const step = await ctx.db.get(runStepId);
-  if (!step || step.status !== "running" || step.stage !== "wait") return;
-  const run = await ctx.db.get(step.runId);
-  if (!run || (run.status !== "running" && run.status !== "waiting")) return;
-  const byNode = await stepsByNode(ctx, run._id);
-  const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
-  await ctx.db.patch(step._id, {
-    status: "done",
-    outputs: node ? filesFor("any", node, run, byNode) : [],
-    finishedAt: Date.now(),
-  });
-  await advance(ctx, run._id);
 }

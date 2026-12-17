@@ -1,92 +1,37 @@
+// Starts a run's steps: each kind of step has its own starter, called when the steps
+// before it are done.
 import {
   CAROUSEL_FRAME_LAYOUTS,
   carouselNodeSettings,
   EDIT_STYLE_KIND,
   type AutomationEdge,
   type AutomationNode,
-  chooseFiles,
-  downstreamOf,
+  approvalLimitMs,
+  approvalSettings,
+  askedToDecide,
   failsOver,
   isWorkflowReview,
+  limitWords,
   nodeTypeOf,
-  settingsForLaterSteps,
-  type TemplateContext,
-  upstreamOf,
-  valueFrom,
-  wantedKind,
-  withBrand,
-  withStart,
-  fileFields,
-  joinOf,
-  partnersOf,
-  readSource,
 } from "@takewon/automation-core";
-import { startSend } from "./send";
-import { startAgentStep } from "./agentStep";
-import { type Item } from "./items";
-import { getStep } from "@takewon/step-catalog";
+import { components, internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
+import { startAgentStep } from "./agentStart";
+import { notify } from "./alerts";
 import { startAutomationStep } from "./chain";
 import { cutListOf } from "./exports";
+import { startFootageCheck } from "./footage";
 import { startIf, startWait } from "./logic";
 import { startListening } from "./moments";
-import { isPlaceKind } from "./motion";
-import { startFootageCheck } from "./footage";
-import { startSubtitles } from "./subtitles";
-import { brandOfRun } from "./queue";
-import { startApproval } from "./runner";
-import { filesFor, incomingFiles, outputsToward } from "./runStart";
+import { isPlaceKind } from "./motionKinds";
+import { openReviewForApproval } from "./reviews";
+import { type Advance } from "./runSteps";
 import { startClips, startToolkitStep } from "./runToolkitStep";
-
-export async function failStep(
-  ctx: MutationCtx,
-  run: Doc<"runs">,
-  step: Doc<"runSteps">,
-  byNode: Map<string, Doc<"runSteps">>,
-  error: string,
-) {
-  const now = Date.now();
-  const edges = run.edges as AutomationEdge[];
-  const node = (run.nodes as AutomationNode[]).find((other) => other.id === step.nodeId);
-  // With a way for when it fails, the files it was given go that way instead, so a step
-  // hung there can try something else with them. advance() passes over the usual way.
-  const handled = node !== undefined && failsOver(node.id, edges);
-  await ctx.db.patch(step._id, {
-    status: "failed",
-    error,
-    startedAt: step.startedAt ?? now,
-    finishedAt: now,
-    retryAt: undefined,
-    retryError: undefined,
-    ...(handled ? { outputs: incomingFiles(node, run, byNode) } : {}),
-  });
-  if (handled) return;
-  // Whatever this step fed can no longer run. Other branches carry on.
-  for (const nodeId of downstreamOf(step.nodeId, run.edges as AutomationEdge[])) {
-    const below = byNode.get(nodeId);
-    if (below && below.status === "pending") {
-      await ctx.db.patch(below._id, { status: "skipped", finishedAt: now });
-    }
-  }
-}
-
-/** Marks a step passed over, with nothing made, and every step after it with it. */
-export async function passOver(
-  ctx: MutationCtx,
-  run: Doc<"runs">,
-  step: Doc<"runSteps">,
-  byNode: Map<string, Doc<"runSteps">>,
-) {
-  const now = Date.now();
-  await ctx.db.patch(step._id, { status: "skipped", startedAt: now, finishedAt: now });
-  for (const nodeId of downstreamOf(step.nodeId, run.edges as AutomationEdge[])) {
-    const below = byNode.get(nodeId);
-    if (below && below.status === "pending") {
-      await ctx.db.patch(below._id, { status: "skipped", finishedAt: now });
-    }
-  }
-}
+import { startSend } from "./send";
+import { failStep } from "./stepFail";
+import { filesFor, incomingFiles } from "./stepFiles";
+import { startSubtitles } from "./subtitles";
 
 export async function startNode(
   ctx: MutationCtx,
@@ -94,6 +39,8 @@ export async function startNode(
   node: AutomationNode,
   step: Doc<"runSteps">,
   byNode: Map<string, Doc<"runSteps">>,
+  /** Moves a run on: a "Run an automation" step starts its run's first steps with it. */
+  advance: Advance,
 ) {
   const now = Date.now();
 
@@ -189,7 +136,15 @@ export async function startNode(
   }
 
   if (node.kind === "automation") {
-    await startAutomationStep(ctx, run, node, step, byNode, incomingFiles(node, run, byNode));
+    await startAutomationStep(
+      ctx,
+      run,
+      node,
+      step,
+      byNode,
+      incomingFiles(node, run, byNode),
+      advance,
+    );
     return;
   }
 
@@ -230,164 +185,50 @@ export async function startNode(
 }
 
 /**
- * A named value an earlier step made, by the file each of its jobs worked on: for a
- * transcript step, each file's captions.
+ * Pauses the run at an approval step: opens a review room with the files, tells the
+ * people asked to decide (in the bell and by email), and books the time limit if it has
+ * one.
  */
-export async function valuesByFile(
-  ctx: MutationCtx,
-  step: Doc<"runSteps"> | undefined,
-  source: { value: string; from: AutomationNode },
-): Promise<Map<string, unknown>> {
-  const found = new Map<string, unknown>();
-  const field = getStep(source.from.stepId ?? "")?.primaryInput;
-  if (!step || step.status !== "done" || !field) return found;
-  for (const jobId of step.jobIds) {
-    const job = await ctx.db.get(jobId);
-    if (job?.status !== "done") continue;
-    const file = (job.input as Record<string, unknown>)[field];
-    const value = valueFrom(source.from.stepId ?? "", source.value, job.result);
-    if (typeof file === "string" && value !== undefined) found.set(file, value);
-  }
-  return found;
-}
-
-/**
- * Each job's partner files from the other lines meeting at a pairing step, or a plain
- * reason a job has none. A file field already given a fixed address keeps it.
- */
-export function pairPartners(
-  node: AutomationNode,
-  run: Doc<"runs">,
-  byNode: Map<string, Doc<"runSteps">>,
-  nodeType: NonNullable<ReturnType<typeof nodeTypeOf>>,
-  primary: string,
-  planned: Record<string, unknown>[],
-): Record<string, unknown>[] | string {
-  const mode = joinOf(node) as "source" | "position";
-  const [first, ...others] = upstreamOf(node.id, run.edges as AutomationEdge[]);
-  if (!first || others.length === 0) return planned;
-  const known = new Map<string, Item>();
-  for (const other of byNode.values()) {
-    for (const item of (other.items ?? []) as Item[]) known.set(item.url, item);
-  }
-  const traced = (url: string) => ({ url, source: known.get(url)?.source ?? url });
-  const nameOf = (url: string) => decodeURIComponent(url.split(/[?#]/)[0].split("/").pop() ?? url);
-  const main = planned.map((input) => traced(String(input[primary] ?? "")));
-
-  let result = planned;
-  for (const field of fileFields(nodeType)) {
-    // Only fields that take a kind of media, so an address to call back is never paired.
-    if (field === primary || wantedKind(field) === "any") continue;
-    const set = readSource(node.input[field]);
-    const from =
-      set.from === "auto"
-        ? others
-        : set.from === "step" && others.includes(set.id)
-          ? [set.id]
-          : null;
-    if (!from) continue;
-    const pool = chooseFiles(wantedKind(field), [
-      from.flatMap((id) => outputsToward(byNode.get(id), node, run)),
-    ]);
-    if (pool.length === 0) continue;
-    const partners = partnersOf(mode, main, pool.map(traced));
-    const missing = partners.findIndex((partner) => partner === null);
-    if (missing >= 0) {
-      const file = nameOf(main[missing].url);
-      return mode === "source"
-        ? `Nothing from the other line started from the same upload as ${file}, so it has nothing to be paired with.`
-        : `The other line handed on fewer files than the first, so ${file} has nothing to be paired with.`;
-    }
-    result = result.map((input, index) => ({ ...input, [field]: partners[index] }));
-  }
-  return result;
-}
-
-/**
- * What placeholders can read of every finished step: its files and, for a step that ran
- * as a single job, that job's result. An Agent step's result is its answer; its `answer`
- * is the one for the file a job works on (see answersByFile).
- */
-export async function templateSteps(
-  ctx: QueryCtx,
-  run: Doc<"runs">,
-  node: AutomationNode,
-  byNode: Map<string, Doc<"runSteps">>,
-): Promise<TemplateContext["steps"]> {
-  const steps: TemplateContext["steps"] = {};
-  let all: Doc<"runSteps">[] | null = null;
-  for (const [nodeId, other] of byNode) {
-    if (other.status !== "done") continue;
-    const only =
-      other.answer === undefined && other.jobIds.length === 1
-        ? await ctx.db.get(other.jobIds[0])
-        : null;
-    const urls = outputsToward(other, node, run);
-    steps[nodeId] = { url: urls[0], urls, result: other.answer ?? only?.result };
-    const kind = (run.nodes as AutomationNode[]).find((one) => one.id === nodeId)?.kind;
-    if (kind !== "agent" || other.answer === undefined) continue;
-    all ??= await ctx.db
-      .query("runSteps")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .take(400);
-    const files = all.filter((one) => one.parentStepId === other._id);
-    if (files.length) steps[nodeId].answers = answersByFile(files, byNode);
-    else steps[nodeId].answer = other.answer;
-  }
-  return steps;
-}
-
-/**
- * An Agent step's answer about each file, by the address of every file it reaches: the
- * file the agent was asked about, and each file made from it later on (traced to the
- * same upload). A file traced to two answered files gets neither.
- */
-function answersByFile(
-  files: Doc<"runSteps">[],
-  byNode: Map<string, Doc<"runSteps">>,
-): Record<string, unknown> {
-  const known = new Map<string, Item>();
-  for (const other of byNode.values()) {
-    for (const item of (other.items ?? []) as Item[]) known.set(item.url, item);
-  }
-  const sourceOf = (url: string) => known.get(url)?.source ?? url;
-  const answers: Record<string, unknown> = {};
-  const bySource = new Map<string, unknown>();
-  const shared = new Set<string>();
-  for (const file of files) {
-    if (file.status !== "done" || !file.agentFile) continue;
-    answers[file.agentFile] = file.answer;
-    const source = sourceOf(file.agentFile);
-    if (bySource.has(source)) shared.add(source);
-    bySource.set(source, file.answer);
-  }
-  for (const url of known.keys()) {
-    const source = sourceOf(url);
-    if (Object.hasOwn(answers, url) || shared.has(source) || !bySource.has(source)) continue;
-    answers[url] = bySource.get(source);
-  }
-  return answers;
-}
-
-/**
- * A step's settings as its jobs get them: the team's logo, colour, font and music fill
- * whatever the step leaves empty, the name of the file that started the run fills a title
- * left empty, and anything it must switch on for a later step that is waiting is on.
- */
-export async function stepSettings(
+export async function startApproval(
   ctx: MutationCtx,
   run: Doc<"runs">,
   node: AutomationNode,
-): Promise<Record<string, unknown>> {
-  const nodeType = nodeTypeOf(node);
-  return {
-    ...(nodeType
-      ? withStart(
-          nodeType,
-          withBrand(nodeType, node.input, await brandOfRun(ctx, run)),
-          (run.trigger ?? {}) as Record<string, unknown>,
-        )
-      : node.input),
-    ...settingsForLaterSteps(node, run.nodes as AutomationNode[], run.edges as AutomationEdge[]),
-  };
+  step: Doc<"runSteps">,
+  files: string[],
+) {
+  const now = Date.now();
+  const { reviewers, limit, whenTimeUp } = approvalSettings(node.input);
+  const limitMs = approvalLimitMs(node.input);
+  const decideBy = limitMs === null ? undefined : now + limitMs;
+  await ctx.db.patch(step._id, {
+    status: "waiting_approval",
+    startedAt: now,
+    reviewers,
+    decideBy,
+  });
+  if (decideBy !== undefined) {
+    await ctx.scheduler.runAt(decideBy, internal.runs.approvalTimeUp, { runStepId: step._id });
+  }
+  await openReviewForApproval(ctx, run, step, files);
+
+  const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
+    organizationId: run.organizationId,
+  });
+  const named = askedToDecide(reviewers, team.members);
+  // With nobody named, or nobody named still on the team, the whole team is asked.
+  const everyone = !team.members.some((member) => reviewers.includes(member.userId));
+  await notify(ctx, {
+    organizationId: run.organizationId,
+    kind: "approval_waiting",
+    recipients: everyone ? undefined : named.map((member) => member.userId),
+    runStepId: step._id,
+    runId: run._id,
+    automationId: run.automationId,
+    automationName: run.automationName,
+    stepName: node.label ?? nodeTypeOf(node)?.title,
+    message: limit
+      ? `If nobody decides within ${limitWords(limit)}, it is ${whenTimeUp === "approve" ? "approved" : "rejected"} by itself.`
+      : "It waits until someone approves or rejects it.",
+    retries: 0,
+  });
 }

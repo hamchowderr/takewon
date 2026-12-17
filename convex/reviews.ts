@@ -21,7 +21,8 @@ import {
   sharesOf,
   VERSION_LIMIT,
 } from "./lib/reviews";
-import { decideProjectSlots, forgetProjectRoom, mirrorClipVersion } from "./lib/projects";
+import { forgetProjectRoom, mirrorClipVersion } from "./lib/projects";
+import { decideProjectSlots } from "./lib/projectSlots";
 
 import { decideApproval } from "./lib/runFinish";
 import { chatReply, writeTeamComment } from "./lib/reviews/teamComments";

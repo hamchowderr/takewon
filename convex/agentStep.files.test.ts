@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import { isStuck, STUCK_AFTER_MS } from "./stuck";
 import { addPerson, backend } from "./test.setup";
-import { templateSteps } from "./lib/runNodes";
+import { templateSteps } from "./lib/stepInputs";
 import {
   setUp,
   agentReplies,

@@ -11,7 +11,8 @@ import {
   slotsFor,
   STATUSES,
 } from "./lib/packages";
-import { projectOf, putInSlot, slotMoved } from "./lib/projects";
+import { projectOf, putInSlot } from "./lib/projects";
+import { slotMoved } from "./lib/projectSlots";
 
 import { removeStoryboard } from "./lib/storyboards";
 import { deliverableKindValidator, deliverableStatusValidator } from "./tables/validators";
@@ -332,10 +333,13 @@ export const addVersion = mutation({
   handler: async (ctx, args) => {
     const { slot, userId } = await loadSlot(ctx, args.deliverableId);
     const user = await getCaller(ctx);
-    await putInSlot(ctx, slot, args.url.trim(), {
-      userId,
-      name: user?.name?.trim() || "Someone",
-    });
+    await putInSlot(
+      ctx,
+      slot,
+      args.url.trim(),
+      { userId, name: user?.name?.trim() || "Someone" },
+      (inReview) => slotMoved(ctx, inReview, "review"),
+    );
   },
 });
 

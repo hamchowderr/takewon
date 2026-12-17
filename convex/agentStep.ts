@@ -24,11 +24,11 @@ import {
 import {
   type AgentPaused,
   agentStepTools,
-  filledPrompt,
   finishAgentStep,
   pauseAgentStep,
   pickUpAgentStep,
 } from "./lib/agentStep";
+import { filledPrompt } from "./lib/agentStart";
 import { isFileStep, nodeOfStep } from "./lib/agentFiles";
 import { withEntry } from "./lib/agentLog";
 import { fileNames } from "./lib/fileNames";

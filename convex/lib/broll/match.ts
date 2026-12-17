@@ -18,8 +18,8 @@ import { internal } from "../../_generated/api";
 import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, wordsFor } from "../moments";
 import { advance } from "../runner";
 import { mayPass, PickError, wordsOfVideo } from "../moments/ask";
-import { enqueueAll } from "../runToolkitStep";
-import { failStep } from "../runNodes";
+import { enqueueAll } from "../stepJobs";
+import { failStep } from "../stepFail";
 import { stepsByNode } from "../runSteps";
 import { stockKeysFor, searchStock } from "./stock";
 import {

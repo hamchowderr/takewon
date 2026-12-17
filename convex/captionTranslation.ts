@@ -29,8 +29,8 @@ import { wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
 import { usageOf } from "./lib/moments/ask";
 import { signAgentToken } from "./reviewAgent";
-import { enqueueAll } from "./lib/runToolkitStep";
-import { failStep } from "./lib/runNodes";
+import { enqueueAll } from "./lib/stepJobs";
+import { failStep } from "./lib/stepFail";
 import { stepAt, stepsByNode } from "./lib/runSteps";
 import { keptTranslation } from "./lib/subtitles";
 

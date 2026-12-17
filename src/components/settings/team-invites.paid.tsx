@@ -20,7 +20,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { useActiveTeam } from "@/lib/team-context";
 
-import { roleNames } from "./team-card";
+import { roleNames } from "./role-names";
 
 // Inviting people to a team: the paid Team Members and Sharing feature (LICENSE_PAID.md).
 

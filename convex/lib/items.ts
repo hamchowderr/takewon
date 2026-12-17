@@ -2,7 +2,7 @@ import { type AutomationEdge, type AutomationNode, upstreamOf } from "@takewon/a
 import { getStep } from "@takewon/step-catalog";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { earlierFiles, startingFiles } from "./chain";
+import { earlierFiles, startingFiles } from "./stepFiles";
 
 /** What a file is, as far as an automation step cares. */
 export type ItemKind = "video" | "audio" | "image" | "captions" | "text" | "other";

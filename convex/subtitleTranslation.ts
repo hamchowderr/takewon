@@ -13,7 +13,7 @@ import { BucketError, bucketOf, putText } from "./lib/bucket";
 import { wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
 import { finishSubtitles, keptTranslation } from "./lib/subtitles";
-import { failStep } from "./lib/runNodes";
+import { failStep } from "./lib/stepFail";
 import { stepAt, stepsByNode } from "./lib/runSteps";
 
 /**

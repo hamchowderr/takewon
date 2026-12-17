@@ -1,12 +1,20 @@
-import { type Word, wordsFromSegments } from "@takewon/automation-core";
+import { type AutomationNode, type Word, wordsFromSegments } from "@takewon/automation-core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import {
+  internalAction,
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+} from "./_generated/server";
 
 import { heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
 import { readWordsFile } from "./lib/moments/ask";
-import { finishHearing } from "./lib/runToolkitStep";
-import { stepAt } from "./lib/runSteps";
+import { advance } from "./lib/runner";
+import { stepAt, stepsByNode } from "./lib/runSteps";
+import { startToolkitStep } from "./lib/runToolkitStep";
+import { startSubtitles } from "./lib/subtitles";
 
 /**
  * The "hear" stage of a step that keeps a paid creator's ad disclosure in every cut (see
@@ -64,3 +72,16 @@ export const hear = internalAction({
     await ctx.runMutation(internal.disclosure.finishHear, args);
   },
 });
+
+/**
+ * After a step's videos were transcribed to find a paid-ad disclosure ("hear", see
+ * lib/disclosure.ts): queues its jobs, which now get the words.
+ */
+async function finishHearing(ctx: MutationCtx, run: Doc<"runs">, step: Doc<"runSteps">) {
+  const byNode = await stepsByNode(ctx, run._id);
+  const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
+  if (!node) return;
+  if (node.kind === "subtitles") await startSubtitles(ctx, run, node, step, byNode);
+  else await startToolkitStep(ctx, run, node, step, byNode, undefined, true);
+  await advance(ctx, run._id);
+}

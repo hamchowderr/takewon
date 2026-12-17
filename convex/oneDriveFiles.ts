@@ -7,8 +7,6 @@ import {
   internalMutation,
   internalQuery,
   mutation,
-  type MutationCtx,
-  type QueryCtx,
 } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { requireConnection } from "./lib/connections";
@@ -21,6 +19,7 @@ import {
   pickOneDriveFile,
 } from "./lib/oneDrive";
 import { startCloudImport } from "./lib/cloudImport";
+import { MAX_FOLDERS, foldersOf } from "./lib/oneDriveFolders";
 import { accessTokenFor, graphBase, OneDriveSignInError } from "./oneDrive";
 
 /**
@@ -30,8 +29,6 @@ import { accessTokenFor, graphBase, OneDriveSignInError } from "./oneDrive";
  * OneDrive into the team's folder, and it becomes an upload like any other.
  */
 
-/** How many folders one member can watch. */
-const MAX_FOLDERS = 100;
 /** How many entries a scan reads at most, so a huge OneDrive still answers in time. */
 const MAX_SCANNED = 40_000;
 /** How many folders a scan lists, the fullest first. */
@@ -44,21 +41,6 @@ const MAX_BRING = 500;
 /** What Graph is asked for when listing files: only what the dashboard reads. */
 export const ITEM_FIELDS =
   "id,name,size,file,folder,root,deleted,package,parentReference,lastModifiedDateTime";
-
-export async function foldersOf(
-  ctx: Pick<QueryCtx, "db">,
-  connectionId: Id<"oneDriveConnections">,
-) {
-  return await ctx.db
-    .query("oneDriveFolders")
-    .withIndex("by_connection", (q) => q.eq("connectionId", connectionId))
-    .take(MAX_FOLDERS);
-}
-
-/** Stops watching every folder of a OneDrive connection. */
-export async function forgetFolders(ctx: MutationCtx, connectionId: Id<"oneDriveConnections">) {
-  for (const one of await foldersOf(ctx, connectionId)) await ctx.db.delete(one._id);
-}
 
 export async function graph(token: string, path: string, init: RequestInit = {}) {
   return await fetch(path.startsWith("http") ? path : `${graphBase()}${path}`, {
