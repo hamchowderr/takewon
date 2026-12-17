@@ -70,13 +70,53 @@ export async function loadMatchFor(ctx: QueryCtx, args: { runStepId: Id<"runStep
   return { organizationId: run.organizationId, input: node.input, videos, planned: !!plan };
 }
 
+type SiteKey = { site: StockSite; key: string };
+
+/** The stock sites the team has a key for, in order. */
+export function siteKeys(keys: Partial<Record<StockSite, string>>): SiteKey[] {
+  return (Object.keys(keys) as StockSite[]).flatMap((site) => {
+    const key = keys[site];
+    return key ? [{ site, key }] : [];
+  });
+}
+
+/** The moments after the opening the step skips, spread evenly over the video. */
+export function momentsAfter(all: BrollMoment[], skipOpening: number): BrollMoment[] {
+  const kept = all.filter(
+    (moment) => moment.start >= skipOpening - 0.5 || moment.end > skipOpening,
+  );
+  return spread(kept, MAX_MOMENTS_PER_VIDEO).map(({ item }) => item);
+}
+
+/**
+ * Stock hits for moments spread evenly over the video, a few each, so the stills the
+ * picture model looks at stay within what one job can answer. Keyed by moment.
+ */
+async function stockFor(
+  ctx: ActionCtx,
+  sites: SiteKey[],
+  moments: BrollMoment[],
+  tall: boolean,
+): Promise<Record<string, StockHit[]>> {
+  const stock: Record<string, StockHit[]> = {};
+  if (sites.length === 0) return stock;
+  for (const { item: moment, index } of spread(moments, MAX_STOCK_SEARCHES)) {
+    for (const { site, key } of sites) {
+      const hits = await searchStock(ctx, site, key, moment.show, tall);
+      stock[index] = [...(stock[index] ?? []), ...hits].slice(0, STOCK_PER_MOMENT);
+    }
+  }
+  return stock;
+}
+
 export async function matchMoments(ctx: ActionCtx, args: { runStepId: Id<"runSteps"> }) {
   const loaded = await ctx.runQuery(internal.broll.loadMatch, args);
   if (!loaded) return;
   try {
     const settings = brollSettings(loaded.input);
-    const keys = usesStock(settings) ? await stockKeysFor(ctx, loaded.organizationId) : {};
-    const sites = (Object.keys(keys) as StockSite[]).filter((site) => keys[site]);
+    const sites = siteKeys(
+      usesStock(settings) ? await stockKeysFor(ctx, loaded.organizationId) : {},
+    );
     if (settings.sources === "stock" && sites.length === 0) {
       throw new PickError(
         "Stock footage is not set up on this dashboard. Add a free Pixabay key in Settings > B-Roll, or let this step use your library.",
@@ -85,34 +125,17 @@ export async function matchMoments(ctx: ActionCtx, args: { runStepId: Id<"runSte
     const work: WorkVideo[] = [];
     for (const video of loaded.videos) {
       const words = await wordsOfVideo(ctx, loaded.organizationId, video);
-      const duration = video.duration || words[words.length - 1].end;
-      const all = video.planned ?? brollMomentsFromWords(words);
-      const moments = spread(
-        all.filter(
-          (moment) =>
-            moment.start >= settings.skipOpening - 0.5 || moment.end > settings.skipOpening,
-        ),
-        MAX_MOMENTS_PER_VIDEO,
-      ).map(({ item }) => item);
-      const stock: Record<string, StockHit[]> = {};
-      if (sites.length > 0) {
-        // Searched for moments spread evenly over the video, a few hits each, so the
-        // stills the picture model looks at stay within what one job can answer.
-        const tall = video.height > video.width;
-        for (const { item: moment, index } of spread(moments, MAX_STOCK_SEARCHES)) {
-          for (const site of sites) {
-            const hits = await searchStock(ctx, site, keys[site]!, moment.show, tall);
-            stock[index] = [...(stock[index] ?? []), ...hits].slice(0, STOCK_PER_MOMENT);
-          }
-        }
-      }
+      const moments = momentsAfter(
+        video.planned ?? brollMomentsFromWords(words),
+        settings.skipOpening,
+      );
       work.push({
         url: video.url,
         width: video.width,
         height: video.height,
-        duration,
+        duration: video.duration || words[words.length - 1].end,
         moments,
-        stock,
+        stock: await stockFor(ctx, sites, moments, video.height > video.width),
       });
     }
     await ctx.runMutation(internal.broll.startLooking, { runStepId: args.runStepId, work });
