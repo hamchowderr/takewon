@@ -99,9 +99,21 @@ async function addUpload(t: Backend, key: string, heard?: string, size = SIZE) {
       searchText: key,
       tags: [],
       createdBy: "maya",
-      ...(heard ? { transcript: { status: "ready" as const, language: "en", at: 1 } } : {}),
+      ...(heard
+        ? {
+            transcript: { status: "ready" as const, language: "en", at: 1 },
+            look: { status: "ready" as const, brollLike: false, at: 1 },
+          }
+        : {}),
     });
     if (heard) {
+      await ctx.db.insert("libraryFrames", {
+        organizationId: TEAM,
+        itemId,
+        time: 12,
+        face: 0.3,
+        vector: Array.from({ length: 512 }, (_, i) => (i === 0 ? 1 : 0)),
+      });
       const words = heard.split(" ").map((t, i) => ({ t, s: i * 0.4, e: i * 0.4 + 0.3 }));
       await ctx.db.insert("transcriptPieces", {
         organizationId: TEAM,
@@ -154,6 +166,15 @@ describe("a file the team already has", () => {
     expect(copied?.words.map((word) => word.t).join(" ")).toBe(
       "the first time this talk was heard",
     );
+    // The picture model's look comes with it, so it is not looked at again.
+    expect(item?.look).toMatchObject({ status: "ready", brollLike: false });
+    const frames = await t.run((ctx) =>
+      ctx.db
+        .query("libraryFrames")
+        .withIndex("by_item", (q) => q.eq("itemId", again.itemId))
+        .collect(),
+    );
+    expect(frames.map((frame) => frame.time)).toEqual([12]);
     const upload = await t.run((ctx) => ctx.db.get(again.uploadId));
     expect(upload?.sameAs).toBeDefined();
     expect(upload?.fingerprint).toMatch(new RegExp(`^${SIZE}:`));

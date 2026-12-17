@@ -6,6 +6,7 @@ import {
   type ActionCtx,
   internalMutation,
   internalQuery,
+  type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { bucketForFile, presign, storageConnection } from "./lib/bucket";
@@ -64,7 +65,7 @@ export const saveFingerprint = internalMutation({
 /**
  * Marks `uploadId` as the same file as `sameAs` and copies what is known about it: the
  * words heard (spokenWords, by the file's address) and the Library transcript. True when
- * the upload's Library copy now has its transcript.
+ * the upload's Library copy now has its transcript. The picture model's look is copied too.
  */
 export const saveSize = internalMutation({
   args: { uploadId: v.id("uploads"), size: v.number() },
@@ -106,8 +107,9 @@ export const copyKnown = internalMutation({
 
     const item = await libraryItemOf(ctx, upload._id);
     if (!item) return false;
-    if (item.transcript?.status === "ready") return true;
     const earlier = await libraryItemOf(ctx, original._id);
+    if (earlier) await copyLook(ctx, earlier, item);
+    if (item.transcript?.status === "ready") return true;
     if (earlier?.transcript?.status !== "ready") return false;
     await deletePieces(ctx, item._id);
     const pieces = ctx.db
@@ -127,6 +129,28 @@ export const copyKnown = internalMutation({
     return true;
   },
 });
+
+/**
+ * The picture model's look at the earlier copy (its frames and whether it looks like
+ * B-Roll), so the same file is not looked at again. Left alone when this copy has a look
+ * of its own or one on its way.
+ */
+async function copyLook(ctx: MutationCtx, earlier: Doc<"libraryItems">, item: Doc<"libraryItems">) {
+  if (item.look || earlier.look?.status !== "ready") return;
+  const frames = ctx.db
+    .query("libraryFrames")
+    .withIndex("by_item", (q) => q.eq("itemId", earlier._id));
+  for await (const frame of frames) {
+    await ctx.db.insert("libraryFrames", { ...fieldsOf(frame), itemId: item._id });
+  }
+  await ctx.db.patch(item._id, {
+    look: {
+      status: "ready",
+      ...(earlier.look.brollLike !== undefined ? { brollLike: earlier.look.brollLike } : {}),
+      at: Date.now(),
+    },
+  });
+}
 
 /** A row's own fields, without the ids Convex gives it, to insert as a new row. */
 function fieldsOf<T extends { _id: unknown; _creationTime: number }>(
