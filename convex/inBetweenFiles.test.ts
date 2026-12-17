@@ -158,6 +158,32 @@ describe("the daily clean-up of in-between files", () => {
     ).toBe(0);
   });
 
+  test("keeps an in-between file a later run took instead of making it again", async () => {
+    const { t, salt, maya } = await setUp();
+    const run = await addRun(t, salt, maya.id, "a");
+    // A later Transcribe on the same file took the cut job's result (lib/knownResults.ts).
+    await t.run(async (ctx) => {
+      const earlier = (await ctx.db.get(run.jobIds[0]))!;
+      await ctx.db.insert("jobs", {
+        organizationId: salt,
+        connectionId: earlier.connectionId,
+        stepId: earlier.stepId,
+        input: {},
+        status: "done",
+        webhookToken: "w",
+        toolkitJobId: null,
+        outputs: earlier.outputs,
+        error: null,
+        createdBy: maya.id,
+        startedAt: 1,
+        finishedAt: Date.now(),
+        reusedFrom: earlier._id,
+      });
+    });
+    await t.action(internal.inBetweenFiles.clearTeam, { organizationId: salt, cursor: null });
+    expect(inBucket("a-cut_output_0.mp4")).toBe(true);
+  });
+
   test("waits a week after the run finished", async () => {
     const { t, salt, maya } = await setUp();
     const run = await addRun(t, salt, maya.id, "b", { finishedAt: Date.now() - DAY });
