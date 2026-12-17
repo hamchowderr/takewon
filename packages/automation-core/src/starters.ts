@@ -496,7 +496,7 @@ const WORKFLOWS: Starter[] = [
     category: "clips",
     name: "Old Talk To Posts",
     description:
-      "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments are cut as vertical clips that follow the speaker, with captions, and a carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
+      "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments, each one whole point of 30 to 60 seconds, are cut as vertical clips that follow the speaker, with captions and the sound brought to the loudness Reels and TikTok play at. A carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "video", minSeconds: 600 },
     nodes: [
@@ -504,16 +504,24 @@ const WORKFLOWS: Starter[] = [
       {
         id: "moments_1",
         kind: "moments",
-        input: { platform: "Instagram Reels", count: 5 },
+        input: {
+          platform: "Instagram Reels",
+          count: 5,
+          minSeconds: 30,
+          maxSeconds: 60,
+          lookFor:
+            "One whole point the speaker makes: the setup and the payoff, so it makes sense to someone who never saw the talk. Prefer a clear claim, a number, a story or a rule of thumb.",
+        },
         position: { x: NODE_GAP, y: 0 },
       },
       step("follow_1", FOLLOW_SPEAKER_STEP, 2),
       step("caption_1", "video-caption", 3),
+      step("loudness_1", "recipe-loudness", 4),
       step("transcribe_1", "media-transcribe", 1, 1),
       { id: "carousel_1", kind: "carousel", input: {}, position: { x: 0, y: 300 } },
     ],
     edges: [
-      ...chain("chapters_1", "moments_1", "follow_1", "caption_1"),
+      ...chain("chapters_1", "moments_1", "follow_1", "caption_1", "loudness_1"),
       ...chain("chapters_1", "transcribe_1"),
     ],
   },

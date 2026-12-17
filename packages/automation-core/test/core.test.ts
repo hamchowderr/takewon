@@ -16,6 +16,7 @@ import {
   scheduleProblem,
   TemplateError,
 } from "../src";
+import { momentSettings } from "../src/moments";
 
 const node = (id: string, stepId = "video-trim"): AutomationNode => ({
   id,
@@ -262,14 +263,26 @@ describe("Old Talk To Posts", () => {
     expect(talk.trigger).toEqual({ kind: "upload", fileType: "video", minSeconds: 600 });
   });
 
-  it("cuts five moments that follow the speaker before captions, beside a transcript", () => {
-    expect(talk.nodes.find((node) => node.id === "moments_1")?.input).toMatchObject({ count: 5 });
+  it("cuts five whole points of 30 to 60 seconds that follow the speaker, beside a transcript", () => {
+    const moments = talk.nodes.find((node) => node.id === "moments_1")!;
+    expect(moments.input).toMatchObject({ count: 5, minSeconds: 30, maxSeconds: 60 });
+    expect(momentSettings(moments.input)).toMatchObject({ minSeconds: 30, maxSeconds: 60 });
     expect(talk.edges.map((edge) => [edge.source, edge.target])).toEqual([
       ["chapters_1", "moments_1"],
       ["moments_1", "follow_1"],
       ["follow_1", "caption_1"],
+      ["caption_1", "loudness_1"],
       ["chapters_1", "transcribe_1"],
     ]);
+  });
+
+  it("brings each captioned clip to the loudness Reels and TikTok play at", () => {
+    const loudness = talk.nodes.find((node) => node.id === "loudness_1")!;
+    expect(loudness.stepId).toBe("recipe-loudness");
+    const step = getStep("recipe-loudness")!;
+    expect(step.input.parse({ ...loudness.input, video_url: "https://x.test/a.mp4" })).toMatchObject({
+      loudness: -14,
+    });
   });
 
   it("writes a carousel from the whole talk, on its own branch", () => {
