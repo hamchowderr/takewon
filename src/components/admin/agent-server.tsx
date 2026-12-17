@@ -55,7 +55,7 @@ const at = (time: number | null) =>
     : "Not yet";
 
 /** What the card lists under the status light. */
-export function agentFacts(health: Health): [string, React.ReactNode][] {
+function agentFacts(health: Health): [string, React.ReactNode][] {
   const facts: [string, React.ReactNode][] = [
     [
       "Address",
@@ -71,11 +71,10 @@ export function agentFacts(health: Health): [string, React.ReactNode][] {
   return facts;
 }
 
-function AgentHealthCard() {
-  const health = useQuery(api.agentHealth.read, {});
+/** Check Again: runs the same check the backend runs every 5 minutes, and says how it went. */
+function useCheckNow() {
   const checkNow = useAction(api.agentHealth.checkNow);
   const [checking, setChecking] = useState(false);
-
   async function onCheck() {
     setChecking(true);
     try {
@@ -87,9 +86,45 @@ function AgentHealthCard() {
       setChecking(false);
     }
   }
+  return { checking, onCheck };
+}
 
+function FactList({ health }: { health: Health }) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      {agentFacts(health).map(([label, value]) => (
+        <div key={label} className="flex min-w-0 flex-col gap-0.5">
+          <dt className="text-muted-foreground text-xs">{label}</dt>
+          <dd className="min-w-0">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Why it failed, and that the operator was emailed. */
+function Trouble({ health }: { health: Health }) {
+  return (
+    <>
+      {health.reason && (
+        <p role="alert" className="text-destructive text-sm">
+          {health.reason}
+        </p>
+      )}
+      {health.alerted && (
+        <p className="text-muted-foreground text-sm">
+          You were emailed. Check AGENT_URL on this backend and that the agent server is running.
+        </p>
+      )}
+    </>
+  );
+}
+
+function AgentHealthCard() {
+  const health = useQuery(api.agentHealth.read, {});
+  const { checking, onCheck } = useCheckNow();
   if (health === undefined) return <Skeleton className="h-40 w-full rounded-xl" />;
-  const light = health ? LIGHT[health.status] : null;
+  const light = health ? LIGHT[health.status] : { label: "Not Checked Yet", dot: "bg-muted" };
   return (
     <section
       aria-label="Agent Server Status"
@@ -98,35 +133,21 @@ function AgentHealthCard() {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-sm font-medium">
-          <span aria-hidden="true" className={`size-2 rounded-full ${light?.dot ?? "bg-muted"}`} />
-          {light?.label ?? "Not Checked Yet"}
+          <span aria-hidden="true" className={`size-2 rounded-full ${light.dot}`} />
+          {light.label}
         </span>
         <Button size="sm" variant="outline" disabled={checking} onClick={() => void onCheck()}>
           {checking ? "Checking" : "Check Again"}
         </Button>
       </div>
       {health ? (
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          {agentFacts(health).map(([label, value]) => (
-            <div key={label} className="flex min-w-0 flex-col gap-0.5">
-              <dt className="text-muted-foreground text-xs">{label}</dt>
-              <dd className="min-w-0">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <>
+          <FactList health={health} />
+          <Trouble health={health} />
+        </>
       ) : (
         <p className="text-muted-foreground text-sm">
           The first check runs within 5 minutes, or now with Check Again.
-        </p>
-      )}
-      {health?.reason && (
-        <p role="alert" className="text-destructive text-sm">
-          {health.reason}
-        </p>
-      )}
-      {health?.alerted && (
-        <p className="text-muted-foreground text-sm">
-          You were emailed. Check AGENT_URL on this backend and that the agent server is running.
         </p>
       )}
     </section>

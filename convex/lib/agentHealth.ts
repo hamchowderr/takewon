@@ -62,6 +62,60 @@ export async function pingAgent(
 /** What the operator is told after a check: nothing, that it went down, or that it is back. */
 export type AgentAlert = "down" | "back" | null;
 
+/** The state when AGENT_URL is not set: nothing to ask, nothing to alert. */
+function notSetUp(previous: AgentHealthRow | null, now: number): AgentHealthRow {
+  return {
+    address: null,
+    status: "not_set_up",
+    checkedAt: now,
+    failures: 0,
+    reason: null,
+    lastAnsweredAt: previous?.lastAnsweredAt ?? null,
+    downSince: null,
+    alertedAt: null,
+  };
+}
+
+/** The state after the agent answered: every count and alert cleared. */
+function answered(address: string, now: number): AgentHealthRow {
+  return {
+    address,
+    status: "answering",
+    checkedAt: now,
+    failures: 0,
+    reason: null,
+    lastAnsweredAt: now,
+    downSince: null,
+    alertedAt: null,
+  };
+}
+
+/** The state after a missed check. A new address starts its count again. */
+function missed(
+  previous: AgentHealthRow | null,
+  address: string,
+  reason: string,
+  now: number,
+): { row: AgentHealthRow; alert: AgentAlert } {
+  const same = previous !== null && previous.address === address ? previous : null;
+  const failures = (same?.failures ?? 0) + 1;
+  const down = failures >= FAILURES_BEFORE_ALERT;
+  const alertNow = down && same?.alertedAt == null;
+  return {
+    row: {
+      address,
+      status: down ? "unreachable" : "checking_again",
+      checkedAt: now,
+      failures,
+      reason,
+      lastAnsweredAt: previous?.lastAnsweredAt ?? null,
+      downSince: same?.downSince ?? now,
+      alertedAt: alertNow ? now : (same?.alertedAt ?? null),
+    },
+    alert: alertNow ? "down" : null,
+  };
+}
+
 /** The new state after one check, and whether to tell the operator. */
 export function nextAgentHealth(
   previous: AgentHealthRow | null,
@@ -69,53 +123,9 @@ export function nextAgentHealth(
   check: AgentCheck | null,
   now: number,
 ): { row: AgentHealthRow; alert: AgentAlert } {
-  const wasAlerted = previous?.alertedAt != null;
-  if (address === null || check === null) {
-    return {
-      row: {
-        address: null,
-        status: "not_set_up",
-        checkedAt: now,
-        failures: 0,
-        reason: null,
-        lastAnsweredAt: previous?.lastAnsweredAt ?? null,
-        downSince: null,
-        alertedAt: null,
-      },
-      alert: null,
-    };
-  }
+  if (address === null || check === null) return { row: notSetUp(previous, now), alert: null };
   if (check.ok) {
-    return {
-      row: {
-        address,
-        status: "answering",
-        checkedAt: now,
-        failures: 0,
-        reason: null,
-        lastAnsweredAt: now,
-        downSince: null,
-        alertedAt: null,
-      },
-      alert: wasAlerted ? "back" : null,
-    };
+    return { row: answered(address, now), alert: previous?.alertedAt != null ? "back" : null };
   }
-  // A new address starts its count again.
-  const sameAddress = previous?.address === address;
-  const failures = (sameAddress ? (previous?.failures ?? 0) : 0) + 1;
-  const down = failures >= FAILURES_BEFORE_ALERT;
-  const alertNow = down && !(sameAddress && wasAlerted);
-  return {
-    row: {
-      address,
-      status: down ? "unreachable" : "checking_again",
-      checkedAt: now,
-      failures,
-      reason: check.reason,
-      lastAnsweredAt: previous?.lastAnsweredAt ?? null,
-      downSince: sameAddress && previous?.downSince != null ? previous.downSince : now,
-      alertedAt: alertNow ? now : sameAddress ? (previous?.alertedAt ?? null) : null,
-    },
-    alert: alertNow ? "down" : null,
-  };
+  return missed(previous, address, check.reason, now);
 }

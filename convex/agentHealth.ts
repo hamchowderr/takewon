@@ -2,6 +2,7 @@ import { compose, DEFAULT_APP_NAME } from "@takewon/email";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import {
   action,
   internalAction,
@@ -9,6 +10,7 @@ import {
   internalQuery,
   query,
   type ActionCtx,
+  type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import {
@@ -19,6 +21,7 @@ import {
   nextAgentHealth,
   pingAgent,
 } from "./lib/agentHealth";
+import { agentHealthStatusValidator } from "./tables/validators";
 import { isOperator, operatorEmails, requireOperator } from "./lib/operator";
 
 // Checks the agent server every 5 minutes (convex/crons.ts) and keeps the answer for
@@ -28,13 +31,6 @@ import { isOperator, operatorEmails, requireOperator } from "./lib/operator";
 const ADMIN_PATH = "/admin/agent";
 
 const branding = () => ({ appName: process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME });
-
-const statusValidator = v.union(
-  v.literal("not_set_up"),
-  v.literal("answering"),
-  v.literal("checking_again"),
-  v.literal("unreachable"),
-);
 
 /** Asks the agent server whether it answers, and records the answer. */
 async function checkAgent(ctx: ActionCtx): Promise<boolean> {
@@ -74,30 +70,42 @@ export const record = internalMutation({
   },
   handler: async (ctx, args) => {
     const existing = await ctx.db.query("agentHealth").first();
-    const previous: AgentHealthRow | null = existing
-      ? {
-          address: existing.address,
-          status: existing.status,
-          checkedAt: existing.checkedAt,
-          failures: existing.failures,
-          reason: existing.reason,
-          lastAnsweredAt: existing.lastAnsweredAt,
-          downSince: existing.downSince,
-          alertedAt: existing.alertedAt,
-        }
-      : null;
-    const check: AgentCheck | null =
-      args.ok === null ? null : args.ok ? { ok: true } : { ok: false, reason: args.reason ?? "" };
-    const { row, alert } = nextAgentHealth(previous, args.address, check, Date.now());
+    const { row, alert } = nextAgentHealth(
+      existing ? rowOf(existing) : null,
+      args.address,
+      checkOf(args),
+      Date.now(),
+    );
     if (existing) await ctx.db.replace(existing._id, row);
     else await ctx.db.insert("agentHealth", row);
-    if (!alert || !row.address) return;
-    const message = alert === "down" ? downEmail(row) : backEmail(row);
-    for (const to of operatorEmails()) {
-      await ctx.scheduler.runAfter(0, internal.email.send, { to, ...message });
-    }
+    if (alert && row.address)
+      await tellOperator(ctx, alert === "down" ? downEmail(row) : backEmail(row));
   },
 });
+
+function rowOf(doc: Doc<"agentHealth">): AgentHealthRow {
+  return {
+    address: doc.address,
+    status: doc.status,
+    checkedAt: doc.checkedAt,
+    failures: doc.failures,
+    reason: doc.reason,
+    lastAnsweredAt: doc.lastAnsweredAt,
+    downSince: doc.downSince,
+    alertedAt: doc.alertedAt,
+  };
+}
+
+function checkOf(args: { ok: boolean | null; reason: string | null }): AgentCheck | null {
+  if (args.ok === null) return null;
+  return args.ok ? { ok: true } : { ok: false, reason: args.reason ?? "" };
+}
+
+async function tellOperator(ctx: MutationCtx, message: ReturnType<typeof compose>) {
+  for (const to of operatorEmails()) {
+    await ctx.scheduler.runAfter(0, internal.email.send, { to, ...message });
+  }
+}
 
 function downEmail(row: AgentHealthRow) {
   return compose(
@@ -137,7 +145,7 @@ const readValidator = v.union(
   v.null(),
   v.object({
     address: v.union(v.null(), v.string()),
-    status: statusValidator,
+    status: agentHealthStatusValidator,
     checkedAt: v.number(),
     failures: v.number(),
     reason: v.union(v.null(), v.string()),

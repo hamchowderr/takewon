@@ -1,6 +1,10 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { teamAgentContentValidator, toolSettingValidator } from "./validators";
+import {
+  agentHealthStatusValidator,
+  teamAgentContentValidator,
+  toolSettingValidator,
+} from "./validators";
 
 export const agentTables = {
   // A team's own agent (Settings > Agent > Instructions And Skills): the draft being
@@ -60,12 +64,7 @@ export const agentTables = {
   // (convex/agentHealth.ts). One row; shown in Platform Admin, Agent Server.
   agentHealth: defineTable({
     address: v.union(v.null(), v.string()),
-    status: v.union(
-      v.literal("not_set_up"),
-      v.literal("answering"),
-      v.literal("checking_again"),
-      v.literal("unreachable"),
-    ),
+    status: agentHealthStatusValidator,
     checkedAt: v.number(),
     // Checks in a row that failed at this address.
     failures: v.number(),
