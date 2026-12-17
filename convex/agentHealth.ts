@@ -1,0 +1,180 @@
+import { compose, DEFAULT_APP_NAME } from "@takewon/email";
+import { v } from "convex/values";
+
+import { internal } from "./_generated/api";
+import {
+  action,
+  internalAction,
+  internalMutation,
+  internalQuery,
+  query,
+  type ActionCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import {
+  type AgentCheck,
+  type AgentHealthRow,
+  FAILURES_BEFORE_ALERT,
+  healthAddress,
+  nextAgentHealth,
+  pingAgent,
+} from "./lib/agentHealth";
+import { isOperator, operatorEmails, requireOperator } from "./lib/operator";
+
+// Checks the agent server every 5 minutes (convex/crons.ts) and keeps the answer for
+// Platform Admin, Agent Server. After FAILURES_BEFORE_ALERT failed checks in a row the
+// operator (OPERATOR_EMAILS) is emailed once; when it answers again they are told so.
+
+const ADMIN_PATH = "/admin/agent";
+
+const branding = () => ({ appName: process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME });
+
+const statusValidator = v.union(
+  v.literal("not_set_up"),
+  v.literal("answering"),
+  v.literal("checking_again"),
+  v.literal("unreachable"),
+);
+
+/** Asks the agent server whether it answers, and records the answer. */
+async function checkAgent(ctx: ActionCtx): Promise<boolean> {
+  const agentUrl = process.env.AGENT_URL?.trim() || null;
+  const result: AgentCheck | null = agentUrl ? await pingAgent(agentUrl) : null;
+  await ctx.runMutation(internal.agentHealth.record, {
+    address: agentUrl,
+    ok: result ? result.ok : null,
+    reason: result && !result.ok ? result.reason : null,
+  });
+  return result?.ok === true;
+}
+
+/** The check every 5 minutes (convex/crons.ts). */
+export const check = internalAction({
+  args: {},
+  handler: async (ctx) => {
+    await checkAgent(ctx);
+  },
+});
+
+/** Check Again, on Platform Admin, Agent Server. Counts like any other check. */
+export const checkNow = action({
+  args: {},
+  returns: v.boolean(),
+  handler: async (ctx) => {
+    await requireOperator(ctx);
+    return await checkAgent(ctx);
+  },
+});
+
+export const record = internalMutation({
+  args: {
+    address: v.union(v.null(), v.string()),
+    ok: v.union(v.null(), v.boolean()),
+    reason: v.union(v.null(), v.string()),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.query("agentHealth").first();
+    const previous: AgentHealthRow | null = existing
+      ? {
+          address: existing.address,
+          status: existing.status,
+          checkedAt: existing.checkedAt,
+          failures: existing.failures,
+          reason: existing.reason,
+          lastAnsweredAt: existing.lastAnsweredAt,
+          downSince: existing.downSince,
+          alertedAt: existing.alertedAt,
+        }
+      : null;
+    const check: AgentCheck | null =
+      args.ok === null ? null : args.ok ? { ok: true } : { ok: false, reason: args.reason ?? "" };
+    const { row, alert } = nextAgentHealth(previous, args.address, check, Date.now());
+    if (existing) await ctx.db.replace(existing._id, row);
+    else await ctx.db.insert("agentHealth", row);
+    if (!alert || !row.address) return;
+    const message = alert === "down" ? downEmail(row) : backEmail(row);
+    for (const to of operatorEmails()) {
+      await ctx.scheduler.runAfter(0, internal.email.send, { to, ...message });
+    }
+  },
+});
+
+function downEmail(row: AgentHealthRow) {
+  return compose(
+    "The agent server can't be reached",
+    {
+      heading: "The agent server can't be reached",
+      paragraphs: [
+        `${FAILURES_BEFORE_ALERT} checks in a row could not reach ${healthAddress(row.address ?? "")}.`,
+        `Reason: ${row.reason ?? "unknown"}`,
+        "Steps that need the agent (Best Moments, Chapters, carousels, the Agent step) fail until it answers. Check AGENT_URL on this backend and that the agent server is running.",
+      ],
+      button: { label: "Open Agent Server", url: siteUrl(ADMIN_PATH) },
+      reason: "You get this because you run this copy of the app.",
+    },
+    branding(),
+  );
+}
+
+function backEmail(row: AgentHealthRow) {
+  return compose(
+    "The agent server answers again",
+    {
+      heading: "The agent server answers again",
+      paragraphs: [`${healthAddress(row.address ?? "")} answered its last check.`],
+      button: { label: "Open Agent Server", url: siteUrl(ADMIN_PATH) },
+      reason: "You get this because you run this copy of the app.",
+    },
+    branding(),
+  );
+}
+
+function siteUrl(path: string): string {
+  return `${(process.env.SITE_URL ?? "").replace(/\/+$/, "")}${path}`;
+}
+
+const readValidator = v.union(
+  v.null(),
+  v.object({
+    address: v.union(v.null(), v.string()),
+    status: statusValidator,
+    checkedAt: v.number(),
+    failures: v.number(),
+    reason: v.union(v.null(), v.string()),
+    lastAnsweredAt: v.union(v.null(), v.number()),
+    downSince: v.union(v.null(), v.number()),
+    alerted: v.boolean(),
+  }),
+);
+
+/** The last check, for the operator only (Platform Admin, Agent Server). */
+export const read = query({
+  args: {},
+  returns: readValidator,
+  handler: async (ctx) => {
+    if (!(await isOperator(ctx))) return null;
+    return await latest(ctx);
+  },
+});
+
+/** The last check, for tests and the e2e run. */
+export const latestCheck = internalQuery({
+  args: {},
+  returns: readValidator,
+  handler: async (ctx) => await latest(ctx),
+});
+
+async function latest(ctx: QueryCtx) {
+  const row = await ctx.db.query("agentHealth").first();
+  if (!row) return null;
+  return {
+    address: row.address,
+    status: row.status,
+    checkedAt: row.checkedAt,
+    failures: row.failures,
+    reason: row.reason,
+    lastAnsweredAt: row.lastAnsweredAt,
+    downSince: row.downSince,
+    alerted: row.alertedAt !== null,
+  };
+}

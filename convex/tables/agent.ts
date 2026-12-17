@@ -55,4 +55,24 @@ export const agentTables = {
     consentId: v.string(),
     lastUsedAt: v.number(),
   }).index("by_consent", ["consentId"]),
+
+  // Whether the agent server (AGENT_URL) answered its last check, every 5 minutes
+  // (convex/agentHealth.ts). One row; shown in Platform Admin, Agent Server.
+  agentHealth: defineTable({
+    address: v.union(v.null(), v.string()),
+    status: v.union(
+      v.literal("not_set_up"),
+      v.literal("answering"),
+      v.literal("checking_again"),
+      v.literal("unreachable"),
+    ),
+    checkedAt: v.number(),
+    // Checks in a row that failed at this address.
+    failures: v.number(),
+    reason: v.union(v.null(), v.string()),
+    lastAnsweredAt: v.union(v.null(), v.number()),
+    downSince: v.union(v.null(), v.number()),
+    // When the operator was emailed that it went down; cleared once it answers again.
+    alertedAt: v.union(v.null(), v.number()),
+  }),
 };

@@ -1,4 +1,5 @@
 import {
+  Bot,
   FlaskConical,
   History,
   LifeBuoy,
@@ -22,6 +23,7 @@ export const adminRoutes: AdminRoute[] = [
   { title: "Beta Testers", url: "/admin/beta", icon: FlaskConical },
   { title: "Support", url: "/admin/support", icon: LifeBuoy },
   { title: "Toolkit Server", url: "/admin/toolkit", icon: Server },
+  { title: "Agent Server", url: "/admin/agent", icon: Bot },
   { title: "Welcome Video", url: "/admin/welcome-video", icon: Video },
 ];
 
