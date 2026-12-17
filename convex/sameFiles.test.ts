@@ -38,7 +38,11 @@ function storage(files: Record<string, Uint8Array>) {
     const range = new Headers(init?.headers).get("Range") ?? "";
     reads.push(range);
     const [, from, to] = /bytes=(\d+)-(\d+)/.exec(range) ?? [];
-    return new Response(files[name].slice(Number(from), Number(to) + 1), { status: 206 });
+    const total = files[name].length;
+    return new Response(files[name].slice(Number(from), Number(to) + 1), {
+      status: 206,
+      headers: { "Content-Range": `bytes ${from}-${Math.min(Number(to), total - 1)}/${total}` },
+    });
   }) as typeof fetch;
   return { fake, reads };
 }
@@ -73,14 +77,14 @@ async function setUp() {
 }
 
 /** An upload and its Library copy; `heard` gives it a transcript and the words heard. */
-async function addUpload(t: Backend, key: string, heard?: string) {
+async function addUpload(t: Backend, key: string, heard?: string, size = SIZE) {
   return await t.run(async (ctx) => {
     const uploadId = await ctx.db.insert("uploads", {
       organizationId: TEAM,
       key,
       fileName: key,
       contentType: "video/mp4",
-      size: SIZE,
+      size,
       status: "ready",
       createdBy: "maya",
     });
@@ -155,6 +159,21 @@ describe("a file the team already has", () => {
     expect(upload?.fingerprint).toMatch(new RegExp(`^${SIZE}:`));
     // Three small pieces of each file were read, never a whole file.
     expect(reads).toHaveLength(6);
+  });
+
+  test("brought in again from a link, its size is read from the bucket and it is matched", async () => {
+    const t = await setUp();
+    await addUpload(t, "talk.mp4", "the first time this talk was heard");
+    // A file from a link comes in before its size is known.
+    const fromLink = await addUpload(t, "Links/talk.mp4", undefined, 0);
+    const { fake } = storage({ "/talk.mp4": bytes(1), "Links/talk.mp4": bytes(1) });
+    vi.stubGlobal("fetch", fake);
+
+    expect(await reuseKnownWork(actionCtx(t), fromLink.uploadId, fake)).toBe(true);
+
+    expect((await t.run((ctx) => ctx.db.get(fromLink.uploadId)))?.size).toBe(SIZE);
+    const { pieces } = await transcriptOf(t, fromLink.itemId);
+    expect(pieces.map((piece) => piece.text)).toEqual(["the first time this talk was heard"]);
   });
 
   test("a different video of the very same size is worked on as usual", async () => {

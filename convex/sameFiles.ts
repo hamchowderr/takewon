@@ -10,7 +10,7 @@ import {
 } from "./_generated/server";
 import { bucketForFile, presign, storageConnection } from "./lib/bucket";
 import { refreshBrollLike } from "./lib/broll";
-import { fingerprintOf } from "./lib/fingerprint";
+import { fingerprintOf, sizeOf } from "./lib/fingerprint";
 import { deletePieces } from "./lib/library";
 
 /**
@@ -29,9 +29,11 @@ export const load = internalQuery({
   args: { uploadId: v.id("uploads") },
   handler: async (ctx, args) => {
     const upload = await ctx.db.get(args.uploadId);
-    if (!upload || upload.status !== "ready" || upload.size <= 0) return null;
+    if (!upload || upload.status !== "ready") return null;
     const connection = await storageConnection(ctx, upload.organizationId);
     if (!connection) return null;
+    // Its size is read from the bucket first (a file from a link comes in without one).
+    if (upload.size <= 0) return { upload, connection, candidates: [] };
     const sameSize = await ctx.db
       .query("uploads")
       .withIndex("by_organization_and_size", (q) =>
@@ -64,6 +66,14 @@ export const saveFingerprint = internalMutation({
  * words heard (spokenWords, by the file's address) and the Library transcript. True when
  * the upload's Library copy now has its transcript.
  */
+export const saveSize = internalMutation({
+  args: { uploadId: v.id("uploads"), size: v.number() },
+  handler: async (ctx, args) => {
+    const upload = await ctx.db.get(args.uploadId);
+    if (upload && upload.size <= 0) await ctx.db.patch(upload._id, { size: args.size });
+  },
+});
+
 export const copyKnown = internalMutation({
   args: {
     uploadId: v.id("uploads"),
@@ -146,11 +156,18 @@ export async function reuseKnownWork(
   fetcher: typeof fetch = fetch,
 ): Promise<boolean> {
   try {
-    const found = await ctx.runQuery(internal.sameFiles.load, { uploadId });
-    if (!found || found.candidates.length === 0) return false;
-    const { upload, connection, candidates } = found;
+    let found = await ctx.runQuery(internal.sameFiles.load, { uploadId });
+    if (!found) return false;
     const linkTo = async (file: Doc<"uploads">) =>
-      await presign(await bucketForFile(connection, file), "GET", file.key, LINK_SECONDS);
+      await presign(await bucketForFile(found!.connection, file), "GET", file.key, LINK_SECONDS);
+    if (found.upload.size <= 0) {
+      const size = await sizeOf(await linkTo(found.upload), fetcher);
+      await ctx.runMutation(internal.sameFiles.saveSize, { uploadId, size });
+      found = await ctx.runQuery(internal.sameFiles.load, { uploadId });
+      if (!found) return false;
+    }
+    const { upload, candidates } = found;
+    if (candidates.length === 0) return false;
     const fingerprintFor = async (file: Doc<"uploads">) => {
       if (file.fingerprint) return file.fingerprint;
       const fingerprint = await fingerprintOf(await linkTo(file), file.size, fetcher);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { fingerprintOf, PIECE_BYTES, pieceStarts } from "./fingerprint";
+import { fingerprintOf, PIECE_BYTES, pieceStarts, sizeOf } from "./fingerprint";
 
 /** A bucket link answered from bytes in memory, honouring Range like S3 does. */
 function bucket(bytes: Uint8Array) {
@@ -63,5 +63,20 @@ describe("a file's fingerprint", () => {
     await expect(fingerprintOf("https://bucket.example/a.mp4", 100, refused)).rejects.toThrow(
       "403",
     );
+  });
+
+  test("a file's size is read from the range the bucket answers with", async () => {
+    const ranged = (async () =>
+      new Response(new Uint8Array(1), {
+        status: 206,
+        headers: { "Content-Range": "bytes 0-0/158988506" },
+      })) as typeof fetch;
+    expect(await sizeOf("https://bucket.example/a.mp4", ranged)).toBe(158988506);
+    const whole = (async () =>
+      new Response(new Uint8Array(5), {
+        status: 200,
+        headers: { "Content-Length": "5" },
+      })) as typeof fetch;
+    expect(await sizeOf("https://bucket.example/a.mp4", whole)).toBe(5);
   });
 });

@@ -52,3 +52,21 @@ export async function fingerprintOf(
   const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${size}:${hex}`;
 }
+
+/**
+ * A file's size, asked of the bucket with a one-byte range request (its Content-Range says
+ * the whole length). For a file whose size was not known when it came in, such as one
+ * brought in from a link.
+ */
+export async function sizeOf(link: string, fetcher: typeof fetch = fetch): Promise<number> {
+  const response = await fetcher(link, {
+    headers: { Range: "bytes=0-0" },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw new Error(`The bucket answered ${response.status}.`);
+  const total = Number(/\/(\d+)$/.exec(response.headers.get("Content-Range") ?? "")?.[1]);
+  if (Number.isFinite(total) && total > 0) return total;
+  const length = Number(response.headers.get("Content-Length"));
+  if (response.status === 200 && Number.isFinite(length) && length > 0) return length;
+  throw new Error("The bucket did not say how big the file is.");
+}
