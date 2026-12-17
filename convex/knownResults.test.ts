@@ -1,0 +1,86 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import type { Id } from "./_generated/dataModel";
+import { internal } from "./_generated/api";
+import { enqueueJob } from "./lib/queue";
+import { addPerson, addTeam, backend } from "./test.setup";
+import { connectToolkit } from "./test.toolkit";
+
+/**
+ * Found on 2026-12-17: an automation run again on a talk it had already transcribed sent
+ * its Transcribe step to the toolkit again (1 min 11 s; a third run 3 min). A Transcribe job
+ * on a file the team already transcribed with the same settings now takes that result.
+ */
+const TALK = "https://r2.example/test-bucket/teams/t/uploads/talk.mp4";
+const TRANSCRIPT = { text: "Pick one niche and go deep.", srt_url: "https://r2.example/x.srt" };
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function setUp() {
+  const t = backend();
+  const salt = await addTeam(t, "Salt House");
+  const maya = await addPerson(t, "Maya Ortiz", [salt], "owner");
+  await connectToolkit(t, salt, maya.id);
+  const transcribe = (input: Record<string, unknown>, organizationId = salt) =>
+    t.run(async (ctx) => {
+      const queued = await enqueueJob(ctx, {
+        organizationId,
+        stepId: "media-transcribe",
+        input,
+        createdBy: maya.id,
+      });
+      if (!queued.ok) throw new Error(queued.message);
+      return queued.jobId;
+    });
+  const job = (id: Id<"jobs">) => t.run(async (ctx) => (await ctx.db.get(id))!);
+  // The first transcript, as the toolkit sends it back.
+  const first = await transcribe({ media_url: `${TALK}?X-Amz-Signature=first`, language: "en" });
+  await t.mutation(internal.jobs.finish, { jobId: first, ok: true, result: TRANSCRIPT });
+  return { t, salt, maya, transcribe, job, first };
+}
+
+describe("a Transcribe job on a file already transcribed", () => {
+  test("takes the earlier transcript and sends nothing to the toolkit", async () => {
+    vi.useFakeTimers();
+    const toolkit = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", toolkit);
+    const { t, transcribe, job, first } = await setUp();
+    // A fresh signed link to the same file, with the same settings.
+    const again = await transcribe({ media_url: `${TALK}?X-Amz-Signature=second`, language: "en" });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const reused = await job(again);
+    expect(reused.reusedFrom).toBe(first);
+    expect(reused.status).toBe("done");
+    expect(reused.result).toEqual(TRANSCRIPT);
+    expect(reused.outputs).toEqual(["https://r2.example/x.srt"]);
+    expect(toolkit).not.toHaveBeenCalled();
+  });
+
+  test("in another language is transcribed again", async () => {
+    const { transcribe, job } = await setUp();
+    const spanish = await transcribe({ media_url: `${TALK}?X-Amz-Signature=b`, language: "es" });
+    const sent = await job(spanish);
+    expect(sent.reusedFrom).toBeUndefined();
+    expect(sent.status).toBe("queued");
+  });
+
+  test("is transcribed again once the clean-up has looked at the earlier files", async () => {
+    const { t, transcribe, job, first } = await setUp();
+    await t.run((ctx) => ctx.db.patch(first, { outputsClearedAt: Date.now() }));
+    const again = await transcribe({ media_url: `${TALK}?X-Amz-Signature=c`, language: "en" });
+    expect((await job(again)).status).toBe("queued");
+  });
+
+  test("of another team is never reused", async () => {
+    const { t, maya, transcribe, job } = await setUp();
+    const pine = await addTeam(t, "Pine Studio");
+    await connectToolkit(t, pine, maya.id);
+    const theirs = await transcribe(
+      { media_url: `${TALK}?X-Amz-Signature=d`, language: "en" },
+      pine,
+    );
+    expect((await job(theirs)).reusedFrom).toBeUndefined();
+  });
+});

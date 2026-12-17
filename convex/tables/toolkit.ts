@@ -114,6 +114,11 @@ export const toolkitTables = {
     storyboardVideoId: v.optional(v.id("storyboardVideos")),
     // Set when the job makes a moving preview of a clip for the "clips ready" trial tip.
     tipPreviewId: v.optional(v.id("tipPreviews")),
+    // The step, file and settings the job's result is known by (lib/knownResults.ts), for
+    // a step whose result is reused rather than made again, such as Transcribe.
+    reuseKey: v.optional(v.string()),
+    // Set when the job took an earlier job's result instead of going to the toolkit.
+    reusedFrom: v.optional(v.id("jobs")),
   })
     .index("by_organization", ["organizationId"])
     .index("by_organization_and_status", ["organizationId", "status"])
@@ -125,5 +130,9 @@ export const toolkitTables = {
     // Jobs handed to be sent, by when: finds a send that broke without reading the queue.
     .index("by_status_and_dispatchedAt", ["status", "dispatchedAt"])
     // Every job a step in a run sent, earlier tries too, for the step's log.
-    .index("by_runStep", ["runStepId"]),
+    .index("by_runStep", ["runStepId"])
+    // Earlier jobs with the same file and settings, newest last (lib/knownResults.ts).
+    .index("by_organization_and_reuseKey", ["organizationId", "reuseKey"])
+    // Later jobs that took this job's result, so its files are kept for them.
+    .index("by_reusedFrom", ["reusedFrom"]),
 };
