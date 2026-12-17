@@ -27,7 +27,7 @@ test("suggests what goes after an automation and builds it in one click", async 
   await page.goto("/automations/new");
   await page.getByRole("button", { name: /^After another automation 11$/ }).click();
   await expect(page.getByText("Runs after Lyric Video With Highlighted Words")).toBeVisible();
-  await page.getByRole("button", { name: /^All 95$/ }).click();
+  await page.getByRole("button", { name: /^All 96$/ }).click();
 
   await page
     .getByRole("button", { name: /Lyric Video With Highlighted Words Upload a song/ })
