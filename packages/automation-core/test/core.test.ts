@@ -263,10 +263,10 @@ describe("Old Talk To Posts", () => {
     expect(talk.trigger).toEqual({ kind: "upload", fileType: "video", minSeconds: 600 });
   });
 
-  it("cuts five whole points of 20 to 60 seconds that follow the speaker, beside a transcript", () => {
+  it("cuts five whole points of 20 to 90 seconds that follow the speaker, beside a transcript", () => {
     const moments = talk.nodes.find((node) => node.id === "moments_1")!;
-    expect(moments.input).toMatchObject({ count: 5, minSeconds: 20, maxSeconds: 60 });
-    expect(momentSettings(moments.input)).toMatchObject({ minSeconds: 20, maxSeconds: 60 });
+    expect(moments.input).toMatchObject({ count: 5, minSeconds: 20, maxSeconds: 90 });
+    expect(momentSettings(moments.input)).toMatchObject({ minSeconds: 20, maxSeconds: 90 });
     expect(talk.edges.map((edge) => [edge.source, edge.target])).toEqual([
       ["chapters_1", "moments_1"],
       ["moments_1", "follow_1"],
@@ -275,6 +275,11 @@ describe("Old Talk To Posts", () => {
       ["hook_1", "loudness_1"],
       ["chapters_1", "transcribe_1"],
     ]);
+  });
+
+  it("asks for each point to end on the speaker's closing line", () => {
+    const moments = talk.nodes.find((node) => node.id === "moments_1")!;
+    expect(String(moments.input.lookFor)).toContain("closing line");
   });
 
   it("brings each captioned clip to the loudness Reels and TikTok play at", () => {
