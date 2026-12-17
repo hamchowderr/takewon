@@ -25,8 +25,7 @@ export function AgentServer() {
           Agent Server
         </h2>
         <p className="text-muted-foreground text-sm">
-          The agent that every team&apos;s AI steps and chat use. Checked every 5 minutes; you get
-          an email after 2 failed checks in a row, and again when it answers.
+          Checked every 5 minutes. You get an email after 2 failed checks in a row.
         </p>
       </div>
       <AgentHealthCard />
@@ -89,7 +88,7 @@ function useCheckNow() {
 
 function FactList({ health }: { health: Health }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+    <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
       {agentFacts(health).map(([label, value]) => (
         <div key={label} className="flex min-w-0 flex-col gap-0.5">
           <dt className="text-muted-foreground text-xs">{label}</dt>
@@ -121,12 +120,12 @@ function Trouble({ health }: { health: Health }) {
 function AgentHealthCard() {
   const health = useQuery(api.agentHealth.read, {});
   const { checking, onCheck } = useCheckNow();
-  if (health === undefined) return <Skeleton className="h-40 w-full rounded-xl" />;
+  if (health === undefined) return <Skeleton className="h-16 w-full" />;
   const light = health ? LIGHT[health.status] : { label: "Not Checked Yet", dot: "bg-muted" };
   return (
     <section
       aria-label="Agent Server Status"
-      className="bg-surface flex flex-col gap-5 rounded-xl p-5"
+      className="flex flex-col gap-4"
       data-testid="agent-server"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
