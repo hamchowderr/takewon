@@ -168,3 +168,25 @@ describe("hookLayout", () => {
     expect(wide.step).toBeGreaterThan(wide.size);
   });
 });
+
+describe("hook title in the captions' place", () => {
+  it("sits low in a tall clip, clear of a face in the top half", () => {
+    const layout = hookLayout("Profit is not the purpose of your business", 1080, 1920, "captions");
+    expect(layout.top).toBeGreaterThan(1920 * 0.6);
+    expect(layout.top + layout.lines.length * layout.step).toBeLessThan(1920 * 0.92);
+  });
+
+  it("is chosen with the step's Where setting", () => {
+    const step = getStep(HOOK_TITLE_STEP)!;
+    const request = step.toRequest(
+      step.input.parse({
+        video_url: "https://x.test/a.mp4",
+        title: "Profit is not the purpose of your business",
+        place: "captions",
+      }),
+      { video_url: { width: 1080, height: 1920 } },
+    ) as { filters: { filter: string }[] };
+    const ys = [...request.filters[0]!.filter.matchAll(/:y=(\d+)/g)].map((m) => Number(m[1]));
+    expect(Math.min(...ys)).toBeGreaterThan(1920 * 0.6);
+  });
+});

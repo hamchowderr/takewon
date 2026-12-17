@@ -288,7 +288,7 @@ describe("Old Talk To Posts", () => {
     });
   });
 
-  it("writes each clip's own title across its first 3 seconds, over the captions", () => {
+  it("writes each clip's own title in the captions' place for its first 3 seconds", () => {
     const hook = talk.nodes.find((node) => node.id === "hook_1")!;
     expect(hook.stepId).toBe(HOOK_TITLE_STEP);
     const step = getStep(HOOK_TITLE_STEP)!;

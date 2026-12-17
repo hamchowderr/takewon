@@ -516,8 +516,12 @@ const WORKFLOWS: Starter[] = [
         position: { x: NODE_GAP, y: 0 },
       },
       step("follow_1", FOLLOW_SPEAKER_STEP, 2),
-      step("caption_1", "video-caption", 3),
-      step("hook_1", HOOK_TITLE_STEP, 4),
+      // Captions wait while the hook title sits in their place, so one text shows at a time
+      // and nothing covers the speaker's face.
+      step("caption_1", "video-caption", 3, 0, {
+        exclude_time_ranges: [{ start: "00:00:00.000", end: "00:00:03.000" }],
+      }),
+      step("hook_1", HOOK_TITLE_STEP, 4, 0, { place: "captions" }),
       step("loudness_1", "recipe-loudness", 5),
       step("transcribe_1", "media-transcribe", 1, 1),
       { id: "carousel_1", kind: "carousel", input: {}, position: { x: 0, y: 300 } },
