@@ -280,7 +280,9 @@ describe("Old Talk To Posts", () => {
     const loudness = talk.nodes.find((node) => node.id === "loudness_1")!;
     expect(loudness.stepId).toBe("recipe-loudness");
     const step = getStep("recipe-loudness")!;
-    expect(step.input.parse({ ...loudness.input, video_url: "https://x.test/a.mp4" })).toMatchObject({
+    expect(
+      step.input.parse({ ...loudness.input, video_url: "https://x.test/a.mp4" }),
+    ).toMatchObject({
       loudness: -14,
     });
   });
