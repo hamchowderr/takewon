@@ -84,3 +84,19 @@ describe("a Transcribe job on a file already transcribed", () => {
     expect((await job(theirs)).reusedFrom).toBeUndefined();
   });
 });
+
+describe("jobs finished before transcripts were reused", () => {
+  test("get their key, so their file is not transcribed again", async () => {
+    vi.useFakeTimers();
+    const { t, transcribe, job, first } = await setUp();
+    // As the job was saved before: no key.
+    await t.run((ctx) => ctx.db.patch(first, { reuseKey: undefined }));
+    await t.mutation(internal.knownResults.addKeys, {
+      paginationOpts: { numItems: 1, cursor: null },
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect((await job(first)).reuseKey).toMatch(/^[0-9a-f]{64}$/);
+    const again = await transcribe({ media_url: `${TALK}?X-Amz-Signature=e`, language: "en" });
+    expect((await job(again)).reusedFrom).toBe(first);
+  });
+});
