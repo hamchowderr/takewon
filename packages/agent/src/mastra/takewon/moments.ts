@@ -240,7 +240,7 @@ function momentsLines(request: Ask<"moments">): string[] {
   if (s.lookFor.trim()) lines.push(`What makes a good moment for this team: ${s.lookFor.trim()}`);
   if (request.avoid.length > 0) {
     lines.push(
-      `These parts were already made into clips, so pick nothing that overlaps them: ${request.avoid
+      `These parts can't be used (already made into clips, or on slides too crowded to read on a phone), so pick nothing that overlaps them: ${request.avoid
         .map((part) => `${clockTime(part.start)} to ${clockTime(part.end)}`)
         .join(", ")}.`,
     );

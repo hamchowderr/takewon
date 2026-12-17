@@ -65,7 +65,8 @@ export const saveFingerprint = internalMutation({
 /**
  * Marks `uploadId` as the same file as `sameAs` and copies what is known about it: the
  * words heard (spokenWords, by the file's address) and the Library transcript. True when
- * the upload's Library copy now has its transcript. The picture model's look is copied too.
+ * the upload's Library copy now has its transcript. The picture model's look and where its
+ * slides are (screenMaps) are copied too.
  */
 export const saveSize = internalMutation({
   args: { uploadId: v.id("uploads"), size: v.number() },
@@ -105,6 +106,8 @@ export const copyKnown = internalMutation({
       }
     }
 
+    await copyScreenMap(ctx, organizationId, args.from, args.to);
+
     const item = await libraryItemOf(ctx, upload._id);
     if (!item) return false;
     const earlier = await libraryItemOf(ctx, original._id);
@@ -135,6 +138,19 @@ export const copyKnown = internalMutation({
  * B-Roll), so the same file is not looked at again. Left alone when this copy has a look
  * of its own or one on its way.
  */
+/** Copies where a file's slides are (screenMaps) to its copy, unless the copy has them. */
+async function copyScreenMap(ctx: MutationCtx, organizationId: string, from: string, to: string) {
+  if (from === to) return;
+  const mapOf = (source: string) =>
+    ctx.db
+      .query("screenMaps")
+      .withIndex("by_source", (q) => q.eq("organizationId", organizationId).eq("source", source))
+      .first();
+  if (await mapOf(to)) return;
+  const shown = await mapOf(from);
+  if (shown) await ctx.db.insert("screenMaps", { ...fieldsOf(shown), source: to });
+}
+
 async function copyLook(ctx: MutationCtx, earlier: Doc<"libraryItems">, item: Doc<"libraryItems">) {
   if (item.look || earlier.look?.status !== "ready") return;
   const frames = ctx.db

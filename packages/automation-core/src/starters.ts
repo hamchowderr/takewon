@@ -497,7 +497,7 @@ const WORKFLOWS: Starter[] = [
     category: "clips",
     name: "Old Talk To Posts",
     description:
-      "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments, each one whole point of 20 to 90 seconds ending on the speaker's closing line, are cut as vertical clips that follow the speaker, with the clip's title as a hook where the captions sit for its first 3 seconds and captions after it, and the sound brought to the loudness Reels and TikTok play at. A carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
+      "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments, each one whole point of 20 to 90 seconds ending on the speaker's closing line, are cut as vertical clips that follow the speaker, or show the whole slide when the talk is on a slide, with the clip's title as a hook where the captions sit for its first 3 seconds and captions after it, and the sound brought to the loudness Reels and TikTok play at. Moments on slides too crowded to read on a phone are skipped. A carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "video", minSeconds: 600 },
     nodes: [
@@ -512,10 +512,11 @@ const WORKFLOWS: Starter[] = [
           maxSeconds: 90,
           lookFor:
             "One whole point the speaker makes: the setup and the payoff, so it makes sense to someone who never saw the talk. End on the speaker's closing line for that point, never in the middle of a story. Prefer a clear claim, a number, a story or a rule of thumb.",
+          skipCrowded: true,
         },
         position: { x: NODE_GAP, y: 0 },
       },
-      step("follow_1", FOLLOW_SPEAKER_STEP, 2),
+      step("follow_1", FOLLOW_SPEAKER_STEP, 2, 0, { screens: "fit" }),
       // Captions wait while the hook title sits in their place, so one text shows at a time
       // and nothing covers the speaker's face.
       step("caption_1", "video-caption", 3, 0, {

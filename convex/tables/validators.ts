@@ -506,3 +506,11 @@ export const transcriptPieceFields = {
   text: v.string(),
   words: v.optional(v.array(v.object({ t: v.string(), s: v.number(), e: v.number() }))),
 };
+
+/** Whether the agent server answered its last check (convex/agentHealth.ts). */
+export const agentHealthStatusValidator = v.union(
+  v.literal("not_set_up"),
+  v.literal("answering"),
+  v.literal("checking_again"),
+  v.literal("unreachable"),
+);

@@ -112,10 +112,41 @@ describe("carouselFromPicks", () => {
     expect(slides.map((slide) => slide.kind)).toEqual(["hook", "point", "cta"]);
   });
 
-  it("makes no carousel without a hook that was said", () => {
-    const noHook = carouselFromPicks(WORDS, picks.slice(1), carouselNodeSettings({}));
-    expect(noHook.slides[0]!.kind).toBe("cta");
-    expect(carouselShortfall(noHook.slides)).toMatch(/No hook/);
+  it("keeps a hook said nearly word for word, placed where most of it was said", () => {
+    const [hook, ...rest] = picks;
+    const drifted = {
+      ...hook!,
+      said: "Most people start editing at the wrong end of it, honestly.",
+    };
+    const { slides } = carouselFromPicks(WORDS, [drifted, ...rest], carouselNodeSettings({}));
+    expect(slides[0]).toMatchObject({ kind: "hook", title: hook!.title });
+    // "editing at the wrong end" (5 of 10 words) is too little: a point opens instead.
+    const loose = { ...hook!, said: "Nobody starts editing at the wrong end, says a friend." };
+    const opened = carouselFromPicks(WORDS, [loose, ...rest], carouselNodeSettings({}));
+    expect(opened.slides[0]).toMatchObject({ kind: "hook", title: "Cut the first breath" });
+  });
+
+  it("opens with the first point that holds up when the hook was not said", () => {
+    const made = carouselFromPicks(WORDS, picks.slice(1), carouselNodeSettings({}));
+    expect(made.slides.map((slide) => slide.kind)).toEqual([
+      "hook",
+      "number",
+      "quote",
+      "list",
+      "cta",
+    ]);
+    expect(made.slides[0]).toMatchObject({
+      title: "Cut the first breath",
+      body: "Start on the word.",
+    });
+    expect(carouselShortfall(made.slides)).toBeNull();
+  });
+
+  it("makes no carousel when nothing can open it, and says why", () => {
+    const noPoint = picks.slice(1).filter((pick) => pick.kind !== "point");
+    const made = carouselFromPicks(WORDS, noPoint, carouselNodeSettings({}));
+    expect(made.slides[0]!.kind).toBe("number");
+    expect(carouselShortfall(made.slides)).toMatch(/No opening slide could be matched/);
     const thin = carouselFromPicks(WORDS, picks.slice(0, 1), carouselNodeSettings({}));
     expect(carouselShortfall(thin.slides)).toMatch(/Too few/);
   });

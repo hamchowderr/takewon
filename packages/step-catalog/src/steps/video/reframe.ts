@@ -41,6 +41,17 @@ export const videoReframe = defineStep({
           center: "Nothing, keep the middle",
         },
       }),
+    screens: z
+      .enum(["crop", "fit"])
+      .default("crop")
+      .describe("What to do with a clip that is mostly a slide or shared screen")
+      .meta({
+        title: "Slides",
+        choiceLabels: {
+          crop: "Crop like the rest",
+          fit: "Show the whole slide",
+        },
+      }),
     switch_after: z
       .number()
       .min(0)

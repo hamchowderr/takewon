@@ -8,8 +8,11 @@ import {
   chapterSettings,
   clipRequest,
   clipsKeepShape,
+  crowdedWords,
   droppedWords,
   getPlatform,
+  keepReadable,
+  MAX_MOMENTS,
   momentPicksFrom,
   momentSettings,
   motionBeatsFromPicks,
@@ -26,7 +29,7 @@ import {
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { finishCarouselPick } from "./carousel";
-import { type Heard, heardFrom, type PickAnswer, wordsFor } from "./moments";
+import { type Heard, heardFrom, type PickAnswer, screenMapOf, wordsFor } from "./moments";
 import { motionPlanOf } from "./motion";
 import { advance } from "./runner";
 import { failStep } from "./runNodes";
@@ -194,6 +197,10 @@ async function placeMoments(
   const moments: Moments = [];
   const sources: Sources = [];
   const total = { notInTranscript: 0, wrongLength: 0, overlapping: 0 };
+  let crowded = 0;
+  let unchecked = false;
+  // Skipping crowded slides places every pick, then keeps the best that can be read.
+  const placing = settings.skipCrowded ? { ...settings, count: MAX_MOMENTS } : settings;
   for (const { url, answer } of picking.answers) {
     const spoken = await wordsFor(picking.ctx, picking.run.organizationId, url);
     if (!spoken) continue;
@@ -202,15 +209,28 @@ async function placeMoments(
     if (short) return { problem: short };
     const avoid = settings.skipPicked ? await pickedBefore(picking, url) : [];
     const picks = momentPicksFrom(readModelJson(answer));
-    const plan = planMoments(spoken.words, picks, settings, avoid, duration);
+    const plan = planMoments(spoken.words, picks, placing, avoid, duration);
+    let placed = plan.moments;
+    if (settings.skipCrowded) {
+      const map = await screenMapOf(picking.ctx, picking.run.organizationId, url);
+      const readable = keepReadable(placed, map, settings.count);
+      placed = readable.kept;
+      crowded += readable.crowded;
+      unchecked ||= map === null;
+    }
     total.notInTranscript += plan.dropped.notInTranscript;
     total.wrongLength += plan.dropped.wrongLength;
     total.overlapping += plan.dropped.overlapping;
-    moments.push(...plan.moments.map((moment) => ({ source: url, ...moment })));
+    moments.push(...placed.map((moment) => ({ source: url, ...moment })));
     const source = sourceOf(url, picking.heard.get(url), duration);
     if (source) sources.push(source);
   }
-  return { moments, sources, note: droppedWords(total) };
+  const notes = [
+    droppedWords(total),
+    crowdedWords(crowded),
+    unchecked ? "Slides could not be checked, so some clips may be on crowded slides." : null,
+  ];
+  return { moments, sources, note: notes.filter(Boolean).join(" ") || null };
 }
 
 /** Best Moments: keeps what fits, remembers it as picked and queues one cut per moment. */

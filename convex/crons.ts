@@ -22,6 +22,10 @@ crons.interval(
   {},
 );
 
+// Asks the agent server whether it answers, so a wrong or dead AGENT_URL is seen (and the
+// operator emailed) before a run fails on it (convex/agentHealth.ts).
+crons.interval("check the agent server", { minutes: 5 }, internal.agentHealth.check, {});
+
 // Forgets chat upload pages a day after they ran out (convex/chatUploads.ts).
 crons.interval("forget old chat upload links", { hours: 6 }, internal.chatUploads.sweep, {});
 

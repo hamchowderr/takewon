@@ -10,6 +10,7 @@
 
 import type * as access from "../access.js";
 import type * as accountDeletion from "../accountDeletion.js";
+import type * as agentHealth from "../agentHealth.js";
 import type * as agentScreen from "../agentScreen.js";
 import type * as agentSites from "../agentSites.js";
 import type * as agentStep from "../agentStep.js";
@@ -69,11 +70,13 @@ import type * as http from "../http.js";
 import type * as inBetweenFiles from "../inBetweenFiles.js";
 import type * as insertData from "../insertData.js";
 import type * as jobs from "../jobs.js";
+import type * as knownResults from "../knownResults.js";
 import type * as leftBehind from "../leftBehind.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_adFiles from "../lib/adFiles.js";
 import type * as lib_agentBrief from "../lib/agentBrief.js";
 import type * as lib_agentFiles from "../lib/agentFiles.js";
+import type * as lib_agentHealth from "../lib/agentHealth.js";
 import type * as lib_agentLog from "../lib/agentLog.js";
 import type * as lib_agentSignIn from "../lib/agentSignIn.js";
 import type * as lib_agentStep from "../lib/agentStep.js";
@@ -144,6 +147,7 @@ import type * as lib_importJobs from "../lib/importJobs.js";
 import type * as lib_inBetween from "../lib/inBetween.js";
 import type * as lib_items from "../lib/items.js";
 import type * as lib_kitPicks from "../lib/kitPicks.js";
+import type * as lib_knownResults from "../lib/knownResults.js";
 import type * as lib_knownWords from "../lib/knownWords.js";
 import type * as lib_library from "../lib/library.js";
 import type * as lib_libraryItems from "../lib/libraryItems.js";
@@ -356,6 +360,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accountDeletion: typeof accountDeletion;
+  agentHealth: typeof agentHealth;
   agentScreen: typeof agentScreen;
   agentSites: typeof agentSites;
   agentStep: typeof agentStep;
@@ -415,11 +420,13 @@ declare const fullApi: ApiFromModules<{
   inBetweenFiles: typeof inBetweenFiles;
   insertData: typeof insertData;
   jobs: typeof jobs;
+  knownResults: typeof knownResults;
   leftBehind: typeof leftBehind;
   "lib/access": typeof lib_access;
   "lib/adFiles": typeof lib_adFiles;
   "lib/agentBrief": typeof lib_agentBrief;
   "lib/agentFiles": typeof lib_agentFiles;
+  "lib/agentHealth": typeof lib_agentHealth;
   "lib/agentLog": typeof lib_agentLog;
   "lib/agentSignIn": typeof lib_agentSignIn;
   "lib/agentStep": typeof lib_agentStep;
@@ -490,6 +497,7 @@ declare const fullApi: ApiFromModules<{
   "lib/inBetween": typeof lib_inBetween;
   "lib/items": typeof lib_items;
   "lib/kitPicks": typeof lib_kitPicks;
+  "lib/knownResults": typeof lib_knownResults;
   "lib/knownWords": typeof lib_knownWords;
   "lib/library": typeof lib_library;
   "lib/libraryItems": typeof lib_libraryItems;
