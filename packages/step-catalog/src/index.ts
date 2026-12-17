@@ -7,6 +7,7 @@ import { editingRecipes } from "./editing";
 import { hookTitleRecipes } from "./hook-title";
 import { progressRecipes } from "./progress";
 import { imageThumbnailKit } from "./thumbnails";
+import { hideLogoStep } from "./hide-logo";
 import { moreRecipes, recipes } from "./recipes";
 import { hiddenSteps, steps } from "./steps";
 import { colourGradeStep, savedLookStep } from "./looks";
@@ -17,6 +18,7 @@ export * from "./define";
 export * from "./client";
 export * from "./compose-guard";
 export * from "./editing";
+export * from "./hide-logo";
 export * from "./recipes";
 export * from "./steps";
 export * from "./team-steps";
@@ -39,6 +41,7 @@ export const allSteps: StepDefinition[] = [
   ...steps,
   ...recipes,
   ...moreRecipes,
+  hideLogoStep,
   ...editingRecipes,
   ...variantRecipes,
   savedLookStep,
