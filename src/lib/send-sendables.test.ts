@@ -147,6 +147,28 @@ describe("sending files one at a time", () => {
     expect(onFailed.mock.calls[0][0].reason).toBe("Files can be up to 4.9 TB.");
   });
 
+  test("in the desktop app, a failed file is written to its log file", async () => {
+    const invoke = vi.fn().mockResolvedValue(null);
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
+    try {
+      const s = steps();
+      await sendEach(
+        [
+          sendable("bad.mp4", async () => {
+            throw new Error("Network error");
+          }),
+        ],
+        { ...s.steps, onFailed: vi.fn() },
+      );
+      expect(invoke).toHaveBeenCalledWith("write_log", {
+        level: "error",
+        message: "upload id-bad.mp4 failed: bad.mp4 (1 bytes): Network error",
+      });
+    } finally {
+      delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    }
+  });
+
   test("a file stopped part way is kept, not removed", async () => {
     const s = steps();
     await sendEach(

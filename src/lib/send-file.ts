@@ -15,6 +15,7 @@ import {
   type DiskFile,
   type DiskUpload,
   forgetDiskUpload,
+  logOnDesktop,
   sendFileFromDisk,
   sendPartFromDisk,
 } from "@/lib/desktop";
@@ -291,12 +292,27 @@ async function sendRecorded(
     done: record.parts,
     canCarryOn: true,
   };
+  // The join is the page's step, so it is written to the app's log beside the parts.
+  const logged: PartsCalls = {
+    ...calls,
+    completeParts: async (args) => {
+      void logOnDesktop("info", `upload ${uploadId} joining ${args.parts.length} parts`);
+      try {
+        const joined = await calls.completeParts(args);
+        void logOnDesktop("info", `upload ${uploadId} joined`);
+        return joined;
+      } catch (caught) {
+        void logOnDesktop("error", `upload ${uploadId} join failed: ${describe(caught)}`);
+        throw caught;
+      }
+    },
+  };
   try {
     await sendStartedUpload(
       { uploadId, uploadUrl: null, parts: record.plan },
       source,
       onProgress,
-      calls,
+      logged,
     );
   } catch (caught) {
     // Dropped (not stopped): there is nothing left to carry on.
@@ -377,6 +393,13 @@ type InFlight = Record<string, { name: string; percent: number }>;
 /** A file that did not upload, kept on screen with the reason so it can be sent again. */
 export type FailedUpload = { key: string; file: Sendable; reason: string };
 
+/** An error as one line for the log, with the backend's own words when it gave them. */
+function describe(caught: unknown): string {
+  const said = (caught as { data?: { message?: unknown } } | null)?.data?.message;
+  if (typeof said === "string") return said;
+  return caught instanceof Error ? caught.message : String(caught);
+}
+
 /** Why a file did not upload, in words a person can act on. */
 export function failureReason(caught: unknown): string {
   return errorMessage(
@@ -414,12 +437,18 @@ async function sendOne(file: Sendable, steps: SendSteps) {
     show(id, 0);
     await file.go(started, (percent) => show(id, percent));
     await steps.finish(id);
+    void logOnDesktop("info", `upload ${id} ready: ${file.name}`);
     steps.onSent();
   } catch (caught) {
     if (caught instanceof StoppedUpload) {
+      void logOnDesktop("warn", `upload ${uploadId} stopped: ${file.name}: ${describe(caught)}`);
       steps.onStopped(file.name);
       return;
     }
+    void logOnDesktop(
+      "error",
+      `upload ${uploadId ?? "not started"} failed: ${file.name} (${file.size} bytes): ${describe(caught)}`,
+    );
     if (uploadId) await steps.remove(uploadId).catch(() => null);
     const reason = failureReason(caught);
     if (steps.onFailed) steps.onFailed({ key: `${file.name}-${Date.now()}`, file, reason });
