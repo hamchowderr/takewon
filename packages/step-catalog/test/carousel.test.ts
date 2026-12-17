@@ -35,38 +35,61 @@ const toolkit: Record<string, Schema> = JSON.parse(
   fs.readFileSync(new URL("./toolkit-schemas.json", import.meta.url), "utf8"),
 );
 
+/** A type's own checks: what it refuses, or `only` when the value is not that type at all. */
+type TypeCheck = (value: unknown, schema: Schema, path: string) => string[] | { only: string };
+
+const lengthProblems = (count: number, schema: Schema, path: string, many: string) => [
+  ...(schema.maxItems !== undefined && count > schema.maxItems ? [`${path}: ${many}`] : []),
+  ...(schema.minItems !== undefined && count < schema.minItems ? [`${path}: few`] : []),
+];
+
+const TYPE_CHECKS: Record<string, TypeCheck> = {
+  string: (value, schema, path) => {
+    if (typeof value !== "string") return { only: `${path}: not text` };
+    return [
+      ...(schema.pattern && !new RegExp(schema.pattern).test(value) ? [`${path}: pattern`] : []),
+      ...(schema.maxLength !== undefined && value.length > schema.maxLength
+        ? [`${path}: long`]
+        : []),
+    ];
+  },
+  boolean: (value, _schema, path) =>
+    typeof value === "boolean" ? [] : [`${path}: not true or false`],
+  array: (value, schema, path) => {
+    if (!Array.isArray(value)) return { only: `${path}: not a list` };
+    return [
+      ...lengthProblems(value.length, schema, path, "many"),
+      ...value.flatMap((item, at) => refused(item, schema.items ?? {}, `${path}[${at}]`)),
+    ];
+  },
+  object: (value, schema, path) => {
+    if (!value || typeof value !== "object") return { only: `${path}: not an object` };
+    const record = value as Record<string, unknown>;
+    const missing = (schema.required ?? [])
+      .filter((key) => !(key in record))
+      .map((key) => `${path}.${key}: missing`);
+    return [
+      ...missing,
+      ...Object.entries(record).flatMap(([key, item]) => refusedProperty(key, item, schema, path)),
+    ];
+  },
+};
+
+/** What an object's schema refuses in one of its properties. */
+function refusedProperty(key: string, item: unknown, schema: Schema, path: string): string[] {
+  const inner = schema.properties?.[key];
+  if (inner) return refused(item, inner, `${path}.${key}`);
+  return schema.additionalProperties === false ? [`${path}.${key}: unknown`] : [];
+}
+
 /** What the toolkit's own JSON schema would refuse in a value, as paths. */
 function refused(value: unknown, schema: Schema, path = "$"): string[] {
-  const found: string[] = [];
-  if (schema.enum && !schema.enum.includes(value)) found.push(`${path}: not one of the choices`);
-  if (schema.type === "string") {
-    if (typeof value !== "string") return [`${path}: not text`];
-    if (schema.pattern && !new RegExp(schema.pattern).test(value)) found.push(`${path}: pattern`);
-    if (schema.maxLength !== undefined && value.length > schema.maxLength)
-      found.push(`${path}: long`);
-  } else if (schema.type === "boolean") {
-    if (typeof value !== "boolean") found.push(`${path}: not true or false`);
-  } else if (schema.type === "array") {
-    if (!Array.isArray(value)) return [`${path}: not a list`];
-    if (schema.maxItems !== undefined && value.length > schema.maxItems)
-      found.push(`${path}: many`);
-    if (schema.minItems !== undefined && value.length < schema.minItems) found.push(`${path}: few`);
-    value.forEach((item, at) => found.push(...refused(item, schema.items ?? {}, `${path}[${at}]`)));
-  } else if (schema.type === "object") {
-    if (!value || typeof value !== "object") return [`${path}: not an object`];
-    const record = value as Record<string, unknown>;
-    for (const key of schema.required ?? [])
-      if (!(key in record)) found.push(`${path}.${key}: missing`);
-    for (const [key, item] of Object.entries(record)) {
-      const inner = schema.properties?.[key];
-      if (!inner) {
-        if (schema.additionalProperties === false) found.push(`${path}.${key}: unknown`);
-        continue;
-      }
-      found.push(...refused(item, inner, `${path}.${key}`));
-    }
-  }
-  return found;
+  const found =
+    schema.enum && !schema.enum.includes(value) ? [`${path}: not one of the choices`] : [];
+  const check = schema.type ? TYPE_CHECKS[schema.type] : undefined;
+  if (!check) return found;
+  const more = check(value, schema, path);
+  return Array.isArray(more) ? [...found, ...more] : [more.only];
 }
 
 const SAMPLE = `Five habits that doubled my output

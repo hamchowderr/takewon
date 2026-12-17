@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { action, internalAction, mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { type ActionCtx, action, internalAction, mutation, query } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { latestOnTeam, requireConnection, teamConnections } from "./lib/connections";
 import { decryptSecret, randomHex } from "./lib/crypto";
@@ -377,6 +378,45 @@ export const watch = internalAction({
   },
 });
 
+/** Brings a recording in when it was made after `since` and is one worth bringing in. */
+async function importIfNew(
+  ctx: ActionCtx,
+  connectionId: Id<"microsoftConnections">,
+  item: DriveItem,
+  since: number,
+  driveId?: string,
+) {
+  if (Date.parse(item.createdDateTime ?? "") < since) return;
+  const picked = pickRecording(item, Date.now(), driveId);
+  if (!picked) return;
+  await ctx.runMutation(internal.microsoftImport.startImport, { connectionId, recording: picked });
+}
+
+/** A Graph sign-in for the connection, or null when it cannot be had now. */
+async function tokenOrNull(
+  ctx: ActionCtx,
+  connectionId: Id<"microsoftConnections">,
+): Promise<string | null> {
+  try {
+    return await accessTokenFor(ctx, connectionId);
+  } catch {
+    return null;
+  }
+}
+
+/** Brings in the new recordings of one Teams channel the member picked. */
+async function importFromChannel(
+  ctx: ActionCtx,
+  connectionId: Id<"microsoftConnections">,
+  token: string,
+  channel: Doc<"microsoftChannels">,
+) {
+  const found = await channelRecordingsIn(token, channel).catch(() => null);
+  for (const item of found ?? []) {
+    await importIfNew(ctx, connectionId, item, channel.since - GRACE_MS, channel.driveId);
+  }
+}
+
 /**
  * Looks in the member's Recordings folder and brings in what is new since they connected,
  * and, when they switched it on, recordings of other people's meetings shared with them.
@@ -392,12 +432,8 @@ export const check = internalAction({
       ? await ctx.runQuery(internal.microsoftEvents.channelsOf, { connectionId: row._id })
       : [];
     if (!row.autoImport && !withShared && channels.length === 0) return;
-    let token: string;
-    try {
-      token = await accessTokenFor(ctx, row._id);
-    } catch {
-      return;
-    }
+    const token = await tokenOrNull(ctx, row._id);
+    if (token === null) return;
     const items = row.autoImport ? await recordingsIn(ctx, row, token).catch(() => null) : null;
     const shared = withShared ? await sharedRecordingsIn(token).catch(() => null) : null;
     await ctx.runMutation(internal.microsoftLink.patchConnection, {
@@ -406,35 +442,11 @@ export const check = internalAction({
     });
     const sharedSince = (row.sharedSince ?? Date.now()) - GRACE_MS;
     for (const { item, driveId } of shared ?? []) {
-      if (Date.parse(item.createdDateTime ?? "") < sharedSince) continue;
-      const picked = pickRecording(item, Date.now(), driveId);
-      if (!picked) continue;
-      await ctx.runMutation(internal.microsoftImport.startImport, {
-        connectionId: row._id,
-        recording: picked,
-      });
+      await importIfNew(ctx, row._id, item, sharedSince, driveId);
     }
-    for (const channel of channels) {
-      const found = await channelRecordingsIn(token, channel).catch(() => null);
-      for (const item of found ?? []) {
-        if (Date.parse(item.createdDateTime ?? "") < channel.since - GRACE_MS) continue;
-        const picked = pickRecording(item, Date.now(), channel.driveId);
-        if (!picked) continue;
-        await ctx.runMutation(internal.microsoftImport.startImport, {
-          connectionId: row._id,
-          recording: picked,
-        });
-      }
-    }
-    const since = row.connectedAt - GRACE_MS;
+    for (const channel of channels) await importFromChannel(ctx, row._id, token, channel);
     for (const item of items ?? []) {
-      if (Date.parse(item.createdDateTime ?? "") < since) continue;
-      const picked = pickRecording(item, Date.now());
-      if (!picked) continue;
-      await ctx.runMutation(internal.microsoftImport.startImport, {
-        connectionId: row._id,
-        recording: picked,
-      });
+      await importIfNew(ctx, row._id, item, row.connectedAt - GRACE_MS);
     }
   },
 });

@@ -11,14 +11,12 @@
 import {
   baseName,
   freeName,
-  keyOfUrl,
   movedKey,
   nameProblem,
   readFileDetails,
   renamedKey,
   type PartsPlan,
   TEAM_FOLDERS,
-  platformFolder,
 } from "@takewon/automation-core";
 import { callStep, getStep } from "@takewon/step-catalog";
 import { type Infer, v } from "convex/values";
@@ -30,7 +28,6 @@ import {
   type Bucket,
   bucketOf as bucketFor,
   copyObject,
-  putText,
   deleteObject,
   keyExists,
   listFolder,
@@ -38,17 +35,14 @@ import {
   presign,
   putFolder,
 } from "./lib/bucket";
-import { AD_FILES_NAME, type AdFile, adFilesCsv, adFolder, takeFolder } from "./lib/adFiles";
 import { checkUploadSize, prepareSend, sendPlanValidator } from "./lib/uploads/send";
 import {
-  FINISHED_FOLDER,
   MAX_OBJECTS,
   SHARE_LINK_SECONDS,
   VIEW_LINK_SECONDS,
   bucketOf,
   chunks,
   eachOf,
-  endingOf,
   fail,
   keepFolders,
   listingValidator,
@@ -58,6 +52,7 @@ import {
   tidyOldUploads,
 } from "./lib/teamFiles";
 import { listFiles } from "./lib/files/listing";
+import { type FinishedOfRun, keepFinishedFiles } from "./lib/files/keepFinished";
 
 export const list = action({
   args: { organizationId: v.string(), prefix: v.string(), token: v.optional(v.string()) },
@@ -445,102 +440,16 @@ export const keepFinished = internalAction({
   args: { runId: v.id("runs") },
   returns: v.array(v.string()),
   handler: async (ctx, args): Promise<string[]> => {
-    const found: {
-      organizationId: string;
-      automationName: string;
-      /** The client's folder when the automation was for a client, such as "Clients/Acme/". */
-      deliveryFolder: string | null;
-      /** Who filmed it, when a step of the automation names a creator. */
-      creator: string | null;
-      files: { link: string; name: string; label: string | null; platform: string | null }[];
-    } | null = await ctx.runQuery(internal.fileRecords.finishedOfRun, { runId: args.runId });
+    const found: FinishedOfRun | null = await ctx.runQuery(internal.fileRecords.finishedOfRun, {
+      runId: args.runId,
+    });
     if (!found || found.files.length === 0) return [];
-    // Where each file ended up inside the team's folder, for the content library.
-    const placed: { link: string; key: string }[] = [];
-    const kept: string[] = [];
-    const adFiles: AdFile[] = [];
-    // Kept files that no run links to, such as the ad files list.
-    const extra: string[] = [];
     const connection = await ctx.runQuery(internal.storage.load, {
       organizationId: found.organizationId,
     });
-    if (connection?.storage?.endpoint) {
-      const config = await bucketFor(connection);
-      const whole: Bucket = { ...config, root: "" };
-      const address = {
-        endpoint: connection.storage.endpoint,
-        bucket: connection.storage.bucket,
-        ...(connection.storage.publicUrl ? { publicUrl: connection.storage.publicUrl } : {}),
-      };
-      const folderName = (found.automationName.trim() || "Automation").replace(/[/\\]/g, "-");
-      const folder = `${found.deliveryFolder ?? FINISHED_FOLDER}${nameProblem(folderName) ? "Automation" : folderName}/`;
-      // Names already used in each folder files go into, read once per folder.
-      const takenIn = new Map<string, Set<string>>();
-      const takenOf = async (where: string) => {
-        let names = takenIn.get(where);
-        if (!names) {
-          names = new Set(
-            (await listObjects(config, where, 1)).map((object) => object.key.slice(where.length)),
-          );
-          takenIn.set(where, names);
-        }
-        return names;
-      };
-      const taken = await takenOf(folder);
-      for (const file of found.files) {
-        const from = keyOfUrl(address, file.link);
-        if (from === null) continue;
-        // Already in this team's folder: nothing to copy.
-        if (from.startsWith(config.root)) {
-          placed.push({ link: file.link, key: from.slice(config.root.length) });
-          continue;
-        }
-        // In another team's folder: not this team's to copy.
-        if (from.startsWith("teams/")) continue;
-        const ending = endingOf(from);
-        const wanted = file.name.toLowerCase().endsWith(ending)
-          ? file.name
-          : `${file.name}${ending}`;
-        // A clip made for one platform goes in that platform's folder, such as
-        // Instagram/Reels/, unless the automation delivers to a client's folder.
-        const onPlatform = found.deliveryFolder ? null : platformFolder(file.platform);
-        const into = onPlatform ?? folder;
-        const names = onPlatform ? await takenOf(onPlatform) : taken;
-        // Ad files go in a folder per creator, then per shape, such as Jane/9x16/.
-        const sub = onPlatform ? "" : adFolder(file.label, found.creator);
-        const name = freeName(wanted.replace(/[/\\]/g, "-"), (candidate) =>
-          names.has(`${sub}${candidate}`),
-        );
-        names.add(`${sub}${name}`);
-        try {
-          await copyObject(whole, from, `${config.root}${into}${sub}${name}`);
-          kept.push(`${into}${sub}${name}`);
-          placed.push({ link: file.link, key: `${into}${sub}${name}` });
-          // Hook and body takes are raw footage for ads, not ads, so they are not listed.
-          if (file.label && !takeFolder(file.label)) {
-            adFiles.push({ name, folder: sub, label: file.label, creator: found.creator });
-          }
-        } catch {
-          // Left where the toolkit put it; the run still links to it there.
-        }
-      }
-      // A list of the ad files beside them, ready to fill in and take to an ads manager.
-      if (adFiles.length > 0) {
-        const listName = freeName(AD_FILES_NAME, (candidate) => taken.has(candidate));
-        try {
-          await putText(
-            config,
-            `${folder}${listName}`,
-            adFilesCsv(adFiles),
-            "text/csv; charset=utf-8",
-          );
-          kept.push(`${folder}${listName}`);
-          extra.push(`${folder}${listName}`);
-        } catch {
-          // The files are kept all the same; only the list is missing.
-        }
-      }
-    }
+    // Where each file ended up inside the team's folder, for the content library, and kept
+    // files that no run links to, such as the ad files list.
+    const { placed, kept, extra } = await keepFinishedFiles(connection, found);
     await ctx.runMutation(internal.libraryJobs.addFinished, { runId: args.runId, kept: placed });
     await ctx.runMutation(internal.alerts.runFinished, {
       runId: args.runId,

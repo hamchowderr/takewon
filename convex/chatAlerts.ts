@@ -177,6 +177,54 @@ export const record = internalMutation({
   },
 });
 
+type ToolAsk = NonNullable<ReturnType<typeof agentToolAskOf>>;
+type ChatDecision =
+  | { ok: true; approved: boolean; reason: string | undefined; edits: Record<string, unknown> }
+  | { ok: false; message: string };
+
+/**
+ * What the person decided from the chat app: the button, and for a tool the agent asks
+ * about, their written reply or the settings typed in the form.
+ */
+function chatDecision(
+  ask: ToolAsk | null,
+  args: {
+    decision: "approve" | "send_back";
+    reason?: string;
+    values?: Record<string, string>;
+    reply?: string;
+  },
+): ChatDecision {
+  const approved = args.decision === "approve";
+  const reason = args.reason?.trim() || undefined;
+  if (ask && args.reply !== undefined) {
+    const read = readReply(ask, args.reply);
+    if (!read.ok) return { ok: false, message: read.problem };
+    return read.value.approved
+      ? { ok: true, approved: true, reason: undefined, edits: read.value.edits }
+      : { ok: true, approved: false, reason: read.value.reason, edits: {} };
+  }
+  if (ask && approved && args.values) {
+    const read = editsFrom(ask, args.values);
+    if (!read.ok) return { ok: false, message: `Nothing was decided: ${read.problem}` };
+    return { ok: true, approved, reason, edits: read.value };
+  }
+  return { ok: true, approved, reason, edits: {} };
+}
+
+/** The words of a refusal from deciding, for the person. */
+function refusalText(error: { data: unknown }): string {
+  const data = error.data as { message?: string } | string;
+  return typeof data === "string" ? data : (data.message ?? "That did not work.");
+}
+
+/** What to tell the person once it is decided. */
+function decidedText(toolAsk: boolean, approved: boolean, edits: Record<string, unknown>): string {
+  if (!toolAsk) return approved ? "Approved." : "Sent back.";
+  if (!approved) return "Declined.";
+  return Object.keys(edits).length ? "Approved with your changes." : "Approved.";
+}
+
 /**
  * Approves or sends back an approval from a button in a chat app. Each app's webhook
  * finds which member pressed it (their linked account) and calls this. The same rules as
@@ -207,42 +255,18 @@ export const decideFromChat = internalMutation({
     if (step.status !== "waiting_approval") {
       return { ok: false, message: "Someone has already decided this." };
     }
-    let approved = args.decision === "approve";
-    let reason = args.reason?.trim() || undefined;
-    let edits: Record<string, unknown> = {};
     const run = step.agentPause ? await ctx.db.get(step.runId) : null;
     const ask = run ? agentToolAskOf(step, run) : null;
-    if (ask && args.reply !== undefined) {
-      const read = readReply(ask, args.reply);
-      if (!read.ok) return { ok: false, message: read.problem };
-      approved = read.value.approved;
-      reason = read.value.approved ? undefined : read.value.reason;
-      edits = read.value.approved ? read.value.edits : {};
-    } else if (ask && approved && args.values) {
-      const read = editsFrom(ask, args.values);
-      if (!read.ok) return { ok: false, message: `Nothing was decided: ${read.problem}` };
-      edits = read.value;
-    }
+    const decided = chatDecision(ask, args);
+    if (!decided.ok) return decided;
+    const { approved, reason, edits } = decided;
     try {
       await decideApproval(ctx, step, approved, args.userId, approved ? undefined : reason, edits);
     } catch (error) {
-      if (error instanceof ConvexError) {
-        const data = error.data as { message?: string } | string;
-        return {
-          ok: false,
-          message: typeof data === "string" ? data : (data.message ?? "That did not work."),
-        };
-      }
+      if (error instanceof ConvexError) return { ok: false, message: refusalText(error) };
       throw error;
     }
-    if (ask) {
-      if (!approved) return { ok: true, message: "Declined." };
-      return {
-        ok: true,
-        message: Object.keys(edits).length ? "Approved with your changes." : "Approved.",
-      };
-    }
-    return { ok: true, message: approved ? "Approved." : "Sent back." };
+    return { ok: true, message: decidedText(ask !== null, approved, edits) };
   },
 });
 

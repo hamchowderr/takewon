@@ -52,6 +52,7 @@ async function problems(page: Page) {
     const found: string[] = [];
     const name = (el: Element) =>
       `${el.tagName.toLowerCase()} "${((el as HTMLElement).innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").slice(0, 40)}"`;
+    const shown = (box: DOMRect) => box.width > 0 && box.height > 0;
     const pastEdge = (el: Element) => {
       const box = el.getBoundingClientRect();
       let edge = innerWidth;
@@ -63,55 +64,70 @@ async function problems(page: Page) {
       }
       return box.right - edge;
     };
-    for (const el of document.querySelectorAll("main *, [data-page-frame] *")) {
-      const box = el.getBoundingClientRect();
-      if (!box.width || !box.height) continue;
+    // Whether an element is laid out on the page with something to read or press.
+    const checked = (el: Element) => {
       // The canvas pans and zooms by itself; a screen reader's words take no room.
-      if (el.closest(".react-flow, .sr-only, [data-slot=sheet-content]")) continue;
+      if (el.closest(".react-flow, .sr-only, [data-slot=sheet-content]")) return false;
       const style = getComputedStyle(el);
-      if (style.visibility === "hidden" || style.position === "fixed") continue;
+      if (style.visibility === "hidden" || style.position === "fixed") return false;
       const text = (el as HTMLElement).innerText?.trim() ?? "";
-      if (!text && !el.matches("button, a, input, img, video")) continue;
-      if (pastEdge(el) > 2 && !(el.parentElement && pastEdge(el.parentElement) > 2)) {
-        found.push(`cut off: ${name(el)} by ${Math.round(pastEdge(el))}px`);
-      }
-      if (el.matches("p, h1, h2, h3") && box.width < 140 && text.length > 40) {
-        found.push(`squeezed: ${name(el)} ${Math.round(box.width)}px wide`);
-      }
-    }
-    if (document.scrollingElement!.scrollWidth > innerWidth + 1) found.push("scrolls sideways");
-    // A finger needs about 44px (Apple 44pt, Android 48dp, WCAG 2.5.5): buttons, text boxes,
-    // pick lists and tabs are at least 40px tall on a touch screen, and text boxes use 16px
-    // text so an iPhone doesn't zoom in when one is tapped.
-    for (const el of document.querySelectorAll(
-      "main [data-slot=button], main [data-slot=input], main [data-slot=select-trigger], main [role=tab]",
-    )) {
-      const box = el.getBoundingClientRect();
-      if (!box.width || !box.height || el.closest(".react-flow, .sr-only")) continue;
-      if (getComputedStyle(el).visibility === "hidden") continue;
-      if (box.height < 39.5)
-        found.push(`too small to tap: ${name(el)} ${Math.round(box.height)}px tall`);
-    }
-    // Tabs that wrap onto a second row must grow their row, not spill over what is below.
-    for (const list of document.querySelectorAll("main [role=tablist]")) {
-      const bottom = list.getBoundingClientRect().bottom;
-      for (const tab of list.querySelectorAll("[role=tab]")) {
-        const box = tab.getBoundingClientRect();
-        if (box.height && box.bottom > bottom + 1) {
-          found.push(
-            `spills out of its tab row: ${name(tab)} by ${Math.round(box.bottom - bottom)}px`,
-          );
+      return Boolean(text) || el.matches("button, a, input, img, video");
+    };
+    function cutOffOrSqueezed() {
+      for (const el of document.querySelectorAll("main *, [data-page-frame] *")) {
+        const box = el.getBoundingClientRect();
+        if (!shown(box) || !checked(el)) continue;
+        if (pastEdge(el) > 2 && !(el.parentElement && pastEdge(el.parentElement) > 2)) {
+          found.push(`cut off: ${name(el)} by ${Math.round(pastEdge(el))}px`);
+        }
+        const text = (el as HTMLElement).innerText?.trim() ?? "";
+        if (el.matches("p, h1, h2, h3") && box.width < 140 && text.length > 40) {
+          found.push(`squeezed: ${name(el)} ${Math.round(box.width)}px wide`);
         }
       }
     }
-    for (const el of document.querySelectorAll(
-      "main input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), main textarea",
-    )) {
-      const box = el.getBoundingClientRect();
-      if (!box.width || !box.height) continue;
-      const size = parseFloat(getComputedStyle(el).fontSize);
-      if (size < 16) found.push(`zooms in when tapped: ${name(el)} ${size}px text`);
+    // A finger needs about 44px (Apple 44pt, Android 48dp, WCAG 2.5.5): buttons, text boxes,
+    // pick lists and tabs are at least 40px tall on a touch screen.
+    function tooSmallToTap() {
+      for (const el of document.querySelectorAll(
+        "main [data-slot=button], main [data-slot=input], main [data-slot=select-trigger], main [role=tab]",
+      )) {
+        const box = el.getBoundingClientRect();
+        if (!shown(box) || el.closest(".react-flow, .sr-only")) continue;
+        if (getComputedStyle(el).visibility === "hidden") continue;
+        if (box.height < 39.5)
+          found.push(`too small to tap: ${name(el)} ${Math.round(box.height)}px tall`);
+      }
     }
+    // Tabs that wrap onto a second row must grow their row, not spill over what is below.
+    function spillingTabs() {
+      for (const list of document.querySelectorAll("main [role=tablist]")) {
+        const bottom = list.getBoundingClientRect().bottom;
+        for (const tab of list.querySelectorAll("[role=tab]")) {
+          const box = tab.getBoundingClientRect();
+          if (box.height && box.bottom > bottom + 1) {
+            found.push(
+              `spills out of its tab row: ${name(tab)} by ${Math.round(box.bottom - bottom)}px`,
+            );
+          }
+        }
+      }
+    }
+    // Text boxes use 16px text so an iPhone doesn't zoom in when one is tapped.
+    function zoomsWhenTapped() {
+      for (const el of document.querySelectorAll(
+        "main input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), main textarea",
+      )) {
+        if (!shown(el.getBoundingClientRect())) continue;
+        const size = parseFloat(getComputedStyle(el).fontSize);
+        if (size < 16) found.push(`zooms in when tapped: ${name(el)} ${size}px text`);
+      }
+    }
+    cutOffOrSqueezed();
+    if (document.scrollingElement!.scrollWidth > innerWidth + 1) found.push("scrolls sideways");
+    tooSmallToTap();
+    spillingTabs();
+    zoomsWhenTapped();
     return found;
   });
 }

@@ -13,23 +13,21 @@ import {
   teamConnections,
 } from "./lib/connections";
 import { decryptSecret } from "./lib/crypto";
+import { askedPath, bringInFolder, folderPath, watchFolder } from "./lib/dropboxPulling";
 import {
-  type DropboxEntry,
-  nextPiece,
-  PIECE_BYTES,
-  PIECES_PER_TURN,
-  type PickedFile,
-  pickFile,
-  sendFolderOf,
-} from "./lib/dropbox";
-import { readPiece, SendError, sizeOf } from "./lib/bucketPieces";
+  type DropboxSendFields,
+  finishUpload,
+  sendErrorText,
+  uploadPieces,
+  uploadWhole,
+} from "./lib/dropboxSending";
+import { PIECE_BYTES, type PickedFile, pickFile, sendFolderOf } from "./lib/dropbox";
+import { sizeOf } from "./lib/bucketPieces";
 import {
   DROPBOX_SCOPES,
   type DropboxMediaFolder,
-  DropboxSignInError,
   type ListPage,
   type LoadedSend,
-  MAX_BRING,
   MAX_PULL_FOLDERS,
   MAX_SCANNED,
   MAX_SCAN_FOLDERS,
@@ -38,14 +36,12 @@ import {
   apiBase,
   authBase,
   changesIn,
-  content,
   findMine,
   folderOfFile,
   foldersOf,
   latestCursor,
   ready,
   redirectUri,
-  refused,
   rpc,
   signedIn,
   tokens,
@@ -274,75 +270,14 @@ export const pullIn = action({
     let started = 0;
     let more = false;
     for (const asked of args.paths) {
-      let path = asked === "/" ? "" : asked.replace(/\/+$/, "");
-      if (path && !path.startsWith("/")) continue;
-      // Each folder is looked up in Dropbox again rather than taken on trust.
-      if (path) {
-        const meta = await rpc(token, found.row, "files/get_metadata", { path });
-        const entry = (meta.ok ? await meta.json() : {}) as DropboxEntry;
-        if (entry[".tag"] !== "folder") {
-          throw new ConvexError({
-            code: "not_found",
-            message: `${asked} is not in your Dropbox any more.`,
-          });
-        }
-        path = entry.path_display ?? path;
-      }
-      const latest = await rpc(token, found.row, "files/list_folder/get_latest_cursor", {
-        path,
-        recursive: false,
-        include_deleted: false,
-      });
-      const cursor = ((latest.ok ? await latest.json() : {}) as { cursor?: string }).cursor;
-      if (!cursor) {
-        throw new ConvexError({
-          code: "not_found",
-          message: `${asked} is not in your Dropbox any more.`,
-        });
-      }
-      const already = found.folders.some((one) => one.pathLower === (path || "/").toLowerCase());
-      if (!already) {
-        await ctx.runMutation(internal.dropboxFolders.saveFolder, {
-          connectionId: found.row._id,
-          path: path || "/",
-          cursor,
-          recursive: false,
-        });
-      }
+      const given = askedPath(asked);
+      if (given === null) continue;
+      const path = await folderPath(token, found, given, asked);
+      await watchFolder(ctx, token, found, path, asked);
       watching++;
-      let response = await rpc(token, found.row, "files/list_folder", {
-        path,
-        recursive: false,
-        include_deleted: false,
-        limit: 2000,
-      });
-      for (let page = 0; page < 10; page++) {
-        if (!response.ok) break;
-        const body = (await response.json()) as ListPage;
-        for (const entry of body.entries ?? []) {
-          const file = pickFile(entry);
-          if (!file) continue;
-          if (started >= MAX_BRING) {
-            more = true;
-            break;
-          }
-          const outcome = await ctx.runMutation(internal.dropboxImport.startImport, {
-            connectionId: found.row._id,
-            file,
-          });
-          if (outcome === "no_toolkit") {
-            throw new ConvexError({
-              code: "no_toolkit",
-              message: "Connect your toolkit first, so there is somewhere for files to go.",
-            });
-          }
-          if (outcome === "started") started++;
-        }
-        if (more || !body.has_more || !body.cursor) break;
-        response = await rpc(token, found.row, "files/list_folder/continue", {
-          cursor: body.cursor,
-        });
-      }
+      const brought = await bringInFolder(ctx, token, found, path, started);
+      started = brought.started;
+      more ||= brought.more;
     }
     return { watching, started, more };
   },
@@ -473,101 +408,34 @@ export const sendOne = internalAction({
     const loaded: LoadedSend = await ctx.runQuery(internal.dropboxSend.loadSend, args);
     if (!loaded) return;
     const { send, row, storage } = loaded;
+    const patch = (fields: DropboxSendFields) =>
+      ctx.runMutation(internal.dropboxSend.patchSend, { sendId: send._id, fields });
     const fail = async (error: string): Promise<void> => {
-      await ctx.runMutation(internal.dropboxSend.patchSend, {
-        sendId: send._id,
-        fields: { status: "failed", error },
-      });
+      await patch({ status: "failed", error });
     };
     if (!row) return await fail("That Dropbox is no longer connected.");
     if (!storage) return await fail("The team's toolkit storage is not connected.");
-    const home = send.home === true;
     try {
       const token = await accessTokenFor(ctx, row._id);
       const link = await presign(await bucketOf(storage), "GET", send.key, 3600);
       const size = send.size > 0 ? send.size : await sizeOf(link);
-      if (size !== send.size) {
-        await ctx.runMutation(internal.dropboxSend.patchSend, {
-          sendId: send._id,
-          fields: { size },
-        });
-      }
+      if (size !== send.size) await patch({ size });
       const commit = {
         path: `${send.folder}/${send.name}`,
         mode: "add",
         autorename: true,
         mute: true,
       };
-      if (size <= PIECE_BYTES) {
-        const response = await content(
-          token,
-          row,
-          home,
-          "files/upload",
-          commit,
-          await readPiece(link, 0, size - 1),
-        );
-        if (!response.ok) throw await refused(response, send.name);
-        const meta = (await response.json()) as DropboxEntry;
-        await ctx.runMutation(internal.dropboxSend.patchSend, {
-          sendId: send._id,
-          fields: { status: "done", offset: size, dropboxPath: meta.path_display ?? commit.path },
-        });
-        return;
-      }
-      let offset = send.offset;
-      let sessionId = send.sessionId;
-      for (let turn = 0; turn < PIECES_PER_TURN; turn++) {
-        const piece = nextPiece(offset, size);
-        if (!piece) break;
-        const bytes = await readPiece(link, piece.start, piece.end);
-        const response = sessionId
-          ? await content(
-              token,
-              row,
-              home,
-              "files/upload_session/append_v2",
-              { cursor: { session_id: sessionId, offset }, close: false },
-              bytes,
-            )
-          : await content(token, row, home, "files/upload_session/start", { close: false }, bytes);
-        if (!response.ok) throw await refused(response, send.name);
-        if (!sessionId) {
-          sessionId = ((await response.json()) as { session_id?: string }).session_id;
-          if (!sessionId) throw new SendError("Dropbox did not start taking the file.");
-        } else {
-          await response.body?.cancel();
-        }
-        offset += bytes.byteLength;
-        await ctx.runMutation(internal.dropboxSend.patchSend, {
-          sendId: send._id,
-          fields: { offset, sessionId },
-        });
-      }
+      const upload = { token, row, home: send.home === true, send, link, size, commit };
+      if (size <= PIECE_BYTES) return await uploadWhole(upload, patch);
+      const { offset, sessionId } = await uploadPieces(upload, patch);
       if (offset < size) {
         await ctx.scheduler.runAfter(0, internal.dropbox.sendOne, args);
         return;
       }
-      const finished = await content(
-        token,
-        row,
-        home,
-        "files/upload_session/finish",
-        { cursor: { session_id: sessionId, offset }, commit },
-        null,
-      );
-      if (!finished.ok) throw await refused(finished, send.name);
-      const meta = (await finished.json()) as DropboxEntry;
-      await ctx.runMutation(internal.dropboxSend.patchSend, {
-        sendId: send._id,
-        fields: { status: "done", dropboxPath: meta.path_display ?? commit.path },
-      });
+      await finishUpload(upload, offset, sessionId, patch);
     } catch (error) {
-      await fail(
-        error instanceof SendError || error instanceof DropboxSignInError
-          ? error.message
-          : "Dropbox or the storage could not be reached.",
-      );
+      await fail(sendErrorText(error));
     }
   },
 });

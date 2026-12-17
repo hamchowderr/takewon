@@ -22,6 +22,50 @@ type ShowApproval<A> = (
   viewer: string,
 ) => A;
 
+/** What a step made, by kind of step. Null for the kinds it is not. */
+function stepResults(step: Doc<"runSteps">) {
+  return {
+    // For Best Moments: what it picked. For Chapters: the chapters it placed.
+    moments: step.moments ?? null,
+    chapters: step.chapters ?? null,
+    // For Add B-Roll: each cutaway laid over the video, and where its footage is from.
+    cutaways: step.cutaways ?? null,
+    // For Add Motion Graphics and Add Sound Effects: what it put on each video, and when.
+    placed: step.placed ?? null,
+    // For Clean Up Pauses And Retakes: what it took out of each video.
+    cleaned: step.cleaned ?? null,
+    // For Check Footage: each file it checked and what is wrong with it.
+    footage: step.footage ?? null,
+    // For Length Cuts and Hook And Ending Variants: the paid-ad disclosure kept.
+    disclosures: step.disclosures ?? null,
+    // For Translate Subtitles: each video's subtitle file in each language.
+    subtitles: step.subtitles ?? null,
+    pickNote: step.pickNote ?? null,
+  };
+}
+
+/** How often a step tried again, and, while it waits to, when and why. */
+function stepRetries(step: Doc<"runSteps">) {
+  return {
+    retries: step.retries ?? 0,
+    // Set while the step waits to try again.
+    retryAt: step.retryAt ?? null,
+    retryError: step.retryError ?? null,
+  };
+}
+
+/**
+ * For an Agent step: its answer, the tools it used, and in a test, what it would have
+ * sent out.
+ */
+function agentAnswer(step: Doc<"runSteps">) {
+  return {
+    answer: step.answer ?? null,
+    toolUses: step.toolUses ?? null,
+    wouldSend: step.wouldSend ?? null,
+  };
+}
+
 export async function runView<A>(
   ctx: QueryCtx,
   args: { runId: Id<"runs"> },
@@ -117,6 +161,9 @@ export async function runView<A>(
     steps: await Promise.all(
       steps.map(async (step) => {
         const jobs = await Promise.all(step.jobIds.map((jobId) => ctx.db.get(jobId)));
+        const asksPerson = approvalNodes.has(step.nodeId);
+        const waiting = step.status === "waiting_approval";
+        const files = filesOf.get(step._id);
         return {
           _id: step._id,
           nodeId: step.nodeId,
@@ -133,22 +180,7 @@ export async function runView<A>(
           facts: jobs.length === 1 && jobs[0]?.status === "done" ? factsOf(jobs[0].result) : [],
           stage: step.stage,
           plan: step.plan,
-          // For Best Moments: what it picked. For Chapters: the chapters it placed.
-          moments: step.moments ?? null,
-          chapters: step.chapters ?? null,
-          // For Add B-Roll: each cutaway laid over the video, and where its footage is from.
-          cutaways: step.cutaways ?? null,
-          // For Add Motion Graphics and Add Sound Effects: what it put on each video, and when.
-          placed: step.placed ?? null,
-          // For Clean Up Pauses And Retakes: what it took out of each video.
-          cleaned: step.cleaned ?? null,
-          // For Check Footage: each file it checked and what is wrong with it.
-          footage: step.footage ?? null,
-          // For Length Cuts and Hook And Ending Variants: the paid-ad disclosure kept.
-          disclosures: step.disclosures ?? null,
-          // For Translate Subtitles: each video's subtitle file in each language.
-          subtitles: step.subtitles ?? null,
-          pickNote: step.pickNote ?? null,
+          ...stepResults(step),
           // For a step that asks the AI: what it spent, in millionths of a dollar.
           aiSpent: step.aiSpent ?? null,
           // For an If: the files that left by each way. For a Wait: when it carries on.
@@ -156,35 +188,25 @@ export async function runView<A>(
           resumeAt: step.resumeAt,
           // For a Run an automation step: the run it started.
           childRunId: step.childRunId ?? null,
-          retries: step.retries ?? 0,
-          // Set while the step waits to try again.
-          retryAt: step.retryAt ?? null,
-          retryError: step.retryError ?? null,
+          ...stepRetries(step),
           // For an approval step: who is asked, by when, and who decided.
           // An Agent step shows it only while it waits on a person.
           approval:
-            approvalNodes.has(step.nodeId) &&
-            (step.status === "waiting_approval" || !step.agentPause)
+            asksPerson && (waiting || !step.agentPause)
               ? approvalView(step, run, members, userId)
               : null,
           // For an approval set to let the reviewer fix the words: the words of each file.
           wordsToFix:
-            approvalNodes.has(step.nodeId) && step.status === "waiting_approval" && !step.agentPause
+            asksPerson && waiting && !step.agentPause
               ? await wordsToFix(ctx, run, step, await filesShown(ctx, run, step))
               : null,
           // For an Agent step waiting on a tool that asks first: what the agent wants to do.
           toolAsk: agentToolAskOf(step, run),
-          // For an Agent step: its answer, the tools it used, and in a test, what it would
-          // have sent out.
-          answer: step.answer ?? null,
-          toolUses: step.toolUses ?? null,
-          wouldSend: step.wouldSend ?? null,
+          ...agentAnswer(step),
           // For an Agent step: what it did, what it ran with, and its trace.
           ...(await agentHistoryOf(ctx, step)),
           // For an Agent step set to once per file: each file, in order. Null otherwise.
-          files: filesOf.has(step._id)
-            ? await Promise.all(filesOf.get(step._id)!.map(fileView))
-            : null,
+          files: files ? await Promise.all(files.map(fileView)) : null,
         };
       }),
     ),

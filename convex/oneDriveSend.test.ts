@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { encryptSecret } from "./lib/crypto";
-import { PIECE_BYTES } from "./oneDriveSend";
+import { PIECE_BYTES, sentPath } from "./oneDriveSend";
 import { addPerson, addTeam, backend } from "./test.setup";
 import { bucketRead, connectToolkit, fakeToolkitStorage } from "./test.toolkit";
 
@@ -218,6 +218,21 @@ describe("sending finished files to OneDrive", () => {
   test("pieces are whole 320 KiB blocks", () => {
     expect(PIECE_BYTES % (320 * 1024)).toBe(0);
     expect(PIECE_BYTES).toBe(10 * 1024 * 1024);
+  });
+
+  test("a sent file's path comes from where OneDrive put it", () => {
+    const send = { folder: "/takewon/Shorts", name: "clip.mp4" };
+    expect(
+      sentPath(
+        { name: "clip 1.mp4", parentReference: { path: "/drive/root:/takewon/My%20Shorts" } },
+        send,
+      ),
+    ).toBe("/takewon/My Shorts/clip 1.mp4");
+    expect(sentPath({}, send)).toBe("/takewon/Shorts/clip.mp4");
+    expect(sentPath({ parentReference: { path: "/drive/root:/bad%E0" } }, send)).toBe(
+      "/bad%E0/clip.mp4",
+    );
+    expect(sentPath({ parentReference: { path: "/drive/root:" } }, send)).toBe("/clip.mp4");
   });
 
   test("the switch shows only to someone with OneDrive connected, and is off at first", async () => {
