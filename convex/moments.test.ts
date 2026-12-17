@@ -48,6 +48,9 @@ const SEGMENTS = segmentsOf(SENTENCES);
 
 type Sent = { url: string; body: Record<string, unknown> };
 
+/** What the stand-in toolkit answers to /v1/video/screens: frames, or a refusal when null. */
+let screensAnswer: { every: number; frames: { time: number; kind: string }[] } | null = null;
+
 /** Where a /v1/ffmpeg/compose request starts its clip, from its -ss option. */
 function clipStart(body: Record<string, unknown>): number {
   const inputs = body.inputs as { options?: { option: string; argument?: unknown }[] }[];
@@ -79,6 +82,11 @@ function fakeServers(
       if (url.endsWith("/v1/media/metadata")) {
         return done({ duration: 40, width: 1920, height: 1080, fps: 30, has_audio: true });
       }
+      if (url.endsWith("/v1/video/screens")) {
+        return screensAnswer
+          ? done(screensAnswer)
+          : new Response(JSON.stringify({ code: 400, message: "No picture" }), { status: 400 });
+      }
       if (url.endsWith("/v1/media/transcribe")) {
         return done({ text: null, srt: null, segments: null, segments_url: WORDS_FILE });
       }
@@ -108,6 +116,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  screensAnswer = null;
   vi.unstubAllGlobals();
   vi.useRealTimers();
   delete process.env.AGENT_URL;
@@ -517,6 +526,74 @@ describe("Best Moments", () => {
     const runId = await start();
     await settled(t);
     expect((await runOf(runId))!.steps[0].error).toBe("Pick a platform for the clips.");
+  });
+
+  /** A map of the show where the sentence at `busy` is on a crowded slide, every 2 s. */
+  const slidesWithBusy = (busy: number) => ({
+    every: 2,
+    frames: Array.from({ length: 22 }, (_, i) => ({
+      time: i * 2,
+      kind:
+        i * 2 >= SEGMENTS[busy].start - 1 && i * 2 <= SEGMENTS[busy].end + 1
+          ? "busy_slide"
+          : "slide",
+    })),
+  });
+
+  test("skips moments on crowded slides, tells the model where they are, and looks once a video", async () => {
+    screensAnswer = slidesWithBusy(4);
+    const sent = fakeServers([
+      answerWith("Never quote a price on the first call", "Most creators charge far too little"),
+    ]);
+    const { t, start, runOf, maya } = await setUp([momentsNode({ skipCrowded: true })]);
+    const first = await start();
+    await settled(t);
+
+    const run = (await runOf(first))!;
+    expect(run.status).toBe("done");
+    const step = run.steps.find((one) => one.nodeId === "moments")!;
+    // "Never quote ..." is on the crowded slide: only the other moment is cut.
+    expect(step.moments?.map((moment) => moment.text)).toEqual([SENTENCES[2]]);
+    expect(step.pickNote).toBe("1 moment was left out: on slides too crowded to read on a phone.");
+    const looked = sent.filter((one) => one.url.endsWith("/v1/video/screens"));
+    expect(looked).toHaveLength(1);
+    expect(looked[0].body).toMatchObject({ media_url: FILE, every: 2 });
+    // The model is told to pick around the crowded slide.
+    const question = sent.find((one) => one.url === `${AGENT_URL}/takewon/moments`)!;
+    const avoid = question.body.avoid as { start: number; end: number }[];
+    expect(avoid).toHaveLength(1);
+    expect(avoid[0].start).toBeLessThanOrEqual(SEGMENTS[4].start);
+    expect(avoid[0].end).toBeGreaterThanOrEqual(SEGMENTS[4].end);
+
+    // Running it again on the same file does not look at its slides again.
+    await maya.as.mutation(api.runs.runAgain, { runId: first });
+    await settled(t);
+    expect(sent.filter((one) => one.url.endsWith("/v1/video/screens"))).toHaveLength(1);
+  });
+
+  test("picks as usual and says so when the slides could not be checked", async () => {
+    screensAnswer = null;
+    const sent = fakeServers([answerWith("Never quote a price on the first call")]);
+    const { t, start, runOf } = await setUp([momentsNode({ skipCrowded: true })]);
+    const runId = await start();
+    await settled(t);
+
+    const run = (await runOf(runId))!;
+    expect(run.status).toBe("done");
+    const step = run.steps.find((one) => one.nodeId === "moments")!;
+    expect(step.moments?.map((moment) => moment.text)).toEqual([SENTENCES[4]]);
+    expect(step.pickNote).toBe(
+      "Slides could not be checked, so some clips may be on crowded slides.",
+    );
+    expect(sent.some((one) => one.url.endsWith("/v1/video/screens"))).toBe(true);
+  });
+
+  test("does not look at slides unless set to skip crowded ones", async () => {
+    const sent = fakeServers([answerWith("Never quote a price on the first call")]);
+    const { t, start } = await setUp([momentsNode()]);
+    await start();
+    await settled(t);
+    expect(sent.some((one) => one.url.endsWith("/v1/video/screens"))).toBe(false);
   });
 
   test("hands its moments to Follow the speaker in the video's own shape", async () => {

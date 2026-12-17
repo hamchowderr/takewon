@@ -2,6 +2,10 @@ import {
   type AutomationNode,
   durationOf,
   getPlatform,
+  momentSettings,
+  SCREENS_EVERY,
+  type ScreenMap,
+  screenMapFrom,
   sourceKey,
   type Word,
 } from "@takewon/automation-core";
@@ -111,6 +115,21 @@ export async function keepWords(
   }
 }
 
+/** What a video shows every few seconds, when it was looked at before. */
+export async function screenMapOf(
+  ctx: QueryCtx,
+  organizationId: string,
+  url: string,
+): Promise<ScreenMap | null> {
+  const row = await ctx.db
+    .query("screenMaps")
+    .withIndex("by_source", (q) =>
+      q.eq("organizationId", organizationId).eq("source", sourceKey(url)),
+    )
+    .first();
+  return row ? { every: row.every, kinds: row.kinds } : null;
+}
+
 /** First stage: read each video's details and transcribe the ones not heard before. */
 export async function startListening(
   ctx: MutationCtx,
@@ -147,6 +166,14 @@ export async function startListening(
     if (!(await wordsFor(ctx, run.organizationId, url))) {
       wanted.push({ stepId: "media-transcribe", input: listenRequest(url) });
     }
+    // Best Moments that skips crowded slides needs to know where they are, once a video.
+    if (
+      node.kind === "moments" &&
+      momentSettings(node.input).skipCrowded &&
+      !(await screenMapOf(ctx, run.organizationId, url))
+    ) {
+      wanted.push({ stepId: "video-screens", input: { media_url: url, every: SCREENS_EVERY } });
+    }
   }
   const queued = await enqueueAll(ctx, run, step, wanted);
   if (!queued.ok) {
@@ -168,7 +195,9 @@ export async function finishListening(
   step: Doc<"runSteps">,
   jobs: Doc<"jobs">[],
 ) {
-  const failed = jobs.find((job) => job.status === "failed");
+  // Finding slides is a help, not a need: without it the moments are picked as usual and
+  // the step says why (pickFinish.ts).
+  const failed = jobs.find((job) => job.status === "failed" && job.stepId !== "video-screens");
   if (failed) {
     const what = failed.stepId === "media-transcribe" ? "transcribe" : "read";
     await failStep(
@@ -187,8 +216,21 @@ export async function finishListening(
     await startStageWork(ctx, internal.broll.match, { runStepId: step._id }, false);
     return;
   }
+  await keepScreenMaps(ctx, run.organizationId, jobs);
   await ctx.db.patch(step._id, { stage: "pick" });
   await startStageWork(ctx, internal.moments.pick, { runStepId: step._id }, false);
+}
+
+/** Keeps what each video showed, so it is not looked at again. */
+async function keepScreenMaps(ctx: MutationCtx, organizationId: string, jobs: Doc<"jobs">[]) {
+  for (const job of jobs) {
+    if (job.stepId !== "video-screens" || job.status !== "done") continue;
+    const map = screenMapFrom(job.result);
+    const url = (job.input as { media_url?: unknown }).media_url;
+    if (!map || typeof url !== "string") continue;
+    if (await screenMapOf(ctx, organizationId, url)) continue;
+    await ctx.db.insert("screenMaps", { organizationId, source: sourceKey(url), ...map });
+  }
 }
 
 /** What the "listen" jobs found about one video. */

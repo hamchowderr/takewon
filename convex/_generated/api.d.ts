@@ -10,6 +10,7 @@
 
 import type * as access from "../access.js";
 import type * as accountDeletion from "../accountDeletion.js";
+import type * as agentHealth from "../agentHealth.js";
 import type * as agentScreen from "../agentScreen.js";
 import type * as agentSites from "../agentSites.js";
 import type * as agentStep from "../agentStep.js";
@@ -70,11 +71,13 @@ import type * as inBetweenFiles from "../inBetweenFiles.js";
 import type * as insertData from "../insertData.js";
 import type * as jobs from "../jobs.js";
 import type * as keepAgain from "../keepAgain.js";
+import type * as knownResults from "../knownResults.js";
 import type * as leftBehind from "../leftBehind.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_adFiles from "../lib/adFiles.js";
 import type * as lib_agentBrief from "../lib/agentBrief.js";
 import type * as lib_agentFiles from "../lib/agentFiles.js";
+import type * as lib_agentHealth from "../lib/agentHealth.js";
 import type * as lib_agentLog from "../lib/agentLog.js";
 import type * as lib_agentSignIn from "../lib/agentSignIn.js";
 import type * as lib_agentStep from "../lib/agentStep.js";
@@ -111,6 +114,7 @@ import type * as lib_chatgptSignIn from "../lib/chatgptSignIn.js";
 import type * as lib_cleanup from "../lib/cleanup.js";
 import type * as lib_clientIp from "../lib/clientIp.js";
 import type * as lib_clients from "../lib/clients.js";
+import type * as lib_clipTitles from "../lib/clipTitles.js";
 import type * as lib_cloudImport from "../lib/cloudImport.js";
 import type * as lib_connections from "../lib/connections.js";
 import type * as lib_cookiesTxt from "../lib/cookiesTxt.js";
@@ -145,6 +149,7 @@ import type * as lib_inBetween from "../lib/inBetween.js";
 import type * as lib_items from "../lib/items.js";
 import type * as lib_keptCopies from "../lib/keptCopies.js";
 import type * as lib_kitPicks from "../lib/kitPicks.js";
+import type * as lib_knownResults from "../lib/knownResults.js";
 import type * as lib_knownWords from "../lib/knownWords.js";
 import type * as lib_library from "../lib/library.js";
 import type * as lib_libraryItems from "../lib/libraryItems.js";
@@ -357,6 +362,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accountDeletion: typeof accountDeletion;
+  agentHealth: typeof agentHealth;
   agentScreen: typeof agentScreen;
   agentSites: typeof agentSites;
   agentStep: typeof agentStep;
@@ -417,11 +423,13 @@ declare const fullApi: ApiFromModules<{
   insertData: typeof insertData;
   jobs: typeof jobs;
   keepAgain: typeof keepAgain;
+  knownResults: typeof knownResults;
   leftBehind: typeof leftBehind;
   "lib/access": typeof lib_access;
   "lib/adFiles": typeof lib_adFiles;
   "lib/agentBrief": typeof lib_agentBrief;
   "lib/agentFiles": typeof lib_agentFiles;
+  "lib/agentHealth": typeof lib_agentHealth;
   "lib/agentLog": typeof lib_agentLog;
   "lib/agentSignIn": typeof lib_agentSignIn;
   "lib/agentStep": typeof lib_agentStep;
@@ -458,6 +466,7 @@ declare const fullApi: ApiFromModules<{
   "lib/cleanup": typeof lib_cleanup;
   "lib/clientIp": typeof lib_clientIp;
   "lib/clients": typeof lib_clients;
+  "lib/clipTitles": typeof lib_clipTitles;
   "lib/cloudImport": typeof lib_cloudImport;
   "lib/connections": typeof lib_connections;
   "lib/cookiesTxt": typeof lib_cookiesTxt;
@@ -492,6 +501,7 @@ declare const fullApi: ApiFromModules<{
   "lib/items": typeof lib_items;
   "lib/keptCopies": typeof lib_keptCopies;
   "lib/kitPicks": typeof lib_kitPicks;
+  "lib/knownResults": typeof lib_knownResults;
   "lib/knownWords": typeof lib_knownWords;
   "lib/library": typeof lib_library;
   "lib/libraryItems": typeof lib_libraryItems;
