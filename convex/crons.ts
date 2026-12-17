@@ -29,6 +29,10 @@ crons.interval("check the agent server", { minutes: 5 }, internal.agentHealth.ch
 // Forgets chat upload pages a day after they ran out (convex/chatUploads.ts).
 crons.interval("forget old chat upload links", { hours: 6 }, internal.chatUploads.sweep, {});
 
+// Starts again the copying of a finished run's files into the team's folder when a backend
+// restart cut it off (convex/keepAgain.ts).
+crons.interval("keep files of cut-off runs", { minutes: 5 }, internal.keepAgain.sweep, {});
+
 // Ends steps that stopped moving, so their runs finish and the team hears about them.
 crons.interval("end stuck steps", { minutes: 15 }, internal.stuck.endStuckSteps, {});
 
