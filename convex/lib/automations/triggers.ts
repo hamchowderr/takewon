@@ -9,6 +9,23 @@ import { dueSchedules, scheduleTimesOf, triggersOfKind } from "../triggers";
 import { startRun } from "../runStart";
 import { READ_LINK_SECONDS } from "../automationRules";
 
+/** A call with the same key a moment ago: the run it started. An older one is forgotten. */
+async function repeatOf(
+  ctx: MutationCtx,
+  automationId: Id<"automations">,
+  key: string,
+  now: number,
+): Promise<Id<"runs"> | null> {
+  const earlier = await ctx.db
+    .query("hookCalls")
+    .withIndex("by_automation_and_key", (q) => q.eq("automationId", automationId).eq("key", key))
+    .first();
+  if (!earlier) return null;
+  if (earlier.at > now - HOOK_KEY_MS) return earlier.runId;
+  await ctx.db.delete(earlier._id);
+  return null;
+}
+
 export async function startFromHookCall(
   ctx: MutationCtx,
   args: { automationId: string; token: string; body: unknown; key?: string },
@@ -22,18 +39,8 @@ export async function startFromHookCall(
     return { outcome: "off" as const };
   }
   const now = Date.now();
-  if (args.key !== undefined) {
-    const earlier = await ctx.db
-      .query("hookCalls")
-      .withIndex("by_automation_and_key", (q) =>
-        q.eq("automationId", automation._id).eq("key", args.key!),
-      )
-      .first();
-    if (earlier && earlier.at > now - HOOK_KEY_MS) {
-      return { outcome: "repeat" as const, runId: earlier.runId };
-    }
-    if (earlier) await ctx.db.delete(earlier._id);
-  }
+  const repeat = args.key === undefined ? null : await repeatOf(ctx, automation._id, args.key, now);
+  if (repeat) return { outcome: "repeat" as const, runId: repeat };
   const body = (args.body ?? {}) as Record<string, unknown>;
   const read = readHookCall(body);
   if (!read.ok) return { outcome: "invalid" as const, message: read.message };

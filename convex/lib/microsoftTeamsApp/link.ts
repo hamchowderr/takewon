@@ -21,41 +21,44 @@ export const saveLinkArgs = {
   tenant: v.optional(v.object({ id: v.string(), name: v.string() })),
 };
 
-export async function saveTeamsLink(ctx: MutationCtx, args: ObjectType<typeof saveLinkArgs>) {
-  const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
-    userId: args.userId,
-    organizationId: args.organizationId,
-  });
-  if (!role) return "not_member";
-  let result = "linked";
-  if (args.tenant) {
-    if (!MANAGER_ROLES.includes(role as "owner")) return "not_manager";
-    const taken = await ctx.db
-      .query("teamsTenants")
-      .withIndex("by_tenant", (q) => q.eq("tenantId", args.tenant!.id))
-      .unique();
-    if (taken && taken.organizationId !== args.organizationId) return "taken";
-    const ours = await ctx.db
-      .query("teamsTenants")
-      .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-      .unique();
-    if (ours && ours.tenantId !== args.tenant.id) {
-      // A team has one Microsoft organization: a new one replaces the old.
-      await ctx.db.delete(ours._id);
-    }
-    if (taken) await ctx.db.patch(taken._id, { tenantName: args.tenant.name });
-    else {
-      await ctx.db.insert("teamsTenants", {
-        organizationId: args.organizationId,
-        tenantId: args.tenant.id,
-        tenantName: args.tenant.name,
-        addedBy: args.userId,
-        addedAt: Date.now(),
-      });
-    }
-    result = "added";
+type Tenant = { id: string; name: string };
+type Member = { organizationId: string; userId: string };
+
+/** Adds a Microsoft organization to the team, unless another team has it. */
+async function saveTenant(
+  ctx: MutationCtx,
+  member: Member,
+  tenant: Tenant,
+): Promise<"added" | "taken"> {
+  const taken = await ctx.db
+    .query("teamsTenants")
+    .withIndex("by_tenant", (q) => q.eq("tenantId", tenant.id))
+    .unique();
+  if (taken && taken.organizationId !== member.organizationId) return "taken";
+  const ours = await ctx.db
+    .query("teamsTenants")
+    .withIndex("by_organization", (q) => q.eq("organizationId", member.organizationId))
+    .unique();
+  if (ours && ours.tenantId !== tenant.id) {
+    // A team has one Microsoft organization: a new one replaces the old.
+    await ctx.db.delete(ours._id);
   }
-  // One Microsoft account per member, and one member per Microsoft account on a team.
+  if (taken) {
+    await ctx.db.patch(taken._id, { tenantName: tenant.name });
+  } else {
+    await ctx.db.insert("teamsTenants", {
+      organizationId: member.organizationId,
+      tenantId: tenant.id,
+      tenantName: tenant.name,
+      addedBy: member.userId,
+      addedAt: Date.now(),
+    });
+  }
+  return "added";
+}
+
+/** One Microsoft account per member, and one member per Microsoft account on a team. */
+async function savePerson(ctx: MutationCtx, args: ObjectType<typeof saveLinkArgs>) {
   const mine = await ctx.db
     .query("teamsPeople")
     .withIndex("by_member", (q) =>
@@ -78,10 +81,62 @@ export async function saveTeamsLink(ctx: MutationCtx, args: ObjectType<typeof sa
   };
   if (mine) await ctx.db.replace(mine._id, fields);
   else await ctx.db.insert("teamsPeople", fields);
-  return result;
+}
+
+export async function saveTeamsLink(ctx: MutationCtx, args: ObjectType<typeof saveLinkArgs>) {
+  const role = await ctx.runQuery(components.betterAuth.members.roleFor, {
+    userId: args.userId,
+    organizationId: args.organizationId,
+  });
+  if (!role) return "not_member";
+  if (args.tenant) {
+    if (!MANAGER_ROLES.includes(role as "owner")) return "not_manager";
+    if ((await saveTenant(ctx, args, args.tenant)) === "taken") return "taken";
+  }
+  await savePerson(ctx, args);
+  return args.tenant ? "added" : "linked";
 }
 
 export const finishLinkArgs = { code: v.string(), nonce: v.string() };
+
+type Token = { access_token?: string; id_token?: string };
+type Me = { id?: string; displayName?: string; userPrincipalName?: string };
+
+/** Trades the sign-in code for tokens; null when Microsoft refuses it. */
+async function tokenFor(code: string): Promise<Token | null> {
+  const response = await fetch(`${microsoftLogin()}/oauth2/v2.0/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: process.env.MICROSOFT_CLIENT_ID ?? "",
+      client_secret: process.env.MICROSOFT_CLIENT_SECRET ?? "",
+      scope: TEAMS_SIGN_IN_SCOPES,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri(),
+    }).toString(),
+  });
+  return response.ok ? ((await response.json()) as Token) : null;
+}
+
+/** The signed-in Microsoft account; null when Graph refuses. */
+async function meOf(accessToken: string): Promise<Me | null> {
+  const response = await fetch(`${graphBase()}/me`, {
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  return response.ok ? ((await response.json()) as Me) : null;
+}
+
+/** The Microsoft organization's name, or a plain one when Graph does not say. */
+async function tenantNameOf(accessToken: string, tenantId: string): Promise<string> {
+  const fallback = "Microsoft organization";
+  const response = await fetch(`${graphBase()}/organization?$select=id,displayName`, {
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) return fallback;
+  const found = (await response.json()) as { value?: { id?: string; displayName?: string }[] };
+  return found.value?.find((one) => one.id === tenantId)?.displayName || fallback;
+}
 
 export async function finishTeamsLink(
   ctx: ActionCtx,
@@ -91,46 +146,16 @@ export async function finishTeamsLink(
   if (!start) return settingsUrl("expired");
   if (!signInReady()) return settingsUrl("not_ready");
   try {
-    const tokenResponse = await fetch(`${microsoftLogin()}/oauth2/v2.0/token`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: process.env.MICROSOFT_CLIENT_ID ?? "",
-        client_secret: process.env.MICROSOFT_CLIENT_SECRET ?? "",
-        scope: TEAMS_SIGN_IN_SCOPES,
-        grant_type: "authorization_code",
-        code: args.code,
-        redirect_uri: redirectUri(),
-      }).toString(),
-    });
-    if (!tokenResponse.ok) return settingsUrl("refused");
-    const token = (await tokenResponse.json()) as { access_token?: string; id_token?: string };
-    if (!token.access_token) return settingsUrl("refused");
-    const headers = { authorization: `Bearer ${token.access_token}` };
-    const meResponse = await fetch(`${graphBase()}/me`, { headers });
-    if (!meResponse.ok) return settingsUrl("refused");
-    const me = (await meResponse.json()) as {
-      id?: string;
-      displayName?: string;
-      userPrincipalName?: string;
-    };
-    if (!me.id) return settingsUrl("refused");
+    const token = await tokenFor(args.code);
+    if (!token?.access_token) return settingsUrl("refused");
+    const me = await meOf(token.access_token);
+    if (!me?.id) return settingsUrl("refused");
     const tenantId = tenantOfIdToken(token.id_token);
     if (!tenantId || tenantId === PERSONAL_TENANT) return settingsUrl("personal_account");
-    let tenant: { id: string; name: string } | undefined;
-    if (start.kind === "organization") {
-      let name = "Microsoft organization";
-      const orgResponse = await fetch(`${graphBase()}/organization?$select=id,displayName`, {
-        headers,
-      });
-      if (orgResponse.ok) {
-        const found = (await orgResponse.json()) as {
-          value?: { id?: string; displayName?: string }[];
-        };
-        name = found.value?.find((one) => one.id === tenantId)?.displayName || name;
-      }
-      tenant = { id: tenantId, name };
-    }
+    const tenant =
+      start.kind === "organization"
+        ? { id: tenantId, name: await tenantNameOf(token.access_token, tenantId) }
+        : undefined;
     const result = await ctx.runMutation(internal.microsoftTeams.saveLink, {
       organizationId: start.organizationId,
       userId: start.userId,

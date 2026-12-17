@@ -1,9 +1,8 @@
 import { freeName, keyOfUrl } from "@takewon/automation-core";
 import { callStep, getStep } from "@takewon/step-catalog";
-import type { FunctionReturnType } from "convex/server";
 import { v, type ObjectType } from "convex/values";
 import { internal } from "../../_generated/api";
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { type ActionCtx } from "../../_generated/server";
 import { type Bucket, bucketOf, copyObject, deleteObject, listObjects, presign } from "../bucket";
 import {
@@ -36,7 +35,11 @@ export type AgentAnswer = {
 /** A problem a person can act on: kept on the recording, and the pool told it ended. */
 class Stop extends Error {}
 
-async function stop(ctx: ActionCtx, recordingId: Id<"takeRecordings">, problem: string) {
+async function stop(
+  ctx: ActionCtx,
+  recordingId: Id<"takeRecordings">,
+  problem: string,
+): Promise<never> {
   await ctx.runMutation(internal.pageRecordings.failed, { recordingId, problem });
   throw new Stop(problem);
 }
@@ -51,39 +54,64 @@ function linkOf(answer: unknown): string | null {
   return null;
 }
 
-type Making = NonNullable<FunctionReturnType<typeof internal.pageRecordings.forMaking>>;
+type Agent = { url: string; secret: string };
+
+/** The agent server, or null when the dashboard has not been given it. */
+function agentFromEnv(): Agent | null {
+  const url = process.env.AGENT_URL;
+  const secret = process.env.MASTRA_JWT_SECRET;
+  return url && secret ? { url, secret } : null;
+}
+
+/** Posts to the agent as the person who asked: its status and JSON answer. */
+async function askAgent<T>(
+  agent: Agent,
+  path: string,
+  asker: string,
+  body: object,
+): Promise<{ status: number; answer: T | null }> {
+  const response = await fetch(new URL(path, agent.url), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${await signAgentToken(agent.secret, asker)}`,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TAKE_TIMEOUT_MS),
+  });
+  return { status: response.status, answer: (await response.json().catch(() => null)) as T | null };
+}
+
+/** What the agent needs to know about a take. */
+type TakeToRecord = {
+  recording: Doc<"takeRecordings">;
+  line: string;
+  script: string;
+  aspect: Doc<"storyboards">["aspect"];
+  profile: string | null;
+};
 
 /** A take with no address: the agent finds the page itself, and nothing is recorded yet. */
-async function findThePage(ctx: ActionCtx, found: Making, agentUrl: string, secret: string) {
+async function findThePage(ctx: ActionCtx, found: TakeToRecord, agent: Agent) {
   const { recording } = found;
   const recordingId = recording._id;
   await ctx.runMutation(internal.pageRecordings.setStatus, { recordingId, status: "finding" });
-  let answer: FoundAnswer | null = null;
-  let status = 0;
+  let reply: { status: number; answer: FoundAnswer | null };
   try {
-    const response = await fetch(new URL("/takewon/find-page", agentUrl), {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${await signAgentToken(secret, recording.requestedBy)}`,
-      },
-      body: JSON.stringify({
-        organizationId: recording.organizationId,
-        line: found.line,
-        notes: recording.notes,
-        aspect: found.aspect,
-        profile: found.profile,
-        avoid: recording.avoid ?? [],
-        script: found.script,
-        site: recording.site ? { ...recording.site, about: "" } : null,
-      }),
-      signal: AbortSignal.timeout(TAKE_TIMEOUT_MS),
+    reply = await askAgent<FoundAnswer>(agent, "/takewon/find-page", recording.requestedBy, {
+      organizationId: recording.organizationId,
+      line: found.line,
+      notes: recording.notes,
+      aspect: found.aspect,
+      profile: found.profile,
+      avoid: recording.avoid ?? [],
+      script: found.script,
+      site: recording.site ? { ...recording.site, about: "" } : null,
     });
-    status = response.status;
-    answer = (await response.json().catch(() => null)) as FoundAnswer | null;
   } catch {
     return await stop(ctx, recordingId, "The agent could not be reached. Try again in a moment.");
   }
+  const { status, answer } = reply;
   if (status === 422 && answer?.code === "need_site") {
     await ctx.runMutation(internal.pageRecordings.asking, {
       recordingId,
@@ -109,171 +137,206 @@ async function findThePage(ctx: ActionCtx, found: Making, agentUrl: string, secr
   });
 }
 
+/** Asks the agent to record the take and upload the .avi: the clicks it made, and how long it ran. */
+async function recordAtAgent(
+  ctx: ActionCtx,
+  take: TakeToRecord,
+  agent: Agent,
+  uploadUrl: string,
+): Promise<{ steps: WalkStep[]; durationMs: number }> {
+  const { recording } = take;
+  let reply: { status: number; answer: AgentAnswer | null };
+  try {
+    reply = await askAgent<AgentAnswer>(agent, "/takewon/record", recording.requestedBy, {
+      organizationId: recording.organizationId,
+      line: take.line,
+      url: recording.url,
+      notes: recording.notes,
+      aspect: take.aspect,
+      profile: take.profile,
+      steps: recording.again && recording.steps?.length ? recording.steps : null,
+      uploadUrl,
+    });
+  } catch {
+    return await stop(
+      ctx,
+      recording._id,
+      "The agent could not be reached. Record it again in a moment.",
+    );
+  }
+  const { status, answer } = reply;
+  if (status !== 200 || !answer?.steps?.length) {
+    const why =
+      status === 409
+        ? "Another page recording was being made on the agent server. Record it again in a moment."
+        : (answer?.error ?? "The agent did not finish the recording.");
+    return await stop(ctx, recording._id, why);
+  }
+  return { steps: answer.steps, durationMs: answer.durationMs ?? 0 };
+}
+
+/** The team's bucket, the whole bucket, and where the raw recording waits in it. */
+type Files = { bucket: Bucket; whole: Bucket; rawKey: string };
+
+/** The toolkit turns the Motion-JPEG .avi into an MP4 that plays everywhere: its link. */
+async function convertToMp4(
+  ctx: ActionCtx,
+  recordingId: Id<"takeRecordings">,
+  files: Files,
+): Promise<string> {
+  const step = getStep("media-convert");
+  if (!step) return await stop(ctx, recordingId, "This toolkit cannot convert videos.");
+  let converted: string | null = null;
+  try {
+    converted = linkOf(
+      await callStep(
+        files.bucket,
+        step,
+        {
+          media_url: await presign(files.whole, "GET", files.rawKey, LINK_SECONDS),
+          format: "mp4",
+          video_codec: "libx264",
+          video_crf: 23,
+        },
+        { signal: AbortSignal.timeout(CONVERT_TIMEOUT_MS) },
+      ),
+    );
+  } catch {
+    converted = null;
+  }
+  if (!converted) {
+    return await stop(ctx, recordingId, "The toolkit could not turn the recording into a video.");
+  }
+  return converted;
+}
+
+/** A free name in the recordings folder for the take's video, and its key. */
+async function freeFileName(bucket: Bucket, number: number, line: string) {
+  const folder = RECORDINGS_FOLDER;
+  const taken = new Set(
+    (await listObjects(bucket, folder, 1)).map((object) => object.key.slice(folder.length)),
+  );
+  const fileName = freeName(recordingFileName(number, line), (candidate) => taken.has(candidate));
+  return { fileName, key: `${folder}${fileName}` };
+}
+
+type Storage = NonNullable<Doc<"toolkitConnections">["storage"]>;
+
+/** The key of the toolkit's link in the team's bucket, or null when the link names none. */
+export function keyInBucket(storage: Storage, link: string): string | null {
+  if (!storage.endpoint) return null;
+  return keyOfUrl(
+    {
+      endpoint: storage.endpoint,
+      bucket: storage.bucket,
+      ...(storage.publicUrl ? { publicUrl: storage.publicUrl } : {}),
+    },
+    link,
+  );
+}
+
+/** Copies the converted video's bytes into the team's folder: its size. */
+async function copyBytes(
+  ctx: ActionCtx,
+  recordingId: Id<"takeRecordings">,
+  bucket: Bucket,
+  link: string,
+  key: string,
+): Promise<number> {
+  const video = await fetch(link, { signal: AbortSignal.timeout(CONVERT_TIMEOUT_MS) });
+  if (!video.ok) {
+    return await stop(ctx, recordingId, "The converted video could not be fetched.");
+  }
+  const bytes = await video.arrayBuffer();
+  const put = await fetch(await presign(bucket, "PUT", key, LINK_SECONDS), {
+    method: "PUT",
+    headers: { "content-type": "video/mp4" },
+    body: bytes,
+  });
+  if (!put.ok) return await stop(ctx, recordingId, "The video could not be kept in your storage.");
+  return bytes.byteLength;
+}
+
+/** The size of a file in the bucket, 0 when it is not there. */
+async function sizeOf(bucket: Bucket, key: string): Promise<number> {
+  const listed = await listObjects(bucket, key, 1);
+  return listed.find((object) => object.key === key)?.size ?? 0;
+}
+
 export const makeArgs = { recordingId: v.id("takeRecordings") };
 
 export async function makeRecording(
   ctx: ActionCtx,
   args: ObjectType<typeof makeArgs>,
 ): Promise<void> {
-  const { recordingId } = args;
   try {
-    const found = await ctx.runQuery(internal.pageRecordings.forMaking, args);
-    if (!found || found.recording.status !== "queued") return;
-    const { recording, connection } = found;
-    const agentUrl = process.env.AGENT_URL;
-    const secret = process.env.MASTRA_JWT_SECRET;
-    if (!agentUrl || !secret) return await stop(ctx, recordingId, NOT_SET_UP);
-    if (!connection?.storage) {
-      return await stop(
-        ctx,
-        recordingId,
-        "This team has no storage for files yet, so there is nowhere to keep the video.",
-      );
-    }
-    if (recording.signInId && !found.profile) {
-      return await stop(
-        ctx,
-        recordingId,
-        "The sign-in picked for this take is not saved, or is no longer shared with you. Pick a sign-in and record it again.",
-      );
-    }
-    if (!recording.again && !recording.url) {
-      return await findThePage(ctx, found, agentUrl, secret);
-    }
-    await ctx.runMutation(internal.pageRecordings.setStatus, {
-      recordingId,
-      status: "recording",
-    });
-
-    const bucket = await bucketOf(connection);
-    // The raw recording waits outside the team's folder until it is converted, so Files
-    // never shows the .avi.
-    const whole: Bucket = { ...bucket, root: "" };
-    const rawKey = `page-recordings/${recording.organizationId}/${recordingId}-${Date.now()}.avi`;
-    const uploadUrl = await presign(whole, "PUT", rawKey, LINK_SECONDS);
-
-    let answer: AgentAnswer | null = null;
-    let status = 0;
-    try {
-      const response = await fetch(new URL("/takewon/record", agentUrl), {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${await signAgentToken(secret, recording.requestedBy)}`,
-        },
-        body: JSON.stringify({
-          organizationId: recording.organizationId,
-          line: found.line,
-          url: recording.url,
-          notes: recording.notes,
-          aspect: found.aspect,
-          profile: found.profile,
-          steps: recording.again && recording.steps?.length ? recording.steps : null,
-          uploadUrl,
-        }),
-        signal: AbortSignal.timeout(TAKE_TIMEOUT_MS),
-      });
-      status = response.status;
-      answer = (await response.json().catch(() => null)) as AgentAnswer | null;
-    } catch {
-      return await stop(
-        ctx,
-        recordingId,
-        "The agent could not be reached. Record it again in a moment.",
-      );
-    }
-    if (status !== 200 || !answer?.steps?.length) {
-      const why =
-        status === 409
-          ? "Another page recording was being made on the agent server. Record it again in a moment."
-          : (answer?.error ?? "The agent did not finish the recording.");
-      return await stop(ctx, recordingId, why);
-    }
-    await ctx.runMutation(internal.pageRecordings.setStatus, {
-      recordingId,
-      status: "saving",
-      steps: answer.steps.slice(0, RECORDING_LIMITS.steps),
-    });
-
-    // The toolkit turns the Motion-JPEG .avi into an MP4 that plays everywhere.
-    const step = getStep("media-convert");
-    if (!step) return await stop(ctx, recordingId, "This toolkit cannot convert videos.");
-    let converted: string | null = null;
-    try {
-      converted = linkOf(
-        await callStep(
-          bucket,
-          step,
-          {
-            media_url: await presign(whole, "GET", rawKey, LINK_SECONDS),
-            format: "mp4",
-            video_codec: "libx264",
-            video_crf: 23,
-          },
-          { signal: AbortSignal.timeout(CONVERT_TIMEOUT_MS) },
-        ),
-      );
-    } catch {
-      converted = null;
-    }
-    if (!converted) {
-      return await stop(ctx, recordingId, "The toolkit could not turn the recording into a video.");
-    }
-
-    const folder = RECORDINGS_FOLDER;
-    const wanted = recordingFileName(found.number, found.line);
-    const taken = new Set(
-      (await listObjects(bucket, folder, 1)).map((object) => object.key.slice(folder.length)),
-    );
-    const fileName = freeName(wanted, (candidate) => taken.has(candidate));
-    const key = `${folder}${fileName}`;
-    const from = connection.storage.endpoint
-      ? keyOfUrl(
-          {
-            endpoint: connection.storage.endpoint,
-            bucket: connection.storage.bucket,
-            ...(connection.storage.publicUrl ? { publicUrl: connection.storage.publicUrl } : {}),
-          },
-          converted,
-        )
-      : null;
-    let size = 0;
-    if (from !== null) {
-      await copyObject(whole, from, `${bucket.root}${key}`);
-      await deleteObject(whole, from).catch(() => undefined);
-    } else {
-      // The toolkit's link does not name a key in the bucket: copy the bytes over.
-      const video = await fetch(converted, { signal: AbortSignal.timeout(CONVERT_TIMEOUT_MS) });
-      if (!video.ok) {
-        return await stop(ctx, recordingId, "The converted video could not be fetched.");
-      }
-      const bytes = await video.arrayBuffer();
-      size = bytes.byteLength;
-      const put = await fetch(await presign(bucket, "PUT", key, LINK_SECONDS), {
-        method: "PUT",
-        headers: { "content-type": "video/mp4" },
-        body: bytes,
-      });
-      if (!put.ok)
-        return await stop(ctx, recordingId, "The video could not be kept in your storage.");
-    }
-    await deleteObject(whole, rawKey).catch(() => undefined);
-    if (!size) {
-      const listed = await listObjects(bucket, key, 1);
-      size = listed.find((object) => object.key === key)?.size ?? 0;
-    }
-    await ctx.runMutation(internal.pageRecordings.saved, {
-      recordingId,
-      key,
-      fileName,
-      size,
-      durationMs: answer.durationMs ?? 0,
-    });
+    await recordOrFind(ctx, args.recordingId);
   } catch (caught) {
     if (caught instanceof Stop) return;
     await ctx.runMutation(internal.pageRecordings.failed, {
-      recordingId,
+      recordingId: args.recordingId,
       problem: "The recording stopped part-way. Record it again.",
     });
   }
+}
+
+/** Records a queued take into the team's files, or has the agent find its page first. */
+async function recordOrFind(ctx: ActionCtx, recordingId: Id<"takeRecordings">): Promise<void> {
+  const found = await ctx.runQuery(internal.pageRecordings.forMaking, { recordingId });
+  if (!found || found.recording.status !== "queued") return;
+  const { recording, connection } = found;
+  const agent = agentFromEnv();
+  if (!agent) return await stop(ctx, recordingId, NOT_SET_UP);
+  if (!connection?.storage) {
+    return await stop(
+      ctx,
+      recordingId,
+      "This team has no storage for files yet, so there is nowhere to keep the video.",
+    );
+  }
+  if (recording.signInId && !found.profile) {
+    return await stop(
+      ctx,
+      recordingId,
+      "The sign-in picked for this take is not saved, or is no longer shared with you. Pick a sign-in and record it again.",
+    );
+  }
+  if (!recording.again && !recording.url) return await findThePage(ctx, found, agent);
+  await ctx.runMutation(internal.pageRecordings.setStatus, { recordingId, status: "recording" });
+
+  const bucket = await bucketOf(connection);
+  // The raw recording waits outside the team's folder until it is converted, so Files
+  // never shows the .avi.
+  const files: Files = {
+    bucket,
+    whole: { ...bucket, root: "" },
+    rawKey: `page-recordings/${recording.organizationId}/${recordingId}-${Date.now()}.avi`,
+  };
+  const uploadUrl = await presign(files.whole, "PUT", files.rawKey, LINK_SECONDS);
+  const made = await recordAtAgent(ctx, found, agent, uploadUrl);
+  await ctx.runMutation(internal.pageRecordings.setStatus, {
+    recordingId,
+    status: "saving",
+    steps: made.steps.slice(0, RECORDING_LIMITS.steps),
+  });
+
+  const converted = await convertToMp4(ctx, recordingId, files);
+  const { fileName, key } = await freeFileName(bucket, found.number, found.line);
+  const from = keyInBucket(connection.storage, converted);
+  let size = 0;
+  if (from === null) {
+    // The toolkit's link does not name a key in the bucket: copy the bytes over.
+    size = await copyBytes(ctx, recordingId, bucket, converted, key);
+  } else {
+    await copyObject(files.whole, from, `${bucket.root}${key}`);
+    await deleteObject(files.whole, from).catch(() => undefined);
+  }
+  await deleteObject(files.whole, files.rawKey).catch(() => undefined);
+  await ctx.runMutation(internal.pageRecordings.saved, {
+    recordingId,
+    key,
+    fileName,
+    size: size || (await sizeOf(bucket, key)),
+    durationMs: made.durationMs,
+  });
 }
