@@ -10,6 +10,7 @@
 
 import type * as access from "../access.js";
 import type * as accountDeletion from "../accountDeletion.js";
+import type * as agentHealth from "../agentHealth.js";
 import type * as agentScreen from "../agentScreen.js";
 import type * as agentSites from "../agentSites.js";
 import type * as agentStep from "../agentStep.js";
@@ -75,6 +76,7 @@ import type * as lib_access from "../lib/access.js";
 import type * as lib_adFiles from "../lib/adFiles.js";
 import type * as lib_agentBrief from "../lib/agentBrief.js";
 import type * as lib_agentFiles from "../lib/agentFiles.js";
+import type * as lib_agentHealth from "../lib/agentHealth.js";
 import type * as lib_agentLog from "../lib/agentLog.js";
 import type * as lib_agentSignIn from "../lib/agentSignIn.js";
 import type * as lib_agentStep from "../lib/agentStep.js";
@@ -358,6 +360,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accountDeletion: typeof accountDeletion;
+  agentHealth: typeof agentHealth;
   agentScreen: typeof agentScreen;
   agentSites: typeof agentSites;
   agentStep: typeof agentStep;
@@ -423,6 +426,7 @@ declare const fullApi: ApiFromModules<{
   "lib/adFiles": typeof lib_adFiles;
   "lib/agentBrief": typeof lib_agentBrief;
   "lib/agentFiles": typeof lib_agentFiles;
+  "lib/agentHealth": typeof lib_agentHealth;
   "lib/agentLog": typeof lib_agentLog;
   "lib/agentSignIn": typeof lib_agentSignIn;
   "lib/agentStep": typeof lib_agentStep;

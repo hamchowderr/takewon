@@ -6,7 +6,7 @@ import { answerQuery } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
 import { adminRouteFor } from "./admin-routes";
-import { ToolkitServer } from "./toolkit-server";
+import { Servers } from "./servers";
 
 const ours = {
   _id: "c1",
@@ -21,6 +21,7 @@ const ours = {
 };
 
 beforeEach(() => {
+  answerQuery(api.agentHealth.read, null);
   answerQuery(api.toolkitConnections.list, [ours]);
   answerQuery(api.toolkitConnections.offersOurs, true);
   answerQuery(api.teamSettings.get, {
@@ -38,23 +39,27 @@ beforeEach(() => {
   });
 });
 
-describe("Platform Admin, Toolkit Server", () => {
+describe("Platform Admin, Servers", () => {
   test("is an Admin page", () => {
-    expect(adminRouteFor("/admin/toolkit")?.title).toBe("Toolkit Server");
+    expect(adminRouteFor("/admin/servers")?.title).toBe("Servers");
   });
 
-  test("the operator sees the lent toolkit and the Runs settings", () => {
+  test("the operator sees the agent server and the lent toolkit on one page", () => {
     answerQuery(api.operator.me, true);
-    renderInApp(<ToolkitServer />);
-    expect(screen.getByRole("heading", { name: "Toolkit Server" })).toBeInTheDocument();
+    renderInApp(<Servers />);
+    expect(screen.getByRole("heading", { name: "Servers", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Agent Server", level: 2 })).toBeInTheDocument();
+    expect(screen.getByText("Not Checked Yet")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Toolkit Server", level: 2 })).toBeInTheDocument();
     expect(screen.getByText("Ours, Run for You")).toBeInTheDocument();
     expect(screen.getByText("Jobs at Once")).toBeInTheDocument();
   });
 
   test("nobody else sees it", () => {
     answerQuery(api.operator.me, false);
-    renderInApp(<ToolkitServer />);
+    renderInApp(<Servers />);
     expect(screen.queryByText("Ours, Run for You")).toBeNull();
+    expect(screen.queryByText("Agent Server")).toBeNull();
     expect(screen.getByText(/Only the people who run this copy/)).toBeInTheDocument();
   });
 });
