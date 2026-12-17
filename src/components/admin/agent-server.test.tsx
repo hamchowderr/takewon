@@ -25,24 +25,22 @@ describe("Platform Admin, Servers: Agent Server", () => {
     expect(screen.getByRole("heading", { name: "Agent Server" })).toBeInTheDocument();
     expect(screen.getByText("Answering")).toBeInTheDocument();
     expect(screen.getByText("https://agent.example")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  test("shows a dead address, why, and that the operator was emailed", () => {
+  test("shows a dead address as Can't Be Reached, without the raw error", () => {
     answerQuery(api.agentHealth.read, {
       ...answering,
       address: "https://old-agent.example",
       status: "unreachable",
       failures: 2,
-      reason: "Could not connect: fetch failed",
+      reason: "Nothing answers at this address.",
       downSince: Date.UTC(2026, 11, 17, 17, 50),
       alerted: true,
     });
     renderInApp(<AgentServer />);
     expect(screen.getByText("Can't Be Reached")).toBeInTheDocument();
     expect(screen.getByText("https://old-agent.example")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Could not connect: fetch failed");
+    expect(screen.queryByText("Nothing answers at this address.")).toBeNull();
     expect(screen.getByText("Failed Checks In A Row")).toBeInTheDocument();
-    expect(screen.getByText(/You were emailed/)).toBeInTheDocument();
   });
 });

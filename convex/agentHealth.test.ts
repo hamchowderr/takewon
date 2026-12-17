@@ -52,7 +52,7 @@ describe("checking the agent server", () => {
       status: "checking_again",
       failures: 1,
       address: AGENT,
-      reason: "Could not connect: fetch failed",
+      reason: "Nothing answers at this address.",
     });
     expect(await emails(t)).toEqual([]);
 
@@ -119,7 +119,7 @@ describe("checking the agent server", () => {
     agentAnswers(true);
     const operator = await addPerson(t, "Operator Person");
     const someone = await addPerson(t, "Someone Else");
-    expect(await operator.as.action(api.agentHealth.checkNow, {})).toBe(true);
+    expect(await operator.as.action(api.agentHealth.checkNow, {})).toBeNull();
     expect(await operator.as.query(api.agentHealth.read, {})).toMatchObject({
       status: "answering",
     });
@@ -135,7 +135,7 @@ describe("pingAgent", () => {
     const answer = async () => new Response("<html>Welcome</html>", { status: 200 });
     expect(await pingAgent(AGENT, answer as typeof fetch)).toEqual({
       ok: false,
-      reason: "Something answered, but not the agent server.",
+      reason: "Something else answers at this address, not the agent server.",
     });
   });
 
@@ -143,7 +143,7 @@ describe("pingAgent", () => {
     const answer = async () => new Response("Bad gateway", { status: 502 });
     expect(await pingAgent(AGENT, answer as typeof fetch)).toEqual({
       ok: false,
-      reason: "It answered with error 502.",
+      reason: "The agent server is having trouble.",
     });
   });
 
@@ -154,7 +154,7 @@ describe("pingAgent", () => {
       );
     expect(await pingAgent(AGENT, hang as typeof fetch, 20)).toEqual({
       ok: false,
-      reason: "No answer within 0 seconds.",
+      reason: "It took too long to answer.",
     });
   });
 });

@@ -75,8 +75,9 @@ function useCheckNow() {
   async function onCheck() {
     setChecking(true);
     try {
-      if (await checkNow({})) toast.success("The agent server answered.");
-      else toast.error("The agent server did not answer.");
+      const problem = await checkNow({});
+      if (problem === null) toast.success("The agent server answered.");
+      else toast.error("The agent server did not answer.", { description: problem });
     } catch (caught) {
       toast.error(errorMessage(caught, "The check could not run. Try again in a moment."));
     } finally {
@@ -96,24 +97,6 @@ function FactList({ health }: { health: Health }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-/** Why it failed, and that the operator was emailed. */
-function Trouble({ health }: { health: Health }) {
-  return (
-    <>
-      {health.reason && (
-        <p role="alert" className="text-destructive text-sm">
-          {health.reason}
-        </p>
-      )}
-      {health.alerted && (
-        <p className="text-muted-foreground text-sm">
-          You were emailed. Check AGENT_URL on this backend and that the agent server is running.
-        </p>
-      )}
-    </>
   );
 }
 
@@ -138,10 +121,7 @@ function AgentHealthCard() {
         </Button>
       </div>
       {health ? (
-        <>
-          <FactList health={health} />
-          <Trouble health={health} />
-        </>
+        <FactList health={health} />
       ) : (
         <p className="text-muted-foreground text-sm">
           The first check runs within 5 minutes, or now with Check Again.

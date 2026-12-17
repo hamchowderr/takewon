@@ -32,8 +32,8 @@ const ADMIN_PATH = "/admin/servers";
 
 const branding = () => ({ appName: process.env.EMAIL_FROM_NAME?.trim() || DEFAULT_APP_NAME });
 
-/** Asks the agent server whether it answers, and records the answer. */
-async function checkAgent(ctx: ActionCtx): Promise<boolean> {
+/** Asks the agent server whether it answers, records the answer, and says why when it did not. */
+async function checkAgent(ctx: ActionCtx): Promise<string | null> {
   const agentUrl = process.env.AGENT_URL?.trim() || null;
   const result: AgentCheck | null = agentUrl ? await pingAgent(agentUrl) : null;
   await ctx.runMutation(internal.agentHealth.record, {
@@ -41,7 +41,8 @@ async function checkAgent(ctx: ActionCtx): Promise<boolean> {
     ok: result ? result.ok : null,
     reason: result && !result.ok ? result.reason : null,
   });
-  return result?.ok === true;
+  if (!result) return "AGENT_URL is not set on this backend.";
+  return result.ok ? null : result.reason;
 }
 
 /** The check every 5 minutes (convex/crons.ts). */
@@ -52,10 +53,13 @@ export const check = internalAction({
   },
 });
 
-/** Check Again, on Platform Admin, Servers. Counts like any other check. */
+/**
+ * Check Again, on Platform Admin, Servers. Counts like any other check. Returns null when the
+ * agent answered, or why it did not, for the toast.
+ */
 export const checkNow = action({
   args: {},
-  returns: v.boolean(),
+  returns: v.union(v.null(), v.string()),
   handler: async (ctx) => {
     await requireOperator(ctx);
     return await checkAgent(ctx);

@@ -46,15 +46,16 @@ export async function pingAgent(
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
     if (name === "TimeoutError" || name === "AbortError") {
-      return { ok: false, reason: `No answer within ${Math.round(timeoutMs / 1000)} seconds.` };
+      return { ok: false, reason: "It took too long to answer." };
     }
-    const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, reason: `Could not connect: ${message}` };
+    // The raw network error is for the logs only; the page and the email say it plainly.
+    console.warn("Agent server check failed:", error);
+    return { ok: false, reason: "Nothing answers at this address." };
   }
-  if (!response.ok) return { ok: false, reason: `It answered with error ${response.status}.` };
+  if (!response.ok) return { ok: false, reason: "The agent server is having trouble." };
   const body = await response.json().catch(() => null);
   if (!body || (body as { success?: unknown }).success !== true) {
-    return { ok: false, reason: "Something answered, but not the agent server." };
+    return { ok: false, reason: "Something else answers at this address, not the agent server." };
   }
   return { ok: true };
 }

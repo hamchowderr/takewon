@@ -86,12 +86,11 @@ test("a dead address is unreachable after two checks, and clears once it answers
   await checkAgain();
   await expect(card().getByText("Can't Be Reached")).toBeVisible();
   await expect(card().getByText(DEAD, { exact: true })).toBeVisible();
-  await expect(card().getByRole("alert")).toContainText("Could not connect");
-  await expect(card().getByText(/You were emailed/)).toBeVisible();
+  await expect(operator.getByText("Nothing answers at this address.").last()).toBeVisible();
   if (SHOTS) await operator.screenshot({ path: `${SHOTS}/Agent Server Unreachable.png` });
 
   env("AGENT_URL", AGENT);
   await checkAgain();
   await expect(card().getByText("Answering")).toBeVisible();
-  await expect(card().getByRole("alert")).toHaveCount(0);
+  await expect(card().getByText("Can't Be Reached")).toHaveCount(0);
 });
