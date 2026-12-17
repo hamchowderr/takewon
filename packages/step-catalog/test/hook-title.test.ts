@@ -178,7 +178,7 @@ describe("hook title in the captions' place", () => {
 
   it("is chosen with the step's Where setting", () => {
     const step = getStep(HOOK_TITLE_STEP)!;
-    const request = step.toRequest(
+    const request = step.toRequest!(
       step.input.parse({
         video_url: "https://x.test/a.mp4",
         title: "Profit is not the purpose of your business",
