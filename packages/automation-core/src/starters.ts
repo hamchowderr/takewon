@@ -496,7 +496,7 @@ const WORKFLOWS: Starter[] = [
     category: "clips",
     name: "Old Talk To Posts",
     description:
-      "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments, each one whole point of 20 to 60 seconds, are cut as vertical clips that follow the speaker, with captions and the sound brought to the loudness Reels and TikTok play at. A carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
+      "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments, each one whole point of 20 to 90 seconds ending on the speaker's closing line, are cut as vertical clips that follow the speaker, with captions and the sound brought to the loudness Reels and TikTok play at. A carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "video", minSeconds: 600 },
     nodes: [
@@ -508,9 +508,9 @@ const WORKFLOWS: Starter[] = [
           platform: "Instagram Reels",
           count: 5,
           minSeconds: 20,
-          maxSeconds: 60,
+          maxSeconds: 90,
           lookFor:
-            "One whole point the speaker makes: the setup and the payoff, so it makes sense to someone who never saw the talk. Prefer a clear claim, a number, a story or a rule of thumb.",
+            "One whole point the speaker makes: the setup and the payoff, so it makes sense to someone who never saw the talk. End on the speaker's closing line for that point, never in the middle of a story. Prefer a clear claim, a number, a story or a rule of thumb.",
         },
         position: { x: NODE_GAP, y: 0 },
       },
