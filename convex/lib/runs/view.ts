@@ -22,6 +22,96 @@ type ShowApproval<A> = (
   viewer: string,
 ) => A;
 
+/** What a step made, by kind of step. Null for the kinds it is not. */
+function stepResults(step: Doc<"runSteps">) {
+  return {
+    // For Best Moments: what it picked. For Chapters: the chapters it placed.
+    moments: step.moments ?? null,
+    chapters: step.chapters ?? null,
+    // For Add B-Roll: each cutaway laid over the video, and where its footage is from.
+    cutaways: step.cutaways ?? null,
+    // For Add Motion Graphics and Add Sound Effects: what it put on each video, and when.
+    placed: step.placed ?? null,
+    // For Clean Up Pauses And Retakes: what it took out of each video.
+    cleaned: step.cleaned ?? null,
+    // For Check Footage: each file it checked and what is wrong with it.
+    footage: step.footage ?? null,
+    // For Length Cuts and Hook And Ending Variants: the paid-ad disclosure kept.
+    disclosures: step.disclosures ?? null,
+    // For Translate Subtitles: each video's subtitle file in each language.
+    subtitles: step.subtitles ?? null,
+    pickNote: step.pickNote ?? null,
+  };
+}
+
+/** How often a step tried again, and, while it waits to, when and why. */
+function stepRetries(step: Doc<"runSteps">) {
+  return {
+    retries: step.retries ?? 0,
+    // Set while the step waits to try again.
+    retryAt: step.retryAt ?? null,
+    retryError: step.retryError ?? null,
+  };
+}
+
+/**
+ * For an Agent step: its answer, the tools it used, and in a test, what it would have
+ * sent out.
+ */
+function agentAnswer(step: Doc<"runSteps">) {
+  return {
+    answer: step.answer ?? null,
+    toolUses: step.toolUses ?? null,
+    wouldSend: step.wouldSend ?? null,
+  };
+}
+
+/** Steps of the run, and the files of each Agent step set to once per file, which show under it. */
+export function splitAgentFiles(all: Doc<"runSteps">[]) {
+  const steps = all.filter((step) => step.parentStepId === undefined);
+  const filesOf = new Map<Id<"runSteps">, Doc<"runSteps">[]>();
+  for (const one of all) {
+    if (one.parentStepId)
+      filesOf.set(one.parentStepId, [...(filesOf.get(one.parentStepId) ?? []), one]);
+  }
+  return { steps, filesOf };
+}
+
+/** Readable names of the files Agent steps worked on, by link. */
+function fileNamesByLink(all: Doc<"runSteps">[]): Map<string, string> {
+  const links = all.flatMap((step) => (step.agentFile ? [step.agentFile] : []));
+  return new Map(fileNames(links).map((one) => [one.url, one.name]));
+}
+
+/** The steps that can wait on a person: approvals, and Agent steps with a tool that asks first. */
+export function approvalNodesOf(run: Doc<"runs">): Set<string> {
+  return new Set(
+    (run.nodes as { id: string; kind: string }[])
+      .filter((node) => node.kind === "approval" || node.kind === "agent")
+      .map((node) => node.id),
+  );
+}
+
+/** The run that started this one, when another run did, and the runs this one started. */
+async function runLinks(ctx: QueryCtx, run: Doc<"runs">) {
+  const parent = run.parentRunId ? await ctx.db.get(run.parentRunId) : null;
+  const started = await ctx.db
+    .query("runs")
+    .withIndex("by_parentRun", (q) => q.eq("parentRunId", run._id))
+    .take(50);
+  return {
+    startedByRun: parent ? linkTo(parent) : null,
+    // Runs this one started: by a Run an automation step, or by being followed.
+    startedRuns: started.map(linkTo),
+  };
+}
+
+/** How many runs its automation runs at once, while this run waits its turn. */
+async function runsAtOnce(ctx: QueryCtx, run: Doc<"runs">): Promise<number | null> {
+  if (!run.heldForSlot) return null;
+  return (await ctx.db.get(run.automationId))?.runsAtOnce ?? null;
+}
+
 export async function runView<A>(
   ctx: QueryCtx,
   args: { runId: Id<"runs"> },
@@ -35,25 +125,9 @@ export async function runView<A>(
     .query("runSteps")
     .withIndex("by_run", (q) => q.eq("runId", args.runId))
     .take(400);
-  // The files of an Agent step set to once per file show under that step.
-  const steps = all.filter((step) => step.parentStepId === undefined);
-  const filesOf = new Map<Id<"runSteps">, Doc<"runSteps">[]>();
-  for (const one of all) {
-    if (one.parentStepId)
-      filesOf.set(one.parentStepId, [...(filesOf.get(one.parentStepId) ?? []), one]);
-  }
-  const fileNamesOf = new Map(
-    fileNames(all.flatMap((step) => (step.agentFile ? [step.agentFile] : []))).map((one) => [
-      one.url,
-      one.name,
-    ]),
-  );
-  const approvalNodes = new Set(
-    (run.nodes as { id: string; kind: string }[])
-      // An Agent step can wait on a person too, for a tool that asks first.
-      .filter((node) => node.kind === "approval" || node.kind === "agent")
-      .map((node) => node.id),
-  );
+  const { steps, filesOf } = splitAgentFiles(all);
+  const fileNamesOf = fileNamesByLink(all);
+  const approvalNodes = approvalNodesOf(run);
   const members = approvalNodes.size > 0 ? await membersOf(ctx, run.organizationId) : [];
   /** One file of an Agent step set to once per file: how it went and what it answered. */
   const fileView = async (step: Doc<"runSteps">) => ({
@@ -75,11 +149,6 @@ export async function runView<A>(
     approval: step.status === "waiting_approval" ? approvalView(step, run, members, userId) : null,
     toolAsk: agentToolAskOf(step, run),
   });
-  const parent = run.parentRunId ? await ctx.db.get(run.parentRunId) : null;
-  const started = await ctx.db
-    .query("runs")
-    .withIndex("by_parentRun", (q) => q.eq("parentRunId", args.runId))
-    .take(50);
   return {
     ...summary(run),
     // For a test of one step: the step it tested, and the past run it reused, if any.
@@ -100,15 +169,10 @@ export async function runView<A>(
     pickUp: run.status === "failed" ? pickUpCheck(run, steps) : null,
     // The edit styles its Edit In A Style steps used, with the strength.
     editStyles: (run.editStyles ?? []).map(({ name, strength }) => ({ name, strength })),
-    // The run that started this one, when another run did.
-    startedByRun: parent ? linkTo(parent) : null,
-    // Runs this one started: by a Run an automation step, or by being followed.
-    startedRuns: started.map(linkTo),
+    ...(await runLinks(ctx, run)),
     // Waiting for the automation's other runs, when it runs only a few at a time: how
     // many it runs at once. Null when the run is not waiting for its turn.
-    waitingForTurn: run.heldForSlot
-      ? ((await ctx.db.get(run.automationId))?.runsAtOnce ?? null)
-      : null,
+    waitingForTurn: await runsAtOnce(ctx, run),
     // What the run's AI steps spent, in millionths of a dollar, and the team's limit.
     aiSpent: run.aiSpent ?? 0,
     aiLimit: (await aiLimitOf(ctx, run.organizationId)) ?? null,
@@ -117,6 +181,9 @@ export async function runView<A>(
     steps: await Promise.all(
       steps.map(async (step) => {
         const jobs = await Promise.all(step.jobIds.map((jobId) => ctx.db.get(jobId)));
+        const asksPerson = approvalNodes.has(step.nodeId);
+        const waiting = step.status === "waiting_approval";
+        const files = filesOf.get(step._id);
         return {
           _id: step._id,
           nodeId: step.nodeId,
@@ -133,22 +200,7 @@ export async function runView<A>(
           facts: jobs.length === 1 && jobs[0]?.status === "done" ? factsOf(jobs[0].result) : [],
           stage: step.stage,
           plan: step.plan,
-          // For Best Moments: what it picked. For Chapters: the chapters it placed.
-          moments: step.moments ?? null,
-          chapters: step.chapters ?? null,
-          // For Add B-Roll: each cutaway laid over the video, and where its footage is from.
-          cutaways: step.cutaways ?? null,
-          // For Add Motion Graphics and Add Sound Effects: what it put on each video, and when.
-          placed: step.placed ?? null,
-          // For Clean Up Pauses And Retakes: what it took out of each video.
-          cleaned: step.cleaned ?? null,
-          // For Check Footage: each file it checked and what is wrong with it.
-          footage: step.footage ?? null,
-          // For Length Cuts and Hook And Ending Variants: the paid-ad disclosure kept.
-          disclosures: step.disclosures ?? null,
-          // For Translate Subtitles: each video's subtitle file in each language.
-          subtitles: step.subtitles ?? null,
-          pickNote: step.pickNote ?? null,
+          ...stepResults(step),
           // For a step that asks the AI: what it spent, in millionths of a dollar.
           aiSpent: step.aiSpent ?? null,
           // For an If: the files that left by each way. For a Wait: when it carries on.
@@ -156,35 +208,25 @@ export async function runView<A>(
           resumeAt: step.resumeAt,
           // For a Run an automation step: the run it started.
           childRunId: step.childRunId ?? null,
-          retries: step.retries ?? 0,
-          // Set while the step waits to try again.
-          retryAt: step.retryAt ?? null,
-          retryError: step.retryError ?? null,
+          ...stepRetries(step),
           // For an approval step: who is asked, by when, and who decided.
           // An Agent step shows it only while it waits on a person.
           approval:
-            approvalNodes.has(step.nodeId) &&
-            (step.status === "waiting_approval" || !step.agentPause)
+            asksPerson && (waiting || !step.agentPause)
               ? approvalView(step, run, members, userId)
               : null,
           // For an approval set to let the reviewer fix the words: the words of each file.
           wordsToFix:
-            approvalNodes.has(step.nodeId) && step.status === "waiting_approval" && !step.agentPause
+            asksPerson && waiting && !step.agentPause
               ? await wordsToFix(ctx, run, step, await filesShown(ctx, run, step))
               : null,
           // For an Agent step waiting on a tool that asks first: what the agent wants to do.
           toolAsk: agentToolAskOf(step, run),
-          // For an Agent step: its answer, the tools it used, and in a test, what it would
-          // have sent out.
-          answer: step.answer ?? null,
-          toolUses: step.toolUses ?? null,
-          wouldSend: step.wouldSend ?? null,
+          ...agentAnswer(step),
           // For an Agent step: what it did, what it ran with, and its trace.
           ...(await agentHistoryOf(ctx, step)),
           // For an Agent step set to once per file: each file, in order. Null otherwise.
-          files: filesOf.has(step._id)
-            ? await Promise.all(filesOf.get(step._id)!.map(fileView))
-            : null,
+          files: files ? await Promise.all(files.map(fileView)) : null,
         };
       }),
     ),

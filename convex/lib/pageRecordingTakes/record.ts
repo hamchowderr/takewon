@@ -1,6 +1,6 @@
 import { v, type ObjectType } from "convex/values";
 import { internal } from "../../_generated/api";
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { requireMember } from "../authz";
 import { cleanPageUrl, isUnderWay, RECORDING_LIMITS } from "../pageRecording";
 import { recordingPool } from "../pools";
@@ -42,6 +42,79 @@ export const recordArgs = {
   site: v.optional(v.object({ url: v.string(), share: v.optional(v.boolean()) })),
 };
 
+type Site = { url: string; share: boolean };
+
+/** The page and site a request names, cleaned; an address that is not a web page is refused. */
+export function pageAddresses(args: { url?: string; site?: { url: string; share?: boolean } }): {
+  url: string;
+  site?: Site;
+} {
+  const given = (args.url ?? "").trim();
+  // Left empty, the agent finds the page.
+  const url = given ? cleanPageUrl(given) : "";
+  if (url === null) return fail("invalid_input", "Give the page's web address, starting https://.");
+  if (!args.site) return { url };
+  const siteUrl = cleanPageUrl(args.site.url.trim());
+  if (!siteUrl) return fail("invalid_input", "Give the site's web address, starting https://.");
+  return { url, site: { url: siteUrl, share: args.site.share === true } };
+}
+
+/** A saved sign-in the person may record with, from their team. */
+async function usableSignIn(
+  ctx: MutationCtx,
+  signInId: Id<"recordingSignIns">,
+  organizationId: string,
+  userId: string,
+): Promise<Id<"recordingSignIns">> {
+  const signIn = await ctx.db.get(signInId);
+  if (!signIn || signIn.organizationId !== organizationId) {
+    return fail("not_found", "That saved sign-in is gone.");
+  }
+  if (!canUseSignIn(signIn, userId)) {
+    return fail(
+      "forbidden",
+      `${signIn.name} is a teammate's own sign-in. Pick your own, or ask them to share it with the team.`,
+    );
+  }
+  if (signIn.status !== "saved") {
+    return fail("invalid_input", `Finish signing in to ${signIn.name} first.`);
+  }
+  return signIn._id;
+}
+
+type Before = Doc<"takeRecordings"> | null;
+
+/** Refuses a take that is being recorded, or a record-again with no saved clicks. */
+export function checkCanStart(before: Before, again: boolean): void {
+  if (before && isUnderWay(before.status)) {
+    fail("busy", "This take is already being recorded.");
+  }
+  if (again && !before?.steps?.length) {
+    fail("invalid_input", "This take has no saved clicks yet. Record it first.");
+  }
+}
+
+/** The page to open: the old one when recording again, none when the agent searches. */
+export function pageToOpen(
+  before: Before,
+  ask: { again: boolean; findAnother: boolean; url: string; site?: Site },
+): string {
+  if (ask.again && before) return before.url;
+  if (ask.findAnother || ask.site) return "";
+  return ask.url;
+}
+
+/** What a new request clears on a take recorded before. Recording again keeps the old path. */
+export function clearedFor(
+  before: Doc<"takeRecordings">,
+  again: boolean,
+  findAnother: boolean,
+): Partial<Doc<"takeRecordings">> {
+  if (again) return {};
+  const avoid = findAnother ? [...(before.avoid ?? []), before.url].slice(-10) : undefined;
+  return { steps: undefined, previewId: undefined, pageTitle: undefined, avoid };
+}
+
 export async function recordTake(
   ctx: MutationCtx,
   args: ObjectType<typeof recordArgs>,
@@ -52,53 +125,22 @@ export async function recordTake(
   if (!take.parts.includes("recording")) {
     return fail("invalid_input", "This take has no page recording. Add one to the take first.");
   }
-  const given = (args.url ?? "").trim();
-  // Left empty, the agent finds the page.
-  const url = given ? cleanPageUrl(given) : "";
-  if (url === null) {
-    return fail("invalid_input", "Give the page's web address, starting https://.");
-  }
+  const { url, site } = pageAddresses(args);
   const notes = (args.notes ?? "").trim().slice(0, RECORDING_LIMITS.notes);
-  const siteUrl = args.site ? cleanPageUrl(args.site.url.trim()) : undefined;
-  if (siteUrl === null || (args.site && !siteUrl)) {
-    return fail("invalid_input", "Give the site's web address, starting https://.");
-  }
-  const site = siteUrl ? { url: siteUrl, share: args.site?.share === true } : undefined;
-  let signInId: Id<"recordingSignIns"> | undefined;
-  if (args.signInId) {
-    const signIn = await ctx.db.get(args.signInId);
-    if (!signIn || signIn.organizationId !== take.organizationId) {
-      return fail("not_found", "That saved sign-in is gone.");
-    }
-    if (!canUseSignIn(signIn, userId)) {
-      return fail(
-        "forbidden",
-        `${signIn.name} is a teammate's own sign-in. Pick your own, or ask them to share it with the team.`,
-      );
-    }
-    if (signIn.status !== "saved") {
-      return fail("invalid_input", `Finish signing in to ${signIn.name} first.`);
-    }
-    signInId = signIn._id;
-  }
+  const signInId = args.signInId
+    ? await usableSignIn(ctx, args.signInId, take.organizationId, userId)
+    : undefined;
   const before = await ctx.db
     .query("takeRecordings")
     .withIndex("by_take", (q) => q.eq("takeId", take._id))
     .unique();
-  if (before && isUnderWay(before.status)) {
-    return fail("busy", "This take is already being recorded.");
-  }
   const again = args.again === true;
-  if (again && !before?.steps?.length) {
-    return fail("invalid_input", "This take has no saved clicks yet. Record it first.");
-  }
+  checkCanStart(before, again);
   const findAnother = !again && args.findAnother === true && Boolean(before?.url);
-  const avoid =
-    findAnother && before ? [...(before.avoid ?? []), before.url].slice(-10) : undefined;
   // A new page or a new search makes the picture of the old one out of date.
   if (!again && before?.previewId) await ctx.storage.delete(before.previewId);
   const fields = {
-    url: again && before ? before.url : findAnother || site ? "" : url,
+    url: pageToOpen(before, { again, findAnother, url, site }),
     // Kept only for the search it answers; a later search or recording leaves it out.
     site,
     notes,
@@ -112,10 +154,7 @@ export async function recordTake(
   let recordingId: Id<"takeRecordings">;
   if (before) {
     // A new path is worked out from the page given now; recording again keeps the old one.
-    await ctx.db.patch(before._id, {
-      ...fields,
-      ...(again ? {} : { steps: undefined, previewId: undefined, pageTitle: undefined, avoid }),
-    });
+    await ctx.db.patch(before._id, { ...fields, ...clearedFor(before, again, findAnother) });
     recordingId = before._id;
   } else {
     recordingId = await ctx.db.insert("takeRecordings", {
