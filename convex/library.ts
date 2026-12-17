@@ -44,6 +44,7 @@ import {
   videoCaptioned,
 } from "./lib/libraryItems";
 import { usableAsBroll } from "./lib/broll";
+import { reuseKnownWork } from "./sameFiles";
 
 /** Every file in the team's library, newest first, with the team's library settings. */
 export const list = query({
@@ -566,6 +567,8 @@ export const transcribe = internalAction({
   handler: async (ctx, args) => {
     const item = await ctx.runQuery(internal.libraryTranscripts.loadInternal, args);
     if (!item) return;
+    // The very same file brought in before keeps its transcript (sameFiles.ts).
+    if (item.uploadId && (await reuseKnownWork(ctx, item.uploadId))) return;
     const connection = await ctx.runQuery(internal.storage.load, {
       organizationId: item.organizationId,
     });

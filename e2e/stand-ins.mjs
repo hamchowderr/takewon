@@ -304,6 +304,12 @@ function serveClip(request, response) {
   if (!range) return sendFile(response, served, head["Content-Type"], head);
   const start = range[1] ? Number(range[1]) : 0;
   const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  // A range past the end of the file is refused, as a bucket does (416), instead of
+  // throwing and stopping the stand-in server.
+  if (start >= size || start > end) {
+    response.writeHead(416, { ...head, "Content-Range": `bytes */${size}` });
+    return response.end();
+  }
   response.writeHead(206, {
     ...head,
     "Content-Range": `bytes ${start}-${end}/${size}`,
