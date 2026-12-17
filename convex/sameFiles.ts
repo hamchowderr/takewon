@@ -65,7 +65,8 @@ export const saveFingerprint = internalMutation({
 /**
  * Marks `uploadId` as the same file as `sameAs` and copies what is known about it: the
  * words heard (spokenWords, by the file's address) and the Library transcript. True when
- * the upload's Library copy now has its transcript. The picture model's look is copied too.
+ * the upload's Library copy now has its transcript. The picture model's look and where its
+ * slides are (screenMaps) are copied too.
  */
 export const saveSize = internalMutation({
   args: { uploadId: v.id("uploads"), size: v.number() },
@@ -103,6 +104,20 @@ export const copyKnown = internalMutation({
       for (const row of rows) {
         await ctx.db.insert("spokenWords", { ...fieldsOf(row), source: args.to });
       }
+    }
+
+    const shownHere = await ctx.db
+      .query("screenMaps")
+      .withIndex("by_source", (q) => q.eq("organizationId", organizationId).eq("source", args.to))
+      .first();
+    if (!shownHere && args.from !== args.to) {
+      const shown = await ctx.db
+        .query("screenMaps")
+        .withIndex("by_source", (q) =>
+          q.eq("organizationId", organizationId).eq("source", args.from),
+        )
+        .first();
+      if (shown) await ctx.db.insert("screenMaps", { ...fieldsOf(shown), source: args.to });
     }
 
     const item = await libraryItemOf(ctx, upload._id);

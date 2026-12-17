@@ -524,6 +524,12 @@ const MOMENTS: NodeType = {
         description:
           "Leave out moments already picked from the same video, so a new run finds new ones.",
       },
+      skipCrowded: {
+        type: "boolean",
+        default: MOMENT_DEFAULTS.skipCrowded,
+        description:
+          "Leave out moments on slides too crowded to read on a phone, for talks and lessons with slides. The toolkit looks at the video every 2 seconds first.",
+      },
     },
     required: ["platform"],
   },

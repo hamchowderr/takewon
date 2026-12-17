@@ -3,6 +3,7 @@ import {
   type AutomationEdge,
   type AutomationNode,
   costOfUsage,
+  crowdedStretches,
   guessCost,
   momentSettings,
   sourceKey,
@@ -22,7 +23,15 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { advance, bookAgentRetry } from "./lib/runner";
-import { heardFrom, joinWords, keepWords, MAX_WORDS, splitWords, wordsFor } from "./lib/moments";
+import {
+  heardFrom,
+  joinWords,
+  keepWords,
+  MAX_WORDS,
+  screenMapOf,
+  splitWords,
+  wordsFor,
+} from "./lib/moments";
 import { finishPicking } from "./lib/pickFinish";
 import { carriedOutByOf, isPickKind, type PickStep, pickQuestion } from "./lib/pickAsk";
 import { motionPlanOf } from "./lib/motion";
@@ -118,7 +127,8 @@ async function videosToPick(
   node: AutomationNode,
   jobs: Doc<"jobs">[],
 ) {
-  const skipPicked = node.kind === "moments" && momentSettings(node.input).skipPicked;
+  const settings = node.kind === "moments" ? momentSettings(node.input) : null;
+  const skipPicked = settings?.skipPicked === true;
   const videos = [];
   for (const heard of heardFrom(jobs)) {
     const known = await wordsFor(ctx, organizationId, heard.url);
@@ -130,13 +140,16 @@ async function videosToPick(
           )
           .take(500)
       : [];
+    // Busy slides are left for the model to pick around, like parts already used.
+    const map = settings?.skipCrowded ? await screenMapOf(ctx, organizationId, heard.url) : null;
+    const crowded = map ? crowdedStretches(map) : [];
     videos.push({
       url: heard.url,
       duration: heard.duration ?? known?.duration ?? 0,
       wordsFile: heard.wordsFile,
       segments: known ? null : heard.segments,
       words: known ? splitWords(known.words) : null,
-      avoid: avoid.map(({ start, end }) => ({ start, end })),
+      avoid: [...avoid.map(({ start, end }) => ({ start, end })), ...crowded].slice(0, 500),
     });
   }
   return videos;
