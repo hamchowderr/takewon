@@ -52,24 +52,6 @@ const RECIPES_IMPORT = {
   regex: "/recipes$",
   message: "Paid code doesn't import the recipes (see docs/licensing.md).",
 };
-// Files over the max-lines limit, waiting to be split (epic dash-rqps). Remove each as it is split.
-const OVER_LIMIT = [
-  "src/components/agent-page/agent-view.test.tsx",
-  "src/components/agent-page/skills-tab.tsx",
-  "src/components/agent/tool-words.ts",
-  "src/components/automations/node-panel.tsx",
-  "src/components/automations/picks-panel.tsx",
-  "src/components/automations/run-steps.test.tsx",
-  "src/components/calendar/side-panel.tsx",
-  "src/components/library/library-view.tsx",
-  "src/components/library/library.test.tsx",
-  "src/components/onboarding/content-goals-flow.tsx",
-  "src/components/settings/captions-card.tsx",
-  "src/components/storyboard/storyboard-view.tsx",
-  "src/components/support/help-view.tsx",
-  "src/components/ui/sidebar.tsx",
-];
-
 const restrict = (...patterns) => ({ "no-restricted-imports": ["error", { patterns }] });
 
 const eslintConfig = defineConfig([
@@ -105,7 +87,8 @@ const eslintConfig = defineConfig([
     files: ["**/*.{js,mjs,ts,tsx}"],
     rules: { "max-lines": ["error", { max: 600, skipBlankLines: true, skipComments: true }] },
   },
-  { files: OVER_LIMIT, rules: { "max-lines": "warn" } },
+  // shadcn/ui components, installed as they ship from the registry.
+  { files: ["src/components/ui/**"], rules: { "max-lines": "off" } },
   // The agent server has no React: its `use…ForTests` helpers are test stand-ins, not hooks.
   { files: ["packages/agent/**"], rules: { "react-hooks/rules-of-hooks": "off" } },
   // Override default ignores of eslint-config-next.
