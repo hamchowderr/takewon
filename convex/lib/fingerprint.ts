@@ -48,9 +48,14 @@ export async function fingerprintOf(
     joined.set(one, at);
     at += one.length;
   }
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", joined));
-  const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${size}:${hex}`;
+  return `${size}:${await sha256Hex(joined)}`;
+}
+
+/** The SHA-256 of `data`, as 64 hex digits. Text is read as UTF-8. */
+export async function sha256Hex(data: Uint8Array<ArrayBuffer> | string): Promise<string> {
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /**
