@@ -6,7 +6,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { brandOfKit, resolveBrandKit } from "./brandKits";
 import { onOperatorToolkit } from "./edition";
 import { lookSettingFor, teamLooksOf } from "./looks";
-import { earlierResult, reuseKeyOf } from "./knownResults";
+import { finishFromEarlier, reuseFor } from "./knownResults";
 import { withKeptMask } from "./masks";
 import { toolkitPool } from "./pools";
 import { ownToolkitJobs, sharedToolkitJobs } from "./queues";
@@ -146,35 +146,25 @@ export async function enqueueJob(
     parsed.data as Record<string, unknown>,
   );
   // A file transcribed before with the same settings takes that result, not the toolkit's
-  // time: the job starts as sent and its result is recorded at once (jobs.finish).
-  const reuseKey = await reuseKeyOf(step.id, input);
-  const earlier = reuseKey ? await earlierResult(ctx, args.organizationId, reuseKey) : null;
-  const now = Date.now();
+  // time: the job starts as sent and its result is recorded at once (lib/knownResults.ts).
+  const reuse = await reuseFor(ctx, args.organizationId, step.id, input);
   const jobId = await ctx.db.insert("jobs", {
     organizationId: args.organizationId,
     connectionId: connection._id,
     stepId: step.id,
     input,
-    ...(reuseKey ? { reuseKey } : {}),
-    ...(earlier
-      ? { reusedFrom: earlier._id, status: "running" as const, dispatchedAt: now }
-      : { status: "queued" as const }),
+    status: "queued",
     webhookToken: randomToken(),
     toolkitJobId: null,
     outputs: [],
     error: null,
     createdBy: args.createdBy,
-    startedAt: earlier ? now : null,
+    startedAt: null,
     finishedAt: null,
     runStepId: args.runStepId,
+    ...reuse.fields,
   });
-  if (earlier) {
-    await ctx.scheduler.runAfter(0, internal.jobs.finish, {
-      jobId,
-      ok: true,
-      result: earlier.result,
-    });
-  }
+  await finishFromEarlier(ctx, jobId, reuse.earlier);
   return { ok: true, jobId };
 }
 

@@ -1,6 +1,8 @@
 import { sourceKey } from "@takewon/automation-core";
+import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { sha256Hex } from "./fingerprint";
 
 /**
  * A file is not transcribed twice. A Transcribe job on a file the team already transcribed
@@ -42,11 +44,9 @@ export async function reuseKeyOf(stepId: string, input: unknown): Promise<string
   const kept = Object.fromEntries(
     Object.entries(settings).filter(([key, value]) => !IGNORED.has(key) && value !== undefined),
   );
-  const text = JSON.stringify(
-    ordered({ step: stepId, ...kept, media_url: sourceKey(settings.media_url) }),
+  return await sha256Hex(
+    JSON.stringify(ordered({ step: stepId, ...kept, media_url: sourceKey(settings.media_url) })),
   );
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /**
@@ -71,4 +71,45 @@ export async function earlierResult(
         job.status === "done" && job.outputsClearedAt === undefined && job.result !== undefined,
     ) ?? null
   );
+}
+
+/**
+ * What a new job starts with: its key and, when the file was worked on before with the
+ * same settings, the earlier job, so the new one is saved as sent and never goes out.
+ */
+export async function reuseFor(
+  ctx: QueryCtx,
+  organizationId: string,
+  stepId: string,
+  input: unknown,
+): Promise<{ fields: Partial<Doc<"jobs">>; earlier: Doc<"jobs"> | null }> {
+  const reuseKey = await reuseKeyOf(stepId, input);
+  const earlier = reuseKey ? await earlierResult(ctx, organizationId, reuseKey) : null;
+  if (!reuseKey) return { fields: {}, earlier: null };
+  if (!earlier) return { fields: { reuseKey }, earlier: null };
+  const now = Date.now();
+  return {
+    fields: {
+      reuseKey,
+      reusedFrom: earlier._id,
+      status: "running",
+      dispatchedAt: now,
+      startedAt: now,
+    },
+    earlier,
+  };
+}
+
+/** Records the earlier job's result as the new job's, as the toolkit's answer would be. */
+export async function finishFromEarlier(
+  ctx: MutationCtx,
+  jobId: Doc<"jobs">["_id"],
+  earlier: Doc<"jobs"> | null,
+): Promise<void> {
+  if (!earlier) return;
+  await ctx.scheduler.runAfter(0, internal.jobs.finish, {
+    jobId,
+    ok: true,
+    result: earlier.result,
+  });
 }
