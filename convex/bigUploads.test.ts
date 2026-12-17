@@ -114,6 +114,46 @@ describe("big uploads go up in parts", () => {
     expect(item).not.toBeNull();
   });
 
+  test("a join that finished after its request gave up still counts", async () => {
+    const { t, team, owner, toolkit } = await studio();
+    const started = await owner.as.action(api.storage.startUpload, {
+      organizationId: team,
+      fileName: "Long Talk.mp4",
+      contentType: "video/mp4",
+      size: 150 * 1024 * 1024,
+    });
+    const upload = await t.run((ctx) => ctx.db.get(started.uploadId));
+    const key = `teams/${team}/${upload?.key}`;
+    const parts = [1, 2, 3].map((partNumber) => ({ partNumber, etag: `e${partNumber}` }));
+    // The bucket put the file together, but the answer never came back: asking again
+    // finds the parts gone and the whole file there.
+    toolkit.openUploads.delete("parts-1");
+    toolkit.put(key, 150 * 1024 * 1024);
+    await owner.as.action(api.storage.completeUploadParts, {
+      uploadId: started.uploadId,
+      parts,
+    });
+    await owner.as.mutation(api.storage.finishUpload, { uploadId: started.uploadId });
+    expect((await t.run((ctx) => ctx.db.get(started.uploadId)))?.status).toBe("ready");
+  });
+
+  test("a join that failed with no file in the bucket is still an error", async () => {
+    const { team, owner, toolkit } = await studio();
+    const started = await owner.as.action(api.storage.startUpload, {
+      organizationId: team,
+      fileName: "Long Talk.mp4",
+      contentType: "video/mp4",
+      size: 150 * 1024 * 1024,
+    });
+    toolkit.openUploads.delete("parts-1");
+    await expect(
+      owner.as.action(api.storage.completeUploadParts, {
+        uploadId: started.uploadId,
+        parts: [1, 2, 3].map((partNumber) => ({ partNumber, etag: `e${partNumber}` })),
+      }),
+    ).rejects.toThrow(/finished, cancelled or never started/);
+  });
+
   test("part numbers outside the file are refused", async () => {
     const { team, owner } = await studio();
     const started = await owner.as.action(api.storage.startUpload, {
