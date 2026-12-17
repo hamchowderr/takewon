@@ -1,6 +1,7 @@
 import {
   BODY_ONLY,
   KEEP_DISCLOSURE,
+  HOOK_TITLE_STEP,
   VARIANT_MUSIC_STEP,
   beatRecipes,
   editingRecipes,
@@ -496,7 +497,7 @@ const WORKFLOWS: Starter[] = [
     category: "clips",
     name: "Old Talk To Posts",
     description:
-      "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments, each one whole point of 20 to 60 seconds, are cut as vertical clips that follow the speaker, or show the whole slide when the talk is on a slide, with captions and the sound brought to the loudness Reels and TikTok play at. Moments on slides too crowded to read on a phone are skipped. A carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
+      "Upload an old talk, webinar or keynote of 10 minutes or more. The best moments, each one whole point of 20 to 60 seconds, are cut as vertical clips that follow the speaker, or show the whole slide when the talk is on a slide, with the clip's title as a hook where the captions sit for its first 3 seconds and captions after it, and the sound brought to the loudness Reels and TikTok play at. Moments on slides too crowded to read on a phone are skipped. A carousel is written from the same talk in your brand. You also get chapters and a transcript. The AI reads the transcript to pick the moments and write the slides; the cutting is plain editing.",
     group: "workflow",
     trigger: { kind: "upload", fileType: "video", minSeconds: 600 },
     nodes: [
@@ -516,13 +517,18 @@ const WORKFLOWS: Starter[] = [
         position: { x: NODE_GAP, y: 0 },
       },
       step("follow_1", FOLLOW_SPEAKER_STEP, 2, 0, { screens: "fit" }),
-      step("caption_1", "video-caption", 3),
-      step("loudness_1", "recipe-loudness", 4),
+      // Captions wait while the hook title sits in their place, so one text shows at a time
+      // and nothing covers the speaker's face.
+      step("caption_1", "video-caption", 3, 0, {
+        exclude_time_ranges: [{ start: "00:00:00.000", end: "00:00:03.000" }],
+      }),
+      step("hook_1", HOOK_TITLE_STEP, 4, 0, { place: "captions" }),
+      step("loudness_1", "recipe-loudness", 5),
       step("transcribe_1", "media-transcribe", 1, 1),
       { id: "carousel_1", kind: "carousel", input: {}, position: { x: 0, y: 300 } },
     ],
     edges: [
-      ...chain("chapters_1", "moments_1", "follow_1", "caption_1", "loudness_1"),
+      ...chain("chapters_1", "moments_1", "follow_1", "caption_1", "hook_1", "loudness_1"),
       ...chain("chapters_1", "transcribe_1"),
     ],
   },
