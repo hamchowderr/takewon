@@ -40,7 +40,7 @@ describe("preview links for library files", () => {
     const ids = await Promise.all(
       Array.from({ length: 25 }, (_, n) => add(`V${n}`, { key: `outputs/clip-${n}.mp4` })),
     );
-    const links = await owner.as.action(api.library.previewLinks, {
+    const links = await owner.as.action(api.library.library.previewLinks, {
       organizationId: team,
       itemIds: ids,
     });
@@ -56,7 +56,7 @@ describe("preview links for library files", () => {
     const { team, owner, add, toolkit } = await library();
     const outside = await add("V1", { url: "https://cdn.example/clip.mp4" });
     const ours = await add("V2", { key: "outputs/ours.mp4" });
-    const links = await owner.as.action(api.library.previewLinks, {
+    const links = await owner.as.action(api.library.library.previewLinks, {
       organizationId: team,
       itemIds: [outside, ours],
     });

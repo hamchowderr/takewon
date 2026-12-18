@@ -54,10 +54,10 @@ describe("a note on the canvas", () => {
       fireEvent.focus(box);
       fireEvent.change(box, { target: { value: "Captions first." } });
       fireEvent.change(box, { target: { value: "Captions first, then clips." } });
-      expect(mutationOf(api.notes.update)).not.toHaveBeenCalled();
+      expect(mutationOf(api.storyboards.notes.update)).not.toHaveBeenCalled();
       await act(async () => vi.advanceTimersByTime(700));
-      expect(mutationOf(api.notes.update)).toHaveBeenCalledOnce();
-      expect(mutationOf(api.notes.update)).toHaveBeenCalledWith({
+      expect(mutationOf(api.storyboards.notes.update)).toHaveBeenCalledOnce();
+      expect(mutationOf(api.storyboards.notes.update)).toHaveBeenCalledWith({
         noteId: NOTE._id,
         text: "Captions first, then clips.",
       });
@@ -72,7 +72,7 @@ describe("a note on the canvas", () => {
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: "Ask Sam before posting." } });
     fireEvent.blur(box);
-    expect(mutationOf(api.notes.update)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.notes.update)).toHaveBeenCalledWith({
       noteId: NOTE._id,
       text: "Ask Sam before posting.",
     });
@@ -81,7 +81,7 @@ describe("a note on the canvas", () => {
   test("can be removed once chosen", () => {
     showNote(true);
     fireEvent.click(screen.getByRole("button", { name: "Remove note" }));
-    expect(mutationOf(api.notes.remove)).toHaveBeenCalledWith({ noteId: NOTE._id });
+    expect(mutationOf(api.storyboards.notes.remove)).toHaveBeenCalledWith({ noteId: NOTE._id });
   });
 
   test("offers no remove button until chosen", () => {
@@ -98,7 +98,7 @@ describe("a note on the canvas", () => {
 
 describe("the canvas's notes", () => {
   test("follow a drag at once and save where the note was put down", async () => {
-    answerQuery(api.notes.list, [NOTE]);
+    answerQuery(api.storyboards.notes.list, [NOTE]);
     const { result } = renderHook(() => useCanvasNotes(AUTOMATION));
     const id = result.current.noteNodes[0].id;
     expect(result.current.noteNodes[0].position).toEqual({ x: 100, y: 50 });
@@ -111,11 +111,15 @@ describe("the canvas's notes", () => {
     expect(result.current.noteNodes[0].position).toEqual({ x: 400, y: 260 });
 
     await act(async () => result.current.onNoteDragStop(id, { x: 400, y: 260 }));
-    expect(mutationOf(api.notes.update)).toHaveBeenCalledWith({ noteId: NOTE._id, x: 400, y: 260 });
+    expect(mutationOf(api.storyboards.notes.update)).toHaveBeenCalledWith({
+      noteId: NOTE._id,
+      x: 400,
+      y: 260,
+    });
   });
 
   test("save a note's new size when resizing ends", async () => {
-    answerQuery(api.notes.list, [NOTE]);
+    answerQuery(api.storyboards.notes.list, [NOTE]);
     const { result } = renderHook(() => useCanvasNotes(AUTOMATION));
     const id = result.current.noteNodes[0].id;
     act(() =>
@@ -130,7 +134,7 @@ describe("the canvas's notes", () => {
       ]),
     );
     await waitFor(() =>
-      expect(mutationOf(api.notes.update)).toHaveBeenCalledWith({
+      expect(mutationOf(api.storyboards.notes.update)).toHaveBeenCalledWith({
         noteId: NOTE._id,
         x: 100,
         y: 50,
@@ -141,26 +145,29 @@ describe("the canvas's notes", () => {
   });
 
   test("add a note where asked, and choose it to write in", async () => {
-    answerQuery(api.notes.list, [NOTE]);
-    mutationOf(api.notes.add).mockResolvedValue("note2");
+    answerQuery(api.storyboards.notes.list, [NOTE]);
+    mutationOf(api.storyboards.notes.add).mockResolvedValue("note2");
     const { result, rerender } = renderHook(() => useCanvasNotes(AUTOMATION));
     await act(async () => result.current.addNote({ x: 10, y: 20 }));
-    expect(mutationOf(api.notes.add)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.notes.add)).toHaveBeenCalledWith({
       automationId: AUTOMATION,
       x: 10,
       y: 20,
     });
 
-    answerQuery(api.notes.list, [NOTE, { ...NOTE, _id: "note2", text: "", x: 10, y: 20 }]);
+    answerQuery(api.storyboards.notes.list, [
+      NOTE,
+      { ...NOTE, _id: "note2", text: "", x: 10, y: 20 },
+    ]);
     rerender();
     expect(result.current.noteNodes.map((node) => node.selected ?? false)).toEqual([false, true]);
   });
 
   test("remove the notes deleted on the canvas", async () => {
-    answerQuery(api.notes.list, [NOTE]);
+    answerQuery(api.storyboards.notes.list, [NOTE]);
     const { result } = renderHook(() => useCanvasNotes(AUTOMATION));
     await act(async () => result.current.removeNotes([result.current.noteNodes[0].id]));
-    expect(mutationOf(api.notes.remove)).toHaveBeenCalledWith({ noteId: NOTE._id });
+    expect(mutationOf(api.storyboards.notes.remove)).toHaveBeenCalledWith({ noteId: NOTE._id });
   });
 });
 

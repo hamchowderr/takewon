@@ -7,7 +7,7 @@ const crons = cronJobs();
 crons.interval("start due automations", { minutes: 1 }, internal.automations.automations.tick, {});
 
 // Looks in every watched folder for files that have arrived.
-crons.interval("check watched folders", { minutes: 1 }, internal.watch.poll, {});
+crons.interval("check watched folders", { minutes: 1 }, internal.library.watch.poll, {});
 
 // Asks the toolkit about running jobs whose result is late, in case its webhook was lost.
 crons.interval(
@@ -115,7 +115,7 @@ crons.daily(
 crons.daily(
   "forget old pick answers",
   { hourUTC: 9, minuteUTC: 30 },
-  internal.moments.forgetOldAnswers,
+  internal.library.moments.forgetOldAnswers,
   {},
 );
 
@@ -123,7 +123,7 @@ crons.daily(
 crons.daily(
   "warn before creator usage rights end",
   { hourUTC: 15, minuteUTC: 0 },
-  internal.creators.checkEnding,
+  internal.style.creators.checkEnding,
   {},
 );
 
@@ -131,7 +131,7 @@ crons.daily(
 crons.daily(
   "clear in-between files",
   { hourUTC: 10, minuteUTC: 15 },
-  internal.inBetweenFiles.daily,
+  internal.library.inBetweenFiles.daily,
   {},
 );
 

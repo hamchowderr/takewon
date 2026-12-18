@@ -81,7 +81,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("before a project has a storyboard", () => {
   test("a pasted script is counted as it is typed and makes the storyboard", async () => {
-    answerQuery(api.storyboards.get, null);
+    answerQuery(api.storyboards.storyboards.get, null);
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     expect(screen.getByText("Plan the video line by line")).toBeTruthy();
@@ -92,19 +92,21 @@ describe("before a project has a storyboard", () => {
     await user.paste(LESSON_STORYBOARD);
     expect(screen.getByText(/15 chapters · 59 takes · about \d+ min/)).toBeTruthy();
     await user.click(make);
-    expect(mutationOf(api.storyboards.create)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.create)).toHaveBeenCalledWith({
       projectId: PROJECT,
       script: LESSON_STORYBOARD,
     });
   });
 
   test("can start empty, and says so when it fails", async () => {
-    answerQuery(api.storyboards.get, null);
-    mutationOf(api.storyboards.create).mockRejectedValueOnce(new Error("nope"));
+    answerQuery(api.storyboards.storyboards.get, null);
+    mutationOf(api.storyboards.storyboards.create).mockRejectedValueOnce(new Error("nope"));
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     await user.click(screen.getByRole("button", { name: "Start empty" }));
-    expect(mutationOf(api.storyboards.create)).toHaveBeenCalledWith({ projectId: PROJECT });
+    expect(mutationOf(api.storyboards.storyboards.create)).toHaveBeenCalledWith({
+      projectId: PROJECT,
+    });
     expect(toastError).toHaveBeenCalled();
   });
 });
@@ -112,7 +114,7 @@ describe("before a project has a storyboard", () => {
 describe("a storyboard", () => {
   test("shows the chapters, the first chapter's takes and how far along each part is", () => {
     answerQuery(
-      api.storyboards.get,
+      api.storyboards.storyboards.get,
       boardFor(LESSON_STORYBOARD, { 1: { you: "https://f/a.mp4" } }),
     );
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
@@ -134,7 +136,7 @@ describe("a storyboard", () => {
   });
 
   test("picking a chapter shows its takes, with what only you can make named first", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     await user.click(screen.getByRole("button", { name: /A thread for every job/ }));
@@ -150,7 +152,7 @@ describe("a storyboard", () => {
   });
 
   test("a take opens in place to change its line, scene and parts, and to link its file", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     const first = screen
@@ -162,13 +164,13 @@ describe("a storyboard", () => {
     await user.clear(line);
     await user.type(line, "A shorter first line.");
     await user.tab();
-    expect(mutationOf(api.storyboards.updateTake)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.updateTake)).toHaveBeenCalledWith({
       takeId: "t1",
       line: "A shorter first line.",
     });
 
     await user.click(within(first).getByRole("button", { name: "Graphic" }));
-    expect(mutationOf(api.storyboards.updateTake)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.updateTake)).toHaveBeenLastCalledWith({
       takeId: "t1",
       parts: ["you", "graphic"],
     });
@@ -179,14 +181,14 @@ describe("a storyboard", () => {
       "https://f/take-1.mp4",
     );
     await user.click(within(first).getByRole("button", { name: "Add" }));
-    expect(mutationOf(api.storyboards.setTakeFile)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.setTakeFile)).toHaveBeenCalledWith({
       takeId: "t1",
       part: "you",
       url: "https://f/take-1.mp4",
     });
 
     await user.click(within(first).getByRole("button", { name: "Move down" }));
-    expect(mutationOf(api.storyboards.moveTake)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.moveTake)).toHaveBeenCalledWith({
       takeId: "t1",
       direction: "down",
     });
@@ -196,7 +198,7 @@ describe("a storyboard", () => {
 
   test("a take with its file in can have it taken out again", async () => {
     answerQuery(
-      api.storyboards.get,
+      api.storyboards.storyboards.get,
       boardFor(LESSON_STORYBOARD, { 1: { you: "https://f/cold-open.mp4" } }),
     );
     const user = userEvent.setup();
@@ -207,7 +209,7 @@ describe("a storyboard", () => {
     await user.click(within(first).getByRole("button", { name: /Take 1/ }));
     expect(within(first).getByText("cold-open.mp4")).toBeTruthy();
     await user.click(within(first).getByRole("button", { name: "Take out the you file" }));
-    expect(mutationOf(api.storyboards.setTakeFile)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.setTakeFile)).toHaveBeenCalledWith({
       takeId: "t1",
       part: "you",
       url: null,
@@ -215,12 +217,12 @@ describe("a storyboard", () => {
   });
 
   test("takes and chapters are added, and chapters renamed and moved", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     await user.type(screen.getByRole("textbox", { name: "New take's line" }), "One more line.");
     await user.click(screen.getByRole("button", { name: "Add take" }));
-    expect(mutationOf(api.storyboards.addTake)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.addTake)).toHaveBeenCalledWith({
       chapterId: "c1",
       line: "One more line.",
     });
@@ -228,7 +230,7 @@ describe("a storyboard", () => {
     const name = screen.getByRole("textbox", { name: "Chapter name" });
     await user.clear(name);
     await user.type(name, "The cold open{Enter}");
-    expect(mutationOf(api.storyboards.renameChapter)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.renameChapter)).toHaveBeenCalledWith({
       chapterId: "c1",
       title: "The cold open",
     });
@@ -237,44 +239,48 @@ describe("a storyboard", () => {
       true,
     );
     await user.click(screen.getByRole("button", { name: "Move chapter down" }));
-    expect(mutationOf(api.storyboards.moveChapter)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.moveChapter)).toHaveBeenCalledWith({
       chapterId: "c1",
       direction: "down",
     });
 
-    mutationOf(api.storyboards.addChapter).mockResolvedValueOnce("c16");
+    mutationOf(api.storyboards.storyboards.addChapter).mockResolvedValueOnce("c16");
     await user.click(screen.getByRole("button", { name: "Add chapter" }));
-    expect(mutationOf(api.storyboards.addChapter)).toHaveBeenCalledWith({ storyboardId: "sb1" });
+    expect(mutationOf(api.storyboards.storyboards.addChapter)).toHaveBeenCalledWith({
+      storyboardId: "sb1",
+    });
 
     await user.click(screen.getByRole("button", { name: "Delete chapter" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    expect(mutationOf(api.storyboards.removeChapter)).toHaveBeenCalledWith({ chapterId: "c1" });
+    expect(mutationOf(api.storyboards.storyboards.removeChapter)).toHaveBeenCalledWith({
+      chapterId: "c1",
+    });
   });
 
   test("cuts are added and taken off", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     const cuts = screen.getByRole("region", { name: "Cuts from this storyboard" });
     await user.type(within(cuts).getByRole("textbox", { name: "Cut" }), "Short lessons");
     await user.type(within(cuts).getByRole("textbox", { name: "Where it goes" }), "YouTube · 16:9");
     await user.click(within(cuts).getByRole("button", { name: "Add" }));
-    expect(mutationOf(api.storyboards.addCut)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.addCut)).toHaveBeenCalledWith({
       storyboardId: "sb1",
       what: "Short lessons",
       where: "YouTube · 16:9",
     });
     await user.click(within(cuts).getByRole("button", { name: "Take Full lesson off the list" }));
-    expect(mutationOf(api.storyboards.removeCut)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.removeCut)).toHaveBeenCalledWith({
       storyboardId: "sb1",
       index: 0,
     });
   });
 
   test("a next cut typed while one saves is kept, and a cut that fails comes back", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
     let save!: () => void;
-    mutationOf(api.storyboards.addCut).mockImplementationOnce(
+    mutationOf(api.storyboards.storyboards.addCut).mockImplementationOnce(
       () => new Promise<null>((resolve) => (save = () => resolve(null))),
     );
     const user = userEvent.setup();
@@ -287,16 +293,22 @@ describe("a storyboard", () => {
     await act(async () => save());
     expect(what).toHaveValue("Short lessons");
 
-    mutationOf(api.storyboards.addCut).mockRejectedValueOnce(new Error("offline"));
+    mutationOf(api.storyboards.storyboards.addCut).mockRejectedValueOnce(new Error("offline"));
     await user.click(within(cuts).getByRole("button", { name: "Add" }));
     expect(what).toHaveValue("Short lessons");
     expect(toastError).toHaveBeenCalled();
   });
 
   test("the whole script can be edited as text and saved", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
-    answerQuery(api.storyboards.script, "## Cold open\n[Full Screen · You] First line.");
-    mutationOf(api.storyboards.writeFromScript).mockResolvedValueOnce({ chapters: 1, takes: 2 });
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(
+      api.storyboards.storyboards.script,
+      "## Cold open\n[Full Screen · You] First line.",
+    );
+    mutationOf(api.storyboards.storyboards.writeFromScript).mockResolvedValueOnce({
+      chapters: 1,
+      takes: 2,
+    });
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     await user.click(screen.getByRole("radio", { name: "Script" }));
@@ -306,7 +318,7 @@ describe("a storyboard", () => {
     await user.type(box, "\nA second line.");
     expect(screen.getByText(/1 chapter · 2 takes/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Save script" }));
-    expect(mutationOf(api.storyboards.writeFromScript)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.writeFromScript)).toHaveBeenCalledWith({
       storyboardId: "sb1",
       script: "## Cold open\n[Full Screen · You] First line.\nA second line.",
     });
@@ -314,7 +326,7 @@ describe("a storyboard", () => {
 
   test("the preview plays the chapter through, showing a card for a take with no file", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     const preview = screen.getByRole("complementary", { name: "Preview" });
@@ -333,12 +345,12 @@ describe("a storyboard", () => {
   });
 
   test("the shape can be changed", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     await user.click(screen.getByRole("combobox", { name: "Shape" }));
     await user.click(await screen.findByRole("option", { name: "9:16" }));
-    expect(mutationOf(api.storyboards.setDetails)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.setDetails)).toHaveBeenCalledWith({
       storyboardId: "sb1",
       aspect: "9:16",
     });
@@ -363,9 +375,9 @@ describe("the project page", () => {
   };
 
   test("opens on the slots, and the Storyboard tab is kept in the address", async () => {
-    answerQuery(api.projects.get, project);
+    answerQuery(api.storyboards.projects.get, project);
     answerQuery(api.clients.list, []);
-    answerQuery(api.storyboards.get, null);
+    answerQuery(api.storyboards.storyboards.get, null);
     place.pathname = "/projects/p1";
     const user = userEvent.setup();
     renderInApp(<ProjectView projectId={PROJECT} />);
@@ -375,9 +387,9 @@ describe("the project page", () => {
   });
 
   test("shows the storyboard when the address asks for it", () => {
-    answerQuery(api.projects.get, project);
+    answerQuery(api.storyboards.projects.get, project);
     answerQuery(api.clients.list, []);
-    answerQuery(api.storyboards.get, null);
+    answerQuery(api.storyboards.storyboards.get, null);
     place.pathname = "/projects/p1";
     place.search = "view=storyboard";
     renderInApp(<ProjectView projectId={PROJECT} />);
@@ -407,9 +419,9 @@ describe("making the storyboard into a finished video", () => {
   };
 
   test("starts the whole video, or just the chapter on screen", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
-    answerQuery(api.storyboardVideos.list, []);
-    mutationOf(api.storyboardVideos.start).mockResolvedValue({
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboardVideos.list, []);
+    mutationOf(api.storyboards.storyboardVideos.start).mockResolvedValue({
       videoId: "v1",
       takes: 2,
       skipped: [],
@@ -419,18 +431,20 @@ describe("making the storyboard into a finished video", () => {
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     const section = screen.getByRole("region", { name: "Finished video" });
     await user.click(within(section).getByRole("button", { name: "Make the video" }));
-    expect(mutationOf(api.storyboardVideos.start)).toHaveBeenCalledWith({ storyboardId: "sb1" });
+    expect(mutationOf(api.storyboards.storyboardVideos.start)).toHaveBeenCalledWith({
+      storyboardId: "sb1",
+    });
     expect(toastSuccess).toHaveBeenCalledWith("Making 2 takes into one video.");
     await user.click(within(section).getByRole("button", { name: "Just this chapter" }));
-    expect(mutationOf(api.storyboardVideos.start)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.storyboards.storyboardVideos.start)).toHaveBeenLastCalledWith({
       storyboardId: "sb1",
       chapterId: "c1",
     });
   });
 
   test("shows how far a video is, and what was left out or shown plainly", () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
-    answerQuery(api.storyboardVideos.list, [VIDEO]);
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboardVideos.list, [VIDEO]);
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     const section = screen.getByRole("region", { name: "Finished video" });
     expect(section.textContent).toContain("Making the takes: 2 of 5 done");
@@ -444,11 +458,11 @@ describe("making the storyboard into a finished video", () => {
   });
 
   test("a made video plays in place and opens in the Library; a failed one says why", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
-    actionOf(api.library.previewLinks).mockResolvedValue([
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
+    actionOf(api.library.library.previewLinks).mockResolvedValue([
       { itemId: "li1", url: "https://cdn.example/joined.mp4" },
     ]);
-    answerQuery(api.storyboardVideos.list, [
+    answerQuery(api.storyboards.storyboardVideos.list, [
       {
         ...VIDEO,
         status: "done",
@@ -475,8 +489,8 @@ describe("making the storyboard into a finished video", () => {
 
 describe("matching recorded takes to the lines", () => {
   test("picks recordings and says what was put in, picked and still missing", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
-    answerQuery(api.storyboards.uploadDrafts, [
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboards.uploadDrafts, [
       {
         storyboardId: "d1",
         libraryItemId: "li1",
@@ -492,7 +506,7 @@ describe("matching recorded takes to the lines", () => {
         duration: 90,
       },
     ]);
-    actionOf(api.storyboardMatch.match).mockResolvedValue({
+    actionOf(api.storyboards.storyboardMatch.match).mockResolvedValue({
       matched: 12,
       picked: [1, 5],
       missing: [4],
@@ -507,7 +521,7 @@ describe("matching recorded takes to the lines", () => {
     await user.click(within(panel).getByRole("checkbox", { name: /Monday takes/ }));
     await user.click(within(panel).getByRole("checkbox", { name: /Tuesday takes/ }));
     await user.click(within(panel).getByRole("button", { name: "Match 2 recordings" }));
-    expect(actionOf(api.storyboardMatch.match)).toHaveBeenCalledWith({
+    expect(actionOf(api.storyboards.storyboardMatch.match)).toHaveBeenCalledWith({
       storyboardId: "sb1",
       libraryItemIds: ["li1", "li2"],
     });
@@ -517,8 +531,8 @@ describe("matching recorded takes to the lines", () => {
   });
 
   test("can pick again for lines that have a take, and says when nothing is transcribed", async () => {
-    answerQuery(api.storyboards.get, boardFor(LESSON_STORYBOARD));
-    answerQuery(api.storyboards.uploadDrafts, []);
+    answerQuery(api.storyboards.storyboards.get, boardFor(LESSON_STORYBOARD));
+    answerQuery(api.storyboards.storyboards.uploadDrafts, []);
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     await user.click(screen.getByRole("button", { name: "Match takes" }));

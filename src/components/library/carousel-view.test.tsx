@@ -47,7 +47,7 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  actionOf(api.library.previewLinks).mockImplementation(
+  actionOf(api.library.library.previewLinks).mockImplementation(
     async ({ itemIds }: { itemIds: string[] }) =>
       itemIds.map((itemId) => ({ itemId, url: `https://files.example/${itemId}` })),
   );
@@ -55,7 +55,7 @@ beforeEach(() => {
 
 describe("a carousel on its file page", () => {
   test("shows every slide as posted, with the PDF and zip to download", async () => {
-    answerQuery(api.carousels.forItem, CAROUSEL);
+    answerQuery(api.style.carousels.forItem, CAROUSEL);
     renderInApp(<CarouselView itemId={ITEM} organizationId="team_1" />);
     const slides = await screen.findAllByTestId("carousel-slide");
     expect(slides.map((slide) => slide.getAttribute("alt"))).toEqual([
@@ -64,7 +64,7 @@ describe("a carousel on its file page", () => {
       "Slide 3 of 3",
     ]);
     expect(slides[0]).toHaveClass("aspect-[4/5]");
-    expect(actionOf(api.library.previewLinks)).toHaveBeenCalledWith({
+    expect(actionOf(api.library.library.previewLinks)).toHaveBeenCalledWith({
       organizationId: "team_1",
       itemIds: ["slide1", "slide2", "slide3", "pdf", "zip"],
     });
@@ -82,10 +82,10 @@ describe("a carousel on its file page", () => {
   });
 
   test("Edit Slides draws it again with the words and look changed, then opens the new one", async () => {
-    answerQuery(api.carousels.forItem, CAROUSEL);
+    answerQuery(api.style.carousels.forItem, CAROUSEL);
     let progress: unknown;
-    answerQuery(api.carousels.progress, () => progress);
-    mutationOf(api.carousels.redraw).mockResolvedValue("job2");
+    answerQuery(api.style.carousels.progress, () => progress);
+    mutationOf(api.style.carousels.redraw).mockResolvedValue("job2");
     const { rerender } = renderInApp(<CarouselView itemId={ITEM} organizationId="team_1" />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Slides" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit Slides" });
@@ -102,7 +102,7 @@ describe("a carousel on its file page", () => {
     fireEvent.click(within(dialog).getByRole("radio", { name: /Magazine/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Draw Again" }));
     await waitFor(() =>
-      expect(mutationOf(api.carousels.redraw)).toHaveBeenCalledWith({
+      expect(mutationOf(api.style.carousels.redraw)).toHaveBeenCalledWith({
         itemId: ITEM,
         slides: "Hook: Charge more\n\nCTA: Follow",
         layout: "magazine",
@@ -120,12 +120,12 @@ describe("a carousel on its file page", () => {
   });
 
   test("says why when drawing again failed, and lets it be tried again", async () => {
-    answerQuery(api.carousels.forItem, { ...CAROUSEL, size: "1:1" });
-    answerQuery(api.carousels.progress, {
+    answerQuery(api.style.carousels.forItem, { ...CAROUSEL, size: "1:1" });
+    answerQuery(api.style.carousels.progress, {
       status: "failed",
       error: "The toolkit could not draw slide 2.",
     });
-    mutationOf(api.carousels.redraw).mockResolvedValue("job2");
+    mutationOf(api.style.carousels.redraw).mockResolvedValue("job2");
     renderInApp(<CarouselView itemId={ITEM} organizationId="team_1" />);
     expect((await screen.findAllByTestId("carousel-slide"))[0]).toHaveClass("aspect-square");
     fireEvent.click(screen.getByRole("button", { name: "Edit Slides" }));
@@ -138,11 +138,11 @@ describe("a carousel on its file page", () => {
   });
 
   test("has no Edit Slides when what it was drawn with is gone, and nothing for other files", () => {
-    answerQuery(api.carousels.forItem, { ...CAROUSEL, text: null });
+    answerQuery(api.style.carousels.forItem, { ...CAROUSEL, text: null });
     const { unmount } = renderInApp(<CarouselView itemId={ITEM} organizationId="team_1" />);
     expect(screen.queryByRole("button", { name: "Edit Slides" })).toBeNull();
     unmount();
-    answerQuery(api.carousels.forItem, null);
+    answerQuery(api.style.carousels.forItem, null);
     const { container } = renderInApp(<CarouselView itemId={ITEM} organizationId="team_1" />);
     expect(container).toBeEmptyDOMElement();
   });

@@ -31,7 +31,7 @@ import { StoryboardView } from "@/components/storyboard/storyboard-view";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { readStored, writeStored } from "@/lib/stored";
 
-type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.projects.get>>>;
+type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.storyboards.projects.get>>>;
 type Layout = "list" | "board";
 
 const NEEDS_FILE: DeliverableStatus[] = ["review", "approved", "published"];
@@ -213,7 +213,7 @@ function SlotBoard({
 }
 
 function AddSlot({ projectId }: { projectId: Id<"projects"> }) {
-  const add = useMutation(api.projects.addSlot);
+  const add = useMutation(api.storyboards.projects.addSlot);
   const [kind, setKind] = useState<DeliverableKind>("short");
   const [pending, setPending] = useState(false);
 
@@ -248,9 +248,9 @@ function AddSlot({ projectId }: { projectId: Id<"projects"> }) {
 function Header({ project }: { project: Loaded }) {
   const team = useActiveTeam();
   const router = useRouter();
-  const rename = useMutation(api.projects.rename);
-  const setClient = useMutation(api.projects.setClient);
-  const remove = useMutation(api.projects.remove);
+  const rename = useMutation(api.storyboards.projects.rename);
+  const setClient = useMutation(api.storyboards.projects.setClient);
+  const remove = useMutation(api.storyboards.projects.remove);
   const clients = useQuery(api.clients.list, { organizationId: team.id });
   const [name, setName] = useState(project.name);
   const [confirming, setConfirming] = useState(false);
@@ -359,7 +359,7 @@ function Header({ project }: { project: Loaded }) {
 }
 
 function Project({ project }: { project: Loaded }) {
-  const setStatus = useMutation(api.projects.setStatus);
+  const setStatus = useMutation(api.storyboards.projects.setStatus);
   const [layout, setLayout] = useState<Layout>(savedLayout);
   const [selectedId, setSelectedId] = useState<Id<"deliverables"> | null>(null);
   const slots = project.slots as Slot[];
@@ -485,7 +485,7 @@ function Project({ project }: { project: Loaded }) {
 }
 
 export function ProjectView({ projectId }: { projectId: Id<"projects"> }) {
-  const project = useQuery(api.projects.get, { projectId });
+  const project = useQuery(api.storyboards.projects.get, { projectId });
   if (project === undefined) {
     return (
       <div className="flex flex-col gap-3">

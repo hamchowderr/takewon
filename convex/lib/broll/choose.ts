@@ -96,7 +96,7 @@ async function libraryFootage(
     limit: FRAMES_PER_SEARCH,
     filter: (q) => q.eq("organizationId", organizationId),
   });
-  const frames = await ctx.runQuery(internal.broll.framesFound, {
+  const frames = await ctx.runQuery(internal.library.broll.framesFound, {
     frameIds: near.map((hit) => hit._id),
   });
   const score = new Map(near.map((hit) => [hit._id, hit._score]));
@@ -153,13 +153,13 @@ async function optionsFor(choosing: Choosing, video: WorkVideo): Promise<Footage
 }
 
 export async function chooseCutawaysFor(ctx: ActionCtx, args: { runStepId: Id<"runSteps"> }) {
-  const loaded = await ctx.runQuery(internal.broll.loadChoose, args);
+  const loaded = await ctx.runQuery(internal.library.broll.loadChoose, args);
   if (!loaded) return;
   try {
     if (!loaded.result) throw new PickError("The picture model's answer could not be read.");
     const settings = brollSettings(loaded.input);
     const { texts, stills } = vectorsOf(loaded.result);
-    const connection = await ctx.runQuery(internal.storage.load, {
+    const connection = await ctx.runQuery(internal.library.storage.load, {
       organizationId: loaded.organizationId,
     });
     const choosing: Choosing = {
@@ -181,9 +181,9 @@ export async function chooseCutawaysFor(ctx: ActionCtx, args: { runStepId: Id<"r
         }),
       });
     }
-    await ctx.runMutation(internal.broll.lay, { runStepId: args.runStepId, results });
+    await ctx.runMutation(internal.library.broll.lay, { runStepId: args.runStepId, results });
   } catch (error) {
-    await ctx.runMutation(internal.broll.stop, {
+    await ctx.runMutation(internal.library.broll.stop, {
       runStepId: args.runStepId,
       stage: "look",
       error: error instanceof PickError ? error.message : "Choosing B-Roll failed.",

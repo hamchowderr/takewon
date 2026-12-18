@@ -55,7 +55,7 @@ export function JobsView() {
   const [openId, setOpenId] = useState<Id<"jobs"> | null>(null);
   const open = jobs?.find((job) => job._id === openId) ?? null;
   const { shown, pager } = usePages(jobs ?? [], show === "all" ? "jobs-all" : "jobs");
-  const bringIn = useMutation(api.links.bringIn);
+  const bringIn = useMutation(api.library.links.bringIn);
   // A link that could not be brought in is tried again as a new job.
   async function tryAgain(url: string) {
     try {

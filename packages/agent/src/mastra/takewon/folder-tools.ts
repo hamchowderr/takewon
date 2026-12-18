@@ -39,7 +39,7 @@ export const listFolder = createTool({
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     const prefix = folderKey(folder);
     try {
-      const page = (await client.action(dash.files.list, {
+      const page = (await client.action(dash.library.files.list, {
         organizationId: session.organizationId,
         prefix,
       })) as {
@@ -76,12 +76,16 @@ export const makeFolder = createTool({
     try {
       for (const name of target.slice(0, -1).split("/")) {
         const here = `${parent}${name}/`;
-        const existing = (await client.action(dash.files.folders, {
+        const existing = (await client.action(dash.library.files.folders, {
           organizationId,
           prefix: parent,
         })) as { key: string }[];
         if (!existing.some((folder) => folder.key === here)) {
-          await client.action(dash.files.createFolder, { organizationId, prefix: parent, name });
+          await client.action(dash.library.files.createFolder, {
+            organizationId,
+            prefix: parent,
+            name,
+          });
           made.push(here);
         }
         parent = here;
@@ -104,7 +108,7 @@ export const moveFiles = createTool({
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     const folder = folderKey(toFolder);
     try {
-      const result = (await client.action(dash.files.move, {
+      const result = (await client.action(dash.library.files.move, {
         organizationId: session.organizationId,
         keys,
         toFolder: folder,
@@ -126,7 +130,11 @@ export const renameFile = createTool({
     const { client, session } = dashFor(userOf(ctx));
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     try {
-      await client.action(dash.files.rename, { organizationId: session.organizationId, key, name });
+      await client.action(dash.library.files.rename, {
+        organizationId: session.organizationId,
+        key,
+        name,
+      });
       return { key, name };
     } catch (caught) {
       throw new Error(plainError(caught));

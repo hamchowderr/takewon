@@ -16,12 +16,12 @@ const own = {
 
 describe("the brand step of setting up", () => {
   test("saves the logo and main colour into the team's kit, keeping the rest of it", async () => {
-    answerQuery(api.brandKits.get, { own, canEdit: true });
+    answerQuery(api.style.brandKits.get, { own, canEdit: true });
     const done = vi.fn();
     renderInApp(<BrandStep organizationId={TEAM.id} onDone={done} />);
     await userEvent.type(screen.getByLabelText("Main colour"), "#1D4ED8");
     await userEvent.click(screen.getByRole("button", { name: "Save and continue" }));
-    expect(mutationOf(api.brandKits.save)).toHaveBeenCalledWith({
+    expect(mutationOf(api.style.brandKits.save)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       kit: {
         logos: { mark: "https://example.com/icon.png" },
@@ -33,11 +33,11 @@ describe("the brand step of setting up", () => {
   });
 
   test("goes on without saving when nothing was typed", async () => {
-    answerQuery(api.brandKits.get, { own: {}, canEdit: true });
+    answerQuery(api.style.brandKits.get, { own: {}, canEdit: true });
     const done = vi.fn();
     renderInApp(<BrandStep organizationId={TEAM.id} onDone={done} />);
     await userEvent.click(screen.getByRole("button", { name: "Save and continue" }));
-    expect(mutationOf(api.brandKits.save)).not.toHaveBeenCalled();
+    expect(mutationOf(api.style.brandKits.save)).not.toHaveBeenCalled();
     expect(done).toHaveBeenCalled();
   });
 });

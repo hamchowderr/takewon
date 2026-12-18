@@ -174,7 +174,7 @@ export const shareInChatTool = createTool({
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     let files: SharedFile[];
     try {
-      files = await client.action(dash.library.shareLinks, {
+      files = await client.action(dash.library.library.shareLinks, {
         organizationId: session.organizationId,
         shortIds: input.ids,
       });

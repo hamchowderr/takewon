@@ -12,7 +12,9 @@ import { useActiveTeam } from "@/lib/team-context";
 
 import { Filled, StatusIcon, STATUSES } from "./slot-status";
 
-type Listed = NonNullable<ReturnType<typeof useQuery<typeof api.projects.list>>>[number];
+type Listed = NonNullable<
+  ReturnType<typeof useQuery<typeof api.storyboards.projects.list>>
+>[number];
 
 const changed = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -79,7 +81,7 @@ function ProjectRow({ project }: { project: Listed }) {
 /** The team's projects, or one client's when `clientId` is given. */
 export function ProjectsList({ clientId }: { clientId?: Id<"clients"> }) {
   const team = useActiveTeam();
-  const projects = useQuery(api.projects.list, {
+  const projects = useQuery(api.storyboards.projects.list, {
     organizationId: team.id,
     ...(clientId ? { clientId } : {}),
   });

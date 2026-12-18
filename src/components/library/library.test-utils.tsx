@@ -87,8 +87,8 @@ export function openWords() {
 /** What every Library test starts from: the list of files and their preview links. */
 export function setUpLibrary() {
   window.localStorage.clear();
-  answerQuery(api.library.list, LIBRARY);
-  actionOf(api.library.previewLinks).mockImplementation(async (args: unknown) =>
+  answerQuery(api.library.library.list, LIBRARY);
+  actionOf(api.library.library.previewLinks).mockImplementation(async (args: unknown) =>
     (args as { itemIds: string[] }).itemIds.map((itemId) => ({
       itemId,
       url: `https://r2.example/${itemId}`,

@@ -32,7 +32,7 @@ async function studio() {
 describe("files from this computer", () => {
   test("land in Uploads under the app they came from", async () => {
     const { t, team, owner } = await studio();
-    const { uploadId } = await owner.as.action(api.storage.startUpload, {
+    const { uploadId } = await owner.as.action(api.library.storage.startUpload, {
       organizationId: team,
       fileName: "2026-11-28 10.00.00 Weekly call.mp4",
       contentType: "video/mp4",
@@ -42,7 +42,7 @@ describe("files from this computer", () => {
     const upload = await t.run((ctx) => ctx.db.get(uploadId));
     expect(upload?.key).toBe("Uploads/Zoom/2026-11-28 10.00.00 Weekly call.mp4");
 
-    const obs = await owner.as.action(api.storage.startUpload, {
+    const obs = await owner.as.action(api.library.storage.startUpload, {
       organizationId: team,
       fileName: "2026-11-28 21-04-11.mkv",
       contentType: "video/x-matroska",
@@ -53,7 +53,7 @@ describe("files from this computer", () => {
       "Uploads/OBS/2026-11-28 21-04-11.mkv",
     );
 
-    const capcut = await owner.as.action(api.storage.startUpload, {
+    const capcut = await owner.as.action(api.library.storage.startUpload, {
       organizationId: team,
       fileName: "Launch teaser.mp4",
       contentType: "video/mp4",
@@ -67,23 +67,23 @@ describe("files from this computer", () => {
 
   test("a file the team already has is not brought in again", async () => {
     const { team, owner } = await studio();
-    const first = await owner.as.action(api.storage.startUpload, {
+    const first = await owner.as.action(api.library.storage.startUpload, {
       organizationId: team,
       fileName: "talk.mp4",
       contentType: "video/mp4",
       size: 5000,
     });
     // Still on its way: a second copy may still be sent, so a stopped upload is never lost.
-    await owner.as.action(api.storage.startUpload, {
+    await owner.as.action(api.library.storage.startUpload, {
       organizationId: team,
       fileName: "talk.mp4",
       contentType: "video/mp4",
       size: 4000,
       fromComputer: "Dropbox",
     });
-    await owner.as.mutation(api.storage.finishUpload, { uploadId: first.uploadId });
+    await owner.as.mutation(api.library.storage.finishUpload, { uploadId: first.uploadId });
     await expect(
-      owner.as.action(api.storage.startUpload, {
+      owner.as.action(api.library.storage.startUpload, {
         organizationId: team,
         fileName: "talk (copy).mp4",
         contentType: "video/mp4",
@@ -96,7 +96,7 @@ describe("files from this computer", () => {
   test("only the apps the desktop app knows can be named", async () => {
     const { team, owner } = await studio();
     await expect(
-      owner.as.action(api.storage.startUpload, {
+      owner.as.action(api.library.storage.startUpload, {
         organizationId: team,
         fileName: "talk.mp4",
         contentType: "video/mp4",

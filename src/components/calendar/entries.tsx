@@ -15,8 +15,10 @@ import { cn } from "@/lib/utils";
 
 import { dayKey, everyLabel, timeLabel } from "./dates";
 
-type Range = NonNullable<ReturnType<typeof useQuery<typeof api.calendar.range>>>;
-export type Waiting = NonNullable<ReturnType<typeof useQuery<typeof api.calendar.waiting>>>;
+type Range = NonNullable<ReturnType<typeof useQuery<typeof api.storyboards.calendar.range>>>;
+export type Waiting = NonNullable<
+  ReturnType<typeof useQuery<typeof api.storyboards.calendar.waiting>>
+>;
 export type Post = Range["posts"][number];
 export type Due = Range["due"][number];
 

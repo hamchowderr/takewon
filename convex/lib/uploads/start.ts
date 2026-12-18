@@ -36,12 +36,12 @@ export async function startUploadAs(
   },
 ): Promise<{ uploadId: Doc<"uploads">["_id"]; uploadUrl: string | null; parts: PartsPlan | null }> {
   checkUploadSize(args.size);
-  const storage = await ctx.runQuery(internal.storage.load, {
+  const storage = await ctx.runQuery(internal.library.storage.load, {
     organizationId: args.organizationId,
   });
   if (!storage) throw new ConvexError({ code: "no_storage", message: NO_STORAGE });
   if (args.fromComputer) {
-    const already: boolean = await ctx.runQuery(internal.storage.hasSameSize, {
+    const already: boolean = await ctx.runQuery(internal.library.storage.hasSameSize, {
       organizationId: args.organizationId,
       size: args.size,
     });
@@ -54,7 +54,7 @@ export async function startUploadAs(
   }
   // Inside the team's own folder, like every key (see lib/bucket.ts).
   // Its own name, in Uploads (brand files in Brand), never on top of another file.
-  const key: string = await ctx.runQuery(internal.storage.freeKey, {
+  const key: string = await ctx.runQuery(internal.library.storage.freeKey, {
     organizationId: args.organizationId,
     folder:
       args.purpose === "brand"
@@ -74,7 +74,7 @@ export async function startUploadAs(
     contentType,
     args.inParts,
   );
-  const uploadId = await ctx.runMutation(internal.storage.recordUpload, {
+  const uploadId = await ctx.runMutation(internal.library.storage.recordUpload, {
     organizationId: args.organizationId,
     key,
     fileName: args.fileName.slice(0, 200),

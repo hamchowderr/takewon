@@ -71,14 +71,17 @@ export type Uploader = ReturnType<typeof useUploader>;
 // fallow-ignore-next-line complexity
 export function useUploader() {
   const team = useActiveTeam();
-  const storage = useQuery(api.storage.get, { organizationId: team.id });
-  const uploads = useQuery(api.storage.listUploads, storage ? { organizationId: team.id } : "skip");
-  const startUpload = useAction(api.storage.startUpload);
+  const storage = useQuery(api.library.storage.get, { organizationId: team.id });
+  const uploads = useQuery(
+    api.library.storage.listUploads,
+    storage ? { organizationId: team.id } : "skip",
+  );
+  const startUpload = useAction(api.library.storage.startUpload);
   const sendFile = useSendFile();
   const fromDisk = useSendFromDisk();
-  const cancelUpload = useAction(api.storage.cancelUpload);
-  const finishUpload = useMutation(api.storage.finishUpload);
-  const removeUpload = useMutation(api.storage.removeUpload);
+  const cancelUpload = useAction(api.library.storage.cancelUpload);
+  const finishUpload = useMutation(api.library.storage.finishUpload);
+  const removeUpload = useMutation(api.library.storage.removeUpload);
 
   const input = useRef<HTMLInputElement>(null);
   const [inFlight, setInFlight] = useState<Record<string, InFlight>>({});

@@ -5,7 +5,7 @@ import { expect, pick, test } from "./test";
 // what the agent answers comes back onto the take. The agent server here has no Firecrawl
 // key, so the take ends "Not recorded" with the reason a self-hoster can act on, and a
 // sign-in cannot open a browser either. The recording itself is tested on the agent server
-// (packages/agent/tests/unit/page-recording.test.ts) and in convex/pageRecordings.test.ts.
+// (packages/agent/tests/unit/page-recording.test.ts) and in convex/library/pageRecordings.test.ts.
 
 const stamp = Date.now().toString(36);
 const TOOLKIT = "http://127.0.0.1:8767";

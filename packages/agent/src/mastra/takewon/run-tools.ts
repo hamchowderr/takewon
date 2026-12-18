@@ -23,7 +23,7 @@ export const listUploads = createTool({
     const { client, session } = dashFor(userOf(ctx));
     if (!session.organizationId) return { uploads: [] };
     try {
-      const rows = (await client.query(dash.storage.listUploads, {
+      const rows = (await client.query(dash.library.storage.listUploads, {
         organizationId: session.organizationId,
       })) as {
         _id: string;

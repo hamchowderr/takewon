@@ -31,8 +31,8 @@ export function FolderBrowser({
   disabled?: Set<string>;
   canCreate?: boolean;
 }) {
-  const loadFolders = useAction(api.files.folders);
-  const createFolder = useAction(api.files.createFolder);
+  const loadFolders = useAction(api.library.files.folders);
+  const createFolder = useAction(api.library.files.createFolder);
   const [loaded, setLoaded] = useState<{ at: string; folders: FolderEntry[] } | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

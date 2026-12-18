@@ -24,8 +24,10 @@ async function run(work: () => Promise<unknown>, failure: string) {
  * side list. A move shows at once and is undone if it could not be saved.
  */
 export function useCalendarMoves() {
-  const movePost = useMutation(api.calendar.movePost).withOptimisticUpdate(movePostLocally);
-  const setDue = useMutation(api.calendar.setDue).withOptimisticUpdate(setDueLocally);
+  const movePost = useMutation(api.storyboards.calendar.movePost).withOptimisticUpdate(
+    movePostLocally,
+  );
+  const setDue = useMutation(api.storyboards.calendar.setDue).withOptimisticUpdate(setDueLocally);
   const [dragging, setDragging] = useState(false);
   const dragged = useRef<Dragged | null>(null);
 

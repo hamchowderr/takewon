@@ -25,8 +25,8 @@ const LOOK = {
 
 function page(uploads: unknown[]) {
   answerQuery(api.teamSettings.get, { canEdit: true, brand: {}, music: [] });
-  answerQuery(api.storage.listUploads, uploads);
-  actionOf(api.storage.previewLinks).mockResolvedValue([]);
+  answerQuery(api.library.storage.listUploads, uploads);
+  actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
   renderInApp(<StyleSetupView />);
   return userEvent.setup();
 }
@@ -40,12 +40,12 @@ describe("the style setup's example videos", () => {
       video("u4", "Extra.mp4"),
       { ...video("u5", "Logo.png"), contentType: "image/png" },
     ]);
-    answerQuery(api.styleSetup.examples, {
+    answerQuery(api.style.styleSetup.examples, {
       videos: [{ name: "Hook test.mp4", status: "working", error: null }],
       finished: false,
       proposal: null,
     });
-    mutationOf(api.styleSetup.studyExamples).mockResolvedValue("batch-1");
+    mutationOf(api.style.styleSetup.studyExamples).mockResolvedValue("batch-1");
     await user.click(screen.getByRole("radio", { name: "Example videos" }));
     expect(screen.queryByText("Logo.png")).toBeNull();
 
@@ -55,7 +55,7 @@ describe("the style setup's example videos", () => {
     // A fourth cannot be picked.
     expect(screen.getByRole("checkbox", { name: "Extra.mp4" })).toHaveProperty("disabled", true);
     await user.click(screen.getByRole("button", { name: "Study my videos" }));
-    expect(mutationOf(api.styleSetup.studyExamples)).toHaveBeenCalledWith({
+    expect(mutationOf(api.style.styleSetup.studyExamples)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       uploadIds: ["u1", "u2", "u3"],
     });
@@ -65,12 +65,12 @@ describe("the style setup's example videos", () => {
 
   test("turns the finished studies into a board marked as from the videos", async () => {
     const user = page([video("u1", "Hook test.mp4")]);
-    answerQuery(api.styleSetup.examples, {
+    answerQuery(api.style.styleSetup.examples, {
       videos: [{ name: "Hook test.mp4", status: "ready", error: null }],
       finished: true,
       proposal: proposalFromExamples([{ name: "Hook test.mp4", look: LOOK }]),
     });
-    mutationOf(api.styleSetup.studyExamples).mockResolvedValue("batch-1");
+    mutationOf(api.style.styleSetup.studyExamples).mockResolvedValue("batch-1");
     await user.click(screen.getByRole("radio", { name: "Example videos" }));
     await user.click(screen.getByRole("checkbox", { name: "Hook test.mp4" }));
     await user.click(screen.getByRole("button", { name: "Study my videos" }));
@@ -85,14 +85,14 @@ describe("the style setup's example videos", () => {
 
   test("goes to the four questions when no video could be read", async () => {
     const user = page([video("u1", "Hook test.mp4")]);
-    answerQuery(api.styleSetup.examples, {
+    answerQuery(api.style.styleSetup.examples, {
       videos: [
         { name: "Hook test.mp4", status: "failed", error: "The agent could not be reached." },
       ],
       finished: true,
       proposal: null,
     });
-    mutationOf(api.styleSetup.studyExamples).mockResolvedValue("batch-1");
+    mutationOf(api.style.styleSetup.studyExamples).mockResolvedValue("batch-1");
     await user.click(screen.getByRole("radio", { name: "Example videos" }));
     await user.click(screen.getByRole("checkbox", { name: "Hook test.mp4" }));
     await user.click(screen.getByRole("button", { name: "Study my videos" }));

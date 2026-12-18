@@ -5,7 +5,7 @@ import { onTeamKey, TEAM_KEY } from "./team-key";
 
 /**
  * Copying the look of a sample video once, for the dashboard's saved looks
- * (convex/looks.ts there). The toolkit takes a sheet of six frames from the sample, and a
+ * (convex/style/looks.ts there). The toolkit takes a sheet of six frames from the sample, and a
  * small copy of it, and the dashboard already knows its size, length and camera cuts. With
  * LOOK_MODEL set (a model that watches video, such as Gemini) the model watches the copy;
  * otherwise CHAT_MODEL reads the sheet. Either way it looks one time and says how the

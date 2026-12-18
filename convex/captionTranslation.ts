@@ -267,7 +267,7 @@ export const translate = internalAction({
     const loaded = await ctx.runQuery(internal.captionTranslation.load, args);
     if (!loaded) return;
     try {
-      const connection = await ctx.runQuery(internal.storage.load, {
+      const connection = await ctx.runQuery(internal.library.storage.load, {
         organizationId: loaded.organizationId,
       });
       if (!connection) {

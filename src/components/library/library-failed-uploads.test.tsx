@@ -34,19 +34,19 @@ const EPISODE = {
 
 beforeEach(() => {
   put.mockReset();
-  answerQuery(api.storage.get, STORAGE);
-  answerQuery(api.storage.listUploads, []);
-  answerQuery(api.links.recent, []);
-  answerQuery(api.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
-  actionOf(api.storage.previewLinks).mockResolvedValue([]);
-  actionOf(api.library.previewLinks).mockResolvedValue([]);
-  actionOf(api.storage.startUpload).mockResolvedValue({
+  answerQuery(api.library.storage.get, STORAGE);
+  answerQuery(api.library.storage.listUploads, []);
+  answerQuery(api.library.links.recent, []);
+  answerQuery(api.library.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
+  actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
+  actionOf(api.library.library.previewLinks).mockResolvedValue([]);
+  actionOf(api.library.storage.startUpload).mockResolvedValue({
     uploadId: "u9",
     uploadUrl: "https://r2.example/put",
     parts: null,
   });
-  mutationOf(api.storage.removeUpload).mockResolvedValue(null);
-  mutationOf(api.storage.finishUpload).mockResolvedValue(null);
+  mutationOf(api.library.storage.removeUpload).mockResolvedValue(null);
+  mutationOf(api.library.storage.finishUpload).mockResolvedValue(null);
 });
 
 function dropFile(container: HTMLElement, name: string) {
@@ -66,11 +66,11 @@ describe("an upload that fails", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Talk.mp4 couldn't upload.");
     expect(alert).toHaveTextContent("CORS rule allows PUT");
-    expect(mutationOf(api.storage.removeUpload)).toHaveBeenCalledWith({ uploadId: "u9" });
+    expect(mutationOf(api.library.storage.removeUpload)).toHaveBeenCalledWith({ uploadId: "u9" });
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalled());
-    expect(actionOf(api.storage.startUpload)).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(mutationOf(api.library.storage.finishUpload)).toHaveBeenCalled());
+    expect(actionOf(api.library.storage.startUpload)).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

@@ -36,8 +36,8 @@ export function AddPost({
   onDone: (postIds: Id<"calendarPosts">[]) => void;
 }) {
   const team = useActiveTeam();
-  const add = useMutation(api.calendar.addPost);
-  const addMany = useMutation(api.calendar.addPosts);
+  const add = useMutation(api.storyboards.calendar.addPost);
+  const addMany = useMutation(api.storyboards.calendar.addPosts);
   const [title, setTitle] = useState("");
   const [platform, setPlatform] = useState(start.platform ?? CALENDAR_PLATFORMS[0].id);
   const [files, setFiles] = useState<LibraryFile[]>([]);
@@ -168,10 +168,10 @@ export function AddPost({
 }
 
 export function PostDetails({ post, onClose }: { post: Post; onClose: () => void }) {
-  const move = useMutation(api.calendar.movePost).withOptimisticUpdate(movePostLocally);
-  const queue = useMutation(api.calendar.queuePost);
-  const update = useMutation(api.calendar.updatePost);
-  const remove = useMutation(api.calendar.removePost);
+  const move = useMutation(api.storyboards.calendar.movePost).withOptimisticUpdate(movePostLocally);
+  const queue = useMutation(api.storyboards.calendar.queuePost);
+  const update = useMutation(api.storyboards.calendar.updatePost);
+  const remove = useMutation(api.storyboards.calendar.removePost);
   const [title, setTitle] = useState(post.title);
 
   async function saveTitle() {
@@ -297,7 +297,7 @@ export function PostDetails({ post, onClose }: { post: Post; onClose: () => void
 }
 
 export function DueDetails({ due }: { due: Due }) {
-  const setDue = useMutation(api.calendar.setDue).withOptimisticUpdate(setDueLocally);
+  const setDue = useMutation(api.storyboards.calendar.setDue).withOptimisticUpdate(setDueLocally);
   return (
     <div className="flex flex-col gap-4">
       <p className="flex items-center gap-2 text-sm">

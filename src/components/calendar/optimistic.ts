@@ -15,8 +15,8 @@ export function movePostLocally(
   store: OptimisticLocalStore,
   { postId, at }: { postId: Id<"calendarPosts">; at: number | null },
 ) {
-  const ranges = store.getAllQueries(api.calendar.range);
-  const waiting = store.getAllQueries(api.calendar.waiting);
+  const ranges = store.getAllQueries(api.storyboards.calendar.range);
+  const waiting = store.getAllQueries(api.storyboards.calendar.waiting);
   const found =
     ranges.flatMap(({ value }) => value?.posts ?? []).find((post) => post._id === postId) ??
     waiting.flatMap(({ value }) => value?.posts ?? []).find((post) => post._id === postId);
@@ -31,13 +31,13 @@ export function movePostLocally(
       posts.push(moved);
       posts.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
     }
-    store.setQuery(api.calendar.range, args, { ...value, posts });
+    store.setQuery(api.storyboards.calendar.range, args, { ...value, posts });
   }
   for (const { args, value } of waiting) {
     if (!value) continue;
     const posts = value.posts.filter((post) => post._id !== postId);
     if (at === null && forClient(args.clientId)) posts.push(moved);
-    store.setQuery(api.calendar.waiting, args, { ...value, posts });
+    store.setQuery(api.storyboards.calendar.waiting, args, { ...value, posts });
   }
 }
 
@@ -46,8 +46,8 @@ export function setDueLocally(
   store: OptimisticLocalStore,
   { deliverableId, dueAt }: { deliverableId: Id<"deliverables">; dueAt: number | null },
 ) {
-  const ranges = store.getAllQueries(api.calendar.range);
-  const waiting = store.getAllQueries(api.calendar.waiting);
+  const ranges = store.getAllQueries(api.storyboards.calendar.range);
+  const waiting = store.getAllQueries(api.storyboards.calendar.waiting);
   // A slot only shows for the clients it was already listed under, so it moves only
   // within answers for those (or for every client).
   const listedFor = new Set<string>();
@@ -74,12 +74,12 @@ export function setDueLocally(
     if (!value) continue;
     const due = value.due.filter((entry) => entry._id !== deliverableId);
     if (inRange(dueAt, args) && forClient(args.clientId)) due.push(moved);
-    store.setQuery(api.calendar.range, args, { ...value, due });
+    store.setQuery(api.storyboards.calendar.range, args, { ...value, due });
   }
   for (const { args, value } of waiting) {
     if (!value) continue;
     const deliverables = value.deliverables.filter((entry) => entry._id !== deliverableId);
     if (dueAt === null && forClient(args.clientId)) deliverables.push(moved);
-    store.setQuery(api.calendar.waiting, args, { ...value, deliverables });
+    store.setQuery(api.storyboards.calendar.waiting, args, { ...value, deliverables });
   }
 }

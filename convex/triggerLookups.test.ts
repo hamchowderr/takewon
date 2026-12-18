@@ -136,7 +136,7 @@ describe("the watched folder check", () => {
     let reads = 0;
     while (at) {
       const read: { found: { prefix: string }[]; next: At | null } = await t.query(
-        internal.watch.watchers,
+        internal.library.watch.watchers,
         at,
       );
       prefixes.push(...read.found.map((each) => each.prefix));

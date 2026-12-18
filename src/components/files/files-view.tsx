@@ -51,14 +51,14 @@ export function FilesView() {
   const pathname = usePathname();
   const prefix = useSearchParams().get("path") ?? "";
 
-  const storage = useQuery(api.storage.get, { organizationId: team.id });
+  const storage = useQuery(api.library.storage.get, { organizationId: team.id });
   // Where the team posts, so a video lists only the apps it is posted to that it fits.
-  const goals = useQuery(api.contentGoals.get, { organizationId: team.id });
-  const createFolder = useAction(api.files.createFolder);
-  const renameEntry = useAction(api.files.rename);
-  const moveEntries = useAction(api.files.move);
-  const removeEntries = useAction(api.files.remove);
-  const linkFor = useAction(api.files.linkFor);
+  const goals = useQuery(api.storyboards.contentGoals.get, { organizationId: team.id });
+  const createFolder = useAction(api.library.files.createFolder);
+  const renameEntry = useAction(api.library.files.rename);
+  const moveEntries = useAction(api.library.files.move);
+  const removeEntries = useAction(api.library.files.remove);
+  const linkFor = useAction(api.library.files.linkFor);
   const { listing, live, refreshing, error, refresh, loadMore, loadingMore } = useFolderListing(
     team.id,
     prefix,

@@ -148,7 +148,7 @@ describe("the team's caption settings", () => {
 
   test("keep the rest of the team's settings", async () => {
     const { team, owner } = await setUp();
-    await owner.as.mutation(api.brandKits.save, {
+    await owner.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: { colors: { primary: "#FFCC00" } },
     });

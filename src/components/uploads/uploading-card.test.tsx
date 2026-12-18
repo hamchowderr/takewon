@@ -39,15 +39,15 @@ function row(id: string, fileName: string, status: "uploading" | "ready") {
 describe("a file being uploaded", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    answerQuery(api.storage.get, STORAGE);
+    answerQuery(api.library.storage.get, STORAGE);
     // Newest first: the new file is already listed, still going up.
-    answerQuery(api.storage.listUploads, [
+    answerQuery(api.library.storage.listUploads, [
       row("u9", "Podcast 8.mp4", "uploading"),
       row("u1", "Older.mp4", "ready"),
       row("u5", "Left half-way yesterday.mp4", "uploading"),
     ]);
-    actionOf(api.storage.previewLinks).mockResolvedValue([]);
-    actionOf(api.storage.startUpload).mockResolvedValue({
+    actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
+    actionOf(api.library.storage.startUpload).mockResolvedValue({
       uploadId: "u9",
       uploadUrl: "https://r2.example/put",
     });
@@ -92,12 +92,12 @@ describe("a file being uploaded", () => {
 describe("a Zoom recording on its way", () => {
   test("is named as coming in from Zoom, and not as a stray upload", () => {
     window.localStorage.clear();
-    answerQuery(api.storage.get, STORAGE);
-    answerQuery(api.storage.listUploads, [
+    answerQuery(api.library.storage.get, STORAGE);
+    answerQuery(api.library.storage.listUploads, [
       { ...row("z1", "Weekly Sync 2026-11-18.mp4", "uploading"), source: "zoom" },
       row("u5", "Left half-way yesterday.mp4", "uploading"),
     ]);
-    actionOf(api.storage.previewLinks).mockResolvedValue([]);
+    actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
     renderInApp(<LibraryView />);
     expect(
       screen.getByText(/Coming in from Zoom: Weekly Sync 2026-11-18\.mp4\./),
@@ -110,11 +110,11 @@ describe("a Zoom recording on its way", () => {
 describe("a Google Meet recording on its way", () => {
   test("is named as coming in from Google Meet", () => {
     window.localStorage.clear();
-    answerQuery(api.storage.get, STORAGE);
-    answerQuery(api.storage.listUploads, [
+    answerQuery(api.library.storage.get, STORAGE);
+    answerQuery(api.library.storage.listUploads, [
       { ...row("g1", "Client Kickoff 2026-11-18.mp4", "uploading"), source: "google_meet" },
     ]);
-    actionOf(api.storage.previewLinks).mockResolvedValue([]);
+    actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
     renderInApp(<LibraryView />);
     expect(
       screen.getByText(/Coming in from Google Meet: Client Kickoff 2026-11-18\.mp4\./),
@@ -127,11 +127,11 @@ describe("a Google Meet recording on its way", () => {
 describe("a Teams recording on its way", () => {
   test("is named as coming in from Microsoft Teams", () => {
     window.localStorage.clear();
-    answerQuery(api.storage.get, STORAGE);
-    answerQuery(api.storage.listUploads, [
+    answerQuery(api.library.storage.get, STORAGE);
+    answerQuery(api.library.storage.listUploads, [
       { ...row("m1", "Client Kickoff 2026-11-18.mp4", "uploading"), source: "microsoft" },
     ]);
-    actionOf(api.storage.previewLinks).mockResolvedValue([]);
+    actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
     renderInApp(<LibraryView />);
     expect(
       screen.getByText(/Coming in from Microsoft Teams: Client Kickoff 2026-11-18\.mp4\./),
@@ -145,11 +145,11 @@ describe("a Teams recording on its way", () => {
 describe("a Dropbox file on its way", () => {
   test("is named as coming in from Dropbox", () => {
     window.localStorage.clear();
-    answerQuery(api.storage.get, STORAGE);
-    answerQuery(api.storage.listUploads, [
+    answerQuery(api.library.storage.get, STORAGE);
+    answerQuery(api.library.storage.listUploads, [
       { ...row("d1", "Interview.mov", "uploading"), source: "dropbox" },
     ]);
-    actionOf(api.storage.previewLinks).mockResolvedValue([]);
+    actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
     renderInApp(<LibraryView />);
     expect(screen.getByText(/Coming in from Dropbox: Interview\.mov\./)).toBeInTheDocument();
     expect(screen.queryByText(/Coming in from Microsoft Teams/)).toBeNull();

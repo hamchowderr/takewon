@@ -48,7 +48,7 @@ type Read = {
 };
 
 async function readBoard(client: ReturnType<typeof dashFor>["client"], id: string) {
-  return (await client.query(dash.storyboards.forProject, { projectId: id })) as Read;
+  return (await client.query(dash.storyboards.storyboards.forProject, { projectId: id })) as Read;
 }
 
 export const readStoryboard = createTool({
@@ -125,7 +125,7 @@ export const writeStoryboard = createTool({
   execute: async (input, ctx) => {
     const { client, projectId: id } = projectOf(input.projectId, ctx);
     try {
-      const written = (await client.mutation(dash.storyboards.writeForProject, {
+      const written = (await client.mutation(dash.storyboards.storyboards.writeForProject, {
         projectId: id,
         script: input.script,
         ...(input.aspect ? { aspect: input.aspect } : {}),
@@ -151,12 +151,12 @@ export const storyboardFromUpload = createTool({
     const { client, session, projectId: id } = projectOf(input.projectId, ctx);
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     try {
-      const found = (await client.query(dash.library.byShortId, {
+      const found = (await client.query(dash.library.library.byShortId, {
         organizationId: session.organizationId,
         shortId: input.file,
       })) as { _id: string } | null;
       if (!found) throw new Error(`There is no file ${input.file} in the library.`);
-      const added = (await client.mutation(dash.storyboards.gatherUploadDraft, {
+      const added = (await client.mutation(dash.storyboards.storyboards.gatherUploadDraft, {
         projectId: id,
         libraryItemId: found._id,
       })) as { chapters: number; takes: number };
@@ -195,14 +195,14 @@ export const matchStoryboardTakes = createTool({
       if (!read.storyboard) throw new Error("This project has no storyboard yet. Write one first.");
       const itemIds: string[] = [];
       for (const file of input.files) {
-        const found = (await client.query(dash.library.byShortId, {
+        const found = (await client.query(dash.library.library.byShortId, {
           organizationId: session.organizationId,
           shortId: file,
         })) as { _id: string } | null;
         if (!found) throw new Error(`There is no file ${file} in the library.`);
         itemIds.push(found._id);
       }
-      const result = (await client.action(dash.storyboardMatch.match, {
+      const result = (await client.action(dash.storyboards.storyboardMatch.match, {
         storyboardId: read.storyboard.storyboardId,
         libraryItemIds: itemIds,
         ...(input.replace ? { replace: true } : {}),
@@ -245,7 +245,7 @@ export const makeStoryboardVideo = createTool({
         chapterId = board.chapters.find((one) => one.title.toLowerCase() === wanted)?.chapterId;
         if (!chapterId) throw new Error(`The storyboard has no chapter called ${input.chapter}.`);
       }
-      const started = (await client.mutation(dash.storyboardVideos.start, {
+      const started = (await client.mutation(dash.storyboards.storyboardVideos.start, {
         storyboardId: board.storyboardId,
         ...(chapterId ? { chapterId } : {}),
       })) as { takes: number; skipped: number[]; plain: number[] };

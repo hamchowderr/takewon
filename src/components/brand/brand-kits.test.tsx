@@ -50,7 +50,7 @@ describe("the Brand page", () => {
   });
 
   test("lists only the team's kit and points to each client's page for theirs", () => {
-    answerQuery(api.brandKits.list, {
+    answerQuery(api.style.brandKits.list, {
       team: { name: "Salt House", ...summary() },
       mine: null,
       canEditTeam: true,
@@ -65,7 +65,7 @@ describe("the Brand page", () => {
   });
 
   test("a team kit with nothing in it says so", () => {
-    answerQuery(api.brandKits.list, {
+    answerQuery(api.style.brandKits.list, {
       team: { name: "Salt House", ...summary({ filled: 0, colors: [], heading: null }) },
       mine: null,
       canEditTeam: true,
@@ -77,7 +77,7 @@ describe("the Brand page", () => {
 
 describe("My Brand Kit", () => {
   test("shows on the Brand page after the team's, used when you pick Brand: Me", () => {
-    answerQuery(api.brandKits.list, {
+    answerQuery(api.style.brandKits.list, {
       team: { name: "Salt House", ...summary() },
       mine: summary({ filled: 0 }),
       canEditTeam: false,
@@ -92,7 +92,7 @@ describe("My Brand Kit", () => {
   });
 
   test("is not there on a team of one, which has only the team's kit", () => {
-    answerQuery(api.brandKits.list, {
+    answerQuery(api.style.brandKits.list, {
       team: { name: "Salt House", ...summary() },
       mine: null,
       canEditTeam: true,
@@ -104,7 +104,7 @@ describe("My Brand Kit", () => {
   test("any member edits it, with who they are on camera, and it saves as theirs", async () => {
     const user = userEvent.setup();
     answerQuery(
-      api.brandKits.get,
+      api.style.brandKits.get,
       kitPage({
         name: "My",
         mine: true,
@@ -113,8 +113,8 @@ describe("My Brand Kit", () => {
         onCamera: { name: "Dev Patel", title: "Editor", headshot: null },
       }),
     );
-    answerQuery(api.storage.listUploads, []);
-    const save = mutationOf(api.brandKits.save);
+    answerQuery(api.library.storage.listUploads, []);
+    const save = mutationOf(api.style.brandKits.save);
     renderInApp(<KitEditor mine />);
     expect(screen.getByRole("heading", { name: "My Brand Kit" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Set up my style" })).toBeNull();
@@ -139,9 +139,9 @@ describe("My Brand Kit", () => {
 describe("a brand kit", () => {
   test("the team's kit saves what was typed, leaving empty settings out", async () => {
     const user = userEvent.setup();
-    answerQuery(api.brandKits.get, kitPage());
-    answerQuery(api.storage.listUploads, []);
-    const save = mutationOf(api.brandKits.save);
+    answerQuery(api.style.brandKits.get, kitPage());
+    answerQuery(api.library.storage.listUploads, []);
+    const save = mutationOf(api.style.brandKits.save);
     renderInApp(<KitEditor />);
     expect(screen.getByRole("heading", { name: "Salt House Brand Kit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save brand kit" })).toBeDisabled();
@@ -173,9 +173,9 @@ describe("a brand kit", () => {
 
   test("the team's kit keeps words to spell right, one per line", async () => {
     const user = userEvent.setup();
-    answerQuery(api.brandKits.get, kitPage({ own: { ...teamKit, spelling: ["Remotion"] } }));
-    answerQuery(api.storage.listUploads, []);
-    const save = mutationOf(api.brandKits.save);
+    answerQuery(api.style.brandKits.get, kitPage({ own: { ...teamKit, spelling: ["Remotion"] } }));
+    answerQuery(api.library.storage.listUploads, []);
+    const save = mutationOf(api.style.brandKits.save);
     renderInApp(<KitEditor />);
     const box = screen.getByLabelText("One per line");
     expect(box).toHaveValue("Remotion");
@@ -189,8 +189,8 @@ describe("a brand kit", () => {
 
   test("undo puts the words to spell right back as saved", async () => {
     const user = userEvent.setup();
-    answerQuery(api.brandKits.get, kitPage({ own: { ...teamKit, spelling: ["Remotion"] } }));
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.style.brandKits.get, kitPage({ own: { ...teamKit, spelling: ["Remotion"] } }));
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<KitEditor />);
     const box = screen.getByLabelText("One per line");
     await user.clear(box);
@@ -201,8 +201,8 @@ describe("a brand kit", () => {
 
   test("says when the list of words to spell right is too long", async () => {
     const user = userEvent.setup();
-    answerQuery(api.brandKits.get, kitPage());
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.style.brandKits.get, kitPage());
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<KitEditor />);
     await user.type(screen.getByLabelText("One per line"), "x".repeat(51));
     expect(screen.getByText("Keep each one to 50 characters.")).toBeInTheDocument();
@@ -210,8 +210,8 @@ describe("a brand kit", () => {
 
   test("adds and removes extra colours, up to four", async () => {
     const user = userEvent.setup();
-    answerQuery(api.brandKits.get, kitPage());
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.style.brandKits.get, kitPage());
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<KitEditor />);
     for (let n = 0; n < 3; n += 1) {
       await user.click(screen.getByRole("button", { name: "Add a colour" }));
@@ -224,7 +224,7 @@ describe("a brand kit", () => {
   test("a client's kit shows what comes from the team's, and saves to the client", async () => {
     const user = userEvent.setup();
     answerQuery(
-      api.brandKits.get,
+      api.style.brandKits.get,
       kitPage({
         name: "Example Studio",
         clientId: "k1",
@@ -233,8 +233,8 @@ describe("a brand kit", () => {
         team: teamKit,
       }),
     );
-    answerQuery(api.storage.listUploads, []);
-    const save = mutationOf(api.brandKits.save);
+    answerQuery(api.library.storage.listUploads, []);
+    const save = mutationOf(api.style.brandKits.save);
     renderInApp(<KitEditor clientId={"k1" as never} />);
     expect(screen.getByRole("heading", { name: "Example Studio Brand Kit" })).toBeInTheDocument();
     // Words to spell right are the team's, set on the team's kit only.
@@ -262,8 +262,8 @@ describe("a brand kit", () => {
   });
 
   test("a member sees the team's kit but can't change it", () => {
-    answerQuery(api.brandKits.get, kitPage({ canEdit: false }));
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.style.brandKits.get, kitPage({ canEdit: false }));
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<KitEditor />);
     expect(screen.getByLabelText("Main colour")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save brand kit" })).toBeNull();
@@ -274,7 +274,7 @@ describe("a brand kit", () => {
   });
 
   test("a client that is gone says so", () => {
-    answerQuery(api.brandKits.get, null);
+    answerQuery(api.style.brandKits.get, null);
     renderInApp(<KitEditor clientId={"k9" as never} />);
     expect(screen.getByText(/This client is gone/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to clients" })).toHaveAttribute(
@@ -284,15 +284,15 @@ describe("a brand kit", () => {
   });
 
   test("the team's kit has every part the brand tour points at", () => {
-    answerQuery(api.brandKits.get, kitPage());
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.style.brandKits.get, kitPage());
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<KitEditor />);
     expect(missingTourTargets(BRAND_TOUR, { includeOptional: true })).toEqual([]);
   });
 
   test("the preview draws the kit: its colours and fonts", () => {
-    answerQuery(api.brandKits.get, kitPage());
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.style.brandKits.get, kitPage());
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<KitEditor />);
     const preview = screen.getByRole("figure", { name: "Preview of Salt House's brand kit" });
     expect(within(preview).getByText("Archivo and Geist")).toBeInTheDocument();
@@ -329,10 +329,10 @@ const library = {
 describe("captions and titles in a kit", () => {
   test("the team's kit picks a caption kit and a titles kit from the library", async () => {
     const user = userEvent.setup();
-    answerQuery(api.brandKits.get, kitPage());
-    answerQuery(api.storage.listUploads, []);
-    answerQuery(api.styleLibrary.list, library);
-    const save = mutationOf(api.brandKits.save);
+    answerQuery(api.style.brandKits.get, kitPage());
+    answerQuery(api.library.storage.listUploads, []);
+    answerQuery(api.style.styleLibrary.list, library);
+    const save = mutationOf(api.style.brandKits.save);
     renderInApp(<KitEditor />);
     const captions = screen.getByLabelText("Caption kit");
     expect(captions).toHaveTextContent("Captions from Settings");
@@ -352,12 +352,12 @@ describe("captions and titles in a kit", () => {
     const user = userEvent.setup();
     const team = { ...teamKit, kits: { captions: "builtin:kit/caption-premium" } };
     answerQuery(
-      api.brandKits.get,
+      api.style.brandKits.get,
       kitPage({ name: "Example Studio", clientId: "k1", own: {}, finished: team, team }),
     );
-    answerQuery(api.storage.listUploads, []);
-    answerQuery(api.styleLibrary.list, library);
-    const save = mutationOf(api.brandKits.save);
+    answerQuery(api.library.storage.listUploads, []);
+    answerQuery(api.style.styleLibrary.list, library);
+    const save = mutationOf(api.style.brandKits.save);
     renderInApp(<KitEditor clientId={"k1" as never} />);
     const captions = screen.getByLabelText("Caption kit");
     expect(captions).toHaveTextContent("From your team's kit: Premium Quiet");

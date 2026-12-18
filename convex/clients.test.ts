@@ -16,7 +16,7 @@ async function agency() {
   const editor = await addPerson(t, "Dev Patel", [team], "member");
   const otherTeam = await addTeam(t, "Other Team");
   const outsider = await addPerson(t, "Someone Else", [otherTeam]);
-  await owner.as.mutation(api.brandKits.save, {
+  await owner.as.mutation(api.style.brandKits.save, {
     organizationId: team,
     kit: { colors: { primary: "#112233" }, fonts: { heading: "Team Font" } },
   });
@@ -76,7 +76,7 @@ describe("clients inside one team", () => {
       organizationId: team,
       name: "Acme",
     });
-    await editor.as.mutation(api.brandKits.save, {
+    await editor.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       clientId: acme,
       kit: { colors: { primary: "#FF0000" }, fonts: { heading: "" } },
@@ -91,7 +91,7 @@ describe("clients inside one team", () => {
     expect(brands.team).toMatchObject({ color: "#112233", font: "Team Font" });
     expect(brands.client).toMatchObject({ color: "#FF0000", font: "Team Font" });
     await expect(
-      editor.as.mutation(api.brandKits.save, {
+      editor.as.mutation(api.style.brandKits.save, {
         organizationId: team,
         clientId: acme,
         kit: { colors: { primary: "red-ish" } },
@@ -152,7 +152,7 @@ describe("clients inside one team", () => {
       name: "Acme",
     });
     const automationId = await automationFor(t, team, owner.id, acme);
-    const projectId = await editor.as.mutation(api.projects.create, {
+    const projectId = await editor.as.mutation(api.storyboards.projects.create, {
       organizationId: team,
       name: "Episode 1",
       package: "blank",
@@ -232,7 +232,7 @@ describe("a client's finished files", () => {
       return runId;
     });
     toolkit.put(`${JOB}_captioned.mp4`);
-    const kept = await t.action(internal.files.keepFinished, { runId });
+    const kept = await t.action(internal.library.files.keepFinished, { runId });
     expect(kept).toHaveLength(1);
     expect(kept[0]).toMatch(/^Clients\/Acme\/Weekly shorts\//);
   });

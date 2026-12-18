@@ -27,7 +27,7 @@ import type { RefObject } from "react";
 import { BrollUse, ClientFact, Fact, TagEditor } from "./library-item-facts";
 
 export type Tab = "words" | "storyboard" | "thumbnails" | "made" | "runs" | "details";
-type Item = NonNullable<FunctionReturnType<typeof api.library.get>>;
+type Item = NonNullable<FunctionReturnType<typeof api.library.library.get>>;
 type Translation = FunctionReturnType<typeof api.translations.list>[number];
 
 /**
@@ -156,7 +156,7 @@ export function ItemPlayer({
 
 /** The Details tab: one list of names and values, and the video's brief. */
 export function DetailsTab({ item, teamId }: { item: Item; teamId: string }) {
-  const setRating = useMutation(api.library.setRating);
+  const setRating = useMutation(api.library.library.setRating);
   return (
     <div className="flex flex-col gap-5">
       <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-sm">

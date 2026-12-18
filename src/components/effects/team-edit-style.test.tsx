@@ -13,8 +13,8 @@ import { EffectsView } from "./effects-view";
 const KEYNOTE = "builtin:edit_style/keynote";
 
 function library(style: { id: string; name: string; strength: string } | null, canEdit = true) {
-  answerQuery(api.styleLibrary.list, { entries: BUILTIN_ENTRIES, clients: {} });
-  answerQuery(api.editStyleDefault.get, { style, canEdit });
+  answerQuery(api.style.styleLibrary.list, { entries: BUILTIN_ENTRIES, clients: {} });
+  answerQuery(api.style.editStyleDefault.get, { style, canEdit });
 }
 
 describe("the team's default edit style", () => {
@@ -31,14 +31,14 @@ describe("the team's default edit style", () => {
 
     await user.click(within(bar).getByRole("combobox", { name: "Default style" }));
     await user.click(screen.getByRole("option", { name: "Boardroom" }));
-    expect(mutationOf(api.editStyleDefault.set)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.style.editStyleDefault.set)).toHaveBeenLastCalledWith({
       organizationId: TEAM.id,
       style: "builtin:edit_style/boardroom",
       strength: "normal",
     });
 
     await user.click(within(bar).getByRole("radio", { name: "Strong" }));
-    expect(mutationOf(api.editStyleDefault.set)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.style.editStyleDefault.set)).toHaveBeenLastCalledWith({
       organizationId: TEAM.id,
       style: KEYNOTE,
       strength: "strong",
@@ -52,7 +52,7 @@ describe("the team's default edit style", () => {
     const { unmount } = renderInApp(<EffectsView />);
     await user.click(screen.getByRole("combobox", { name: "Default style" }));
     await user.click(screen.getByRole("option", { name: "No default" }));
-    expect(mutationOf(api.editStyleDefault.set)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.style.editStyleDefault.set)).toHaveBeenLastCalledWith({
       organizationId: TEAM.id,
       style: null,
       strength: "light",
@@ -69,13 +69,13 @@ describe("the team's default edit style", () => {
   test("an edit style's page makes it the default, or says it is", async () => {
     const user = userEvent.setup();
     place.search = `id=${encodeURIComponent("builtin:edit_style/boardroom")}`;
-    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+    answerQuery(api.style.styleLibrary.get, (args: Record<string, unknown>) =>
       builtinEntry(String(args.id)),
     );
     library({ id: KEYNOTE, name: "Keynote", strength: "normal" });
     const { unmount } = renderInApp(<EffectView />);
     await user.click(screen.getByRole("button", { name: "Make it the team's default" }));
-    expect(mutationOf(api.editStyleDefault.set)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.style.editStyleDefault.set)).toHaveBeenLastCalledWith({
       organizationId: TEAM.id,
       style: "builtin:edit_style/boardroom",
       strength: "normal",

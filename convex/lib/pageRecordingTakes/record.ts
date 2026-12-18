@@ -166,9 +166,9 @@ export async function recordTake(
   }
   await recordingPool.enqueueAction(
     ctx,
-    internal.pageRecordings.make,
+    internal.library.pageRecordings.make,
     { recordingId },
-    { onComplete: internal.pageRecordings.ended, context: { recordingId } },
+    { onComplete: internal.library.pageRecordings.ended, context: { recordingId } },
   );
   return recordingId;
 }

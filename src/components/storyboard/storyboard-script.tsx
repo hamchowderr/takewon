@@ -72,8 +72,8 @@ export function GatherFromUpload({
   label?: string;
   variant?: "outline" | "default";
 }) {
-  const drafts = useQuery(api.storyboards.uploadDrafts, { organizationId });
-  const gather = useMutation(api.storyboards.gatherUploadDraft);
+  const drafts = useQuery(api.storyboards.storyboards.uploadDrafts, { organizationId });
+  const gather = useMutation(api.storyboards.storyboards.gatherUploadDraft);
   const [pending, setPending] = useState(false);
   if (!drafts || drafts.length === 0) return null;
 
@@ -123,7 +123,7 @@ export function StartStoryboard({
   projectId: Id<"projects">;
   organizationId: string;
 }) {
-  const create = useMutation(api.storyboards.create);
+  const create = useMutation(api.storyboards.storyboards.create);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -186,8 +186,8 @@ export function StartStoryboard({
 
 /** The whole storyboard as text, to change many takes at once. */
 export function ScriptEditor({ board }: { board: Board }) {
-  const script = useQuery(api.storyboards.script, { storyboardId: board._id });
-  const write = useMutation(api.storyboards.writeFromScript);
+  const script = useQuery(api.storyboards.storyboards.script, { storyboardId: board._id });
+  const write = useMutation(api.storyboards.storyboards.writeFromScript);
   const [text, setText] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const shown = text ?? script ?? "";

@@ -29,7 +29,7 @@ const draft: StyleEntry = {
 };
 
 function library(extra: StyleEntry[] = []) {
-  answerQuery(api.styleLibrary.list, {
+  answerQuery(api.style.styleLibrary.list, {
     entries: [...BUILTIN_ENTRIES, ...extra],
     clients: { k1: "Acme" },
   });
@@ -107,7 +107,7 @@ describe("the Effects page", () => {
 
   test("says what an empty tab is for", async () => {
     place.search = "tab=edit-styles";
-    answerQuery(api.styleLibrary.list, { entries: [], clients: {} });
+    answerQuery(api.style.styleLibrary.list, { entries: [], clients: {} });
     renderInApp(<EffectsView />);
     expect(screen.getByText(/No edit styles yet/)).toBeVisible();
   });
@@ -124,7 +124,7 @@ describe("the Effects page", () => {
 describe("an effect's own page", () => {
   test("says what it does, when to use it, and how it shows", () => {
     place.search = "id=builtin%3Apiece%2Fbig_text";
-    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+    answerQuery(api.style.styleLibrary.get, (args: Record<string, unknown>) =>
       builtinEntry(String(args.id)),
     );
     library();
@@ -138,7 +138,7 @@ describe("an effect's own page", () => {
 
   test("says the audiogram fills the whole frame", () => {
     place.search = "id=builtin%3Apiece%2Faudiogram";
-    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+    answerQuery(api.style.styleLibrary.get, (args: Record<string, unknown>) =>
       builtinEntry(String(args.id)),
     );
     library();
@@ -149,7 +149,7 @@ describe("an effect's own page", () => {
 
   test("lists the pieces a motion style uses, each linking to its page", () => {
     place.search = "id=builtin%3Amotion_preset%2Fbold-hook";
-    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+    answerQuery(api.style.styleLibrary.get, (args: Record<string, unknown>) =>
       builtinEntry(String(args.id)),
     );
     library();
@@ -162,7 +162,7 @@ describe("an effect's own page", () => {
 
   test("says what an edit style does to each part of the edit", () => {
     place.search = "id=builtin%3Aedit_style%2Fboardroom";
-    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+    answerQuery(api.style.styleLibrary.get, (args: Record<string, unknown>) =>
       builtinEntry(String(args.id)),
     );
     library();
@@ -175,7 +175,7 @@ describe("an effect's own page", () => {
 
   test("says so when the team has no such effect", () => {
     place.search = "id=saved%3Agone";
-    answerQuery(api.styleLibrary.get, null);
+    answerQuery(api.style.styleLibrary.get, null);
     library();
     renderInApp(<EffectView />);
     expect(screen.getByText(/isn't in your team's library/)).toBeVisible();
@@ -185,7 +185,7 @@ describe("an effect's own page", () => {
 describe("an effect's preview", () => {
   function open(id: string) {
     place.search = `id=${encodeURIComponent(id)}`;
-    answerQuery(api.styleLibrary.get, (args: Record<string, unknown>) =>
+    answerQuery(api.style.styleLibrary.get, (args: Record<string, unknown>) =>
       builtinEntry(String(args.id)),
     );
     library();
@@ -193,11 +193,11 @@ describe("an effect's preview", () => {
 
   test("is drawn on the team's newest video when asked", async () => {
     open("builtin:piece/lower_third");
-    answerQuery(api.stylePreviews.latest, null);
+    answerQuery(api.style.stylePreviews.latest, null);
     renderInApp(<EffectView />);
     expect(screen.getByText(/Drawn on 6 seconds of your newest video/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Preview it on your video" }));
-    expect(mutationOf(api.stylePreviews.make)).toHaveBeenCalledWith({
+    expect(mutationOf(api.style.stylePreviews.make)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       id: "builtin:piece/lower_third",
     });
@@ -205,7 +205,7 @@ describe("an effect's preview", () => {
 
   test("plays once ready, says what it was drawn on, and can be drawn again", () => {
     open("builtin:piece/lower_third");
-    answerQuery(api.stylePreviews.latest, {
+    answerQuery(api.style.stylePreviews.latest, {
       status: "ready",
       videoUrl: "https://files.example/drawn.mp4",
       error: null,
@@ -224,7 +224,7 @@ describe("an effect's preview", () => {
 
   test("shows that it is being drawn, or why it failed", () => {
     open("builtin:piece/keyword");
-    answerQuery(api.stylePreviews.latest, {
+    answerQuery(api.style.stylePreviews.latest, {
       status: "working",
       videoUrl: null,
       error: null,
@@ -237,7 +237,7 @@ describe("an effect's preview", () => {
     expect(screen.queryByRole("button", { name: /Preview it/ })).toBeNull();
     unmount();
 
-    answerQuery(api.stylePreviews.latest, {
+    answerQuery(api.style.stylePreviews.latest, {
       status: "failed",
       videoUrl: null,
       error: "The toolkit could not draw the effect: it gave no video back.",
@@ -252,8 +252,8 @@ describe("an effect's preview", () => {
 
   test("tells the person when it cannot start", async () => {
     open("builtin:sound/pop");
-    answerQuery(api.stylePreviews.latest, null);
-    mutationOf(api.stylePreviews.make).mockRejectedValueOnce(
+    answerQuery(api.style.stylePreviews.latest, null);
+    mutationOf(api.style.stylePreviews.make).mockRejectedValueOnce(
       new Error("Upload a video first. Previews are drawn on your own footage."),
     );
     renderInApp(<EffectView />);
@@ -264,7 +264,7 @@ describe("an effect's preview", () => {
   test("is left out for effects that need pictures and kinds with no preview yet", () => {
     for (const id of ["builtin:piece/wall", "builtin:caption_look/highlight"]) {
       open(id);
-      answerQuery(api.stylePreviews.latest, null);
+      answerQuery(api.style.stylePreviews.latest, null);
       const { unmount } = renderInApp(<EffectView />);
       expect(screen.queryByRole("button", { name: /Preview it/ })).toBeNull();
       unmount();
@@ -282,9 +282,9 @@ describe("a draft the agent wrote", () => {
 
   function opened(entry: StyleEntry, canApprove: boolean) {
     place.search = `id=${encodeURIComponent(entry.id)}`;
-    answerQuery(api.styleLibrary.get, entry);
-    answerQuery(api.styleLibrary.canApprove, canApprove);
-    answerQuery(api.stylePreviews.latest, null);
+    answerQuery(api.style.styleLibrary.get, entry);
+    answerQuery(api.style.styleLibrary.canApprove, canApprove);
+    answerQuery(api.style.stylePreviews.latest, null);
     library([entry]);
     renderInApp(<EffectView />);
     return screen.getByRole("region", { name: "Waiting for approval" });
@@ -294,7 +294,7 @@ describe("a draft the agent wrote", () => {
     const bar = opened(teamDraft, true);
     expect(bar).toHaveTextContent("approve it for the team");
     await userEvent.click(within(bar).getByRole("button", { name: "Approve" }));
-    expect(mutationOf(api.styleLibrary.approve)).toHaveBeenCalledWith({
+    expect(mutationOf(api.style.styleLibrary.approve)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       id: "saved:e3",
     });
@@ -305,7 +305,7 @@ describe("a draft the agent wrote", () => {
     expect(bar).toHaveTextContent("A team owner or admin approves it");
     expect(within(bar).queryByRole("button", { name: "Approve" })).toBeNull();
     await userEvent.click(within(bar).getByRole("button", { name: "Delete" }));
-    expect(mutationOf(api.styleLibrary.discard)).toHaveBeenCalledWith({
+    expect(mutationOf(api.style.styleLibrary.discard)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       id: "saved:e3",
     });

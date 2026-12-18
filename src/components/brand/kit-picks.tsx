@@ -43,7 +43,7 @@ export function KitPicks({
   onChange: (kit: BrandKit) => void;
   disabled: boolean;
 }) {
-  const library = useQuery(api.styleLibrary.list, { organizationId });
+  const library = useQuery(api.style.styleLibrary.list, { organizationId });
   const entries = library?.entries ?? [];
   const nameOf = (id: string | undefined) =>
     id ? (entries.find((entry) => entry.id === id)?.name ?? "A kit no longer in your library") : "";

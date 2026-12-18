@@ -323,10 +323,10 @@ export async function linksFor(
     key: string | null;
     url: string | null;
     storedOn?: StoredOn;
-  }[] = await ctx.runQuery(internal.libraryJobs.locate, { organizationId, itemIds });
+  }[] = await ctx.runQuery(internal.library.libraryJobs.locate, { organizationId, itemIds });
   const needsSigning = targets.some((target) => target.key !== null);
   const connection = needsSigning
-    ? await ctx.runQuery(internal.storage.load, { organizationId })
+    ? await ctx.runQuery(internal.library.storage.load, { organizationId })
     : null;
   const links: { itemId: Id<"libraryItems">; url: string }[] = [];
   // Files on the same storage are signed together, in one request to the toolkit.

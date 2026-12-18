@@ -26,7 +26,7 @@ export const FRAMES_PER_SEARCH = 24;
 export const MAX_LOOK_AT_ONCE = 200;
 export async function readLink(ctx: ActionCtx, item: Doc<"libraryItems">): Promise<string | null> {
   if (!item.key) return item.url ?? null;
-  const connection = await ctx.runQuery(internal.storage.load, {
+  const connection = await ctx.runQuery(internal.library.storage.load, {
     organizationId: item.organizationId,
   });
   if (!connection) return null;

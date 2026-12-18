@@ -13,7 +13,7 @@ import {
  * # Learning a style from example videos
  *
  * A team picks up to three of its own videos. Each is studied the way Copy a Look studies
- * one (convex/looks.ts): a sheet of frames and the camera cuts from the toolkit, one look by
+ * one (convex/style/looks.ts): a sheet of frames and the camera cuts from the toolkit, one look by
  * the model, and the caption's colours measured from the pixels. These rules turn what was
  * seen into a style board, with no AI of their own:
  * - pace: the middle shot length of the videos. Short-form edits cut every 1 to 2.5 seconds,

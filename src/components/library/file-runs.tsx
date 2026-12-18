@@ -26,10 +26,10 @@ export function runLine(run: { byHand: boolean; followed: boolean; made: number 
  * automation made, which says what made it instead.
  */
 export function FileRuns(props: { itemId: Id<"libraryItems"> } | { uploadId: Id<"uploads"> }) {
-  const byItem = useQuery(api.library.runsOnFile, "itemId" in props ? props : "skip");
-  const byUpload = useQuery(api.library.runsOnUpload, "uploadId" in props ? props : "skip");
+  const byItem = useQuery(api.library.library.runsOnFile, "itemId" in props ? props : "skip");
+  const byUpload = useQuery(api.library.library.runsOnUpload, "uploadId" in props ? props : "skip");
   const found = "itemId" in props ? byItem : byUpload;
-  const runAutomation = useAction(api.library.runAutomation);
+  const runAutomation = useAction(api.library.library.runAutomation);
   const [starting, setStarting] = useState<string | null>(null);
   if (!found) return null;
   const { itemId, runs, suggested } = found;

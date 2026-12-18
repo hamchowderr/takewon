@@ -36,7 +36,7 @@ export function FilePreview({
   onCopyLink: () => void;
   onClose: () => void;
 }) {
-  const linkFor = useAction(api.files.linkFor);
+  const linkFor = useAction(api.library.files.linkFor);
   const [link, setLink] = useState<{ key: string; url: string } | null>(null);
   const playable = file.kind !== "other";
 

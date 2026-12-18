@@ -10,7 +10,7 @@ async function agency() {
   const team = await addTeam(t, "Salt House");
   const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
   const outsider = await addPerson(t, "Someone Else", [await addTeam(t, "Other Team")]);
-  await owner.as.mutation(api.brandKits.save, {
+  await owner.as.mutation(api.style.brandKits.save, {
     organizationId: team,
     kit: { colors: { primary: "#112233" } },
   });
@@ -19,20 +19,20 @@ async function agency() {
     organizationId: team,
     name: "Bright Co",
   });
-  const episode = await owner.as.mutation(api.projects.create, {
+  const episode = await owner.as.mutation(api.storyboards.projects.create, {
     organizationId: team,
     name: "Episode 12",
     package: "youtube_video",
     shorts: 1,
     clientId: acme,
   });
-  const other = await owner.as.mutation(api.projects.create, {
+  const other = await owner.as.mutation(api.storyboards.projects.create, {
     organizationId: team,
     name: "Bright launch",
     package: "blank",
     clientId: bright,
   });
-  await owner.as.mutation(api.projects.create, {
+  await owner.as.mutation(api.storyboards.projects.create, {
     organizationId: team,
     name: "Our own reel",
     package: "blank",
@@ -119,8 +119,8 @@ describe("a client's portal", () => {
     await expect(
       t.mutation(api.paid.portal.openReview, { token, projectId: episode }),
     ).rejects.toThrow(/Nothing is ready/);
-    const project = (await owner.as.query(api.projects.get, { projectId: episode }))!;
-    await owner.as.mutation(api.projects.addVersion, {
+    const project = (await owner.as.query(api.storyboards.projects.get, { projectId: episode }))!;
+    await owner.as.mutation(api.storyboards.projects.addVersion, {
       deliverableId: project.slots[0]._id,
       url: VIDEO,
     });
@@ -146,8 +146,8 @@ describe("a client's portal", () => {
       allowVerdict: true,
       showTeamComments: false,
     });
-    const project = (await owner.as.query(api.projects.get, { projectId: episode }))!;
-    await owner.as.mutation(api.projects.addVersion, {
+    const project = (await owner.as.query(api.storyboards.projects.get, { projectId: episode }))!;
+    await owner.as.mutation(api.storyboards.projects.addVersion, {
       deliverableId: project.slots[0]._id,
       url: VIDEO,
     });
@@ -166,8 +166,8 @@ describe("a client's portal", () => {
       allowVerdict: true,
       showTeamComments: false,
     });
-    const project = (await owner.as.query(api.projects.get, { projectId: episode }))!;
-    await owner.as.mutation(api.projects.addVersion, {
+    const project = (await owner.as.query(api.storyboards.projects.get, { projectId: episode }))!;
+    await owner.as.mutation(api.storyboards.projects.addVersion, {
       deliverableId: project.slots[0]._id,
       url: VIDEO,
     });

@@ -50,7 +50,7 @@ function answer({
   const asked: Record<string, unknown>[] = [];
   // Convex hands back the same answer until the data changes; so does this stand-in.
   const answers = new Map<string, unknown>();
-  answerQuery(api.calendar.range, (args: Record<string, unknown>) => {
+  answerQuery(api.storyboards.calendar.range, (args: Record<string, unknown>) => {
     const key = JSON.stringify(args);
     if (!answers.has(key)) {
       asked.push(args);
@@ -65,8 +65,8 @@ function answer({
     }
     return answers.get(key);
   });
-  answerQuery(api.calendar.waiting, { posts: [], deliverables: [], ...waiting });
-  answerQuery(api.calendar.slots, slots);
+  answerQuery(api.storyboards.calendar.waiting, { posts: [], deliverables: [], ...waiting });
+  answerQuery(api.storyboards.calendar.slots, slots);
   answerQuery(api.clients.list, []);
   return asked;
 }
@@ -143,7 +143,7 @@ describe("the Calendar", () => {
   test("dragging a post to another day keeps its time; dragging it to the side list takes it off", () => {
     answer();
     renderInApp(<CalendarView now={NOW} />);
-    const move = mutationOf(api.calendar.movePost);
+    const move = mutationOf(api.storyboards.calendar.movePost);
     const chip = within(day(20)).getByRole("button", { name: /Episode 12 teaser/ });
     fireEvent.dragStart(chip);
     fireEvent.dragOver(day(26));
@@ -171,14 +171,14 @@ describe("the Calendar", () => {
     const side = screen.getByRole("complementary", { name: "Side list" });
     fireEvent.dragStart(within(side).getByRole("button", { name: /Behind the scenes/ }));
     fireEvent.drop(day(27));
-    expect(mutationOf(api.calendar.movePost)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.calendar.movePost)).toHaveBeenCalledWith({
       postId: "post2",
       at: local(27, 10),
     });
 
     fireEvent.dragStart(within(side).getByRole("button", { name: /Episode thumbnail/ }));
     fireEvent.drop(day(30));
-    expect(mutationOf(api.calendar.setDue)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.calendar.setDue)).toHaveBeenCalledWith({
       deliverableId: "slot2",
       dueAt: local(30, 17),
     });
@@ -187,7 +187,7 @@ describe("the Calendar", () => {
   test("a slot dropped on its own day stays; dragged to the side list its due date is cleared", () => {
     answer();
     renderInApp(<CalendarView now={NOW} />);
-    const setDue = mutationOf(api.calendar.setDue);
+    const setDue = mutationOf(api.storyboards.calendar.setDue);
     const chip = within(day(24)).getByRole("button", { name: /Short 1/ });
     fireEvent.dragStart(chip);
     fireEvent.drop(day(24));
@@ -209,7 +209,7 @@ describe("the Calendar", () => {
     fireEvent.dragStart(chip);
     const eight = document.querySelector('[data-hour="2026-11-18T08"]')!;
     fireEvent.drop(eight);
-    expect(mutationOf(api.calendar.movePost)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.calendar.movePost)).toHaveBeenCalledWith({
       postId: "post1",
       at: local(18, 8, 30),
     });
@@ -222,13 +222,15 @@ describe("the Calendar", () => {
     const side = screen.getByRole("complementary", { name: "Side list" });
     expect(within(side).getByLabelText("Title")).toHaveValue("Episode 12 teaser");
     await userEvent.click(within(side).getByRole("button", { name: "Mark Posted" }));
-    expect(mutationOf(api.calendar.updatePost)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.calendar.updatePost)).toHaveBeenCalledWith({
       postId: "post1",
       posted: true,
     });
-    mutationOf(api.calendar.queuePost).mockResolvedValue({ placed: true });
+    mutationOf(api.storyboards.calendar.queuePost).mockResolvedValue({ placed: true });
     await userEvent.click(within(side).getByRole("button", { name: "Add To Queue" }));
-    expect(mutationOf(api.calendar.queuePost)).toHaveBeenCalledWith({ postId: "post1" });
+    expect(mutationOf(api.storyboards.calendar.queuePost)).toHaveBeenCalledWith({
+      postId: "post1",
+    });
     await userEvent.click(within(side).getByRole("button", { name: "Back" }));
     expect(within(side).getByRole("button", { name: "Not Scheduled" })).toHaveAttribute(
       "aria-pressed",
@@ -239,7 +241,7 @@ describe("the Calendar", () => {
   test("adds a post to the queue, or at the time of an open slot that was clicked", async () => {
     answer({ range: { openSlots: [{ slotId: "s1", platform: "tiktok", at: local(23, 10) }] } });
     renderInApp(<CalendarView now={NOW} />);
-    const add = mutationOf(api.calendar.addPost);
+    const add = mutationOf(api.storyboards.calendar.addPost);
     add.mockResolvedValue("post9");
     const side = screen.getByRole("complementary", { name: "Side list" });
     await userEvent.click(within(side).getByRole("button", { name: "Add Post" }));
@@ -287,7 +289,7 @@ describe("the Calendar", () => {
       made: 0,
       searchable: "no",
     });
-    answerQuery(api.library.list, {
+    answerQuery(api.library.library.list, {
       items: [
         file("v1", "V1", "Episode 1"),
         file("v2", "V2", "Episode 2"),
@@ -300,14 +302,14 @@ describe("the Calendar", () => {
       tags: [],
       clients: [],
     });
-    actionOf(api.library.previewLinks).mockImplementation(async (args: unknown) =>
+    actionOf(api.library.library.previewLinks).mockImplementation(async (args: unknown) =>
       (args as { itemIds: string[] }).itemIds.map((itemId) => ({
         itemId,
         url: `https://files.test/${itemId}`,
       })),
     );
     renderInApp(<CalendarView now={NOW} />);
-    const addMany = mutationOf(api.calendar.addPosts);
+    const addMany = mutationOf(api.storyboards.calendar.addPosts);
     addMany.mockResolvedValue(["post8", "post9"]);
     const side = screen.getByRole("complementary", { name: "Side list" });
     await userEvent.click(within(side).getByRole("button", { name: "Add Post" }));
@@ -388,7 +390,7 @@ describe("the Calendar", () => {
     const side = screen.getByRole("complementary", { name: "Side list" });
     await userEvent.click(within(side).getByRole("button", { name: "Repeating Slots" }));
     expect(within(side).getByText("Mondays at 10:00")).toBeInTheDocument();
-    const add = mutationOf(api.calendar.addSlot);
+    const add = mutationOf(api.storyboards.calendar.addSlot);
     add.mockResolvedValue({ slotId: "s2", placed: 0 });
     await pick(userEvent, within(side).getByLabelText("Day"), "Friday");
     await pick(userEvent, within(side).getByLabelText("Where"), "YouTube");
@@ -401,7 +403,7 @@ describe("the Calendar", () => {
       platform: "youtube",
     });
     await userEvent.click(within(side).getByRole("button", { name: "Remove Mondays at 10:00" }));
-    expect(mutationOf(api.calendar.removeSlot)).toHaveBeenCalledWith({ slotId: "s1" });
+    expect(mutationOf(api.storyboards.calendar.removeSlot)).toHaveBeenCalledWith({ slotId: "s1" });
   });
 
   test("a project slot's due date is set and cleared from its panel", async () => {
@@ -417,12 +419,12 @@ describe("the Calendar", () => {
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: /November 28th, 2026/ }),
     );
-    expect(mutationOf(api.calendar.setDue)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.calendar.setDue)).toHaveBeenCalledWith({
       deliverableId: "slot1",
       dueAt: local(28, 17),
     });
     await userEvent.click(within(side).getByRole("button", { name: "Clear Due Date" }));
-    expect(mutationOf(api.calendar.setDue)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.storyboards.calendar.setDue)).toHaveBeenLastCalledWith({
       deliverableId: "slot1",
       dueAt: null,
     });

@@ -248,7 +248,7 @@ describe("keeping the paid-ad disclosure in a run", () => {
   test("a video heard before is not transcribed again, and one with no disclosure says so", async () => {
     const { t, team, maya, start, jobsOf } = await setUp(STEPS);
     toolkit(AD);
-    await t.mutation(internal.moments.saveWords, {
+    await t.mutation(internal.library.moments.saveWords, {
       organizationId: team,
       source: VIDEO,
       duration: 12,

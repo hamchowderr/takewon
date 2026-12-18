@@ -1,0 +1,89 @@
+import { type AutomationNode, type Word, wordsFromSegments } from "@takewon/automation-core";
+import { v } from "convex/values";
+import { internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { internalAction, internalMutation, internalQuery } from "../_generated/server";
+import { finishPlacing } from "../lib/motion";
+import { isPlaceKind } from "../lib/motionKinds";
+import { heardFrom, keepWords, MAX_WORDS, wordsFor } from "../lib/moments";
+import { advance } from "../lib/runner";
+import { readWordsFile } from "../lib/moments/ask";
+import { failStep } from "../lib/stepFail";
+import { stepAt, stepsByNode } from "../lib/runSteps";
+
+/**
+ * The "place" stage of Add Motion Graphics and Add Sound Effects (see lib/motion.ts):
+ * reads the words the toolkit heard in each video into the dashboard, then hands back to
+ * the run, which places everything by rules. A video with no speech still gets its
+ * opening, ending and chapter pieces.
+ */
+
+export const loadPlace = internalQuery({
+  args: { runStepId: v.id("runSteps") },
+  handler: async (ctx, args) => {
+    const found = await stepAt(ctx, args.runStepId, "place");
+    if (!found) return null;
+    const { step, run } = found;
+    const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
+    if (!node || !isPlaceKind(node.kind)) return null;
+    const jobs = (await Promise.all(step.jobIds.map((id) => ctx.db.get(id)))).filter(
+      (job) => job !== null,
+    );
+    const videos = [];
+    for (const heard of heardFrom(jobs)) {
+      if (await wordsFor(ctx, run.organizationId, heard.url)) continue;
+      videos.push({
+        url: heard.url,
+        duration: heard.duration ?? 0,
+        wordsFile: heard.wordsFile,
+        segments: heard.segments,
+      });
+    }
+    return { organizationId: run.organizationId, videos };
+  },
+});
+
+export const finishPlace = internalMutation({
+  args: { runStepId: v.id("runSteps"), error: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const found = await stepAt(ctx, args.runStepId, "place");
+    if (!found) return;
+    const { step, run } = found;
+    if (args.error !== undefined) {
+      const byNode = await stepsByNode(ctx, run._id);
+      await failStep(ctx, run, step, byNode, args.error);
+      await advance(ctx, run._id);
+      return;
+    }
+    await finishPlacing(ctx, run, step);
+  },
+});
+
+export const place = internalAction({
+  args: { runStepId: v.id("runSteps") },
+  handler: async (ctx, args) => {
+    const loaded = await ctx.runQuery(internal.library.motion.loadPlace, args);
+    if (!loaded) return;
+    const runStepId = args.runStepId as Id<"runSteps">;
+    for (const video of loaded.videos) {
+      let words: Word[] | null =
+        (Array.isArray(video.segments) ? wordsFromSegments(video.segments) : null) ??
+        (video.wordsFile ? await readWordsFile(video.wordsFile) : null);
+      if (!words) {
+        await ctx.runMutation(internal.library.motion.finishPlace, {
+          runStepId,
+          error: "Could not read the transcript the toolkit made.",
+        });
+        return;
+      }
+      words = words.slice(0, MAX_WORDS);
+      await keepWords(ctx, {
+        organizationId: loaded.organizationId,
+        source: video.url,
+        duration: video.duration || words[words.length - 1]?.end || 0,
+        words,
+      });
+    }
+    await ctx.runMutation(internal.library.motion.finishPlace, { runStepId });
+  },
+});

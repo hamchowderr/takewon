@@ -137,7 +137,7 @@ export async function finishMotionListening(
     return;
   }
   await ctx.db.patch(step._id, { stage: "place" });
-  await startStageWork(ctx, internal.motion.place, { runStepId: step._id }, true);
+  await startStageWork(ctx, internal.library.motion.place, { runStepId: step._id }, true);
 }
 
 /** The chapters an earlier Chapters step in this run found in a video. */
@@ -152,7 +152,7 @@ function chaptersOf(byNode: Map<string, Doc<"runSteps">>, url: string): Chapter[
 
 /**
  * Last stage before the render: places the pieces or sounds on each video by rules and
- * queues one render per video. The words were saved by convex/motion.ts.
+ * queues one render per video. The words were saved by convex/library/motion.ts.
  */
 export async function finishPlacing(ctx: MutationCtx, run: Doc<"runs">, step: Doc<"runSteps">) {
   const byNode = await stepsByNode(ctx, run._id);

@@ -11,7 +11,7 @@ import { ConvexError } from "convex/values";
 
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { savedEntry } from "../styleLibrary";
+import { savedEntry } from "../style/styleLibrary";
 import { type BrandKit, resolveBrandKit } from "./brandKits";
 import { captionSetupOf } from "./captions";
 

@@ -47,7 +47,7 @@ export function OnThisUpload({
   onEditStyleChange?: (editStyle: UploadStyle) => void;
 }) {
   const automations = useQuery(api.automations.automations.runOnUpload, { organizationId });
-  const picker = useQuery(api.brandKits.picker, { organizationId });
+  const picker = useQuery(api.style.brandKits.picker, { organizationId });
   const showBrand = Boolean(onAsMeChange && picker?.canUseMine && automations?.length);
   return (
     <section aria-labelledby="on-this-upload" className="flex flex-col gap-3">

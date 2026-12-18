@@ -64,7 +64,7 @@ describe("sending finished files to Dropbox", () => {
   }
 
   async function keep(setup: SetUp, runId: Id<"runs">, size: number) {
-    const kept = await setup.t.action(internal.files.keepFinished, { runId });
+    const kept = await setup.t.action(internal.library.files.keepFinished, { runId });
     for (const key of kept) bucketSizes[`teams/${setup.team}/${key}`] = size;
     await runScheduled(setup.t);
     return kept;

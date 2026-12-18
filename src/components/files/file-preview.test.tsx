@@ -46,7 +46,7 @@ function open(file: FileEntry) {
 describe("a file's preview on Files", () => {
   beforeEach(() => {
     resetConvex();
-    actionOf(api.files.linkFor).mockResolvedValue("https://files.example/interview.mp4");
+    actionOf(api.library.files.linkFor).mockResolvedValue("https://files.example/interview.mp4");
   });
 
   test("its numbers are labels, each with its own icon and name", () => {

@@ -7,7 +7,7 @@ import { failStep } from "./stepFail";
 import { stepsByNode } from "./runSteps";
 
 /**
- * The parts of an Add B-Roll run that happen inside the runner (see convex/broll.ts for
+ * The parts of an Add B-Roll run that happen inside the runner (see convex/library/broll.ts for
  * the rest): after the picture model has looked at the words and the stock found, the
  * cutaways are chosen.
  */
@@ -35,7 +35,7 @@ export async function finishLooking(
     );
     return;
   }
-  await startStageWork(ctx, internal.broll.choose, { runStepId: step._id }, false);
+  await startStageWork(ctx, internal.library.broll.choose, { runStepId: step._id }, false);
 }
 
 /**

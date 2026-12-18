@@ -30,8 +30,8 @@ function Host() {
 
 function library(teamDefault: string | null) {
   answerQuery(api.automations.automations.runOnUpload, []);
-  answerQuery(api.styleLibrary.list, { entries: BUILTIN_ENTRIES, clients: {} });
-  answerQuery(api.editStyleDefault.get, {
+  answerQuery(api.style.styleLibrary.list, { entries: BUILTIN_ENTRIES, clients: {} });
+  answerQuery(api.style.editStyleDefault.get, {
     style: teamDefault
       ? { id: "builtin:edit_style/keynote", name: teamDefault, strength: "normal" }
       : null,

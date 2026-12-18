@@ -26,8 +26,11 @@ function panel(
   extra: StyleEntry[] = [],
   teamDefault: { id: string; name: string; strength: string } | null = null,
 ) {
-  answerQuery(api.styleLibrary.list, { entries: [...BUILTIN_ENTRIES, ...extra], clients: {} });
-  answerQuery(api.editStyleDefault.get, { style: teamDefault, canEdit: true });
+  answerQuery(api.style.styleLibrary.list, {
+    entries: [...BUILTIN_ENTRIES, ...extra],
+    clients: {},
+  });
+  answerQuery(api.style.editStyleDefault.get, { style: teamDefault, canEdit: true });
   const onChange = vi.fn();
   const node: PanelNode = { id: "style_1", kind: "edit-style", input };
   renderInApp(

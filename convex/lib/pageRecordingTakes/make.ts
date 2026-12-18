@@ -40,7 +40,7 @@ async function stop(
   recordingId: Id<"takeRecordings">,
   problem: string,
 ): Promise<never> {
-  await ctx.runMutation(internal.pageRecordings.failed, { recordingId, problem });
+  await ctx.runMutation(internal.library.pageRecordings.failed, { recordingId, problem });
   throw new Stop(problem);
 }
 
@@ -95,7 +95,10 @@ type TakeToRecord = {
 async function findThePage(ctx: ActionCtx, found: TakeToRecord, agent: Agent) {
   const { recording } = found;
   const recordingId = recording._id;
-  await ctx.runMutation(internal.pageRecordings.setStatus, { recordingId, status: "finding" });
+  await ctx.runMutation(internal.library.pageRecordings.setStatus, {
+    recordingId,
+    status: "finding",
+  });
   let reply: { status: number; answer: FoundAnswer | null };
   try {
     reply = await askAgent<FoundAnswer>(agent, "/takewon/find-page", recording.requestedBy, {
@@ -113,7 +116,7 @@ async function findThePage(ctx: ActionCtx, found: TakeToRecord, agent: Agent) {
   }
   const { status, answer } = reply;
   if (status === 422 && answer?.code === "need_site") {
-    await ctx.runMutation(internal.pageRecordings.asking, {
+    await ctx.runMutation(internal.library.pageRecordings.asking, {
       recordingId,
       question: answer.error ?? STATUS_WORDS.asking,
     });
@@ -128,7 +131,7 @@ async function findThePage(ctx: ActionCtx, found: TakeToRecord, agent: Agent) {
     const bytes = Uint8Array.from(atob(answer.preview.slice(0, 4_000_000)), (c) => c.charCodeAt(0));
     previewId = await ctx.storage.store(new Blob([bytes], { type: "image/jpeg" }));
   }
-  await ctx.runMutation(internal.pageRecordings.found, {
+  await ctx.runMutation(internal.library.pageRecordings.found, {
     recordingId,
     url,
     title: (answer.title ?? "").slice(0, 300),
@@ -273,7 +276,7 @@ export async function makeRecording(
     await recordOrFind(ctx, args.recordingId);
   } catch (caught) {
     if (caught instanceof Stop) return;
-    await ctx.runMutation(internal.pageRecordings.failed, {
+    await ctx.runMutation(internal.library.pageRecordings.failed, {
       recordingId: args.recordingId,
       problem: "The recording stopped part-way. Record it again.",
     });
@@ -282,7 +285,7 @@ export async function makeRecording(
 
 /** Records a queued take into the team's files, or has the agent find its page first. */
 async function recordOrFind(ctx: ActionCtx, recordingId: Id<"takeRecordings">): Promise<void> {
-  const found = await ctx.runQuery(internal.pageRecordings.forMaking, { recordingId });
+  const found = await ctx.runQuery(internal.library.pageRecordings.forMaking, { recordingId });
   if (!found || found.recording.status !== "queued") return;
   const { recording, connection } = found;
   const agent = agentFromEnv();
@@ -302,7 +305,10 @@ async function recordOrFind(ctx: ActionCtx, recordingId: Id<"takeRecordings">): 
     );
   }
   if (!recording.again && !recording.url) return await findThePage(ctx, found, agent);
-  await ctx.runMutation(internal.pageRecordings.setStatus, { recordingId, status: "recording" });
+  await ctx.runMutation(internal.library.pageRecordings.setStatus, {
+    recordingId,
+    status: "recording",
+  });
 
   const bucket = await bucketOf(connection);
   // The raw recording waits outside the team's folder until it is converted, so Files
@@ -314,7 +320,7 @@ async function recordOrFind(ctx: ActionCtx, recordingId: Id<"takeRecordings">): 
   };
   const uploadUrl = await presign(files.whole, "PUT", files.rawKey, LINK_SECONDS);
   const made = await recordAtAgent(ctx, found, agent, uploadUrl);
-  await ctx.runMutation(internal.pageRecordings.setStatus, {
+  await ctx.runMutation(internal.library.pageRecordings.setStatus, {
     recordingId,
     status: "saving",
     steps: made.steps.slice(0, RECORDING_LIMITS.steps),
@@ -332,7 +338,7 @@ async function recordOrFind(ctx: ActionCtx, recordingId: Id<"takeRecordings">): 
     await deleteObject(files.whole, from).catch(() => undefined);
   }
   await deleteObject(files.whole, files.rawKey).catch(() => undefined);
-  await ctx.runMutation(internal.pageRecordings.saved, {
+  await ctx.runMutation(internal.library.pageRecordings.saved, {
     recordingId,
     key,
     fileName,

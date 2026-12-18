@@ -17,9 +17,9 @@ import {
 
 /** Uploads into one folder, one file at a time, with each file's progress. */
 export function useFileUploads(organizationId: string, prefix: string, refresh: () => void) {
-  const startUpload = useAction(api.files.startUpload);
-  const finishUpload = useMutation(api.storage.finishUpload);
-  const removeUpload = useMutation(api.storage.removeUpload);
+  const startUpload = useAction(api.library.files.startUpload);
+  const finishUpload = useMutation(api.library.storage.finishUpload);
+  const removeUpload = useMutation(api.library.storage.removeUpload);
   const sendFile = useSendFile();
   // In the desktop app the Upload button opens the computer's own picker and sends from
   // disk, like the Library's: big files go up in parts and a stopped one can carry on.

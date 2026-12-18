@@ -26,7 +26,7 @@ import {
 import { isMember, requireMember } from "../lib/teamAuthz";
 
 import { deleteVersions, recordVersion } from "../lib/versions";
-import { deleteNotes, notesOf } from "../notes";
+import { deleteNotes, notesOf } from "../storyboards/notes";
 import { bucketForFile, presign, storageConnection } from "../lib/bucket";
 import {
   edgeValidator,

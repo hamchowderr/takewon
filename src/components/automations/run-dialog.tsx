@@ -68,13 +68,16 @@ export function RunDialog({
 }) {
   const touch = useTouch();
   const team = useActiveTeam();
-  const storage = useQuery(api.storage.get, open ? { organizationId: team.id } : "skip");
-  const uploads = useQuery(api.storage.listUploads, open ? { organizationId: team.id } : "skip");
-  const startUpload = useAction(api.storage.startUpload);
+  const storage = useQuery(api.library.storage.get, open ? { organizationId: team.id } : "skip");
+  const uploads = useQuery(
+    api.library.storage.listUploads,
+    open ? { organizationId: team.id } : "skip",
+  );
+  const startUpload = useAction(api.library.storage.startUpload);
   const sendFile = useSendFile();
-  const finishUpload = useMutation(api.storage.finishUpload);
-  const removeUpload = useMutation(api.storage.removeUpload);
-  const linkFor = useAction(api.storage.linkFor);
+  const finishUpload = useMutation(api.library.storage.finishUpload);
+  const removeUpload = useMutation(api.library.storage.removeUpload);
+  const linkFor = useAction(api.library.storage.linkFor);
 
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);

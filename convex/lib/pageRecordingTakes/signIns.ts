@@ -77,14 +77,14 @@ export async function startSiteSignIn(
   let profile: string;
   let url: string;
   if (signInId) {
-    const found = await ctx.runQuery(internal.pageRecordings.signInFor, { signInId });
+    const found = await ctx.runQuery(internal.library.pageRecordings.signInFor, { signInId });
     if (!found || found.signIn.organizationId !== args.organizationId) {
       return fail("not_found", "That saved sign-in is gone.");
     }
     profile = found.signIn.profile;
     url = found.signIn.url;
   } else {
-    const made = await ctx.runMutation(internal.pageRecordings.addSignIn, {
+    const made = await ctx.runMutation(internal.library.pageRecordings.addSignIn, {
       organizationId: args.organizationId,
       name: args.name ?? "",
       url: args.url ?? "",
@@ -94,7 +94,7 @@ export async function startSiteSignIn(
     profile = made.profile;
     url = cleanPageUrl(args.url ?? "")!;
   }
-  const found = await ctx.runQuery(internal.pageRecordings.signInFor, { signInId });
+  const found = await ctx.runQuery(internal.library.pageRecordings.signInFor, { signInId });
   let opened: { sessionId: string; liveViewUrl: string };
   try {
     const answer = await askAgent("/takewon/sign-in/start", found!.userId, {
@@ -108,10 +108,11 @@ export async function startSiteSignIn(
     opened = { sessionId: answer.sessionId, liveViewUrl: answer.liveViewUrl };
   } catch (caught) {
     // A new sign-in that never opened is not kept, so the same name can be tried again.
-    if (!args.signInId) await ctx.runMutation(internal.pageRecordings.dropSignIn, { signInId });
+    if (!args.signInId)
+      await ctx.runMutation(internal.library.pageRecordings.dropSignIn, { signInId });
     throw caught;
   }
-  await ctx.runMutation(internal.pageRecordings.signInStarted, {
+  await ctx.runMutation(internal.library.pageRecordings.signInStarted, {
     signInId,
     sessionId: opened.sessionId,
   });

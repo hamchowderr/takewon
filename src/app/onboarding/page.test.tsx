@@ -46,7 +46,12 @@ beforeEach(() => {
   answerQuery(api.integrations.toolkitConnections.list, []);
   answerQuery(api.teamSettings.get, { brand: null, music: null, canEdit: true });
   answerQuery(api.integrations.toolkitConnections.offersOurs, false);
-  answerQuery(api.contentGoals.get, { kinds: [], apps: [], answered: false, canEdit: true });
+  answerQuery(api.storyboards.contentGoals.get, {
+    kinds: [],
+    apps: [],
+    answered: false,
+    canEdit: true,
+  });
 });
 
 const ours = { _id: "c1", ours: true, baseUrl: "https://media.example" };
@@ -108,7 +113,7 @@ describe("teams that set up before", () => {
   });
 
   test("a team that said what it makes goes straight to the dashboard", () => {
-    answerQuery(api.contentGoals.get, {
+    answerQuery(api.storyboards.contentGoals.get, {
       kinds: ["podcast"],
       apps: [],
       answered: true,

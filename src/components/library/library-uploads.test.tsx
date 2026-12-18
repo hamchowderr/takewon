@@ -37,12 +37,12 @@ const EPISODE = {
 };
 
 beforeEach(() => {
-  answerQuery(api.storage.get, STORAGE);
-  answerQuery(api.storage.listUploads, []);
-  answerQuery(api.links.recent, []);
-  actionOf(api.storage.previewLinks).mockResolvedValue([]);
-  actionOf(api.library.previewLinks).mockResolvedValue([]);
-  actionOf(api.storage.startUpload).mockResolvedValue({
+  answerQuery(api.library.storage.get, STORAGE);
+  answerQuery(api.library.storage.listUploads, []);
+  answerQuery(api.library.links.recent, []);
+  actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
+  actionOf(api.library.library.previewLinks).mockResolvedValue([]);
+  actionOf(api.library.storage.startUpload).mockResolvedValue({
     uploadId: "u9",
     uploadUrl: "https://r2.example/put",
   });
@@ -50,7 +50,7 @@ beforeEach(() => {
 
 describe("uploading on the Library", () => {
   test("Upload at the top opens every way in, and Choose files opens the file picker", async () => {
-    answerQuery(api.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
+    answerQuery(api.library.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
     renderInApp(<LibraryView />);
     const input = screen.getByLabelText("Choose files to upload") as HTMLInputElement;
     const clicked = vi.spyOn(input, "click");
@@ -90,7 +90,7 @@ describe("uploading on the Library", () => {
   });
 
   test("the Link and YouTube tiles open the field for a link", async () => {
-    answerQuery(api.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
+    answerQuery(api.library.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
     renderInApp(<LibraryView />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Upload" }));
@@ -102,8 +102,8 @@ describe("uploading on the Library", () => {
   });
 
   test("the window closes once the link is on its way, so the page shows it coming in", async () => {
-    answerQuery(api.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
-    mutationOf(api.links.bringIn).mockResolvedValue(null);
+    answerQuery(api.library.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
+    mutationOf(api.library.links.bringIn).mockResolvedValue(null);
     renderInApp(<LibraryView />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Upload" }));
@@ -114,14 +114,14 @@ describe("uploading on the Library", () => {
       "https://www.tiktok.com/@a/video/1",
     );
     await user.click(screen.getByRole("button", { name: "Bring in" }));
-    expect(mutationOf(api.links.bringIn)).toHaveBeenCalledWith(
+    expect(mutationOf(api.library.links.bringIn)).toHaveBeenCalledWith(
       expect.objectContaining({ url: "https://www.tiktok.com/@a/video/1", forLook: false }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   test("files dropped anywhere on the page go up", async () => {
-    answerQuery(api.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
+    answerQuery(api.library.library.list, { ...EMPTY_LIBRARY, items: [EPISODE] });
     const { container } = renderInApp(<LibraryView />);
     const page = container.querySelector("[data-library-page]")!;
     const files = [new File(["x"], "Podcast 9.mp4", { type: "video/mp4" })];
@@ -132,7 +132,7 @@ describe("uploading on the Library", () => {
     expect(
       await screen.findByRole("progressbar", { name: "Uploading Podcast 9.mp4" }),
     ).toBeInTheDocument();
-    expect(actionOf(api.storage.startUpload)).toHaveBeenCalledWith(
+    expect(actionOf(api.library.storage.startUpload)).toHaveBeenCalledWith(
       expect.objectContaining({ fileName: "Podcast 9.mp4" }),
     );
   });
@@ -149,7 +149,7 @@ describe("uploading on the Library", () => {
   });
 
   test("without a toolkit there is nowhere for files to go, so it says so", () => {
-    answerQuery(api.storage.get, null);
+    answerQuery(api.library.storage.get, null);
     emptyLibrary();
     renderInApp(<LibraryView />);
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();

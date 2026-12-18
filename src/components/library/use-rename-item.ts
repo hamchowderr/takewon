@@ -12,7 +12,7 @@ import { followedMessage } from "./followed";
 
 /** Renaming a library file in place: the name being typed, and saving it when left. */
 export function useRenameItem(itemId: Id<"libraryItems">, title: string) {
-  const rename = useMutation(api.library.rename);
+  const rename = useMutation(api.library.library.rename);
   const [editing, setEditing] = useState<string | null>(null);
   async function save() {
     const next = editing?.trim();

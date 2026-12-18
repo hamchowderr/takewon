@@ -121,7 +121,7 @@ function ItemList({
   columns: Column[];
 }) {
   const router = useRouter();
-  const setRating = useMutation(api.library.setRating);
+  const setRating = useMutation(api.library.library.setRating);
   const on = (column: Column) => columns.includes(column);
   return (
     <div className="-my-2 overflow-x-auto">
@@ -376,7 +376,7 @@ function SearchBox({ typed, onType }: { typed: string; onType: (typed: string) =
   );
 }
 
-type Library = NonNullable<FunctionReturnType<typeof api.library.list>>;
+type Library = NonNullable<FunctionReturnType<typeof api.library.library.list>>;
 
 /** The team's files with their filters, as tiles or a list. */
 function LibraryShelf({
@@ -456,8 +456,8 @@ function LibraryBody({
 export function LibraryView() {
   const team = useActiveTeam();
   const tab = useSearchParams().get("tab") === MADE_TAB ? MADE_TAB : "all";
-  const library = useQuery(api.library.list, { organizationId: team.id });
-  const fill = useMutation(api.library.fill);
+  const library = useQuery(api.library.library.list, { organizationId: team.id });
+  const fill = useMutation(api.library.library.fill);
   const [typed, setTyped] = useState("");
   const [text, setText] = useState("");
   // Files come in right here: the Upload button, a pasted link, or files dropped anywhere.
@@ -475,7 +475,10 @@ export function LibraryView() {
     if (filled === false) void fill({ organizationId: team.id }).catch(() => {});
   }, [filled, fill, team.id]);
 
-  const hits = useQuery(api.library.search, text ? { organizationId: team.id, text } : "skip");
+  const hits = useQuery(
+    api.library.library.search,
+    text ? { organizationId: team.id, text } : "skip",
+  );
   const filters = useLibraryFilters(library);
   const links = useLibraryLinks(team.id, text ? hits : filters.items);
   // An empty library shows one big drop area, which has its own Choose files and link field.

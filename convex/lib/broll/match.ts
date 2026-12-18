@@ -110,7 +110,7 @@ async function stockFor(
 }
 
 export async function matchMoments(ctx: ActionCtx, args: { runStepId: Id<"runSteps"> }) {
-  const loaded = await ctx.runQuery(internal.broll.loadMatch, args);
+  const loaded = await ctx.runQuery(internal.library.broll.loadMatch, args);
   if (!loaded) return;
   try {
     const settings = brollSettings(loaded.input);
@@ -138,9 +138,9 @@ export async function matchMoments(ctx: ActionCtx, args: { runStepId: Id<"runSte
         stock: await stockFor(ctx, sites, moments, video.height > video.width),
       });
     }
-    await ctx.runMutation(internal.broll.startLooking, { runStepId: args.runStepId, work });
+    await ctx.runMutation(internal.library.broll.startLooking, { runStepId: args.runStepId, work });
   } catch (error) {
-    await ctx.runMutation(internal.broll.stop, {
+    await ctx.runMutation(internal.library.broll.stop, {
       runStepId: args.runStepId,
       stage: "match",
       error: error instanceof PickError ? error.message : "Finding B-Roll failed.",

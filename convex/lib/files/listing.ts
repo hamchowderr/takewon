@@ -53,17 +53,17 @@ export async function listFiles(
     },
     Record<string, string>,
   ] = await Promise.all([
-    ctx.runQuery(internal.fileRecords.uploadsAt, {
+    ctx.runQuery(internal.library.fileRecords.uploadsAt, {
       organizationId: args.organizationId,
       keys: objects.map((object) => object.key),
     }),
     // A file that did not come through this app has not been read yet. Hand back what an
     // earlier visit read, and have the toolkit read the rest; they show up as they finish.
-    ctx.runMutation(internal.filesOutside.claimOutside, {
+    ctx.runMutation(internal.library.filesOutside.claimOutside, {
       organizationId: args.organizationId,
       files: toRead,
     }),
-    ctx.runQuery(internal.fileRecords.platformsAt, {
+    ctx.runQuery(internal.library.fileRecords.platformsAt, {
       organizationId: args.organizationId,
       keys: objects.filter((object) => fileFamily(object.key) === "video").map((o) => o.key),
     }),
@@ -71,7 +71,7 @@ export async function listFiles(
   if (outside.fresh.length > 0) {
     await backgroundPool.enqueueActionBatch(
       ctx,
-      internal.files.readOutside,
+      internal.library.files.readOutside,
       outside.fresh.map((file) => ({ organizationId: args.organizationId, ...file })),
     );
   }
@@ -93,7 +93,7 @@ export async function listFiles(
   };
   // The first page is kept, so the next visit shows it at once (savedListing).
   if (!args.token) {
-    await ctx.runMutation(internal.filesOutside.keepListing, {
+    await ctx.runMutation(internal.library.filesOutside.keepListing, {
       organizationId: args.organizationId,
       prefix: args.prefix,
       folders: listing.folders,

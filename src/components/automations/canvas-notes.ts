@@ -25,10 +25,10 @@ const noteIdOf = (id: string) => id.slice(NOTE_PREFIX.length) as Id<"automationN
  * is dragged or resized here, this person's copy wins until the change is saved.
  */
 export function useCanvasNotes(automationId: Id<"automations">) {
-  const saved = useQuery(api.notes.list, { automationId });
-  const add = useMutation(api.notes.add);
-  const update = useMutation(api.notes.update);
-  const remove = useMutation(api.notes.remove);
+  const saved = useQuery(api.storyboards.notes.list, { automationId });
+  const add = useMutation(api.storyboards.notes.add);
+  const update = useMutation(api.storyboards.notes.update);
+  const remove = useMutation(api.storyboards.notes.remove);
   const [local, setLocal] = useState<Record<string, Local>>({});
 
   const noteNodes = useMemo(

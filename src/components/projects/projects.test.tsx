@@ -71,7 +71,7 @@ const project = (over: Record<string, unknown> = {}) => ({
 describe("the Projects list", () => {
   test("asks for the team's projects and explains them when there are none", () => {
     let asked: unknown;
-    answerQuery(api.projects.list, (args: Record<string, unknown>) => {
+    answerQuery(api.storyboards.projects.list, (args: Record<string, unknown>) => {
       asked = args;
       return [];
     });
@@ -86,7 +86,7 @@ describe("the Projects list", () => {
   });
 
   test("shows each project with its package, client and how many slots hold a file", () => {
-    answerQuery(api.projects.list, [
+    answerQuery(api.storyboards.projects.list, [
       listed({
         client: { _id: "k1", name: "Acme" },
         filled: 4,
@@ -115,7 +115,7 @@ describe("making a project", () => {
   test("lists the slots a package will have and makes it for a client", async () => {
     const user = userEvent.setup();
     answerQuery(api.clients.list, [{ _id: "k1", name: "Acme" }]);
-    const create = mutationOf(api.projects.create).mockResolvedValue("p9");
+    const create = mutationOf(api.storyboards.projects.create).mockResolvedValue("p9");
     renderInApp(<NewProjectView clientId="k1" />);
 
     const slots = screen.getByRole("region", { name: "Slots it will have" });
@@ -156,7 +156,7 @@ describe("making a project", () => {
 
 describe("a project's page", () => {
   test("groups the slots by status in the list", () => {
-    answerQuery(api.projects.get, project());
+    answerQuery(api.storyboards.projects.get, project());
     answerQuery(api.clients.list, []);
     renderInApp(<ProjectView projectId={"p1" as never} />);
     expect(screen.getByLabelText("Project name")).toHaveValue("Episode 42");
@@ -173,9 +173,9 @@ describe("a project's page", () => {
 
   test("shows every status as a board column, and dragging a card moves it", async () => {
     const user = userEvent.setup();
-    answerQuery(api.projects.get, project());
+    answerQuery(api.storyboards.projects.get, project());
     answerQuery(api.clients.list, []);
-    const setStatus = mutationOf(api.projects.setStatus);
+    const setStatus = mutationOf(api.storyboards.projects.setStatus);
     renderInApp(<ProjectView projectId={"p1" as never} />);
     await user.click(screen.getByRole("button", { name: "Board" }));
 
@@ -208,7 +208,7 @@ describe("a project's page", () => {
 
   test("opens a slot beside the list, with a file to put in and its status", async () => {
     const user = userEvent.setup();
-    answerQuery(api.projects.get, project({ review: { _id: "r1", status: "open" } }));
+    answerQuery(api.storyboards.projects.get, project({ review: { _id: "r1", status: "open" } }));
     answerQuery(api.clients.list, []);
     answerQuery(api.automations.jobs.outputs, [
       {
@@ -219,8 +219,8 @@ describe("a project's page", () => {
         names: { "https://files.example/ep42_captioned.mp4": "Episode 42 captioned.mp4" },
       },
     ]);
-    const addVersion = mutationOf(api.projects.addVersion);
-    const setStatus = mutationOf(api.projects.setStatus);
+    const addVersion = mutationOf(api.storyboards.projects.addVersion);
+    const setStatus = mutationOf(api.storyboards.projects.setStatus);
     renderInApp(<ProjectView projectId={"p1" as never} />);
 
     await user.click(screen.getByRole("button", { name: /Full episode/ }));
@@ -257,12 +257,12 @@ describe("a project's page", () => {
 
   test("a pasted link goes in as a version; renaming and removing a slot", async () => {
     const user = userEvent.setup();
-    answerQuery(api.projects.get, project());
+    answerQuery(api.storyboards.projects.get, project());
     answerQuery(api.clients.list, []);
     answerQuery(api.automations.jobs.outputs, []);
-    const addVersion = mutationOf(api.projects.addVersion);
-    const rename = mutationOf(api.projects.renameSlot);
-    const remove = mutationOf(api.projects.removeSlot);
+    const addVersion = mutationOf(api.storyboards.projects.addVersion);
+    const rename = mutationOf(api.storyboards.projects.renameSlot);
+    const remove = mutationOf(api.storyboards.projects.removeSlot);
     renderInApp(<ProjectView projectId={"p1" as never} />);
     await user.click(screen.getByRole("button", { name: /Short 1/ }));
     const panel = screen.getByRole("region", { name: "Slot Short 1" });
@@ -286,11 +286,11 @@ describe("a project's page", () => {
 
   test("adds a slot, changes the client, and deletes the project", async () => {
     const user = userEvent.setup();
-    answerQuery(api.projects.get, project());
+    answerQuery(api.storyboards.projects.get, project());
     answerQuery(api.clients.list, [{ _id: "k1", name: "Acme" }]);
-    const addSlot = mutationOf(api.projects.addSlot);
-    const setClient = mutationOf(api.projects.setClient);
-    const remove = mutationOf(api.projects.remove);
+    const addSlot = mutationOf(api.storyboards.projects.addSlot);
+    const setClient = mutationOf(api.storyboards.projects.setClient);
+    const remove = mutationOf(api.storyboards.projects.remove);
     renderInApp(<ProjectView projectId={"p1" as never} />);
 
     await pick(user, screen.getByLabelText("Kind of slot to add"), "Thumbnail");
@@ -307,12 +307,12 @@ describe("a project's page", () => {
   });
 
   test("a member who cannot delete sees no Delete, and a gone project says so", () => {
-    answerQuery(api.projects.get, project({ canDelete: false }));
+    answerQuery(api.storyboards.projects.get, project({ canDelete: false }));
     answerQuery(api.clients.list, []);
     const { unmount } = renderInApp(<ProjectView projectId={"p1" as never} />);
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     unmount();
-    answerQuery(api.projects.get, null);
+    answerQuery(api.storyboards.projects.get, null);
     renderInApp(<ProjectView projectId={"p1" as never} />);
     expect(screen.getByText("This project no longer exists.")).toBeInTheDocument();
   });
@@ -321,11 +321,11 @@ describe("a project's page", () => {
 describe("running an automation on a slot", () => {
   test("starts the picked automation on the slot's file, once it has one", async () => {
     const user = userEvent.setup();
-    answerQuery(api.projects.get, project());
+    answerQuery(api.storyboards.projects.get, project());
     answerQuery(api.clients.list, []);
     answerQuery(api.automations.jobs.outputs, []);
     answerQuery(api.automations.automations.list, [{ _id: "a1", name: "Make the shorts" }]);
-    const runOnSlot = mutationOf(api.projects.runOnSlot);
+    const runOnSlot = mutationOf(api.storyboards.projects.runOnSlot);
     renderInApp(<ProjectView projectId={"p1" as never} />);
 
     // An empty slot has nothing to run on.
@@ -343,7 +343,7 @@ describe("running an automation on a slot", () => {
 
 describe("the tour of a project", () => {
   test("has a place on the page for every part it points at", () => {
-    answerQuery(api.projects.get, project());
+    answerQuery(api.storyboards.projects.get, project());
     answerQuery(api.clients.list, []);
     renderInApp(<ProjectView projectId={"p1" as never} />);
     expect(missingTourTargets(PROJECT_TOUR)).toEqual([]);

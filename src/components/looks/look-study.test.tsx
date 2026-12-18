@@ -109,8 +109,8 @@ function step(input: Record<string, unknown> = {}) {
 
 /** The Library page of the uploaded video Cafe sample.mp4. */
 function libraryVideo(overrides: Record<string, unknown> = {}) {
-  actionOf(api.library.previewLinks).mockResolvedValue([]);
-  answerQuery(api.library.get, {
+  actionOf(api.library.library.previewLinks).mockResolvedValue([]);
+  answerQuery(api.library.library.get, {
     _id: "item_1",
     _creationTime: 0,
     shortId: "V1",
@@ -146,8 +146,8 @@ describe("copying a look", () => {
 
   test("from a video's page in the Library", async () => {
     libraryVideo();
-    answerQuery(api.looks.list, shown());
-    const study = mutationOf(api.looks.study);
+    answerQuery(api.style.looks.list, shown());
+    const study = mutationOf(api.style.looks.study);
     const user = userEvent.setup();
     renderInApp(<LibraryItemView itemId={"item_1" as never} />);
     await user.click(screen.getByRole("button", { name: "Copy its look" }));
@@ -156,8 +156,8 @@ describe("copying a look", () => {
 
   test("the video's study shows on its page, and is saved there", async () => {
     libraryVideo();
-    answerQuery(api.looks.list, shown({ study: STUDY() }));
-    const save = mutationOf(api.looks.save);
+    answerQuery(api.style.looks.list, shown({ study: STUDY() }));
+    const save = mutationOf(api.style.looks.save);
     save.mockResolvedValue({ lookId: "look_1", editStyleId: null });
     const user = userEvent.setup();
     renderInApp(<LibraryItemView itemId={"item_1" as never} />);
@@ -181,8 +181,8 @@ describe("copying a look", () => {
 
   test("the whole edit can be copied too, as a draft edit style", async () => {
     libraryVideo();
-    answerQuery(api.looks.list, shown({ study: STUDY() }));
-    const save = mutationOf(api.looks.save);
+    answerQuery(api.style.looks.list, shown({ study: STUDY() }));
+    const save = mutationOf(api.style.looks.save);
     save.mockResolvedValue({ lookId: "look_1", editStyleId: "saved:s1" });
     const user = userEvent.setup();
     renderInApp(<LibraryItemView itemId={"item_1" as never} />);
@@ -209,7 +209,7 @@ describe("copying a look", () => {
 
   test("someone who cannot change looks sees no copy button on a video", () => {
     libraryVideo();
-    answerQuery(api.looks.list, shown({ canEdit: false }));
+    answerQuery(api.style.looks.list, shown({ canEdit: false }));
     renderInApp(<LibraryItemView itemId={"item_1" as never} />);
     expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Copy its look" })).toBeNull();
@@ -217,15 +217,15 @@ describe("copying a look", () => {
 
   test("a sound file has no look to copy", () => {
     libraryVideo({ kind: "audio", details: { duration: 20, hasVideo: false } });
-    answerQuery(api.looks.list, shown());
+    answerQuery(api.style.looks.list, shown());
     renderInApp(<LibraryItemView itemId={"item_1" as never} />);
     expect(screen.queryByRole("button", { name: "Copy its look" })).toBeNull();
   });
 
   test("inside the step, with no looks yet: pick a video and copy it there", async () => {
-    answerQuery(api.looks.list, shown());
-    answerQuery(api.storage.listUploads, UPLOADS);
-    const study = mutationOf(api.looks.study);
+    answerQuery(api.style.looks.list, shown());
+    answerQuery(api.library.storage.listUploads, UPLOADS);
+    const study = mutationOf(api.style.looks.study);
     const user = userEvent.setup();
     step();
     expect(screen.getByText(/Your team has no saved looks yet/)).toBeInTheDocument();
@@ -238,8 +238,8 @@ describe("copying a look", () => {
   });
 
   test("saving the look inside the step makes the step use it", async () => {
-    answerQuery(api.looks.list, shown({ study: STUDY() }));
-    const save = mutationOf(api.looks.save);
+    answerQuery(api.style.looks.list, shown({ study: STUDY() }));
+    const save = mutationOf(api.style.looks.save);
     save.mockResolvedValue({ lookId: "look_1", editStyleId: null });
     const user = userEvent.setup();
     const onChange = step();
@@ -251,9 +251,9 @@ describe("copying a look", () => {
   });
 
   test("with looks saved, a new one is copied from the step too, and one can be removed", async () => {
-    answerQuery(api.looks.list, shown({ looks: [SAVED] }));
-    answerQuery(api.storage.listUploads, UPLOADS);
-    const remove = mutationOf(api.looks.remove);
+    answerQuery(api.style.looks.list, shown({ looks: [SAVED] }));
+    answerQuery(api.library.storage.listUploads, UPLOADS);
+    const remove = mutationOf(api.style.looks.remove);
     const user = userEvent.setup();
     step();
     expect(screen.getByText(/Copied from Cafe sample\.mp4\./)).toBeInTheDocument();
@@ -265,14 +265,17 @@ describe("copying a look", () => {
   });
 
   test("while it is studied the step says so, and a failure says why", () => {
-    answerQuery(api.looks.list, shown({ study: STUDY({ status: "working", proposal: null }) }));
+    answerQuery(
+      api.style.looks.list,
+      shown({ study: STUDY({ status: "working", proposal: null }) }),
+    );
     step();
     expect(screen.getByText(/Studying Cafe sample\.mp4\./)).toBeInTheDocument();
   });
 
   test("a failed study says why and offers another try", () => {
     answerQuery(
-      api.looks.list,
+      api.style.looks.list,
       shown({
         study: STUDY({
           status: "failed",
@@ -289,7 +292,7 @@ describe("copying a look", () => {
   });
 
   test("someone who cannot change looks is told who can", () => {
-    answerQuery(api.looks.list, shown({ canEdit: false }));
+    answerQuery(api.style.looks.list, shown({ canEdit: false }));
     step();
     expect(
       screen.getByText("A team owner or admin can copy a look from a video."),

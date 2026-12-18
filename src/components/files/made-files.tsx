@@ -28,7 +28,7 @@ import { useActiveTeam } from "@/lib/team-context";
 
 import { MediaPreview, OutputNamesProvider } from "@/components/jobs/media-preview";
 
-type RunOutputs = FunctionReturnType<typeof api.outputs.byRun>["page"][number];
+type RunOutputs = FunctionReturnType<typeof api.library.outputs.byRun>["page"][number];
 type FileGroup = RunOutputs["finished"][number];
 
 const PAGE = 10;
@@ -103,7 +103,7 @@ export function MadeFiles() {
 function ByRun({ automation }: { automation: string }) {
   const team = useActiveTeam();
   const { results, status, loadMore } = usePaginatedQuery(
-    api.outputs.byRun,
+    api.library.outputs.byRun,
     {
       organizationId: team.id,
       ...(automation === ALL ? {} : { automationId: automation as Id<"automations"> }),
@@ -249,7 +249,7 @@ function Group({ group }: { group: FileGroup }) {
 function ByHand() {
   const team = useActiveTeam();
   const { results, status, loadMore } = usePaginatedQuery(
-    api.outputs.byHand,
+    api.library.outputs.byHand,
     { organizationId: team.id },
     { initialNumItems: PAGE },
   );

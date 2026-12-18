@@ -34,18 +34,18 @@ const client = {
   action: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "files:folders") {
+    if (name === "library/files:folders") {
       const prefix = args.prefix as string;
       return [...folders]
         .filter((key) => key.startsWith(prefix) && key.slice(prefix.length).split("/").length === 2)
         .map((key) => ({ key, name: key.slice(prefix.length, -1) }));
     }
-    if (name === "files:createFolder") {
+    if (name === "library/files:createFolder") {
       const key = `${args.prefix}${args.name}/`;
       folders.add(key);
       return key;
     }
-    if (name === "files:list") {
+    if (name === "library/files:list") {
       return {
         bucket: "media",
         folders: [{ key: "Podcasts/", name: "Podcasts" }],
@@ -64,8 +64,9 @@ const client = {
         next: null,
       };
     }
-    if (name === "files:move") return { moved: (args.keys as string[]).length, leftBehind: 0 };
-    if (name === "files:rename") return { moved: 1, leftBehind: 0 };
+    if (name === "library/files:move")
+      return { moved: (args.keys as string[]).length, leftBehind: 0 };
+    if (name === "library/files:rename") return { moved: 1, leftBehind: 0 };
     throw new Error(`No answer for ${name}`);
   },
 };
@@ -96,7 +97,9 @@ describe("folderKey", () => {
 describe("list_folder", () => {
   it("lists one folder of the team's storage", async () => {
     const result = await run(listFolder, { folder: "/" });
-    expect(calls).toEqual([{ name: "files:list", args: { organizationId: "team_1", prefix: "" } }]);
+    expect(calls).toEqual([
+      { name: "library/files:list", args: { organizationId: "team_1", prefix: "" } },
+    ]);
     expect(result).toEqual({
       folder: "",
       folders: ["Podcasts/"],
@@ -114,7 +117,7 @@ describe("make_folder", () => {
       made: ["Podcasts/Raw/", "Podcasts/Raw/2026/"],
     });
     expect(
-      calls.filter((call) => call.name === "files:createFolder").map((call) => call.args),
+      calls.filter((call) => call.name === "library/files:createFolder").map((call) => call.args),
     ).toEqual([
       { organizationId: "team_1", prefix: "Podcasts/", name: "Raw" },
       { organizationId: "team_1", prefix: "Podcasts/Raw/", name: "2026" },
@@ -124,7 +127,7 @@ describe("make_folder", () => {
   it("leaves a folder that already exists alone", async () => {
     const result = await run(makeFolder, { path: "Podcasts" });
     expect(result).toEqual({ folder: "Podcasts/", made: [] });
-    expect(calls.some((call) => call.name === "files:createFolder")).toBe(false);
+    expect(calls.some((call) => call.name === "library/files:createFolder")).toBe(false);
   });
 
   it("refuses to make the top of the bucket", async () => {
@@ -137,7 +140,7 @@ describe("move_files and rename_file", () => {
     const result = await run(moveFiles, { keys: ["episode-12.mp4"], toFolder: "Podcasts/Raw" });
     expect(calls).toEqual([
       {
-        name: "files:move",
+        name: "library/files:move",
         args: { organizationId: "team_1", keys: ["episode-12.mp4"], toFolder: "Podcasts/Raw/" },
       },
     ]);
@@ -148,7 +151,7 @@ describe("move_files and rename_file", () => {
     await run(renameFile, { key: "Podcasts/ep12.mp4", name: "Episode 12.mp4" });
     expect(calls).toEqual([
       {
-        name: "files:rename",
+        name: "library/files:rename",
         args: { organizationId: "team_1", key: "Podcasts/ep12.mp4", name: "Episode 12.mp4" },
       },
     ]);

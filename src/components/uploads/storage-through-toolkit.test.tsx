@@ -74,8 +74,8 @@ describe("connecting a toolkit", () => {
 
 describe("before a toolkit is connected", () => {
   test("Uploads points to the toolkit, with no storage form", () => {
-    answerQuery(api.storage.get, null);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.get, null);
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<LibraryView />);
     expect(screen.getByText(/go to your toolkit's own storage/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Go to your toolkit" }).getAttribute("href")).toBe("/");
@@ -84,8 +84,8 @@ describe("before a toolkit is connected", () => {
   });
 
   test("Files points to the toolkit too", () => {
-    answerQuery(api.storage.get, null);
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.get, null);
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<FilesView />);
     expect(screen.getByRole("link", { name: "Go to your toolkit" })).toBeTruthy();
   });
@@ -93,14 +93,14 @@ describe("before a toolkit is connected", () => {
 
 describe("once connected", () => {
   test("Files opens on the team's own files, never the shared bucket's name", async () => {
-    answerQuery(api.storage.get, {
+    answerQuery(api.library.storage.get, {
       bucket: "takewon",
       publicUrl: null,
       baseUrl: "https://toolkit.example",
     });
-    answerQuery(api.storage.listUploads, []);
-    answerQuery(api.files.detailsIn, []);
-    actionOf(api.files.list).mockResolvedValue({
+    answerQuery(api.library.storage.listUploads, []);
+    answerQuery(api.library.files.detailsIn, []);
+    actionOf(api.library.files.list).mockResolvedValue({
       bucket: "takewon",
       folders: [{ key: "Finished/", name: "Finished" }],
       files: [],
@@ -109,7 +109,7 @@ describe("once connected", () => {
     renderInApp(<FilesView />);
     expect(await screen.findByRole("button", { name: "Your files" })).toBeTruthy();
     expect(await screen.findByText("Finished")).toBeTruthy();
-    expect(actionOf(api.files.list)).toHaveBeenCalledWith({
+    expect(actionOf(api.library.files.list)).toHaveBeenCalledWith({
       organizationId: expect.any(String),
       prefix: "",
     });
@@ -117,12 +117,12 @@ describe("once connected", () => {
   });
 
   test("the Library offers uploads without the shared bucket's name or a way to change storage", async () => {
-    answerQuery(api.storage.get, {
+    answerQuery(api.library.storage.get, {
       bucket: "takewon",
       publicUrl: null,
       baseUrl: "https://toolkit.example",
     });
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.listUploads, []);
     renderInApp(<LibraryView />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Choose files" })).toBeTruthy());
     // An empty Library offers uploads once, in its drop area, not again at the top.

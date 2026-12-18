@@ -36,7 +36,7 @@ function StoryboardBoard({
   actions?: ReactNode;
   fill?: boolean;
 }) {
-  const setDetails = useMutation(api.storyboards.setDetails);
+  const setDetails = useMutation(api.storyboards.storyboards.setDetails);
   const [view, setView] = useState<"board" | "script">("board");
   const [picked, setPicked] = useState<Id<"storyboardChapters"> | null>(null);
   const [openTake, setOpenTake] = useState<string | null>(null);
@@ -164,7 +164,7 @@ export function StoryboardView({
   projectId: Id<"projects">;
   organizationId: string;
 }) {
-  const board = useQuery(api.storyboards.get, { projectId });
+  const board = useQuery(api.storyboards.storyboards.get, { projectId });
   if (board === undefined) return <Skeleton className="h-96 rounded-xl" />;
   if (board === null) {
     return <StartStoryboard projectId={projectId} organizationId={organizationId} />;
@@ -179,7 +179,7 @@ export function StoryboardView({
 
 /** Drafts the upload's storyboard again from its transcript, after asking. */
 function DraftAgain({ libraryItemId }: { libraryItemId: Id<"libraryItems"> }) {
-  const again = useMutation(api.storyboards.draftAgain);
+  const again = useMutation(api.storyboards.storyboards.draftAgain);
   const [asking, setAsking] = useState(false);
   async function go() {
     try {
@@ -223,7 +223,7 @@ export function UploadStoryboard({
   libraryItemId: Id<"libraryItems">;
   transcribed: boolean;
 }) {
-  const board = useQuery(api.storyboards.forUpload, { libraryItemId });
+  const board = useQuery(api.storyboards.storyboards.forUpload, { libraryItemId });
   if (board === undefined) return <Skeleton className="h-96 rounded-xl" />;
   if (board === null) {
     return (

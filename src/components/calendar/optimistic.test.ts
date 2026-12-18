@@ -70,76 +70,87 @@ const rangeOf = (posts: unknown[], dues: unknown[] = []) => ({
 describe("a drop shows where it lands before the server answers", () => {
   test("a post dragged to another day moves there, keeping the days in order", () => {
     const { store, read } = localStore([
-      [api.calendar.range, NOVEMBER, rangeOf([post("a", 1100), post("b", 1500)])],
-      [api.calendar.waiting, ORG, { posts: [], deliverables: [] }],
+      [api.storyboards.calendar.range, NOVEMBER, rangeOf([post("a", 1100), post("b", 1500)])],
+      [api.storyboards.calendar.waiting, ORG, { posts: [], deliverables: [] }],
     ]);
     movePostLocally(store, { postId: "a" as never, at: 1700 });
-    expect(read(api.calendar.range).posts.map((entry) => entry._id)).toEqual(["b", "a"]);
-    expect(read(api.calendar.range).posts[1]).toMatchObject({ at: 1700 });
+    expect(read(api.storyboards.calendar.range).posts.map((entry) => entry._id)).toEqual([
+      "b",
+      "a",
+    ]);
+    expect(read(api.storyboards.calendar.range).posts[1]).toMatchObject({ at: 1700 });
   });
 
   test("a post from the side list lands on the calendar, and back again", () => {
     const { store, read } = localStore([
-      [api.calendar.range, NOVEMBER, rangeOf([])],
-      [api.calendar.waiting, ORG, { posts: [post("q", null, { queued: true })], deliverables: [] }],
+      [api.storyboards.calendar.range, NOVEMBER, rangeOf([])],
+      [
+        api.storyboards.calendar.waiting,
+        ORG,
+        { posts: [post("q", null, { queued: true })], deliverables: [] },
+      ],
     ]);
     movePostLocally(store, { postId: "q" as never, at: 1200 });
-    expect(read(api.calendar.range).posts).toEqual([
+    expect(read(api.storyboards.calendar.range).posts).toEqual([
       expect.objectContaining({ _id: "q", at: 1200, queued: false }),
     ]);
-    expect(read(api.calendar.waiting).posts).toEqual([]);
+    expect(read(api.storyboards.calendar.waiting).posts).toEqual([]);
 
     movePostLocally(store, { postId: "q" as never, at: null });
-    expect(read(api.calendar.range).posts).toEqual([]);
-    expect(read(api.calendar.waiting).posts).toEqual([
+    expect(read(api.storyboards.calendar.range).posts).toEqual([]);
+    expect(read(api.storyboards.calendar.waiting).posts).toEqual([
       expect.objectContaining({ _id: "q", at: null }),
     ]);
   });
 
   test("a post moved past the month leaves it and joins the next one held", () => {
     const { store, read } = localStore([
-      [api.calendar.range, NOVEMBER, rangeOf([post("a", 1100)])],
-      [api.calendar.range, DECEMBER, rangeOf([])],
+      [api.storyboards.calendar.range, NOVEMBER, rangeOf([post("a", 1100)])],
+      [api.storyboards.calendar.range, DECEMBER, rangeOf([])],
     ]);
     movePostLocally(store, { postId: "a" as never, at: 2500 });
-    expect(read(api.calendar.range, 0).posts).toEqual([]);
-    expect(read(api.calendar.range, 1).posts.map((entry) => entry._id)).toEqual(["a"]);
+    expect(read(api.storyboards.calendar.range, 0).posts).toEqual([]);
+    expect(read(api.storyboards.calendar.range, 1).posts.map((entry) => entry._id)).toEqual(["a"]);
   });
 
   test("a view of one client's calendar only takes that client's posts", () => {
     const { store, read } = localStore([
-      [api.calendar.range, NOVEMBER, rangeOf([post("a", 1100, { client: { _id: "c1" } })])],
-      [api.calendar.range, { ...NOVEMBER, clientId: "c2" }, rangeOf([])],
+      [
+        api.storyboards.calendar.range,
+        NOVEMBER,
+        rangeOf([post("a", 1100, { client: { _id: "c1" } })]),
+      ],
+      [api.storyboards.calendar.range, { ...NOVEMBER, clientId: "c2" }, rangeOf([])],
     ]);
     movePostLocally(store, { postId: "a" as never, at: 1300 });
-    expect(read(api.calendar.range, 0).posts.map((entry) => entry._id)).toEqual(["a"]);
-    expect(read(api.calendar.range, 1).posts).toEqual([]);
+    expect(read(api.storyboards.calendar.range, 0).posts.map((entry) => entry._id)).toEqual(["a"]);
+    expect(read(api.storyboards.calendar.range, 1).posts).toEqual([]);
   });
 
   test("a project slot is given a due date, moved, and cleared", () => {
     const { store, read } = localStore([
-      [api.calendar.range, NOVEMBER, rangeOf([], [])],
-      [api.calendar.waiting, ORG, { posts: [], deliverables: [due("s1", null)] }],
+      [api.storyboards.calendar.range, NOVEMBER, rangeOf([], [])],
+      [api.storyboards.calendar.waiting, ORG, { posts: [], deliverables: [due("s1", null)] }],
     ]);
     setDueLocally(store, { deliverableId: "s1" as never, dueAt: 1400 });
-    expect(read(api.calendar.range).due).toEqual([
+    expect(read(api.storyboards.calendar.range).due).toEqual([
       expect.objectContaining({ _id: "s1", dueAt: 1400 }),
     ]);
-    expect(read(api.calendar.waiting).deliverables).toEqual([]);
+    expect(read(api.storyboards.calendar.waiting).deliverables).toEqual([]);
 
     setDueLocally(store, { deliverableId: "s1" as never, dueAt: null });
-    expect(read(api.calendar.range).due).toEqual([]);
-    expect(read(api.calendar.waiting).deliverables).toEqual([
+    expect(read(api.storyboards.calendar.range).due).toEqual([]);
+    expect(read(api.storyboards.calendar.waiting).deliverables).toEqual([
       expect.objectContaining({ _id: "s1", dueAt: null }),
     ]);
   });
 
   test("something the page does not hold is left alone", () => {
     const { store, read } = localStore([
-      [api.calendar.range, NOVEMBER, rangeOf([post("a", 1100)])],
+      [api.storyboards.calendar.range, NOVEMBER, rangeOf([post("a", 1100)])],
     ]);
     movePostLocally(store, { postId: "gone" as never, at: 1200 });
     setDueLocally(store, { deliverableId: "gone" as never, dueAt: 1200 });
-    expect(read(api.calendar.range).posts.map((entry) => entry._id)).toEqual(["a"]);
+    expect(read(api.storyboards.calendar.range).posts.map((entry) => entry._id)).toEqual(["a"]);
   });
 });

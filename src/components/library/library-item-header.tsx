@@ -20,7 +20,7 @@ import { RunMenu, Title } from "./library-item-facts";
 import { StoredElsewhere } from "./stored-elsewhere";
 import { type Work, WorkRow } from "./work-status";
 
-type Item = NonNullable<FunctionReturnType<typeof api.library.get>>;
+type Item = NonNullable<FunctionReturnType<typeof api.library.library.get>>;
 
 /**
  * Two rows, as an asset page in Frame.io or Air: the name with its actions, then what it
@@ -71,7 +71,7 @@ function ItemActions({
   teamId: string;
   onDelete: () => void;
 }) {
-  const linkFor = useAction(api.storage.linkFor);
+  const linkFor = useAction(api.library.storage.linkFor);
   async function copyLink(uploadId: Id<"uploads">) {
     try {
       await navigator.clipboard.writeText(await linkFor({ uploadId }));

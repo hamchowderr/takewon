@@ -32,7 +32,7 @@ function Host() {
 }
 
 const picker = (canUseMine: boolean) =>
-  answerQuery(api.brandKits.picker, { canUseMine, you: "u1", people: [] });
+  answerQuery(api.style.brandKits.picker, { canUseMine, you: "u1", people: [] });
 
 describe("On this upload", () => {
   test("names the kinds of file in words", () => {

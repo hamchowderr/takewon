@@ -36,8 +36,8 @@ export function UploadEditStyle({
   value: UploadStyle;
   onChange: (value: UploadStyle) => void;
 }) {
-  const library = useQuery(api.styleLibrary.list, { organizationId });
-  const teamDefault = useQuery(api.editStyleDefault.get, { organizationId })?.style ?? null;
+  const library = useQuery(api.style.styleLibrary.list, { organizationId });
+  const teamDefault = useQuery(api.style.editStyleDefault.get, { organizationId })?.style ?? null;
   const styles = (library?.entries ?? BUILTIN_EDIT_STYLES).filter(
     (entry) => entry.kind === "edit_style" && entry.status === "approved",
   );

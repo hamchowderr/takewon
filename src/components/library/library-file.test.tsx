@@ -23,12 +23,12 @@ beforeEach(setUpLibrary);
 
 describe("a library file", () => {
   beforeEach(() => {
-    answerQuery(api.library.get, DETAIL);
+    answerQuery(api.library.library.get, DETAIL);
     answerQuery(api.automations.automations.list, [{ _id: "a1", name: "Podcast clips" }]);
   });
 
   test("the automations that ran on it are in a Runs tab with their count", () => {
-    answerQuery(api.library.runsOnFile, {
+    answerQuery(api.library.library.runsOnFile, {
       itemId: "i1",
       runs: [
         {
@@ -57,7 +57,7 @@ describe("a library file", () => {
   });
 
   test("a file an automation made has no Runs tab", () => {
-    answerQuery(api.library.runsOnFile, null);
+    answerQuery(api.library.library.runsOnFile, null);
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     expect(screen.queryByRole("tab", { name: /^Runs/ })).toBeNull();
   });
@@ -87,7 +87,7 @@ describe("a library file", () => {
         parent: { _id: "i1", shortId: "V1", title: "Episode 4" },
         thumbnail: { platform, version },
       });
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       children: [
         CLIP,
@@ -115,7 +115,7 @@ describe("a library file", () => {
   });
 
   test("shows the words as SRT or VTT, ready to copy", async () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       pieces: [
         {
@@ -191,7 +191,7 @@ describe("a library file", () => {
   });
 
   test("no SRT or download until there are words", () => {
-    answerQuery(api.library.get, { ...DETAIL, searchable: "working", pieces: [] });
+    answerQuery(api.library.library.get, { ...DETAIL, searchable: "working", pieces: [] });
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
     expect(screen.queryByRole("radio", { name: "SRT" })).toBeNull();
@@ -210,7 +210,7 @@ describe("a library file", () => {
 
   test("says which client a file is for, and changes it", async () => {
     answerQuery(api.clients.list, [ACME]);
-    answerQuery(api.library.get, { ...DETAIL, client: ACME });
+    answerQuery(api.library.library.get, { ...DETAIL, client: ACME });
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openWords();
     openItemTab("Details");
@@ -218,7 +218,7 @@ describe("a library file", () => {
     expect(picker).toHaveTextContent("Acme Coffee");
     await pick(userEvent.setup(), picker, "Your team");
     await waitFor(() =>
-      expect(mutationOf(api.library.setClient)).toHaveBeenCalledWith({
+      expect(mutationOf(api.library.library.setClient)).toHaveBeenCalledWith({
         itemId: "i1",
         clientId: null,
       }),
@@ -234,7 +234,7 @@ describe("a library file", () => {
     await user.type(box, "  Fast cuts. Keep the pricing story whole. ");
     fireEvent.blur(box);
     await waitFor(() =>
-      expect(mutationOf(api.library.setBrief)).toHaveBeenCalledWith({
+      expect(mutationOf(api.library.library.setBrief)).toHaveBeenCalledWith({
         itemId: "i1",
         brief: "Fast cuts. Keep the pricing story whole.",
       }),
@@ -243,7 +243,7 @@ describe("a library file", () => {
   });
 
   test("a clip without its own brief says whose brief it follows", () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       ...CLIP,
       details: DETAIL.details,
@@ -260,7 +260,7 @@ describe("a library file", () => {
   });
 
   test("a picture has no brief", () => {
-    answerQuery(api.library.get, { ...DETAIL, kind: "image", details: null });
+    answerQuery(api.library.library.get, { ...DETAIL, kind: "image", details: null });
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     openItemTab("Details");
     expect(screen.queryByRole("textbox", { name: "Brief" })).toBeNull();

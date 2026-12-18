@@ -33,8 +33,8 @@ export const EXAMPLE_FRAME = "/examples/captions/plain.mp4";
  */
 function useOwnFrame(): { src: string; own: boolean } | null {
   const team = useActiveTeam();
-  const uploads = useQuery(api.storage.listUploads, { organizationId: team.id });
-  const previewLinks = useAction(api.storage.previewLinks);
+  const uploads = useQuery(api.library.storage.listUploads, { organizationId: team.id });
+  const previewLinks = useAction(api.library.storage.previewLinks);
   const latest = useMemo(
     () =>
       uploads?.find(

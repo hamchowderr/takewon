@@ -19,7 +19,9 @@ const LOOK_EVERY_MS = 15_000;
 /** A file that fails this many times in a row is left until the app restarts. */
 const TRIES = 3;
 
-type FromComputer = NonNullable<FunctionArgs<typeof api.storage.startUpload>["fromComputer"]>;
+type FromComputer = NonNullable<
+  FunctionArgs<typeof api.library.storage.startUpload>["fromComputer"]
+>;
 
 /** Whether the backend refused a file because the team already has one just like it. */
 function alreadyIn(caught: unknown): boolean {
@@ -43,9 +45,9 @@ export function storageFolder(prefix: string, inside: string): string {
  * nothing. In a browser it does nothing at all.
  */
 export function LocalFolders() {
-  const startUpload = useAction(api.files.startUpload);
-  const startUploadsUpload = useAction(api.storage.startUpload);
-  const finishUpload = useMutation(api.storage.finishUpload);
+  const startUpload = useAction(api.library.files.startUpload);
+  const startUploadsUpload = useAction(api.library.storage.startUpload);
+  const finishUpload = useMutation(api.library.storage.finishUpload);
   const fromDisk = useSendFromDisk();
   const calls = useRef({ startUpload, startUploadsUpload, finishUpload, fromDisk });
   useEffect(() => {

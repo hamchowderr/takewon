@@ -41,8 +41,8 @@ const AUTOMATIONS = [
 
 function show(runs: unknown, byHand: unknown = []) {
   answerQuery(api.automations.automations.list, AUTOMATIONS);
-  answerQuery(api.outputs.byRun, runs);
-  answerQuery(api.outputs.byHand, byHand);
+  answerQuery(api.library.outputs.byRun, runs);
+  answerQuery(api.library.outputs.byHand, byHand);
   renderInApp(<MadeFiles />);
 }
 

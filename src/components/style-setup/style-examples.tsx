@@ -26,7 +26,7 @@ function Studying({
   onNothing: () => void;
 }) {
   const team = useActiveTeam();
-  const shown = useQuery(api.styleSetup.examples, { organizationId: team.id, batch });
+  const shown = useQuery(api.style.styleSetup.examples, { organizationId: team.id, batch });
 
   useEffect(() => {
     if (!shown?.finished) return;
@@ -68,8 +68,8 @@ export function FromExamples({
   onNothing: () => void;
 }) {
   const team = useActiveTeam();
-  const uploads = useQuery(api.storage.listUploads, { organizationId: team.id });
-  const studyExamples = useMutation(api.styleSetup.studyExamples);
+  const uploads = useQuery(api.library.storage.listUploads, { organizationId: team.id });
+  const studyExamples = useMutation(api.style.styleSetup.studyExamples);
   const [picked, setPicked] = useState<string[]>([]);
   const [batch, setBatch] = useState<string | null>(null);
   const [pending, setPending] = useState(false);

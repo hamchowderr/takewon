@@ -50,13 +50,13 @@ function inApp(handle: (command: string, args: Record<string, unknown>) => unkno
 
 beforeEach(() => {
   window.localStorage.clear();
-  answerQuery(api.storage.get, STORAGE);
-  actionOf(api.storage.previewLinks).mockResolvedValue([]);
-  actionOf(api.storage.signUploadParts).mockImplementation(
+  answerQuery(api.library.storage.get, STORAGE);
+  actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
+  actionOf(api.library.storage.signUploadParts).mockImplementation(
     async ({ partNumbers }: { partNumbers: number[] }) =>
       partNumbers.map((partNumber) => ({ partNumber, url: `https://r2.example/p${partNumber}` })),
   );
-  actionOf(api.storage.completeUploadParts).mockResolvedValue(null);
+  actionOf(api.library.storage.completeUploadParts).mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -65,8 +65,8 @@ afterEach(() => {
 
 describe("uploading in the desktop app", () => {
   test("chooses files in the computer's picker and sends them from disk", async () => {
-    answerQuery(api.storage.listUploads, [row("u9", "Keynote.mov", "uploading")]);
-    actionOf(api.storage.startUpload).mockResolvedValue({
+    answerQuery(api.library.storage.listUploads, [row("u9", "Keynote.mov", "uploading")]);
+    actionOf(api.library.storage.startUpload).mockResolvedValue({
       uploadId: "u9",
       uploadUrl: null,
       parts: PLAN,
@@ -83,9 +83,9 @@ describe("uploading in the desktop app", () => {
     fireEvent.click(screen.getByRole("button", { name: "Choose files" }));
 
     await waitFor(() =>
-      expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "u9" }),
+      expect(mutationOf(api.library.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "u9" }),
     );
-    expect(actionOf(api.storage.startUpload)).toHaveBeenCalledWith(
+    expect(actionOf(api.library.storage.startUpload)).toHaveBeenCalledWith(
       expect.objectContaining({ fileName: "Keynote.mov", contentType: "video/quicktime" }),
     );
     expect(invoke).toHaveBeenCalledWith("begin_upload", {
@@ -98,7 +98,7 @@ describe("uploading in the desktop app", () => {
   });
 
   test("an upload that stopped is listed to carry on, and carries on from where it got to", async () => {
-    answerQuery(api.storage.listUploads, [
+    answerQuery(api.library.storage.listUploads, [
       row("u9", "Keynote.mov", "uploading"),
       row("u1", "Older.mp4", "ready"),
     ]);
@@ -117,7 +117,7 @@ describe("uploading in the desktop app", () => {
     fireEvent.click(within(list).getByRole("button", { name: "Carry on" }));
 
     await waitFor(() =>
-      expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "u9" }),
+      expect(mutationOf(api.library.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "u9" }),
     );
     // Only the parts the bucket didn't have yet.
     expect(
@@ -126,7 +126,7 @@ describe("uploading in the desktop app", () => {
       { uploadId: "u9", partNumber: 3, url: "https://r2.example/p3" },
       { uploadId: "u9", partNumber: 4, url: "https://r2.example/p4" },
     ]);
-    expect(actionOf(api.storage.completeUploadParts)).toHaveBeenCalledWith({
+    expect(actionOf(api.library.storage.completeUploadParts)).toHaveBeenCalledWith({
       uploadId: "u9",
       parts: [1, 2, 3, 4].map((partNumber) => ({ partNumber, etag: `"e${partNumber}"` })),
     });
@@ -141,8 +141,8 @@ describe("uploading in the desktop app", () => {
       timeout: 10000,
     },
     async () => {
-      answerQuery(api.storage.listUploads, [row("u9", "Keynote.mov", "uploading")]);
-      actionOf(api.storage.startUpload).mockResolvedValue({
+      answerQuery(api.library.storage.listUploads, [row("u9", "Keynote.mov", "uploading")]);
+      actionOf(api.library.storage.startUpload).mockResolvedValue({
         uploadId: "u9",
         uploadUrl: null,
         parts: PLAN,
@@ -172,14 +172,14 @@ describe("uploading in the desktop app", () => {
         // A failing part is tried three times, a second and then two apart.
         { timeout: 5000 },
       );
-      expect(mutationOf(api.storage.removeUpload)).not.toHaveBeenCalled();
-      expect(actionOf(api.storage.cancelUpload)).not.toHaveBeenCalled();
+      expect(mutationOf(api.library.storage.removeUpload)).not.toHaveBeenCalled();
+      expect(actionOf(api.library.storage.cancelUpload)).not.toHaveBeenCalled();
       expect(await screen.findByRole("region", { name: "Stopped uploads" })).toBeVisible();
     },
   );
 
   test("a browser, or an app too old for its own picker, uses the page's file input", async () => {
-    answerQuery(api.storage.listUploads, []);
+    answerQuery(api.library.storage.listUploads, []);
     inApp((command) => (command === "choose_files" ? new Error("not allowed") : []));
     renderInApp(<LibraryView />);
     const input = screen.getByLabelText("Choose files to upload") as HTMLInputElement;
@@ -191,19 +191,19 @@ describe("uploading in the desktop app", () => {
   test("the Files page's Upload sends from disk too, into the folder that's open", async () => {
     place.pathname = "/files";
     place.search = "";
-    answerQuery(api.files.detailsIn, []);
-    answerQuery(api.files.savedListing, null);
-    actionOf(api.files.list).mockResolvedValue({
+    answerQuery(api.library.files.detailsIn, []);
+    answerQuery(api.library.files.savedListing, null);
+    actionOf(api.library.files.list).mockResolvedValue({
       bucket: "takewon",
       folders: [],
       files: [],
       next: null,
     });
     answerQuery(api.automations.automations.list, []);
-    answerQuery(api.outputs.byRun, []);
-    answerQuery(api.outputs.byHand, []);
-    answerQuery(api.storage.listUploads, [row("u9", "Keynote.mov", "uploading")]);
-    actionOf(api.files.startUpload).mockResolvedValue({
+    answerQuery(api.library.outputs.byRun, []);
+    answerQuery(api.library.outputs.byHand, []);
+    answerQuery(api.library.storage.listUploads, [row("u9", "Keynote.mov", "uploading")]);
+    actionOf(api.library.files.startUpload).mockResolvedValue({
       uploadId: "u9",
       uploadUrl: null,
       parts: PLAN,
@@ -219,7 +219,7 @@ describe("uploading in the desktop app", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Upload" }));
 
     await waitFor(() =>
-      expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "u9" }),
+      expect(mutationOf(api.library.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "u9" }),
     );
     expect(invoke.mock.calls.some(([command]) => command === "choose_files")).toBe(true);
     expect(invoke.mock.calls.filter(([command]) => command === "send_part")).toHaveLength(4);

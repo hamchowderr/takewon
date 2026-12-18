@@ -60,7 +60,7 @@ export async function stockKeysFor(
   const saved =
     getEdition() === "hosted"
       ? { pixabay: null, pexels: null }
-      : await ctx.runQuery(internal.broll.teamKeys, { organizationId });
+      : await ctx.runQuery(internal.library.broll.teamKeys, { organizationId });
   const keys: Partial<Record<StockSite, string>> = {};
   for (const site of ["pixabay", "pexels"] as const) {
     const own = saved[site];
@@ -98,7 +98,7 @@ export async function searchStock(
   tall: boolean,
 ): Promise<StockHit[]> {
   const query = `${stockQuery(words)}${tall ? " |tall" : ""}`;
-  const kept = await ctx.runQuery(internal.broll.keptSearch, { site, query });
+  const kept = await ctx.runQuery(internal.library.broll.keptSearch, { site, query });
   if (kept) return kept;
   let hits: StockHit[] = [];
   try {
@@ -115,6 +115,6 @@ export async function searchStock(
   } catch {
     return [];
   }
-  await ctx.runMutation(internal.broll.keepSearch, { site, query, hits });
+  await ctx.runMutation(internal.library.broll.keepSearch, { site, query, hits });
   return hits;
 }

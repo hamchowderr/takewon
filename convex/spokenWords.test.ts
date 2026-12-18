@@ -26,13 +26,13 @@ function talk(count: number): Word[] {
   }));
 }
 
-type SaveWordsArgs = FunctionArgs<typeof internal.moments.saveWords>;
+type SaveWordsArgs = FunctionArgs<typeof internal.library.moments.saveWords>;
 
 // keepWords only calls moments.saveWords, so the test backend stands in for an action.
 function actionCtx(t: ReturnType<typeof backend>) {
   return {
     runMutation: (_ref: unknown, args: SaveWordsArgs) =>
-      t.mutation(internal.moments.saveWords, args),
+      t.mutation(internal.library.moments.saveWords, args),
   } as unknown as ActionCtx;
 }
 
@@ -79,7 +79,7 @@ describe("a video's spoken words", () => {
 
   test("a video with a part missing counts as not heard", async () => {
     const t = backend();
-    await t.mutation(internal.moments.saveWords, {
+    await t.mutation(internal.library.moments.saveWords, {
       organizationId: TEAM,
       source: VIDEO,
       duration: 10,

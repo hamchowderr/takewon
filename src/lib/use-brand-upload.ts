@@ -17,10 +17,10 @@ import { useSendFile } from "@/lib/send-file";
  */
 export function useBrandUpload() {
   const team = useActiveTeam();
-  const startUpload = useAction(api.storage.startUpload);
+  const startUpload = useAction(api.library.storage.startUpload);
   const sendFile = useSendFile();
-  const finishUpload = useMutation(api.storage.finishUpload);
-  const removeUpload = useMutation(api.storage.removeUpload);
+  const finishUpload = useMutation(api.library.storage.finishUpload);
+  const removeUpload = useMutation(api.library.storage.removeUpload);
   const [busy, setBusy] = useState(false);
 
   async function send(file: File): Promise<string | null> {
@@ -60,7 +60,7 @@ export function useBrandUpload() {
  * for a pointer to one of the team's uploads. Null until there is one.
  */
 export function useFileLink(value: string | undefined): string | null {
-  const linkFor = useAction(api.storage.linkFor);
+  const linkFor = useAction(api.library.storage.linkFor);
   // Part of an upload plays from the upload's link, cut to its stretch by `#t=start,end`.
   const clip = readClipRef(value);
   const uploadId = readUploadRef(value) ?? clip?.uploadId ?? null;

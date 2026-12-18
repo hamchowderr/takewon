@@ -31,7 +31,7 @@ import { PickList } from "@/components/ui/pick-list";
 import { useRenameItem } from "./use-rename-item";
 
 export function TagEditor({ itemId, tags }: { itemId: Id<"libraryItems">; tags: string[] }) {
-  const setTags = useMutation(api.library.setTags);
+  const setTags = useMutation(api.library.library.setTags);
   const [typed, setTyped] = useState("");
   async function save(next: string[]) {
     try {
@@ -113,7 +113,7 @@ export function Title({ itemId, title }: { itemId: Id<"libraryItems">; title: st
 
 export function RunMenu({ itemId, teamId }: { itemId: Id<"libraryItems">; teamId: string }) {
   const automations = useQuery(api.automations.automations.list, { organizationId: teamId });
-  const runAutomation = useAction(api.library.runAutomation);
+  const runAutomation = useAction(api.library.library.runAutomation);
   const router = useRouter();
   const [running, setRunning] = useState(false);
   async function run(automationId: Id<"automations">, name: string) {
@@ -178,7 +178,7 @@ export function ClientFact({
   client: { _id: Id<"clients">; name: string } | null;
 }) {
   const clients = useQuery(api.clients.list, { organizationId: teamId });
-  const setClient = useMutation(api.library.setClient);
+  const setClient = useMutation(api.library.library.setClient);
   if (!clients || clients.length === 0) return null;
 
   async function onChange(value: string) {
@@ -239,7 +239,7 @@ export function BrollUse({
     usable: boolean;
   };
 }) {
-  const setUse = useMutation(api.broll.setUse);
+  const setUse = useMutation(api.library.broll.setUse);
   const note =
     broll.use !== "auto"
       ? broll.usable

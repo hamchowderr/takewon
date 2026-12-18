@@ -65,12 +65,12 @@ describe("what the agent is told is on screen", () => {
 
   test("a project counts its deliverables by status", async () => {
     const { team, maya } = await setUp();
-    const projectId = await maya.as.mutation(api.projects.create, {
+    const projectId = await maya.as.mutation(api.storyboards.projects.create, {
       organizationId: team,
       name: "Episode 12",
       package: "youtube_video",
     });
-    const slots = (await maya.as.query(api.projects.get, { projectId }))!.slots.length;
+    const slots = (await maya.as.query(api.storyboards.projects.get, { projectId }))!.slots.length;
     const text = await maya.as.query(api.agent.agentScreen.describe, {
       organizationId: team,
       kind: "project",

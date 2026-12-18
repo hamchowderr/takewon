@@ -81,9 +81,9 @@ export function ContentGoalsFlow({
   hasToolkit?: boolean;
   onFinish: () => void;
 }) {
-  const saved = useQuery(api.contentGoals.get, { organizationId });
-  const save = useMutation(api.contentGoals.save);
-  const turnOn = useMutation(api.contentGoals.turnOn);
+  const saved = useQuery(api.storyboards.contentGoals.get, { organizationId });
+  const save = useMutation(api.storyboards.contentGoals.save);
+  const turnOn = useMutation(api.storyboards.contentGoals.turnOn);
   const [stage, setStage] = useState<Stage>("kinds");
   const [kinds, setKinds] = useState<string[] | null>(null);
   const [apps, setApps] = useState<PostingAppId[] | null>(null);

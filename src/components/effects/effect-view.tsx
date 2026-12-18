@@ -74,7 +74,7 @@ function StylePieces({ ids }: { ids: string[] }) {
   );
 }
 
-type Preview = FunctionReturnType<typeof api.stylePreviews.latest>;
+type Preview = FunctionReturnType<typeof api.style.stylePreviews.latest>;
 
 /** What the preview shows: loading, drawing, the finished video, or nothing yet. */
 function PreviewPicture({
@@ -126,8 +126,11 @@ export function previewNote(preview: Preview | undefined, old: boolean): string 
  */
 function EffectPreview({ entry }: { entry: StyleEntry }) {
   const team = useActiveTeam();
-  const preview = useQuery(api.stylePreviews.latest, { organizationId: team.id, id: entry.id });
-  const make = useMutation(api.stylePreviews.make);
+  const preview = useQuery(api.style.stylePreviews.latest, {
+    organizationId: team.id,
+    id: entry.id,
+  });
+  const make = useMutation(api.style.stylePreviews.make);
   const [asking, setAsking] = useState(false);
   if (!previewPlan(entry, "https://check.example").ok) return null;
 
@@ -170,9 +173,9 @@ function EffectPreview({ entry }: { entry: StyleEntry }) {
 function DraftBar({ entry }: { entry: StyleEntry }) {
   const team = useActiveTeam();
   const router = useRouter();
-  const manager = useQuery(api.styleLibrary.canApprove, { organizationId: team.id });
-  const approve = useMutation(api.styleLibrary.approve);
-  const discard = useMutation(api.styleLibrary.discard);
+  const manager = useQuery(api.style.styleLibrary.canApprove, { organizationId: team.id });
+  const approve = useMutation(api.style.styleLibrary.approve);
+  const discard = useMutation(api.style.styleLibrary.discard);
   const [busy, setBusy] = useState(false);
   const own = entry.owner.level === "profile";
   const mayApprove = own || manager === true;
@@ -292,8 +295,8 @@ function EntryPage({ entry, clients }: { entry: StyleEntry; clients: Record<stri
 export function EffectView() {
   const team = useActiveTeam();
   const id = useSearchParams().get("id") ?? "";
-  const entry = useQuery(api.styleLibrary.get, { organizationId: team.id, id });
-  const library = useQuery(api.styleLibrary.list, { organizationId: team.id });
+  const entry = useQuery(api.style.styleLibrary.get, { organizationId: team.id, id });
+  const library = useQuery(api.style.styleLibrary.list, { organizationId: team.id });
   return (
     <div className="flex flex-col gap-4">
       <Link

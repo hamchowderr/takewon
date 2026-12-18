@@ -15,7 +15,7 @@ beforeEach(setUpLibrary);
 describe("what is being done with a file, in colour", () => {
   beforeEach(() => {
     answerQuery(api.automations.automations.list, []);
-    answerQuery(api.storyboards.forUpload, null);
+    answerQuery(api.storyboards.storyboards.forUpload, null);
   });
 
   const chip = (name: RegExp) =>
@@ -25,7 +25,7 @@ describe("what is being done with a file, in colour", () => {
     );
 
   test("an upload being transcribed shows it in progress, its storyboard waiting", () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       searchable: "working",
       pieces: [],
@@ -42,18 +42,18 @@ describe("what is being done with a file, in colour", () => {
   });
 
   test("once the words are in: ready, the storyboard drafting, then ready too", () => {
-    answerQuery(api.library.get, { ...DETAIL, storyboardDrafted: false });
+    answerQuery(api.library.library.get, { ...DETAIL, storyboardDrafted: false });
     const { unmount } = renderInApp(<LibraryItemView itemId={"i1" as never} />);
     expect(chip(/^Transcript and SRT/).getAttribute("data-state")).toBe("ready");
     expect(chip(/^Storyboard/).getAttribute("data-state")).toBe("working");
     unmount();
-    answerQuery(api.library.get, { ...DETAIL, storyboardDrafted: true });
+    answerQuery(api.library.library.get, { ...DETAIL, storyboardDrafted: true });
     renderInApp(<LibraryItemView itemId={"i1" as never} />);
     expect(chip(/^Storyboard/).getAttribute("aria-label")).toBe("Storyboard: Ready");
   });
 
   test("a failed transcript shows red, and a chip opens the place it shows", () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       searchable: "failed",
       transcriptError: "No sound.",
@@ -73,7 +73,7 @@ describe("what is being done with a file, in colour", () => {
   });
 
   test("translations and the B-Roll check have their own chips", () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       storyboardDrafted: true,
       broll: { use: "auto", looked: "working", looksLike: null, usable: false },
@@ -89,7 +89,7 @@ describe("what is being done with a file, in colour", () => {
   });
 
   test("a picture has no chips and opens on its details", () => {
-    answerQuery(api.library.get, {
+    answerQuery(api.library.library.get, {
       ...DETAIL,
       kind: "image",
       children: [],

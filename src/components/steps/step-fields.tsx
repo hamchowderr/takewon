@@ -72,8 +72,8 @@ export function UploadPicker({
   lasting?: boolean;
 }) {
   const team = useActiveTeam();
-  const uploads = useQuery(api.storage.listUploads, { organizationId: team.id });
-  const linkFor = useAction(api.storage.linkFor);
+  const uploads = useQuery(api.library.storage.listUploads, { organizationId: team.id });
+  const linkFor = useAction(api.library.storage.linkFor);
   const ready = uploads?.filter((upload) => upload.status === "ready") ?? [];
   if (ready.length === 0) return null;
 
@@ -130,7 +130,7 @@ export function FileChoice({
   const picker = useRef<HTMLInputElement>(null);
   const uploadId = readUploadRef(value);
   const names = useQuery(
-    api.storage.uploadNames,
+    api.library.storage.uploadNames,
     uploadId ? { organizationId: team.id, ids: [uploadId] } : "skip",
   );
   const fileName = names?.find((name) => name.id === uploadId)?.fileName;

@@ -49,7 +49,7 @@ async function setUp() {
         .withIndex("by_automation", (q) => q.eq("automationId", automationId))
         .collect(),
     );
-  const poll = () => t.action(internal.watch.poll, {});
+  const poll = () => t.action(internal.library.watch.poll, {});
   return { t, land, runs, poll };
 }
 

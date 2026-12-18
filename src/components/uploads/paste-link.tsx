@@ -30,7 +30,7 @@ type LinkShown = NonNullable<ReturnType<typeof useLinks>>[number];
 
 export function useLinks() {
   const team = useActiveTeam();
-  return useQuery(api.links.recent, { organizationId: team.id });
+  return useQuery(api.library.links.recent, { organizationId: team.id });
 }
 
 export function PasteLink({
@@ -47,7 +47,7 @@ export function PasteLink({
   className?: string;
 }) {
   const team = useActiveTeam();
-  const bringIn = useMutation(api.links.bringIn);
+  const bringIn = useMutation(api.library.links.bringIn);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const id = useId();
@@ -110,8 +110,8 @@ export function PasteLink({
 /** One link on its way in, or one that could not be brought in, with a way to put it away. */
 export function LinkRow({ link }: { link: LinkShown }) {
   const team = useActiveTeam();
-  const dismiss = useMutation(api.links.dismiss);
-  const bringIn = useMutation(api.links.bringIn);
+  const dismiss = useMutation(api.library.links.dismiss);
+  const bringIn = useMutation(api.library.links.bringIn);
   const [busy, setBusy] = useState(false);
   const putAway = () =>
     dismiss({ organizationId: team.id, importId: link._id as Id<"linkImports"> });

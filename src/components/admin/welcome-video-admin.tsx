@@ -34,9 +34,9 @@ export function WelcomeVideoAdmin() {
 }
 
 function WelcomeVideoForm() {
-  const playing = useQuery(api.welcomeVideo.get, {});
-  const current = useQuery(api.welcomeVideo.forOperator, {});
-  const save = useMutation(api.welcomeVideo.set);
+  const playing = useQuery(api.library.welcomeVideo.get, {});
+  const current = useQuery(api.library.welcomeVideo.forOperator, {});
+  const save = useMutation(api.library.welcomeVideo.set);
   const [link, setLink] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (playing === undefined || current === undefined || current === null) return null;

@@ -5,7 +5,7 @@ import { onTeamKey, TEAM_KEY } from "./team-key";
 
 /**
  * Picking the best moments of a recording, and grouping one into chapters, for the
- * dashboard's Best Moments and Chapters steps (convex/moments.ts there). The model only
+ * dashboard's Best Moments and Chapters steps (convex/library/moments.ts there). The model only
  * reads the transcript and quotes what it picks; the dashboard finds each quote in the
  * transcript word for word and sets the clip's edges from the words' own timestamps, so
  * nothing here decides where a cut lands.
@@ -392,7 +392,7 @@ function momentsAsk(request: MomentsRequest): string {
   return [...teamLines(request), ...kindLines(request)].join("\n").trim();
 }
 
-/** What one answer used, in the names the dashboard reads (convex/moments.ts there). */
+/** What one answer used, in the names the dashboard reads (convex/library/moments.ts there). */
 export interface DashboardUsage {
   inputTokens: number;
   outputTokens: number;

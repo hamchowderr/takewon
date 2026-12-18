@@ -43,7 +43,7 @@ type Study = NonNullable<LooksShown["study"]>;
 
 export function useLooks() {
   const team = useActiveTeam();
-  return useQuery(api.looks.list, { organizationId: team.id });
+  return useQuery(api.style.looks.list, { organizationId: team.id });
 }
 
 const SHAPE_WORDS = { vertical: "vertical", wide: "wide", square: "square" } as const;
@@ -53,7 +53,7 @@ const nameFrom = (fileName: string) => fileName.replace(/\.[a-z0-9]{2,4}$/i, "")
 
 function useStartStudy() {
   const team = useActiveTeam();
-  const study = useMutation(api.looks.study);
+  const study = useMutation(api.style.looks.study);
   const [busy, setBusy] = useState(false);
   async function start(uploadId: string) {
     setBusy(true);
@@ -112,7 +112,7 @@ export function CopyLookFromVideo({
   onSaved: (name: string) => void;
 }) {
   const team = useActiveTeam();
-  const uploads = useQuery(api.storage.listUploads, { organizationId: team.id });
+  const uploads = useQuery(api.library.storage.listUploads, { organizationId: team.id });
   const pasted = (useLinks() ?? []).find((link) => link.forLook);
   const { start, busy } = useStartStudy();
   const [picked, setPicked] = useState<string | null>(null);
@@ -180,7 +180,7 @@ function StudyView({
   wide?: boolean;
 }) {
   const team = useActiveTeam();
-  const dismiss = useMutation(api.looks.dismiss);
+  const dismiss = useMutation(api.style.looks.dismiss);
   const putAway = () => dismiss({ organizationId: team.id, studyId: study._id });
 
   if (study.status === "working") {
@@ -234,7 +234,7 @@ function Proposal({
   wide?: boolean;
 }) {
   const team = useActiveTeam();
-  const save = useMutation(api.looks.save);
+  const save = useMutation(api.style.looks.save);
   const [name, setName] = useState(() => nameFrom(study.sourceName));
   const [forShape, setForShape] = useState(false);
   const [copyEdit, setCopyEdit] = useState(false);

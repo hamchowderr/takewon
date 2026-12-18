@@ -102,7 +102,7 @@ describe("clips say which platform they were made for", () => {
 
   test("Outputs gets the same platforms", async () => {
     const { teamId, olu } = await team();
-    const { page } = await olu.as.query(api.outputs.byRun, {
+    const { page } = await olu.as.query(api.library.outputs.byRun, {
       organizationId: teamId,
       paginationOpts: PAGE,
     });
@@ -111,21 +111,21 @@ describe("clips say which platform they were made for", () => {
 
   test("finished clips keep their platform in the library and in Files", async () => {
     const { t, teamId, olu, runId } = await team();
-    await t.mutation(internal.libraryJobs.addFinished, {
+    await t.mutation(internal.library.libraryJobs.addFinished, {
       runId,
       kept: [
         { link: captioned(0), key: "Finished/Shorts/Claude interview TikTok clip 1 captioned.mp4" },
         { link: captioned(1), key: "Finished/Shorts/Claude interview TikTok clip 2 captioned.mp4" },
       ],
     });
-    const { items } = await olu.as.query(api.library.list, { organizationId: teamId });
+    const { items } = await olu.as.query(api.library.library.list, { organizationId: teamId });
     expect(items.map((item) => item.platform)).toEqual(["TikTok", "TikTok"]);
     expect(items.map((item) => item.title).sort()).toEqual([
       "Claude interview TikTok clip 1 captioned",
       "Claude interview TikTok clip 2 captioned",
     ]);
 
-    const found = await t.query(internal.fileRecords.platformsAt, {
+    const found = await t.query(internal.library.fileRecords.platformsAt, {
       organizationId: teamId,
       keys: [
         "Finished/Shorts/Claude interview TikTok clip 1 captioned.mp4",
@@ -139,13 +139,13 @@ describe("clips say which platform they were made for", () => {
 
   test("another team's file at the same place is not looked at", async () => {
     const { t, runId } = await team();
-    await t.mutation(internal.libraryJobs.addFinished, {
+    await t.mutation(internal.library.libraryJobs.addFinished, {
       runId,
       kept: [{ link: captioned(0), key: "Finished/Shorts/a.mp4" }],
     });
     const other = await addTeam(t, "Pine Studio");
     expect(
-      await t.query(internal.fileRecords.platformsAt, {
+      await t.query(internal.library.fileRecords.platformsAt, {
         organizationId: other,
         keys: ["Finished/Shorts/a.mp4"],
       }),

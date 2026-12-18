@@ -15,7 +15,7 @@ export async function partsOfUpload(ctx: ActionCtx, upload: Doc<"uploads">) {
       message: "This file is not being sent in parts.",
     });
   }
-  const storage = await ctx.runQuery(internal.storage.load, {
+  const storage = await ctx.runQuery(internal.library.storage.load, {
     organizationId: upload.organizationId,
   });
   if (!storage) throw new ConvexError({ code: "no_storage", message: NO_STORAGE });
@@ -70,7 +70,7 @@ export async function joinPartsOf(
     // finds the parts gone: a file already whole in the bucket counts as joined.
     if (!(await keyExists(bucket, upload.key).catch(() => false))) throw error;
   }
-  await ctx.runMutation(internal.storage.partsJoined, { uploadId: upload._id });
+  await ctx.runMutation(internal.library.storage.partsJoined, { uploadId: upload._id });
 }
 
 /**
@@ -133,7 +133,10 @@ export async function copyIntoUpload(
   }
   if (heldBytes > 0 || sent.length === 0) await sendHeld();
   await completeParts(bucket, upload.key, partsUploadId, sent);
-  await ctx.runMutation(internal.storage.partsCopied, { uploadId: upload._id, size: total });
+  await ctx.runMutation(internal.library.storage.partsCopied, {
+    uploadId: upload._id,
+    size: total,
+  });
 }
 
 const COPY_PART_BYTES = 8 * 1024 * 1024;
@@ -142,7 +145,7 @@ const COPY_PART_BYTES = 8 * 1024 * 1024;
 export async function cancelUploadOf(ctx: ActionCtx, upload: Doc<"uploads">): Promise<void> {
   if (upload.status !== "uploading") return;
   if (upload.partsUploadId) {
-    const storage = await ctx.runQuery(internal.storage.load, {
+    const storage = await ctx.runQuery(internal.library.storage.load, {
       organizationId: upload.organizationId,
     });
     if (storage) {
@@ -153,7 +156,7 @@ export async function cancelUploadOf(ctx: ActionCtx, upload: Doc<"uploads">): Pr
       }
     }
   }
-  await ctx.runMutation(internal.storage.dropUnfinished, { uploadId: upload._id });
+  await ctx.runMutation(internal.library.storage.dropUnfinished, { uploadId: upload._id });
 }
 
 /**
@@ -173,5 +176,5 @@ export async function finishReady(ctx: MutationCtx, upload: Doc<"uploads">): Pro
   // Every file someone brings in joins the content library, with its short ID.
   await addUploadToLibrary(ctx, { ...upload, status: "ready" });
   // Reads the file's details, then starts any automation set to run on an upload.
-  await ctx.scheduler.runAfter(0, internal.storage.readDetails, { uploadId: upload._id });
+  await ctx.scheduler.runAfter(0, internal.library.storage.readDetails, { uploadId: upload._id });
 }

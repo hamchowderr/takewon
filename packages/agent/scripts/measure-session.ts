@@ -275,13 +275,13 @@ const ANSWERS: Record<string, (args: Args) => unknown> = {
     if (a) a.enabled = args.enabled === true;
     return null;
   },
-  "storage:listUploads": uploads,
+  "library/storage:listUploads": uploads,
   "automations/automations:tryOnUpload": () => {
     runs += 1;
     return { runId: `run_${runs}`, fileName: "Episode 42 - Building in public.mp4" };
   },
   "automations/runs:get": finishedRun,
-  "library:search": () => [],
+  "library/library:search": () => [],
 };
 
 function answer(name: string, args: Args): unknown {

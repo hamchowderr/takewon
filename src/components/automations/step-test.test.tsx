@@ -53,11 +53,13 @@ function show(runId?: string, onStarted = vi.fn()) {
 
 describe("testing one step from its panel", () => {
   test("picking an uploaded file tests the step as it is in the editor", async () => {
-    answerQuery(api.storage.get, { bucket: "media" });
-    answerQuery(api.storage.listUploads, [
+    answerQuery(api.library.storage.get, { bucket: "media" });
+    answerQuery(api.library.storage.listUploads, [
       { _id: "u1", fileName: "short-teaser.mp4", size: 1000, status: "ready" },
     ]);
-    actionOf(api.storage.linkFor).mockResolvedValue("https://files.example/short-teaser.mp4");
+    actionOf(api.library.storage.linkFor).mockResolvedValue(
+      "https://files.example/short-teaser.mp4",
+    );
     mutationOf(api.automations.automationTries.testStep).mockResolvedValue("run_9");
     const onStarted = vi.fn();
     show(undefined, onStarted);

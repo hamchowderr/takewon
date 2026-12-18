@@ -80,7 +80,7 @@ const DRAFTS = [
 
 describe("an upload's storyboard", () => {
   test("shows the draft's chapters, every line Full Screen with its clip already in", () => {
-    answerQuery(api.storyboards.forUpload, draft());
+    answerQuery(api.storyboards.storyboards.forUpload, draft());
     renderInApp(<UploadStoryboard libraryItemId={ITEM} transcribed />);
     expect(screen.getByText(/Drafted from lesson\.mp4/)).toBeTruthy();
     expect(screen.getByText(/2 chapters · 4 takes/)).toBeTruthy();
@@ -92,7 +92,7 @@ describe("an upload's storyboard", () => {
   });
 
   test("names a line's clip by where it is in the upload", async () => {
-    answerQuery(api.storyboards.forUpload, draft());
+    answerQuery(api.storyboards.storyboards.forUpload, draft());
     const user = userEvent.setup();
     renderInApp(<UploadStoryboard libraryItemId={ITEM} transcribed />);
     await user.click(screen.getByText("So the first thing you do is open the folder."));
@@ -100,18 +100,20 @@ describe("an upload's storyboard", () => {
   });
 
   test("can be drafted again from the transcript, after saying the changes go", async () => {
-    answerQuery(api.storyboards.forUpload, draft());
+    answerQuery(api.storyboards.storyboards.forUpload, draft());
     const user = userEvent.setup();
     renderInApp(<UploadStoryboard libraryItemId={ITEM} transcribed />);
     await user.click(screen.getByRole("button", { name: "Draft again" }));
     expect(screen.getByText("Your changes to it go.")).toBeTruthy();
-    expect(mutationOf(api.storyboards.draftAgain)).not.toHaveBeenCalled();
+    expect(mutationOf(api.storyboards.storyboards.draftAgain)).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Draft again" }));
-    expect(mutationOf(api.storyboards.draftAgain)).toHaveBeenCalledWith({ libraryItemId: ITEM });
+    expect(mutationOf(api.storyboards.storyboards.draftAgain)).toHaveBeenCalledWith({
+      libraryItemId: ITEM,
+    });
   });
 
   test("says when it is still to come", () => {
-    answerQuery(api.storyboards.forUpload, null);
+    answerQuery(api.storyboards.storyboards.forUpload, null);
     const { unmount } = renderInApp(<UploadStoryboard libraryItemId={ITEM} transcribed={false} />);
     expect(
       screen.getByText("The storyboard is drafted from what was said once the transcript is in."),
@@ -124,27 +126,29 @@ describe("an upload's storyboard", () => {
 
 describe("a project gathers uploads' drafts", () => {
   test("a project with no storyboard can start from an upload", async () => {
-    answerQuery(api.storyboards.get, null);
-    answerQuery(api.storyboards.uploadDrafts, DRAFTS);
+    answerQuery(api.storyboards.storyboards.get, null);
+    answerQuery(api.storyboards.storyboards.uploadDrafts, DRAFTS);
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     await user.click(screen.getByRole("button", { name: "Start from an upload" }));
     await user.click(await screen.findByRole("menuitem", { name: /lesson\.mp4/ }));
-    expect(mutationOf(api.storyboards.gatherUploadDraft)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.gatherUploadDraft)).toHaveBeenCalledWith({
       projectId: PROJECT,
       libraryItemId: "i1",
     });
   });
 
   test("a storyboard adds more uploads' lines, and says when that fails", async () => {
-    answerQuery(api.storyboards.get, draft({ projectId: "p1", libraryItemId: null }));
-    answerQuery(api.storyboards.uploadDrafts, DRAFTS);
-    mutationOf(api.storyboards.gatherUploadDraft).mockRejectedValueOnce(new Error("too many"));
+    answerQuery(api.storyboards.storyboards.get, draft({ projectId: "p1", libraryItemId: null }));
+    answerQuery(api.storyboards.storyboards.uploadDrafts, DRAFTS);
+    mutationOf(api.storyboards.storyboards.gatherUploadDraft).mockRejectedValueOnce(
+      new Error("too many"),
+    );
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     await user.click(screen.getByRole("button", { name: "Add an upload's lines" }));
     await user.click(await screen.findByRole("menuitem", { name: /part two\.mp4/ }));
-    expect(mutationOf(api.storyboards.gatherUploadDraft)).toHaveBeenCalledWith({
+    expect(mutationOf(api.storyboards.storyboards.gatherUploadDraft)).toHaveBeenCalledWith({
       projectId: PROJECT,
       libraryItemId: "i2",
     });
@@ -152,8 +156,8 @@ describe("a project gathers uploads' drafts", () => {
   });
 
   test("offers no uploads while none has a draft", () => {
-    answerQuery(api.storyboards.get, null);
-    answerQuery(api.storyboards.uploadDrafts, []);
+    answerQuery(api.storyboards.storyboards.get, null);
+    answerQuery(api.storyboards.storyboards.uploadDrafts, []);
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     expect(screen.queryByRole("button", { name: "Start from an upload" })).toBeNull();
     expect(screen.getByRole("button", { name: "Start empty" })).toBeTruthy();
@@ -162,22 +166,26 @@ describe("a project gathers uploads' drafts", () => {
 
 describe("suggesting scenes", () => {
   test("asks the agent once when pressed and says what changed", async () => {
-    answerQuery(api.storyboards.forUpload, draft());
-    actionOf(api.storyboards.suggestScenes).mockResolvedValue({ scenes: 3, titles: 2 });
+    answerQuery(api.storyboards.storyboards.forUpload, draft());
+    actionOf(api.storyboards.storyboards.suggestScenes).mockResolvedValue({ scenes: 3, titles: 2 });
     const user = userEvent.setup();
     renderInApp(<UploadStoryboard libraryItemId={ITEM} transcribed />);
-    expect(actionOf(api.storyboards.suggestScenes)).not.toHaveBeenCalled();
+    expect(actionOf(api.storyboards.storyboards.suggestScenes)).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Suggest scenes" }));
-    expect(actionOf(api.storyboards.suggestScenes)).toHaveBeenCalledWith({ storyboardId: "sb9" });
+    expect(actionOf(api.storyboards.storyboards.suggestScenes)).toHaveBeenCalledWith({
+      storyboardId: "sb9",
+    });
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("New scenes for 3 lines, 2 chapters renamed."),
     );
   });
 
   test("says so when the agent cannot suggest", async () => {
-    answerQuery(api.storyboards.get, draft({ projectId: "p1", libraryItemId: null }));
-    answerQuery(api.storyboards.uploadDrafts, []);
-    actionOf(api.storyboards.suggestScenes).mockRejectedValueOnce(new Error("not set up"));
+    answerQuery(api.storyboards.storyboards.get, draft({ projectId: "p1", libraryItemId: null }));
+    answerQuery(api.storyboards.storyboards.uploadDrafts, []);
+    actionOf(api.storyboards.storyboards.suggestScenes).mockRejectedValueOnce(
+      new Error("not set up"),
+    );
     const user = userEvent.setup();
     renderInApp(<StoryboardView projectId={PROJECT} organizationId={TEAM.id} />);
     await user.click(screen.getByRole("button", { name: "Suggest scenes" }));

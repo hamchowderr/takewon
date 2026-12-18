@@ -40,7 +40,7 @@ async function studio() {
 describe("sharing Library files in a chat app", () => {
   test("gives each file found by short ID with a link signed for a week", async () => {
     const { team, maya } = await studio();
-    const shared = await maya.as.action(api.library.shareLinks, {
+    const shared = await maya.as.action(api.library.library.shareLinks, {
       organizationId: team,
       shortIds: ["c99", "C404"],
     });
@@ -59,7 +59,7 @@ describe("sharing Library files in a chat app", () => {
   test("someone from another team gets nothing", async () => {
     const { team, sam } = await studio();
     await expect(
-      sam.as.action(api.library.shareLinks, { organizationId: team, shortIds: ["C99"] }),
+      sam.as.action(api.library.library.shareLinks, { organizationId: team, shortIds: ["C99"] }),
     ).rejects.toThrow();
   });
 });

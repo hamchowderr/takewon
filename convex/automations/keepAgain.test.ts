@@ -111,7 +111,7 @@ describe("a keep the backend cut off", () => {
     const { t, salt, runId, toolkit } = await finishedRun();
     // The first try copied one of the two files, then the backend restarted.
     toolkit.put(`teams/${salt}/Finished/Shorts/Space captioned 1.mp4`, 200);
-    const kept = await t.action(internal.files.keepFinished, { runId, again: true });
+    const kept = await t.action(internal.library.files.keepFinished, { runId, again: true });
     expect(kept.sort()).toEqual([
       "Finished/Shorts/Space captioned 1.mp4",
       "Finished/Shorts/Space captioned 2.mp4",
@@ -134,7 +134,7 @@ describe("a keep the backend cut off", () => {
     const { t, salt, runId, toolkit } = await finishedRun();
     // An earlier run's file of another size has the name already.
     toolkit.put(`teams/${salt}/Finished/Shorts/Space captioned 1.mp4`, 999);
-    const kept = await t.action(internal.files.keepFinished, { runId, again: true });
+    const kept = await t.action(internal.library.files.keepFinished, { runId, again: true });
     expect(kept).toContain("Finished/Shorts/Space captioned 1 (2).mp4");
     expect(toolkit.files.get(`teams/${salt}/Finished/Shorts/Space captioned 1.mp4`)?.size).toBe(
       999,
@@ -159,7 +159,7 @@ describe("a keep the backend cut off", () => {
         await ctx.db.patch(step._id, { outputs: [] });
       }
     });
-    expect(await t.action(internal.files.keepFinished, { runId })).toEqual([]);
+    expect(await t.action(internal.library.files.keepFinished, { runId })).toEqual([]);
     expect((await t.run((ctx) => ctx.db.get(runId)))?.keepPending).toBeUndefined();
   });
 });

@@ -21,7 +21,7 @@ import { failStep } from "./stepFail";
  * The Clean Up Pauses And Retakes step in a run. It starts like Add Motion Graphics: each
  * video is transcribed with word timestamps, and here its pauses are heard by the toolkit's
  * silence detection too ("listen", lib/moments.ts); its words are read in ("place",
- * convex/motion.ts). Then this plans what to keep by plain rules (automation-core
+ * convex/library/motion.ts). Then this plans what to keep by plain rules (automation-core
  * cleanup.ts) and sends one cut per file it makes ("render"): one cleaned video, or a file
  * per hook take and the body. Once they are cut, each file's lip sync is checked against
  * the recording at every join ("sync", `startSyncChecks`). No AI.

@@ -95,7 +95,7 @@ function toolkit(facts: Record<string, unknown>) {
 describe("brand files for the editing steps", () => {
   test("Settings keeps a card template, an intro and an outro", async () => {
     const { team, maya } = await setUp([]);
-    await maya.as.mutation(api.brandKits.save, {
+    await maya.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: { colors: { primary: "#FFCC00" }, card: CARD, intro: INTRO, outro: OUTRO },
     });
@@ -106,7 +106,10 @@ describe("brand files for the editing steps", () => {
   test("an intro that is not a file or a link is turned away", async () => {
     const { team, maya } = await setUp([]);
     await expect(
-      maya.as.mutation(api.brandKits.save, { organizationId: team, kit: { intro: "my intro" } }),
+      maya.as.mutation(api.style.brandKits.save, {
+        organizationId: team,
+        kit: { intro: "my intro" },
+      }),
     ).rejects.toThrow(/https:\/\//);
   });
 
@@ -114,7 +117,7 @@ describe("brand files for the editing steps", () => {
     const { team, maya, start, jobsOf } = await setUp([
       { id: "quote_1", stepId: "recipe-quote-card", input: { text: "Ship it before it's ready." } },
     ]);
-    await maya.as.mutation(api.brandKits.save, {
+    await maya.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: { fonts: { heading: "Inter" }, card: CARD },
     });
@@ -126,7 +129,7 @@ describe("brand files for the editing steps", () => {
     const { team, maya, start, jobsOf } = await setUp([
       { id: "title_1", stepId: "recipe-title-on-picture" },
     ]);
-    await maya.as.mutation(api.brandKits.save, {
+    await maya.as.mutation(api.style.brandKits.save, {
       organizationId: team,
       kit: { colors: { primary: "#1E2A78" } },
     });
@@ -173,7 +176,7 @@ describe("steps that read their files first", () => {
     const { team, maya, start, jobsOf } = await setUp([
       { id: "card_1", stepId: "recipe-video-card", input: { text: "Follow for part 2" } },
     ]);
-    await maya.as.mutation(api.brandKits.save, { organizationId: team, kit: { card: CARD } });
+    await maya.as.mutation(api.style.brandKits.save, { organizationId: team, kit: { card: CARD } });
     const calls = toolkit({
       duration: 12.5,
       width: 1080,

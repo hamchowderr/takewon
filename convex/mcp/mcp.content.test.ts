@@ -399,7 +399,7 @@ describe("storyboards over MCP", () => {
 
   test("lists projects, writes a storyboard from a script and reads it back", async () => {
     const { t, team, owner, key } = await setUp();
-    const projectId = await owner.as.mutation(api.projects.create, {
+    const projectId = await owner.as.mutation(api.storyboards.projects.create, {
       organizationId: team,
       name: "Launch Video",
       package: "blank",
@@ -437,7 +437,7 @@ describe("storyboards over MCP", () => {
 
   test("matches a recorded take by what was said, then makes the video", async () => {
     const { t, team, owner, key } = await setUp();
-    const projectId = await owner.as.mutation(api.projects.create, {
+    const projectId = await owner.as.mutation(api.storyboards.projects.create, {
       organizationId: team,
       name: "Launch Video",
       package: "blank",
@@ -454,7 +454,7 @@ describe("storyboards over MCP", () => {
       files: ["V7"],
     });
     expect(matched.data).toMatchObject({ matched: 1, picked: [], missing: [2], not_ready: [] });
-    const board = await owner.as.query(api.storyboards.get, { projectId });
+    const board = await owner.as.query(api.storyboards.storyboards.get, { projectId });
     expect(board!.chapters[0]!.takes[0]!.files.you).toBe(`upload:${uploadId}#t=0,2.87`);
     const unknown = await call(t, key, "make_storyboard_video", {
       project_id: projectId,
@@ -474,7 +474,7 @@ describe("storyboards over MCP", () => {
 
   test("keeps to the team, and names a file that is not in the Library", async () => {
     const { t, team, owner, key, other, otherTeam } = await setUp();
-    const projectId = await owner.as.mutation(api.projects.create, {
+    const projectId = await owner.as.mutation(api.storyboards.projects.create, {
       organizationId: team,
       name: "Launch Video",
       package: "blank",

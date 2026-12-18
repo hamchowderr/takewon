@@ -34,7 +34,7 @@ export function WatchedFolder({
   onChange: (prefix: string) => void;
 }) {
   const team = useActiveTeam();
-  const storage = useQuery(api.storage.get, { organizationId: team.id });
+  const storage = useQuery(api.library.storage.get, { organizationId: team.id });
   const [picking, setPicking] = useState(false);
 
   if (storage === undefined) return <Skeleton className="h-10" />;

@@ -13,5 +13,5 @@ export const EMPTY_LIBRARY = {
 };
 
 export function emptyLibrary() {
-  answerQuery(api.library.list, EMPTY_LIBRARY);
+  answerQuery(api.library.library.list, EMPTY_LIBRARY);
 }

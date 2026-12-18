@@ -63,7 +63,7 @@ function EntryCard({
  */
 export function EffectsView() {
   const team = useActiveTeam();
-  const library = useQuery(api.styleLibrary.list, { organizationId: team.id });
+  const library = useQuery(api.style.styleLibrary.list, { organizationId: team.id });
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();

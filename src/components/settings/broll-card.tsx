@@ -41,7 +41,7 @@ function StockKey({
   manager: boolean;
 }) {
   const team = useActiveTeam();
-  const saveKey = useAction(api.broll.saveKey);
+  const saveKey = useAction(api.library.broll.saveKey);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -128,8 +128,8 @@ function StockKey({
  */
 export function BrollCard() {
   const team = useActiveTeam();
-  const status = useQuery(api.broll.status, { organizationId: team.id });
-  const lookThrough = useAction(api.broll.lookThroughLibrary);
+  const status = useQuery(api.library.broll.status, { organizationId: team.id });
+  const lookThrough = useAction(api.library.broll.lookThroughLibrary);
   const [busy, setBusy] = useState(false);
 
   if (status === undefined) return <Skeleton className="h-40 rounded-xl" />;

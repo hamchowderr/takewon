@@ -38,20 +38,20 @@ const PNG: FileUIPart = {
 beforeEach(() => {
   sent.length = 0;
   toastError.mockClear();
-  actionOf(api.storage.startUpload).mockResolvedValue({
+  actionOf(api.library.storage.startUpload).mockResolvedValue({
     uploadId: "k57upload1",
     uploadUrl: "https://r2.example/put",
     parts: null,
   });
-  mutationOf(api.storage.finishUpload).mockResolvedValue(null);
-  mutationOf(api.storage.removeUpload).mockResolvedValue(null);
+  mutationOf(api.library.storage.finishUpload).mockResolvedValue(null);
+  mutationOf(api.library.storage.removeUpload).mockResolvedValue(null);
 });
 
 describe("chat attachments", () => {
   test("go to the bucket as chat uploads, and the turn carries links only", async () => {
     const { result } = renderHook(() => useStoreChatFiles(), { wrapper: inTeam });
     const stored = await result.current([PNG]);
-    expect(actionOf(api.storage.startUpload)).toHaveBeenCalledWith({
+    expect(actionOf(api.library.storage.startUpload)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       fileName: "board.png",
       contentType: "image/png",
@@ -60,21 +60,25 @@ describe("chat attachments", () => {
       purpose: "chat",
     });
     expect(sent[0]?.name).toBe("board.png");
-    expect(mutationOf(api.storage.finishUpload)).toHaveBeenCalledWith({ uploadId: "k57upload1" });
+    expect(mutationOf(api.library.storage.finishUpload)).toHaveBeenCalledWith({
+      uploadId: "k57upload1",
+    });
     expect(stored).toEqual([{ ...PNG, url: "takewon-file:k57upload1" }]);
     expect(JSON.stringify(stored)).not.toContain("base64");
   });
 
   test("a failed upload is removed and keeps the message in the box", async () => {
-    actionOf(api.storage.startUpload).mockResolvedValue({
+    actionOf(api.library.storage.startUpload).mockResolvedValue({
       uploadId: "k57upload2",
       uploadUrl: null,
       parts: null,
     });
-    mutationOf(api.storage.finishUpload).mockRejectedValue(new Error("bucket said no"));
+    mutationOf(api.library.storage.finishUpload).mockRejectedValue(new Error("bucket said no"));
     const { result } = renderHook(() => useStoreChatFiles(), { wrapper: inTeam });
     expect(await result.current([PNG])).toBeNull();
-    expect(mutationOf(api.storage.removeUpload)).toHaveBeenCalledWith({ uploadId: "k57upload2" });
+    expect(mutationOf(api.library.storage.removeUpload)).toHaveBeenCalledWith({
+      uploadId: "k57upload2",
+    });
     expect(toastError).toHaveBeenCalled();
   });
 
@@ -86,18 +90,18 @@ describe("chat attachments", () => {
   });
 
   test("a file in a chat shows from a fresh link to its upload", async () => {
-    actionOf(api.storage.linkFor).mockResolvedValue("https://r2.example/get/board.png");
+    actionOf(api.library.storage.linkFor).mockResolvedValue("https://r2.example/get/board.png");
     renderInApp(
       <ChatFile link="takewon-file:k57upload1" mediaType="image/png" filename="board.png" />,
     );
     await waitFor(() =>
       expect(screen.getByRole("img")).toHaveAttribute("src", "https://r2.example/get/board.png"),
     );
-    expect(actionOf(api.storage.linkFor)).toHaveBeenCalledWith({ uploadId: "k57upload1" });
+    expect(actionOf(api.library.storage.linkFor)).toHaveBeenCalledWith({ uploadId: "k57upload1" });
   });
 
   test("a video plays in the chat", async () => {
-    actionOf(api.storage.linkFor).mockResolvedValue("https://r2.example/get/ep.mp4");
+    actionOf(api.library.storage.linkFor).mockResolvedValue("https://r2.example/get/ep.mp4");
     renderInApp(
       <ChatFile link="takewon-file:k57upload3" mediaType="video/mp4" filename="ep.mp4" />,
     );

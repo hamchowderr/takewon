@@ -41,9 +41,12 @@ const request = vi.fn(() => Promise.resolve({ release }));
 
 beforeEach(() => {
   window.localStorage.clear();
-  answerQuery(api.storage.get, STORAGE);
-  answerQuery(api.storage.listUploads, [ready("u1", "Beach day.mp4"), ready("u2", "Intro.mp4")]);
-  actionOf(api.storage.previewLinks).mockResolvedValue([]);
+  answerQuery(api.library.storage.get, STORAGE);
+  answerQuery(api.library.storage.listUploads, [
+    ready("u1", "Beach day.mp4"),
+    ready("u2", "Intro.mp4"),
+  ]);
+  actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
   Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
 });
 afterEach(() => {
@@ -84,7 +87,7 @@ describe("Uploading from a phone", () => {
   });
 
   test("always shows tiles, two across, even when list was picked on a computer", () => {
-    answerQuery(api.library.list, { ...EMPTY_LIBRARY, items: [tile("i1", "Beach day")] });
+    answerQuery(api.library.library.list, { ...EMPTY_LIBRARY, items: [tile("i1", "Beach day")] });
     window.localStorage.setItem("library-layout", JSON.stringify("list"));
     windowWidth(390);
     renderInApp(<LibraryView />);
@@ -95,7 +98,7 @@ describe("Uploading from a phone", () => {
   });
 
   test("the list picked on a computer still shows there", () => {
-    answerQuery(api.library.list, { ...EMPTY_LIBRARY, items: [tile("i1", "Beach day")] });
+    answerQuery(api.library.library.list, { ...EMPTY_LIBRARY, items: [tile("i1", "Beach day")] });
     window.localStorage.setItem("library-layout", JSON.stringify("list"));
     windowWidth(1440);
     renderInApp(<LibraryView />);
@@ -104,7 +107,7 @@ describe("Uploading from a phone", () => {
 
   test("keeps the screen on while a file sends, and says to keep the page open", async () => {
     windowWidth(390);
-    actionOf(api.storage.startUpload).mockResolvedValue({
+    actionOf(api.library.storage.startUpload).mockResolvedValue({
       uploadId: "u9",
       uploadUrl: "https://r2.example/put",
     });
