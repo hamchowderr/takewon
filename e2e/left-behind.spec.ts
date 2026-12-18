@@ -43,7 +43,7 @@ test("a video left on takewon's storage is labelled in the library and on its pa
     }).trim(),
   ) as { organizationId: string };
   execSync(
-    `npx convex run leftBehind:markOlder '${JSON.stringify({
+    `npx convex run library/leftBehind:markOlder '${JSON.stringify({
       organizationId: newest.organizationId,
       left: { hosted: true, bucket: "takewon-media", endpoint: "https://r2.takewon.example" },
       before: Date.now() + 1000,

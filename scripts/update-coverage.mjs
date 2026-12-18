@@ -4,7 +4,7 @@
 // only warns; the push goes ahead and every bit of data stays.
 //
 // Reads this version's release date from convex/lib/buildDate.ts and the key in use from
-// the running backend (`convex run licence:planForGates`, with the CONVEX_SELF_HOSTED_*
+// the running backend (`convex run licence/licence:planForGates`, with the CONVEX_SELF_HOSTED_*
 // settings). Says nothing when either is unknown.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

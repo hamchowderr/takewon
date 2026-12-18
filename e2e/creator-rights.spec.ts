@@ -101,7 +101,7 @@ test("a creator's deals are kept on their page, and the team hears a week before
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Creators List.png` });
 
   // The daily check, run now.
-  execSync("npx convex run creators:checkEnding", { stdio: "pipe" });
+  execSync("npx convex run style/creators:checkEnding", { stdio: "pipe" });
   await page.goto("/inbox");
   const alert = page.getByRole("link", { name: /Ana Ruiz's rights for Acme end soon/ });
   await expect(alert).toBeVisible({ timeout: 30_000 });

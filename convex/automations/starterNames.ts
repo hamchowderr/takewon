@@ -21,7 +21,7 @@ export function titleCaseName(name: string): string | null {
 /**
  * Gives automations made from ready-mades before their names went Title Case (2026-11-29)
  * the new names. Run once on each backend after deploying, with
- * `npx convex run starterNames:titleCase`.
+ * `npx convex run automations/starterNames:titleCase`.
  */
 export const titleCase = internalMutation({
   args: { cursor: v.optional(v.union(v.null(), v.string())) },

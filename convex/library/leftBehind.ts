@@ -60,7 +60,7 @@ export const mark = internalMutation({
 /**
  * For a team that switched servers before files were marked: marks its files made before
  * `before` (when it switched) with the storage it left. Run once by the operator, with
- * `npx convex run leftBehind:markOlder`.
+ * `npx convex run library/leftBehind:markOlder`.
  */
 export const markOlder = internalMutation({
   args: {

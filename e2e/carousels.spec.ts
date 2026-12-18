@@ -83,7 +83,7 @@ test("a carousel is picked, drawn, swiped through and drawn again", async ({ pag
     .find((item) => item._id === uploadId)!;
   expect(upload).toBeTruthy();
   execSync(
-    `npx convex run carousels:makeAs '${JSON.stringify({
+    `npx convex run style/carousels:makeAs '${JSON.stringify({
       organizationId: upload.organizationId,
       userId: upload.createdBy,
       slides: SLIDES,
