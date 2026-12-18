@@ -207,16 +207,6 @@ export function createChatAgentController(opts?: {
         instructions: TRY_MODE_INSTRUCTIONS,
         availableTools: [...TRY_MODE_TOOLS],
       },
-      {
-        // The Agent page's Try It chat (lib/try-it.ts): the team's agent as it would answer,
-        // with only the tools that look and would_do in place of anything that makes things.
-        id: 'try',
-        name: 'Try',
-        description: 'Try the team agent before anyone else gets it; nothing is made for real.',
-        defaultModelId: CHAT_MODEL_ID,
-        instructions: TRY_MODE_INSTRUCTIONS,
-        availableTools: [...TRY_MODE_TOOLS],
-      },
     ],
     storage,
     resourceId: opts?.resourceId ?? CHAT_RESOURCE_ID,
