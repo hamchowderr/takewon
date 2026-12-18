@@ -253,7 +253,9 @@ async function startTranslating(
     captionPlan,
     startedAt: step.startedAt ?? now,
   });
-  await ctx.scheduler.runAfter(0, internal.captionTranslation.translate, { runStepId: step._id });
+  await ctx.scheduler.runAfter(0, internal.review.captionTranslation.translate, {
+    runStepId: step._id,
+  });
 }
 
 /**

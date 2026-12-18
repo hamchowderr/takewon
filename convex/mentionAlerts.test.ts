@@ -10,15 +10,15 @@ async function room() {
   const maya = await addPerson(t, "Maya Ortiz", [team]);
   const dev = await addPerson(t, "Dev Patel", [team]);
   const sam = await addPerson(t, "Sam Lee", [team]);
-  const reviewId = await maya.as.mutation(api.reviews.create, {
+  const reviewId = await maya.as.mutation(api.review.reviews.create, {
     organizationId: team,
     title: "Weekly clips",
     urls: [CLIP],
   });
-  const review = await maya.as.query(api.reviews.get, { reviewId });
+  const review = await maya.as.query(api.review.reviews.get, { reviewId });
   const clip = review!.clips[0];
   const say = (person: typeof maya, body: string, parentId?: never) =>
-    person.as.mutation(api.reviews.comment, {
+    person.as.mutation(api.review.reviews.comment, {
       clipId: clip._id,
       body,
       time: 4,
@@ -42,16 +42,20 @@ describe("a mention in a review", () => {
       message: "@Dev Patel can you tighten the cut at 0:04?",
     });
 
-    const devs = await dev.as.query(api.alerts.list, { organizationId: team });
+    const devs = await dev.as.query(api.review.alerts.list, { organizationId: team });
     expect(devs.alerts[0].href).toBe(`/review/${reviewId}?clip=${clip._id}&comment=${commentId}`);
-    expect((await sam.as.query(api.alerts.list, { organizationId: team })).alerts).toEqual([]);
-    expect((await maya.as.query(api.alerts.list, { organizationId: team })).alerts).toEqual([]);
+    expect((await sam.as.query(api.review.alerts.list, { organizationId: team })).alerts).toEqual(
+      [],
+    );
+    expect((await maya.as.query(api.review.alerts.list, { organizationId: team })).alerts).toEqual(
+      [],
+    );
   });
 
   test("in a reply links to the start of the thread", async () => {
     const { maya, dev, say, alerts, reviewId, clip } = await room();
     const root = await say(maya, "Opening feels slow.");
-    await dev.as.mutation(api.reviews.comment, {
+    await dev.as.mutation(api.review.reviews.comment, {
       clipId: clip._id,
       body: "Agreed, @Maya Ortiz, I will trim it.",
       time: 0,
@@ -73,7 +77,7 @@ describe("a mention in a review", () => {
 
   test("is emailed unless the person switched mention emails off", async () => {
     const { t, team, maya, dev, sam, say, alerts } = await room();
-    await sam.as.mutation(api.notifications.set, {
+    await sam.as.mutation(api.team.notifications.set, {
       organizationId: team,
       kind: "mention",
       channel: "email",
@@ -82,19 +86,21 @@ describe("a mention in a review", () => {
     await say(maya, "@Dev Patel and @Sam Lee, thoughts?");
     const [alert] = await alerts();
     expect(alert.recipients?.sort()).toEqual([dev.id, sam.id].sort());
-    const found = await t.query(internal.email.alertRecipients, { alertId: alert._id });
+    const found = await t.query(internal.team.email.alertRecipients, { alertId: alert._id });
     expect(found?.recipients).toEqual(["dev.patel@example.test"]);
   });
 
   test("switched off for the bell is not shown to that person", async () => {
     const { team, maya, dev, say } = await room();
-    await dev.as.mutation(api.notifications.set, {
+    await dev.as.mutation(api.team.notifications.set, {
       organizationId: team,
       kind: "mention",
       channel: "bell",
       enabled: false,
     });
     await say(maya, "@Dev Patel look at this.");
-    expect((await dev.as.query(api.alerts.list, { organizationId: team })).alerts).toEqual([]);
+    expect((await dev.as.query(api.review.alerts.list, { organizationId: team })).alerts).toEqual(
+      [],
+    );
   });
 });

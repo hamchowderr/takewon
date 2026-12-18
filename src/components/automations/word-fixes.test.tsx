@@ -85,7 +85,7 @@ test("times read as minutes and seconds, with hours when needed", () => {
 });
 
 test("an approval that lets the reviewer fix the words sends the fixes with the approval", () => {
-  answerQuery(api.reviews.forStep, null);
+  answerQuery(api.review.reviews.forStep, null);
   const onDecide = vi.fn();
   const waiting = {
     _id: "run_1",

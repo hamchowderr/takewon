@@ -14,7 +14,10 @@ async function team() {
   const salt = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [salt], "owner");
   const dev = await addPerson(t, "Dev Patel", [salt], "member");
-  const acme = await maya.as.mutation(api.clients.create, { organizationId: salt, name: "Acme" });
+  const acme = await maya.as.mutation(api.team.clients.create, {
+    organizationId: salt,
+    name: "Acme",
+  });
   return { t, salt, maya, dev, acme };
 }
 

@@ -31,10 +31,10 @@ const rosa = {
 };
 
 beforeEach(() => {
-  answerQuery(api.operator.me, true);
-  answerQuery(api.beta.counts, { applied: 1, invited: 0, joined: 1 });
-  answerQuery(api.beta.list, [ana, rosa]);
-  answerQuery(api.beta.get, ana);
+  answerQuery(api.team.operator.me, true);
+  answerQuery(api.team.beta.counts, { applied: 1, invited: 0, joined: 1 });
+  answerQuery(api.team.beta.list, [ana, rosa]);
+  answerQuery(api.team.beta.get, ana);
 });
 
 describe("Beta Testers", () => {
@@ -48,7 +48,7 @@ describe("Beta Testers", () => {
   });
 
   test("invites everyone waiting with one button, leaving joined people out", async () => {
-    const invite = mutationOf(api.beta.invite);
+    const invite = mutationOf(api.team.beta.invite);
     invite.mockResolvedValue(1);
     render(<BetaTestersView />);
     fireEvent.click(screen.getByRole("button", { name: "Invite 1 waiting" }));
@@ -56,7 +56,7 @@ describe("Beta Testers", () => {
   });
 
   test("opens a sign-up to read every answer and invite that one person", async () => {
-    const invite = mutationOf(api.beta.invite);
+    const invite = mutationOf(api.team.beta.invite);
     invite.mockResolvedValue(1);
     render(<BetaTestersView />);
     fireEvent.click(screen.getByRole("button", { name: /Ana Lopez, ana@example.com/ }));
@@ -67,7 +67,7 @@ describe("Beta Testers", () => {
   });
 
   test("isn't shown to anyone but the operator", () => {
-    answerQuery(api.operator.me, false);
+    answerQuery(api.team.operator.me, false);
     render(<BetaTestersView />);
     expect(screen.getByText(/Only the people who run this copy/)).toBeTruthy();
     expect(screen.queryByText("Ana Lopez")).toBeNull();

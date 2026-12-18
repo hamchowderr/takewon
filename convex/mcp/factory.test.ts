@@ -32,7 +32,7 @@ async function setUp() {
   const staff = await addPerson(t, "Support Person");
   const file = async (subject: string, body = "It fails.") =>
     (
-      await ana.as.mutation(api.support.open, {
+      await ana.as.mutation(api.team.support.open, {
         organizationId: teamId,
         category: "automations",
         subject,
@@ -42,7 +42,7 @@ async function setUp() {
       })
     ).ticketId;
   const send = (ticketId: string, summary: string) =>
-    staff.as.mutation(api.support.sendToFactory, { ticketId, summary });
+    staff.as.mutation(api.team.support.sendToFactory, { ticketId, summary });
   const list = async (query = "", headers: Record<string, string> = auth) =>
     await t.fetch(`/factory/tickets${query}`, { headers });
   const fixed = async (id: string, body: unknown, headers: Record<string, string> = auth) =>
@@ -184,14 +184,14 @@ describe("POST /factory/tickets/<id>/fixed", () => {
     expect(again.status).toBe(200);
     expect(await again.json()).toEqual({ ok: true, repeat: true });
 
-    const full = await staff.as.query(api.support.staffConversation, { ticketId: id });
+    const full = await staff.as.query(api.team.support.staffConversation, { ticketId: id });
     expect(full?.ticket.factory).toMatchObject({
       status: "fixed",
       beadId: "dash-abc",
       reason: "Clip timing fixed",
       fixedAt: Date.parse("2026-11-28T12:00:00.000Z"),
     });
-    expect((await ana.as.query(api.support.mine, {}))[0]?.fixed).toBe(true);
+    expect((await ana.as.query(api.team.support.mine, {}))[0]?.fixed).toBe(true);
     expect(((await (await list()).json()) as Listed).tickets).toEqual([]);
     // A fixed ticket can't be sent again.
     await expect(send(id, "Clips step fails again")).rejects.toThrow(/already fixed/);

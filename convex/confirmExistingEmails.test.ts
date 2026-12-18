@@ -28,7 +28,7 @@ describe("confirming everyone who already has an account", () => {
     let cursor: string | null = null;
     for (;;) {
       const page: { done: boolean; cursor: string | null } = await t.mutation(
-        internal.access.confirmExistingEmails,
+        internal.team.access.confirmExistingEmails,
         { cursor },
       );
       if (page.done) break;

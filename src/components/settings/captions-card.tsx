@@ -103,7 +103,7 @@ export function CaptionsCard({
 }) {
   const touch = useTouch();
   const team = useActiveTeam();
-  const setCaptions = useMutation(api.teamSettings.setCaptions);
+  const setCaptions = useMutation(api.team.teamSettings.setCaptions);
   // What this person has changed and not saved yet; null shows what is saved.
   const [draft, setDraft] = useState<CaptionSetup | null>(null);
   const [saving, setSaving] = useState(false);

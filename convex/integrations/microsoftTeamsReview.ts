@@ -368,7 +368,7 @@ export const reply = internalAction({
       body = body.replace(new RegExp(`@${name}`, "gi"), "").trim();
     }
     if (!body) return { handled: true, added: false, message: null };
-    const added = await ctx.runMutation(internal.reviews.commentFromTeams, {
+    const added = await ctx.runMutation(internal.review.reviews.commentFromTeams, {
       commentId: thread.commentId,
       userId: person.userId,
       body,

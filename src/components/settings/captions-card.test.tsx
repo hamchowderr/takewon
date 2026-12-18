@@ -86,7 +86,7 @@ describe("Captions in Settings", () => {
   });
 
   test("adds word fixes and saves them", async () => {
-    const save = mutationOf(api.teamSettings.setCaptions);
+    const save = mutationOf(api.team.teamSettings.setCaptions);
     card();
     await openTab("Word Fixes");
     fireEvent.click(screen.getByRole("button", { name: "Add a word" }));
@@ -102,7 +102,7 @@ describe("Captions in Settings", () => {
   });
 
   test("a built-in style is copied to change it, and the copy can be renamed and changed", () => {
-    const save = mutationOf(api.teamSettings.setCaptions);
+    const save = mutationOf(api.team.teamSettings.setCaptions);
     card();
     fireEvent.click(screen.getByRole("button", { name: "Karaoke, built in" }));
     expect(screen.getByText(/Built in, so it stays as it is/)).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe("Captions in Settings", () => {
   });
 
   test("renaming a style keeps it on the shapes it was picked for", async () => {
-    const save = mutationOf(api.teamSettings.setCaptions);
+    const save = mutationOf(api.team.teamSettings.setCaptions);
     card(OURS);
     const editor = screen.getByRole("group", { name: "Change Night Shift" });
     const name = within(editor).getByLabelText("Name");
@@ -170,7 +170,7 @@ describe("Captions in Settings", () => {
   });
 
   test("a style can sit on a box in a colour of its own and pop in", () => {
-    const save = mutationOf(api.teamSettings.setCaptions);
+    const save = mutationOf(api.team.teamSettings.setCaptions);
     card(OURS);
     const editor = screen.getByRole("group", { name: "Change Night Shift" });
     fireEvent.click(within(editor).getByRole("switch", { name: "On a Box" }));

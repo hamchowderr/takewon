@@ -24,7 +24,7 @@ const LOOK = {
 } as LookProposal;
 
 function page(uploads: unknown[]) {
-  answerQuery(api.teamSettings.get, { canEdit: true, brand: {}, music: [] });
+  answerQuery(api.team.teamSettings.get, { canEdit: true, brand: {}, music: [] });
   answerQuery(api.library.storage.listUploads, uploads);
   actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
   renderInApp(<StyleSetupView />);

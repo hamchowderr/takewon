@@ -230,7 +230,7 @@ describe("keeping the paid-ad disclosure in a run", () => {
       ok: true,
       result: { segments: SEGMENTS },
     });
-    await t.action(internal.disclosure.hear, { runStepId: hearing.runStepId! });
+    await t.action(internal.review.disclosure.hear, { runStepId: hearing.runStepId! });
 
     const [cut] = await jobsOf(runId, "lengths_1");
     expect(cut.stepId).toBe("recipe-length-cuts");

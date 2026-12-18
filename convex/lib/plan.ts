@@ -28,7 +28,7 @@ import { getEdition } from "./edition";
  * Community edition without a valid key. The key pasted on the Plan page wins over the
  * Convex setting `TAKEWON_LICENSE_KEY`, as n8n's activated key wins over its setting. The
  * key is checked offline on every call, so a new key works without a restart. A key on the
- * refund list this copy last read (convex/refundList.ts) runs as Community.
+ * refund list this copy last read (convex/team/refundList.ts) runs as Community.
  */
 export type Plan = {
   edition: Edition;

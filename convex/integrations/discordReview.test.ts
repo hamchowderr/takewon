@@ -139,12 +139,12 @@ async function setUp({ channel = true } = {}) {
 }
 
 async function openRoom(setup: Awaited<ReturnType<typeof setUp>>) {
-  const reviewId = await setup.jordan.as.mutation(api.reviews.create, {
+  const reviewId = await setup.jordan.as.mutation(api.review.reviews.create, {
     organizationId: setup.team,
     title: "Weekly clips",
     urls: [CLIP],
   });
-  const review = await setup.jordan.as.query(api.reviews.get, { reviewId });
+  const review = await setup.jordan.as.query(api.review.reviews.get, { reviewId });
   return { reviewId, clipId: review!.clips[0]._id as Id<"reviewClips"> };
 }
 
@@ -256,7 +256,7 @@ describe("what the Discord channel hears", () => {
     const threadId = threads[0].id;
 
     // A teammate's reply in the room follows in that Discord thread.
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Sure, two more seconds.",
       time: 0,
@@ -273,7 +273,7 @@ describe("what the Discord channel hears", () => {
     const reply = await discordReply(t, { threadId, discordUserId: "202", text: "Love it" });
     expect(await reply.json()).toEqual({ kind: "added" });
     await settled(t);
-    const comments = await jordan.as.query(api.reviews.comments, { clipId });
+    const comments = await jordan.as.query(api.review.reviews.comments, { clipId });
     const replies = comments
       .filter((one) => one.parentId === rootId)
       .map((one) => [one.authorName, one.body]);
@@ -291,7 +291,7 @@ describe("what the Discord channel hears", () => {
     const { clipId } = await openRoom(setup);
     await settled(t);
     sent = [];
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel and @Sam Ito, is the logo too small?",
       time: 4,
@@ -333,7 +333,7 @@ describe("what the Discord channel hears", () => {
     const threadId = threads[0].id;
     expect(threads[0].message).toBe(sent.at(-1)?.id);
 
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "On it.",
       time: 0,
@@ -353,7 +353,7 @@ describe("what the Discord channel hears", () => {
     // Discord shows the webhook's own posts in the thread too: those are not replies.
     const echo = await discordReply(t, { threadId, discordUserId: "wh-1", text: "On it." });
     expect(await echo.json()).toEqual({ kind: "ignored" });
-    const comments = await jordan.as.query(api.reviews.comments, { clipId });
+    const comments = await jordan.as.query(api.review.reviews.comments, { clipId });
     expect(comments.filter((one) => one.body === "On it.")).toHaveLength(1);
   });
 
@@ -362,7 +362,7 @@ describe("what the Discord channel hears", () => {
     const { t, jordan } = setup;
     const { clipId } = await openRoom(setup);
     await settled(t);
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel quick look?",
       time: 2,
@@ -377,7 +377,7 @@ describe("what the Discord channel hears", () => {
     const setup = await setUp();
     const { t, jordan } = setup;
     const { clipId } = await openRoom(setup);
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel look at this",
       time: 1,
@@ -393,7 +393,7 @@ describe("what the Discord channel hears", () => {
       text: "hi",
     });
     expect(await elsewhere.json()).toEqual({ kind: "ignored" });
-    const comments = await jordan.as.query(api.reviews.comments, { clipId });
+    const comments = await jordan.as.query(api.review.reviews.comments, { clipId });
     expect(comments.some((one) => one.body === "hi")).toBe(false);
 
     const unsigned = await t.fetch("/discord/review-reply", {

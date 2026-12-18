@@ -82,7 +82,7 @@ describe("Watch How", () => {
 
 describe("one place to learn a page", () => {
   function withTours(pathname: string) {
-    answerQuery(api.tours.ended, true);
+    answerQuery(api.team.tours.ended, true);
     window.matchMedia = ((query: string) => ({
       matches: false,
       media: query,

@@ -8,7 +8,7 @@ import { findShare, guestAuthor, guestName, requireShare } from "./sharedReview"
 
 // A client's place in the review room, through the share link: they show up for the team
 // as "here now", see which teammates are here, and see who is typing where they could see
-// the result. The team's side is in convex/presence.ts; both share one room, the review.
+// the result. The team's side is in convex/team/presence.ts; both share one room, the review.
 
 const presence = new Presence(components.presence);
 

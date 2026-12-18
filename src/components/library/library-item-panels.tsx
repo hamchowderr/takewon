@@ -28,7 +28,7 @@ import { BrollUse, ClientFact, Fact, TagEditor } from "./library-item-facts";
 
 export type Tab = "words" | "storyboard" | "thumbnails" | "made" | "runs" | "details";
 type Item = NonNullable<FunctionReturnType<typeof api.library.library.get>>;
-type Translation = FunctionReturnType<typeof api.translations.list>[number];
+type Translation = FunctionReturnType<typeof api.review.translations.list>[number];
 
 /**
  * Which tabs a file has. A caption file (SRT, WebVTT, ASS) shows its lines the same way as

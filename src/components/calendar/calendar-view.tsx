@@ -72,7 +72,7 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
     ...client,
   });
   const slots = useQuery(api.storyboards.calendar.slots, { organizationId: team.id });
-  const clients = useQuery(api.clients.list, { organizationId: team.id }) ?? [];
+  const clients = useQuery(api.team.clients.list, { organizationId: team.id }) ?? [];
 
   // Kept from the last answer while the next range loads, so moving between months does
   // not flash empty cells.

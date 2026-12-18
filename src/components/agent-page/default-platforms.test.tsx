@@ -11,7 +11,7 @@ import { DefaultPlatforms } from "./default-platforms";
 const agent = { model: null, houseRules: "Never all capitals.", platforms: ["X"] };
 
 beforeEach(() => {
-  answerQuery(api.teamSettings.get, { agent, canEdit: true });
+  answerQuery(api.team.teamSettings.get, { agent, canEdit: true });
 });
 
 describe("where clips go", () => {
@@ -20,7 +20,7 @@ describe("where clips go", () => {
     renderInApp(<DefaultPlatforms />);
     expect(screen.getByRole("checkbox", { name: "X" })).toHaveAttribute("aria-checked", "true");
     await user.click(screen.getByRole("checkbox", { name: "TikTok" }));
-    expect(mutationOf(api.teamSettings.setAgent)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.teamSettings.setAgent)).toHaveBeenCalledWith({
       organizationId: "team_1",
       agent: { model: null, houseRules: "Never all capitals.", platforms: ["TikTok", "X"] },
     });
@@ -36,7 +36,7 @@ describe("where clips go", () => {
 
   test("says why a tick could not be saved", async () => {
     const user = userEvent.setup();
-    mutationOf(api.teamSettings.setAgent).mockRejectedValueOnce(new Error("offline"));
+    mutationOf(api.team.teamSettings.setAgent).mockRejectedValueOnce(new Error("offline"));
     renderInApp(<DefaultPlatforms />);
     await user.click(screen.getByRole("checkbox", { name: "LinkedIn" }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
@@ -47,7 +47,7 @@ describe("where clips go", () => {
   });
 
   test("is read-only for members who are not owners or admins", () => {
-    answerQuery(api.teamSettings.get, { agent, canEdit: false });
+    answerQuery(api.team.teamSettings.get, { agent, canEdit: false });
     renderInApp(<DefaultPlatforms />);
     expect(screen.getByRole("checkbox", { name: "TikTok" })).toBeDisabled();
     expect(screen.getByText(/Only a team owner or admin can change this/)).toBeInTheDocument();

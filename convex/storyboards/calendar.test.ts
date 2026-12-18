@@ -114,7 +114,7 @@ describe("planned posts", () => {
 
   test("can name a library file by its short ID and take its title and client", async () => {
     const { t, org, ana, range } = await team();
-    const clientId = await ana.as.mutation(api.clients.create, {
+    const clientId = await ana.as.mutation(api.team.clients.create, {
       organizationId: org,
       name: "Acme",
     });
@@ -160,7 +160,7 @@ describe("planned posts", () => {
 
   test("can be made for several files picked from the library at once", async () => {
     const { t, org, ana, outsider, range } = await team();
-    const clientId = await ana.as.mutation(api.clients.create, {
+    const clientId = await ana.as.mutation(api.team.clients.create, {
       organizationId: org,
       name: "Acme",
     });
@@ -390,7 +390,7 @@ describe("repeating slots", () => {
 
   test("a client's slot only takes that client's posts", async () => {
     const { org, ana, range, waiting } = await team();
-    const clientId = await ana.as.mutation(api.clients.create, {
+    const clientId = await ana.as.mutation(api.team.clients.create, {
       organizationId: org,
       name: "Acme",
     });
@@ -418,7 +418,7 @@ describe("repeating slots", () => {
     expect((await waiting({ clientId })).posts).toEqual([]);
 
     // Deleting the client keeps its posts and slots for the team.
-    await ana.as.mutation(api.clients.remove, { clientId });
+    await ana.as.mutation(api.team.clients.remove, { clientId });
     expect((await range()).posts[0]).toMatchObject({ title: "Theirs", client: null });
     expect(
       (await ana.as.query(api.storyboards.calendar.slots, { organizationId: org }))[0].client,

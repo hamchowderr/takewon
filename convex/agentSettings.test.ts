@@ -14,11 +14,13 @@ async function setUp() {
 describe("the team's agent settings", () => {
   test("start with the server's model, no house rules and no default platforms", async () => {
     const { team, member } = await setUp();
-    const settings = await member.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await member.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.agent).toEqual({ model: null, houseRules: "", platforms: [] });
     expect(settings.agentModels.map((model) => model.name)).toContain("Claude Sonnet 5.5");
     expect(settings.mostHouseRules).toBe(MAX_HOUSE_RULES_CHARS);
-    expect(await member.as.query(api.teamSettings.agentBrief, { organizationId: team })).toEqual({
+    expect(
+      await member.as.query(api.team.teamSettings.agentBrief, { organizationId: team }),
+    ).toEqual({
       model: null,
       text: null,
       skills: [],
@@ -28,7 +30,7 @@ describe("the team's agent settings", () => {
 
   test("are saved by an owner, tidied, and given to the agent for everyone on the team", async () => {
     const { team, owner, member } = await setUp();
-    await owner.as.mutation(api.teamSettings.setAgent, {
+    await owner.as.mutation(api.team.teamSettings.setAgent, {
       organizationId: team,
       agent: {
         model: "anthropic/claude-opus-5-5",
@@ -36,7 +38,7 @@ describe("the team's agent settings", () => {
         platforms: ["TikTok", "YouTube Shorts", "TikTok"],
       },
     });
-    const settings = await member.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await member.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.agent).toEqual({
       model: "anthropic/claude-opus-5-5",
       houseRules: "Never all capitals.\nClips no longer than 45 seconds.",
@@ -44,7 +46,7 @@ describe("the team's agent settings", () => {
     });
     expect(settings.canEdit).toBe(false);
 
-    const brief = await member.as.query(api.teamSettings.agentBrief, { organizationId: team });
+    const brief = await member.as.query(api.team.teamSettings.agentBrief, { organizationId: team });
     expect(brief.model).toBe("anthropic/claude-opus-5-5");
     expect(brief.text).toContain("Never all capitals.");
     expect(brief.text).toContain("TikTok, YouTube Shorts");
@@ -52,15 +54,15 @@ describe("the team's agent settings", () => {
 
   test("keep the rest of the team's settings when changed", async () => {
     const { team, owner } = await setUp();
-    await owner.as.mutation(api.teamSettings.setMaxParallelJobs, {
+    await owner.as.mutation(api.team.teamSettings.setMaxParallelJobs, {
       organizationId: team,
       maxParallelJobs: 3,
     });
-    await owner.as.mutation(api.teamSettings.setAgent, {
+    await owner.as.mutation(api.team.teamSettings.setAgent, {
       organizationId: team,
       agent: { model: null, houseRules: "Be brief.", platforms: [] },
     });
-    const settings = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.maxParallelJobs).toBe(3);
     expect(settings.agent.houseRules).toBe("Be brief.");
   });
@@ -68,7 +70,7 @@ describe("the team's agent settings", () => {
   test("can only be changed by an owner or admin", async () => {
     const { team, member } = await setUp();
     await expect(
-      member.as.mutation(api.teamSettings.setAgent, {
+      member.as.mutation(api.team.teamSettings.setAgent, {
         organizationId: team,
         agent: { model: null, houseRules: "Be brief.", platforms: [] },
       }),
@@ -78,7 +80,7 @@ describe("the team's agent settings", () => {
   test("refuse a model the agent cannot use, rules that are too long, and unknown platforms", async () => {
     const { team, owner } = await setUp();
     const set = (agent: { model: string | null; houseRules: string; platforms: string[] }) =>
-      owner.as.mutation(api.teamSettings.setAgent, { organizationId: team, agent });
+      owner.as.mutation(api.team.teamSettings.setAgent, { organizationId: team, agent });
     await expect(set({ model: "openai/gpt-9", houseRules: "", platforms: [] })).rejects.toThrow(
       /model/i,
     );
@@ -94,7 +96,7 @@ describe("the team's agent settings", () => {
     const { t, team } = await setUp();
     const other = await addPerson(t, "Jo Park", [await addTeam(t, "Other team")]);
     await expect(
-      other.as.query(api.teamSettings.agentBrief, { organizationId: team }),
+      other.as.query(api.team.teamSettings.agentBrief, { organizationId: team }),
     ).rejects.toThrow();
   });
 });

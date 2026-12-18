@@ -75,7 +75,7 @@ describe("runs at once", () => {
         },
       ],
     });
-    answerQuery(api.reviews.forStep, null);
+    answerQuery(api.review.reviews.forStep, null);
     renderInApp(
       <RunView automationId={"auto1" as Id<"automations">} runId={"run1" as Id<"runs">} />,
     );

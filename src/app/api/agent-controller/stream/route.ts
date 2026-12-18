@@ -18,7 +18,7 @@ async function refusal(req: Request): Promise<Response | null> {
   const { organizationId } = readAgentContext(req.headers.get("cookie"));
   if (!organizationId) return null;
   try {
-    const turn = await fetchAuthMutation(api.access.agentTurn, { organizationId });
+    const turn = await fetchAuthMutation(api.team.access.agentTurn, { organizationId });
     if (turn.ok) return null;
     const error = turn.reason === "trial_ended" ? TRIAL_ENDED_REPLY : turn.message;
     return Response.json({ error }, { status: STATUS[turn.reason] });

@@ -99,7 +99,7 @@ describe("brand files for the editing steps", () => {
       organizationId: team,
       kit: { colors: { primary: "#FFCC00" }, card: CARD, intro: INTRO, outro: OUTRO },
     });
-    const settings = await maya.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await maya.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.brand).toMatchObject({ card: CARD, intro: INTRO, outro: OUTRO });
   });
 

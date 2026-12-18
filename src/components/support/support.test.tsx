@@ -42,14 +42,14 @@ const messages = [
 ];
 
 beforeEach(() => {
-  answerQuery(api.support.contact, { email: "support@example.test" });
+  answerQuery(api.team.support.contact, { email: "support@example.test" });
 });
 
 describe("Get Help", () => {
   test("the front page offers the topics, Ask a Question and the other ways in", () => {
     place.pathname = "/help";
     place.search = "from=%2Fruns";
-    answerQuery(api.support.mine, []);
+    answerQuery(api.team.support.mine, []);
     renderInApp(<HelpView />);
     expect(screen.getByRole("heading", { name: "Get Help" })).toBeTruthy();
     // No questions yet, so no list of them.
@@ -77,7 +77,7 @@ describe("Get Help", () => {
   test("a topic picked on the front page starts the form on it", () => {
     place.pathname = "/help";
     place.search = "from=%2Fruns&new=1&topic=billing";
-    answerQuery(api.support.mine, []);
+    answerQuery(api.team.support.mine, []);
     renderInApp(<HelpView />);
     expect(
       screen.getByRole("radio", { name: /Plan and Billing/ }).getAttribute("aria-checked"),
@@ -87,7 +87,7 @@ describe("Get Help", () => {
   test("problems with how a page looks have a topic and a choice of their own", () => {
     place.pathname = "/help";
     place.search = "new=1&topic=screens";
-    answerQuery(api.support.mine, []);
+    answerQuery(api.team.support.mine, []);
     renderInApp(<HelpView />);
     expect(
       screen.getByRole("radio", { name: /Screens and Design/ }).getAttribute("aria-checked"),
@@ -97,8 +97,8 @@ describe("Get Help", () => {
   test("the form guesses the category from the page, says what goes with it, and sends", async () => {
     place.pathname = "/help";
     place.search = "from=%2Fruns&new=1";
-    answerQuery(api.support.mine, []);
-    const open = mutationOf(api.support.open);
+    answerQuery(api.team.support.mine, []);
+    const open = mutationOf(api.team.support.open);
     open.mockResolvedValue({ ticketId: "t9", number: 9, address: "/help?ticket=t9" });
     renderInApp(<HelpView />);
 
@@ -141,7 +141,7 @@ describe("Get Help", () => {
   test("with no guess from the page, a category has to be picked before it sends", () => {
     place.pathname = "/help";
     place.search = "new=1";
-    answerQuery(api.support.mine, []);
+    answerQuery(api.team.support.mine, []);
     renderInApp(<HelpView />);
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hi" } });
     fireEvent.change(screen.getByLabelText("Details"), { target: { value: "A question" } });
@@ -160,7 +160,7 @@ describe("Get Help", () => {
   test("offers the assistant, which opens beside the page", () => {
     place.pathname = "/help";
     place.search = "";
-    answerQuery(api.support.mine, []);
+    answerQuery(api.team.support.mine, []);
     localStorage.removeItem("takewon-agent-open");
     renderInApp(<HelpView />);
     fireEvent.click(screen.getByRole("button", { name: "Ask the Assistant" }));
@@ -170,7 +170,7 @@ describe("Get Help", () => {
   test("lists open questions with where each stands, and solved ones behind Solved", () => {
     place.pathname = "/help";
     place.search = "";
-    answerQuery(api.support.mine, [
+    answerQuery(api.team.support.mine, [
       request(),
       request({ id: "t2", subject: "Old one", status: "closed", unread: false }),
     ]);
@@ -189,12 +189,12 @@ describe("Get Help", () => {
   test("a question opens on its own page with its details, and counts as read", () => {
     place.pathname = "/help";
     place.search = "ticket=t1";
-    answerQuery(api.support.mine, [request()]);
-    answerQuery(api.support.conversation, {
+    answerQuery(api.team.support.mine, [request()]);
+    answerQuery(api.team.support.conversation, {
       ticket: request({ via: "assistant" }),
       messages,
     });
-    const markRead = mutationOf(api.support.markRead);
+    const markRead = mutationOf(api.team.support.markRead);
     renderInApp(<HelpView />);
 
     expect(screen.getByRole("heading", { name: "Captions are late" })).toBeTruthy();
@@ -206,7 +206,7 @@ describe("Get Help", () => {
     expect(screen.getByText("Opened by the assistant in chat")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "This Is Solved" }));
-    expect(mutationOf(api.support.close)).toHaveBeenCalledWith({ ticketId: "t1" });
+    expect(mutationOf(api.team.support.close)).toHaveBeenCalledWith({ ticketId: "t1" });
     // Back to the front page.
     fireEvent.click(screen.getByRole("button", { name: "Get Help" }));
     expect(replaced).toHaveBeenCalledWith("/help", { scroll: false });
@@ -215,14 +215,14 @@ describe("Get Help", () => {
   test("writing again sends with Ctrl+Enter", async () => {
     place.pathname = "/help";
     place.search = "ticket=t1";
-    answerQuery(api.support.mine, [request({ unread: false })]);
-    answerQuery(api.support.conversation, { ticket: request({ unread: false }), messages });
+    answerQuery(api.team.support.mine, [request({ unread: false })]);
+    answerQuery(api.team.support.conversation, { ticket: request({ unread: false }), messages });
     renderInApp(<HelpView />);
     const box = screen.getByLabelText("Your message");
     fireEvent.change(box, { target: { value: "Thanks, works now" } });
     fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
     await waitFor(() =>
-      expect(mutationOf(api.support.reply)).toHaveBeenCalledWith({
+      expect(mutationOf(api.team.support.reply)).toHaveBeenCalledWith({
         ticketId: "t1",
         body: "Thanks, works now",
       }),
@@ -232,8 +232,8 @@ describe("Get Help", () => {
   test("Report a problem opens its own form, starting on automations and runs", () => {
     place.pathname = "/help";
     place.search = "";
-    answerQuery(api.support.mine, [request({ unread: false })]);
-    answerQuery(api.support.canReportProblem, true);
+    answerQuery(api.team.support.mine, [request({ unread: false })]);
+    answerQuery(api.team.support.canReportProblem, true);
     renderInApp(<HelpView />);
     fireEvent.click(screen.getByRole("button", { name: "Report a Problem" }));
     expect(replaced).toHaveBeenCalledWith("/help?new=problem", { scroll: false });
@@ -242,8 +242,8 @@ describe("Get Help", () => {
   test("the Report a problem form says what goes with it", () => {
     place.pathname = "/help";
     place.search = "new=problem";
-    answerQuery(api.support.mine, [request({ unread: false })]);
-    answerQuery(api.support.canReportProblem, true);
+    answerQuery(api.team.support.mine, [request({ unread: false })]);
+    answerQuery(api.team.support.canReportProblem, true);
     renderInApp(<HelpView />);
     expect(screen.getByRole("form", { name: "Report a Problem" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Report a Problem" })).toBeTruthy();
@@ -256,8 +256,8 @@ describe("Get Help", () => {
   test("a team member asks questions but gets no Report a problem button", () => {
     place.pathname = "/help";
     place.search = "";
-    answerQuery(api.support.mine, [request({ unread: false })]);
-    answerQuery(api.support.canReportProblem, false);
+    answerQuery(api.team.support.mine, [request({ unread: false })]);
+    answerQuery(api.team.support.canReportProblem, false);
     renderInApp(<HelpView />);
     expect(screen.getByRole("button", { name: "Ask a Question" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Report a Problem" })).toBeNull();
@@ -266,8 +266,8 @@ describe("Get Help", () => {
   test("a team member with no requests yet can still ask, and is never told about problems", () => {
     place.pathname = "/help";
     place.search = "new=1";
-    answerQuery(api.support.mine, []);
-    answerQuery(api.support.canReportProblem, false);
+    answerQuery(api.team.support.mine, []);
+    answerQuery(api.team.support.canReportProblem, false);
     renderInApp(<HelpView />);
     expect(screen.getByRole("form", { name: "Ask a Question" })).toBeTruthy();
     expect(screen.queryByText(/Only a team owner or admin can report a problem/)).toBeNull();
@@ -276,8 +276,8 @@ describe("Get Help", () => {
   test("a team member sent to Report a problem is told to ask an owner or admin", () => {
     place.pathname = "/help";
     place.search = "new=problem";
-    answerQuery(api.support.mine, [request({ unread: false })]);
-    answerQuery(api.support.canReportProblem, false);
+    answerQuery(api.team.support.mine, [request({ unread: false })]);
+    answerQuery(api.team.support.canReportProblem, false);
     renderInApp(<HelpView />);
     expect(screen.getByText(/Only a team owner or admin can report a problem/)).toBeTruthy();
     expect(screen.queryByRole("form", { name: "Report a Problem" })).toBeNull();
@@ -286,7 +286,7 @@ describe("Get Help", () => {
   test("a request the Factory fixed shows as Fixed to the customer", () => {
     place.pathname = "/help";
     place.search = "";
-    answerQuery(api.support.mine, [request({ fixed: true, unread: false })]);
+    answerQuery(api.team.support.mine, [request({ fixed: true, unread: false })]);
     renderInApp(<HelpView />);
     expect(screen.getByText("Fixed")).toBeTruthy();
   });
@@ -322,12 +322,12 @@ describe("Support under Admin", () => {
   const inStaffView = (ticket: typeof row, context: Record<string, string> = {}) => {
     place.pathname = "/admin/support";
     place.search = "ticket=t1";
-    answerQuery(api.operator.me, true);
-    answerQuery(api.support.inbox, {
+    answerQuery(api.team.operator.me, true);
+    answerQuery(api.team.support.inbox, {
       tickets: [ticket],
       counts: { open: 1, unread: 0, byCategory: [] },
     });
-    answerQuery(api.support.staffConversation, { ticket, context, messages });
+    answerQuery(api.team.support.staffConversation, { ticket, context, messages });
     renderInApp(<SupportInbox />);
   };
 
@@ -341,7 +341,7 @@ describe("Support under Admin", () => {
     fireEvent.change(summary, { target: { value: "Captions drift by a second" } });
     fireEvent.click(screen.getByRole("button", { name: "Send to Factory" }));
     await waitFor(() =>
-      expect(mutationOf(api.support.sendToFactory)).toHaveBeenCalledWith({
+      expect(mutationOf(api.team.support.sendToFactory)).toHaveBeenCalledWith({
         ticketId: "t1",
         summary: "Captions drift by a second",
       }),
@@ -402,7 +402,7 @@ describe("Support under Admin", () => {
 
   test("is only for the operator", () => {
     place.pathname = "/admin/support";
-    answerQuery(api.operator.me, false);
+    answerQuery(api.team.operator.me, false);
     renderInApp(<SupportInbox />);
     expect(screen.getByText(/for whoever runs this copy/)).toBeTruthy();
   });
@@ -410,12 +410,12 @@ describe("Support under Admin", () => {
   test("lists questions, shows who asked and from where, and adds a private note", async () => {
     place.pathname = "/admin/support";
     place.search = "ticket=t1";
-    answerQuery(api.operator.me, true);
-    answerQuery(api.support.inbox, {
+    answerQuery(api.team.operator.me, true);
+    answerQuery(api.team.support.inbox, {
       tickets: [row],
       counts: { open: 1, unread: 1, byCategory: [{ category: "automations", open: 1 }] },
     });
-    answerQuery(api.support.staffConversation, {
+    answerQuery(api.team.support.staffConversation, {
       ticket: row,
       context: { team: "Example Studio", page: "/runs", latestFailedRun: "Weekly clips (r1)" },
       messages: [
@@ -423,7 +423,7 @@ describe("Support under Admin", () => {
         { ...messages[1], id: "m3", authorName: "Chris", body: "Checked the logs.", private: true },
       ],
     });
-    const markRead = mutationOf(api.support.staffMarkRead);
+    const markRead = mutationOf(api.team.support.staffMarkRead);
     renderInApp(<SupportInbox />);
 
     expect(screen.getByText("Needs an answer")).toBeTruthy();
@@ -439,7 +439,7 @@ describe("Support under Admin", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add note" }));
     await waitFor(() =>
-      expect(mutationOf(api.support.answer)).toHaveBeenCalledWith({
+      expect(mutationOf(api.team.support.answer)).toHaveBeenCalledWith({
         ticketId: "t1",
         body: "Their toolkit timed out.",
         private: true,
@@ -447,7 +447,7 @@ describe("Support under Admin", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(mutationOf(api.support.setStatus)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.support.setStatus)).toHaveBeenCalledWith({
       ticketId: "t1",
       status: "closed",
     });
@@ -456,17 +456,17 @@ describe("Support under Admin", () => {
   test("an answer goes out as an answer", async () => {
     place.pathname = "/admin/support";
     place.search = "ticket=t1";
-    answerQuery(api.operator.me, true);
-    answerQuery(api.support.inbox, {
+    answerQuery(api.team.operator.me, true);
+    answerQuery(api.team.support.inbox, {
       tickets: [row],
       counts: { open: 1, unread: 0, byCategory: [] },
     });
-    answerQuery(api.support.staffConversation, { ticket: row, context: {}, messages });
+    answerQuery(api.team.support.staffConversation, { ticket: row, context: {}, messages });
     renderInApp(<SupportInbox />);
     fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "Fixed." } });
     fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
     await waitFor(() =>
-      expect(mutationOf(api.support.answer)).toHaveBeenCalledWith({
+      expect(mutationOf(api.team.support.answer)).toHaveBeenCalledWith({
         ticketId: "t1",
         body: "Fixed.",
         private: false,
@@ -503,7 +503,7 @@ describe("Get Help in the menu", () => {
 
   test("remembers the page it was opened from and counts new answers", () => {
     place.pathname = "/runs";
-    answerQuery(api.support.unread, 2);
+    answerQuery(api.team.support.unread, 2);
     sidebar();
     const link = screen.getByRole("link", { name: /Get Help/ });
     expect(link.getAttribute("href")).toBe("/help?from=%2Fruns");
@@ -519,8 +519,8 @@ describe("Get Help in the menu", () => {
 
   test("the operator sees Support with its unread count", () => {
     place.pathname = "/";
-    answerQuery(api.operator.me, true);
-    answerQuery(api.support.staffUnread, 3);
+    answerQuery(api.team.operator.me, true);
+    answerQuery(api.team.support.staffUnread, 3);
     sidebar();
     const link = screen.getByRole("link", { name: /^Support/ });
     expect(link.getAttribute("href")).toBe("/admin/support");

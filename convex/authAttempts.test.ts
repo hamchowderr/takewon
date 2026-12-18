@@ -28,14 +28,23 @@ describe("limits on signing in", () => {
     const t = backend();
     for (let i = 0; i < 10; i++) {
       expect(
-        await t.mutation(internal.access.takeAuthAttempt, signIn("net_home", `p${i}@example.test`)),
+        await t.mutation(
+          internal.team.access.takeAuthAttempt,
+          signIn("net_home", `p${i}@example.test`),
+        ),
       ).toBeNull();
     }
     expect(
-      await t.mutation(internal.access.takeAuthAttempt, signIn("net_home", "next@example.test")),
+      await t.mutation(
+        internal.team.access.takeAuthAttempt,
+        signIn("net_home", "next@example.test"),
+      ),
     ).toMatch(/Too many sign-in attempts. Try again in about \d+ minutes?/);
     expect(
-      await t.mutation(internal.access.takeAuthAttempt, signIn("net_cafe", "next@example.test")),
+      await t.mutation(
+        internal.team.access.takeAuthAttempt,
+        signIn("net_cafe", "next@example.test"),
+      ),
     ).toBeNull();
   });
 
@@ -44,14 +53,20 @@ describe("limits on signing in", () => {
     for (let i = 0; i < 10; i++) {
       const email = i % 2 ? "Jordan.Lee+x@gmail.com" : "jordanlee@gmail.com";
       expect(
-        await t.mutation(internal.access.takeAuthAttempt, signIn(`net_${i}`, email)),
+        await t.mutation(internal.team.access.takeAuthAttempt, signIn(`net_${i}`, email)),
       ).toBeNull();
     }
     expect(
-      await t.mutation(internal.access.takeAuthAttempt, signIn("net_new", "JORDANLEE@gmail.com")),
+      await t.mutation(
+        internal.team.access.takeAuthAttempt,
+        signIn("net_new", "JORDANLEE@gmail.com"),
+      ),
     ).toMatch(/Too many sign-in attempts/);
     expect(
-      await t.mutation(internal.access.takeAuthAttempt, signIn("net_new", "maya@example.test")),
+      await t.mutation(
+        internal.team.access.takeAuthAttempt,
+        signIn("net_new", "maya@example.test"),
+      ),
     ).toBeNull();
   });
 
@@ -59,18 +74,21 @@ describe("limits on signing in", () => {
     const t = backend();
     for (let i = 0; i < 20; i++) {
       expect(
-        await t.mutation(internal.access.takeAuthAttempt, signIn(UNKNOWN_NETWORK, `u${i}@x.test`)),
+        await t.mutation(
+          internal.team.access.takeAuthAttempt,
+          signIn(UNKNOWN_NETWORK, `u${i}@x.test`),
+        ),
       ).toBeNull();
     }
     expect(
-      await t.mutation(internal.access.takeAuthAttempt, signIn(UNKNOWN_NETWORK, "u@x.test")),
+      await t.mutation(internal.team.access.takeAuthAttempt, signIn(UNKNOWN_NETWORK, "u@x.test")),
     ).toMatch(/Too many sign-in attempts/);
   });
 
   test("an address gets three reset or confirmation emails in a burst, a network five", async () => {
     const t = backend();
     const email = (networkKey: string, to: string) =>
-      t.mutation(internal.access.takeAuthAttempt, { kind: "email", networkKey, email: to });
+      t.mutation(internal.team.access.takeAuthAttempt, { kind: "email", networkKey, email: to });
     for (let i = 0; i < 3; i++) expect(await email(`net_${i}`, "maya@example.test")).toBeNull();
     expect(await email("net_9", "maya@example.test")).toMatch(/Too many emails/);
 

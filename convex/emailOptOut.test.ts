@@ -16,7 +16,7 @@ async function setUp() {
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
-  const settings = () => maya.as.query(api.notifications.get, { organizationId: team });
+  const settings = () => maya.as.query(api.team.notifications.get, { organizationId: team });
   const emailOn = async (kind: string) =>
     (await settings()).kinds.find((entry) => entry.kind === kind)?.email;
   return { t, team, maya, settings, emailOn };
@@ -151,7 +151,7 @@ describe("who an alert goes to", () => {
         seenBy: [],
       }),
     );
-    const found = await t.query(internal.email.alertRecipients, { alertId });
+    const found = await t.query(internal.team.email.alertRecipients, { alertId });
     expect(found?.people).toEqual([{ email: "maya.ortiz@example.test", userId: maya.id }]);
   });
 });

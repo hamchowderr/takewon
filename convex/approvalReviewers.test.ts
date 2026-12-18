@@ -63,7 +63,7 @@ async function waitingOn(input: Record<string, unknown>, reviewers?: "ana" | "go
       };
     });
   const kinds = async (person: { as: typeof olu.as }) =>
-    (await person.as.query(api.alerts.list, { organizationId: team })).alerts.map(
+    (await person.as.query(api.review.alerts.list, { organizationId: team })).alerts.map(
       (alert) => alert.kind,
     );
   return { t, team, olu, ana, ben, runId, state, kinds };
@@ -241,18 +241,18 @@ describe("a time limit", () => {
 describe("approval emails", () => {
   test("go only to the people asked who still want them", async () => {
     const { t, team, ben, state } = await waitingOn({});
-    await ben.as.mutation(api.notifications.set, {
+    await ben.as.mutation(api.team.notifications.set, {
       organizationId: team,
       kind: "approval_waiting",
       channel: "email",
       enabled: false,
     });
     const { alerts } = await state();
-    const found = await t.query(internal.email.alertRecipients, { alertId: alerts[0]._id });
+    const found = await t.query(internal.team.email.alertRecipients, { alertId: alerts[0]._id });
     expect(found?.recipients.sort()).toEqual(["ana.reyes@example.test", "olu.bello@example.test"]);
 
     // Turning approval emails off leaves failure emails on.
-    const prefs = await ben.as.query(api.notifications.get, { organizationId: team });
+    const prefs = await ben.as.query(api.team.notifications.get, { organizationId: team });
     const byKind = Object.fromEntries(prefs.kinds.map((entry) => [entry.kind, entry.email]));
     expect(byKind).toMatchObject({ approval_waiting: false, run_failed: true });
   });
@@ -260,7 +260,7 @@ describe("approval emails", () => {
   test("with a named reviewer, only the reviewer is emailed", async () => {
     const { t, state } = await waitingOn({}, "ana");
     const { alerts } = await state();
-    const found = await t.query(internal.email.alertRecipients, { alertId: alerts[0]._id });
+    const found = await t.query(internal.team.email.alertRecipients, { alertId: alerts[0]._id });
     expect(found?.recipients).toEqual(["ana.reyes@example.test"]);
   });
 });

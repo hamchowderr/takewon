@@ -4,7 +4,7 @@ import { env } from "../../lib/env";
 import { onTeamKey, TEAM_KEY } from "./team-key";
 
 /**
- * Translating a video's subtitles, for the dashboard's translations (convex/translations.ts
+ * Translating a video's subtitles, for the dashboard's translations (convex/review/translations.ts
  * there). The dashboard sends the subtitle lines of a transcript it already has, a batch at
  * a time; the model answers with each line in the other language, and the dashboard puts
  * them back on the lines' own times. Each language of a video is asked for once and kept,

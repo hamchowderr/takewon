@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sharedEnd } from "./trial";
+import { sharedEnd } from "./team/trial";
 
 describe("sharedEnd", () => {
   it("is the soonest end of the mailbox's earlier unbought trials", () => {

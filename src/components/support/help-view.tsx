@@ -29,10 +29,10 @@ export function HelpView() {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
-  const requests = useQuery(api.support.mine, {});
-  const contact = useQuery(api.support.contact, {});
+  const requests = useQuery(api.team.support.mine, {});
+  const contact = useQuery(api.team.support.contact, {});
   // Anyone on the team asks questions; only its owners and admins report problems.
-  const canReport = useQuery(api.support.canReportProblem, { organizationId: team.id });
+  const canReport = useQuery(api.team.support.canReportProblem, { organizationId: team.id });
   const selected = search.get("ticket");
   const problem = search.get("new") === "problem";
   const writing = search.get("new") === "1" || problem;

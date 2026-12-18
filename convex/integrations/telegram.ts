@@ -408,7 +408,7 @@ export const person = internalAction({
     const member = team.members.find((one) => one.userId === link.userId);
     if (!member) return notLinked;
     // Checked before every reply: each one spends AI tokens.
-    const answer = await ctx.runMutation(internal.access.channelTurn, {
+    const answer = await ctx.runMutation(internal.team.access.channelTurn, {
       organizationId: link.organizationId,
       userId: member.userId,
     });
@@ -465,7 +465,7 @@ export const decide = internalMutation({
         message: "Your Telegram is not linked to this team. Link it in Settings first.",
       };
     }
-    return await ctx.runMutation(internal.chatAlerts.decideFromChat, {
+    return await ctx.runMutation(internal.review.chatAlerts.decideFromChat, {
       runStepId,
       userId: link.userId,
       decision: args.decision,

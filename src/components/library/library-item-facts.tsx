@@ -177,7 +177,7 @@ export function ClientFact({
   teamId: string;
   client: { _id: Id<"clients">; name: string } | null;
 }) {
-  const clients = useQuery(api.clients.list, { organizationId: teamId });
+  const clients = useQuery(api.team.clients.list, { organizationId: teamId });
   const setClient = useMutation(api.library.library.setClient);
   if (!clients || clients.length === 0) return null;
 

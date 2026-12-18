@@ -328,7 +328,7 @@ test("an AI app's request reaches the inbox, filed and marked as opened by an AI
   const teams = JSON.parse(run("members:teamsFor", { userId: anaId }, "betterAuth")) as {
     id: string;
   }[];
-  run("support:openAs", {
+  run("team/support:openAs", {
     organizationId: teams[0].id,
     userId: anaId,
     category: "connections",

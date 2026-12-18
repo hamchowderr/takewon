@@ -46,7 +46,7 @@ describe("saving a brand when one of its uploads was removed", () => {
         music: [{ name: "Upbeat", file: ref(song) }],
       },
     });
-    const settings = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.brand).toMatchObject({ logo: ref(newLogo), color: "#FFCC00" });
     expect(settings.music).toEqual([{ name: "Upbeat", file: ref(song) }]);
   });
@@ -63,7 +63,7 @@ describe("saving a brand when one of its uploads was removed", () => {
       organizationId: team,
       kit: { logos: { full: ref(logo) }, fonts: { heading: "Inter" } },
     });
-    const settings = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.brand).toMatchObject({ logo: ref(logo), font: "Inter" });
   });
 
@@ -90,7 +90,7 @@ describe("saving a brand when one of its uploads was removed", () => {
 
   test("a client's brand keeps its removed file the same way", async () => {
     const { team, owner, upload, remove } = await setUp();
-    const client = await owner.as.mutation(api.clients.create, {
+    const client = await owner.as.mutation(api.team.clients.create, {
       organizationId: team,
       name: "Acme",
     });

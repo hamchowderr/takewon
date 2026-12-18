@@ -146,7 +146,7 @@ export function standInDashboard() {
             ],
           },
         };
-      case "teamSettings:agentBrief":
+      case "team/teamSettings:agentBrief":
         if (brief) return brief;
         throw new Error("No team settings in this run");
       default:
@@ -183,11 +183,11 @@ export function standInDashboard() {
   const record = (kind: DashCall["kind"]) => async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     // The team's settings are read on every turn; the checks are about the work asked for.
-    if (name !== "teamSettings:agentBrief") calls.push({ kind, name, args });
+    if (name !== "team/teamSettings:agentBrief") calls.push({ kind, name, args });
     try {
       return await answer(name, args);
     } catch (caught) {
-      if (name !== "teamSettings:agentBrief") misses.push(name);
+      if (name !== "team/teamSettings:agentBrief") misses.push(name);
       throw caught;
     }
   };

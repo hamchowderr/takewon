@@ -8,7 +8,7 @@ describe("the chat queue", () => {
     const setup = await setUp();
     const { t, team, jordan } = setup;
     const { clipId } = await openRoom(setup);
-    await jordan.as.mutation(api.reviews.comment, {
+    await jordan.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "@Dev Patel is the logo too small?",
       time: 4,
@@ -44,7 +44,7 @@ describe("the chat queue", () => {
       await ctx.db.insert("reviewChatPosts", { app: "slack", organizationId: team, post }),
     ]);
     // The chat pool finishes the post that was sent before the queue existed.
-    await t.mutation(internal.reviewChatPosts.sent, {
+    await t.mutation(internal.review.reviewChatPosts.sent, {
       workId: "work-from-before" as never,
       context: { postId: ahead },
       result: { kind: "success", returnValue: null },

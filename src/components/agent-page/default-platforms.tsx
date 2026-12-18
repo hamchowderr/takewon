@@ -20,8 +20,10 @@ import { cn } from "@/lib/utils";
  */
 export function DefaultPlatforms() {
   const team = useActiveTeam();
-  const settings = useQuery(api.teamSettings.get, { organizationId: team.id });
-  const setAgent = useMutation(api.teamSettings.setAgent).withOptimisticUpdate(setAgentLocally);
+  const settings = useQuery(api.team.teamSettings.get, { organizationId: team.id });
+  const setAgent = useMutation(api.team.teamSettings.setAgent).withOptimisticUpdate(
+    setAgentLocally,
+  );
   // Ticks still on their way to the server, and whether any were made on this visit, so
   // the page can say when they are all kept.
   const [saving, setSaving] = useState(0);
@@ -103,12 +105,12 @@ export function DefaultPlatforms() {
 /** Moves the ticks before the server answers; Convex puts them back if the save fails. */
 function setAgentLocally(
   store: OptimisticLocalStore,
-  args: FunctionArgs<typeof api.teamSettings.setAgent>,
+  args: FunctionArgs<typeof api.team.teamSettings.setAgent>,
 ) {
   const query = { organizationId: args.organizationId };
-  const current = store.getQuery(api.teamSettings.get, query);
+  const current = store.getQuery(api.team.teamSettings.get, query);
   if (!current) return;
-  store.setQuery(api.teamSettings.get, query, {
+  store.setQuery(api.team.teamSettings.get, query, {
     ...current,
     agent: { ...current.agent, platforms: args.agent.platforms },
   });

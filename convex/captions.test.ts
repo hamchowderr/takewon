@@ -89,7 +89,7 @@ async function captionRun(
 describe("the team's caption settings", () => {
   test("start empty, with the built-in styles listed", async () => {
     const { team, member } = await setUp();
-    const settings = await member.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await member.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.captions).toEqual({ fixes: [], styles: [], byShape: {} });
     expect(settings.builtInCaptionStyles.map((style) => style.name)).toEqual([
       "Bold highlight",
@@ -111,7 +111,7 @@ describe("the team's caption settings", () => {
   test("are saved tidied by an owner and seen by the team", async () => {
     const setup = await setUp();
     const { team, owner, member } = setup;
-    await owner.as.mutation(api.teamSettings.setCaptions, {
+    await owner.as.mutation(api.team.teamSettings.setCaptions, {
       organizationId: team,
       captions: {
         ...CAPTIONS,
@@ -119,27 +119,27 @@ describe("the team's caption settings", () => {
         byShape: { vertical: "tall", wide: "Plain", square: "Karaoke" },
       },
     });
-    const settings = await member.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await member.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.captions.fixes).toEqual(CAPTIONS.fixes);
     expect(settings.captions.byShape).toEqual({
       vertical: "Tall",
       wide: "Plain",
       square: "Karaoke",
     });
-    const brief = await member.as.query(api.teamSettings.agentBrief, { organizationId: team });
+    const brief = await member.as.query(api.team.teamSettings.agentBrief, { organizationId: team });
     expect(brief.text).toContain('vertical videos get "Tall"');
   });
 
   test("can only be changed by owners and admins, and must make sense", async () => {
     const { team, owner, member } = await setUp();
     await expect(
-      member.as.mutation(api.teamSettings.setCaptions, {
+      member.as.mutation(api.team.teamSettings.setCaptions, {
         organizationId: team,
         captions: CAPTIONS,
       }),
     ).rejects.toThrow();
     await expect(
-      owner.as.mutation(api.teamSettings.setCaptions, {
+      owner.as.mutation(api.team.teamSettings.setCaptions, {
         organizationId: team,
         captions: { ...CAPTIONS, fixes: [{ find: "two words", replace: "x" }] },
       }),
@@ -152,11 +152,11 @@ describe("the team's caption settings", () => {
       organizationId: team,
       kit: { colors: { primary: "#FFCC00" } },
     });
-    await owner.as.mutation(api.teamSettings.setCaptions, {
+    await owner.as.mutation(api.team.teamSettings.setCaptions, {
       organizationId: team,
       captions: CAPTIONS,
     });
-    const settings = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.brand.color).toBe("#FFCC00");
     expect(settings.captions.styles).toHaveLength(2);
   });
@@ -165,7 +165,7 @@ describe("the team's caption settings", () => {
 describe("a caption step in a run", () => {
   test("reads the video's shape, then uses the team's style for it and its word fixes", async () => {
     const setup = await setUp();
-    await setup.owner.as.mutation(api.teamSettings.setCaptions, {
+    await setup.owner.as.mutation(api.team.teamSettings.setCaptions, {
       organizationId: setup.team,
       captions: CAPTIONS,
     });
@@ -214,7 +214,7 @@ describe("a caption step in a run", () => {
 
   test("uses the details an upload already has, without reading the file again", async () => {
     const setup = await setUp();
-    await setup.owner.as.mutation(api.teamSettings.setCaptions, {
+    await setup.owner.as.mutation(api.team.teamSettings.setCaptions, {
       organizationId: setup.team,
       captions: CAPTIONS,
     });
@@ -245,7 +245,7 @@ describe("a caption step in a run", () => {
 
   test("a picked style and the step's own settings win; the style's name is not sent", async () => {
     const setup = await setUp();
-    await setup.owner.as.mutation(api.teamSettings.setCaptions, {
+    await setup.owner.as.mutation(api.team.teamSettings.setCaptions, {
       organizationId: setup.team,
       captions: CAPTIONS,
     });
@@ -270,7 +270,7 @@ describe("a caption step in a run", () => {
 
   test("a step with its own look keeps it, still with the team's word fixes", async () => {
     const setup = await setUp();
-    await setup.owner.as.mutation(api.teamSettings.setCaptions, {
+    await setup.owner.as.mutation(api.team.teamSettings.setCaptions, {
       organizationId: setup.team,
       captions: CAPTIONS,
     });
@@ -286,7 +286,7 @@ describe("a caption step in a run", () => {
 
   test("a video that cannot be read is still captioned", async () => {
     const setup = await setUp();
-    await setup.owner.as.mutation(api.teamSettings.setCaptions, {
+    await setup.owner.as.mutation(api.team.teamSettings.setCaptions, {
       organizationId: setup.team,
       captions: CAPTIONS,
     });
@@ -325,7 +325,7 @@ describe("a caption step in a run", () => {
 
   test("Generate caption file gets the same treatment", async () => {
     const setup = await setUp();
-    await setup.owner.as.mutation(api.teamSettings.setCaptions, {
+    await setup.owner.as.mutation(api.team.teamSettings.setCaptions, {
       organizationId: setup.team,
       captions: CAPTIONS,
     });

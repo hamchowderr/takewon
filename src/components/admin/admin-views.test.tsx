@@ -35,9 +35,9 @@ const row = {
 };
 
 beforeEach(() => {
-  answerQuery(api.operator.me, true);
-  answerQuery(api.broadcasts.audiences, audiences);
-  answerQuery(api.broadcasts.preview, {
+  answerQuery(api.team.operator.me, true);
+  answerQuery(api.team.broadcasts.audiences, audiences);
+  answerQuery(api.team.broadcasts.preview, {
     subject: "New: Best Moments",
     html: "<p>Preview</p>",
     text: "Preview",
@@ -46,7 +46,7 @@ beforeEach(() => {
 
 describe("the Platform Admin pages", () => {
   test("tell anyone who isn't the operator that the page isn't for them", () => {
-    answerQuery(api.operator.me, false);
+    answerQuery(api.team.operator.me, false);
     render(<SendEmailView />);
     expect(screen.getByRole("heading", { name: "Platform Admin" })).toBeTruthy();
     expect(screen.getByText(/Only the people who run this copy/)).toBeTruthy();
@@ -57,7 +57,7 @@ describe("the Platform Admin pages", () => {
     const { unmount } = render(<PlatformAdminEyebrow />);
     expect(screen.getByText("Platform Admin")).toBeTruthy();
     unmount();
-    answerQuery(api.operator.me, false);
+    answerQuery(api.team.operator.me, false);
     render(<PlatformAdminEyebrow />);
     expect(screen.queryByText("Platform Admin")).toBeNull();
   });
@@ -77,7 +77,7 @@ describe("Send An Email", () => {
   });
 
   test("hides the trial audiences on a copy without trials", () => {
-    answerQuery(api.broadcasts.audiences, { ...audiences, hasTrials: false });
+    answerQuery(api.team.broadcasts.audiences, { ...audiences, hasTrials: false });
     render(<SendEmailView />);
     expect(
       within(screen.getByRole("radiogroup", { name: "Who gets it" })).getAllByRole("radio"),
@@ -85,7 +85,7 @@ describe("Send An Email", () => {
   });
 
   test("can't send until there's a subject and a message, then asks before sending", async () => {
-    const create = mutationOf(api.broadcasts.create);
+    const create = mutationOf(api.team.broadcasts.create);
     create.mockResolvedValue("b1");
     render(<SendEmailView />);
     const send = screen.getByRole("button", { name: "Send" });
@@ -103,7 +103,7 @@ describe("Send An Email", () => {
   });
 
   test("sends a test to me", async () => {
-    const sendTest = actionOf(api.broadcasts.sendTest);
+    const sendTest = actionOf(api.team.broadcasts.sendTest);
     sendTest.mockResolvedValue({ ok: true, to: "owner@example.test" });
     render(<SendEmailView />);
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hello" } });
@@ -113,7 +113,7 @@ describe("Send An Email", () => {
   });
 
   test("books it for later with Schedule", async () => {
-    const create = mutationOf(api.broadcasts.create);
+    const create = mutationOf(api.team.broadcasts.create);
     create.mockResolvedValue("b1");
     render(<SendEmailView />);
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hello" } });
@@ -138,7 +138,7 @@ describe("Send An Email", () => {
   });
 
   test("says when email isn't set up", () => {
-    answerQuery(api.broadcasts.audiences, { ...audiences, sending: false });
+    answerQuery(api.team.broadcasts.audiences, { ...audiences, sending: false });
     render(<SendEmailView />);
     expect(screen.getByText(/Email isn.t set up yet/)).toBeTruthy();
   });
@@ -146,7 +146,7 @@ describe("Send An Email", () => {
 
 describe("Sent Emails", () => {
   test("lists each email with how it went", () => {
-    answerQuery(api.broadcasts.list, [row]);
+    answerQuery(api.team.broadcasts.list, [row]);
     render(<SentEmailsView />);
     expect(screen.getByText("New: Best Moments")).toBeTruthy();
     expect(screen.getByText("Sent to 11 · 1 failed · 2 bounced · 1 unsubscribed")).toBeTruthy();
@@ -157,7 +157,7 @@ describe("Sent Emails", () => {
   });
 
   test("one email shows its numbers and why some didn't go", () => {
-    answerQuery(api.broadcasts.get, {
+    answerQuery(api.team.broadcasts.get, {
       broadcast: { ...row, body: "Body" },
       failures: [{ email: "x@example.com", detail: "Bad address" }],
     });
@@ -168,9 +168,9 @@ describe("Sent Emails", () => {
   });
 
   test("a scheduled email can be called off", async () => {
-    const cancel = mutationOf(api.broadcasts.cancel);
+    const cancel = mutationOf(api.team.broadcasts.cancel);
     cancel.mockResolvedValue(true);
-    answerQuery(api.broadcasts.get, {
+    answerQuery(api.team.broadcasts.get, {
       broadcast: { ...row, status: "scheduled", scheduledFor: Date.UTC(2030, 0, 1), body: "Body" },
       failures: [],
     });
@@ -182,8 +182,8 @@ describe("Sent Emails", () => {
 
 describe("Subscribers", () => {
   test("shows the counts and each address with where it came from", () => {
-    answerQuery(api.news.counts, { subscribed: 3, pending: 1, unsubscribed: 2 });
-    answerQuery(api.news.list, [
+    answerQuery(api.team.news.counts, { subscribed: 3, pending: 1, unsubscribed: 2 });
+    answerQuery(api.team.news.list, [
       {
         _id: "s1",
         email: "rosa@example.com",

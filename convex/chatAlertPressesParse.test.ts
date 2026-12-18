@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pressedOf } from "./chatAlertPresses";
+import { pressedOf } from "./review/chatAlertPresses";
 import { actionIdFor } from "./lib/chatAlerts/chatFormats";
 
 const press = {

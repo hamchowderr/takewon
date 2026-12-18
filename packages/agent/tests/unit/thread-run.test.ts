@@ -74,7 +74,7 @@ describe("which run a Teams thread is about", () => {
     expect(text).toContain("run run_2, now done");
     expect(text).toContain("call check_run with that runId");
     expect(asked).toEqual([
-      { name: "chatAlerts:threadRun", args: { app: "teams", thread: THREAD } },
+      { name: "review/chatAlerts:threadRun", args: { app: "teams", thread: THREAD } },
     ]);
   });
 

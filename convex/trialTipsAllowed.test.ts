@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Doc } from "./_generated/dataModel";
-import { type Tip, timeAllows, trialAllows } from "./trialTips";
+import { type Tip, timeAllows, trialAllows } from "./team/trialTips";
 
 const trial = { ownerId: "u1", endsAt: 10 } as Doc<"teamTrials">;
 const paid = { ...trial, paidAt: 5 } as Doc<"teamTrials">;

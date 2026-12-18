@@ -19,7 +19,7 @@ describe("agent tool settings", () => {
     const tools = await member.as.query(api.agent.agentTools.get, { organizationId: team });
     expect(tools.canEdit).toBe(false);
     expect(tools.settings).toMatchObject({ build: "ask", search: "allow", switch: "ask" });
-    const brief = await member.as.query(api.teamSettings.agentBrief, { organizationId: team });
+    const brief = await member.as.query(api.team.teamSettings.agentBrief, { organizationId: team });
     expect(brief.tools).toEqual(tools.settings);
   });
 
@@ -35,7 +35,7 @@ describe("agent tool settings", () => {
       tool: "build",
       setting: "allow",
     });
-    const brief = await member.as.query(api.teamSettings.agentBrief, { organizationId: team });
+    const brief = await member.as.query(api.team.teamSettings.agentBrief, { organizationId: team });
     expect(brief.tools).toMatchObject({ browser: "off", build: "allow" });
     const tried = await member.as.query(api.agent.teamAgent.tryBrief, {
       organizationId: team,

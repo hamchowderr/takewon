@@ -46,10 +46,10 @@ function BetaTesters() {
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<Id<"betaTesters"> | null>(null);
   const typed = useDeferredValue(search.trim());
-  const counts = useQuery(api.beta.counts, {});
-  const invite = useMutation(api.beta.invite);
+  const counts = useQuery(api.team.beta.counts, {});
+  const invite = useMutation(api.team.beta.invite);
   const { results, status, loadMore } = usePaginatedQuery(
-    api.beta.list,
+    api.team.beta.list,
     { ...(typed ? { search: typed } : {}), ...(filter !== "all" ? { status: filter } : {}) },
     { initialNumItems: 50 },
   );
@@ -141,8 +141,8 @@ function BetaTesters() {
 }
 
 function Tester({ testerId }: { testerId: Id<"betaTesters"> }) {
-  const tester = useQuery(api.beta.get, { testerId });
-  const invite = useMutation(api.beta.invite);
+  const tester = useQuery(api.team.beta.get, { testerId });
+  const invite = useMutation(api.team.beta.invite);
   if (tester === undefined) return <Skeleton className="m-4 h-48 rounded-xl" />;
   if (tester === null) return <p className="text-muted-foreground p-4 text-sm">Not found.</p>;
 

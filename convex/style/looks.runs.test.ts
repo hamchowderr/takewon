@@ -194,7 +194,7 @@ describe("the agent's brief", () => {
         at: 0,
       });
     });
-    const brief = await maya.as.query(api.teamSettings.agentBrief, { organizationId: team });
+    const brief = await maya.as.query(api.team.teamSettings.agentBrief, { organizationId: team });
     expect(brief.text).toContain(
       "- Cafe Reels: Vertical, a blurred copy behind, punchier, a new shot every 2.5 seconds",
     );

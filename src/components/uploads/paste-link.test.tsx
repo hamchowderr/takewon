@@ -85,7 +85,7 @@ describe("a video from a link, on the Library", () => {
   // Video Links left Settings: its cookies open right beside Paste a link.
   test("Site Sign-Ins opens right under the field, not in Settings", async () => {
     answerQuery(api.library.links.recent, []);
-    answerQuery(api.teamSettings.get, { siteSignIns: [], canEdit: true });
+    answerQuery(api.team.teamSettings.get, { siteSignIns: [], canEdit: true });
     const user = userEvent.setup();
     uploadsPage();
     await user.click(screen.getByRole("button", { name: "Link" }));
@@ -158,7 +158,7 @@ describe("a video from a link, to copy its look", () => {
 const COOKIES = ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc";
 
 function settings(siteSignIns: { site: string; setAt: number }[], canEdit = true) {
-  answerQuery(api.teamSettings.get, { siteSignIns, canEdit });
+  answerQuery(api.team.teamSettings.get, { siteSignIns, canEdit });
   renderInApp(<SiteSignIns />);
 }
 
@@ -205,7 +205,7 @@ describe("Site Sign-Ins", () => {
       skipped: 0,
     });
     const user = userEvent.setup();
-    answerQuery(api.teamSettings.get, { siteSignIns: [], canEdit: true });
+    answerQuery(api.team.teamSettings.get, { siteSignIns: [], canEdit: true });
     renderInApp(<SiteSignIns forSite="www.youtube.com" />);
     await user.click(screen.getByLabelText("Cookies"));
     await user.paste("SID=abc; HSID=def");

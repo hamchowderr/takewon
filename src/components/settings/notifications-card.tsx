@@ -58,9 +58,9 @@ export function hourLabel(hour: number): string {
  */
 export function NotificationsCard() {
   const team = useActiveTeam();
-  const settings = useQuery(api.notifications.get, { organizationId: team.id });
-  const set = useMutation(api.notifications.set);
-  const setTiming = useMutation(api.notifications.setEmailTiming);
+  const settings = useQuery(api.team.notifications.get, { organizationId: team.id });
+  const set = useMutation(api.team.notifications.set);
+  const setTiming = useMutation(api.team.notifications.setEmailTiming);
 
   if (settings === undefined) return <Skeleton className="h-72 rounded-xl" />;
 

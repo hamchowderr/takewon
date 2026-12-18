@@ -132,7 +132,7 @@ function again(tourId: string) {
  */
 export function DashboardTour({ children }: { children: ReactNode }) {
   const { isMobile, setOpen, setOpenMobile } = useSidebar();
-  const end = useMutation(api.tours.end);
+  const end = useMutation(api.team.tours.end);
 
   const onStart = useCallback(
     (tourId: string) => {
@@ -171,7 +171,7 @@ function StartWhenAsked() {
   // setting up is still on screen, and is then shown when setting up sends someone there.
   // The address is tidied straight after.
   const asked = useSearchParams().get("tour") === "start";
-  const ended = useQuery(api.tours.ended, asked ? { tourId: DASHBOARD_TOUR_ID } : "skip");
+  const ended = useQuery(api.team.tours.ended, asked ? { tourId: DASHBOARD_TOUR_ID } : "skip");
   const handled = useRef(false);
 
   useEffect(() => {

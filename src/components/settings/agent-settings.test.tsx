@@ -52,7 +52,7 @@ describe("Settings → Agent", () => {
   beforeEach(() => {
     resetConvex();
     window.history.replaceState(null, "", "/settings/agent");
-    answerQuery(api.teamSettings.get, SETTINGS);
+    answerQuery(api.team.teamSettings.get, SETTINGS);
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -67,7 +67,7 @@ describe("Settings → Agent", () => {
   });
 
   test("a self-hosted copy signs in with ChatGPT, and the plan's models are picked under Setup", async () => {
-    answerQuery(api.teamSettings.get, {
+    answerQuery(api.team.teamSettings.get, {
       ...SETTINGS,
       anthropicKeyOffered: true,
       chatgptPlanOffered: true,

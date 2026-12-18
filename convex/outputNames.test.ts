@@ -121,7 +121,7 @@ describe("readable names for a run's files", () => {
 
   test("a review opened from Outputs keeps the names it was sent with", async () => {
     const { t, teamId, olu } = await team();
-    const reviewId = await olu.as.mutation(api.reviews.create, {
+    const reviewId = await olu.as.mutation(api.review.reviews.create, {
       organizationId: teamId,
       title: "Shorts",
       urls: [captioned(0), `${BUCKET}/${JOB}.mp4`, `${BUCKET}/opening-hello.mp4`],

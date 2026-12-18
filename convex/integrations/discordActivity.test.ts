@@ -99,7 +99,7 @@ function askKey(t: ReturnType<typeof backend>, code: string, channelId: string) 
 describe("the upload page inside Discord", () => {
   test("the button opens the Activity, with the browser link beside it", async () => {
     const { t, team, maya } = await studio();
-    const made = await maya.as.mutation(api.chatUploads.makeLink, {
+    const made = await maya.as.mutation(api.review.chatUploads.makeLink, {
       organizationId: team,
       chatRef: "discord:G0SALT:C0VIDEO",
     });
@@ -118,7 +118,7 @@ describe("the upload page inside Discord", () => {
 
   test("in a thread, where Discord opens no Activity, it is a link", async () => {
     const { t, team, maya } = await studio();
-    const made = await maya.as.mutation(api.chatUploads.makeLink, {
+    const made = await maya.as.mutation(api.review.chatUploads.makeLink, {
       organizationId: team,
       chatRef: "discord:G0SALT:C0VIDEO:T0ASK",
     });
@@ -132,7 +132,7 @@ describe("the upload page inside Discord", () => {
   test("without the bucket mapped, it stays a link", async () => {
     delete process.env.DISCORD_ACTIVITY_STORAGE_HOST;
     const { t, team, maya } = await studio();
-    const made = await maya.as.mutation(api.chatUploads.makeLink, {
+    const made = await maya.as.mutation(api.review.chatUploads.makeLink, {
       organizationId: team,
       chatRef: "discord:G0SALT:C0VIDEO",
     });
@@ -145,7 +145,7 @@ describe("the upload page inside Discord", () => {
 
   test("the Activity gets a key to the person's open link in that channel", async () => {
     const { t, team, maya } = await studio();
-    await maya.as.mutation(api.chatUploads.makeLink, {
+    await maya.as.mutation(api.review.chatUploads.makeLink, {
       organizationId: team,
       chatRef: "discord:G0SALT:C0VIDEO",
     });
@@ -154,13 +154,13 @@ describe("the upload page inside Discord", () => {
 
     const answer = (await (await askKey(t, "good-code", "C0VIDEO")).json()) as { token: string };
     expect(answer.token).toMatch(/^[0-9a-f]{48}$/);
-    const about = await t.query(api.chatUploads.about, { token: answer.token });
+    const about = await t.query(api.review.chatUploads.about, { token: answer.token });
     expect(about).toMatchObject({ state: "open", teamName: "Salt House", app: "discord" });
   });
 
   test("a wrong code, someone not linked, or another channel gets no key", async () => {
     const { t, team, maya } = await studio();
-    await maya.as.mutation(api.chatUploads.makeLink, {
+    await maya.as.mutation(api.review.chatUploads.makeLink, {
       organizationId: team,
       chatRef: "discord:G0SALT:C0VIDEO",
     });

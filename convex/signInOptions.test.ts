@@ -33,7 +33,7 @@ describe("what the sign-in screens are told", () => {
     delete process.env.TOSEND_API_KEY;
     delete process.env.EMAIL_FROM;
     const t = backend();
-    expect(await t.query(api.settings.get, {})).toMatchObject({
+    expect(await t.query(api.team.settings.get, {})).toMatchObject({
       signInWith: { google: false },
       emailConfigured: false,
       emailVerification: false,
@@ -44,7 +44,7 @@ describe("what the sign-in screens are told", () => {
     process.env.TOSEND_API_KEY = "key";
     process.env.EMAIL_FROM = "hello@example.test";
     process.env.REQUIRE_EMAIL_VERIFICATION = "true";
-    expect(await t.query(api.settings.get, {})).toMatchObject({
+    expect(await t.query(api.team.settings.get, {})).toMatchObject({
       signInWith: { google: true },
       emailConfigured: true,
       emailVerification: true,

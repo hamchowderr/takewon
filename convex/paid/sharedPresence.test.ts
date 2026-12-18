@@ -9,15 +9,15 @@ async function room(settings = { allowVerdict: true, showTeamComments: false }) 
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team]);
-  const reviewId = await maya.as.mutation(api.reviews.create, {
+  const reviewId = await maya.as.mutation(api.review.reviews.create, {
     organizationId: team,
     title: "Weekly clips",
     urls: [CLIP],
   });
-  const review = await maya.as.query(api.reviews.get, { reviewId });
+  const review = await maya.as.query(api.review.reviews.get, { reviewId });
   const clipId = review!.clips[0]._id;
   const token = await maya.as.mutation(api.paid.reviewShares.set, { reviewId, ...settings });
-  const teamJoin = await maya.as.mutation(api.presence.heartbeat, {
+  const teamJoin = await maya.as.mutation(api.team.presence.heartbeat, {
     roomId: reviewId,
     userId: maya.id,
     sessionId: "maya-tab",
@@ -36,7 +36,7 @@ async function room(settings = { allowVerdict: true, showTeamComments: false }) 
       guestId: RILEY,
       roomToken: clientJoin.roomToken,
     });
-  const teamSees = () => maya.as.query(api.presence.list, { roomToken: teamJoin.roomToken });
+  const teamSees = () => maya.as.query(api.team.presence.list, { roomToken: teamJoin.roomToken });
   return { t, maya, reviewId, clipId, token, clientSees, teamSees };
 }
 
@@ -80,7 +80,7 @@ describe("who is here, through a share link", () => {
   test("a link that stopped working shows nobody instead of failing the page", async () => {
     const { maya, reviewId, clientSees } = await room();
     expect(await clientSees()).not.toEqual([]);
-    await maya.as.mutation(api.reviews.decide, { reviewId, approved: true });
+    await maya.as.mutation(api.review.reviews.decide, { reviewId, approved: true });
     expect(await clientSees()).toEqual([]);
   });
 
@@ -92,7 +92,7 @@ describe("who is here, through a share link", () => {
         token,
         guestId: RILEY,
         roomToken: (
-          await other.maya.as.mutation(api.presence.heartbeat, {
+          await other.maya.as.mutation(api.team.presence.heartbeat, {
             roomId: other.reviewId,
             userId: other.maya.id,
             sessionId: "m",
@@ -128,14 +128,14 @@ describe("who is typing", () => {
       time: 1,
       version: 1,
     });
-    const internal = await maya.as.mutation(api.reviews.comment, {
+    const internal = await maya.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Team only",
       time: 1,
       version: 1,
     });
     const mayaTyping = async (threadId: string | null) => {
-      await maya.as.mutation(api.presence.typing, {
+      await maya.as.mutation(api.team.presence.typing, {
         roomId: reviewId,
         typing: { clipId, version: 1, threadId },
       });
@@ -152,7 +152,7 @@ describe("who is typing", () => {
     });
     expect(await mayaTyping(null)).toEqual({ clipId, version: 1, threadId: null });
 
-    await maya.as.mutation(api.presence.typing, { roomId: reviewId, typing: null });
+    await maya.as.mutation(api.team.presence.typing, { roomId: reviewId, typing: null });
     expect((await clientSees()).find((person) => person.id === maya.id)?.typing).toBeNull();
   });
 
@@ -160,7 +160,7 @@ describe("who is typing", () => {
     const { t, reviewId, clipId } = await room();
     const outsider = await addPerson(t, "Olly Out", [await addTeam(t, "Elsewhere")]);
     await expect(
-      outsider.as.mutation(api.presence.typing, {
+      outsider.as.mutation(api.team.presence.typing, {
         roomId: reviewId,
         typing: { clipId, version: 1, threadId: null },
       }),

@@ -17,8 +17,8 @@ function answer({ ended = false, clients = [] as unknown[] } = {}) {
   answerQuery(api.storyboards.calendar.range, range);
   answerQuery(api.storyboards.calendar.waiting, { posts: [], deliverables: [] });
   answerQuery(api.storyboards.calendar.slots, []);
-  answerQuery(api.clients.list, clients);
-  answerQuery(api.tours.ended, ended);
+  answerQuery(api.team.clients.list, clients);
+  answerQuery(api.team.tours.ended, ended);
 }
 
 async function renderCalendar() {
@@ -67,10 +67,13 @@ describe("the tour of the calendar", () => {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     }
     expect(card()).toHaveTextContent("Repeating Slots");
-    expect(mutationOf(api.tours.end)).not.toHaveBeenCalled();
+    expect(mutationOf(api.team.tours.end)).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
     expect(card()).toBeNull();
-    expect(mutationOf(api.tours.end)).toHaveBeenCalledWith({ tourId: "calendar", how: "finished" });
+    expect(mutationOf(api.team.tours.end)).toHaveBeenCalledWith({
+      tourId: "calendar",
+      how: "finished",
+    });
     await act(async () => {});
     expect(toastSuccess).toHaveBeenCalledWith(
       "You can take this tour again from the top of the page.",

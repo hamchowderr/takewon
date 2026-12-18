@@ -21,9 +21,9 @@ const longDate = (at: number) =>
  * under Notifications.
  */
 export function EmailPreferencesCard() {
-  const mine = useQuery(api.news.mine, {});
-  const subscribe = useMutation(api.news.subscribeMine);
-  const unsubscribe = useMutation(api.news.unsubscribeMine);
+  const mine = useQuery(api.team.news.mine, {});
+  const subscribe = useMutation(api.team.news.subscribeMine);
+  const unsubscribe = useMutation(api.team.news.unsubscribeMine);
   const [saving, setSaving] = useState(false);
 
   if (!mine) return <Skeleton className="h-16 w-full" />;

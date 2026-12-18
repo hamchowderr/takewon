@@ -11,7 +11,7 @@ const BUY = "https://takewon.com/#early";
 
 describe("the free trial on screen", () => {
   test("counts the days left along the top, with where to buy", () => {
-    answerQuery(api.trial.status, {
+    answerQuery(api.team.trial.status, {
       kind: "trial",
       endsAt: 1,
       daysLeft: 2,
@@ -24,16 +24,16 @@ describe("the free trial on screen", () => {
   });
 
   test("says nothing for a team without a trial, or one that has bought", () => {
-    answerQuery(api.trial.status, { kind: "none" });
+    answerQuery(api.team.trial.status, { kind: "none" });
     const { container, rerender } = render(<TrialDays organizationId="team_1" />);
     expect(container.textContent).toBe("");
-    answerQuery(api.trial.status, { kind: "paid" });
+    answerQuery(api.team.trial.status, { kind: "paid" });
     rerender(<TrialEnded organizationId="team_1" />);
     expect(container.textContent).toBe("");
   });
 
   test("leaves out the link when there is nowhere to buy yet", () => {
-    answerQuery(api.trial.status, {
+    answerQuery(api.team.trial.status, {
       kind: "trial",
       endsAt: 1,
       daysLeft: 1,
@@ -46,7 +46,7 @@ describe("the free trial on screen", () => {
   });
 
   test("once it is over, says the work is kept and where to get the dashboard", () => {
-    answerQuery(api.trial.status, {
+    answerQuery(api.team.trial.status, {
       kind: "ended",
       endsAt: 1,
       daysLeft: 0,
@@ -77,13 +77,13 @@ describe("the free trial on screen", () => {
     }
     const { rerender } = render(<Probe />);
     expect(screen.getByText("loading")).toBeTruthy();
-    answerQuery(api.access.mine, { reason: "trial_ended", message: "over" });
+    answerQuery(api.team.access.mine, { reason: "trial_ended", message: "over" });
     rerender(<Probe />);
     expect(screen.getByText("trial_ended")).toBeTruthy();
   });
 
   test("a team whose owner had a trial already is told why it has none", () => {
-    answerQuery(api.trial.status, {
+    answerQuery(api.team.trial.status, {
       kind: "ended",
       endsAt: 1,
       daysLeft: 0,
@@ -97,7 +97,7 @@ describe("the free trial on screen", () => {
   });
 
   test("a blocked team gets a quiet band saying it is paused", () => {
-    answerQuery(api.access.mine, { reason: "team_blocked", message: "Nothing new starts." });
+    answerQuery(api.team.access.mine, { reason: "team_blocked", message: "Nothing new starts." });
     render(<TeamPaused organizationId="team_1" />);
     const band = screen.getByRole("region", { name: "Paused" });
     expect(band.textContent).toContain("This team is paused");
@@ -106,16 +106,16 @@ describe("the free trial on screen", () => {
   });
 
   test("a blocked person is told it is their account", () => {
-    answerQuery(api.access.mine, { reason: "user_blocked", message: "Paused." });
+    answerQuery(api.team.access.mine, { reason: "user_blocked", message: "Paused." });
     render(<TeamPaused organizationId="team_1" />);
     expect(screen.getByRole("heading", { name: "Your account is paused" })).toBeTruthy();
   });
 
   test("the paused band stays away for a trial that ended, or when all is well", () => {
-    answerQuery(api.access.mine, { reason: "trial_ended", message: "over" });
+    answerQuery(api.team.access.mine, { reason: "trial_ended", message: "over" });
     const { container, rerender } = render(<TeamPaused organizationId="team_1" />);
     expect(container.textContent).toBe("");
-    answerQuery(api.access.mine, null);
+    answerQuery(api.team.access.mine, null);
     rerender(<TeamPaused organizationId="team_1" />);
     expect(container.textContent).toBe("");
   });

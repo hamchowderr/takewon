@@ -551,7 +551,7 @@ describe("alerts in Telegram", () => {
     const setup = await team();
     await linkAs(setup, setup.ana, "5550001");
     await linkAs(setup, setup.olu, "5550002");
-    await setup.ana.as.mutation(api.notifications.set, {
+    await setup.ana.as.mutation(api.team.notifications.set, {
       organizationId: setup.teamId,
       kind: "approval_waiting",
       channel: "telegram",

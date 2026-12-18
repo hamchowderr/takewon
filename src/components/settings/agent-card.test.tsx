@@ -38,7 +38,7 @@ describe("the agent card", () => {
     await user.click(screen.getByRole("combobox", { name: "Model" }));
     await user.click(screen.getByRole("option", { name: "Claude Opus 5.5" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(mutationOf(api.teamSettings.setAgent)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.teamSettings.setAgent)).toHaveBeenCalledWith({
       organizationId: "team_1",
       agent: {
         model: "anthropic/claude-opus-5-5",
@@ -64,7 +64,7 @@ describe("the agent card", () => {
 
   test("says why it could not save", async () => {
     const user = userEvent.setup();
-    mutationOf(api.teamSettings.setAgent).mockRejectedValueOnce(new Error("offline"));
+    mutationOf(api.team.teamSettings.setAgent).mockRejectedValueOnce(new Error("offline"));
     show();
     await user.click(screen.getByRole("combobox", { name: "Model" }));
     await user.click(screen.getByRole("option", { name: "Claude Opus 5.5" }));

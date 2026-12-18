@@ -67,7 +67,7 @@ describe("a template picked before the tour shows", () => {
   });
 
   test("the tour still opens by itself for someone who has not picked yet", async () => {
-    answerQuery(api.tours.ended, false);
+    answerQuery(api.team.tours.ended, false);
     renderInApp(
       <SidebarProvider>
         <DashboardTour>
@@ -81,7 +81,7 @@ describe("a template picked before the tour shows", () => {
 
   test("keeps the tour from opening over a page on its way out", async () => {
     // Whether the tour was had is not known yet, as on a slow connection.
-    answerQuery(api.tours.ended, undefined);
+    answerQuery(api.team.tours.ended, undefined);
     let made: (id: string) => void = () => {};
     mutationOf(api.automations.automations.create).mockReturnValueOnce(
       new Promise<string>((resolve) => (made = resolve)),
@@ -95,7 +95,7 @@ describe("a template picked before the tour shows", () => {
     );
     await userEvent.setup().click(screen.getAllByRole("button", { name: /Empty canvas/ })[0]);
     // The answer arrives while the automation is being made.
-    answerQuery(api.tours.ended, false);
+    answerQuery(api.team.tours.ended, false);
     view.rerender(
       <SidebarProvider>
         <DashboardTour>

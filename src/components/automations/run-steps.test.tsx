@@ -147,7 +147,7 @@ describe("what happened in a run", () => {
   });
 
   test("an approval waiting on someone can be decided from its row", () => {
-    answerQuery(api.reviews.forStep, "review_1");
+    answerQuery(api.review.reviews.forStep, "review_1");
     const onDecide = vi.fn();
     renderInApp(
       <RunSteps

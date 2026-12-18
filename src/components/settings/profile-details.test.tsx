@@ -12,7 +12,7 @@ afterEach(() => setPreferredTimeZone(undefined));
 
 describe("role and time zone on the profile", () => {
   test("shows what is saved, and saves a new job title", async () => {
-    answerQuery(api.profiles.mine, { title: "Editor", timeZone: "Europe/Berlin" });
+    answerQuery(api.team.profiles.mine, { title: "Editor", timeZone: "Europe/Berlin" });
     renderInApp(<ProfileDetails />);
     const role = screen.getByLabelText("Job title");
     expect(role).toHaveValue("Editor");
@@ -23,7 +23,7 @@ describe("role and time zone on the profile", () => {
     expect(save).toBeEnabled();
     fireEvent.click(save);
     await waitFor(() =>
-      expect(mutationOf(api.profiles.update)).toHaveBeenCalledWith({
+      expect(mutationOf(api.team.profiles.update)).toHaveBeenCalledWith({
         title: "Producer",
         timeZone: "Europe/Berlin",
       }),
@@ -32,7 +32,7 @@ describe("role and time zone on the profile", () => {
   });
 
   test("says where the job title and the time zone show up", () => {
-    answerQuery(api.profiles.mine, { title: null, timeZone: null });
+    answerQuery(api.team.profiles.mine, { title: null, timeZone: null });
     renderInApp(<ProfileDetails />);
     expect(screen.getByText(/beside your name on Members/)).toBeInTheDocument();
     expect(

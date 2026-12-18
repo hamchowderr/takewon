@@ -94,7 +94,7 @@ export async function takewonBackend(options: TakewonOptions): Promise<Backend> 
     }
     return client;
   };
-  const teams = ((await (await authed()).query(api.teams.mine, {})) ?? []) as {
+  const teams = ((await (await authed()).query(api.team.teams.mine, {})) ?? []) as {
     id: string;
     name: string;
   }[];

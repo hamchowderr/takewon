@@ -31,7 +31,7 @@ export function offerText(minutes: number): string {
 }
 
 async function slackToken(ctx: ActionCtx, organizationId: string): Promise<string | null> {
-  const connection = await ctx.runQuery(internal.chatAlertPresses.slackConnectionOf, {
+  const connection = await ctx.runQuery(internal.review.chatAlertPresses.slackConnectionOf, {
     organizationId,
   });
   return connection ? await decryptSecret(connection.botTokenCipher) : null;

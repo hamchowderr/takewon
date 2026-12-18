@@ -59,7 +59,7 @@ beforeEach(() => {
 
 describe("the home page", () => {
   test("says how the week went in one sentence", () => {
-    answerQuery(api.home.summary, summary());
+    answerQuery(api.team.home.summary, summary());
     renderInApp(<HomeView />);
     expect(screen.getByRole("heading", { level: 1, name: TEAM.name })).toBeTruthy();
     expect(screen.getByTestId("home-week").textContent).toBe(
@@ -76,7 +76,7 @@ describe("the home page", () => {
   });
 
   test("puts what needs you first: approvals and this week's failures", () => {
-    answerQuery(api.home.summary, summary());
+    answerQuery(api.team.home.summary, summary());
     answerQuery(api.automations.runs.waitingApprovals, [
       {
         runStepId: "s1",
@@ -124,7 +124,7 @@ describe("the home page", () => {
     const html =
       'The toolkit refused the job (HTTP 404). <!doctype html>\n<html lang="en">\n<title>404 Not Found</title>\n<h1>Not Found</h1>';
     answerQuery(
-      api.home.summary,
+      api.team.home.summary,
       summary({ failures: [run(2, "failed", { error: html })], recentRuns: [run(1, "done")] }),
     );
     renderInApp(<HomeView />);
@@ -138,13 +138,13 @@ describe("the home page", () => {
   });
 
   test("leaves out Needs you when nothing does", () => {
-    answerQuery(api.home.summary, summary({ failures: [] }));
+    answerQuery(api.team.home.summary, summary({ failures: [] }));
     renderInApp(<HomeView />);
     expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
   });
 
   test("lists the latest runs with the file each one worked on", () => {
-    answerQuery(api.home.summary, summary());
+    answerQuery(api.team.home.summary, summary());
     renderInApp(<HomeView />);
     const latest = screen.getByRole("region", { name: "Latest runs" });
     const links = within(latest).getAllByRole("link", { name: /Weekly clips/ });
@@ -155,7 +155,7 @@ describe("the home page", () => {
 
   test("shows each latest run as its own row with what it worked on, when and how long", () => {
     answerQuery(
-      api.home.summary,
+      api.team.home.summary,
       summary({ recentRuns: [run(1, "done", { finishedAt: NOW - 60_000 + 95_000 })] }),
     );
     renderInApp(<HomeView />);
@@ -171,7 +171,7 @@ describe("the home page", () => {
 
   test("shows no templates: those live on the Automations page", () => {
     answerQuery(
-      api.home.summary,
+      api.team.home.summary,
       summary({
         recentRuns: [],
         failures: [],
@@ -198,7 +198,7 @@ describe("the home page", () => {
 
   test("shows getting started only while something is left, as a banner above the figures", () => {
     answerQuery(
-      api.home.summary,
+      api.team.home.summary,
       summary({ setup: { ...SETUP_DONE, brand: false, firstRun: false } }),
     );
     const { unmount } = renderInApp(<HomeView />);
@@ -211,7 +211,7 @@ describe("the home page", () => {
     ).toBe("/brand");
     expect(within(setup).getAllByRole("link")).toHaveLength(2);
     unmount();
-    answerQuery(api.home.summary, summary());
+    answerQuery(api.team.home.summary, summary());
     renderInApp(<HomeView />);
     expect(screen.queryByRole("region", { name: /Getting started/ })).toBeNull();
   });
@@ -219,7 +219,7 @@ describe("the home page", () => {
   test("getting started can be closed, and stays closed for this team", async () => {
     window.localStorage.clear();
     const user = userEvent.setup();
-    answerQuery(api.home.summary, summary({ setup: { ...SETUP_DONE, brand: false } }));
+    answerQuery(api.team.home.summary, summary({ setup: { ...SETUP_DONE, brand: false } }));
     const { unmount } = renderInApp(<HomeView />);
     await user.click(screen.getByRole("button", { name: "Hide getting started" }));
     expect(screen.queryByRole("region", { name: /Getting started/ })).toBeNull();
@@ -230,7 +230,7 @@ describe("the home page", () => {
   });
 
   test("asks what the team makes until it is answered", () => {
-    answerQuery(api.home.summary, summary({ setup: { ...SETUP_DONE, goals: false } }));
+    answerQuery(api.team.home.summary, summary({ setup: { ...SETUP_DONE, goals: false } }));
     renderInApp(<HomeView />);
     const setup = screen.getByRole("region", { name: "Getting started, 3 of 4 done" });
     expect(
@@ -242,7 +242,7 @@ describe("the home page", () => {
 
   test("never mentions the toolkit: no button, no setup steps, nothing while it works", () => {
     answerQuery(
-      api.home.summary,
+      api.team.home.summary,
       summary({
         failures: [],
         recentRuns: [run(1, "done")],
@@ -256,7 +256,7 @@ describe("the home page", () => {
   });
 
   test("with nothing set up to process videos, Needs you points to Settings", () => {
-    answerQuery(api.home.summary, summary({ failures: [] }));
+    answerQuery(api.team.home.summary, summary({ failures: [] }));
     answerQuery(api.integrations.toolkitConnections.list, []);
     const { container } = renderInApp(<HomeView />);
     const needs = screen.getByRole("region", { name: "Needs you" });
@@ -270,7 +270,7 @@ describe("the home page", () => {
   });
 
   test("when processing stops answering, Needs you says so and points to Settings", () => {
-    answerQuery(api.home.summary, summary({ failures: [] }));
+    answerQuery(api.team.home.summary, summary({ failures: [] }));
     answerQuery(api.integrations.toolkitConnections.list, [
       { ...CONNECTION, status: "failing", lastError: "Connection refused." },
     ]);
@@ -287,7 +287,7 @@ describe("the home page", () => {
   });
 
   test("when ours stops answering, it says we're on it, with nothing to do", () => {
-    answerQuery(api.home.summary, summary({ failures: [] }));
+    answerQuery(api.team.home.summary, summary({ failures: [] }));
     answerQuery(api.integrations.toolkitConnections.list, [
       { ...CONNECTION, ours: true, apiKeyHint: "", status: "failing", lastError: "Refused." },
     ]);

@@ -35,24 +35,27 @@ describe("runs settings", () => {
   test("can't be changed by a team on the toolkit we lend", async () => {
     const { team, owner } = await onOurToolkit();
     await expect(
-      owner.as.mutation(api.teamSettings.setMaxParallelJobs, {
+      owner.as.mutation(api.team.teamSettings.setMaxParallelJobs, {
         organizationId: team,
         maxParallelJobs: 5,
       }),
     ).rejects.toThrow(/Use your own toolkit/);
     await expect(
-      owner.as.mutation(api.teamSettings.setStepRetries, { organizationId: team, stepRetries: 1 }),
+      owner.as.mutation(api.team.teamSettings.setStepRetries, {
+        organizationId: team,
+        stepRetries: 1,
+      }),
     ).rejects.toThrow(/Use your own toolkit/);
   });
 
   test("can be changed by whoever runs that toolkit", async () => {
     const { team, owner } = await onOurToolkit();
     process.env.OPERATOR_EMAILS = "maya.ortiz@example.test";
-    await owner.as.mutation(api.teamSettings.setMaxParallelJobs, {
+    await owner.as.mutation(api.team.teamSettings.setMaxParallelJobs, {
       organizationId: team,
       maxParallelJobs: 5,
     });
-    const settings = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.maxParallelJobs).toBe(5);
   });
 });

@@ -43,8 +43,8 @@ const settings = {
 };
 
 function show(plan: unknown) {
-  answerQuery(api.settings.get, settings);
-  answerQuery(api.accountDeletion.plan, plan as never);
+  answerQuery(api.team.settings.get, settings);
+  answerQuery(api.team.accountDeletion.plan, plan as never);
   return render(
     <AuthUiProvider>
       <DangerZone />
@@ -91,8 +91,8 @@ describe("deleting your account", () => {
 describe("the account settings card", () => {
   test("the registered card loads the danger zone when Settings shows it", async () => {
     const [Card] = deleteUserPlugin().securityCards ?? [];
-    answerQuery(api.settings.get, settings);
-    answerQuery(api.accountDeletion.plan, { deleteWithYou: [], leave: [], handOverFirst: [] } as never);
+    answerQuery(api.team.settings.get, settings);
+    answerQuery(api.team.accountDeletion.plan, { deleteWithYou: [], leave: [], handOverFirst: [] } as never);
     render(
       <AuthUiProvider>
         <Card />

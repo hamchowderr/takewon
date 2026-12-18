@@ -79,7 +79,7 @@ export function useAutomationEditor(automation: Loaded) {
   useTeamStepsVersion();
   const { resolvedTheme } = useTheme();
   const team = useActiveTeam();
-  const settings = useQuery(api.teamSettings.get, { organizationId: team.id });
+  const settings = useQuery(api.team.teamSettings.get, { organizationId: team.id });
   const brand = settings?.brand ?? EMPTY_BRAND;
   const music = settings?.music ?? EMPTY_MUSIC;
   const captions = useMemo(

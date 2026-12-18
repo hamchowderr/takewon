@@ -14,8 +14,11 @@ async function agency() {
     organizationId: team,
     kit: { colors: { primary: "#112233" } },
   });
-  const acme = await owner.as.mutation(api.clients.create, { organizationId: team, name: "Acme" });
-  const bright = await owner.as.mutation(api.clients.create, {
+  const acme = await owner.as.mutation(api.team.clients.create, {
+    organizationId: team,
+    name: "Acme",
+  });
+  const bright = await owner.as.mutation(api.team.clients.create, {
     organizationId: team,
     name: "Bright Co",
   });
@@ -154,7 +157,10 @@ describe("a client's portal", () => {
     const shareToken = await t.mutation(api.paid.portal.openReview, { token, projectId: episode });
     const share = (await t.run((ctx) => ctx.db.query("reviewShares").first()))!;
     expect(share.expiresAt).toBeUndefined();
-    await owner.as.mutation(api.reviews.decide, { reviewId: share.reviewId, approved: true });
+    await owner.as.mutation(api.review.reviews.decide, {
+      reviewId: share.reviewId,
+      approved: true,
+    });
     expect(await t.query(api.paid.sharedReview.room, { token: shareToken })).not.toBeNull();
     expect(await t.query(api.paid.sharedReview.ended, { token: shareToken })).toBeNull();
   });
@@ -213,7 +219,7 @@ describe("a client's portal", () => {
       allowVerdict: true,
       showTeamComments: false,
     });
-    await owner.as.mutation(api.clients.remove, { clientId: acme });
+    await owner.as.mutation(api.team.clients.remove, { clientId: acme });
     expect(await t.query(api.paid.portal.view, { token })).toBeNull();
   });
 });

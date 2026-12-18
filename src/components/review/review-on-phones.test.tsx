@@ -43,12 +43,12 @@ const room = (over: Record<string, unknown> = {}) => ({
 });
 
 function openRoom(review: unknown = room()) {
-  answerQuery(api.reviews.get, review);
-  answerQuery(api.reviews.people, {
+  answerQuery(api.review.reviews.get, review);
+  answerQuery(api.review.reviews.people, {
     me: "u1",
     people: [{ id: "u1", name: "Jordan Lee", image: null }],
   });
-  answerQuery(api.reviews.comments, []);
+  answerQuery(api.review.reviews.comments, []);
   const view = renderInApp(<ReviewRoom reviewId={REVIEW} />);
   return { ...view, user: userEvent.setup() };
 }
@@ -71,12 +71,12 @@ describe("the review room on a phone", () => {
     // What approving does is said right beside the buttons.
     expect(within(decision).getByText(/An automation is paused on this review/)).toBeVisible();
     await user.click(within(decision).getByRole("button", { name: "Approve" }));
-    expect(mutationOf(api.reviews.decide)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.review.reviews.decide)).toHaveBeenLastCalledWith({
       reviewId: REVIEW,
       approved: true,
     });
     await user.click(within(decision).getByRole("button", { name: "Ask for changes" }));
-    expect(mutationOf(api.reviews.decide)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.review.reviews.decide)).toHaveBeenLastCalledWith({
       reviewId: REVIEW,
       approved: false,
     });

@@ -75,7 +75,7 @@ function useAppStates(): Partial<Record<IntegrationSlug, AppState>> {
   const dropbox = useQuery(api.integrations.dropbox.forTeam, args);
   const drive = useQuery(api.integrations.googleDrive.forTeam, args);
   const oneDrive = useQuery(api.integrations.oneDrive.forTeam, args);
-  const email = useQuery(api.email.get, args);
+  const email = useQuery(api.team.email.get, args);
   const mcp = useQuery(api.mcp.oauth.connections, args);
 
   const state = (ready: boolean, connected: boolean): AppState =>

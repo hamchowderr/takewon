@@ -33,7 +33,7 @@ async function setUp() {
     [salt, maya],
     [pine, olu],
   ] as const) {
-    await person.as.mutation(api.teamSettings.setClearInBetween, {
+    await person.as.mutation(api.team.teamSettings.setClearInBetween, {
       organizationId: team,
       days: KEEP_DAYS,
     });
@@ -333,13 +333,16 @@ describe("the daily clean-up of in-between files", () => {
   test("the daily run gives a turn only to teams that switched it on", async () => {
     const { t, pine, olu } = await setUp();
     expect(await t.mutation(internal.library.inBetweenFiles.daily, {})).toBe(2);
-    await olu.as.mutation(api.teamSettings.setClearInBetween, { organizationId: pine, days: null });
+    await olu.as.mutation(api.team.teamSettings.setClearInBetween, {
+      organizationId: pine,
+      days: null,
+    });
     expect(await t.mutation(internal.library.inBetweenFiles.daily, {})).toBe(1);
   });
 
   test("is off until the team switches it on: nothing is taken away or marked", async () => {
     const { t, salt, maya } = await setUp();
-    await maya.as.mutation(api.teamSettings.setClearInBetween, {
+    await maya.as.mutation(api.team.teamSettings.setClearInBetween, {
       organizationId: salt,
       days: null,
     });
@@ -357,7 +360,10 @@ describe("the daily clean-up of in-between files", () => {
 
   test("keeps files as many days as the team chose", async () => {
     const { t, salt, maya } = await setUp();
-    await maya.as.mutation(api.teamSettings.setClearInBetween, { organizationId: salt, days: 30 });
+    await maya.as.mutation(api.team.teamSettings.setClearInBetween, {
+      organizationId: salt,
+      days: 30,
+    });
     await addRun(t, salt, maya.id, "month", { finishedAt: Date.now() - 10 * DAY });
     await t.action(internal.library.inBetweenFiles.clearTeam, {
       organizationId: salt,
@@ -374,17 +380,23 @@ describe("the clean-up setting", () => {
     const owner = await addPerson(t, "Maya Ortiz", [team], "owner");
     const member = await addPerson(t, "Olu Bello", [team], "member");
     const asOwner = owner.as;
-    const read = () => asOwner.query(api.teamSettings.get, { organizationId: team });
+    const read = () => asOwner.query(api.team.teamSettings.get, { organizationId: team });
     expect((await read()).clearInBetweenDays).toBeNull();
     await expect(
-      member.as.mutation(api.teamSettings.setClearInBetween, { organizationId: team, days: 30 }),
+      member.as.mutation(api.team.teamSettings.setClearInBetween, {
+        organizationId: team,
+        days: 30,
+      }),
     ).rejects.toThrow();
     await expect(
-      asOwner.mutation(api.teamSettings.setClearInBetween, { organizationId: team, days: 0 }),
+      asOwner.mutation(api.team.teamSettings.setClearInBetween, { organizationId: team, days: 0 }),
     ).rejects.toThrow(/whole number of days/);
-    await asOwner.mutation(api.teamSettings.setClearInBetween, { organizationId: team, days: 30 });
+    await asOwner.mutation(api.team.teamSettings.setClearInBetween, {
+      organizationId: team,
+      days: 30,
+    });
     expect((await read()).clearInBetweenDays).toBe(30);
-    await asOwner.mutation(api.teamSettings.setClearInBetween, {
+    await asOwner.mutation(api.team.teamSettings.setClearInBetween, {
       organizationId: team,
       days: null,
     });

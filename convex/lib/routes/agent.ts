@@ -15,7 +15,7 @@ export function agentRoutes(http: HttpRouter): void {
       const asked = await slackQuestion(request);
       if (asked instanceof Response) return asked;
       if (!asked.organizationId) return new Response("Missing organizationId", { status: 400 });
-      const answer = await ctx.runMutation(internal.access.scheduledTurn, {
+      const answer = await ctx.runMutation(internal.team.access.scheduledTurn, {
         organizationId: asked.organizationId,
         ...(asked.userId ? { userId: asked.userId } : {}),
       });

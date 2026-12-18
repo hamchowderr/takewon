@@ -115,6 +115,6 @@ export function setUpAgentPage() {
   resetConvex();
   window.history.replaceState(null, "", "/agent");
   answerQuery(api.agent.teamAgent.get, AGENT);
-  answerQuery(api.teams.members, [{ userId: "user_1", name: "Jordan Lee" }]);
-  answerQuery(api.clients.list, [{ _id: "client_1", name: "Harbour Bakery" }]);
+  answerQuery(api.team.teams.members, [{ userId: "user_1", name: "Jordan Lee" }]);
+  answerQuery(api.team.clients.list, [{ _id: "client_1", name: "Harbour Bakery" }]);
 }

@@ -7,7 +7,7 @@ import { dash, dashFor, plainError } from "./convex";
  * through the chat app: each app caps what a bot can fetch, and the toolkit wants the file
  * in the team's storage anyway. The dashboard posts the page's button in the chat (it opens
  * inside the app where the app allows it), the file goes from the person's device straight
- * to storage, and the chat hears when it is in the Library (convex/chatUploads.ts).
+ * to storage, and the chat hears when it is in the Library (convex/review/chatUploads.ts).
  */
 
 type ToolCtx = { agent?: { resourceId?: string } } | undefined;
@@ -37,7 +37,7 @@ export const sendUploadPage = createTool({
     const { client, session } = dashFor(resourceId);
     if (!session.organizationId) throw new Error("No team is open on the dashboard.");
     try {
-      await client.mutation(dash.chatUploads.makeLink, {
+      await client.mutation(dash.review.chatUploads.makeLink, {
         organizationId: session.organizationId,
         chatRef,
       });

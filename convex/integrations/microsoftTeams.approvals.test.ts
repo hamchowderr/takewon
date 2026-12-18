@@ -98,7 +98,7 @@ describe("an approval in Teams", () => {
     const { step, member, team } = await waiting("maya");
     // With a channel picked, everyone gets a Teams switch in Settings, Notifications.
     expect(
-      (await member.as.query(api.notifications.get, { organizationId: team })).chatApps,
+      (await member.as.query(api.team.notifications.get, { organizationId: team })).chatApps,
     ).toEqual(["teams"]);
     // The approval card (an automation waiting also opens a review, posted as review news).
     const cards = posted.filter((one) => one.body.attachments);

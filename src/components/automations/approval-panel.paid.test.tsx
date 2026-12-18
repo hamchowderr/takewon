@@ -23,7 +23,7 @@ function show(input: Record<string, unknown> = {}) {
 describe("the Approval step's settings", () => {
   test("lists the active team and says anyone can approve when nobody is picked", () => {
     let asked: unknown;
-    answerQuery(api.teams.members, (args: Record<string, unknown>) => {
+    answerQuery(api.team.teams.members, (args: Record<string, unknown>) => {
       asked = args;
       return members;
     });
@@ -38,14 +38,14 @@ describe("the Approval step's settings", () => {
   });
 
   test("ticking a person names them as reviewer", () => {
-    answerQuery(api.teams.members, members);
+    answerQuery(api.team.teams.members, members);
     const onChange = show();
     fireEvent.click(screen.getByRole("checkbox", { name: /Ana Reyes/ }));
     expect(onChange).toHaveBeenCalledWith({ input: { reviewers: ["ana"] } });
   });
 
   test("a named reviewer is described with owners and admins", () => {
-    answerQuery(api.teams.members, members);
+    answerQuery(api.team.teams.members, members);
     show({ reviewers: ["ana"] });
     expect(screen.getByRole("checkbox", { name: /Ana Reyes/ })).toBeChecked();
     expect(
@@ -54,14 +54,14 @@ describe("the Approval step's settings", () => {
   });
 
   test("can let the reviewer fix the words, and switch it off again", () => {
-    answerQuery(api.teams.members, members);
+    answerQuery(api.team.teams.members, members);
     const onChange = show();
     fireEvent.click(screen.getByRole("switch", { name: /Let them fix the words/ }));
     expect(onChange).toHaveBeenCalledWith({ input: { fixWords: true } });
   });
 
   test("a step set to fix the words shows it on", () => {
-    answerQuery(api.teams.members, members);
+    answerQuery(api.team.teams.members, members);
     const onChange = show({ fixWords: true });
     const toggle = screen.getByRole("switch", { name: /Let them fix the words/ });
     expect(toggle).toBeChecked();
@@ -70,7 +70,7 @@ describe("the Approval step's settings", () => {
   });
 
   test("switching the time limit on starts at 24 hours, rejecting", () => {
-    answerQuery(api.teams.members, members);
+    answerQuery(api.team.teams.members, members);
     const onChange = show();
     expect(screen.queryByLabelText("If nobody decides within")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: /Decide by itself/ }));
@@ -80,14 +80,14 @@ describe("the Approval step's settings", () => {
   });
 
   test("a limit over 6 days is explained", () => {
-    answerQuery(api.teams.members, members);
+    answerQuery(api.team.teams.members, members);
     show({ timeLimit: 8, timeLimitUnit: "days" });
     expect(screen.getByLabelText("If nobody decides within")).toHaveValue("8");
     expect(screen.getByText(/6 days at most/)).toBeInTheDocument();
   });
 
   test("shows the team loading", () => {
-    answerQuery(api.teams.members, undefined);
+    answerQuery(api.team.teams.members, undefined);
     show();
     expect(screen.getByText("Loading the team…")).toBeInTheDocument();
   });

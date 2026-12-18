@@ -140,7 +140,7 @@ test("links a Telegram from Settings, then a group for review activity", async (
     method: "POST",
     headers: { authorization: `Bearer ${person.convexToken}`, "content-type": "application/json" },
     body: JSON.stringify({
-      path: "chatUploads:makeLink",
+      path: "review/chatUploads:makeLink",
       args: { organizationId: person.organizationId, chatRef: `telegram:${telegramUser}` },
       format: "json",
     }),

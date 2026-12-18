@@ -34,7 +34,7 @@ function agentAnswers(answers: boolean) {
 async function emails(t: Backend): Promise<[string, string][]> {
   const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
   return scheduled
-    .filter((job) => job.name.startsWith("email:send"))
+    .filter((job) => job.name.startsWith("team/email:send"))
     .map((job) => {
       const args = job.args[0] as { to: string; subject: string };
       return [args.to, args.subject];

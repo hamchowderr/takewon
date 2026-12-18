@@ -26,7 +26,7 @@ describe("settings only a self-hosted copy has", () => {
   });
 
   test("on hosted, the page is not shown and the address moves on to the account", () => {
-    answerQuery(api.settings.get, { edition: "hosted" });
+    answerQuery(api.team.settings.get, { edition: "hosted" });
     renderInApp(
       <SelfHostedOnly>
         <p>Server address</p>
@@ -37,7 +37,7 @@ describe("settings only a self-hosted copy has", () => {
   });
 
   test("on a self-hosted copy, the page shows", () => {
-    answerQuery(api.settings.get, { edition: "self-hosted" });
+    answerQuery(api.team.settings.get, { edition: "self-hosted" });
     renderInApp(
       <SelfHostedOnly>
         <p>Server address</p>

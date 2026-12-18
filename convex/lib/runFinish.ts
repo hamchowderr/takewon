@@ -87,7 +87,7 @@ const finishHearing: Finish = async (ctx, run, step, jobs) => {
     );
     return true;
   }
-  await startStageWork(ctx, internal.disclosure.hear, { runStepId: step._id }, true);
+  await startStageWork(ctx, internal.review.disclosure.hear, { runStepId: step._id }, true);
   return false;
 };
 
@@ -310,7 +310,7 @@ export async function decideApproval(
     .take(10);
   for (const alert of waiting) await ctx.db.delete(alert._id);
   // Messages in chat apps that asked about it now say how it ended, without buttons.
-  await ctx.scheduler.runAfter(0, internal.chatAlerts.settle, { runStepId: step._id });
+  await ctx.scheduler.runAfter(0, internal.review.chatAlerts.settle, { runStepId: step._id });
   // Nobody decided in time: the people who were asked hear what it decided by itself.
   if (userId === null && !run.test) {
     const limit = node ? approvalSettings(node.input).limit : null;

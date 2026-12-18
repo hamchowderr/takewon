@@ -323,31 +323,31 @@ describe("the team's editors", () => {
   test("only an owner or admin can change them", async () => {
     const { teamId, member, owner, outsider } = await team();
     const pick = { organizationId: teamId, editors: ["capcut" as const] };
-    await expect(member.as.mutation(api.teamSettings.setEditors, pick)).rejects.toThrow();
-    await expect(outsider.as.mutation(api.teamSettings.setEditors, pick)).rejects.toThrow();
-    await owner.as.mutation(api.teamSettings.setEditors, pick);
+    await expect(member.as.mutation(api.team.teamSettings.setEditors, pick)).rejects.toThrow();
+    await expect(outsider.as.mutation(api.team.teamSettings.setEditors, pick)).rejects.toThrow();
+    await owner.as.mutation(api.team.teamSettings.setEditors, pick);
 
-    const settings = await member.as.query(api.teamSettings.get, { organizationId: teamId });
+    const settings = await member.as.query(api.team.teamSettings.get, { organizationId: teamId });
     expect(settings.editors).toEqual(["capcut"]);
     expect(settings.canEdit).toBe(false);
-    expect((await owner.as.query(api.teamSettings.get, { organizationId: teamId })).canEdit).toBe(
-      true,
-    );
+    expect(
+      (await owner.as.query(api.team.teamSettings.get, { organizationId: teamId })).canEdit,
+    ).toBe(true);
   });
 
   test("a new team starts with every editor that opens a timeline", async () => {
     const { teamId, member } = await team();
-    const settings = await member.as.query(api.teamSettings.get, { organizationId: teamId });
+    const settings = await member.as.query(api.team.teamSettings.get, { organizationId: teamId });
     expect(settings.editors).toEqual(["premiere", "resolve", "finalcut"]);
   });
 
   test("an editor ticked twice is saved once, and changing it again replaces the list", async () => {
     const { t, teamId, owner } = await team();
-    await owner.as.mutation(api.teamSettings.setEditors, {
+    await owner.as.mutation(api.team.teamSettings.setEditors, {
       organizationId: teamId,
       editors: ["premiere", "premiere", "capcut"],
     });
-    await owner.as.mutation(api.teamSettings.setEditors, {
+    await owner.as.mutation(api.team.teamSettings.setEditors, {
       organizationId: teamId,
       editors: ["resolve", "resolve"],
     });
@@ -360,7 +360,7 @@ describe("the team's editors", () => {
     const { t, teamId, member, owner } = await team();
     const runId = await clipsRun(t, teamId);
 
-    await owner.as.mutation(api.teamSettings.setEditors, {
+    await owner.as.mutation(api.team.teamSettings.setEditors, {
       organizationId: teamId,
       editors: ["finalcut", "capcut"],
     });
@@ -373,7 +373,7 @@ describe("the team's editors", () => {
     ]);
 
     // CapCut opens no timeline, so a CapCut-only team gets the finished clips alone.
-    await owner.as.mutation(api.teamSettings.setEditors, {
+    await owner.as.mutation(api.team.teamSettings.setEditors, {
       organizationId: teamId,
       editors: ["capcut"],
     });

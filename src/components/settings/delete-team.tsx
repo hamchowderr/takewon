@@ -30,7 +30,7 @@ import { useActiveTeam } from "@/lib/team-context";
  */
 export function DeleteTeam() {
   const team = useActiveTeam();
-  const teams = useQuery(api.teams.mine);
+  const teams = useQuery(api.team.teams.mine);
   const role = teams?.find((each) => each.id === team.id)?.role;
   const [open, setOpen] = useState(false);
   if (role !== "owner") return null;

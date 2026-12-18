@@ -23,7 +23,7 @@ import { DELETE_ACCOUNT_WORDS, LOCALIZATION, TEAM_MEMBER_WORDS } from "@/lib/aut
  */
 export function AuthUiProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const settings = useQuery(api.settings.get);
+  const settings = useQuery(api.team.settings.get);
   const avatar = useAvatarStorage();
   return (
     <AuthProvider
@@ -65,9 +65,9 @@ export function AuthUiProvider({ children }: { children: ReactNode }) {
  * account keeps its address. A new photo, or removing it, deletes the old file.
  */
 function useAvatarStorage() {
-  const uploadUrl = useMutation(api.profiles.avatarUploadUrl);
-  const keep = useMutation(api.profiles.setAvatar);
-  const remove = useMutation(api.profiles.removeAvatar);
+  const uploadUrl = useMutation(api.team.profiles.avatarUploadUrl);
+  const keep = useMutation(api.team.profiles.setAvatar);
+  const remove = useMutation(api.team.profiles.removeAvatar);
   return useMemo(
     () => ({
       enabled: true,

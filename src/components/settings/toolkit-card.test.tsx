@@ -30,7 +30,7 @@ const own = {
 beforeEach(() => {
   answerQuery(api.integrations.toolkitConnections.list, [ours]);
   answerQuery(api.integrations.toolkitConnections.offersOurs, true);
-  answerQuery(api.teamSettings.get, {
+  answerQuery(api.team.teamSettings.get, {
     canEdit: true,
     maxParallelJobs: 2,
     mostAllowed: 20,
@@ -43,7 +43,7 @@ beforeEach(() => {
     brand: null,
     music: null,
   });
-  answerQuery(api.operator.me, false);
+  answerQuery(api.team.operator.me, false);
 });
 
 describe("Settings, Toolkit", () => {
@@ -63,7 +63,7 @@ describe("Settings, Toolkit", () => {
   // The platform owner's team is on the toolkit they lend everyone: they see that
   // toolkit's details in the same status card, and no offer to move to another.
   test("whoever runs this copy sees the toolkit they run, and is not offered another", () => {
-    answerQuery(api.operator.me, true);
+    answerQuery(api.team.operator.me, true);
     renderInApp(<ToolkitCard />);
     const run = screen.getByTestId("toolkit-you-run");
     expect(within(run).getByText("Ours, Run for You")).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe("Settings, Toolkit", () => {
     const { unmount } = renderInApp(<ToolkitCard />);
     expect(screen.queryByTestId("runs-settings")).toBeNull();
     unmount();
-    answerQuery(api.operator.me, true);
+    answerQuery(api.team.operator.me, true);
     renderInApp(<ToolkitCard />);
     expect(screen.getByTestId("runs-settings")).toBeInTheDocument();
   });
@@ -241,7 +241,7 @@ describe("Settings, Toolkit", () => {
   });
 
   test("people who can't change settings see what is in use, nothing more", () => {
-    answerQuery(api.teamSettings.get, {
+    answerQuery(api.team.teamSettings.get, {
       canEdit: false,
       maxParallelJobs: 2,
       mostAllowed: 20,

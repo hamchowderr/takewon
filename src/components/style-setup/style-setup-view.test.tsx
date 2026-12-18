@@ -19,7 +19,7 @@ const SITE = readSite({
 });
 
 function page({ canEdit = true, uploads = [] as unknown[] } = {}) {
-  answerQuery(api.teamSettings.get, { canEdit, brand: {}, music: [] });
+  answerQuery(api.team.teamSettings.get, { canEdit, brand: {}, music: [] });
   answerQuery(api.library.storage.listUploads, uploads);
   actionOf(api.library.storage.previewLinks).mockResolvedValue([]);
   renderInApp(<StyleSetupView />);

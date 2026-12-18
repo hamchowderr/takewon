@@ -56,7 +56,7 @@ describe("Settings > Motion", () => {
     await user.type(screen.getByRole("textbox", { name: "Handle" }), "@saltstudio");
     await user.click(screen.getByRole("button", { name: "Save" }));
     const neon = MOTION_PRESETS.find((preset) => preset.id === "neon")!;
-    expect(mutationOf(api.teamSettings.setMotion)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.teamSettings.setMotion)).toHaveBeenCalledWith({
       organizationId: "team_1",
       motion: {
         ...NO_MOTION_SETUP,
@@ -71,7 +71,7 @@ describe("Settings > Motion", () => {
 
   test("says why it could not save", async () => {
     const user = userEvent.setup();
-    mutationOf(api.teamSettings.setMotion).mockRejectedValueOnce(new Error("offline"));
+    mutationOf(api.team.teamSettings.setMotion).mockRejectedValueOnce(new Error("offline"));
     show();
     await user.click(screen.getByRole("radio", { name: /Hype/ }));
     await user.click(screen.getByRole("button", { name: "Save" }));

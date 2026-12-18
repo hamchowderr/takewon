@@ -14,12 +14,12 @@ describe("deciding a review", () => {
       room({ clips: room().clips.map((each: Record<string, unknown>) => ({ ...each, open: 0 })) }),
     );
     await user.click(screen.getByRole("button", { name: "Approve" }));
-    expect(mutationOf(api.reviews.decide)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.review.reviews.decide)).toHaveBeenLastCalledWith({
       reviewId: REVIEW,
       approved: true,
     });
     await user.click(screen.getByRole("button", { name: "Ask for changes" }));
-    expect(mutationOf(api.reviews.decide)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.review.reviews.decide)).toHaveBeenLastCalledWith({
       reviewId: REVIEW,
       approved: false,
     });
@@ -31,13 +31,13 @@ describe("deciding a review", () => {
     const ask = await screen.findByRole("alertdialog", {
       name: "Approve with 2 comments still open?",
     });
-    expect(mutationOf(api.reviews.decide)).not.toHaveBeenCalled();
+    expect(mutationOf(api.review.reviews.decide)).not.toHaveBeenCalled();
     await user.click(within(ask).getByRole("button", { name: "Keep reviewing" }));
-    expect(mutationOf(api.reviews.decide)).not.toHaveBeenCalled();
+    expect(mutationOf(api.review.reviews.decide)).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Approve" }));
     await user.click(await screen.findByRole("button", { name: "Approve anyway" }));
-    expect(mutationOf(api.reviews.decide)).toHaveBeenLastCalledWith({
+    expect(mutationOf(api.review.reviews.decide)).toHaveBeenLastCalledWith({
       reviewId: REVIEW,
       approved: true,
     });
@@ -65,7 +65,7 @@ describe("deciding a review", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "More" }));
     await user.click(await screen.findByRole("menuitem", { name: "Put back in review" }));
-    expect(mutationOf(api.reviews.reopen)).toHaveBeenCalledWith({ reviewId: REVIEW });
+    expect(mutationOf(api.review.reviews.reopen)).toHaveBeenCalledWith({ reviewId: REVIEW });
   });
 
   test("an open review has nothing to put back", async () => {
@@ -82,10 +82,10 @@ describe("deciding a review", () => {
     await waitFor(() =>
       expect(pushed).toHaveBeenCalledWith("/review", { transitionTypes: ["nav-back"] }),
     );
-    expect(mutationOf(api.reviews.remove)).toHaveBeenCalledWith({ reviewId: REVIEW });
+    expect(mutationOf(api.review.reviews.remove)).toHaveBeenCalledWith({ reviewId: REVIEW });
 
     pushed.mockClear();
-    mutationOf(api.reviews.remove).mockRejectedValueOnce({
+    mutationOf(api.review.reviews.remove).mockRejectedValueOnce({
       data: { message: "An automation is waiting on this review." },
     });
     await user.click(screen.getByRole("button", { name: "More" }));
@@ -156,7 +156,7 @@ describe("who is here and new versions", () => {
     const { user } = open();
     const box = screen.getByRole("textbox", { name: /^Comment at this moment/ });
     await user.type(box, "Hi");
-    const said = mutationOf(api.presence.typing);
+    const said = mutationOf(api.team.presence.typing);
     expect(said).toHaveBeenCalledTimes(1);
     expect(said).toHaveBeenCalledWith({
       roomId: REVIEW,
@@ -192,7 +192,7 @@ describe("who is here and new versions", () => {
     const files = within(dialog).getAllByRole("button", { name: /\.mp4/ });
     expect(files).toHaveLength(1);
     await user.click(files[0]);
-    expect(mutationOf(api.reviews.addVersion)).toHaveBeenCalledWith({
+    expect(mutationOf(api.review.reviews.addVersion)).toHaveBeenCalledWith({
       clipId: "clip_a",
       url: "https://files.example/a-tight.mp4",
     });

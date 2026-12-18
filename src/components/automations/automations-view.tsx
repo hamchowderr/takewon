@@ -34,7 +34,7 @@ export function AutomationsView() {
   const automations = useQuery(api.automations.automations.list, { organizationId: team.id });
   const create = useMutation(api.automations.automations.create);
   const setEnabled = useMutation(api.automations.automations.setEnabled);
-  const clients = useQuery(api.clients.list, { organizationId: team.id });
+  const clients = useQuery(api.team.clients.list, { organizationId: team.id });
   const teamFolders = useQuery(api.automations.automationFolders.list, { organizationId: team.id });
   const moveTo = useMutation(api.automations.automationFolders.moveAutomation);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);

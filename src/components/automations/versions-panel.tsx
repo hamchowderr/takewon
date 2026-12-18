@@ -46,7 +46,7 @@ const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle
 type Listed = NonNullable<ReturnType<typeof useVersions>>["versions"][number];
 
 function useVersions(automationId: Id<"automations">) {
-  return useQuery(api.versions.list, { automationId });
+  return useQuery(api.review.versions.list, { automationId });
 }
 
 /** How a version became the live one, in a few words. */
@@ -72,7 +72,7 @@ function VersionCanvas({ version }: { version: AutomationDraft }) {
   // The team's brand, as in the editor: a step whose logo or font Settings supplies is not
   // shown as needing one.
   const team = useActiveTeam();
-  const settings = useQuery(api.teamSettings.get, { organizationId: team.id });
+  const settings = useQuery(api.team.teamSettings.get, { organizationId: team.id });
   const brand = settings?.brand ?? NO_BRAND;
   const flow = useMemo(() => {
     const starts = startsByTrigger(version);
@@ -156,8 +156,8 @@ export function VersionsPanel({
   const [chosenId, setChosenId] = useState<Id<"automationVersions"> | null>(null);
   const chosen =
     listed?.versions.find((version) => version._id === chosenId) ?? listed?.versions[0];
-  const full = useQuery(api.versions.get, chosen ? { versionId: chosen._id } : "skip");
-  const restore = useMutation(api.versions.restore);
+  const full = useQuery(api.review.versions.get, chosen ? { versionId: chosen._id } : "skip");
+  const restore = useMutation(api.review.versions.restore);
   const [busy, setBusy] = useState(false);
 
   if (listed === undefined) return <Skeleton className="h-80 rounded-xl" />;

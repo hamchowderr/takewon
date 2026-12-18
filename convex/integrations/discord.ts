@@ -393,7 +393,7 @@ export const person = internalAction({
     const member = team.members.find((one) => one.userId === link.userId);
     if (!member) return notLinked;
     // Checked before every reply: each one spends AI tokens.
-    const answer = await ctx.runMutation(internal.access.channelTurn, {
+    const answer = await ctx.runMutation(internal.team.access.channelTurn, {
       organizationId: link.organizationId,
       userId: member.userId,
     });

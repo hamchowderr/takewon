@@ -40,7 +40,7 @@ function RetryCountdown({ at }: { at: number }) {
 
 /** Points to the room an approval step opened, where the team can watch and comment first. */
 export function ReviewLink({ runStepId }: { runStepId: Id<"runSteps"> }) {
-  const reviewId = useQuery(api.reviews.forStep, { runStepId });
+  const reviewId = useQuery(api.review.reviews.forStep, { runStepId });
   if (!reviewId) return null;
   return (
     <Button asChild size="sm" variant="outline">

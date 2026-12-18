@@ -65,7 +65,7 @@ describe("the team's agent settings", () => {
     brief = { model: "anthropic/claude-opus-5-5", text: RULES };
     expect(await teamBriefFor("u-1")).toEqual(brief);
     expect(asked).toEqual([
-      { name: "teamSettings:agentBrief", args: { organizationId: "team_1" } },
+      { name: "team/teamSettings:agentBrief", args: { organizationId: "team_1" } },
     ]);
   });
 

@@ -79,7 +79,7 @@ beforeEach(() => {
     removeEventListener: () => {},
   })) as unknown as typeof window.matchMedia;
   window.history.replaceState(null, "", "/projects/p1");
-  answerQuery(api.tours.ended, false);
+  answerQuery(api.team.tours.ended, false);
 });
 
 describe("a page's tour", () => {
@@ -93,7 +93,10 @@ describe("a page's tour", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));
     expect(card()).toBeNull();
-    expect(mutationOf(api.tours.end)).toHaveBeenCalledWith({ tourId: "project", how: "finished" });
+    expect(mutationOf(api.team.tours.end)).toHaveBeenCalledWith({
+      tourId: "project",
+      how: "finished",
+    });
     await act(async () => {});
     // One shared id, so finishing a second tour replaces this note instead of stacking.
     expect(toastSuccess).toHaveBeenCalledWith(
@@ -112,7 +115,7 @@ describe("a page's tour", () => {
       renderPage();
       await act(async () => {});
       expect(screen.queryByText("Step 1 of", { exact: false })).toBeNull();
-      expect(mutationOf(api.tours.end)).not.toHaveBeenCalled();
+      expect(mutationOf(api.team.tours.end)).not.toHaveBeenCalled();
     } finally {
       opened.remove();
     }
@@ -156,7 +159,10 @@ describe("a page's tour", () => {
     view.rerender(<Page open={false} />);
     await act(async () => {});
     expect(card()).toBeNull();
-    expect(mutationOf(api.tours.end)).toHaveBeenCalledWith({ tourId: "project", how: "closed" });
+    expect(mutationOf(api.team.tours.end)).toHaveBeenCalledWith({
+      tourId: "project",
+      how: "closed",
+    });
     // Back on the page with the backend still saying it was never had.
     view.rerender(<Page open />);
     await act(async () => {});
@@ -171,7 +177,7 @@ describe("a page's tour", () => {
   });
 
   test("does not start again once had, and Take The Tour in the top bar starts it when asked", async () => {
-    answerQuery(api.tours.ended, true);
+    answerQuery(api.team.tours.ended, true);
     renderPage();
     await act(async () => {});
     expect(card()).toBeNull();
@@ -180,11 +186,11 @@ describe("a page's tour", () => {
   });
 
   test("leaves a tour already showing alone", async () => {
-    answerQuery(api.tours.ended, true);
+    answerQuery(api.team.tours.ended, true);
     const view = renderPage({ ready: false });
     fireEvent.click(screen.getByRole("button", { name: "Dashboard tour" }));
     expect(card()).toHaveTextContent("Welcome to takewon");
-    answerQuery(api.tours.ended, false);
+    answerQuery(api.team.tours.ended, false);
     view.rerender(
       <TooltipProvider>
         <SidebarProvider>

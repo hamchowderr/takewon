@@ -48,45 +48,47 @@ describe("an approval step and its review room", () => {
     expect(run?.status).toBe("waiting");
     expect(step?.status).toBe("waiting_approval");
 
-    const [listed] = await maya.as.query(api.reviews.list, { organizationId: team });
+    const [listed] = await maya.as.query(api.review.reviews.list, { organizationId: team });
     expect(listed).toMatchObject({
       title: "Weekly clips",
       status: "open",
       fromRun: true,
       clips: 1,
     });
-    const review = await maya.as.query(api.reviews.get, { reviewId: listed._id });
+    const review = await maya.as.query(api.review.reviews.get, { reviewId: listed._id });
     expect(review?.holdsRun).toBe(true);
     expect(review?.clips[0].versions[0].url).toBe(FILE);
-    expect(await maya.as.query(api.reviews.forStep, { runStepId: step!._id })).toBe(listed._id);
+    expect(await maya.as.query(api.review.reviews.forStep, { runStepId: step!._id })).toBe(
+      listed._id,
+    );
   });
 
   test("with no files to show, no room opens", async () => {
     const { maya, team } = await waitingRun({});
-    expect(await maya.as.query(api.reviews.list, { organizationId: team })).toEqual([]);
+    expect(await maya.as.query(api.review.reviews.list, { organizationId: team })).toEqual([]);
   });
 
   test("approving the room approves the step and the run carries on", async () => {
     const { maya, team, state } = await waitingRun();
-    const [listed] = await maya.as.query(api.reviews.list, { organizationId: team });
-    await maya.as.mutation(api.reviews.decide, { reviewId: listed._id, approved: true });
+    const [listed] = await maya.as.query(api.review.reviews.list, { organizationId: team });
+    await maya.as.mutation(api.review.reviews.decide, { reviewId: listed._id, approved: true });
 
     const { run, step } = await state();
     expect(step).toMatchObject({ status: "done", decidedBy: maya.id, outputs: [FILE] });
     expect(run?.status).toBe("done");
-    const review = await maya.as.query(api.reviews.get, { reviewId: listed._id });
+    const review = await maya.as.query(api.review.reviews.get, { reviewId: listed._id });
     expect(review).toMatchObject({ status: "approved", decidedBy: maya.id, holdsRun: false });
   });
 
   test("asking for changes in the room stops the run", async () => {
     const { maya, team, state } = await waitingRun();
-    const [listed] = await maya.as.query(api.reviews.list, { organizationId: team });
-    await maya.as.mutation(api.reviews.decide, { reviewId: listed._id, approved: false });
+    const [listed] = await maya.as.query(api.review.reviews.list, { organizationId: team });
+    await maya.as.mutation(api.review.reviews.decide, { reviewId: listed._id, approved: false });
 
     const { run, step } = await state();
     expect(step?.status).toBe("failed");
     expect(run?.status).toBe("failed");
-    expect((await maya.as.query(api.reviews.get, { reviewId: listed._id }))?.status).toBe(
+    expect((await maya.as.query(api.review.reviews.get, { reviewId: listed._id }))?.status).toBe(
       "rejected",
     );
   });
@@ -95,16 +97,18 @@ describe("an approval step and its review room", () => {
     const { maya, team, state } = await waitingRun();
     const { step } = await state();
     await maya.as.mutation(api.automations.runs.decide, { runStepId: step!._id, approved: true });
-    const [listed] = await maya.as.query(api.reviews.list, { organizationId: team });
+    const [listed] = await maya.as.query(api.review.reviews.list, { organizationId: team });
     expect(listed.status).toBe("approved");
   });
 
   test("a room a run is waiting on cannot be deleted, and outsiders cannot decide it", async () => {
     const { maya, outsider, team, state } = await waitingRun();
-    const [listed] = await maya.as.query(api.reviews.list, { organizationId: team });
-    await expect(maya.as.mutation(api.reviews.remove, { reviewId: listed._id })).rejects.toThrow();
+    const [listed] = await maya.as.query(api.review.reviews.list, { organizationId: team });
     await expect(
-      outsider.as.mutation(api.reviews.decide, { reviewId: listed._id, approved: true }),
+      maya.as.mutation(api.review.reviews.remove, { reviewId: listed._id }),
+    ).rejects.toThrow();
+    await expect(
+      outsider.as.mutation(api.review.reviews.decide, { reviewId: listed._id, approved: true }),
     ).rejects.toThrow();
     expect((await state()).step?.status).toBe("waiting_approval");
   });
@@ -113,18 +117,18 @@ describe("an approval step and its review room", () => {
 describe("who is in the room", () => {
   test("only the team can join, under their own id", async () => {
     const { maya, outsider, team } = await waitingRun();
-    const [listed] = await maya.as.query(api.reviews.list, { organizationId: team });
+    const [listed] = await maya.as.query(api.review.reviews.list, { organizationId: team });
     const join = { roomId: listed._id, sessionId: "tab-1", interval: 10_000 };
 
     await expect(
-      outsider.as.mutation(api.presence.heartbeat, { ...join, userId: outsider.id }),
+      outsider.as.mutation(api.team.presence.heartbeat, { ...join, userId: outsider.id }),
     ).rejects.toThrow();
     // The id sent by the browser is ignored; the signed-in person is who joins.
-    const { roomToken } = await maya.as.mutation(api.presence.heartbeat, {
+    const { roomToken } = await maya.as.mutation(api.team.presence.heartbeat, {
       ...join,
       userId: outsider.id,
     });
-    const here = await maya.as.query(api.presence.list, { roomToken });
+    const here = await maya.as.query(api.team.presence.list, { roomToken });
     expect(here.map((state) => state.userId)).toEqual([maya.id]);
   });
 });

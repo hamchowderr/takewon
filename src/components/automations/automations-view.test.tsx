@@ -55,7 +55,7 @@ function show(automations: unknown[], search = "") {
   place.pathname = "/automations";
   place.search = search;
   answerQuery(api.automations.automations.list, automations);
-  answerQuery(api.clients.list, CLIENTS);
+  answerQuery(api.team.clients.list, CLIENTS);
   answerQuery(api.automations.automationFolders.list, FOLDERS);
   answerQuery(api.automations.runs.waitingApprovals, []);
   return renderInApp(<AutomationsView />);
@@ -83,7 +83,7 @@ describe("the Automations page", () => {
     place.pathname = "/automations";
     place.search = "";
     answerQuery(api.automations.automations.list, []);
-    answerQuery(api.clients.list, CLIENTS);
+    answerQuery(api.team.clients.list, CLIENTS);
     answerQuery(api.automations.automationFolders.list, []);
     answerQuery(api.automations.runs.waitingApprovals, []);
     renderInApp(<AutomationsView />);

@@ -27,7 +27,7 @@ async function agency() {
         createdBy: owner.id,
       }),
     );
-  const client = await member.as.mutation(api.clients.create, {
+  const client = await member.as.mutation(api.team.clients.create, {
     organizationId: team,
     name: "Example Studio",
   });
@@ -184,7 +184,7 @@ describe("the Brand page", () => {
 
   test("a client of another team can't be read or saved through this team", async () => {
     const { team, owner, otherTeam, outsider } = await agency();
-    const theirs = await outsider.as.mutation(api.clients.create, {
+    const theirs = await outsider.as.mutation(api.team.clients.create, {
       organizationId: otherTeam,
       name: "Their client",
     });
@@ -225,7 +225,7 @@ describe("a team or client without a kit", () => {
       clientId: client,
       kit: { colors: { primary: "#FF0000" } },
     });
-    await owner.as.mutation(api.clients.remove, { clientId: client });
+    await owner.as.mutation(api.team.clients.remove, { clientId: client });
     expect(await t.run((ctx) => ctx.db.query("brandKits").collect())).toEqual([]);
   });
 });

@@ -28,7 +28,7 @@ function nothingConnected() {
   answerQuery(api.integrations.dropbox.forTeam, { ready: true, me: null });
   answerQuery(api.integrations.googleDrive.forTeam, { ready: true, me: null });
   answerQuery(api.integrations.oneDrive.forTeam, { ready: true, me: null });
-  answerQuery(api.email.get, { configured: false, canEdit: true });
+  answerQuery(api.team.email.get, { configured: false, canEdit: true });
   answerQuery(api.mcp.oauth.connections, []);
 }
 

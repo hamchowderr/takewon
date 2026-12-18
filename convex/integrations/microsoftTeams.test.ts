@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { api } from "../_generated/api";
 import { notify } from "../lib/alerts";
-import { turnTrialsOn } from "../trial.testkit";
+import { turnTrialsOn } from "../team/trial.testkit";
 import { addPerson, addTeam } from "../test.setup";
 import {
   TENANT,
@@ -523,7 +523,7 @@ describe("alerts in a member's own Teams chat", () => {
     expect(posted).toEqual([]);
     // The bell still has it.
     expect(
-      (await setup.owner.as.query(api.alerts.list, { organizationId: setup.team })).alerts,
+      (await setup.owner.as.query(api.review.alerts.list, { organizationId: setup.team })).alerts,
     ).toHaveLength(1);
   });
 });

@@ -9,7 +9,7 @@ import { TeamCard } from "./team-card";
 
 describe("people on the team", () => {
   test("each shows their photo or initials, and what they do", () => {
-    answerQuery(api.teams.people, {
+    answerQuery(api.team.teams.people, {
       members: [
         {
           id: "m1",
@@ -32,7 +32,7 @@ describe("people on the team", () => {
       ],
       invitations: [],
     });
-    answerQuery(api.teams.mine, []);
+    answerQuery(api.team.teams.mine, []);
     renderInApp(<TeamCard canEdit={false} />);
     const list = screen.getByRole("list", { name: "People on the Team" });
     const maya = within(list).getByText("Maya Ortiz").closest("li")!;
@@ -42,7 +42,7 @@ describe("people on the team", () => {
   });
 
   test("a team admin is still shown as Admin, not Platform Admin", () => {
-    answerQuery(api.teams.people, {
+    answerQuery(api.team.teams.people, {
       members: [
         {
           id: "m3",
@@ -56,7 +56,7 @@ describe("people on the team", () => {
       ],
       invitations: [],
     });
-    answerQuery(api.teams.mine, []);
+    answerQuery(api.team.teams.mine, []);
     renderInApp(<TeamCard canEdit={false} />);
     const ada = screen.getByText("Ada Admin").closest("li")!;
     expect(within(ada).getByText("Admin")).toBeTruthy();

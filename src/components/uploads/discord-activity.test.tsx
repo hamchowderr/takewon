@@ -45,7 +45,7 @@ afterEach(() => {
 
 describe("the upload page inside Discord", () => {
   test("signs the person in with Discord and opens their upload link, all through Discord's proxy", async () => {
-    answerQuery(api.chatUploads.about, {
+    answerQuery(api.review.chatUploads.about, {
       state: "open",
       teamName: "Salt House",
       personName: "Sam",

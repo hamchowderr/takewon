@@ -35,10 +35,10 @@ const when = new Intl.DateTimeFormat(undefined, {
 });
 
 export function RequestConversation({ ticketId }: { ticketId: string }) {
-  const data = useQuery(api.support.conversation, { ticketId });
-  const reply = useMutation(api.support.reply);
-  const close = useMutation(api.support.close);
-  const markRead = useMutation(api.support.markRead);
+  const data = useQuery(api.team.support.conversation, { ticketId });
+  const reply = useMutation(api.team.support.reply);
+  const close = useMutation(api.team.support.close);
+  const markRead = useMutation(api.team.support.markRead);
   const unread = data?.ticket.unread;
 
   useEffect(() => {
@@ -119,7 +119,7 @@ export function NewRequest({
   topic: SupportCategory | null;
   onSent: (ticketId: string) => void;
 }) {
-  const open = useMutation(api.support.open);
+  const open = useMutation(api.team.support.open);
   // The topic they picked, else a first guess from the page they came from.
   const [category, setCategory] = useState<SupportCategory | null>(
     () => topic ?? categoryForPage(page) ?? (problem ? "automations" : null),

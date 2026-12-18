@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
-import { SHOWN } from "./alerts";
+import { SHOWN } from "./review/alerts";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 /** A team of two and `count` mentions for Ana, oldest first. */
@@ -29,7 +29,7 @@ async function inbox(count: number) {
 describe("the Inbox", () => {
   test("keeps the latest hundred, newest first, with how many are new", async () => {
     const { team, ana } = await inbox(SHOWN + 20);
-    const listed = await ana.as.query(api.alerts.list, { organizationId: team });
+    const listed = await ana.as.query(api.review.alerts.list, { organizationId: team });
     expect(SHOWN).toBe(100);
     expect(listed.alerts).toHaveLength(SHOWN);
     expect(listed.unseen).toBe(SHOWN);
@@ -39,21 +39,26 @@ describe("the Inbox", () => {
 
   test("marking all as seen covers everything the Inbox lists", async () => {
     const { team, ana } = await inbox(SHOWN + 20);
-    await ana.as.mutation(api.alerts.markSeen, { organizationId: team });
-    const listed = await ana.as.query(api.alerts.list, { organizationId: team });
+    await ana.as.mutation(api.review.alerts.markSeen, { organizationId: team });
+    const listed = await ana.as.query(api.review.alerts.list, { organizationId: team });
     expect(listed.unseen).toBe(0);
     expect(listed.alerts.every((alert) => alert.seen)).toBe(true);
   });
 
   test("marking one as seen leaves the rest new, and is only for the person who did it", async () => {
     const { t, team, ana, ben } = await inbox(3);
-    const [latest] = (await ana.as.query(api.alerts.list, { organizationId: team })).alerts;
-    await ana.as.mutation(api.alerts.markSeen, { organizationId: team, alertId: latest._id });
-    const listed = await ana.as.query(api.alerts.list, { organizationId: team });
+    const [latest] = (await ana.as.query(api.review.alerts.list, { organizationId: team })).alerts;
+    await ana.as.mutation(api.review.alerts.markSeen, {
+      organizationId: team,
+      alertId: latest._id,
+    });
+    const listed = await ana.as.query(api.review.alerts.list, { organizationId: team });
     expect(listed.unseen).toBe(2);
     expect(listed.alerts.map((alert) => alert.seen)).toEqual([true, false, false]);
     // Ben was never sent these, so his Inbox stays empty.
-    expect((await ben.as.query(api.alerts.list, { organizationId: team })).alerts).toEqual([]);
+    expect((await ben.as.query(api.review.alerts.list, { organizationId: team })).alerts).toEqual(
+      [],
+    );
     const seenBy = await t.run(async (ctx) => (await ctx.db.get(latest._id))?.seenBy);
     expect(seenBy).toEqual([ana.id]);
   });

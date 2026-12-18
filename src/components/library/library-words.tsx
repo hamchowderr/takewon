@@ -34,7 +34,7 @@ function marked(text: string, words: string[]): ReactNode {
 }
 
 type Item = NonNullable<FunctionReturnType<typeof api.library.library.get>>;
-type Translation = FunctionReturnType<typeof api.translations.list>[number];
+type Translation = FunctionReturnType<typeof api.review.translations.list>[number];
 
 /** The Transcript (or Captions) tab: the lines, searchable, as text, SRT or WebVTT. */
 export function WordsTab({

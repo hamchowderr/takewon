@@ -105,7 +105,7 @@ async function setUp(nodes: Node[], motion?: Record<string, unknown>) {
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
   if (motion)
-    await maya.as.mutation(api.teamSettings.setMotion, {
+    await maya.as.mutation(api.team.teamSettings.setMotion, {
       organizationId: team,
       motion: motion as never,
     });
@@ -440,10 +440,10 @@ describe("Settings > Motion", () => {
   test("saves a tidied setup, shows it with the presets, and tells the agent", async () => {
     fakeToolkit();
     const { team, maya } = await setUp([], { ...TEAM_MOTION, handle: " saltstudio " });
-    const settings = await maya.as.query(api.teamSettings.get, { organizationId: team });
+    const settings = await maya.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(settings.motion.handle).toBe("@saltstudio");
     expect(settings.motionPresets).toHaveLength(18);
-    const brief = await maya.as.query(api.teamSettings.agentBrief, { organizationId: team });
+    const brief = await maya.as.query(api.team.teamSettings.agentBrief, { organizationId: team });
     expect(brief.text).toContain("Clean Talking Head");
   });
 
@@ -451,7 +451,7 @@ describe("Settings > Motion", () => {
     fakeToolkit();
     const { team, maya } = await setUp([]);
     await expect(
-      maya.as.mutation(api.teamSettings.setMotion, {
+      maya.as.mutation(api.team.teamSettings.setMotion, {
         organizationId: team,
         motion: { ...TEAM_MOTION, preset: "nope" },
       }),
@@ -465,6 +465,6 @@ test("only owners and admins change Settings > Motion", async () => {
   const team = await addTeam(t, "Salt House");
   const sam = await addPerson(t, "Sam Lee", [team]);
   await expect(
-    sam.as.mutation(api.teamSettings.setMotion, { organizationId: team, motion: TEAM_MOTION }),
+    sam.as.mutation(api.team.teamSettings.setMotion, { organizationId: team, motion: TEAM_MOTION }),
   ).rejects.toThrow("Only a team owner or admin can do this.");
 });

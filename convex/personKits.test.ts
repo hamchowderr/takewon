@@ -120,7 +120,7 @@ describe("a person's own kit", () => {
 
   test("with nothing in it, lower thirds use the account name and profile title", async () => {
     const { salt, maya } = await team();
-    await maya.as.mutation(api.profiles.update, { title: "Producer" });
+    await maya.as.mutation(api.team.profiles.update, { title: "Producer" });
     const mine = await maya.as.query(api.style.brandKits.get, { organizationId: salt, mine: true });
     expect(mine?.onCamera).toEqual({ name: "Maya Ortiz", title: "Producer", headshot: null });
   });
@@ -183,7 +183,10 @@ describe("the finished kit for Brand: Me", () => {
       mine: true,
       kit: { colors: { primary: "#FF0000" } },
     });
-    const acme = await dev.as.mutation(api.clients.create, { organizationId: salt, name: "Acme" });
+    const acme = await dev.as.mutation(api.team.clients.create, {
+      organizationId: salt,
+      name: "Acme",
+    });
     const kits = await t.run(async (ctx) => ({
       team: await resolveBrandKit(ctx, { organizationId: salt }),
       me: await resolveBrandKit(ctx, { organizationId: salt, asUserId: dev.id }),
@@ -204,17 +207,28 @@ describe("Brand: Me on automations and uploads", () => {
   test("picking Me keeps the picker's own kit; a client's work never takes it", async () => {
     const { t, salt, maya, dev } = await team();
     const automationId = await automationOn(t, salt, maya.id);
-    await dev.as.mutation(api.clients.setForAutomation, { automationId, clientId: null, me: true });
+    await dev.as.mutation(api.team.clients.setForAutomation, {
+      automationId,
+      clientId: null,
+      me: true,
+    });
     expect(
       (await maya.as.query(api.automations.automations.get, { automationId }))?.brandUserId,
     ).toBe(dev.id);
     expect((await runOf(t, automationId)).brandUserId).toBe(dev.id);
 
-    const acme = await dev.as.mutation(api.clients.create, { organizationId: salt, name: "Acme" });
+    const acme = await dev.as.mutation(api.team.clients.create, {
+      organizationId: salt,
+      name: "Acme",
+    });
     await expect(
-      dev.as.mutation(api.clients.setForAutomation, { automationId, clientId: acme, me: true }),
+      dev.as.mutation(api.team.clients.setForAutomation, {
+        automationId,
+        clientId: acme,
+        me: true,
+      }),
     ).rejects.toThrow(/never used for a client/);
-    await dev.as.mutation(api.clients.setForAutomation, { automationId, clientId: acme });
+    await dev.as.mutation(api.team.clients.setForAutomation, { automationId, clientId: acme });
     const automation = await t.run((ctx) => ctx.db.get(automationId));
     expect(automation).toMatchObject({ clientId: acme });
     expect(automation?.brandUserId).toBeUndefined();
@@ -229,8 +243,11 @@ describe("Brand: Me on automations and uploads", () => {
     const plain = await upload("plain.mp4", dev.id);
     expect((await runOf(t, automationId, { upload_id: plain })).brandUserId).toBeUndefined();
 
-    const acme = await dev.as.mutation(api.clients.create, { organizationId: salt, name: "Acme" });
-    await maya.as.mutation(api.clients.setForAutomation, { automationId, clientId: acme });
+    const acme = await dev.as.mutation(api.team.clients.create, {
+      organizationId: salt,
+      name: "Acme",
+    });
+    await maya.as.mutation(api.team.clients.setForAutomation, { automationId, clientId: acme });
     const forClient = await runOf(t, automationId, { upload_id: sent });
     expect(forClient.clientId).toBe(acme);
     expect(forClient.brandUserId).toBeUndefined();
@@ -238,7 +255,7 @@ describe("Brand: Me on automations and uploads", () => {
 
   test("a Brand: Me run's name lower third shows that person, not the usual speaker", async () => {
     const { t, salt, maya, dev } = await team();
-    await maya.as.mutation(api.teamSettings.setMotion, {
+    await maya.as.mutation(api.team.teamSettings.setMotion, {
       organizationId: salt,
       motion: {
         ...(await t.run((ctx) => motionSetupForWork(ctx, { organizationId: salt }))),

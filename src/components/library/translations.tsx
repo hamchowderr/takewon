@@ -61,7 +61,7 @@ export function LanguagePicker({
   value: string;
   onValueChange: (value: string) => void;
 }) {
-  const start = useMutation(api.translations.start);
+  const start = useMutation(api.review.translations.start);
   const [open, setOpen] = useState(false);
   const have = new Set(translations.map((one) => one.language));
 
@@ -141,7 +141,7 @@ function TranslatedLine({
   playing: boolean;
   onSeek?: (seconds: number) => void;
 }) {
-  const fixLine = useMutation(api.translations.fixLine);
+  const fixLine = useMutation(api.review.translations.fixLine);
   const [editing, setEditing] = useState<string | null>(null);
   const flat = cue.text.replace(/\n/g, " ");
 
@@ -231,8 +231,8 @@ export function TranslatedWords({
   onSeek?: (seconds: number) => void;
   onRemoved: () => void;
 }) {
-  const start = useMutation(api.translations.start);
-  const remove = useMutation(api.translations.remove);
+  const start = useMutation(api.review.translations.start);
+  const remove = useMutation(api.review.translations.remove);
 
   async function removeIt() {
     try {

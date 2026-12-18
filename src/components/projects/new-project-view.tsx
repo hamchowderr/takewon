@@ -33,7 +33,7 @@ export function NewProjectView({ clientId }: { clientId?: string }) {
   const team = useActiveTeam();
   const router = useRouter();
   const create = useMutation(api.storyboards.projects.create);
-  const clients = useQuery(api.clients.list, { organizationId: team.id });
+  const clients = useQuery(api.team.clients.list, { organizationId: team.id });
   const [name, setName] = useState("");
   const [packageId, setPackageId] = useState(PACKAGES[0].id);
   const picked = PACKAGES.find((entry) => entry.id === packageId) ?? PACKAGES[0];

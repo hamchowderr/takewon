@@ -36,8 +36,8 @@ crons.interval(
 // operator emailed) before a run fails on it (convex/agent/agentHealth.ts).
 crons.interval("check the agent server", { minutes: 5 }, internal.agent.agentHealth.check, {});
 
-// Forgets chat upload pages a day after they ran out (convex/chatUploads.ts).
-crons.interval("forget old chat upload links", { hours: 6 }, internal.chatUploads.sweep, {});
+// Forgets chat upload pages a day after they ran out (convex/review/chatUploads.ts).
+crons.interval("forget old chat upload links", { hours: 6 }, internal.review.chatUploads.sweep, {});
 
 // Starts again the copying of a finished run's files into the team's folder when a backend
 // restart cut it off (convex/automations/keepAgain.ts).
@@ -63,7 +63,7 @@ crons.interval(
 crons.hourly(
   "send daily notification summaries",
   { minuteUTC: 0 },
-  internal.notifications.bookDigests,
+  internal.team.notifications.bookDigests,
   {},
 );
 
@@ -95,11 +95,11 @@ crons.interval(
 );
 
 // Reads the licence service's refund list, for a copy that uses a licence key
-// (convex/refundList.ts).
+// (convex/team/refundList.ts).
 crons.daily(
   "check the licence refund list",
   { hourUTC: 10, minuteUTC: 15 },
-  internal.refundList.check,
+  internal.team.refundList.check,
   {},
 );
 

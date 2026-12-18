@@ -177,7 +177,7 @@ describe("a feature the copy's edition leaves out", () => {
 
   test("an Approval step can't name new reviewers on Community, but can drop one", () => {
     community();
-    answerQuery(api.teams.members, members);
+    answerQuery(api.team.teams.members, members);
     renderInApp(
       <TeamApprovalSettings
         node={{ id: "approval", kind: "approval", input: { reviewers: ["ana"] } }}

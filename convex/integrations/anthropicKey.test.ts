@@ -83,7 +83,7 @@ describe("the team's own Anthropic key", () => {
     });
 
     expect(checked).toEqual([{ url: "https://api.anthropic.com/v1/models?limit=1", key: KEY }]);
-    const seen = await member.as.query(api.teamSettings.get, { organizationId: team });
+    const seen = await member.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(seen.anthropicKey).toEqual({ hint: "WXYZ", setAt: expect.any(Number) });
     expect(JSON.stringify(seen)).not.toContain(KEY);
     // Kept encrypted.
@@ -107,7 +107,7 @@ describe("the team's own Anthropic key", () => {
       owner.as.action(api.integrations.anthropicKey.set, { organizationId: team, key: KEY }),
     ).rejects.toThrow(/could not be reached/);
     expect(
-      (await owner.as.query(api.teamSettings.get, { organizationId: team })).anthropicKey,
+      (await owner.as.query(api.team.teamSettings.get, { organizationId: team })).anthropicKey,
     ).toBeNull();
   });
 
@@ -122,7 +122,7 @@ describe("the team's own Anthropic key", () => {
     ).rejects.toThrow();
     await owner.as.mutation(api.integrations.anthropicKey.remove, { organizationId: team });
     expect(
-      (await owner.as.query(api.teamSettings.get, { organizationId: team })).anthropicKey,
+      (await owner.as.query(api.team.teamSettings.get, { organizationId: team })).anthropicKey,
     ).toBeNull();
   });
 
@@ -155,14 +155,14 @@ describe("on the hosted app", () => {
     await expect(
       owner.as.action(api.integrations.anthropicKey.set, { organizationId: team, key: KEY }),
     ).rejects.toThrow(/only for self-hosted copies/);
-    const seen = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const seen = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(seen.anthropicKeyOffered).toBe(false);
     expect((await askForKey(t, team)).status).toBe(404);
   });
 
   test("a self-hosted copy still offers it", async () => {
     const { team, owner } = await setUp();
-    const seen = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const seen = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(seen.anthropicKeyOffered).toBe(true);
   });
 });

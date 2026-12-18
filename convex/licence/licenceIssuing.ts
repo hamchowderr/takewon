@@ -99,7 +99,7 @@ export const record = internalMutation({
       .unique();
     if (existing) return { created: false };
     const id = await ctx.db.insert("issuedLicences", { ...args, issuedAt: Date.now() });
-    await ctx.scheduler.runAfter(0, internal.email.sendLicenceKey, { licenceId: id });
+    await ctx.scheduler.runAfter(0, internal.team.email.sendLicenceKey, { licenceId: id });
     return { created: true };
   },
 });
@@ -178,7 +178,9 @@ export const register = internalMutation({
       .first();
     if (existing) {
       await ctx.db.patch(existing._id, { copyUrl, copyId, emailedAt: undefined });
-      await ctx.scheduler.runAfter(0, internal.email.sendLicenceKey, { licenceId: existing._id });
+      await ctx.scheduler.runAfter(0, internal.team.email.sendLicenceKey, {
+        licenceId: existing._id,
+      });
       return { outcome: "sent" };
     }
     const issuedAt = Date.now();
@@ -194,7 +196,7 @@ export const register = internalMutation({
       copyUrl,
       issuedAt,
     });
-    await ctx.scheduler.runAfter(0, internal.email.sendLicenceKey, { licenceId: id });
+    await ctx.scheduler.runAfter(0, internal.team.email.sendLicenceKey, { licenceId: id });
     return { outcome: "sent" };
   },
 });

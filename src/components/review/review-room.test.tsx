@@ -151,7 +151,7 @@ describe("the review room", () => {
       screen.getByRole("textbox", { name: /^Comment at this moment/ }),
       "Trim this{Enter}",
     );
-    expect(mutationOf(api.reviews.comment)).toHaveBeenCalledWith({
+    expect(mutationOf(api.review.reviews.comment)).toHaveBeenCalledWith({
       clipId: "clip_b",
       body: "Trim this",
       time: 3.5,
@@ -173,21 +173,23 @@ describe("the review room", () => {
     const { user } = open();
     await user.click(screen.getByRole("button", { name: "Reply" }));
     await user.type(screen.getByRole("textbox", { name: "Reply" }), "More{Enter}");
-    expect(mutationOf(api.reviews.comment)).toHaveBeenCalledWith(
+    expect(mutationOf(api.review.reviews.comment)).toHaveBeenCalledWith(
       expect.objectContaining({ clipId: "clip_a", body: "More", parentId: "mine" }),
     );
     await user.click(screen.getByRole("button", { name: "Resolve" }));
-    expect(mutationOf(api.reviews.resolve)).toHaveBeenCalledWith({
+    expect(mutationOf(api.review.reviews.resolve)).toHaveBeenCalledWith({
       commentId: "mine",
       resolved: true,
     });
     await user.click(screen.getByRole("button", { name: "Delete your comment" }));
     // The comment goes at once, and the delete waits until the Undo is over.
     expect(screen.queryByText("My note")).toBeNull();
-    expect(mutationOf(api.reviews.removeComment)).not.toHaveBeenCalled();
+    expect(mutationOf(api.review.reviews.removeComment)).not.toHaveBeenCalled();
     const [, options] = toastPlain.mock.lastCall as [string, UndoToast];
     act(() => options.onAutoClose());
-    expect(mutationOf(api.reviews.removeComment)).toHaveBeenCalledWith({ commentId: "mine" });
+    expect(mutationOf(api.review.reviews.removeComment)).toHaveBeenCalledWith({
+      commentId: "mine",
+    });
     NOTES.clip_a = [];
   });
 
@@ -204,7 +206,7 @@ describe("the review room", () => {
     // Undone, so neither the toast closing nor leaving the room deletes it.
     act(() => options.onDismiss());
     unmount();
-    expect(mutationOf(api.reviews.removeComment)).not.toHaveBeenCalled();
+    expect(mutationOf(api.review.reviews.removeComment)).not.toHaveBeenCalled();
     NOTES.clip_a = [];
   });
 
@@ -213,7 +215,7 @@ describe("the review room", () => {
     const { user, unmount } = open();
     await user.click(screen.getByRole("button", { name: "Delete your comment" }));
     unmount();
-    expect(mutationOf(api.reviews.removeComment)).toHaveBeenCalledTimes(1);
+    expect(mutationOf(api.review.reviews.removeComment)).toHaveBeenCalledTimes(1);
     NOTES.clip_a = [];
   });
 
@@ -236,11 +238,11 @@ describe("the review room", () => {
     await user.type(box, "@ag");
     await user.click(screen.getByRole("option", { name: /Agent/ }));
     await user.type(box, "what do you think?{Enter}");
-    expect(mutationOf(api.reviews.comment)).toHaveBeenCalledWith(
+    expect(mutationOf(api.review.reviews.comment)).toHaveBeenCalledWith(
       expect.objectContaining({ clipId: "clip_a", body: "@Agent what do you think?" }),
     );
     await user.click(screen.getByRole("button", { name: "Ask again" }));
-    expect(mutationOf(api.reviews.askAgentAgain)).toHaveBeenCalledWith({ commentId: "a" });
+    expect(mutationOf(api.review.reviews.askAgentAgain)).toHaveBeenCalledWith({ commentId: "a" });
     NOTES.clip_a = [];
   });
 
@@ -257,7 +259,9 @@ describe("the review room", () => {
   });
 
   test("a failed save tells the person and keeps their text", async () => {
-    mutationOf(api.reviews.comment).mockRejectedValueOnce({ data: { message: "Too many." } });
+    mutationOf(api.review.reviews.comment).mockRejectedValueOnce({
+      data: { message: "Too many." },
+    });
     const { user } = open();
     const box = screen.getByRole("textbox", { name: /^Comment at this moment/ });
     await user.type(box, "Keep{Enter}");

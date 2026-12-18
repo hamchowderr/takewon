@@ -17,7 +17,7 @@ const email = {
 
 describe("the email card", () => {
   test("shows how email is sent and points to Notifications for what each person gets", () => {
-    answerQuery(api.email.get, email);
+    answerQuery(api.team.email.get, email);
     renderInApp(<EmailCard />);
     expect(screen.getByText("Salt House (clips@example.test)")).toBeInTheDocument();
     // The per-person switches moved to the Notifications card.

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/catalog";
 
-type Staff = NonNullable<FunctionReturnType<typeof api.support.staffConversation>>["ticket"];
+type Staff = NonNullable<FunctionReturnType<typeof api.team.support.staffConversation>>["ticket"];
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -20,7 +20,7 @@ const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
  * request may show. Once sent it says so, and once the Factory reports back, Fixed.
  */
 export function FactoryPanel({ ticket }: { ticket: Staff }) {
-  const send = useMutation(api.support.sendToFactory);
+  const send = useMutation(api.team.support.sendToFactory);
   const factory = ticket.factory;
   const [summary, setSummary] = useState(factory?.summary ?? ticket.subject);
   const [busy, setBusy] = useState(false);

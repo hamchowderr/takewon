@@ -42,7 +42,7 @@ async function copy() {
   const t = backend();
   const team = await addTeam(t, "Salt House");
   const rosa = await addPerson(t, "Rosa Diaz", [team], "owner");
-  const reviewId = await rosa.as.mutation(api.reviews.create, {
+  const reviewId = await rosa.as.mutation(api.review.reviews.create, {
     organizationId: team,
     title: "Weekly clips",
     urls: ["https://files.example/opening_hello.mp4"],
@@ -100,7 +100,7 @@ describe("a paid key whose updates ended", () => {
     );
     expect(await inviteRefusal(t)).toMatch(/Team Members and Sharing is off in this version/);
     // Nothing is taken away: the review is still there.
-    const review = await rosa.as.query(api.reviews.get, { reviewId });
+    const review = await rosa.as.query(api.review.reviews.get, { reviewId });
     expect(review?.title).toBe("Weekly clips");
   });
 

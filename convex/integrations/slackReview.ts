@@ -360,7 +360,7 @@ async function takeReply(
   const names = await mentionedNames(reply.text, token, connection.botUserId);
   const body = plainFromSlack(reply.text, names);
   if (!body) return 200;
-  await ctx.runMutation(internal.reviews.commentFromSlack, {
+  await ctx.runMutation(internal.review.reviews.commentFromSlack, {
     commentId: thread.commentId,
     userId: member.userId,
     authorName: member.name,

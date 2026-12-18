@@ -42,7 +42,7 @@ export const SETTINGS_PATH = "/settings/notifications";
 export async function loadSending(ctx: ActionCtx): Promise<Sending | null> {
   const environment = fromEnvironment();
   if (environment) return { ...environment, saved: false };
-  const row = await ctx.runQuery(internal.email.saved, {});
+  const row = await ctx.runQuery(internal.team.email.saved, {});
   if (!row) return null;
   return {
     apiKey: await decryptSecret(row.apiKeyCipher),
@@ -87,7 +87,7 @@ export async function deliver(
   // A busy moment or one refused address says nothing about the setup.
   const lasting = !result.ok && ["unauthorized", "billing", "domain"].includes(result.reason);
   if (sending.saved && (result.ok || lasting)) {
-    await ctx.runMutation(internal.email.recordOutcome, {
+    await ctx.runMutation(internal.team.email.recordOutcome, {
       error: result.ok ? null : failureText(result.reason, result.detail),
     });
   }
@@ -102,7 +102,7 @@ export const connectArgs = {
 };
 
 export async function connectSending(ctx: ActionCtx, args: ObjectType<typeof connectArgs>) {
-  const { userId, saved } = await ctx.runQuery(internal.email.authorize, {
+  const { userId, saved } = await ctx.runQuery(internal.team.email.authorize, {
     organizationId: args.organizationId,
   });
   const fromEmail = args.fromEmail.trim().toLowerCase();
@@ -133,7 +133,7 @@ export async function connectSending(ctx: ActionCtx, args: ObjectType<typeof con
   const problem = senderProblem(fromEmail, check.domains);
   if (problem) return { ok: false as const, detail: problem };
 
-  await ctx.runMutation(internal.email.save, {
+  await ctx.runMutation(internal.team.email.save, {
     organizationId: args.organizationId,
     apiKeyCipher: typed ? await encryptSecret(apiKey) : saved!.apiKeyCipher,
     apiKeyHint: apiKey.slice(-4),

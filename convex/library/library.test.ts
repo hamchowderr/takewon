@@ -324,7 +324,7 @@ describe("where files came from, and what is in review", () => {
     const episode = await upload("episode.mp4");
     await upload("other.mp4");
     const key = (await itemOf(episode)).key!;
-    const reviewId = await maya.as.mutation(api.reviews.create, {
+    const reviewId = await maya.as.mutation(api.review.reviews.create, {
       organizationId: team,
       urls: [`https://files.example/teams/${team}/${encodeURI(key)}?X-Amz-Signature=1`],
     });
@@ -335,7 +335,7 @@ describe("where files came from, and what is in review", () => {
     expect((await maya.as.query(api.library.library.get, { itemId: item._id }))?.inReview).toBe(
       true,
     );
-    await maya.as.mutation(api.reviews.decide, { reviewId: reviewId!, approved: true });
+    await maya.as.mutation(api.review.reviews.decide, { reviewId: reviewId!, approved: true });
     expect(await inReview()).toEqual([]);
   });
 });
@@ -343,7 +343,7 @@ describe("where files came from, and what is in review", () => {
 describe("files for a client", () => {
   test("what a client's run makes is for that client; the episode can be moved, clips follow", async () => {
     const { t, team, maya, olu, other, upload, itemOf, finishedRun, toolkit } = await studio();
-    const acme = await maya.as.mutation(api.clients.create, {
+    const acme = await maya.as.mutation(api.team.clients.create, {
       organizationId: team,
       name: "Acme Coffee",
     });
@@ -372,7 +372,7 @@ describe("files for a client", () => {
     expect(list.items.map((item) => item.client?.name)).toEqual(["Acme Coffee", "Acme Coffee"]);
 
     // Another team's client, or someone from another team, is turned away.
-    const theirs = await olu.as.mutation(api.clients.create, {
+    const theirs = await olu.as.mutation(api.team.clients.create, {
       organizationId: other,
       name: "Birch",
     });
@@ -393,7 +393,7 @@ describe("files for a client", () => {
 
   test("deleting a client keeps its files, as the team's own", async () => {
     const { team, maya, upload, itemOf, items } = await studio();
-    const acme = await maya.as.mutation(api.clients.create, {
+    const acme = await maya.as.mutation(api.team.clients.create, {
       organizationId: team,
       name: "Acme Coffee",
     });
@@ -402,7 +402,7 @@ describe("files for a client", () => {
       itemId: (await itemOf(episode))._id,
       clientId: acme,
     });
-    await maya.as.mutation(api.clients.remove, { clientId: acme });
+    await maya.as.mutation(api.team.clients.remove, { clientId: acme });
     const left = await items();
     expect(left.map((item) => [item.shortId, item.client])).toEqual([["V1", null]]);
     expect((await itemOf(episode)).clientId).toBeUndefined();

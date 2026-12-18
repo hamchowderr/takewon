@@ -38,7 +38,7 @@ export default app;
 ## Use
 
 ```ts
-// convex/support.ts
+// convex/team/support.ts
 import { SupportTickets } from "convex-support-tickets";
 import { v } from "convex/values";
 import { components } from "./_generated/api";

@@ -6,7 +6,7 @@ const PAID = ["**/*.paid.*", "**/*.paid/**", "**/paid/**"];
 const TESTS = ["**/*.test.*", "**/test/**", "**/e2e/**"];
 // The core files allowed to import paid code (docs/paid-code.md, "Seams").
 const SEAMS = [
-  "convex/clients.ts",
+  "convex/team/clients.ts",
   "convex/lib/mcpViews.ts",
   "convex/automations/runs.ts",
   "packages/automation-core/src/index.ts",

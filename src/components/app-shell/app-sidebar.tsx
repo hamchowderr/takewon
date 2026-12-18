@@ -204,7 +204,7 @@ function MenuCount({ count, label }: { count: number; label: string }) {
 
 /** Questions support hasn't read yet, beside Support under Admin. */
 function SupportCount() {
-  return <MenuCount count={useQuietQuery(api.support.staffUnread, {}) ?? 0} label="unread" />;
+  return <MenuCount count={useQuietQuery(api.team.support.staffUnread, {}) ?? 0} label="unread" />;
 }
 
 /**
@@ -213,7 +213,7 @@ function SupportCount() {
  * answers the person hasn't read.
  */
 function GetHelp({ pathname }: { pathname: string }) {
-  const unread = useQuietQuery(api.support.unread, {}) ?? 0;
+  const unread = useQuietQuery(api.team.support.unread, {}) ?? 0;
   const here = pathname.startsWith("/help");
   const href = here ? "/help" : `/help?from=${encodeURIComponent(pathname)}`;
   return (
@@ -234,7 +234,7 @@ function GetHelp({ pathname }: { pathname: string }) {
 /** The team's logo once it has one in Settings, and a plain mark until then. */
 function TeamMark() {
   const team = useActiveTeam();
-  const logo = useQuietQuery(api.teamSettings.get, { organizationId: team.id })?.brand.logo;
+  const logo = useQuietQuery(api.team.teamSettings.get, { organizationId: team.id })?.brand.logo;
   const link = useFileLink(logo);
   if (link) {
     return (
@@ -275,7 +275,7 @@ export function AppSidebar({
     toolkitShown === false ? navBuilder.filter((item) => item.url !== "/toolkit") : navBuilder;
   // Only whoever runs this copy sees the Platform Admin pages. "Platform" keeps them apart
   // from a team's own admin role; the code calls this person the operator.
-  const operator = useQuietQuery(api.operator.me, {}) === true;
+  const operator = useQuietQuery(api.team.operator.me, {}) === true;
   const activeUrl = adminRouteFor(pathname)?.url ?? navItemFor(pathname).url;
 
   return (
@@ -346,7 +346,7 @@ export function AppSidebar({
 function TeamMenu({ teamName, edition }: { teamName: string; edition: string }) {
   const { isMobile } = useSidebar();
   const active = useActiveTeam();
-  const teams = useQuery(api.teams.mine, {});
+  const teams = useQuery(api.team.teams.mine, {});
   const router = useRouter();
 
   async function switchTo(id: string) {

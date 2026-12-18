@@ -44,7 +44,7 @@ vi.mock("@/components/onboarding/content-goals-flow", () => ({
 beforeEach(() => {
   who.hasTeam = true;
   answerQuery(api.integrations.toolkitConnections.list, []);
-  answerQuery(api.teamSettings.get, { brand: null, music: null, canEdit: true });
+  answerQuery(api.team.teamSettings.get, { brand: null, music: null, canEdit: true });
   answerQuery(api.integrations.toolkitConnections.offersOurs, false);
   answerQuery(api.storyboards.contentGoals.get, {
     kinds: [],

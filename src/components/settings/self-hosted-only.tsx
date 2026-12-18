@@ -15,7 +15,7 @@ export const HOSTED_LANDING = "/settings/account";
  * and an old link or bookmark to it moves on to the person's account instead.
  */
 export function SelfHostedOnly({ children }: { children: ReactNode }) {
-  const settings = useQuery(api.settings.get);
+  const settings = useQuery(api.team.settings.get);
   const router = useRouter();
   const hosted = settings?.edition === "hosted";
   useEffect(() => {

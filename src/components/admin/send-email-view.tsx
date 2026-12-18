@@ -40,8 +40,8 @@ export function SendEmailView() {
   );
 }
 
-type Audiences = NonNullable<FunctionReturnType<typeof api.broadcasts.audiences>>;
-type Draft = FunctionArgs<typeof api.broadcasts.create>["draft"];
+type Audiences = NonNullable<FunctionReturnType<typeof api.team.broadcasts.audiences>>;
+type Draft = FunctionArgs<typeof api.team.broadcasts.create>["draft"];
 
 /** What the person writes: the subject, heading, message and the button. */
 type Words = { subject: string; heading: string; body: string; label: string; url: string };
@@ -202,7 +202,7 @@ function WordsFields({
 /** The email as it will look, drawn by the backend a moment after each change. */
 function EmailPreview({ draft }: { draft: Draft }) {
   const shown = useDeferredValue(draft);
-  const preview = useQuery(api.broadcasts.preview, { draft: shown });
+  const preview = useQuery(api.team.broadcasts.preview, { draft: shown });
   return (
     <section aria-label="Preview" className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-col gap-0.5">
@@ -271,9 +271,9 @@ function ConfirmSend({
 
 function SendEmailForm() {
   const router = useRouter();
-  const audiences = useQuery(api.broadcasts.audiences, {});
-  const create = useMutation(api.broadcasts.create);
-  const sendTest = useAction(api.broadcasts.sendTest);
+  const audiences = useQuery(api.team.broadcasts.audiences, {});
+  const create = useMutation(api.team.broadcasts.create);
+  const sendTest = useAction(api.team.broadcasts.sendTest);
 
   const [audience, setAudience] = useState<Audience>("news");
   const [words, setWords] = useState<Words>(NO_WORDS);

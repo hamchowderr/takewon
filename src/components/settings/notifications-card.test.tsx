@@ -40,7 +40,7 @@ function settings(over: Record<string, unknown> = {}) {
 
 describe("notification settings", () => {
   test("list every kind of news with a bell and an email switch", () => {
-    answerQuery(api.notifications.get, settings());
+    answerQuery(api.team.notifications.get, settings());
     renderInApp(<NotificationsCard />);
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows.map((row) => within(row).getAllByRole("switch").length)).toEqual([2, 2, 2, 2]);
@@ -52,7 +52,7 @@ describe("notification settings", () => {
 
   test("trial tips only come by email, so they have just an email switch", () => {
     const base = settings({ chatApps: ["telegram"] });
-    answerQuery(api.notifications.get, {
+    answerQuery(api.team.notifications.get, {
       ...base,
       kinds: [
         ...base.kinds,
@@ -81,7 +81,7 @@ describe("notification settings", () => {
   });
 
   test("a chat app the person linked gets its own column of switches", () => {
-    answerQuery(api.notifications.get, settings({ chatApps: ["telegram"] }));
+    answerQuery(api.team.notifications.get, settings({ chatApps: ["telegram"] }));
     renderInApp(<NotificationsCard />);
     expect(screen.getByRole("columnheader", { name: "Telegram" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Slack" })).not.toBeInTheDocument();
@@ -93,7 +93,7 @@ describe("notification settings", () => {
     fireEvent.click(
       screen.getByRole("switch", { name: "An approval is waiting for me: in Telegram" }),
     );
-    expect(mutationOf(api.notifications.set)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.notifications.set)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       kind: "approval_waiting",
       channel: "telegram",
@@ -102,12 +102,12 @@ describe("notification settings", () => {
   });
 
   test("Slack and Discord each get a column once the person can get alerts there", () => {
-    answerQuery(api.notifications.get, settings({ chatApps: ["slack", "discord"] }));
+    answerQuery(api.team.notifications.get, settings({ chatApps: ["slack", "discord"] }));
     renderInApp(<NotificationsCard />);
     expect(screen.getByRole("columnheader", { name: "Slack" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Discord" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "A run fails: in Discord" }));
-    expect(mutationOf(api.notifications.set)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.notifications.set)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       kind: "run_failed",
       channel: "discord",
@@ -116,7 +116,7 @@ describe("notification settings", () => {
     fireEvent.click(
       screen.getByRole("switch", { name: "An approval is waiting for me: in Slack" }),
     );
-    expect(mutationOf(api.notifications.set)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.notifications.set)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       kind: "approval_waiting",
       channel: "slack",
@@ -125,12 +125,12 @@ describe("notification settings", () => {
   });
 
   test("switching one off saves just that kind and channel", () => {
-    answerQuery(api.notifications.get, settings());
+    answerQuery(api.team.notifications.get, settings());
     renderInApp(<NotificationsCard />);
     fireEvent.click(
       screen.getByRole("switch", { name: "An approval ran out of time: in the Inbox" }),
     );
-    expect(mutationOf(api.notifications.set)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.notifications.set)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       kind: "approval_timed_out",
       channel: "bell",
@@ -139,11 +139,11 @@ describe("notification settings", () => {
   });
 
   test("turning on the daily summary sends the browser's time zone", () => {
-    answerQuery(api.notifications.get, settings());
+    answerQuery(api.team.notifications.get, settings());
     renderInApp(<NotificationsCard />);
     expect(screen.queryByText("Send it at")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "One summary email a day" }));
-    expect(mutationOf(api.notifications.setEmailTiming)).toHaveBeenCalledWith({
+    expect(mutationOf(api.team.notifications.setEmailTiming)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       emailTiming: "daily",
       digestHour: undefined,
@@ -153,7 +153,7 @@ describe("notification settings", () => {
 
   test("with a daily summary, shows the hour and says approvals still come at once", () => {
     answerQuery(
-      api.notifications.get,
+      api.team.notifications.get,
       settings({ emailTiming: "daily", digestHour: 9, timeZone: "America/Los_Angeles" }),
     );
     renderInApp(<NotificationsCard />);
@@ -164,21 +164,21 @@ describe("notification settings", () => {
   });
 
   test("says nothing is emailed yet when email is not set up", () => {
-    answerQuery(api.notifications.get, settings({ emailReady: false }));
+    answerQuery(api.team.notifications.get, settings({ emailReady: false }));
     renderInApp(<NotificationsCard />);
     expect(screen.getByText(/Email is not set up for this dashboard yet/)).toBeInTheDocument();
   });
 
   test("says when emails to the person bounce or were marked as spam", () => {
     answerQuery(
-      api.notifications.get,
+      api.team.notifications.get,
       settings({ emailProblem: { email: "maya@old.test", kind: "bounced", at: 1 } }),
     );
     const { unmount } = renderInApp(<NotificationsCard />);
     expect(screen.getByText(/Emails to maya@old.test bounce/)).toBeInTheDocument();
     unmount();
     answerQuery(
-      api.notifications.get,
+      api.team.notifications.get,
       settings({ emailProblem: { email: "maya@old.test", kind: "complaint", at: 1 } }),
     );
     renderInApp(<NotificationsCard />);
@@ -188,7 +188,7 @@ describe("notification settings", () => {
   test("with every email off, the summary choice is greyed out", () => {
     const allOff = settings();
     allOff.kinds = allOff.kinds.map((entry) => ({ ...entry, email: false }));
-    answerQuery(api.notifications.get, allOff);
+    answerQuery(api.team.notifications.get, allOff);
     renderInApp(<NotificationsCard />);
     expect(screen.getByRole("switch", { name: "One summary email a day" })).toBeDisabled();
   });

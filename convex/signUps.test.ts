@@ -55,29 +55,29 @@ describe("who may make an account", () => {
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
     expect(
-      await t.query(internal.access.signUpRefusal, { email: "stranger@example.test" }),
+      await t.query(internal.team.access.signUpRefusal, { email: "stranger@example.test" }),
     ).toBeNull();
-    expect((await t.query(api.settings.get, {})).inviteOnly).toBe(false);
+    expect((await t.query(api.team.settings.get, {})).inviteOnly).toBe(false);
   });
 
   test("invite-only: the very first account, the owner's, is always allowed", async () => {
     process.env.SIGN_UPS = "invite-only";
     const t = backend();
     expect(
-      await t.query(internal.access.signUpRefusal, { email: "owner@example.test" }),
+      await t.query(internal.team.access.signUpRefusal, { email: "owner@example.test" }),
     ).toBeNull();
     // Nobody needs an invitation yet, so the page does not say so.
-    expect((await t.query(api.settings.get, {})).inviteOnly).toBe(false);
+    expect((await t.query(api.team.settings.get, {})).inviteOnly).toBe(false);
   });
 
   test("invite-only: after that, a stranger is refused and told why", async () => {
     process.env.SIGN_UPS = "invite-only";
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
-    expect(await t.query(internal.access.signUpRefusal, { email: "stranger@example.test" })).toBe(
-      INVITE_ONLY_MESSAGE,
-    );
-    expect((await t.query(api.settings.get, {})).inviteOnly).toBe(true);
+    expect(
+      await t.query(internal.team.access.signUpRefusal, { email: "stranger@example.test" }),
+    ).toBe(INVITE_ONLY_MESSAGE);
+    expect((await t.query(api.team.settings.get, {})).inviteOnly).toBe(true);
   });
 
   test("invite-only: someone with an open invitation may, however they type their address", async () => {
@@ -86,9 +86,11 @@ describe("who may make an account", () => {
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
     await invite(t, team, maya.id, "jo@studio.example");
-    expect(await t.query(internal.access.signUpRefusal, { email: "jo@studio.example" })).toBeNull();
     expect(
-      await t.query(internal.access.signUpRefusal, { email: " Jo@Studio.Example " }),
+      await t.query(internal.team.access.signUpRefusal, { email: "jo@studio.example" }),
+    ).toBeNull();
+    expect(
+      await t.query(internal.team.access.signUpRefusal, { email: " Jo@Studio.Example " }),
     ).toBeNull();
   });
 
@@ -101,7 +103,9 @@ describe("who may make an account", () => {
     await invite(t, team, maya.id, "gone@studio.example", { status: "canceled" });
     await invite(t, team, maya.id, "done@studio.example", { status: "accepted" });
     for (const email of ["late@studio.example", "gone@studio.example", "done@studio.example"]) {
-      expect(await t.query(internal.access.signUpRefusal, { email })).toBe(INVITE_ONLY_MESSAGE);
+      expect(await t.query(internal.team.access.signUpRefusal, { email })).toBe(
+        INVITE_ONLY_MESSAGE,
+      );
     }
   });
 
@@ -110,13 +114,13 @@ describe("who may make an account", () => {
     process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
-    expect(await t.query(internal.access.signUpRefusal, { email: "stranger@example.test" })).toBe(
-      CLOSED_BETA_MESSAGE,
-    );
+    expect(
+      await t.query(internal.team.access.signUpRefusal, { email: "stranger@example.test" }),
+    ).toBe(CLOSED_BETA_MESSAGE);
     // the beta page, which says what the beta is and what happens after applying
     expect(CLOSED_BETA_MESSAGE).toMatch(/takewon\.com\/beta/);
     expect(BETA_FORM_URL).toBe("https://takewon.com/beta");
-    const settings = await t.query(api.settings.get, {});
+    const settings = await t.query(api.team.settings.get, {});
     expect(settings.inviteOnly).toBe(true);
     expect(settings.betaFormUrl).toBe(BETA_FORM_URL);
   });
@@ -125,14 +129,14 @@ describe("who may make an account", () => {
     process.env.SIGN_UPS = "invite-only";
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
-    expect((await t.query(api.settings.get, {})).betaFormUrl).toBeNull();
+    expect((await t.query(api.team.settings.get, {})).betaFormUrl).toBeNull();
   });
 
   test("open sign-ups never point at the beta form", async () => {
     process.env.TAKEWON_EDITION = "hosted";
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
-    expect((await t.query(api.settings.get, {})).betaFormUrl).toBeNull();
+    expect((await t.query(api.team.settings.get, {})).betaFormUrl).toBeNull();
   });
 });
 
@@ -162,11 +166,13 @@ describe("beta testers on an invite-only copy", () => {
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
     await tester(t, "jo@studio.example", "invited");
-    expect(await t.query(internal.access.signUpRefusal, { email: "jo@studio.example" })).toBeNull();
-    // the sign-up form asks the same before sending anything
-    expect(await t.query(api.access.signUpAllowed, { email: "jo@studio.example" })).toBeNull();
     expect(
-      await t.query(internal.access.signUpRefusal, { email: " Jo@Studio.Example " }),
+      await t.query(internal.team.access.signUpRefusal, { email: "jo@studio.example" }),
+    ).toBeNull();
+    // the sign-up form asks the same before sending anything
+    expect(await t.query(api.team.access.signUpAllowed, { email: "jo@studio.example" })).toBeNull();
+    expect(
+      await t.query(internal.team.access.signUpRefusal, { email: " Jo@Studio.Example " }),
     ).toBeNull();
   });
 
@@ -176,10 +182,10 @@ describe("beta testers on an invite-only copy", () => {
     const t = backend();
     await addPerson(t, "Maya Ortiz", [await addTeam(t, "Salt House")], "owner");
     await tester(t, "jo@studio.example", "applied");
-    expect(await t.query(internal.access.signUpRefusal, { email: "jo@studio.example" })).toBe(
+    expect(await t.query(internal.team.access.signUpRefusal, { email: "jo@studio.example" })).toBe(
       CLOSED_BETA_MESSAGE,
     );
-    expect(await t.query(api.access.signUpAllowed, { email: "jo@studio.example" })).toBe(
+    expect(await t.query(api.team.access.signUpAllowed, { email: "jo@studio.example" })).toBe(
       CLOSED_BETA_MESSAGE,
     );
   });

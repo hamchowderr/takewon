@@ -229,6 +229,6 @@ export function TeamApprovalSettings(props: {
   onChange: (patch: Partial<NodeContent>) => void;
 }) {
   const team = useActiveTeam();
-  const members = useQuery(api.teams.members, { organizationId: team.id });
+  const members = useQuery(api.team.teams.members, { organizationId: team.id });
   return <ApprovalSettings {...props} members={members} />;
 }

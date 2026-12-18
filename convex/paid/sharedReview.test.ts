@@ -12,12 +12,12 @@ async function shared(settings = { allowVerdict: true, showTeamComments: false }
   const team = await addTeam(t, "Salt House");
   const maya = await addPerson(t, "Maya Ortiz", [team]);
   const outsider = await addPerson(t, "Olly Out", [await addTeam(t, "Elsewhere")]);
-  const reviewId = await maya.as.mutation(api.reviews.create, {
+  const reviewId = await maya.as.mutation(api.review.reviews.create, {
     organizationId: team,
     title: "Weekly clips",
     urls: [CLIP],
   });
-  const review = await maya.as.query(api.reviews.get, { reviewId });
+  const review = await maya.as.query(api.review.reviews.get, { reviewId });
   const clipId = review!.clips[0]._id;
   const token = await maya.as.mutation(api.paid.reviewShares.set, { reviewId, ...settings });
   const client = (guestId = RILEY, name = "Riley Client") => ({
@@ -98,7 +98,7 @@ describe("a review's share link", () => {
   test("lets the client comment; the team sees it marked as the client's and hears about it", async () => {
     const { team, maya, reviewId, clipId, client, alerts } = await shared();
     const id = await client().say("  Can the logo be bigger?  ");
-    const seen = await maya.as.query(api.reviews.comments, { clipId });
+    const seen = await maya.as.query(api.review.reviews.comments, { clipId });
     expect(seen).toEqual([
       expect.objectContaining({
         id,
@@ -120,20 +120,20 @@ describe("a review's share link", () => {
       commentId: id,
     });
     expect(alert.recipients).toBeUndefined();
-    const bell = await maya.as.query(api.alerts.list, { organizationId: team });
+    const bell = await maya.as.query(api.review.alerts.list, { organizationId: team });
     expect(bell.alerts[0].href).toBe(`/review/${reviewId}?clip=${clipId}&comment=${id}`);
   });
 
   test("shows the client only their own threads unless the team shares its comments too", async () => {
     const { maya, reviewId, clipId, client } = await shared();
-    await maya.as.mutation(api.reviews.comment, {
+    await maya.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Internal: the client will hate this font",
       time: 1,
       version: 1,
     });
     const asked = await client().say("Is this the final music?");
-    await maya.as.mutation(api.reviews.comment, {
+    await maya.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Yes, licensed.",
       time: 0,
@@ -159,7 +159,7 @@ describe("a review's share link", () => {
 
   test("does not let the client reply to a thread they cannot see", async () => {
     const { maya, clipId, client } = await shared();
-    const hidden = await maya.as.mutation(api.reviews.comment, {
+    const hidden = await maya.as.mutation(api.review.reviews.comment, {
       clipId,
       body: "Team only",
       time: 1,
@@ -187,7 +187,7 @@ describe("a review's share link", () => {
       guestId: RILEY,
       commentId: mine,
     });
-    expect(await maya.as.query(api.reviews.comments, { clipId })).toEqual([]);
+    expect(await maya.as.query(api.review.reviews.comments, { clipId })).toEqual([]);
   });
 
   test("needs a name and a browser id, and stops working once switched off", async () => {
@@ -206,7 +206,7 @@ describe("a review's share link", () => {
       name: "Riley Client",
       approved: true,
     });
-    const review = await maya.as.query(api.reviews.get, { reviewId });
+    const review = await maya.as.query(api.review.reviews.get, { reviewId });
     expect(review!.status).toBe("open");
     expect(review!.clientVerdict).toMatchObject({ name: "Riley Client", approved: true });
     expect((await t.query(api.paid.sharedReview.room, { token }))!.verdict).toMatchObject({
@@ -218,7 +218,7 @@ describe("a review's share link", () => {
     });
 
     // Once the team decides, the client cannot change their mind; reopening clears it.
-    await maya.as.mutation(api.reviews.decide, { reviewId, approved: true });
+    await maya.as.mutation(api.review.reviews.decide, { reviewId, approved: true });
     await expect(
       t.mutation(api.paid.sharedReview.verdict, {
         token,
@@ -227,8 +227,8 @@ describe("a review's share link", () => {
         approved: false,
       }),
     ).rejects.toThrow(/no longer shared/);
-    await maya.as.mutation(api.reviews.reopen, { reviewId });
-    expect((await maya.as.query(api.reviews.get, { reviewId }))!.clientVerdict).toBeNull();
+    await maya.as.mutation(api.review.reviews.reopen, { reviewId });
+    expect((await maya.as.query(api.review.reviews.get, { reviewId }))!.clientVerdict).toBeNull();
   });
 
   test("refuses a verdict when the team did not ask for one", async () => {
@@ -245,7 +245,7 @@ describe("a review's share link", () => {
 
   test("goes when the review is deleted", async () => {
     const { t, token, maya, reviewId } = await shared();
-    await maya.as.mutation(api.reviews.remove, { reviewId });
+    await maya.as.mutation(api.review.reviews.remove, { reviewId });
     expect(await t.run((ctx) => ctx.db.query("reviewShares").collect())).toEqual([]);
     expect(await t.query(api.paid.sharedReview.room, { token })).toBeNull();
   });
@@ -302,27 +302,27 @@ describe("a link the team shares by hand", () => {
 
   test("stops working while the review is approved, and reopening brings it back", async () => {
     const { t, maya, reviewId, token, client } = await shared();
-    await maya.as.mutation(api.reviews.decide, { reviewId, approved: true });
+    await maya.as.mutation(api.review.reviews.decide, { reviewId, approved: true });
     expect(await t.query(api.paid.sharedReview.room, { token })).toBeNull();
     expect(await t.query(api.paid.sharedReview.ended, { token })).toBe("approved");
     await expect(client().say("One more thing")).rejects.toThrow(/no longer shared/);
 
-    await maya.as.mutation(api.reviews.reopen, { reviewId });
+    await maya.as.mutation(api.review.reviews.reopen, { reviewId });
     expect(await t.query(api.paid.sharedReview.room, { token })).not.toBeNull();
     await client().say("One more thing");
   });
 
   test("keeps working while the team asks for changes", async () => {
     const { t, maya, reviewId, token } = await shared();
-    await maya.as.mutation(api.reviews.decide, { reviewId, approved: false });
+    await maya.as.mutation(api.review.reviews.decide, { reviewId, approved: false });
     expect((await t.query(api.paid.sharedReview.room, { token }))!.status).toBe("rejected");
   });
 
   test("reopening a review gives its link another 30 days", async () => {
     const { t, maya, reviewId, token } = await shared();
-    await maya.as.mutation(api.reviews.decide, { reviewId, approved: true });
+    await maya.as.mutation(api.review.reviews.decide, { reviewId, approved: true });
     await endAt(t, Date.now() - 1);
-    await maya.as.mutation(api.reviews.reopen, { reviewId });
+    await maya.as.mutation(api.review.reviews.reopen, { reviewId });
     expect(await t.query(api.paid.sharedReview.room, { token })).not.toBeNull();
   });
 

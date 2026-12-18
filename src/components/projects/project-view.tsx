@@ -251,7 +251,7 @@ function Header({ project }: { project: Loaded }) {
   const rename = useMutation(api.storyboards.projects.rename);
   const setClient = useMutation(api.storyboards.projects.setClient);
   const remove = useMutation(api.storyboards.projects.remove);
-  const clients = useQuery(api.clients.list, { organizationId: team.id });
+  const clients = useQuery(api.team.clients.list, { organizationId: team.id });
   const [name, setName] = useState(project.name);
   const [confirming, setConfirming] = useState(false);
 

@@ -406,7 +406,7 @@ describe("alerts in Slack and Discord", () => {
     });
     const alert = await t.run(async (ctx) => (await ctx.db.query("alerts").collect())[0]);
     calls = [];
-    await t.action(internal.chatAlerts.deliver, { alertId: alert._id });
+    await t.action(internal.review.chatAlerts.deliver, { alertId: alert._id });
     const dm = calls.find((c) => c.app === "discord" && c.method.endsWith("/messages"))!;
     expect(String(dm.body.content)).toContain("End: 00:00:30");
     expect(String(dm.body.content)).toContain(
@@ -453,8 +453,8 @@ describe("alerts in Slack and Discord", () => {
 
   test("Settings shows Slack and Discord only to the members who can get them", async () => {
     const { team, ben, olu } = await waiting();
-    const forBen = await ben.as.query(api.notifications.get, { organizationId: team });
-    const forOlu = await olu.as.query(api.notifications.get, { organizationId: team });
+    const forBen = await ben.as.query(api.team.notifications.get, { organizationId: team });
+    const forOlu = await olu.as.query(api.team.notifications.get, { organizationId: team });
     expect(forBen?.chatApps).toEqual(expect.arrayContaining(["slack", "discord"]));
     expect(forOlu?.chatApps).toEqual(["slack"]);
   });

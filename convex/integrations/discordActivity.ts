@@ -2,7 +2,7 @@ import { v } from "convex/values";
 
 import { internalMutation, internalQuery } from "../_generated/server";
 import { storageConnection } from "../lib/bucket";
-import { CHAT_UPLOAD_MINUTES, newToken, sha256Hex } from "../chatUploads";
+import { CHAT_UPLOAD_MINUTES, newToken, sha256Hex } from "../review/chatUploads";
 
 /**
  * # The upload page as a Discord Activity

@@ -44,7 +44,7 @@ const base: Settings = {
 };
 
 function show(view: "signIn" | "signUp", settings: Partial<Settings> = {}) {
-  answerQuery(api.settings.get, { ...base, ...settings });
+  answerQuery(api.team.settings.get, { ...base, ...settings });
   return render(
     <AuthUiProvider>
       <AuthView view={view} />
@@ -128,7 +128,7 @@ describe("creating an account", () => {
       inviteOnly: true,
       betaFormUrl: "https://takewon.com/beta",
     });
-    answerQuery(api.access.signUpAllowed, ({ email }: Record<string, unknown>) =>
+    answerQuery(api.team.access.signUpAllowed, ({ email }: Record<string, unknown>) =>
       email === "stranger@example.test"
         ? "takewon is in a closed beta. Join the beta at takewon.com/beta and you'll get an invite by email."
         : null,
@@ -151,7 +151,7 @@ describe("creating an account", () => {
       inviteOnly: true,
       betaFormUrl: "https://takewon.com/beta",
     });
-    answerQuery(api.access.signUpAllowed, null);
+    answerQuery(api.team.access.signUpAllowed, null);
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Jo Park" } });
     fireEvent.change(screen.getByLabelText("Email address"), {
       target: { value: "jo@studio.example" },

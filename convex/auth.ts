@@ -51,7 +51,7 @@ export const authComponent = createClient<DataModel, typeof authSchema>(componen
  */
 async function queueEmail(ctx: GenericCtx<DataModel>, to: string, email: Composed) {
   if (!isMutationCtx(ctx) && !isActionCtx(ctx)) return;
-  await ctx.scheduler.runAfter(0, internal.email.send, { to, ...email });
+  await ctx.scheduler.runAfter(0, internal.team.email.send, { to, ...email });
 }
 
 type Where = { field: string; operator?: string; value: unknown };
@@ -217,7 +217,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
         beforeDelete: async (user) => {
           const run = runner(ctx);
           if (!run) return;
-          const refused = await run.runMutation(internal.accountDeletion.prepare, {
+          const refused = await run.runMutation(internal.team.accountDeletion.prepare, {
             userId: user.id,
           });
           if (refused) throw new APIError("BAD_REQUEST", { message: refused });
@@ -253,7 +253,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
         const run = runner(ctx);
         if (!kind || !run) return;
         const email = typeof hook.body?.email === "string" ? hook.body.email : undefined;
-        const refused = await run.runMutation(internal.access.takeAuthAttempt, {
+        const refused = await run.runMutation(internal.team.access.takeAuthAttempt, {
           kind,
           networkKey: await networkKey(hook.headers ?? hook.request?.headers),
           ...(email ? { email } : {}),
@@ -283,7 +283,9 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
             if (!run) return;
             // An invite-only copy (SIGN_UPS=invite-only) takes only its owner and the
             // people invited to a team.
-            const closed = await run.runQuery(internal.access.signUpRefusal, { email: user.email });
+            const closed = await run.runQuery(internal.team.access.signUpRefusal, {
+              email: user.email,
+            });
             if (closed) throw new APIError("FORBIDDEN", { message: closed });
             if (getEdition() !== "hosted") return;
             if (isThrowawayEmail(user.email)) {
@@ -292,7 +294,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
               });
             }
             const network = await networkKey(endpoint?.headers ?? endpoint?.request?.headers);
-            const refused = await run.runMutation(internal.access.takeSignUp, {
+            const refused = await run.runMutation(internal.team.access.takeSignUp, {
               networkKey: network,
             });
             if (refused) throw new APIError("TOO_MANY_REQUESTS", { message: refused });
@@ -301,9 +303,12 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
             const run = runner(ctx);
             if (!run) return;
             // Someone who asked to join the beta on the website has now joined.
-            await run.runMutation(internal.beta.joined, { userId: user.id, email: user.email });
+            await run.runMutation(internal.team.beta.joined, {
+              userId: user.id,
+              email: user.email,
+            });
             if (getEdition() !== "hosted") return;
-            await run.runMutation(internal.access.recordSignUp, {
+            await run.runMutation(internal.team.access.recordSignUp, {
               userId: user.id,
               email: user.email,
               networkKey: await networkKey(endpoint?.headers ?? endpoint?.request?.headers),
@@ -317,7 +322,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           before: async (session) => {
             const run = runner(ctx);
             if (!run) return;
-            if (await run.runQuery(internal.access.userBlocked, { userId: session.userId })) {
+            if (await run.runQuery(internal.team.access.userBlocked, { userId: session.userId })) {
               throw new APIError("FORBIDDEN", {
                 message: "This account has been paused. Contact the people who run this dashboard.",
               });
@@ -356,7 +361,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           beforeCreateOrganization: async ({ user }) => {
             const run = runner(ctx);
             if (!run) return;
-            const refused = await run.runMutation(internal.access.takeNewTeam, {
+            const refused = await run.runMutation(internal.team.access.takeNewTeam, {
               userId: user.id,
             });
             if (refused) throw new APIError("TOO_MANY_REQUESTS", { message: refused });
@@ -365,7 +370,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           // It is its owner's trial: a person who had one already doesn't get fresh days.
           afterCreateOrganization: async ({ organization, user }) => {
             if (!isMutationCtx(ctx) && !isActionCtx(ctx)) return;
-            await ctx.scheduler.runAfter(0, internal.trial.begin, {
+            await ctx.scheduler.runAfter(0, internal.team.trial.begin, {
               organizationId: organization.id,
               ownerId: user.id,
               ownerEmail: user.email,
@@ -378,7 +383,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
             });
             // A welcome for someone's first team, a few seconds on so it can say how long
             // the trial (started just above) runs.
-            await ctx.scheduler.runAfter(5_000, internal.email.sendWelcome, {
+            await ctx.scheduler.runAfter(5_000, internal.team.email.sendWelcome, {
               organizationId: organization.id,
               userId: user.id,
             });
@@ -389,7 +394,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
           afterDeleteOrganization: async ({ organization, user }) => {
             const run = runner(ctx);
             if (!run) return;
-            await run.runMutation(internal.teamDeletion.begin, {
+            await run.runMutation(internal.team.teamDeletion.begin, {
               organizationId: organization.id,
               name: organization.name,
               by: user.id,

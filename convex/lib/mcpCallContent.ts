@@ -305,7 +305,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
     const subject = text(args.subject);
     const message = text(args.message);
     if (!subject || !message) throw new ToolSaid("subject and message are both needed.");
-    const opened = await ctx.runMutation(internal.support.openAs, {
+    const opened = await ctx.runMutation(internal.team.support.openAs, {
       organizationId,
       userId,
       subject,

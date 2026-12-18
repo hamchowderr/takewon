@@ -194,7 +194,7 @@ describe("signing in with ChatGPT on a self-hosted copy", () => {
     expect(exchange.form.code_verifier).toMatch(/^[\w-]{64}$/);
     expect(calls.find((call) => call.url === `${API}/models`)?.auth).toBe("Bearer access-1");
 
-    const seen = await member.as.query(api.teamSettings.get, { organizationId: team });
+    const seen = await member.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(seen.chatgptPlanOffered).toBe(true);
     expect(seen.chatgptPlan).toEqual({
       email: "jordan@example.com",
@@ -214,7 +214,7 @@ describe("signing in with ChatGPT on a self-hosted copy", () => {
     const { team, owner } = await setUp();
     const agent = { model: "chatgpt/gpt-6.2-sol", houseRules: "", platforms: [] };
     await expect(
-      owner.as.mutation(api.teamSettings.setAgent, { organizationId: team, agent }),
+      owner.as.mutation(api.team.teamSettings.setAgent, { organizationId: team, agent }),
     ).rejects.toThrow(/models listed/);
 
     const { back } = await signIn(owner, team);
@@ -222,8 +222,8 @@ describe("signing in with ChatGPT on a self-hosted copy", () => {
       organizationId: team,
       address: back,
     });
-    await owner.as.mutation(api.teamSettings.setAgent, { organizationId: team, agent });
-    const brief = await owner.as.query(api.teamSettings.agentBrief, { organizationId: team });
+    await owner.as.mutation(api.team.teamSettings.setAgent, { organizationId: team, agent });
+    const brief = await owner.as.query(api.team.teamSettings.agentBrief, { organizationId: team });
     expect(brief.model).toBe("chatgpt/gpt-6.2-sol");
   });
 
@@ -289,7 +289,7 @@ describe("signing in with ChatGPT on a self-hosted copy", () => {
       }),
     ).rejects.toThrow(/didn't allow takewon to use your plan/);
     expect(
-      (await owner.as.query(api.teamSettings.get, { organizationId: team })).chatgptPlan,
+      (await owner.as.query(api.team.teamSettings.get, { organizationId: team })).chatgptPlan,
     ).toBeNull();
   });
 
@@ -369,7 +369,7 @@ describe("the agent server's token", () => {
       organizationId: team,
       address: back,
     });
-    await owner.as.mutation(api.teamSettings.setAgent, {
+    await owner.as.mutation(api.team.teamSettings.setAgent, {
       organizationId: team,
       agent: { model: "chatgpt/gpt-6.2-sol", houseRules: "", platforms: [] },
     });
@@ -380,7 +380,7 @@ describe("the agent server's token", () => {
     tokenAnswer = () => ({ status: 400, body: { error: "refresh_token_expired" } });
 
     expect((await askAgent(t, team)).status).toBe(404);
-    const seen = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const seen = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(seen.chatgptPlan).toBeNull();
     expect(seen.agent.model).toBeNull();
   });
@@ -400,7 +400,7 @@ describe("the agent server's token", () => {
       client_id: ISSUED,
     });
     expect(
-      (await owner.as.query(api.teamSettings.get, { organizationId: team })).chatgptPlan,
+      (await owner.as.query(api.team.teamSettings.get, { organizationId: team })).chatgptPlan,
     ).toBeNull();
 
     const again = await signIn(owner, team, { clientId: null });
@@ -415,7 +415,8 @@ describe("the agent server's token", () => {
       address: again.back,
     });
     expect(
-      (await owner.as.query(api.teamSettings.get, { organizationId: team })).chatgptPlan?.email,
+      (await owner.as.query(api.team.teamSettings.get, { organizationId: team })).chatgptPlan
+        ?.email,
     ).toBe("jordan@example.com");
   });
 });
@@ -429,7 +430,7 @@ describe("the hosted edition", () => {
       organizationId: team,
       address: back,
     });
-    await owner.as.mutation(api.teamSettings.setAgent, {
+    await owner.as.mutation(api.team.teamSettings.setAgent, {
       organizationId: team,
       agent: { model: "chatgpt/gpt-6.2-sol", houseRules: "", platforms: [] },
     });
@@ -441,18 +442,18 @@ describe("the hosted edition", () => {
     await expect(
       owner.as.action(api.integrations.chatgptPlan.finish, { organizationId: team, address: back }),
     ).rejects.toThrow(/only for self-hosted copies/);
-    const seen = await owner.as.query(api.teamSettings.get, { organizationId: team });
+    const seen = await owner.as.query(api.team.teamSettings.get, { organizationId: team });
     expect(seen.chatgptPlanOffered).toBe(false);
     expect(seen.chatgptPlan).toBeNull();
     expect(seen.agentModels.some((model) => model.id.startsWith("chatgpt/"))).toBe(false);
     await expect(
-      owner.as.mutation(api.teamSettings.setAgent, {
+      owner.as.mutation(api.team.teamSettings.setAgent, {
         organizationId: team,
         agent: { model: "chatgpt/gpt-6.2-sol", houseRules: "", platforms: [] },
       }),
     ).rejects.toThrow(/models listed/);
     expect(
-      (await owner.as.query(api.teamSettings.agentBrief, { organizationId: team })).model,
+      (await owner.as.query(api.team.teamSettings.agentBrief, { organizationId: team })).model,
     ).toBeNull();
     expect((await askAgent(t, team)).status).toBe(404);
   });

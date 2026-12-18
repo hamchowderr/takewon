@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
-import { turnTrialsOn } from "../trial.testkit";
+import { turnTrialsOn } from "../team/trial.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 
 // A team's own Slack app: an owner connects it with the bot token and signing secret,

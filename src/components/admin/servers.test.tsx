@@ -24,7 +24,7 @@ beforeEach(() => {
   answerQuery(api.agent.agentHealth.read, null);
   answerQuery(api.integrations.toolkitConnections.list, [ours]);
   answerQuery(api.integrations.toolkitConnections.offersOurs, true);
-  answerQuery(api.teamSettings.get, {
+  answerQuery(api.team.teamSettings.get, {
     canEdit: true,
     maxParallelJobs: 2,
     mostAllowed: 20,
@@ -45,7 +45,7 @@ describe("Platform Admin, Servers", () => {
   });
 
   test("the operator sees the agent server and the lent toolkit on one page", () => {
-    answerQuery(api.operator.me, true);
+    answerQuery(api.team.operator.me, true);
     renderInApp(<Servers />);
     expect(screen.getByRole("heading", { name: "Servers", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Agent Server", level: 2 })).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe("Platform Admin, Servers", () => {
   });
 
   test("nobody else sees it", () => {
-    answerQuery(api.operator.me, false);
+    answerQuery(api.team.operator.me, false);
     renderInApp(<Servers />);
     expect(screen.queryByText("Ours, Run for You")).toBeNull();
     expect(screen.queryByText("Agent Server")).toBeNull();

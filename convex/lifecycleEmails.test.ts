@@ -26,8 +26,8 @@ describe("welcome", () => {
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
-    await t.mutation(internal.trial.begin, { organizationId: team, ownerId: maya.id });
-    const found = await t.query(internal.email.welcomeFor, {
+    await t.mutation(internal.team.trial.begin, { organizationId: team, ownerId: maya.id });
+    const found = await t.query(internal.team.email.welcomeFor, {
       organizationId: team,
       userId: maya.id,
     });
@@ -44,12 +44,12 @@ describe("welcome", () => {
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
-    await t.mutation(internal.beta.apply, {
+    await t.mutation(internal.team.beta.apply, {
       email: "Maya.Ortiz@example.test",
       name: "Maya Ortiz",
       answers: [],
     });
-    const found = await t.query(internal.email.welcomeFor, {
+    const found = await t.query(internal.team.email.welcomeFor, {
       organizationId: team,
       userId: maya.id,
     });
@@ -61,14 +61,14 @@ describe("welcome", () => {
     const first = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [first], "owner");
     expect(
-      (await t.query(internal.email.welcomeFor, { organizationId: first, userId: maya.id }))
+      (await t.query(internal.team.email.welcomeFor, { organizationId: first, userId: maya.id }))
         ?.trialDays,
     ).toBeNull();
 
     const second = await addTeam(t, "Second Studio");
     const dev = await addPerson(t, "Dev Patel", [first, second], "owner");
     expect(
-      await t.query(internal.email.welcomeFor, { organizationId: second, userId: dev.id }),
+      await t.query(internal.team.email.welcomeFor, { organizationId: second, userId: dev.id }),
     ).toBeNull();
   });
 });
@@ -80,7 +80,7 @@ describe("trial reminders", () => {
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
-    await t.mutation(internal.trial.begin, { organizationId: team, ownerId: maya.id });
+    await t.mutation(internal.team.trial.begin, { organizationId: team, ownerId: maya.id });
     const trial = await t.run((ctx) => ctx.db.query("teamTrials").first());
     const booked = await scheduled(t, "sendTrialReminder");
     expect(booked.map((job) => [job.args[0].kind, job.scheduledTime])).toEqual([
@@ -88,7 +88,7 @@ describe("trial reminders", () => {
       ["ended", trial!.endsAt],
     ]);
 
-    const found = await t.query(internal.email.trialReminderFor, {
+    const found = await t.query(internal.team.email.trialReminderFor, {
       organizationId: team,
       endsAt: trial!.endsAt,
     });
@@ -105,17 +105,17 @@ describe("trial reminders", () => {
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
-    await t.mutation(internal.trial.begin, { organizationId: team, ownerId: maya.id });
+    await t.mutation(internal.team.trial.begin, { organizationId: team, ownerId: maya.id });
     const trial = (await t.run((ctx) => ctx.db.query("teamTrials").first()))!;
     expect(
-      await t.query(internal.email.trialReminderFor, {
+      await t.query(internal.team.email.trialReminderFor, {
         organizationId: team,
         endsAt: trial.endsAt + 1,
       }),
     ).toBeNull();
-    await t.mutation(internal.trial.markPaid, { organizationId: team });
+    await t.mutation(internal.team.trial.markPaid, { organizationId: team });
     expect(
-      await t.query(internal.email.trialReminderFor, {
+      await t.query(internal.team.email.trialReminderFor, {
         organizationId: team,
         endsAt: trial.endsAt,
       }),
@@ -128,17 +128,17 @@ describe("trial reminders", () => {
     const t = backend();
     const team = await addTeam(t, "Salt House");
     const maya = await addPerson(t, "Maya Ortiz", [team], "owner");
-    await t.mutation(internal.trial.begin, { organizationId: team, ownerId: maya.id });
+    await t.mutation(internal.team.trial.begin, { organizationId: team, ownerId: maya.id });
     const trial = (await t.run((ctx) => ctx.db.query("teamTrials").first()))!;
     delete process.env.TRIAL_DAYS;
     expect(
-      await t.query(internal.email.trialReminderFor, {
+      await t.query(internal.team.email.trialReminderFor, {
         organizationId: team,
         endsAt: trial.endsAt,
       }),
     ).toBeNull();
     expect(
-      await t.query(internal.trialTips.tipFor, { organizationId: team, tip: "first_upload" }),
+      await t.query(internal.team.trialTips.tipFor, { organizationId: team, tip: "first_upload" }),
     ).toBeNull();
   });
 
@@ -149,12 +149,12 @@ describe("trial reminders", () => {
     const first = await addTeam(t, "Salt House");
     const second = await addTeam(t, "Second Studio");
     const maya = await addPerson(t, "Maya Ortiz", [first, second], "owner");
-    await t.mutation(internal.trial.begin, {
+    await t.mutation(internal.team.trial.begin, {
       organizationId: first,
       ownerId: maya.id,
       ownerEmail: "maya.ortiz@example.test",
     });
-    await t.mutation(internal.trial.begin, {
+    await t.mutation(internal.team.trial.begin, {
       organizationId: second,
       ownerId: maya.id,
       ownerEmail: "maya.ortiz@example.test",

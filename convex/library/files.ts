@@ -463,7 +463,7 @@ export const keepFinished = internalAction({
       runId: args.runId,
       kept: placed,
     });
-    await ctx.runMutation(internal.alerts.runFinished, {
+    await ctx.runMutation(internal.review.alerts.runFinished, {
       runId: args.runId,
       count: placed.length,
       files: placed.map((one) => one.link),

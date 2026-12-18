@@ -33,8 +33,11 @@ async function agency() {
     organizationId: team,
     kit: { colors: { primary: "#112233" } },
   });
-  const acme = await owner.as.mutation(api.clients.create, { organizationId: team, name: "Acme" });
-  const bright = await owner.as.mutation(api.clients.create, {
+  const acme = await owner.as.mutation(api.team.clients.create, {
+    organizationId: team,
+    name: "Acme",
+  });
+  const bright = await owner.as.mutation(api.team.clients.create, {
     organizationId: team,
     name: "Bright Co",
   });
@@ -115,7 +118,7 @@ describe("review rooms opened from a client's portal", () => {
     const { t, owner, acme, episode, token } = world;
     await readyForReview(world, episode, world.inFolder("ep.mp4"));
     const share = await t.mutation(api.paid.portal.openReview, { token, projectId: episode });
-    await owner.as.mutation(api.clients.remove, { clientId: acme });
+    await owner.as.mutation(api.team.clients.remove, { clientId: acme });
     expect(await t.query(api.paid.sharedReview.room, { token: share })).toBeNull();
   });
 

@@ -32,7 +32,7 @@ import { RunStatusBadge } from "./run-status";
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 type Automation = FunctionReturnType<typeof api.automations.automations.list>[number];
-type Client = FunctionReturnType<typeof api.clients.list>[number];
+type Client = FunctionReturnType<typeof api.team.clients.list>[number];
 export type Folder = FunctionReturnType<typeof api.automations.automationFolders.list>[number];
 
 /**

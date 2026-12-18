@@ -25,7 +25,7 @@ import type { Person } from "./person";
 import { type Typist, useTypingSignal } from "./typing";
 import { useUndoableDelete } from "./undo-delete";
 
-type Review = NonNullable<ReturnType<typeof useQuery<typeof api.reviews.get>>>;
+type Review = NonNullable<ReturnType<typeof useQuery<typeof api.review.reviews.get>>>;
 type Clip = Review["clips"][number];
 
 const finishedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -34,7 +34,7 @@ const finishedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 function AddVersion({ clip, organizationId }: { clip: Clip; organizationId: string }) {
   const [open, setOpen] = useState(false);
   const groups = useQuery(api.automations.jobs.outputs, open ? { organizationId } : "skip");
-  const addVersion = useMutation(api.reviews.addVersion);
+  const addVersion = useMutation(api.review.reviews.addVersion);
   // Each file once, newest first, leaving out the ones this clip already has.
   const seen = new Set(clip.versions.map((version) => version.url));
   const files: { url: string; name: string; step: string; finishedAt: number | null }[] = [];
@@ -141,16 +141,16 @@ export function TeamClip({
   /** Others writing on this clip and version right now. */
   typing?: Typist[];
 }) {
-  const all = useQuery(api.reviews.comments, { clipId: clip._id });
-  const comment = useMutation(api.reviews.comment);
-  const resolve = useMutation(api.reviews.resolve);
-  const removeComment = useMutation(api.reviews.removeComment);
+  const all = useQuery(api.review.reviews.comments, { clipId: clip._id });
+  const comment = useMutation(api.review.reviews.comment);
+  const resolve = useMutation(api.review.reviews.resolve);
+  const removeComment = useMutation(api.review.reviews.removeComment);
   const undoable = useUndoableDelete(
     (id) => removeComment({ commentId: id as Id<"reviewComments"> }),
     (error) => toast.error(errorMessage(error, "The comment could not be deleted.")),
   );
-  const askAgentAgain = useMutation(api.reviews.askAgentAgain);
-  const sayTyping = useMutation(api.presence.typing);
+  const askAgentAgain = useMutation(api.review.reviews.askAgentAgain);
+  const sayTyping = useMutation(api.team.presence.typing);
   const signal = useTypingSignal(
     (place) => void sayTyping({ roomId: review._id, typing: place }).catch(() => {}),
   );

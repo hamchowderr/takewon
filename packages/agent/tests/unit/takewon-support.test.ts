@@ -25,7 +25,7 @@ const client = {
   mutation: async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "support:open") {
+    if (name === "team/support:open") {
       return { ticketId: "tk_1", number: 7, address: "/help?ticket=tk_1" };
     }
     throw new Error(`No answer for ${name}`);
@@ -56,7 +56,7 @@ describe("ask_for_help", () => {
     expect(result).toEqual({ number: 7, address: "/help?ticket=tk_1" });
     expect(calls).toEqual([
       {
-        name: "support:open",
+        name: "team/support:open",
         args: {
           organizationId: "team_1",
           subject: "Captions are a second late",

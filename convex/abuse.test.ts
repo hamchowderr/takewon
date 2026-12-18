@@ -94,13 +94,13 @@ describe("a trial is a person's, not a team's", () => {
     const { t, maya } = await setUp();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-19T10:00:00Z"));
-    await t.mutation(internal.trial.begin, {
+    await t.mutation(internal.team.trial.begin, {
       organizationId: "team_a",
       ownerId: maya.id,
       ownerEmail: "maya.ortiz@gmail.com",
     });
     vi.setSystemTime(new Date("2026-11-20T10:00:00Z"));
-    await t.mutation(internal.trial.begin, {
+    await t.mutation(internal.team.trial.begin, {
       organizationId: "team_b",
       ownerId: "another-account",
       ownerEmail: "MayaOrtiz+again@gmail.com",
@@ -113,12 +113,12 @@ describe("a trial is a person's, not a team's", () => {
 
   test("someone whose earlier team bought starts a new team fresh", async () => {
     const { t } = await setUp();
-    await t.mutation(internal.trial.begin, {
+    await t.mutation(internal.team.trial.begin, {
       organizationId: "team_a",
       ownerEmail: "maya@studio.example",
     });
-    await t.mutation(internal.trial.markPaid, { organizationId: "team_a" });
-    await t.mutation(internal.trial.begin, {
+    await t.mutation(internal.team.trial.markPaid, { organizationId: "team_a" });
+    await t.mutation(internal.team.trial.begin, {
       organizationId: "team_b",
       ownerEmail: "maya@studio.example",
     });
@@ -138,7 +138,10 @@ describe("a trial is a person's, not a team's", () => {
           at: Date.now(),
         }),
       );
-      await t.mutation(internal.trial.begin, { organizationId: `team_${i}`, ownerId: `user_${i}` });
+      await t.mutation(internal.team.trial.begin, {
+        organizationId: `team_${i}`,
+        ownerId: `user_${i}`,
+      });
     }
     expect((await trialOf(t, "team_0"))!.repeatOf).toBeUndefined();
     expect((await trialOf(t, "team_1"))!.repeatOf).toBeUndefined();
@@ -160,7 +163,10 @@ describe("a trial is a person's, not a team's", () => {
           at: Date.now(),
         }),
       );
-      await t.mutation(internal.trial.begin, { organizationId: `team_${i}`, ownerId: `user_${i}` });
+      await t.mutation(internal.team.trial.begin, {
+        organizationId: `team_${i}`,
+        ownerId: `user_${i}`,
+      });
       expect((await trialOf(t, `team_${i}`))!.repeatOf).toBeUndefined();
     }
   });
@@ -176,17 +182,17 @@ describe("a trial is a person's, not a team's", () => {
         emailKey: "maya@studio.example",
       }),
     );
-    await t.mutation(internal.trial.begin, {
+    await t.mutation(internal.team.trial.begin, {
       organizationId: team,
       ownerEmail: "maya@studio.example",
     });
-    const status = await maya.as.query(api.trial.status, { organizationId: team });
+    const status = await maya.as.query(api.team.trial.status, { organizationId: team });
     expect(status).toMatchObject({ kind: "ended", repeat: true });
   });
 
   test("where a person signed up is noted on the hosted edition only", async () => {
     const { t } = await setUp("self-hosted");
-    await t.mutation(internal.access.recordSignUp, {
+    await t.mutation(internal.team.access.recordSignUp, {
       userId: "u1",
       email: "maya@studio.example",
       networkKey: "net_home",
@@ -194,7 +200,7 @@ describe("a trial is a person's, not a team's", () => {
     expect(await t.run((ctx) => ctx.db.query("signUps").collect())).toEqual([]);
     process.env.TAKEWON_EDITION = "hosted";
     process.env.TRIAL_DAYS = "3";
-    await t.mutation(internal.access.recordSignUp, {
+    await t.mutation(internal.team.access.recordSignUp, {
       userId: "u1",
       email: "Maya+x@Studio.Example",
       networkKey: "net_home",
@@ -219,18 +225,18 @@ describe("the operator blocks a team", () => {
       false,
     );
     expect(await start()).toEqual({ ok: false, message: TEAM_BLOCKED_MESSAGE });
-    expect(await maya.as.mutation(api.access.agentTurn, { organizationId: team })).toEqual({
+    expect(await maya.as.mutation(api.team.access.agentTurn, { organizationId: team })).toEqual({
       ok: false,
       reason: "team_blocked",
       message: TEAM_BLOCKED_MESSAGE,
     });
     expect(
-      await t.mutation(internal.access.channelTurn, { organizationId: team, userId: maya.id }),
+      await t.mutation(internal.team.access.channelTurn, { organizationId: team, userId: maya.id }),
     ).toMatchObject({ ok: false, reason: "team_blocked" });
     expect(
-      await t.mutation(internal.access.mcpCall, { organizationId: team, userId: maya.id }),
+      await t.mutation(internal.team.access.mcpCall, { organizationId: team, userId: maya.id }),
     ).toMatchObject({ ok: false, reason: "team_blocked" });
-    expect(await maya.as.query(api.access.mine, { organizationId: team })).toMatchObject({
+    expect(await maya.as.query(api.team.access.mine, { organizationId: team })).toMatchObject({
       reason: "team_blocked",
     });
     expect(await t.query(internal.automations.blocks.list, {})).toMatchObject([
@@ -241,17 +247,17 @@ describe("the operator blocks a team", () => {
       await t.mutation(internal.automations.blocks.unblockTeam, { organizationId: team }),
     ).toBe(true);
     expect((await start()).ok).toBe(true);
-    expect(await maya.as.query(api.access.mine, { organizationId: team })).toBeNull();
+    expect(await maya.as.query(api.team.access.mine, { organizationId: team })).toBeNull();
   });
 
   test("only the team's own people can ask about it", async () => {
     const { t, team } = await setUp();
     const outsider = await addPerson(t, "Someone Else", [await addTeam(t, "Other Team")]);
-    await expect(outsider.as.query(api.access.mine, { organizationId: team })).rejects.toThrow(
+    await expect(outsider.as.query(api.team.access.mine, { organizationId: team })).rejects.toThrow(
       /not on this team/,
     );
     await expect(
-      outsider.as.mutation(api.access.agentTurn, { organizationId: team }),
+      outsider.as.mutation(api.team.access.agentTurn, { organizationId: team }),
     ).rejects.toThrow(/not on this team/);
   });
 });
@@ -271,9 +277,9 @@ describe("the operator blocks a person", () => {
       }),
     );
     expect(sessions.page).toEqual([]);
-    expect(await t.query(internal.access.userBlocked, { userId: maya.id })).toBe(true);
+    expect(await t.query(internal.team.access.userBlocked, { userId: maya.id })).toBe(true);
     expect(
-      await t.mutation(internal.access.channelTurn, { organizationId: team, userId: maya.id }),
+      await t.mutation(internal.team.access.channelTurn, { organizationId: team, userId: maya.id }),
     ).toEqual({ ok: false, reason: "user_blocked", message: USER_BLOCKED_MESSAGE });
     expect(await start(maya.id)).toEqual({ ok: false, message: USER_BLOCKED_MESSAGE });
     // The team's own automations still run for everyone else.
@@ -282,7 +288,7 @@ describe("the operator blocks a person", () => {
     expect(await t.action(internal.automations.blocks.unblockUser, { userId: maya.id })).toBe(
       maya.id,
     );
-    expect(await t.query(internal.access.userBlocked, { userId: maya.id })).toBe(false);
+    expect(await t.query(internal.team.access.userBlocked, { userId: maya.id })).toBe(false);
   });
 
   test("someone unknown is reported as not found", async () => {
@@ -298,7 +304,7 @@ describe("the operator blocks a person", () => {
     const { createAuthOptions } = await import("./auth");
     const options = createAuthOptions({
       runQuery: (_ref: unknown, args: { userId: string }) =>
-        t.query(internal.access.userBlocked, args),
+        t.query(internal.team.access.userBlocked, args),
       runMutation: vi.fn(),
       runAction: vi.fn(),
       scheduler: { runAfter: vi.fn() },
@@ -316,7 +322,7 @@ describe("a trial that is over", () => {
       ctx.db.insert("teamTrials", { organizationId: team, startedAt: 0, endsAt: 1 }),
     );
     expect(
-      await t.mutation(internal.access.channelTurn, { organizationId: team, userId: maya.id }),
+      await t.mutation(internal.team.access.channelTurn, { organizationId: team, userId: maya.id }),
     ).toEqual({ ok: false, reason: "trial_ended", message: TRIAL_ENDED_MESSAGE });
   });
 });
@@ -325,16 +331,16 @@ describe("limits a real person never meets", () => {
   test("agent replies: a burst of 15 per person, then a wait with when to try again", async () => {
     const { t, team, maya } = await setUp();
     for (let i = 0; i < 15; i++) {
-      expect(await maya.as.mutation(api.access.agentTurn, { organizationId: team })).toEqual({
+      expect(await maya.as.mutation(api.team.access.agentTurn, { organizationId: team })).toEqual({
         ok: true,
       });
     }
-    const over = await maya.as.mutation(api.access.agentTurn, { organizationId: team });
+    const over = await maya.as.mutation(api.team.access.agentTurn, { organizationId: team });
     expect(over).toMatchObject({ ok: false, reason: "rate_limited" });
     expect(over.ok === false && over.message).toMatch(/Try again in about \d+ minutes?/);
     // Someone else on the team still gets answers.
     const lee = await addPerson(t, "Lee Park", [team]);
-    expect(await lee.as.mutation(api.access.agentTurn, { organizationId: team })).toEqual({
+    expect(await lee.as.mutation(api.team.access.agentTurn, { organizationId: team })).toEqual({
       ok: true,
     });
   });
@@ -342,46 +348,52 @@ describe("limits a real person never meets", () => {
   test("sign-ups: five an hour from one network, ten shared by unknown ones", async () => {
     const { t } = await setUp();
     for (let i = 0; i < 5; i++) {
-      expect(await t.mutation(internal.access.takeSignUp, { networkKey: "net_home" })).toBeNull();
-    }
-    expect(await t.mutation(internal.access.takeSignUp, { networkKey: "net_home" })).toMatch(
-      /Too many accounts/,
-    );
-    expect(await t.mutation(internal.access.takeSignUp, { networkKey: "net_other" })).toBeNull();
-    for (let i = 0; i < 10; i++) {
       expect(
-        await t.mutation(internal.access.takeSignUp, { networkKey: UNKNOWN_NETWORK }),
+        await t.mutation(internal.team.access.takeSignUp, { networkKey: "net_home" }),
       ).toBeNull();
     }
-    expect(await t.mutation(internal.access.takeSignUp, { networkKey: UNKNOWN_NETWORK })).toMatch(
+    expect(await t.mutation(internal.team.access.takeSignUp, { networkKey: "net_home" })).toMatch(
       /Too many accounts/,
     );
+    expect(
+      await t.mutation(internal.team.access.takeSignUp, { networkKey: "net_other" }),
+    ).toBeNull();
+    for (let i = 0; i < 10; i++) {
+      expect(
+        await t.mutation(internal.team.access.takeSignUp, { networkKey: UNKNOWN_NETWORK }),
+      ).toBeNull();
+    }
+    expect(
+      await t.mutation(internal.team.access.takeSignUp, { networkKey: UNKNOWN_NETWORK }),
+    ).toMatch(/Too many accounts/);
   });
 
   test("sign-ups and new teams are not limited on a self-hosted copy", async () => {
     const { t } = await setUp("self-hosted");
     for (let i = 0; i < 8; i++) {
-      expect(await t.mutation(internal.access.takeSignUp, { networkKey: "net_home" })).toBeNull();
-      expect(await t.mutation(internal.access.takeNewTeam, { userId: "u1" })).toBeNull();
+      expect(
+        await t.mutation(internal.team.access.takeSignUp, { networkKey: "net_home" }),
+      ).toBeNull();
+      expect(await t.mutation(internal.team.access.takeNewTeam, { userId: "u1" })).toBeNull();
     }
   });
 
   test("new teams: three a day per person", async () => {
     const { t } = await setUp();
     for (let i = 0; i < 3; i++) {
-      expect(await t.mutation(internal.access.takeNewTeam, { userId: "u1" })).toBeNull();
+      expect(await t.mutation(internal.team.access.takeNewTeam, { userId: "u1" })).toBeNull();
     }
-    expect(await t.mutation(internal.access.takeNewTeam, { userId: "u1" })).toMatch(
+    expect(await t.mutation(internal.team.access.takeNewTeam, { userId: "u1" })).toMatch(
       /several teams today/,
     );
-    expect(await t.mutation(internal.access.takeNewTeam, { userId: "u2" })).toBeNull();
+    expect(await t.mutation(internal.team.access.takeNewTeam, { userId: "u2" })).toBeNull();
   });
 
   test("MCP: a burst of 60 calls per key, then a wait", async () => {
     const { t, team, maya } = await setUp();
     vi.useFakeTimers();
     const call = () =>
-      t.mutation(internal.access.mcpCall, { organizationId: team, userId: maya.id });
+      t.mutation(internal.team.access.mcpCall, { organizationId: team, userId: maya.id });
     for (let i = 0; i < 60; i++) expect(await call()).toEqual({ ok: true });
     // Counted in the background: once the count lands, the next call waits.
     vi.advanceTimersByTime(1);
@@ -404,7 +416,7 @@ describe("limits a real person never meets", () => {
         )
       ).value;
     const call = () =>
-      t.mutation(internal.access.mcpCall, { organizationId: team, userId: maya.id });
+      t.mutation(internal.team.access.mcpCall, { organizationId: team, userId: maya.id });
     expect(await Promise.all([call(), call(), call(), call()])).toEqual(
       Array(4).fill({ ok: true }),
     );
@@ -529,7 +541,7 @@ describe("the agent's own schedules", () => {
     const { t, team } = await setUp();
     let last: { ok: boolean } = { ok: true };
     for (let i = 0; i < 41; i++) {
-      last = await t.mutation(internal.access.scheduledTurn, { organizationId: team });
+      last = await t.mutation(internal.team.access.scheduledTurn, { organizationId: team });
     }
     expect(last).toMatchObject({ ok: false, reason: "rate_limited" });
   });

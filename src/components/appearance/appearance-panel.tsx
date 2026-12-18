@@ -51,10 +51,10 @@ type Change = { [K in keyof Appearance]?: string } & { reset?: boolean };
 
 /** The page changes the moment a choice is picked; the account catches up behind it. */
 export function showAtOnce(store: OptimisticLocalStore, { reset, ...change }: Change) {
-  const look = store.getQuery(api.profiles.appearance, {});
+  const look = store.getQuery(api.team.profiles.appearance, {});
   if (look === undefined) return;
   store.setQuery(
-    api.profiles.appearance,
+    api.team.profiles.appearance,
     {},
     reset ? DEFAULT_APPEARANCE : ({ ...look, ...change } as Appearance),
   );
@@ -72,7 +72,7 @@ const isDefault = (look: Appearance) =>
  */
 export function AppearancePanel({ onClose }: { onClose: () => void }) {
   const look = useAppearance();
-  const save = useMutation(api.profiles.setAppearance).withOptimisticUpdate(showAtOnce);
+  const save = useMutation(api.team.profiles.setAppearance).withOptimisticUpdate(showAtOnce);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
 

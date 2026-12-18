@@ -23,10 +23,10 @@ import { SettingsSection } from "./settings-shell";
  */
 export function EmailCard() {
   const team = useActiveTeam();
-  const email = useQuery(api.email.get, { organizationId: team.id });
-  const connect = useAction(api.email.connect);
-  const sendTest = useAction(api.email.sendTest);
-  const remove = useMutation(api.email.remove);
+  const email = useQuery(api.team.email.get, { organizationId: team.id });
+  const connect = useAction(api.team.email.connect);
+  const sendTest = useAction(api.team.email.sendTest);
+  const remove = useMutation(api.team.email.remove);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<"save" | "test" | "remove" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
