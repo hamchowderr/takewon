@@ -1,0 +1,59 @@
+import { internal } from "../../_generated/api";
+import type { Doc, Id } from "../../_generated/dataModel";
+import { type ActionCtx } from "../../_generated/server";
+import { renewGoogleToken } from "../googleOAuth";
+import { googleUrls } from "../googleMeet";
+import { RENEW_MS, DOWNLOAD_FRESH_MS } from "./app";
+
+export class GoogleSignInError extends Error {}
+
+/**
+ * A working access token for a connected Google account, renewed when it has less than
+ * `freshFor` left. Google keeps the same refresh token unless it sends a new one.
+ */
+export async function accessTokenFor(
+  ctx: ActionCtx,
+  connectionId: Id<"googleMeetConnections">,
+  freshFor = RENEW_MS,
+): Promise<string> {
+  const row: Doc<"googleMeetConnections"> | null = await ctx.runQuery(
+    internal.googleMeet.connection,
+    { connectionId },
+  );
+  if (!row) throw new GoogleSignInError("This Google account is no longer connected.");
+  const token = await renewGoogleToken(row, freshFor, {
+    lost: () => ctx.runMutation(internal.googleMeet.markSignInLost, { connectionId }),
+    save: (tokens) => ctx.runMutation(internal.googleMeet.saveTokens, { connectionId, ...tokens }),
+  });
+  if (token === null) {
+    throw new GoogleSignInError(
+      "Google no longer accepts this account's sign-in. Connect Google Meet again in Settings.",
+    );
+  }
+  return token;
+}
+
+/** The address the toolkit fetches a recording's file from, in the organizer's Drive. */
+export function downloadUrl(driveFileId: string): string {
+  return `${googleUrls().drive}/files/${driveFileId}?alt=media`;
+}
+
+/**
+ * The sign-in header the toolkit sends to Drive when it fetches a recording. Made when the
+ * job is sent, so it is never kept with the job.
+ */
+export async function googleMeetDownloadHeaders(
+  ctx: ActionCtx,
+  googleMeetImportId: Id<"googleMeetImports">,
+): Promise<{ Authorization: string }> {
+  const found: Doc<"googleMeetImports"> | null = await ctx.runQuery(
+    internal.googleMeet.importForJob,
+    { googleMeetImportId },
+  );
+  if (!found) {
+    throw new GoogleSignInError("This Google Meet recording is no longer being brought in.");
+  }
+  return {
+    Authorization: `Bearer ${await accessTokenFor(ctx, found.connectionId, DOWNLOAD_FRESH_MS)}`,
+  };
+}

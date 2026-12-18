@@ -19,16 +19,16 @@ import { useActiveTeam } from "@/lib/team-context";
  * (packages/agent takewon/chat-files.ts), and the chat shows it from a fresh link.
  */
 
-export const CHAT_FILE_SCHEME = "takewon-file:";
+const CHAT_FILE_SCHEME = "takewon-file:";
 
 /** What the composer takes: pictures, PDFs and text files the model reads, and videos. */
-export const CHAT_ATTACH_ACCEPT =
+const CHAT_ATTACH_ACCEPT =
   "image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/markdown,text/csv,video/mp4,video/quicktime,video/webm";
 /** The largest video the chat takes. Bigger ones go in through the Library. */
-export const MAX_CHAT_VIDEO_BYTES = 200 * 1024 * 1024;
+const MAX_CHAT_VIDEO_BYTES = 200 * 1024 * 1024;
 /** The largest picture, PDF or text file: what the models read (Anthropic's cap). */
-export const MAX_CHAT_READ_BYTES = 5 * 1024 * 1024;
-export const CHAT_ATTACH_ERRORS = {
+const MAX_CHAT_READ_BYTES = 5 * 1024 * 1024;
+const CHAT_ATTACH_ERRORS = {
   accept: "Attach a picture, a PDF, a text file or a video.",
   max_files: "Attach up to 4 files.",
   max_file_size: "A video can be up to 200 MB here. Bigger ones go in through the Library.",

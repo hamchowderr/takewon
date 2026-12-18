@@ -1,7 +1,7 @@
 import { PRODUCT_NAME } from "@takewon/automation-core";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
-import { botToken } from "../microsoftTeams";
+import { botToken } from "./microsoftTeamsApp/channels";
 import { call as telegramCall } from "./chatAlerts/telegram";
 import { decryptSecret } from "./crypto";
 import { postMessage as postToDiscord } from "./discordApi";

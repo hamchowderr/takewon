@@ -1,7 +1,6 @@
 import {
   checkIsCurrent,
   checkSkill,
-  EMPTY_TEAM_AGENT,
   MAX_TEAM_INSTRUCTIONS_CHARS,
   MAX_VERSION_NOTE_CHARS,
   sameTeamAgent,
@@ -9,7 +8,6 @@ import {
   skillCheckProblem,
   skillFingerprint,
   skillName,
-  teamAgentProblem,
   tidyTeamAgent,
   type SkillCheck,
   type TeamAgentContent,
@@ -17,7 +15,6 @@ import {
 } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
 import {
   action,
   internalAction,
@@ -25,11 +22,8 @@ import {
   internalQuery,
   mutation,
   query,
-  type MutationCtx,
-  type QueryCtx,
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
-import { getCaller } from "./lib/caller";
 import {
   filesOf,
   fullCheck,
@@ -41,6 +35,16 @@ import {
 } from "./lib/skillLibrary";
 import { skillCheckValidator, teamSkillValidator } from "./tables/validators";
 import { agentBriefValidator, agentBriefWith } from "./lib/agentBrief";
+import {
+  teamAgentOf,
+  versionOf,
+  editedContent,
+  checked,
+  writeDraft,
+  versionSummary,
+  callerName,
+  publishedTeamAgent,
+} from "./lib/teamAgent/content";
 
 /**
  * A team's own agent (the Agent page): its instructions and skills, edited as a draft and
@@ -57,84 +61,6 @@ import { agentBriefValidator, agentBriefWith } from "./lib/agentBrief";
 
 /** How many earlier versions the page lists. */
 const HISTORY = 50;
-
-async function teamAgentOf(ctx: QueryCtx | MutationCtx, organizationId: string) {
-  return await ctx.db
-    .query("teamAgents")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .first();
-}
-
-async function versionOf(ctx: QueryCtx | MutationCtx, organizationId: string, number: number) {
-  return await ctx.db
-    .query("teamAgentVersions")
-    .withIndex("by_organization_number", (q) =>
-      q.eq("organizationId", organizationId).eq("number", number),
-    )
-    .first();
-}
-
-/** The published version's content, or null before the first publish. */
-export async function publishedTeamAgent(
-  ctx: QueryCtx | MutationCtx,
-  organizationId: string,
-): Promise<{ number: number; content: TeamAgentContent } | null> {
-  const row = await teamAgentOf(ctx, organizationId);
-  if (row?.published === undefined) return null;
-  const version = await versionOf(ctx, organizationId, row.published);
-  return version ? { number: version.number, content: version.content } : null;
-}
-
-/** Where editing starts: the draft, else the published version, else the house rules. */
-async function editedContent(ctx: QueryCtx | MutationCtx, organizationId: string) {
-  const row = await teamAgentOf(ctx, organizationId);
-  if (row?.draft) return { row, content: row.draft };
-  const published = await publishedTeamAgent(ctx, organizationId);
-  if (published) return { row, content: published.content };
-  const settings = await ctx.db
-    .query("teamSettings")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .first();
-  return {
-    row,
-    content: { ...EMPTY_TEAM_AGENT, instructions: settings?.agent?.houseRules ?? "" },
-  };
-}
-
-function checked(content: TeamAgentContent): TeamAgentContent {
-  const tidy = tidyTeamAgent(content);
-  const problem = teamAgentProblem(tidy);
-  if (problem) throw new ConvexError({ code: "invalid_input", message: problem });
-  return tidy;
-}
-
-/** Keeps `content` as the team's draft. */
-async function writeDraft(
-  ctx: MutationCtx,
-  organizationId: string,
-  userId: string,
-  content: TeamAgentContent,
-) {
-  const row = await teamAgentOf(ctx, organizationId);
-  const fields = { draft: checked(content), draftBy: userId, draftAt: Date.now() };
-  if (row) await ctx.db.patch(row._id, fields);
-  else await ctx.db.insert("teamAgents", { organizationId, latest: 0, ...fields });
-}
-
-function versionSummary(version: Doc<"teamAgentVersions">) {
-  return {
-    number: version.number,
-    note: version.note ?? null,
-    byName: version.byName,
-    at: version.at,
-    skills: version.content.skills.length,
-  };
-}
-
-async function callerName(ctx: QueryCtx | MutationCtx) {
-  const caller = await getCaller(ctx);
-  return caller?.name || caller?.email || "Someone on the team";
-}
 
 /** What the Agent page shows: the draft or what is published, each skill's state, the history. */
 export const get = query({

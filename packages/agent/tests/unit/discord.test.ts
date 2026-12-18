@@ -21,7 +21,7 @@ import {
   type DiscordPerson,
   discordReady,
   guildOfThread,
-  refusalText,
+  discordRefusal,
   useDiscordDashboardForTests,
 } from "../../src/mastra/takewon/discord";
 import { forgetSessions, sessionOf } from "../../src/mastra/takewon/session-store";
@@ -111,14 +111,14 @@ describe("who the agent works for in Discord", () => {
   });
 
   it("every refusal is in plain words", () => {
-    expect(refusalText({ ok: false, reason: "pick_server" })).toMatch(/more than one team/);
-    expect(refusalText({ ok: false, reason: "not_connected" })).toMatch(/not linked to a team/);
-    expect(refusalText(ADA)).toBe("");
+    expect(discordRefusal({ ok: false, reason: "pick_server" })).toMatch(/more than one team/);
+    expect(discordRefusal({ ok: false, reason: "not_connected" })).toMatch(/not linked to a team/);
+    expect(discordRefusal(ADA)).toBe("");
   });
 
   it("passes on the dashboard's own words when it says no (trial over, blocked, too many)", () => {
     const message = "This team has been paused, so nothing new starts.";
-    expect(refusalText({ ok: false, reason: "refused", message })).toBe(message);
+    expect(discordRefusal({ ok: false, reason: "refused", message })).toBe(message);
   });
 });
 
@@ -173,7 +173,7 @@ describe("the upload page button in Discord", () => {
 describe("someone the agent does not know yet", () => {
   it("gets a link that connects their Discord in one go, not a code", () => {
     const connectUrl = "https://app.example.test/link/discord?team=t1";
-    const text = refusalText({ ok: false, reason: "not_linked", connectUrl });
+    const text = discordRefusal({ ok: false, reason: "not_linked", connectUrl });
     expect(text).toContain(connectUrl);
     expect(text).not.toMatch(/Link my|code/);
   });

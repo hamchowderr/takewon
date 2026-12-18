@@ -5,7 +5,8 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 import { type Speaker, speakerOf } from "./lib/reviewSpeaker";
 import { type ReviewPost, reviewPostValidator } from "./lib/slackPosts";
 import { postBasics, reviewPath } from "./lib/reviewPost";
-import { botToken, plain, site } from "./microsoftTeams";
+import { plain, site } from "./lib/microsoftTeamsApp/app";
+import { botToken } from "./lib/microsoftTeamsApp/channels";
 
 // Review activity in the team's Microsoft Teams channel, and replies written there coming
 // back, the same way as Slack (slackReview.ts). New reviews, client feedback and mentions

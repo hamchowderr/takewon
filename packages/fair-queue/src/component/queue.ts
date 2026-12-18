@@ -222,5 +222,3 @@ export const status = query({
     };
   },
 });
-
-export type ItemId = Id<"items">;

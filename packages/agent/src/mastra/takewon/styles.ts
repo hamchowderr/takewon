@@ -179,7 +179,7 @@ export const checkStylePreview = createTool({
   },
 });
 
-/** How to write a block (the same words as packages/style-library BLOCK_GUIDE). */
+/** How to write a block (the same words as packages/style-library BLOCK_GUIDE; the agent ships without workspace packages, and a test keeps the two equal). */
 export const BLOCK_GUIDE =
   "Write the effect as a block: a piece of HTML with one <style> at its top, animated with plain CSS (no scripts, no on… attributes, no video, audio, frames or forms) and fetching nothing (no web addresses, @import or url() links). {{field}} fills in a field; {{#list}}…{{item}}…{{/list}} repeats for each line of an items field. List each field with a kind: text, number, color (#rrggbb), font, image, logo or items, and a default where it helps; put only colour, font and number fields in the CSS, never words. Place each element yourself with position:absolute (left:var(--side) and bottom:var(--lt-bottom) keep it in the safe area at the bottom), not on :scope, which fills the frame. Use --u (1% of the frame's short side) for sizes, --accent, --text, --ink and --font for the team's brand, --side and --lt-bottom for safe margins, --d for its length and the .tall class for a vertical frame.";
 const PLACES = ["middle", "bottom", "side", "corner", "top"] as const;

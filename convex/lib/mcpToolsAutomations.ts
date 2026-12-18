@@ -1,6 +1,6 @@
 import { OPERATION_SCHEMA, RUN_APP_URI } from "./mcpContent";
 import { icon } from "./mcpIcons";
-import type { McpTool } from "./mcpServer";
+import type { McpTool } from "./mcp/types";
 
 const automationId = { type: "string", description: "From list_automations or create_automation." };
 export const projectId = { type: "string", description: "From list_projects." };

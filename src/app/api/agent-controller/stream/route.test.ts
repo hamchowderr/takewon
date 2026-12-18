@@ -2,9 +2,13 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { TRIAL_ENDED_REPLY } from "@/lib/trial";
 
-const calls = vi.hoisted(() => ({ status: vi.fn(), forward: vi.fn() }));
+const calls = vi.hoisted(() => ({ status: vi.fn(), forward: vi.fn(), session: vi.fn() }));
 vi.mock("@/lib/auth-server", () => ({ fetchAuthMutation: calls.status }));
 vi.mock("@/lib/mastra-proxy", () => ({ forward: calls.forward }));
+vi.mock("@/lib/agent-session", async (actual) => ({
+  ...(await actual<typeof import("@/lib/agent-session")>()),
+  agentUserFor: calls.session,
+}));
 
 import { POST } from "./route";
 
@@ -24,6 +28,23 @@ const withTeam = (organizationId: string | null) =>
 afterEach(() => {
   calls.status.mockReset();
   calls.forward.mockReset();
+  calls.session.mockReset();
+});
+
+describe("how soon a message reaches the agent", () => {
+  test("hands the session over while the check runs, not after it", async () => {
+    let answer: (value: { ok: true }) => void = () => {};
+    calls.status.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    calls.session.mockResolvedValue("u1~team_1");
+    calls.forward.mockResolvedValue(new Response("ok"));
+    const sent = POST(withTeam("team_1"));
+    await vi.waitFor(() => expect(calls.status).toHaveBeenCalled());
+    expect(calls.session).toHaveBeenCalled();
+    expect(calls.forward).not.toHaveBeenCalled();
+    answer({ ok: true });
+    await sent;
+    expect(calls.forward).toHaveBeenCalledOnce();
+  });
 });
 
 describe("the agent during a free trial", () => {

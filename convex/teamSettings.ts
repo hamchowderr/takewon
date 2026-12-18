@@ -29,7 +29,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { isOperator } from "./lib/operator";
 import { isOurs } from "./toolkitConnections";
-import { publishedTeamAgent } from "./teamAgent";
+import { publishedTeamAgent } from "./lib/teamAgent/content";
 import { agentBriefValidator, agentBriefWith, planModelOptions } from "./lib/agentBrief";
 import {
   brandAndMusicOf,

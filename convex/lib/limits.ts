@@ -11,7 +11,9 @@ import { components } from "../_generated/api";
  * - New teams: three a day per person, so one account can't mint free trials.
  * - Agent replies: per person and per team, in the dashboard, Slack and Discord alike,
  *   since every reply spends AI tokens.
- * - MCP calls: per sign-in, for AI clients that loop.
+ * - MCP calls: per sign-in, for AI clients that loop. Counted asynchronously (the
+ *   component's own fix for contention), because a client often makes several calls at
+ *   once and they would all write the same counter; a loop is still stopped a moment later.
  * - Password sign-ins (every edition): per network and per account, so nobody can guess
  *   passwords quickly. The account's allowance is the larger one, so someone guessing
  *   from elsewhere slows the account down without locking its owner out for long.
@@ -31,7 +33,13 @@ export const limiter = new RateLimiter(components.rateLimiter, {
   newTeam: { kind: "fixed window", rate: 3, period: DAY },
   agentTurnPerson: { kind: "token bucket", rate: 60, period: HOUR, capacity: 15 },
   agentTurnTeam: { kind: "token bucket", rate: 240, period: HOUR, capacity: 40 },
-  mcpCall: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 60 },
+  mcpCall: {
+    kind: "token bucket",
+    rate: 120,
+    period: MINUTE,
+    capacity: 60,
+    applyUpdates: "asynchronously",
+  },
   signInFromNetwork: { kind: "token bucket", rate: 30, period: HOUR, capacity: 10 },
   signInFromUnknown: { kind: "token bucket", rate: 60, period: HOUR, capacity: 20 },
   signInToAccount: { kind: "token bucket", rate: 20, period: HOUR, capacity: 10 },

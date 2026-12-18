@@ -1,271 +1,45 @@
-import {
-  clipRef,
-  draftStoryboard,
-  readClipRef,
-  readUploadRef,
-  timeRangeOf,
-} from "@takewon/automation-core";
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import { backgroundPool } from "./lib/pools";
-import type { Doc, Id } from "./_generated/dataModel";
-import {
-  action,
-  internalMutation,
-  internalQuery,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
-import {
-  isMember,
-  MANAGER_ROLES,
-  memberOrCaller,
-  requireMember,
-  type TeamCaller,
-  type TeamRole,
-} from "./lib/teamAuthz";
+import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { isMember, MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { deleteBoard } from "./lib/storyboards";
-import { briefOf } from "./lib/library";
-import { spokenIn } from "./lib/spoken";
-import { signAgentToken } from "./reviewAgent";
 import {
-  aboutLength,
-  ASPECTS,
   cleanParts,
   LIMITS,
   type Part,
-  PARTS,
   partsForScene,
   readSceneAnswer,
-  readScript,
   type Scene,
-  secondsFor,
-  statusOf,
-  type TakeFiles,
   writeScript,
 } from "./lib/storyboard";
 import { cutValidator, sceneValidator, takePartValidator } from "./tables/validators";
-
-const fail = (code: string, message: string): never => {
-  throw new ConvexError({ code, message });
-};
-
-const aspectValidator = v.union(...ASPECTS.map((aspect) => v.literal(aspect)));
-
-function cleanText(text: string, limit: number, empty: string): string {
-  const trimmed = text.trim().replace(/\s+/g, " ");
-  if (!trimmed) fail("invalid_input", empty);
-  if (trimmed.length > limit) fail("invalid_input", `Keep it to ${limit} letters.`);
-  return trimmed;
-}
-
-/** A file for a take: a web address, or a pointer to one of the team's uploads or part of one. */
-function cleanFile(url: string): string {
-  const trimmed = url.trim();
-  if (readUploadRef(trimmed) || readClipRef(trimmed) || /^https?:\/\/\S+$/.test(trimmed)) {
-    return trimmed;
-  }
-  return fail("invalid_input", "That is not a file link.");
-}
-
-function cleanCuts(cuts: { what: string; where: string }[]) {
-  if (cuts.length > LIMITS.cuts) fail("limit", `A storyboard can list up to ${LIMITS.cuts} cuts.`);
-  return cuts
-    .map((cut) => ({
-      what: cut.what.trim().replace(/\s+/g, " ").slice(0, LIMITS.cutText),
-      where: cut.where.trim().replace(/\s+/g, " ").slice(0, LIMITS.cutText),
-    }))
-    .filter((cut) => cut.what);
-}
-
-async function boardOf(ctx: QueryCtx, projectId: Id<"projects">) {
-  return await ctx.db
-    .query("storyboards")
-    .withIndex("by_project", (q) => q.eq("projectId", projectId))
-    .unique();
-}
-
-async function draftOf(ctx: QueryCtx, libraryItemId: Id<"libraryItems">) {
-  return await ctx.db
-    .query("storyboards")
-    .withIndex("by_library_item", (q) => q.eq("libraryItemId", libraryItemId))
-    .unique();
-}
-
-async function chaptersOf(ctx: QueryCtx, storyboardId: Id<"storyboards">) {
-  const chapters = await ctx.db
-    .query("storyboardChapters")
-    .withIndex("by_storyboard", (q) => q.eq("storyboardId", storyboardId))
-    .take(LIMITS.chapters + 10);
-  return chapters.sort((a, b) => a.order - b.order);
-}
-
-async function takesOf(ctx: QueryCtx, storyboardId: Id<"storyboards">) {
-  const takes = await ctx.db
-    .query("storyboardTakes")
-    .withIndex("by_storyboard", (q) => q.eq("storyboardId", storyboardId))
-    .take(LIMITS.takes + 50);
-  return takes.sort((a, b) => a.order - b.order);
-}
-
-async function chapterTakes(ctx: QueryCtx, chapterId: Id<"storyboardChapters">) {
-  const takes = await ctx.db
-    .query("storyboardTakes")
-    .withIndex("by_chapter", (q) => q.eq("chapterId", chapterId))
-    .take(LIMITS.takes + 50);
-  return takes.sort((a, b) => a.order - b.order);
-}
-
-async function loadBoard(ctx: MutationCtx, storyboardId: Id<"storyboards">) {
-  const board = await ctx.db.get(storyboardId);
-  if (!board) return fail("not_found", "That storyboard is gone.");
-  const member = await requireMember(ctx, board.organizationId);
-  return { board, ...member };
-}
-
-async function loadChapter(ctx: MutationCtx, chapterId: Id<"storyboardChapters">) {
-  const chapter = await ctx.db.get(chapterId);
-  if (!chapter) return fail("not_found", "That chapter is gone.");
-  await requireMember(ctx, chapter.organizationId);
-  return chapter;
-}
-
-async function loadTake(ctx: MutationCtx, takeId: Id<"storyboardTakes">) {
-  const take = await ctx.db.get(takeId);
-  if (!take) return fail("not_found", "That take is gone.");
-  await requireMember(ctx, take.organizationId);
-  return take;
-}
-
-const touch = (ctx: MutationCtx, storyboardId: Id<"storyboards">) =>
-  ctx.db.patch(storyboardId, { updatedAt: Date.now() });
-
-/** Numbers a chapter's takes 0, 1, 2… in the order given. */
-async function renumber(ctx: MutationCtx, takes: Doc<"storyboardTakes">[]) {
-  for (const [index, take] of takes.entries()) {
-    if (take.order !== index) await ctx.db.patch(take._id, { order: index });
-  }
-}
-
-async function clearBoard(ctx: MutationCtx, storyboardId: Id<"storyboards">) {
-  for (const take of await takesOf(ctx, storyboardId)) await ctx.db.delete(take._id);
-  for (const chapter of await chaptersOf(ctx, storyboardId)) await ctx.db.delete(chapter._id);
-}
-
-/**
- * Writes a script's chapters and takes into a storyboard. A take whose line is the same as
- * one already there keeps that one's files, so editing the text never loses a take.
- */
-async function fillBoard(
-  ctx: MutationCtx,
-  board: Doc<"storyboards">,
-  text: string,
-): Promise<{ chapters: number; takes: number }> {
-  const script = readScript(text);
-  const total = script.chapters.reduce((sum, chapter) => sum + chapter.takes.length, 0);
-  if (total === 0) fail("invalid_input", "Write at least one line for a take.");
-  if (total > LIMITS.takes) fail("limit", `A storyboard can have up to ${LIMITS.takes} takes.`);
-  const kept = new Map<string, TakeFiles[]>();
-  for (const take of await takesOf(ctx, board._id)) {
-    const files = Object.fromEntries(
-      Object.entries(take.files).filter(([, url]) => url),
-    ) as TakeFiles;
-    if (Object.keys(files).length === 0) continue;
-    kept.set(take.line, [...(kept.get(take.line) ?? []), files]);
-  }
-  await clearBoard(ctx, board._id);
-  for (const [order, chapter] of script.chapters.entries()) {
-    const chapterId = await ctx.db.insert("storyboardChapters", {
-      storyboardId: board._id,
-      organizationId: board.organizationId,
-      title: chapter.title,
-      order,
-    });
-    for (const [index, take] of chapter.takes.entries()) {
-      const before = kept.get(take.line)?.shift() ?? {};
-      const files = Object.fromEntries(
-        Object.entries(before).filter(([part]) => take.parts.includes(part as Part)),
-      );
-      await ctx.db.insert("storyboardTakes", {
-        storyboardId: board._id,
-        chapterId,
-        organizationId: board.organizationId,
-        order: index,
-        line: take.line,
-        scene: take.scene,
-        parts: take.parts,
-        files,
-      });
-    }
-  }
-  await touch(ctx, board._id);
-  return { chapters: script.chapters.length, takes: total };
-}
-
-/**
- * A storyboard with its chapters, their takes numbered through the whole video, and where
- * each take stands.
- */
-async function layOut(ctx: QueryCtx, board: Doc<"storyboards">, role: TeamRole) {
-  const chapters = await chaptersOf(ctx, board._id);
-  const takes = await takesOf(ctx, board._id);
-  let number = 0;
-  const totals = Object.fromEntries(PARTS.map(({ part }) => [part, { done: 0, all: 0 }])) as Record<
-    Part,
-    { done: number; all: number }
-  >;
-  const laidOut = chapters.map((chapter) => {
-    const here = takes.filter((take) => take.chapterId === chapter._id);
-    const rows = here.map((take) => {
-      number += 1;
-      const files = take.files as TakeFiles;
-      for (const part of take.parts) {
-        totals[part].all += 1;
-        if (files[part]) totals[part].done += 1;
-      }
-      return {
-        _id: take._id,
-        number,
-        line: take.line,
-        scene: take.scene,
-        parts: take.parts,
-        files,
-        status: statusOf(take.parts, files),
-      };
-    });
-    const needs = Object.fromEntries(
-      PARTS.map(({ part }) => [part, here.filter((take) => take.parts.includes(part)).length]),
-    ) as Record<Part, number>;
-    return {
-      _id: chapter._id,
-      title: chapter.title,
-      takes: rows,
-      needs,
-      seconds: secondsFor(here.map((take) => take.line)),
-      ready: rows.length > 0 && rows.every((row) => row.status.tone === "done"),
-    };
-  });
-  const seconds = secondsFor(takes.map((take) => take.line));
-  return {
-    _id: board._id,
-    organizationId: board.organizationId,
-    projectId: board.projectId ?? null,
-    libraryItemId: board.libraryItemId ?? null,
-    aspect: board.aspect,
-    source: board.source ?? null,
-    cuts: board.cuts,
-    chapters: laidOut,
-    takeCount: takes.length,
-    seconds,
-    length: aboutLength(seconds),
-    totals,
-    canDelete: MANAGER_ROLES.includes(role),
-    updatedAt: board.updatedAt,
-  };
-}
+import {
+  fail,
+  aspectValidator,
+  cleanText,
+  cleanFile,
+  cleanCuts,
+  boardOf,
+  draftOf,
+  chaptersOf,
+  takesOf,
+  chapterTakes,
+  loadBoard,
+  loadChapter,
+  loadTake,
+  touch,
+  renumber,
+  fillBoard,
+  layOut,
+  readForProject,
+  written,
+  writeProjectBoard,
+  writeArgs,
+} from "./lib/storyboards/board";
+import { draftable, writeDraft, gatherDraft } from "./lib/storyboards/drafts";
+import { askForScenes, sceneQuestionFor } from "./lib/storyboards/scenes";
 
 /** A project's storyboard, laid out. Null when the project has none yet. */
 export const get = query({
@@ -360,47 +134,6 @@ export const writeFromScript = mutation({
   },
 });
 
-/**
- * A project's storyboard as the agent and MCP clients read it: the script text in the form
- * `readScript` reads, and each take's number, line, scene and where it stands.
- */
-async function readForProject(ctx: QueryCtx, projectId: Id<"projects"> | null, as?: TeamCaller) {
-  const project = projectId ? await ctx.db.get(projectId) : null;
-  if (!project) return fail("not_found", "That project is gone.");
-  const { role } = await memberOrCaller(ctx, project.organizationId, as);
-  const board = await boardOf(ctx, project._id);
-  if (!board) return { project: project.name, storyboard: null };
-  const laidOut = await layOut(ctx, board, role);
-  const chapters = await chaptersOf(ctx, board._id);
-  const takes = await takesOf(ctx, board._id);
-  return {
-    project: project.name,
-    storyboard: {
-      storyboardId: board._id,
-      aspect: board.aspect,
-      length: laidOut.length,
-      script: writeScript({
-        chapters: chapters.map((chapter) => ({
-          title: chapter.title,
-          takes: takes
-            .filter((take) => take.chapterId === chapter._id)
-            .map((take) => ({ line: take.line, scene: take.scene as Scene, parts: take.parts })),
-        })),
-      }),
-      chapters: laidOut.chapters.map((chapter) => ({
-        chapterId: chapter._id,
-        title: chapter.title,
-        takes: chapter.takes.map((take) => ({
-          number: take.number,
-          line: take.line,
-          scene: take.scene,
-          status: take.status.label,
-        })),
-      })),
-    },
-  };
-}
-
 export const forProject = query({
   args: { projectId: v.id("projects") },
   handler: (ctx, args) => readForProject(ctx, args.projectId),
@@ -412,55 +145,6 @@ export const forProjectAs = internalQuery({
   handler: (ctx, { projectId, ...as }) =>
     readForProject(ctx, ctx.db.normalizeId("projects", projectId), as),
 });
-
-/**
- * Writes a project's storyboard from a script, starting it when the project has none and
- * otherwise replacing its chapters and takes (lines said the same keep their files).
- */
-const writeArgs = {
-  script: v.string(),
-  aspect: v.optional(aspectValidator),
-  source: v.optional(v.string()),
-};
-const written = v.object({
-  storyboardId: v.id("storyboards"),
-  chapters: v.number(),
-  takes: v.number(),
-  started: v.boolean(),
-});
-
-async function writeProjectBoard(
-  ctx: MutationCtx,
-  projectId: Id<"projects"> | null,
-  args: { script: string; aspect?: Doc<"storyboards">["aspect"]; source?: string },
-  as?: TeamCaller,
-) {
-  const project = projectId ? await ctx.db.get(projectId) : null;
-  if (!project) return fail("not_found", "That project is gone.");
-  await memberOrCaller(ctx, project.organizationId, as);
-  const source = args.source?.trim().replace(/\s+/g, " ").slice(0, LIMITS.source);
-  let board = await boardOf(ctx, project._id);
-  const started = !board;
-  if (!board) {
-    const storyboardId = await ctx.db.insert("storyboards", {
-      organizationId: project.organizationId,
-      projectId: project._id,
-      aspect: args.aspect ?? "16:9",
-      ...(source ? { source } : {}),
-      cuts: [],
-      updatedAt: Date.now(),
-    });
-    board = (await ctx.db.get(storyboardId))!;
-  } else if (args.aspect || source) {
-    await ctx.db.patch(board._id, {
-      ...(args.aspect ? { aspect: args.aspect } : {}),
-      ...(source ? { source } : {}),
-    });
-  }
-  const filled = await fillBoard(ctx, board, args.script);
-  await ctx.db.patch(project._id, { updatedAt: Date.now() });
-  return { storyboardId: board._id, ...filled, started };
-}
 
 export const writeForProject = mutation({
   args: { projectId: v.id("projects"), ...writeArgs },
@@ -732,70 +416,6 @@ export const removeTake = mutation({
   },
 });
 
-// Drafts made from uploads ---------------------------------------------------------------
-
-function aspectOf(item: Doc<"libraryItems">): (typeof ASPECTS)[number] {
-  const width = item.details?.width;
-  const height = item.details?.height;
-  if (!width || !height) return "16:9";
-  const ratio = width / height;
-  if (ratio < 0.7) return "9:16";
-  if (ratio < 0.9) return "4:5";
-  if (ratio < 1.2) return "1:1";
-  return "16:9";
-}
-
-/** The clip of an upload from `start` to `end`: a pointer to the upload, or its link. */
-function clipOf(item: Doc<"libraryItems">, start: number, end: number): string | null {
-  if (item.uploadId) return clipRef(item.uploadId, start, end);
-  if (item.url && /^https?:\/\/\S+$/.test(item.url) && !timeRangeOf(item.url)) {
-    const round = (value: number) => Math.round(value * 1000) / 1000;
-    return `${item.url}#t=${round(start)},${round(end)}`;
-  }
-  return null;
-}
-
-const draftable = (item: Doc<"libraryItems">) =>
-  item.source === "upload" &&
-  (item.kind === "video" || item.kind === "audio") &&
-  item.transcript?.status === "ready";
-
-/** Writes an upload's draft: a line for every sentence, each with its clip, Full Screen. */
-async function writeDraft(ctx: MutationCtx, item: Doc<"libraryItems">) {
-  const draft = draftStoryboard(await spokenIn(ctx, item._id), item.details?.duration);
-  if (draft.chapters.length === 0) return null;
-  const storyboardId = await ctx.db.insert("storyboards", {
-    organizationId: item.organizationId,
-    libraryItemId: item._id,
-    aspect: aspectOf(item),
-    source: `Drafted from ${item.title}`.slice(0, LIMITS.source),
-    cuts: [],
-    updatedAt: Date.now(),
-  });
-  for (const [order, chapter] of draft.chapters.entries()) {
-    const chapterId = await ctx.db.insert("storyboardChapters", {
-      storyboardId,
-      organizationId: item.organizationId,
-      title: chapter.title,
-      order,
-    });
-    for (const [index, take] of chapter.takes.entries()) {
-      const clip = clipOf(item, take.start, take.end);
-      await ctx.db.insert("storyboardTakes", {
-        storyboardId,
-        chapterId,
-        organizationId: item.organizationId,
-        order: index,
-        line: take.line,
-        scene: "full",
-        parts: ["you"],
-        files: clip ? { you: clip } : {},
-      });
-    }
-  }
-  return storyboardId;
-}
-
 /**
  * Drafts the storyboard of an upload once its transcript is in. An upload that has a
  * draft already keeps it, so nothing the team changed in it is lost.
@@ -887,79 +507,6 @@ export const uploadDrafts = query({
   },
 });
 
-/**
- * Adds an upload's drafted chapters to the end of a project's storyboard, with their lines,
- * scenes and clips, starting the storyboard when the project has none yet. The upload's
- * draft stays as it is.
- */
-async function gatherDraft(
-  ctx: MutationCtx,
-  projectId: Id<"projects"> | null,
-  libraryItemId: Id<"libraryItems"> | null,
-  as?: TeamCaller,
-) {
-  const project = projectId ? await ctx.db.get(projectId) : null;
-  if (!project) return fail("not_found", "That project is gone.");
-  await memberOrCaller(ctx, project.organizationId, as);
-  const item = libraryItemId ? await ctx.db.get(libraryItemId) : null;
-  if (!item || item.organizationId !== project.organizationId) {
-    return fail("not_found", "That upload is gone.");
-  }
-  const draft = await draftOf(ctx, item._id);
-  if (!draft) return fail("not_ready", "That upload has no storyboard draft yet.");
-  const fromChapters = await chaptersOf(ctx, draft._id);
-  const fromTakes = await takesOf(ctx, draft._id);
-
-  let board = await boardOf(ctx, project._id);
-  if (!board) {
-    const storyboardId = await ctx.db.insert("storyboards", {
-      organizationId: project.organizationId,
-      projectId: project._id,
-      aspect: draft.aspect,
-      source: `Gathered from ${item.title}`.slice(0, LIMITS.source),
-      cuts: [],
-      updatedAt: Date.now(),
-    });
-    board = (await ctx.db.get(storyboardId))!;
-  }
-  const chapters = await chaptersOf(ctx, board._id);
-  const takes = await takesOf(ctx, board._id);
-  // A storyboard just started has one empty chapter to write in; the draft takes its place.
-  const empty = chapters.filter((chapter) => !takes.some((take) => take.chapterId === chapter._id));
-  const keptChapters = chapters.length - (takes.length === 0 ? empty.length : 0);
-  if (keptChapters + fromChapters.length > LIMITS.chapters) {
-    fail("limit", `A storyboard can have up to ${LIMITS.chapters} chapters.`);
-  }
-  if (takes.length + fromTakes.length > LIMITS.takes) {
-    fail("limit", `A storyboard can have up to ${LIMITS.takes} takes.`);
-  }
-  if (takes.length === 0) for (const chapter of empty) await ctx.db.delete(chapter._id);
-  let order = takes.length === 0 ? 0 : (chapters.at(-1)?.order ?? -1) + 1;
-  for (const chapter of fromChapters) {
-    const chapterId = await ctx.db.insert("storyboardChapters", {
-      storyboardId: board._id,
-      organizationId: board.organizationId,
-      title: chapter.title,
-      order: order++,
-    });
-    for (const take of fromTakes.filter((one) => one.chapterId === chapter._id)) {
-      await ctx.db.insert("storyboardTakes", {
-        storyboardId: board._id,
-        chapterId,
-        organizationId: board.organizationId,
-        order: take.order,
-        line: take.line,
-        scene: take.scene,
-        parts: take.parts,
-        files: take.files,
-      });
-    }
-  }
-  await touch(ctx, board._id);
-  await ctx.db.patch(project._id, { updatedAt: Date.now() });
-  return { chapters: fromChapters.length, takes: fromTakes.length };
-}
-
 export const gatherUploadDraft = mutation({
   args: { projectId: v.id("projects"), libraryItemId: v.id("libraryItems") },
   returns: v.object({ chapters: v.number(), takes: v.number() }),
@@ -984,34 +531,10 @@ export const gatherUploadDraftAs = internalMutation({
 
 // Suggest scenes ----------------------------------------------------------------------------
 
-const SCENES_TIMEOUT_MS = 120_000;
-
 /** What the model is asked about a storyboard: its chapters and numbered lines. */
 export const sceneQuestion = internalQuery({
   args: { storyboardId: v.id("storyboards") },
-  handler: async (ctx, args) => {
-    const board = await ctx.db.get(args.storyboardId);
-    if (!board) return null;
-    const { userId } = await requireMember(ctx, board.organizationId);
-    const chapters = await chaptersOf(ctx, board._id);
-    const takes = await takesOf(ctx, board._id);
-    let number = 0;
-    return {
-      organizationId: board.organizationId,
-      userId,
-      name: board.source ?? "A talking video",
-      aspect: board.aspect,
-      // An upload's storyboard follows that video's brief.
-      brief: await briefOf(ctx, board.libraryItemId),
-      chapters: chapters.map((chapter) => ({
-        _id: chapter._id,
-        title: chapter.title,
-        lines: takes
-          .filter((take) => take.chapterId === chapter._id)
-          .map((take) => ({ n: ++number, takeId: take._id, line: take.line.slice(0, 600) })),
-      })),
-    };
-  },
+  handler: (ctx, args) => sceneQuestionFor(ctx, args.storyboardId),
 });
 
 /** Puts the suggested scenes and chapter names into the storyboard. */
@@ -1054,40 +577,7 @@ export const suggestScenes = action({
     if (!question) return fail("not_found", "That storyboard is gone.");
     const lines = question.chapters.flatMap((chapter) => chapter.lines);
     if (lines.length === 0) return fail("empty", "Add a line first, so there is a scene to pick.");
-    const url = process.env.AGENT_URL;
-    const secret = process.env.MASTRA_JWT_SECRET;
-    if (!url || !secret) {
-      return fail(
-        "not_set_up",
-        "The agent is not set up on this dashboard yet, and it is what suggests scenes. Whoever runs the dashboard sets AGENT_URL and MASTRA_JWT_SECRET for Convex.",
-      );
-    }
-    let answer: string | null = null;
-    try {
-      const response = await fetch(new URL("/takewon/scenes", url), {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${await signAgentToken(secret, question.userId)}`,
-        },
-        body: JSON.stringify({
-          organizationId: question.organizationId,
-          name: question.name,
-          aspect: question.aspect,
-          ...(question.brief ? { brief: question.brief } : {}),
-          chapters: question.chapters.map((chapter) => ({
-            title: chapter.title,
-            lines: chapter.lines.map(({ n, line }) => ({ n, line })),
-          })),
-        }),
-        signal: AbortSignal.timeout(SCENES_TIMEOUT_MS),
-      });
-      const result = (await response.json().catch(() => null)) as { answer?: unknown } | null;
-      if (response.ok && typeof result?.answer === "string") answer = result.answer;
-    } catch {
-      return fail("unreachable", "The agent could not be reached. Try again in a moment.");
-    }
-    if (!answer) return fail("no_answer", "The agent did not answer. Try again in a moment.");
+    const answer = await askForScenes(question);
     const read = readSceneAnswer(answer, question.chapters.length, lines.length);
     return await ctx.runMutation(internal.storyboards.applyScenes, {
       storyboardId: args.storyboardId,

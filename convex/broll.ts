@@ -1,55 +1,27 @@
-import {
-  type AutomationEdge,
-  type AutomationNode,
-  type BrollMoment,
-  brollMomentsFromWords,
-  brollRequest,
-  brollSettings,
-  chooseCutaways,
-  type Cutaway,
-  cutawaySummary,
-  type Footage,
-  nearestUpstreamOfKind,
-  pexelsHits,
-  pexelsSearchUrl,
-  pixabayHits,
-  pixabaySearchUrl,
-  readFileDetails,
-  scoreOf,
-  sourceKey,
-  STOCK_CACHE_MS,
-  STOCK_SITE_NAMES,
-  type StockHit,
-  type StockSite,
-  stockQuery,
-  usesLibrary,
-  usesStock,
-} from "@takewon/automation-core";
+import { STOCK_CACHE_MS, type StockSite } from "@takewon/automation-core";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import {
   action,
-  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
   mutation,
   query,
-  type QueryCtx,
 } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
-import { bucketForFile, presign, type StoredOn } from "./lib/bucket";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
-import { decryptSecret, encryptSecret } from "./lib/crypto";
+import { encryptSecret } from "./lib/crypto";
 import { getEdition } from "./lib/edition";
-import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, splitWords, wordsFor } from "./lib/moments";
 import { advance, bookAgentRetry } from "./lib/runner";
 import { enqueueJob, pump } from "./lib/queue";
-import { mayPass, PickError, wordsOfVideo } from "./moments";
-import { enqueueAll } from "./lib/runToolkitStep";
 import { failStep } from "./lib/runNodes";
-import { stepAt, stepsByNode } from "./lib/runSteps";
+import { stepsByNode } from "./lib/runSteps";
+import { type KeyState, builtInKey, keysRow, keyProblem, hitValidator } from "./lib/broll/stock";
+import { MAX_LOOK_AT_ONCE, readLink, framesOf, type WorkVideo, loadStep } from "./lib/broll/work";
+import { loadMatchFor, matchMoments, startLookingAt } from "./lib/broll/match";
+import { chooseCutawaysFor, layCutaways } from "./lib/broll/choose";
 import { reuseKnownWork } from "./sameFiles";
 
 /**
@@ -69,29 +41,6 @@ import { reuseKnownWork } from "./sameFiles";
  *   its still, the cutaways are chosen, and one compose job per video lays them over
  *   ("lay", which the runner finishes like any job).
  */
-
-// Signed links the toolkit reads files through: long enough to wait in the queue.
-const READ_LINK_SECONDS = 7 * 24 * 60 * 60;
-// Moments of one video looked at, at most; a long talk is sampled evenly.
-const MAX_MOMENTS_PER_VIDEO = 80;
-// Moments of one video searched on stock, at most.
-const MAX_STOCK_SEARCHES = 12;
-// Stills sent to the picture model in one job (the toolkit takes 60).
-const MAX_STILLS = 40;
-/** Stock videos kept per moment, so 12 searched moments give at most 36 stills. */
-const STOCK_PER_MOMENT = 3;
-/**
- * At most this many phrases go to the picture model in one run. Its answer (one vector of
- * 512 numbers per phrase and per still) is kept on the job, which must stay well under a
- * document's size limit: 120 vectors is about half a megabyte.
- */
-const MAX_LOOK_TEXTS = 80;
-// Library frames each moment's search looks at.
-const FRAMES_PER_SEARCH = 24;
-const MAX_LOOK_AT_ONCE = 200;
-
-// What the picture model reads for a moment: CLIP's own way of naming a picture.
-export const lookWords = (show: string) => `a photo of ${show}`;
 
 function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
@@ -114,19 +63,6 @@ export const lookAt = internalAction({
     await ctx.runMutation(internal.broll.startLook, { itemId: item._id, mediaUrl: url });
   },
 });
-
-async function readLink(ctx: ActionCtx, item: Doc<"libraryItems">): Promise<string | null> {
-  if (!item.key) return item.url ?? null;
-  const connection = await ctx.runQuery(internal.storage.load, {
-    organizationId: item.organizationId,
-  });
-  if (!connection) return null;
-  try {
-    return await presign(await bucketForFile(connection, item), "GET", item.key, READ_LINK_SECONDS);
-  } catch {
-    return null;
-  }
-}
 
 /** How many times a file's look is tried in all when the toolkit is busy or out of reach. */
 export const LOOK_TRIES = 3;
@@ -167,36 +103,6 @@ export const startLook = internalMutation({
     return true;
   },
 });
-
-interface LookedFrame {
-  time: number;
-  face: number;
-  vector: number[];
-}
-
-function framesOf(result: unknown): { duration: number; frames: LookedFrame[] } | null {
-  const media = (result as { media?: unknown } | null)?.media as
-    { duration?: unknown; frames?: unknown } | undefined;
-  if (!media || !Array.isArray(media.frames)) return null;
-  const frames: LookedFrame[] = [];
-  for (const raw of media.frames) {
-    const frame = raw as { time?: unknown; face?: unknown; vector?: unknown };
-    if (
-      typeof frame.time !== "number" ||
-      !Array.isArray(frame.vector) ||
-      frame.vector.length !== 512 ||
-      !frame.vector.every((x) => typeof x === "number")
-    ) {
-      continue;
-    }
-    frames.push({
-      time: frame.time,
-      face: typeof frame.face === "number" ? frame.face : 0,
-      vector: frame.vector as number[],
-    });
-  }
-  return { duration: typeof media.duration === "number" ? media.duration : 0, frames };
-}
 
 /** Keeps what the picture model saw in a library file. Called when its job finishes. */
 export const saveLook = internalMutation({
@@ -325,20 +231,6 @@ export const lookThroughLibrary = action({
 // --------------------------------------------------------------------------------------
 // Stock keys
 
-type KeyState = "built-in" | "team" | "none";
-
-function builtInKey(site: StockSite): string | undefined {
-  const value = site === "pixabay" ? process.env.PIXABAY_API_KEY : process.env.PEXELS_API_KEY;
-  return value && value.trim() ? value.trim() : undefined;
-}
-
-async function keysRow(ctx: QueryCtx, organizationId: string) {
-  return await ctx.db
-    .query("stockKeys")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .first();
-}
-
 /** What Settings > B-Roll shows: where stock comes from and how far the library is. */
 export const status = query({
   args: { organizationId: v.string() },
@@ -393,27 +285,6 @@ export const writeKeys = internalMutation({
   },
 });
 
-/** Checks a stock key with one search; null when it works, else what is wrong. */
-async function keyProblem(site: StockSite, key: string): Promise<string | null> {
-  try {
-    const response =
-      site === "pixabay"
-        ? await fetch(pixabaySearchUrl(key, "nature", false), {
-            signal: AbortSignal.timeout(15_000),
-          })
-        : await fetch(pexelsSearchUrl("nature", false), {
-            headers: { authorization: key },
-            signal: AbortSignal.timeout(15_000),
-          });
-    if (response.ok) return null;
-    return response.status === 400 || response.status === 401 || response.status === 403
-      ? `${STOCK_SITE_NAMES[site]} did not accept this key. Copy it again from your account.`
-      : `${STOCK_SITE_NAMES[site]} could not be reached. Try again in a minute.`;
-  } catch {
-    return `${STOCK_SITE_NAMES[site]} could not be reached. Try again in a minute.`;
-  }
-}
-
 /** Saves (or, with an empty key, removes) the team's own stock key. Owners and admins. */
 export const saveKey = action({
   args: {
@@ -448,49 +319,8 @@ export const teamKeys = internalQuery({
   },
 });
 
-/**
- * The stock keys a team's runs search with: the team's own first, then the built-in ones.
- * The hosted app uses only the built-in ones.
- */
-async function stockKeysFor(
-  ctx: ActionCtx,
-  organizationId: string,
-): Promise<Partial<Record<StockSite, string>>> {
-  const saved =
-    getEdition() === "hosted"
-      ? { pixabay: null, pexels: null }
-      : await ctx.runQuery(internal.broll.teamKeys, { organizationId });
-  const keys: Partial<Record<StockSite, string>> = {};
-  for (const site of ["pixabay", "pexels"] as const) {
-    const own = saved[site];
-    if (own) {
-      try {
-        keys[site] = await decryptSecret(own);
-        continue;
-      } catch {
-        // Fall back to the built-in key below.
-      }
-    }
-    const builtIn = builtInKey(site);
-    if (builtIn) keys[site] = builtIn;
-  }
-  return keys;
-}
-
 // --------------------------------------------------------------------------------------
 // Stock searches, kept a day
-
-const hitValidator = v.object({
-  id: v.string(),
-  url: v.string(),
-  thumbnail: v.string(),
-  page: v.string(),
-  by: v.string(),
-  title: v.string(),
-  duration: v.number(),
-  width: v.number(),
-  height: v.number(),
-});
 
 export const keptSearch = internalQuery({
   args: { site: v.union(v.literal("pixabay"), v.literal("pexels")), query: v.string() },
@@ -520,162 +350,17 @@ export const keepSearch = internalMutation({
   },
 });
 
-async function searchStock(
-  ctx: ActionCtx,
-  site: StockSite,
-  key: string,
-  words: string,
-  tall: boolean,
-): Promise<StockHit[]> {
-  const query = `${stockQuery(words)}${tall ? " |tall" : ""}`;
-  const kept = await ctx.runQuery(internal.broll.keptSearch, { site, query });
-  if (kept) return kept;
-  let hits: StockHit[] = [];
-  try {
-    const response =
-      site === "pixabay"
-        ? await fetch(pixabaySearchUrl(key, words, tall), { signal: AbortSignal.timeout(15_000) })
-        : await fetch(pexelsSearchUrl(words, tall), {
-            headers: { authorization: key },
-            signal: AbortSignal.timeout(15_000),
-          });
-    if (!response.ok) return [];
-    const answer = await response.json();
-    hits = site === "pixabay" ? pixabayHits(answer) : pexelsHits(answer);
-  } catch {
-    return [];
-  }
-  await ctx.runMutation(internal.broll.keepSearch, { site, query, hits });
-  return hits;
-}
-
 // --------------------------------------------------------------------------------------
 // A run: "match"
 
-interface WorkVideo {
-  url: string;
-  width: number;
-  height: number;
-  duration: number;
-  moments: BrollMoment[];
-  /** The stock found for each moment, by the moment's index. */
-  stock: Record<string, StockHit[]>;
-}
-
-async function loadStep(ctx: QueryCtx, runStepId: Id<"runSteps">, stage: "match" | "look") {
-  const found = await stepAt(ctx, runStepId, stage);
-  if (!found) return null;
-  const { step, run } = found;
-  const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
-  if (!node || node.kind !== "broll") return null;
-  return { step, run, node };
-}
-
 export const loadMatch = internalQuery({
   args: { runStepId: v.id("runSteps") },
-  handler: async (ctx, args) => {
-    const loaded = await loadStep(ctx, args.runStepId, "match");
-    if (!loaded) return null;
-    const { step, run, node } = loaded;
-    const jobs = (await Promise.all(step.jobIds.map((id) => ctx.db.get(id)))).filter(
-      (job) => job !== null,
-    );
-    const nodes = run.nodes as AutomationNode[];
-    const planNode = nearestUpstreamOfKind(
-      node.id,
-      "broll-plan",
-      nodes,
-      run.edges as AutomationEdge[],
-    );
-    const planStep = planNode ? (await stepsByNode(ctx, run._id)).get(planNode.id) : undefined;
-    const plan = Array.isArray(planStep?.aiPlan)
-      ? (planStep.aiPlan as { source: string; cutaways: BrollMoment[] }[])
-      : null;
-    const videos = [];
-    for (const heard of heardFrom(jobs).slice(0, MAX_VIDEOS_PER_PICK_STEP)) {
-      const known = await wordsFor(ctx, run.organizationId, heard.url);
-      const details = readFileDetails(heard.metadata);
-      videos.push({
-        url: heard.url,
-        duration: heard.duration ?? known?.duration ?? 0,
-        width: details?.width ?? 0,
-        height: details?.height ?? 0,
-        wordsFile: heard.wordsFile,
-        segments: known ? null : heard.segments,
-        words: known ? splitWords(known.words) : null,
-        planned:
-          plan?.find((one) => sourceKey(one.source) === sourceKey(heard.url))?.cutaways ?? null,
-      });
-    }
-    return { organizationId: run.organizationId, input: node.input, videos, planned: !!plan };
-  },
+  handler: (ctx, args) => loadMatchFor(ctx, args),
 });
-
-/** Every `step` moments apart, so a long list is sampled evenly. */
-function spread<T>(items: T[], most: number): { item: T; index: number }[] {
-  const all = items.map((item, index) => ({ item, index }));
-  if (all.length <= most) return all;
-  const step = all.length / most;
-  return Array.from({ length: most }, (_, i) => all[Math.floor(i * step)]);
-}
 
 export const match = internalAction({
   args: { runStepId: v.id("runSteps") },
-  handler: async (ctx, args) => {
-    const loaded = await ctx.runQuery(internal.broll.loadMatch, args);
-    if (!loaded) return;
-    try {
-      const settings = brollSettings(loaded.input);
-      const keys = usesStock(settings) ? await stockKeysFor(ctx, loaded.organizationId) : {};
-      const sites = (Object.keys(keys) as StockSite[]).filter((site) => keys[site]);
-      if (settings.sources === "stock" && sites.length === 0) {
-        throw new PickError(
-          "Stock footage is not set up on this dashboard. Add a free Pixabay key in Settings > B-Roll, or let this step use your library.",
-        );
-      }
-      const work: WorkVideo[] = [];
-      for (const video of loaded.videos) {
-        const words = await wordsOfVideo(ctx, loaded.organizationId, video);
-        const duration = video.duration || words[words.length - 1].end;
-        const all = video.planned ?? brollMomentsFromWords(words);
-        const moments = spread(
-          all.filter(
-            (moment) =>
-              moment.start >= settings.skipOpening - 0.5 || moment.end > settings.skipOpening,
-          ),
-          MAX_MOMENTS_PER_VIDEO,
-        ).map(({ item }) => item);
-        const stock: Record<string, StockHit[]> = {};
-        if (sites.length > 0) {
-          // Searched for moments spread evenly over the video, a few hits each, so the
-          // stills the picture model looks at stay within what one job can answer.
-          const tall = video.height > video.width;
-          for (const { item: moment, index } of spread(moments, MAX_STOCK_SEARCHES)) {
-            for (const site of sites) {
-              const hits = await searchStock(ctx, site, keys[site]!, moment.show, tall);
-              stock[index] = [...(stock[index] ?? []), ...hits].slice(0, STOCK_PER_MOMENT);
-            }
-          }
-        }
-        work.push({
-          url: video.url,
-          width: video.width,
-          height: video.height,
-          duration,
-          moments,
-          stock,
-        });
-      }
-      await ctx.runMutation(internal.broll.startLooking, { runStepId: args.runStepId, work });
-    } catch (error) {
-      await ctx.runMutation(internal.broll.stop, {
-        runStepId: args.runStepId,
-        stage: "match",
-        error: error instanceof PickError ? error.message : "Finding B-Roll failed.",
-        tryAgain: mayPass(error),
-      });
-    }
-  },
+  handler: (ctx, args) => matchMoments(ctx, args),
 });
 
 /**
@@ -710,51 +395,7 @@ export const stop = internalMutation({
 /** Keeps the moments and stock found, and has the picture model look at them. */
 export const startLooking = internalMutation({
   args: { runStepId: v.id("runSteps"), work: v.any() },
-  handler: async (ctx, args) => {
-    const loaded = await loadStep(ctx, args.runStepId, "match");
-    if (!loaded) return;
-    const { run, step } = loaded;
-    const work = args.work as WorkVideo[];
-    const texts = [
-      ...new Set(work.flatMap((video) => video.moments.map((moment) => lookWords(moment.show)))),
-    ].slice(0, MAX_LOOK_TEXTS);
-    const stills = [
-      ...new Set(
-        work.flatMap((video) =>
-          Object.values(video.stock).flatMap((hits) => hits.map((hit) => hit.thumbnail)),
-        ),
-      ),
-    ].slice(0, MAX_STILLS);
-    if (texts.length === 0) {
-      // Nothing that was said names something to show: the videos carry on as they are.
-      await ctx.db.patch(step._id, {
-        status: "done",
-        stage: undefined,
-        cutaways: [],
-        pickNote: "Nothing that was said names something to show, so no cutaways were added.",
-        outputs: work.map((video) => video.url),
-        finishedAt: Date.now(),
-      });
-      await advance(ctx, run._id);
-      return;
-    }
-    // The first job looks at the words and stills; one more per video finds its camera
-    // cuts, so cutaways line up with its shots.
-    const queued = await enqueueAll(ctx, run, step, [
-      { stepId: "media-look", input: { texts, ...(stills.length ? { image_urls: stills } : {}) } },
-      ...work.map((video) => ({
-        stepId: "media-look",
-        input: { media_url: video.url, cuts: true, frames: false },
-      })),
-    ]);
-    if (!queued.ok) {
-      await failStep(ctx, run, step, await stepsByNode(ctx, run._id), queued.message);
-      await advance(ctx, run._id);
-      return;
-    }
-    await ctx.db.patch(step._id, { stage: "look", jobIds: queued.jobIds, brollWork: work });
-    await advance(ctx, run._id);
-  },
+  handler: (ctx, args) => startLookingAt(ctx, args),
 });
 
 // --------------------------------------------------------------------------------------
@@ -819,201 +460,13 @@ export function cutsOf(result: unknown): number[] {
     .sort((a, b) => a - b);
 }
 
-function vectorsOf(result: unknown) {
-  const texts = new Map<string, number[]>();
-  const stills = new Map<string, number[]>();
-  const answer = (result ?? {}) as { texts?: unknown; pictures?: unknown };
-  for (const raw of Array.isArray(answer.texts) ? answer.texts : []) {
-    const one = raw as { text?: unknown; vector?: unknown };
-    if (typeof one.text === "string" && Array.isArray(one.vector)) {
-      texts.set(one.text, one.vector as number[]);
-    }
-  }
-  for (const raw of Array.isArray(answer.pictures) ? answer.pictures : []) {
-    const one = raw as { url?: unknown; vector?: unknown };
-    if (typeof one.url === "string" && Array.isArray(one.vector)) {
-      stills.set(one.url, one.vector as number[]);
-    }
-  }
-  return { texts, stills };
-}
-
 export const choose = internalAction({
   args: { runStepId: v.id("runSteps") },
-  handler: async (ctx, args) => {
-    const loaded = await ctx.runQuery(internal.broll.loadChoose, args);
-    if (!loaded) return;
-    try {
-      if (!loaded.result) throw new PickError("The picture model's answer could not be read.");
-      const settings = brollSettings(loaded.input);
-      const { texts, stills } = vectorsOf(loaded.result);
-      const connection = await ctx.runQuery(internal.storage.load, {
-        organizationId: loaded.organizationId,
-      });
-      const links = new Map<string, string | null>();
-      const linkOf = async (item: {
-        key: string | null;
-        url: string | null;
-        shortId: string;
-        storedOn?: StoredOn;
-      }) => {
-        if (!item.key) return item.url;
-        if (links.has(item.shortId)) return links.get(item.shortId)!;
-        let url: string | null = null;
-        if (connection) {
-          try {
-            const bucket = await bucketForFile(connection, item);
-            url = await presign(bucket, "GET", item.key, READ_LINK_SECONDS);
-          } catch {
-            url = null;
-          }
-        }
-        links.set(item.shortId, url);
-        return url;
-      };
-
-      const results: { video: WorkVideo; cutaways: Cutaway[] }[] = [];
-      for (const [videoIndex, video] of loaded.work.entries()) {
-        const options: Footage[][] = [];
-        for (const [index, moment] of video.moments.entries()) {
-          const vector = texts.get(lookWords(moment.show));
-          const found: Footage[] = [];
-          if (vector && usesLibrary(settings)) {
-            const near = await ctx.vectorSearch("libraryFrames", "by_vector", {
-              vector,
-              limit: FRAMES_PER_SEARCH,
-              filter: (q) => q.eq("organizationId", loaded.organizationId),
-            });
-            const frames = await ctx.runQuery(internal.broll.framesFound, {
-              frameIds: near.map((hit) => hit._id),
-            });
-            const score = new Map(near.map((hit) => [hit._id, hit._score]));
-            const best = new Map<string, Footage>();
-            for (const frame of frames) {
-              // Never the video being covered, nor a copy of it.
-              if (frame.item.key && sourceKey(video.url).includes(frame.item.key)) continue;
-              const url = await linkOf(frame.item);
-              if (!url) continue;
-              const one: Footage = {
-                kind: "library",
-                url,
-                ref: frame.item.shortId,
-                title: frame.item.title,
-                duration: frame.item.duration,
-                bestAt: frame.time,
-                score: score.get(frame.frameId) ?? 0,
-              };
-              const before = best.get(one.ref);
-              if (!before || before.score < one.score) best.set(one.ref, one);
-            }
-            found.push(...best.values());
-          }
-          for (const hit of video.stock[String(index)] ?? []) {
-            const still = stills.get(hit.thumbnail);
-            if (!vector || !still) continue;
-            const site = hit.id.split(":")[0] as StockSite;
-            found.push({
-              kind: "stock",
-              url: hit.url,
-              ref: hit.id,
-              title: hit.title,
-              duration: hit.duration,
-              bestAt: hit.duration / 2,
-              score: scoreOf(vector, still),
-              credit: { site: STOCK_SITE_NAMES[site] ?? site, page: hit.page, by: hit.by },
-            });
-          }
-          options.push(found);
-        }
-        results.push({
-          video,
-          cutaways: chooseCutaways(video.moments, options, settings, {
-            duration: video.duration,
-            cuts: loaded.cuts[videoIndex] ?? [],
-          }),
-        });
-      }
-      await ctx.runMutation(internal.broll.lay, { runStepId: args.runStepId, results });
-    } catch (error) {
-      await ctx.runMutation(internal.broll.stop, {
-        runStepId: args.runStepId,
-        stage: "look",
-        error: error instanceof PickError ? error.message : "Choosing B-Roll failed.",
-        tryAgain: mayPass(error),
-      });
-    }
-  },
+  handler: (ctx, args) => chooseCutawaysFor(ctx, args),
 });
 
 /** Queues the FFmpeg work that lays the chosen cutaways over each video. */
 export const lay = internalMutation({
   args: { runStepId: v.id("runSteps"), results: v.any() },
-  handler: async (ctx, args) => {
-    const loaded = await loadStep(ctx, args.runStepId, "look");
-    if (!loaded) return;
-    const { run, step, node } = loaded;
-    const settings = brollSettings(node.input);
-    const results = args.results as { video: WorkVideo; cutaways: Cutaway[] }[];
-    const all = results.flatMap((result) => result.cutaways);
-    const kept = results.flatMap(({ video, cutaways }) =>
-      cutaways.map((cut) => ({
-        source: video.url,
-        start: cut.start,
-        end: cut.end,
-        said: cut.said.slice(0, 500),
-        show: cut.show.slice(0, 200),
-        kind: cut.footage.kind,
-        ref: cut.footage.ref,
-        title: cut.footage.title.slice(0, 200),
-        score: Math.round(cut.footage.score * 1000) / 1000,
-        ...(cut.footage.credit ? { credit: cut.footage.credit } : {}),
-      })),
-    );
-    if (all.length === 0) {
-      await ctx.db.patch(step._id, {
-        status: "done",
-        stage: undefined,
-        brollWork: undefined,
-        cutaways: [],
-        pickNote:
-          "No footage looked enough like what was said, so no cutaways were added. Add B-Roll to your library, turn on stock footage, or set the match to loose.",
-        outputs: results.map((result) => result.video.url),
-        finishedAt: Date.now(),
-      });
-      await advance(ctx, run._id);
-      return;
-    }
-    const wanted = results
-      .filter((result) => result.cutaways.length > 0)
-      .map(({ video, cutaways }) => ({
-        stepId: "ffmpeg-compose",
-        input: brollRequest(
-          video.url,
-          {
-            width: video.width || 1920,
-            height: video.height || 1080,
-          },
-          cutaways,
-          settings.look,
-        ),
-      }));
-    const queued = await enqueueAll(ctx, run, step, wanted);
-    if (!queued.ok) {
-      await failStep(ctx, run, step, await stepsByNode(ctx, run._id), queued.message);
-      await advance(ctx, run._id);
-      return;
-    }
-    await ctx.db.patch(step._id, {
-      stage: "lay",
-      jobIds: queued.jobIds,
-      // Which videos got cutaways, in order, so the ones without any are handed on as they are.
-      brollWork: results.map((result) => ({
-        url: result.video.url,
-        laid: result.cutaways.length > 0,
-      })),
-      cutaways: kept,
-      pickNote: cutawaySummary(all),
-    });
-    await advance(ctx, run._id);
-  },
+  handler: (ctx, args) => layCutaways(ctx, args),
 });

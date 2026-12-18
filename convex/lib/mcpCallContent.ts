@@ -10,7 +10,7 @@ import {
 } from "@takewon/style-library";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { ToolSaid } from "./mcpServer";
+import { ToolSaid } from "./mcp/types";
 import { count, effectLink, site, storyboardLink, text } from "./mcpViews";
 import type { McpTool } from "./mcpToolCall";
 

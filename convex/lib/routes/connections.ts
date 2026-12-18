@@ -3,16 +3,16 @@ import { httpAction } from "../../_generated/server";
 import { settingsUrl } from "../../discord";
 import { rolePageUrl } from "../../discordLinkedRole";
 import { activityStorageHost, discordUserFromCode } from "../../discordActivity";
-import { settingsUrl as googleMeetSettingsUrl } from "../../googleMeet";
+import { settingsUrl as googleMeetSettingsUrl } from "../googleMeetApp/app";
 import { settingsUrl as googleDriveSettingsUrl } from "../../googleDrive";
 import { DRIVE_STATE_PREFIX } from "../googleDrive";
-import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "../../microsoftTeams";
+import { settingsUrl as teamsSettingsUrl, TEAMS_STATE_PREFIX } from "../microsoftTeamsApp/app";
 import {
   logRefusal,
   ONEDRIVE_STATE_PREFIX,
   settingsUrl as oneDriveSettingsUrl,
 } from "../../oneDrive";
-import { settingsUrl as zoomSettingsUrl } from "../../zoom";
+import { settingsUrl as zoomSettingsUrl } from "../zoomApp/app";
 import { slackSettingsUrl } from "../slackApp";
 import { settingsUrl as microsoftSettingsUrl } from "../microsoftGraph";
 import type { HttpRouter } from "convex/server";

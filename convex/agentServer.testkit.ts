@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
  * For tests: the bearer token the agent server sends, signed with MASTRA_JWT_SECRET the way
  * `fromAgent` checks it. Not a function module: the dotted name keeps it out of deploys.
  */
-export function agentServerToken(secret = process.env.MASTRA_JWT_SECRET ?? "") {
+function agentServerToken(secret = process.env.MASTRA_JWT_SECRET ?? "") {
   const part = (value: string) => Buffer.from(value).toString("base64url");
   const iat = Math.floor(Date.now() / 1000);
   const body = `${part(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${part(

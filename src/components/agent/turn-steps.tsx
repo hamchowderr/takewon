@@ -31,7 +31,7 @@ export type StepLine = {
 /** Tools that have their own surface (plan card, question, goal), never a step. */
 const OWN_SURFACE = new Set(["submit_plan", "ask_user", "setGoal"]);
 
-export type TranscriptBlock =
+type TranscriptBlock =
   | { kind: "user"; key: string; message: AgentControllerMessage }
   | { kind: "parts"; key: string; parts: { key: string; part: AgentControllerContentPart }[] }
   | { kind: "steps"; key: string; calls: StepCall[] };

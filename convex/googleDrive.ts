@@ -1,9 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
 import {
   action,
-  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -27,12 +25,7 @@ import {
   markGoogleSignInLost,
   saveGoogleTokens,
 } from "./lib/googleLink";
-import {
-  googleAuthorizeUrl,
-  googleReady,
-  renewGoogleToken,
-  revokeGoogleToken,
-} from "./lib/googleOAuth";
+import { googleAuthorizeUrl, googleReady, revokeGoogleToken } from "./lib/googleOAuth";
 import {
   DRIVE_ITEM_FIELDS,
   DRIVE_STATE_PREFIX,
@@ -41,13 +34,32 @@ import {
   GOOGLE_DRIVE_SCOPES,
   grantedDrive,
   isDriveId,
-  type PickedDriveFile,
   pickDriveFile,
 } from "./lib/googleDrive";
-import { googleUrls } from "./lib/googleMeet";
 
-import { startCloudImport } from "./lib/cloudImport";
-import { redirectUri } from "./googleMeet";
+import { redirectUri } from "./lib/googleMeetApp/app";
+import {
+  MAX_FOLDERS,
+  MAX_PULL_FOLDERS,
+  MAX_BRING,
+  MEDIA_QUERY,
+  driveGet,
+  listAll,
+  type Mine,
+  foldersOf,
+  signedIn,
+  refusedMessage,
+  type DriveMediaFolder,
+  readDrive,
+  startToken,
+} from "./lib/googleDriveApp/drive";
+import {
+  fileArgs,
+  type StartOutcome,
+  startImportArgs,
+  startDriveImport,
+} from "./lib/googleDriveApp/import";
+import { checkArgs, checkDriveChanges } from "./lib/googleDriveApp/watch";
 
 /**
  * Google Drive, both ways. It uses the dashboard's one Google app, the same as Google Meet
@@ -56,10 +68,6 @@ import { redirectUri } from "./googleMeet";
  * Drive from Settings. A Drive sign-in's state starts with "drive.", which is how the
  * shared return address tells it from a Meet one.
  */
-
-/** A Google sign-in started from Settings must come back within this long. */
-/** An access token with less than this left is renewed before it is used. */
-const RENEW_MS = 5 * 60 * 1000;
 
 /** Back to Settings, saying how the Google Drive sign-in went. */
 export function settingsUrl(result: string): string {
@@ -236,115 +244,7 @@ export const markSignInLost = internalMutation({
   handler: async (ctx, args) => await markGoogleSignInLost(ctx, args.connectionId),
 });
 
-export class DriveSignInError extends Error {}
-
-/**
- * A working access token for a connected Drive, renewed when it has less than `freshFor`
- * left. Google keeps the same refresh token unless it sends a new one.
- */
-export async function accessTokenFor(
-  ctx: ActionCtx,
-  connectionId: Id<"googleDriveConnections">,
-  freshFor = RENEW_MS,
-): Promise<string> {
-  const row: Doc<"googleDriveConnections"> | null = await ctx.runQuery(
-    internal.googleDrive.connection,
-    { connectionId },
-  );
-  if (!row) throw new DriveSignInError("This Google Drive is no longer connected.");
-  const token = await renewGoogleToken(row, freshFor, {
-    lost: () => ctx.runMutation(internal.googleDrive.markSignInLost, { connectionId }),
-    save: (tokens) => ctx.runMutation(internal.googleDrive.saveTokens, { connectionId, ...tokens }),
-  });
-  if (token === null) {
-    throw new DriveSignInError(
-      "Google no longer accepts this account's sign-in. Connect Google Drive again in Settings.",
-    );
-  }
-  return token;
-}
-
 // Reading Drive.
-
-/** How many items each request to Drive asks for (Drive's most for files.list). */
-const DRIVE_PAGE = 1000;
-/** A scan reads at most this many pages, so a huge Drive still answers in time. */
-const SCAN_PAGES = 30;
-/** How many folders a scan lists, the fullest first. */
-const MAX_SCAN_FOLDERS = 300;
-/** At most this many folders are watched per member. */
-const MAX_FOLDERS = 100;
-/** How many folders one press can bring in. */
-const MAX_PULL_FOLDERS = 50;
-/** At most this many files are brought over in one press. */
-const MAX_BRING = 500;
-/** A check reads at most this many pages of changes; the rest wait for the next one. */
-const CHANGE_PAGES = 10;
-/**
- * The toolkit may hold a job in its queue before it fetches the file, so the sign-in it is
- * handed must have most of Google's hour left.
- */
-const DOWNLOAD_FRESH_MS = 50 * 60 * 1000;
-
-/** Files that are videos, sounds or pictures. Drive filters by type before paging. */
-const MEDIA_QUERY =
-  "trashed = false and (mimeType contains 'video/' or mimeType contains 'audio/' or mimeType contains 'image/')";
-
-/**
- * A scan reads videos, sounds and pictures as three lists side by side, since Drive pages
- * one list at a time and a big Drive takes many pages.
- */
-const MEDIA_KINDS = ["video", "audio", "image"] as const;
-
-function kindQuery(kind: (typeof MEDIA_KINDS)[number]): string {
-  return `trashed = false and mimeType contains '${kind}/'`;
-}
-
-/** Files on shared drives the member can reach count too. */
-const ALL_DRIVES = { supportsAllDrives: "true", includeItemsFromAllDrives: "true" };
-
-class DriveRefused extends Error {
-  constructor(readonly status: number) {
-    super(`Google Drive answered HTTP ${status}.`);
-  }
-}
-
-async function driveGet<T>(token: string, path: string, params: Record<string, string>) {
-  const url = new URL(`${googleUrls().drive}/${path}`);
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new DriveRefused(response.status);
-  return (await response.json()) as T;
-}
-
-interface FilesPage {
-  files?: DriveItem[];
-  nextPageToken?: string;
-}
-
-/** Every page of a files.list query, up to `pages` pages. */
-async function listAll(
-  token: string,
-  q: string,
-  fields: string,
-  pages: number,
-): Promise<{ items: DriveItem[]; partial: boolean }> {
-  const items: DriveItem[] = [];
-  let pageToken: string | undefined;
-  for (let page = 0; page < pages; page++) {
-    const body = await driveGet<FilesPage>(token, "files", {
-      q,
-      pageSize: String(DRIVE_PAGE),
-      fields: `nextPageToken,files(${fields})`,
-      ...ALL_DRIVES,
-      ...(pageToken ? { pageToken } : {}),
-    });
-    items.push(...(body.files ?? []));
-    pageToken = body.nextPageToken;
-    if (!pageToken) return { items, partial: false };
-  }
-  return { items, partial: true };
-}
 
 export const mine = internalQuery({
   args: { organizationId: v.string() },
@@ -353,98 +253,6 @@ export const mine = internalQuery({
     return { row, folders: await foldersOf(ctx, row._id) };
   },
 });
-
-type Mine = { row: Doc<"googleDriveConnections">; folders: Doc<"googleDriveFolders">[] };
-
-async function foldersOf(ctx: Pick<QueryCtx, "db">, connectionId: Id<"googleDriveConnections">) {
-  return await ctx.db
-    .query("googleDriveFolders")
-    .withIndex("by_connection", (q) => q.eq("connectionId", connectionId))
-    .take(MAX_FOLDERS);
-}
-
-async function signedIn(ctx: ActionCtx, row: Doc<"googleDriveConnections">): Promise<string> {
-  try {
-    return await accessTokenFor(ctx, row._id);
-  } catch (error) {
-    throw new ConvexError({ code: "drive_sign_in", message: (error as Error).message });
-  }
-}
-
-function refusedMessage(error: unknown, what: string): string {
-  return error instanceof DriveRefused
-    ? `Google Drive did not list ${what} (HTTP ${error.status}).`
-    : "Google Drive could not be reached.";
-}
-
-export interface DriveMediaFolder {
-  folderId: string;
-  name: string;
-  /** Videos, sounds and pictures right in this folder. */
-  files: number;
-  /** Of those, how many are not in Uploads yet. */
-  fresh: number;
-  watched: boolean;
-}
-
-type ScannedFolder = Omit<DriveMediaFolder, "watched">;
-
-/**
- * Reads the member's whole Drive (shared drives too) and lists every folder that has
- * videos, sounds or pictures right in it, with how many and how many are new to Uploads.
- */
-async function readDrive(
-  ctx: ActionCtx,
-  row: Doc<"googleDriveConnections">,
-): Promise<{ folders: ScannedFolder[]; partial: boolean }> {
-  const done = await ctx.runQuery(internal.googleDrive.brought, {
-    organizationId: row.organizationId,
-  });
-  const files = new Set(done.files);
-  const hashes = new Set(done.hashes);
-  const token = await signedIn(ctx, row);
-  let lists: { items: DriveItem[]; partial: boolean }[];
-  let folders: DriveItem[];
-  try {
-    const [folderList, ...mediaLists] = await Promise.all([
-      listAll(token, `mimeType = '${FOLDER_MIME}' and trashed = false`, "id,name", 10),
-      ...MEDIA_KINDS.map((kind) => listAll(token, kindQuery(kind), DRIVE_ITEM_FIELDS, SCAN_PAGES)),
-    ]);
-    folders = folderList.items;
-    lists = mediaLists;
-  } catch (error) {
-    throw new ConvexError({
-      code: "drive_refused",
-      message: refusedMessage(error, "your files"),
-    });
-  }
-  const names = new Map(folders.map((one) => [one.id ?? "", one.name ?? ""]));
-  const counts = new Map<string, ScannedFolder>();
-  for (const item of lists.flatMap((list) => list.items)) {
-    const picked = pickDriveFile(item);
-    // A file shared with the member but not in any of their folders has no folder here.
-    const folderId = picked?.parents[0];
-    if (!picked || !folderId) continue;
-    const row = counts.get(folderId) ?? {
-      folderId,
-      name: names.get(folderId) || "My Drive",
-      files: 0,
-      fresh: 0,
-    };
-    row.files++;
-    const isIn =
-      files.has(`${picked.fileId}:${picked.contentHash}`) ||
-      (picked.contentHash !== "" && hashes.has(picked.contentHash));
-    if (!isIn) row.fresh++;
-    counts.set(folderId, row);
-  }
-  return {
-    folders: [...counts.values()]
-      .sort((a, b) => b.files - a.files || a.name.localeCompare(b.name))
-      .slice(0, MAX_SCAN_FOLDERS),
-    partial: lists.some((list) => list.partial),
-  };
-}
 
 const scannedFolder = v.object({
   folderId: v.string(),
@@ -536,15 +344,6 @@ export const saveChangesToken = internalMutation({
     }
   },
 });
-
-/** Where Drive's list of changes starts now: files added after this are found by checks. */
-async function startToken(token: string): Promise<string> {
-  const body = await driveGet<{ startPageToken?: string }>(token, "changes/startPageToken", {
-    supportsAllDrives: "true",
-  });
-  if (!body.startPageToken) throw new DriveRefused(500);
-  return body.startPageToken;
-}
 
 /**
  * The one button: watches each ticked folder (the files right in it, as the scan counted
@@ -669,12 +468,6 @@ export const setAutoImport = mutation({
 
 // Watching.
 
-interface ChangesPage {
-  changes?: { fileId?: string; removed?: boolean; file?: DriveItem }[];
-  nextPageToken?: string;
-  newStartPageToken?: string;
-}
-
 export const watchedFolders = internalQuery({
   args: { connectionId: v.id("googleDriveConnections") },
   handler: async (ctx, args) => await foldersOf(ctx, args.connectionId),
@@ -685,60 +478,8 @@ export const watchedFolders = internalQuery({
  * sound or picture sitting right in a watched folder.
  */
 export const check = internalAction({
-  args: { connectionId: v.id("googleDriveConnections") },
-  handler: async (ctx, args) => {
-    if (!googleReady()) return;
-    const row = await ctx.runQuery(internal.googleDrive.connection, args);
-    if (!row || row.signInLostAt !== undefined || !row.autoImport) return;
-    const folders = await ctx.runQuery(internal.googleDrive.watchedFolders, args);
-    if (folders.length === 0) return;
-    let token: string;
-    try {
-      token = await accessTokenFor(ctx, row._id);
-    } catch {
-      return;
-    }
-    try {
-      if (!row.changesToken) {
-        await ctx.runMutation(internal.googleDrive.saveChangesToken, {
-          connectionId: row._id,
-          changesToken: await startToken(token),
-        });
-        return;
-      }
-      const watched = new Set(folders.map((one) => one.folderId));
-      let pageToken = row.changesToken;
-      for (let page = 0; page < CHANGE_PAGES; page++) {
-        const body = await driveGet<ChangesPage>(token, "changes", {
-          pageToken,
-          pageSize: String(DRIVE_PAGE),
-          spaces: "drive",
-          fields: `nextPageToken,newStartPageToken,changes(fileId,removed,file(${DRIVE_ITEM_FIELDS}))`,
-          ...ALL_DRIVES,
-        });
-        for (const change of body.changes ?? []) {
-          if (change.removed || !change.file) continue;
-          const file = pickDriveFile(change.file);
-          if (!file || !file.parents.some((one) => watched.has(one))) continue;
-          await ctx.runMutation(internal.googleDrive.startImport, {
-            connectionId: row._id,
-            file: fileArgs(file),
-          });
-        }
-        const next = body.nextPageToken ?? body.newStartPageToken;
-        if (next) {
-          pageToken = next;
-          await ctx.runMutation(internal.googleDrive.saveChangesToken, {
-            connectionId: row._id,
-            changesToken: next,
-          });
-        }
-        if (!body.nextPageToken) break;
-      }
-    } catch {
-      // Drive out of reach: the next check starts from the same place.
-    }
-  },
+  args: checkArgs,
+  handler: (ctx, args) => checkDriveChanges(ctx, args),
 });
 
 export const watching = internalQuery({
@@ -760,27 +501,6 @@ export const sweep = internalAction({
 
 // Bringing a file in.
 
-const fileValidator = v.object({
-  fileId: v.string(),
-  name: v.string(),
-  size: v.number(),
-  contentHash: v.string(),
-  contentType: v.string(),
-  modifiedAt: v.number(),
-});
-
-function fileArgs(file: PickedDriveFile) {
-  const { fileId, name, size, contentHash, contentType, modifiedAt } = file;
-  return { fileId, name, size, contentHash, contentType, modifiedAt };
-}
-
-type StartOutcome = "started" | "already" | "duplicate" | "no_toolkit" | "gone";
-
-/** Where the toolkit fetches a Drive file from, with the member's sign-in as a header. */
-function downloadUrl(fileId: string): string {
-  return `${googleUrls().drive}/files/${fileId}?alt=media&supportsAllDrives=true`;
-}
-
 /**
  * Starts bringing one file in: records an upload on its way, and has the toolkit stream
  * the file from Drive into the team's folder. A file already in (the same file, or the very
@@ -788,64 +508,14 @@ function downloadUrl(fileId: string): string {
  * again; a changed file comes in as a new upload.
  */
 export const startImport = internalMutation({
-  args: { connectionId: v.id("googleDriveConnections"), file: fileValidator },
-  handler: async (ctx, args): Promise<StartOutcome> => {
-    const connection = await ctx.db.get(args.connectionId);
-    if (!connection) return "gone";
-    const { organizationId } = connection;
-    const { file } = args;
-    if (!isDriveId(file.fileId)) return "gone";
-    const before = (
-      await ctx.db
-        .query("googleDriveImports")
-        .withIndex("by_file", (q) =>
-          q.eq("organizationId", organizationId).eq("fileId", file.fileId),
-        )
-        .order("desc")
-        .take(10)
-    ).find((one) => one.contentHash === file.contentHash);
-    if (before && before.status !== "failed") return "already";
-    return await startCloudImport(ctx, {
-      table: "googleDriveImports",
-      before,
-      fields: {
-        organizationId,
-        connectionId: connection._id,
-        fileId: file.fileId,
-        name: file.name,
-        contentHash: file.contentHash,
-        size: file.size,
-        modifiedAt: file.modifiedAt,
-      },
-      contentType: file.contentType,
-      fileUrl: downloadUrl(file.fileId),
-      createdBy: connection.userId,
-    });
-  },
+  args: startImportArgs,
+  handler: (ctx, args): Promise<StartOutcome> => startDriveImport(ctx, args),
 });
 
 export const importForJob = internalQuery({
   args: { googleDriveImportId: v.id("googleDriveImports") },
   handler: async (ctx, args) => await ctx.db.get(args.googleDriveImportId),
 });
-
-/**
- * The sign-in header the toolkit sends to Drive when it fetches a file. Made when the job
- * is sent, so it is never kept with the job.
- */
-export async function googleDriveDownloadHeaders(
-  ctx: ActionCtx,
-  googleDriveImportId: Id<"googleDriveImports">,
-): Promise<{ Authorization: string }> {
-  const found: Doc<"googleDriveImports"> | null = await ctx.runQuery(
-    internal.googleDrive.importForJob,
-    { googleDriveImportId },
-  );
-  if (!found) throw new DriveSignInError("This file is no longer being brought in.");
-  return {
-    Authorization: `Bearer ${await accessTokenFor(ctx, found.connectionId, DOWNLOAD_FRESH_MS)}`,
-  };
-}
 
 /** What the team already brought in, so a scan can count what is new. */
 export const brought = internalQuery({

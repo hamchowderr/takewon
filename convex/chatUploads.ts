@@ -12,7 +12,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
-import { memberOrCaller, requireMember } from "./lib/teamAuthz";
+import { memberOrCaller, requireMember } from "./lib/authz";
 import { storageConnection } from "./lib/bucket";
 import { placeOf } from "./lib/chatUploadPlaces";
 import { decryptSecret } from "./lib/crypto";
@@ -20,14 +20,9 @@ import { signingSecretOf } from "./lib/slackApp";
 import { embedEntity, presentEmbed, presentGone } from "./lib/slackApi";
 import { slackSigned } from "./lib/slackSignature";
 import { arrivedText, offerUploadPage, sayArrived } from "./lib/chatUploadPosts";
-import {
-  cancelUploadOf,
-  finishReady,
-  joinPartsOf,
-  sendPlanValidator,
-  signPartsOf,
-  startUploadAs,
-} from "./storage";
+import { cancelUploadOf, finishReady, joinPartsOf, signPartsOf } from "./lib/uploads/parts";
+import { sendPlanValidator } from "./lib/uploads/send";
+import { startUploadAs } from "./lib/uploads/start";
 
 /**
  * Upload pages for the chat apps. When someone wants to send the agent a video in Slack,

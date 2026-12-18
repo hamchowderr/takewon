@@ -1,303 +1,26 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { pickRecording, topicOf } from "./lib/microsoft";
-import { addPerson, addTeam, backend } from "./test.setup";
-import { connectToolkit } from "./test.toolkit";
-
-// Teams meetings brought in by themselves: a member connects their Microsoft 365 account
-// from Settings, the dashboard watches their OneDrive, and when Teams saves a recording
-// to the Recordings folder the team's toolkit streams it into the team's folder, where
-// it becomes an upload like any other.
-
-const LOGIN = "https://login.test/common";
-const GRAPH = "https://graph.test/v1.0";
-
-type MsUser = { id: string; displayName: string; mail: string | null; userPrincipalName: string };
-let codes: Record<string, MsUser> = {};
-let refreshes = 0;
-let refuseRefresh = false;
-let toolkitCalls: { url: string; body: Record<string, unknown> }[] = [];
-let subscriptions: { method: string; url: string; body: Record<string, unknown> }[] = [];
-let files: Record<string, unknown>[] = [];
-let hasFolder = true;
-// Files in other people's OneDrives shared with the signed-in account, and the scopes
-// each token request asked for.
-let sharedFiles: { driveId: string; item: Record<string, unknown> }[] = [];
-let tokenScopes: string[] = [];
-// Recordings Teams saved in a channel's files (SharePoint), and whether that channel has
-// a Recordings folder yet.
-let channelFiles: Record<string, unknown>[] = [];
-let channelHasRecordings = true;
-
-const notFound = () => Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-
-/** A Graph item with the address it can be downloaded from; not found when missing. */
-const downloadable = (item: Record<string, unknown> | undefined, link: string) =>
-  item ? Response.json({ ...item, "@microsoft.graph.downloadUrl": link }) : notFound();
-
-/** Microsoft's token requests: a code for tokens, or the refresh token for new ones. */
-function tokenAnswer(form: URLSearchParams) {
-  tokenScopes.push(form.get("scope") ?? "");
-  if (
-    form.get("client_id") !== "ms-client-id" ||
-    form.get("client_secret") !== "ms-client-secret"
-  ) {
-    return new Response("no", { status: 401 });
-  }
-  if (form.get("grant_type") === "refresh_token") {
-    if (refuseRefresh || form.get("refresh_token") !== "refresh-1") {
-      return Response.json({ error: "invalid_grant" }, { status: 400 });
-    }
-    refreshes++;
-    return Response.json({
-      access_token: "access-2",
-      refresh_token: "refresh-1",
-      expires_in: 3600,
-    });
-  }
-  const code = form.get("code") ?? "";
-  if (!codes[code] || form.get("redirect_uri") !== "https://site.test/microsoft/callback") {
-    return Response.json({ error: "invalid_grant" }, { status: 400 });
-  }
-  return Response.json({
-    access_token: `access-${code}`,
-    refresh_token: "refresh-1",
-    expires_in: 3600,
-  });
-}
-
-/** Microsoft's search finds the member's own files and files shared with them. */
-const searchAnswer = () =>
-  Response.json({
-    value: [
-      { id: "own-hit", name: "Mine-20261118_170302-Meeting Recording.mp4" },
-      ...sharedFiles.map(({ driveId, item }) => ({
-        id: `hit-${item.id}`,
-        name: item.name,
-        remoteItem: { id: item.id, parentReference: { driveId } },
-      })),
-    ],
-  });
-
-const CHANNEL_ITEMS = `${GRAPH}/drives/drive-video/items/`;
-const MY_ITEMS = `${GRAPH}/me/drive/items/`;
-
-/** A recording in a channel's files. */
-function channelItem(url: string) {
-  const id = decodeURIComponent(url.slice(CHANNEL_ITEMS.length).split("?")[0]);
-  const found = channelFiles.find((file) => file.id === id);
-  return downloadable(found, `https://sharepoint.test/dl/${id}?t=channel`);
-}
-
-/** A file in someone else's OneDrive shared with the account. */
-function sharedItem(url: string) {
-  const [driveId, , itemId] = url
-    .slice(`${GRAPH}/drives/`.length)
-    .split("?")[0]
-    .split("/")
-    .map(decodeURIComponent);
-  const found = sharedFiles.find((one) => one.driveId === driveId && one.item.id === itemId);
-  return downloadable(found?.item, `https://onedrive.test/dl/${itemId}?t=shared`);
-}
-
-/** Watches on the OneDrive: made, renewed and stopped. */
-function subscriptionAnswer(url: string, init: RequestInit | undefined) {
-  const method = init?.method ?? "GET";
-  const body = init?.body ? JSON.parse(String(init.body)) : {};
-  subscriptions.push({ method, url, body });
-  if (method === "POST") {
-    return Response.json(
-      { id: "sub-1", expirationDateTime: body.expirationDateTime },
-      { status: 201 },
-    );
-  }
-  return method === "DELETE" ? new Response(null, { status: 204 }) : Response.json({ id: "sub-1" });
-}
-
-type GraphAnswer = (url: string, init: RequestInit | undefined, bearer: string) => Response;
-
-/** The Graph requests the backend makes, tried in order: [matches(url), answer]. */
-const GRAPH_ROUTES: [(url: string) => boolean, GraphAnswer][] = [
-  [
-    (url) => url === `${GRAPH}/me`,
-    (_, __, bearer) => {
-      const user = codes[bearer.replace("access-", "")] ?? Object.values(codes)[0];
-      return user ? Response.json(user) : new Response("no", { status: 401 });
-    },
-  ],
-  [
-    (url) => url === `${GRAPH}/me/drive/special/recordings`,
-    () =>
-      hasFolder
-        ? Response.json({ id: "folder-rec", name: "Recordings", folder: { childCount: 1 } })
-        : notFound(),
-  ],
-  [(url) => url === `${GRAPH}/me/drive/root:/Recordings`, notFound],
-  [(url) => url.startsWith(`${GRAPH}/me/drive/search(q='Recording')`), searchAnswer],
-  [
-    (url) => url.startsWith(`${GRAPH}/me/joinedTeams`),
-    () => Response.json({ value: [{ id: "team-video", displayName: "Video team" }] }),
-  ],
-  [
-    (url) => url.startsWith(`${GRAPH}/teams/team-video/channels?`),
-    () =>
-      Response.json({
-        value: [
-          { id: "19:general", displayName: "General" },
-          { id: "19:edits", displayName: "Edits" },
-        ],
-      }),
-  ],
-  [
-    (url) =>
-      url === `${GRAPH}/teams/team-video/channels/${encodeURIComponent("19:edits")}/filesFolder`,
-    () =>
-      Response.json({
-        id: "folder-edits",
-        name: "Edits",
-        folder: {},
-        parentReference: { driveId: "drive-video" },
-      }),
-  ],
-  [
-    (url) => url.startsWith(`${CHANNEL_ITEMS}folder-edits:/Recordings:/children`),
-    () => (channelHasRecordings ? Response.json({ value: channelFiles }) : notFound()),
-  ],
-  [(url) => url.startsWith(CHANNEL_ITEMS), channelItem],
-  [(url) => url.startsWith(`${GRAPH}/drives/`), sharedItem],
-  [
-    (url) => url.startsWith(`${MY_ITEMS}folder-rec/children`),
-    () => Response.json({ value: files }),
-  ],
-  [
-    (url) => url.startsWith(MY_ITEMS),
-    (url) => {
-      const id = decodeURIComponent(url.slice(MY_ITEMS.length));
-      const found = files.find((file) => file.id === id);
-      return downloadable(found, `https://onedrive.test/dl/${id}?t=fresh`);
-    },
-  ],
-  [(url) => url.startsWith(`${GRAPH}/subscriptions`), subscriptionAnswer],
-];
-
-/** Microsoft sign-in, Graph and the toolkit, as the backend reaches them. */
-async function microsoftFetch(input: string | URL, init?: RequestInit) {
-  const url = String(input);
-  if (url === `${LOGIN}/oauth2/v2.0/token`) {
-    return tokenAnswer(new URLSearchParams(String(init?.body ?? "")));
-  }
-  if (url.startsWith(GRAPH)) {
-    const bearer = String(new Headers(init?.headers).get("authorization")).replace("Bearer ", "");
-    if (!bearer.startsWith("access-")) return new Response("no", { status: 401 });
-    const route = GRAPH_ROUTES.find(([matches]) => matches(url));
-    return route ? route[1](url, init, bearer) : new Response("unknown", { status: 404 });
-  }
-  if (url.startsWith("https://toolkit.example/")) {
-    toolkitCalls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
-    return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
-  }
-  return new Response("unknown", { status: 404 });
-}
-
-beforeEach(() => {
-  process.env.MICROSOFT_CLIENT_ID = "ms-client-id";
-  process.env.MICROSOFT_CLIENT_SECRET = "ms-client-secret";
-  process.env.MICROSOFT_LOGIN_URL = LOGIN;
-  process.env.MICROSOFT_GRAPH_URL = GRAPH;
-  process.env.CONVEX_SITE_URL = "https://site.test";
-  process.env.CONNECTIONS_SECRET = "a-test-secret-that-is-long-enough-1234";
-  codes = {};
-  refreshes = 0;
-  refuseRefresh = false;
-  toolkitCalls = [];
-  subscriptions = [];
-  files = [];
-  hasFolder = true;
-  sharedFiles = [];
-  tokenScopes = [];
-  channelFiles = [];
-  channelHasRecordings = true;
-  vi.stubGlobal("fetch", microsoftFetch);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-  for (const key of [
-    "MICROSOFT_CLIENT_ID",
-    "MICROSOFT_CLIENT_SECRET",
-    "MICROSOFT_LOGIN_URL",
-    "MICROSOFT_GRAPH_URL",
-    "CONVEX_SITE_URL",
-  ]) {
-    delete process.env[key];
-  }
-});
-
-const JORDAN: MsUser = {
-  id: "ms-user-jordan",
-  displayName: "Jordan Lee",
-  mail: "jordan@salthouse.test",
-  userPrincipalName: "jordan@salthouse.onmicrosoft.test",
-};
-
-/** A recording Teams saved, the way OneDrive lists it. */
-function recording(
-  id = "item-1",
-  name = "Weekly Sync-20261118_170302-Meeting Recording.mp4",
-  minutesAgo = 1,
-) {
-  return {
-    id,
-    name,
-    size: 2_000_000,
-    createdDateTime: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
-    lastModifiedDateTime: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
-    file: { mimeType: "video/mp4" },
-    video: { duration: 42 * 60_000 },
-  };
-}
-
-async function setUp({ toolkit = true } = {}) {
-  // Scheduled work waits until a test runs it, so each test says when.
-  vi.useFakeTimers({ toFake: ["setTimeout"] });
-  const t = backend();
-  const team = await addTeam(t, "Salt House");
-  const owner = await addPerson(t, "Jordan Lee", [team], "owner");
-  const member = await addPerson(t, "Maya Ortiz", [team], "member");
-  if (toolkit) await connectToolkit(t, team, owner.id);
-  return { t, team, owner, member };
-}
-
-/** Plays Microsoft: the person signs in, and Microsoft sends them back with a code. */
-async function comeBack(
-  t: ReturnType<typeof backend>,
-  startUrl: string,
-  code: string,
-  user: MsUser,
-) {
-  codes[code] = user;
-  const state = new URL(startUrl).searchParams.get("state");
-  const back = await t.fetch(`/microsoft/callback?code=${code}&state=${state}`, { method: "GET" });
-  expect(back.status).toBe(302);
-  return new URL(back.headers.get("location") ?? "").searchParams.get("microsoft");
-}
-
-async function connect(setup: Awaited<ReturnType<typeof setUp>>, user = JORDAN) {
-  const url = await setup.owner.as.mutation(api.microsoft.startLink, {
-    organizationId: setup.team,
-  });
-  return await comeBack(setup.t, url, "c1", user);
-}
-
-async function runScheduled(t: ReturnType<typeof backend>) {
-  await t.finishAllScheduledFunctions(vi.runAllTimers);
-}
-
-const uploads = (t: ReturnType<typeof backend>) =>
-  t.run((ctx) => ctx.db.query("uploads").collect());
-const jobs = (t: ReturnType<typeof backend>) => t.run((ctx) => ctx.db.query("jobs").collect());
+import { addPerson, addTeam } from "./test.setup";
+import {
+  LOGIN,
+  GRAPH,
+  refreshes,
+  toolkitCalls,
+  subscriptions,
+  JORDAN,
+  recording,
+  setUp,
+  comeBack,
+  connect,
+  runScheduled,
+  uploads,
+  jobs,
+  setRefuseRefresh,
+  setFiles,
+  setHasFolder,
+} from "./microsoft.testkit";
 
 describe("reading OneDrive", () => {
   test("the meeting's name comes from Teams' file name", () => {
@@ -421,10 +144,10 @@ describe("Microsoft's change notices", () => {
     const setup = await setUp();
     await connect(setup);
     await runScheduled(setup.t);
-    files = [
+    setFiles([
       recording(),
       { ...recording("notes-1", "Weekly Sync notes.vtt"), file: { mimeType: "text/vtt" } },
-    ];
+    ]);
     const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
     const notice = {
       value: [{ subscriptionId: "sub-1", clientState: row.clientState, changeType: "updated" }],
@@ -463,7 +186,7 @@ describe("Microsoft's change notices", () => {
     const setup = await setUp();
     await connect(setup);
     await runScheduled(setup.t);
-    files = [recording()];
+    setFiles([recording()]);
     for (const value of [
       [{ subscriptionId: "sub-1", clientState: "made-up" }],
       [{ subscriptionId: "sub-9", clientState: "made-up" }],
@@ -480,7 +203,7 @@ describe("Microsoft's change notices", () => {
 
   test("recordings from before connecting wait to be brought in by hand", async () => {
     const setup = await setUp();
-    files = [recording("old-1", "Old Call-20261001_100000-Meeting Recording.mp4", 60 * 24 * 3)];
+    setFiles([recording("old-1", "Old Call-20261001_100000-Meeting Recording.mp4", 60 * 24 * 3)]);
     await connect(setup);
     await runScheduled(setup.t);
     expect(await uploads(setup.t)).toEqual([]);
@@ -494,7 +217,7 @@ describe("Microsoft's change notices", () => {
       organizationId: setup.team,
       autoImport: false,
     });
-    files = [recording()];
+    setFiles([recording()]);
     const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
     await setup.t.action(internal.microsoft.check, { connectionId: row._id });
     expect(await uploads(setup.t)).toEqual([]);
@@ -502,7 +225,7 @@ describe("Microsoft's change notices", () => {
 
   test("with no toolkit, the import says what to do", async () => {
     const setup = await setUp({ toolkit: false });
-    files = [recording()];
+    setFiles([recording()]);
     await connect(setup);
     await runScheduled(setup.t);
     const view = await setup.owner.as.query(api.microsoft.forTeam, { organizationId: setup.team });
@@ -514,13 +237,13 @@ describe("Microsoft's change notices", () => {
 
   test("no Recordings folder yet: nothing happens until Teams makes one", async () => {
     const setup = await setUp();
-    hasFolder = false;
+    setHasFolder(false);
     await connect(setup);
     await runScheduled(setup.t);
     const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
     expect(row.recordingsFolderId).toBeUndefined();
-    hasFolder = true;
-    files = [recording()];
+    setHasFolder(true);
+    setFiles([recording()]);
     await setup.t.action(internal.microsoft.check, { connectionId: row._id });
     expect(await uploads(setup.t)).toHaveLength(1);
   });
@@ -547,10 +270,10 @@ describe("Microsoft's change notices", () => {
     const setup = await setUp();
     await connect(setup);
     await runScheduled(setup.t);
-    refuseRefresh = true;
+    setRefuseRefresh(true);
     const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
     await setup.t.run((ctx) => ctx.db.patch(row._id, { expiresAt: Date.now() - 1000 }));
-    files = [recording()];
+    setFiles([recording()]);
     await setup.t.action(internal.microsoft.check, { connectionId: row._id });
     const view = await setup.owner.as.query(api.microsoft.forTeam, { organizationId: setup.team });
     expect(view?.me?.needsReconnect).toBe(true);
@@ -563,7 +286,7 @@ describe("the toolkit bringing a recording in", () => {
     const setup = await setUp();
     await connect(setup);
     await runScheduled(setup.t);
-    files = [recording()];
+    setFiles([recording()]);
     const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
     await setup.t.action(internal.microsoft.check, { connectionId: row._id });
     const [job] = await jobs(setup.t);
@@ -602,7 +325,7 @@ describe("the toolkit bringing a recording in", () => {
 
   test("a recording deleted from OneDrive fails for good, saying so", async () => {
     const { t, team, owner, job } = await started();
-    files = [];
+    setFiles([]);
     await t.action(internal.jobs.dispatch, { jobId: job._id });
     expect(toolkitCalls).toEqual([]);
     const view = await owner.as.query(api.microsoft.forTeam, { organizationId: team });
@@ -646,10 +369,10 @@ describe("the toolkit bringing a recording in", () => {
 describe("past recordings", () => {
   test("lists the last 30 days, and brings one in by hand once", async () => {
     const setup = await setUp();
-    files = [
+    setFiles([
       recording("old-1", "Client Kickoff-20261116_170000-Meeting Recording.mp4", 60 * 24 * 2),
       recording("ancient", "Long Ago-20260801_170000-Meeting Recording.mp4", 60 * 24 * 60),
-    ];
+    ]);
     await connect(setup);
     await runScheduled(setup.t);
     const past = await setup.owner.as.action(api.microsoft.pastRecordings, {
@@ -683,305 +406,5 @@ describe("past recordings", () => {
     await expect(
       setup.member.as.action(api.microsoft.pastRecordings, { organizationId: setup.team }),
     ).rejects.toThrow(/Connect your Microsoft account/);
-  });
-});
-
-describe("meetings shared with you", () => {
-  /** Someone else's meeting recording, shared with the member, in its owner's OneDrive. */
-  function sharedRecording(
-    id = "shared-1",
-    name = "Board Review-20261118_160000-Meeting Recording.mp4",
-    minutesAgo = 1,
-    size = 3_000_000,
-  ) {
-    return { driveId: "drive-ana", item: { ...recording(id, name, minutesAgo), size } };
-  }
-
-  /** Connects, then switches on shared meetings the way Settings does. */
-  async function connectWithShared(setup: Awaited<ReturnType<typeof setUp>>) {
-    await connect(setup);
-    await runScheduled(setup.t);
-    const url = await setup.owner.as.mutation(api.microsoft.startLink, {
-      organizationId: setup.team,
-      shared: true,
-    });
-    const result = await comeBack(setup.t, url, "c2", JORDAN);
-    await runScheduled(setup.t);
-    const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
-    return { url, result, row };
-  }
-
-  test("switching it on asks Microsoft for reading shared files, once", async () => {
-    const setup = await setUp();
-    await connect(setup);
-    await runScheduled(setup.t);
-    await expect(
-      setup.owner.as.mutation(api.microsoft.setIncludeShared, {
-        organizationId: setup.team,
-        includeShared: true,
-      }),
-    ).rejects.toThrow(/allow reading files shared with you/);
-
-    const { url, result } = await connectWithShared(setup);
-    expect(new URL(url).searchParams.get("scope")).toBe(
-      "offline_access User.Read Files.Read Files.Read.All",
-    );
-    expect(result).toBe("shared");
-    expect(tokenScopes.at(-1)).toContain("Files.Read.All");
-    const view = await setup.owner.as.query(api.microsoft.forTeam, { organizationId: setup.team });
-    expect(view?.me).toMatchObject({ includeShared: true, sharedGranted: true });
-
-    // Off and on again needs no new sign-in; a later sign-in keeps asking for it.
-    const args = { organizationId: setup.team };
-    await setup.owner.as.mutation(api.microsoft.setIncludeShared, {
-      ...args,
-      includeShared: false,
-    });
-    await setup.owner.as.mutation(api.microsoft.setIncludeShared, { ...args, includeShared: true });
-    const again = await setup.owner.as.mutation(api.microsoft.startLink, args);
-    expect(new URL(again).searchParams.get("scope")).toContain("Files.Read.All");
-  });
-
-  test("off by default: nothing shared comes in", async () => {
-    const setup = await setUp();
-    sharedFiles = [sharedRecording()];
-    await connect(setup);
-    await runScheduled(setup.t);
-    const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    expect(await uploads(setup.t)).toEqual([]);
-    expect(row.includeShared).toBeUndefined();
-  });
-
-  test("a recording shared with you comes in from its owner's OneDrive", async () => {
-    const setup = await setUp();
-    const { row } = await connectWithShared(setup);
-    sharedFiles = [
-      sharedRecording(),
-      // Other videos shared with the member, and a recording from before, stay out.
-      { driveId: "drive-ana", item: { ...recording("holiday", "Holiday.mp4"), size: 9 } },
-      sharedRecording("old", "Old-20260101_100000-Meeting Recording.mp4", 60 * 24, 4_000_000),
-    ];
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    const [upload, ...more] = await uploads(setup.t);
-    expect(more).toEqual([]);
-    expect(upload).toMatchObject({
-      fileName: expect.stringMatching(/^Board Review \d{4}-\d{2}-\d{2}\.mp4$/),
-      size: 3_000_000,
-      source: "microsoft",
-    });
-    const [job] = await jobs(setup.t);
-    expect(job.input).toMatchObject({
-      file_url: `${GRAPH}/drives/drive-ana/items/shared-1/content`,
-    });
-    await setup.t.action(internal.jobs.dispatch, { jobId: job._id });
-    expect(toolkitCalls[0].body.file_url).toBe("https://onedrive.test/dl/shared-1?t=shared");
-
-    // Switched off, a new shared recording waits.
-    await setup.owner.as.mutation(api.microsoft.setIncludeShared, {
-      organizationId: setup.team,
-      includeShared: false,
-    });
-    sharedFiles.push(sharedRecording("shared-2", "Next-20261118_170000-Meeting Recording.mp4"));
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    expect(await uploads(setup.t)).toHaveLength(1);
-  });
-
-  test("a recording the organizer on the team already brought in is not brought in twice", async () => {
-    const setup = await setUp();
-    const { row } = await connectWithShared(setup);
-    files = [recording("item-1", "Board Review-20261118_160000-Meeting Recording.mp4")];
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    expect(await uploads(setup.t)).toHaveLength(1);
-
-    sharedFiles = [sharedRecording("shared-1", undefined, 1, 2_000_000)];
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    expect(await uploads(setup.t)).toHaveLength(1);
-    const imports = await setup.t.run((ctx) => ctx.db.query("microsoftImports").collect());
-    expect(imports.find((one) => one.driveId === "drive-ana")).toMatchObject({ status: "done" });
-  });
-
-  test("shared recordings are listed with your own, and can be brought in by hand", async () => {
-    const setup = await setUp();
-    files = [recording("mine-1", "Mine-20261116_170000-Meeting Recording.mp4", 60 * 24 * 3)];
-    sharedFiles = [sharedRecording("shared-1", undefined, 60 * 24)];
-    await connectWithShared(setup);
-    const past = await setup.owner.as.action(api.microsoft.pastRecordings, {
-      organizationId: setup.team,
-    });
-    expect(past.map((one) => [one.itemId, one.shared, one.driveId])).toEqual([
-      ["shared-1", true, "drive-ana"],
-      ["mine-1", false, undefined],
-    ]);
-    const args = { organizationId: setup.team, itemId: "shared-1", driveId: "drive-ana" };
-    expect(await setup.owner.as.action(api.microsoft.bringIn, args)).toBe("started");
-    expect(await setup.owner.as.action(api.microsoft.bringIn, args)).toBe("already");
-    // The same file id in the member's own OneDrive is a different file.
-    await expect(
-      setup.owner.as.action(api.microsoft.bringIn, { ...args, driveId: undefined }),
-    ).rejects.toThrow(/no longer has/);
-  });
-
-  test("a recording no longer shared with you fails for good, saying so", async () => {
-    const setup = await setUp();
-    const { row } = await connectWithShared(setup);
-    sharedFiles = [sharedRecording()];
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    const [job] = await jobs(setup.t);
-    sharedFiles = [];
-    await setup.t.action(internal.jobs.dispatch, { jobId: job._id });
-    const [one] = await setup.t.run((ctx) => ctx.db.query("microsoftImports").collect());
-    expect(one).toMatchObject({
-      status: "failed",
-      error: "The recording is no longer shared with you.",
-    });
-  });
-});
-
-describe("channel meetings", () => {
-  /** Connects, allows Teams channels the way Settings does, and picks the Edits channel. */
-  async function connectWithChannel(setup: Awaited<ReturnType<typeof setUp>>) {
-    await connect(setup);
-    await runScheduled(setup.t);
-    const url = await setup.owner.as.mutation(api.microsoft.startLink, {
-      organizationId: setup.team,
-      channels: true,
-    });
-    const result = await comeBack(setup.t, url, "c2", JORDAN);
-    await runScheduled(setup.t);
-    const args = { organizationId: setup.team };
-    const listed = await setup.owner.as.action(api.microsoft.teamChannels, args);
-    const picked = await setup.owner.as.action(api.microsoft.watchChannel, {
-      ...args,
-      teamId: "team-video",
-      teamName: "Video team",
-      channelId: "19:edits",
-      channelName: "Edits",
-    });
-    const [row] = await setup.t.run((ctx) => ctx.db.query("microsoftConnections").collect());
-    return { url, result, listed, picked, row };
-  }
-
-  test("picking channels first asks Microsoft to read the member's teams", async () => {
-    const setup = await setUp();
-    await connect(setup);
-    await runScheduled(setup.t);
-    const args = { organizationId: setup.team };
-    await expect(setup.owner.as.action(api.microsoft.teamChannels, args)).rejects.toThrow(
-      /allow reading your Teams channels/,
-    );
-
-    const { url, result, listed, picked } = await connectWithChannel(setup);
-    const scope = new URL(url).searchParams.get("scope") ?? "";
-    expect(scope).toContain("Team.ReadBasic.All");
-    expect(scope).toContain("Channel.ReadBasic.All");
-    expect(result).toBe("channels");
-    expect(tokenScopes.at(-1)).toContain("Channel.ReadBasic.All");
-    expect(listed).toEqual([
-      {
-        teamId: "team-video",
-        teamName: "Video team",
-        channels: [
-          { id: "19:general", name: "General" },
-          { id: "19:edits", name: "Edits" },
-        ],
-      },
-    ]);
-    expect(picked).toEqual({ ok: true });
-    const view = await setup.owner.as.query(api.microsoft.forTeam, args);
-    expect(view?.me?.channelsGranted).toBe(true);
-    expect(view?.channels).toMatchObject([{ teamName: "Video team", channelName: "Edits" }]);
-
-    // Picking it again keeps one; a later sign-in keeps asking for channels.
-    await setup.owner.as.action(api.microsoft.watchChannel, {
-      ...args,
-      teamId: "team-video",
-      teamName: "Video team",
-      channelId: "19:edits",
-      channelName: "Edits",
-    });
-    expect(await setup.t.run((ctx) => ctx.db.query("microsoftChannels").collect())).toHaveLength(1);
-    const again = await setup.owner.as.mutation(api.microsoft.startLink, args);
-    expect(new URL(again).searchParams.get("scope")).toContain("Channel.ReadBasic.All");
-  });
-
-  test("a channel meeting's recording comes in from the channel's files", async () => {
-    const setup = await setUp();
-    const { row } = await connectWithChannel(setup);
-    channelFiles = [
-      recording("chan-1", "Edit Review-20261118_150000-Meeting Recording.mp4"),
-      // A recording from before the channel was picked stays out.
-      recording("chan-old", "Old-20260101_100000-Meeting Recording.mp4", 60 * 24),
-    ];
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    const [upload, ...more] = await uploads(setup.t);
-    expect(more).toEqual([]);
-    expect(upload).toMatchObject({
-      fileName: expect.stringMatching(/^Edit Review \d{4}-\d{2}-\d{2}\.mp4$/),
-      source: "microsoft",
-    });
-    const [job] = await jobs(setup.t);
-    expect(job.input).toMatchObject({
-      file_url: `${GRAPH}/drives/drive-video/items/chan-1/content`,
-    });
-    await setup.t.action(internal.jobs.dispatch, { jobId: job._id });
-    expect(toolkitCalls[0].body.file_url).toBe("https://sharepoint.test/dl/chan-1?t=channel");
-
-    // Looking again brings nothing in twice.
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    expect(await uploads(setup.t)).toHaveLength(1);
-  });
-
-  test("channel recordings come in even with your own meetings switched off", async () => {
-    const setup = await setUp();
-    const { row } = await connectWithChannel(setup);
-    await setup.owner.as.mutation(api.microsoft.setAutoImport, {
-      organizationId: setup.team,
-      autoImport: false,
-    });
-    files = [recording("own-1")];
-    channelFiles = [recording("chan-1", "Edit Review-20261118_150000-Meeting Recording.mp4")];
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    const all = await setup.t.run((ctx) => ctx.db.query("microsoftImports").collect());
-    expect(all.map((one) => one.itemId)).toEqual(["chan-1"]);
-  });
-
-  test("no Recordings folder in the channel yet: nothing happens", async () => {
-    const setup = await setUp();
-    const { row } = await connectWithChannel(setup);
-    channelHasRecordings = false;
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    expect(await uploads(setup.t)).toEqual([]);
-  });
-
-  test("stopping a channel, or disconnecting, means its recordings no longer come in", async () => {
-    const setup = await setUp();
-    const { row } = await connectWithChannel(setup);
-    const args = { organizationId: setup.team };
-    const [channel] = await setup.t.run((ctx) => ctx.db.query("microsoftChannels").collect());
-    // Someone else on the team cannot stop it.
-    await setup.member.as.mutation(api.microsoft.unwatchChannel, {
-      ...args,
-      channelRowId: channel._id,
-    });
-    expect(await setup.t.run((ctx) => ctx.db.query("microsoftChannels").collect())).toHaveLength(1);
-    await setup.owner.as.mutation(api.microsoft.unwatchChannel, {
-      ...args,
-      channelRowId: channel._id,
-    });
-    channelFiles = [recording("chan-1", "Edit Review-20261118_150000-Meeting Recording.mp4")];
-    await setup.owner.as.mutation(api.microsoft.setAutoImport, { ...args, autoImport: false });
-    await setup.t.action(internal.microsoft.check, { connectionId: row._id });
-    expect(await uploads(setup.t)).toEqual([]);
-
-    await setup.owner.as.action(api.microsoft.watchChannel, {
-      ...args,
-      teamId: "team-video",
-      teamName: "Video team",
-      channelId: "19:edits",
-      channelName: "Edits",
-    });
-    await setup.owner.as.mutation(api.microsoft.disconnect, args);
-    expect(await setup.t.run((ctx) => ctx.db.query("microsoftChannels").collect())).toEqual([]);
   });
 });

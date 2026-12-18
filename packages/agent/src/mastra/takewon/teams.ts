@@ -153,7 +153,7 @@ export async function welcomeOnInstall(event: Installed): Promise<void> {
 }
 
 /** What someone the agent cannot help is told, where they wrote. */
-export function refusalText(person: TeamsPerson | null): string {
+export function teamsRefusal(person: TeamsPerson | null): string {
   if (!person) return "I can't reach the dashboard right now. Try again in a minute.";
   if (person.ok) return "";
   switch (person.reason) {
@@ -267,7 +267,7 @@ export const asTheTeamsWriter: ChannelHandler = async (thread, message: Message,
     const question = questionFor(message.raw);
     const person = question ? await ask(question) : null;
     if (!person?.ok) {
-      await thread.post(refusalText(person));
+      await thread.post(teamsRefusal(person));
       return;
     }
     await answerAs(person, thread, message, next, ctx);

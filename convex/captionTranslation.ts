@@ -27,7 +27,7 @@ import { holdSpend, settleSpend } from "./aiSpend";
 import { BucketError, bucketOf, presign, putText } from "./lib/bucket";
 import { joinWords, splitWords, wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
-import { usageOf } from "./moments";
+import { usageOf } from "./lib/moments/ask";
 import { signAgentToken } from "./reviewAgent";
 import { enqueueAll } from "./lib/runToolkitStep";
 import { failStep } from "./lib/runNodes";
