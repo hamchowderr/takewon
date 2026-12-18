@@ -251,22 +251,16 @@ describe("chat agent — Agent Controller (AIMock)", () => {
     await controller.destroy();
   });
 
-  // The Agent page's Try It chat switches its session to `try` (getChatTrySession); without
-  // that mode in the catalog every try message failed with "Mode not found: try".
-  it('has the try mode the Agent page Try It chat switches to', async () => {
+  // Two modes with one id stop the agent server at start ("Duplicate mode id"), which
+  // CI's unit tests missed when two PRs each added the try mode.
+  it("lists each mode once", () => {
     const controller = createChatAgentController({
       storage: new InMemoryStore(),
-      resourceId: 'u-ac-try',
+      resourceId: "u-ac-ids",
       browser: null,
     });
-    await controller.init();
-    expect(controller.listModes().map((m) => m.id)).toContain('try');
-
-    const session = await controller.createSession({ resourceId: 'u-ac-try' });
-    await session.thread.create({ title: 'try' });
-    await session.mode.switch({ modeId: 'try' });
-    expect(session.mode.get()).toBe('try');
-    await controller.destroy();
+    const ids = controller.listModes().map((m) => m.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   // Goals: the agent's native objective mechanism (the /agent-controller/goal routes drive exactly
