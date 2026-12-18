@@ -43,13 +43,14 @@ import { bucketForFile, presign, type StoredOn } from "./lib/bucket";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { getEdition } from "./lib/edition";
-import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, wordsFor } from "./lib/moments";
+import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, splitWords, wordsFor } from "./lib/moments";
 import { advance, bookAgentRetry } from "./lib/runner";
 import { enqueueJob, pump } from "./lib/queue";
 import { mayPass, PickError, wordsOfVideo } from "./moments";
 import { enqueueAll } from "./lib/runToolkitStep";
 import { failStep } from "./lib/runNodes";
 import { stepAt, stepsByNode } from "./lib/runSteps";
+import { reuseKnownWork } from "./sameFiles";
 
 /**
  * B-Roll (automation-core broll.ts has the rules).
@@ -105,6 +106,9 @@ export const lookAt = internalAction({
   handler: async (ctx, args) => {
     const item = await ctx.runQuery(internal.libraryTranscripts.loadInternal, args);
     if (!item || item.kind !== "video") return;
+    // The very same file brought in before has its look copied (sameFiles.ts), and
+    // startLook then finds nothing to do.
+    if (item.uploadId) await reuseKnownWork(ctx, item.uploadId);
     const url = await readLink(ctx, item);
     if (!url) return;
     await ctx.runMutation(internal.broll.startLook, { itemId: item._id, mediaUrl: url });
@@ -598,7 +602,7 @@ export const loadMatch = internalQuery({
         height: details?.height ?? 0,
         wordsFile: heard.wordsFile,
         segments: known ? null : heard.segments,
-        words: known?.words ?? null,
+        words: known ? splitWords(known.words) : null,
         planned:
           plan?.find((one) => sourceKey(one.source) === sourceKey(heard.url))?.cutaways ?? null,
       });

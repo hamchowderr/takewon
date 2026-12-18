@@ -71,6 +71,12 @@ export interface StepDefinition<TInput extends z.ZodObject = z.ZodObject> {
    */
   startInputs?: Record<string, "file_name">;
   /**
+   * Settings filled, file by file, from the clip each file was cut as when they are left
+   * empty: "clip_title" is the title Best Moments gave that clip. Filled before
+   * `startInputs`, so a clip's own title wins over the name of the run's file.
+   */
+  clipInputs?: Record<string, "clip_title">;
+  /**
    * File settings whose length, picture size and sound are read from the toolkit just
    * before the request is built, so the request can fit them exactly. `toRequest` gets
    * what was read, by setting name.

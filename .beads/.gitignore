@@ -89,3 +89,7 @@ cc-task-map.json
 interactions.jsonl.lock
 # Repo-specific entries kept from the previous file
 issues.jsonl
+
+# Added by bd (missing required patterns)
+http_target.json
+http_local_metadata.json

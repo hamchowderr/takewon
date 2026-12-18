@@ -35,6 +35,21 @@ export async function notifyDesktop(title: string, body: string): Promise<void> 
   }
 }
 
+/**
+ * Writes a line into the desktop app's own log file, beside its record of each part sent,
+ * so a failed upload leaves a trace on the computer. Nothing outside the app, and never
+ * throws: an older app without a log file just skips it.
+ */
+export async function logOnDesktop(level: "info" | "warn" | "error", message: string) {
+  const invoke = bridge();
+  if (!invoke) return;
+  try {
+    await invoke("write_log", { level, message });
+  } catch {
+    // An app from before the log file.
+  }
+}
+
 /** The unseen alerts count for the tray and the Dock or taskbar badge. */
 export async function setDesktopUnseen(count: number): Promise<void> {
   const invoke = bridge();

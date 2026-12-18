@@ -38,7 +38,7 @@ import { vStartArgs } from "convex-fair-queue";
 import { COULD_NOT_BRING_IN, onLinkJobFinished, shownFailure, siteOf } from "./links";
 import { onLookJobFinished } from "./looks";
 import { onStylePreviewJob } from "./stylePreviews";
-import { wordsForJob } from "./lib/disclosure";
+import { joinEachWords, wordsForJob } from "./lib/disclosure";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
 import { UploadLinkError, withUploadLinks } from "./storage";
 import { GoogleSignInError, googleMeetDownloadHeaders } from "./googleMeet";
@@ -407,7 +407,7 @@ export const dispatch = internalAction({
           webhookUrl: webhookUrl.toString(),
           id: job._id,
           signal: AbortSignal.timeout(120_000),
-          words,
+          words: words && joinEachWords(words),
         },
       )) as { code?: number; job_id?: string; response?: unknown; message?: string } | null;
 
@@ -733,12 +733,7 @@ export const loadForAsking = internalQuery({
     if (!job || job.status !== "running" || !job.toolkitJobId) return null;
     const connection = await ctx.db.get(job.connectionId);
     if (!connection) return null;
-    // A step keeping a paid creator's disclosure gets the words heard in its videos.
-    const step = getStep(job.stepId);
-    const words = step?.readsWords
-      ? await wordsForJob(ctx, job.organizationId, step, job.input)
-      : undefined;
-    return { job, connection, words };
+    return { job, connection };
   },
 });
 

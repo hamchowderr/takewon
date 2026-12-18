@@ -49,6 +49,8 @@ function fakeApp(failing: Set<number> = new Set()) {
       case "forget_upload":
         records.delete(a.uploadId);
         return null;
+      case "write_log":
+        return null;
       default:
         throw `unknown ${String(command)}`;
     }
@@ -144,5 +146,36 @@ describe("sending a file straight from disk in the desktop app", () => {
       1, 2, 3, 4,
     ]);
     expect(app.records.size).toBe(0);
+  });
+});
+
+describe("the desktop app's log file", () => {
+  const lines = (invoke: ReturnType<typeof fakeApp>["invoke"]) =>
+    invoke.mock.calls
+      .filter(([command]) => command === "write_log")
+      .map(([, args]) => args as { level: string; message: string });
+
+  test("the join of the parts is written down", async () => {
+    const app = fakeApp();
+    await sendFromDisk({ uploadId, uploadUrl: null, parts: PLAN }, FILE, () => {}, backend());
+    expect(lines(app.invoke)).toEqual([
+      { level: "info", message: "upload u1 joining 4 parts" },
+      { level: "info", message: "upload u1 joined" },
+    ]);
+  });
+
+  test("a join that fails is written down with the reason", async () => {
+    const app = fakeApp();
+    const calls = backend();
+    calls.completeParts.mockRejectedValue(
+      Object.assign(new Error("x"), { data: { message: "The toolkit took too long to answer." } }),
+    );
+    await expect(
+      sendFromDisk({ uploadId, uploadUrl: null, parts: PLAN }, FILE, () => {}, calls),
+    ).rejects.toBeInstanceOf(StoppedUpload);
+    expect(lines(app.invoke)).toContainEqual({
+      level: "error",
+      message: "upload u1 join failed: The toolkit took too long to answer.",
+    });
   });
 });

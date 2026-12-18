@@ -17,9 +17,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useWakeLock } from "@/hooks/use-wake-lock";
-import { errorMessage, formatBytes } from "@/lib/catalog";
+import { formatBytes } from "@/lib/catalog";
 import { type DiskUpload, forgetDiskUpload, inDesktopApp, stoppedDiskUploads } from "@/lib/desktop";
 import {
+  type FailedUpload,
+  failureReason,
   pageSendables,
   pickSendables,
   type Sendable,
@@ -33,6 +35,7 @@ import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
 import type { UploadStyle } from "./upload-edit-style";
+import { FailedUploads } from "./failed-uploads";
 import { FromThisComputerButton } from "./from-this-computer";
 import { UploadingCard } from "./upload-media";
 import { UploadPanel } from "./upload-panel";
@@ -79,6 +82,8 @@ export function useUploader() {
 
   const input = useRef<HTMLInputElement>(null);
   const [inFlight, setInFlight] = useState<Record<string, InFlight>>({});
+  // Files that did not upload stay listed with the reason until sent again or dismissed.
+  const [failed, setFailed] = useState<FailedUpload[]>([]);
   const [dragging, setDragging] = useState(false);
   // Automations that run by themselves, unticked under On this upload for the files sent now.
   const [skipped, setSkipped] = useState<Id<"automations">[]>([]);
@@ -163,11 +168,39 @@ export function useUploader() {
       else {
         await removeUpload({ uploadId: id }).catch(() => null);
         refreshStopped();
-        toast.error(errorMessage(caught, `${record.name} did not upload.`));
+        const disk = {
+          path: record.path,
+          name: record.name,
+          size: record.size,
+          contentType: record.contentType,
+        };
+        failedOne({
+          key: `${record.name}-${Date.now()}`,
+          file: {
+            name: record.name,
+            type: record.contentType,
+            size: record.size,
+            go: (started, onProgress) => fromDisk.send(started, disk, onProgress),
+          },
+          reason: failureReason(caught),
+        });
       }
     } finally {
       setInFlight((current) => withoutUpload(current, id));
     }
+  }
+
+  function failedOne(upload: FailedUpload) {
+    setFailed((current) => [...current, upload]);
+  }
+
+  function dismiss(upload: FailedUpload) {
+    setFailed((current) => current.filter((one) => one.key !== upload.key));
+  }
+
+  function retry(upload: FailedUpload) {
+    dismiss(upload);
+    return sendAll([upload.file]);
   }
 
   async function drop(record: DiskUpload) {
@@ -199,6 +232,7 @@ export function useUploader() {
         });
       },
       onStopped: stoppedNotice,
+      onFailed: failedOne,
     });
   }
 
@@ -245,6 +279,9 @@ export function useUploader() {
     desktop,
     going,
     stopped,
+    failed,
+    retry,
+    dismiss,
     incoming,
     send,
     choose,
@@ -317,8 +354,8 @@ export function UploadDropArea({ uploader }: { uploader: Uploader }) {
  * Nothing shows when nothing is coming.
  */
 export function ComingIn({ uploader, className }: { uploader: Uploader; className?: string }) {
-  const { going, stopped, incoming, sending, desktop } = uploader;
-  if (!going.length && !stopped.length && !incoming.length) return null;
+  const { going, stopped, failed, incoming, sending, desktop } = uploader;
+  if (!going.length && !stopped.length && !failed.length && !incoming.length) return null;
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       {sending && (
@@ -328,6 +365,12 @@ export function ComingIn({ uploader, className }: { uploader: Uploader; classNam
             : "Keep this page open until your files finish sending. The screen stays on meanwhile."}
         </p>
       )}
+
+      <FailedUploads
+        failed={failed}
+        onRetry={(upload) => void uploader.retry(upload)}
+        onDismiss={uploader.dismiss}
+      />
 
       {stopped.length > 0 && (
         <section aria-label="Stopped uploads" className="flex flex-col gap-2">

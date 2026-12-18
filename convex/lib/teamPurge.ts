@@ -92,6 +92,7 @@ export const PURGE_TABLES: PurgeTable[] = [
   { table: "pickAnswers", index: "by_question" },
   { table: "pickedMoments", index: "by_source" },
   { table: "spokenWords", index: "by_source", batch: 10 },
+  { table: "screenMaps", index: "by_source", batch: 50 },
   { table: "speakerMasks", index: "by_source", batch: 10 },
   { table: "alerts", index: "by_organization" },
   { table: "chatAlertMessages", index: "by_organization" },

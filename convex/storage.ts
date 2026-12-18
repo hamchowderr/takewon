@@ -33,6 +33,7 @@ import {
   bucketForFile,
   bucketOf,
   completeParts,
+  keyExists,
   presign,
   presignMany,
   signParts,
@@ -43,6 +44,7 @@ import {
 } from "./lib/bucket";
 import { addUploadToLibrary, deleteLibraryItem } from "./lib/library";
 import { freeUploadKey } from "./lib/uploadKeys";
+import { reuseKnownWork } from "./sameFiles";
 import { fileDetailsValidator } from "./tables/validators";
 
 const UPLOAD_LINK_SECONDS = 60 * 60;
@@ -334,7 +336,13 @@ export async function joinPartsOf(
       message: "Every part has to be sent before the file can be put together.",
     });
   }
-  await completeParts(bucket, upload.key, partsUploadId, parts);
+  try {
+    await completeParts(bucket, upload.key, partsUploadId, parts);
+  } catch (error) {
+    // A join that outlasted the request may still have finished, and asking again then
+    // finds the parts gone: a file already whole in the bucket counts as joined.
+    if (!(await keyExists(bucket, upload.key).catch(() => false))) throw error;
+  }
   await ctx.runMutation(internal.storage.partsJoined, { uploadId: upload._id });
 }
 
@@ -762,6 +770,9 @@ export const readDetails = internalAction({
     } catch {
       // Details are a help, not a need: the upload is fine without them.
     }
+    // The very same file brought in before: its words are copied, not heard again, before
+    // any automation starts on it.
+    await reuseKnownWork(ctx, upload._id);
     // A video brought in from a link to copy its look is studied now.
     if (upload.source === "link") {
       await ctx.runMutation(internal.links.detailsRead, { uploadId: upload._id });
