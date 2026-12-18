@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
-import { requireMember } from "./lib/teamAuthz";
+import { requireMember } from "./lib/authz";
 import { sendSwitch, setSendSwitch } from "./lib/driveSend";
 import { bucketOf, presign } from "./lib/bucket";
 import {

@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalAction, mutation, query } from "./_generated/server";
-import { requireMember } from "./lib/teamAuthz";
+import { requireMember } from "./lib/authz";
 import { latestOnTeam, requireConnection, teamConnections } from "./lib/connections";
 import { decryptSecret, randomHex } from "./lib/crypto";
 import { type DriveItem, pickRecording, RENEW_WATCH_MS, WATCH_MS } from "./lib/microsoft";
