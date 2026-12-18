@@ -333,8 +333,8 @@ The agent's own schedules ask the dashboard before each fire (`packages/agent/sr
 Operator commands:
 
 ```bash
-npx convex run trial:markPaid '{"organizationId":"..."}'
-npx convex run trial:extend '{"organizationId":"...","days":2}'
+npx convex run team/trial:markPaid '{"organizationId":"..."}'
+npx convex run team/trial:extend '{"organizationId":"...","days":2}'
 npx convex run automations/blocks:blockTeam '{"organizationId":"...","reason":"..."}'
 npx convex run automations/blocks:unblockTeam '{"organizationId":"..."}'
 npx convex run automations/blocks:blockUser '{"email":"someone@example.com"}'   # also signs them out everywhere

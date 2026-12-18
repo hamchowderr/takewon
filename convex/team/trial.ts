@@ -165,7 +165,7 @@ export const begin = internalMutation({
 
 /**
  * For the operator, once a team has bought:
- * `npx convex run trial:markPaid '{"organizationId":"..."}'`. The trial stops limiting it.
+ * `npx convex run team/trial:markPaid '{"organizationId":"..."}'`. The trial stops limiting it.
  */
 export const markPaid = internalMutation({
   args: { organizationId: v.string() },
@@ -190,7 +190,7 @@ export const markPaid = internalMutation({
 
 /**
  * For the operator, to give a team more time:
- * `npx convex run trial:extend '{"organizationId":"...","days":2}'`. Counts from now when
+ * `npx convex run team/trial:extend '{"organizationId":"...","days":2}'`. Counts from now when
  * the trial has already ended, so the team really gets the days.
  */
 export const extend = internalMutation({

@@ -61,7 +61,7 @@ test.beforeAll(async ({ browser }) => {
   customer = await signUp(browser, "Rosa Lin", CUSTOMER, "Lin Studio");
   operator = await signUp(browser, "Opal Grant", OPERATOR, "Back Office");
   // Only a confirmed address counts as the operator; these tests don't confirm by email.
-  execSync("npx convex run access:confirmExistingEmails", { stdio: "ignore" });
+  execSync("npx convex run team/access:confirmExistingEmails", { stdio: "ignore" });
 });
 
 test.afterAll(async () => {

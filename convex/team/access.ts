@@ -256,7 +256,7 @@ export const scheduledTurn = internalMutation({
  * For the operator, once, when an existing copy turns email confirmation on (switching to
  * the hosted edition does by itself): everyone who already has an account is marked
  * confirmed, so nobody is locked out. New sign-ups still confirm theirs.
- * `npx convex run access:confirmExistingEmails` until it answers `done: true`.
+ * `npx convex run team/access:confirmExistingEmails` until it answers `done: true`.
  */
 export const confirmExistingEmails = internalMutation({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },

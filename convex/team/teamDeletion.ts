@@ -258,7 +258,7 @@ export const status = internalQuery({
 
 /**
  * Takes away the data of a team that was deleted before deleting a team did (it was left
- * behind). For the operator: `npx convex run teamDeletion:cleanUpLeftovers`, with the
+ * behind). For the operator: `npx convex run team/teamDeletion:cleanUpLeftovers`, with the
  * team's id. Refuses a team that still exists.
  */
 export const cleanUpLeftovers = internalMutation({
