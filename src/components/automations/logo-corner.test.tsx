@@ -28,11 +28,16 @@ describe("the Add a logo step", () => {
     expect(screen.getByRole("combobox", { name: /Corner/ }).textContent).toContain(
       "Default (top right)",
     );
-    expect(screen.getByText(/Top right unless you pick another corner/)).toBeTruthy();
+    expect(screen.getByText(/Top right unless you pick another place/)).toBeTruthy();
   });
 
   test("shows the corner a team picked", () => {
     logoPanel({ corner: "bottom left" });
     expect(screen.getByRole("combobox", { name: /Corner/ }).textContent).toContain("bottom left");
+  });
+
+  test("shows a logo centred on the bottom edge", () => {
+    logoPanel({ corner: "bottom middle" });
+    expect(screen.getByRole("combobox", { name: /Corner/ }).textContent).toContain("bottom middle");
   });
 });

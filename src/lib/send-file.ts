@@ -15,6 +15,7 @@ import {
   type DiskFile,
   type DiskUpload,
   forgetDiskUpload,
+  logOnDesktop,
   sendFileFromDisk,
   sendPartFromDisk,
 } from "@/lib/desktop";
@@ -41,6 +42,11 @@ export const PARTS_AT_ONCE = 4;
 export const TRIES_PER_PART = 3;
 /** Parts signed per request. */
 const SIGN_BATCH = 100;
+/**
+ * Tries at putting the parts together. Joining a big file can outlast one request; asking
+ * again is safe, as the backend checks whether the file is already whole.
+ */
+export const TRIES_TO_JOIN = 3;
 
 export const NO_ETAG_MESSAGE =
   "Your bucket's CORS rule has to expose the ETag header for big files to upload.";
@@ -212,7 +218,30 @@ export async function sendStartedUpload(
     throw failed;
   }
   etags.sort((a, b) => a.partNumber - b.partNumber);
-  await calls.completeParts({ uploadId: started.uploadId, parts: etags });
+  await joinParts(started.uploadId, etags, Boolean(source.canCarryOn), calls, wait);
+}
+
+/**
+ * Asks the bucket to join the parts, a few times. Every part is in the bucket by then, so a
+ * file from disk that still can't be joined stops (StoppedUpload) and can try again later.
+ */
+async function joinParts(
+  uploadId: Id<"uploads">,
+  parts: { partNumber: number; etag: string }[],
+  canCarryOn: boolean,
+  calls: PartsCalls,
+  wait: (ms: number) => Promise<void>,
+): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await calls.completeParts({ uploadId, parts });
+      return;
+    } catch (caught) {
+      if (attempt < TRIES_TO_JOIN) await wait(5000 * attempt);
+      else if (canCarryOn) throw new StoppedUpload(caught);
+      else throw caught;
+    }
+  }
 }
 
 /**
@@ -263,12 +292,27 @@ async function sendRecorded(
     done: record.parts,
     canCarryOn: true,
   };
+  // The join is the page's step, so it is written to the app's log beside the parts.
+  const logged: PartsCalls = {
+    ...calls,
+    completeParts: async (args) => {
+      void logOnDesktop("info", `upload ${uploadId} joining ${args.parts.length} parts`);
+      try {
+        const joined = await calls.completeParts(args);
+        void logOnDesktop("info", `upload ${uploadId} joined`);
+        return joined;
+      } catch (caught) {
+        void logOnDesktop("error", `upload ${uploadId} join failed: ${describe(caught)}`);
+        throw caught;
+      }
+    },
+  };
   try {
     await sendStartedUpload(
       { uploadId, uploadUrl: null, parts: record.plan },
       source,
       onProgress,
-      calls,
+      logged,
     );
   } catch (caught) {
     // Dropped (not stopped): there is nothing left to carry on.
@@ -346,6 +390,24 @@ export function withoutUpload<T>(inFlight: Record<string, T>, id: string): Recor
 
 type InFlight = Record<string, { name: string; percent: number }>;
 
+/** A file that did not upload, kept on screen with the reason so it can be sent again. */
+export type FailedUpload = { key: string; file: Sendable; reason: string };
+
+/** An error as one line for the log, with the backend's own words when it gave them. */
+function describe(caught: unknown): string {
+  const said = (caught as { data?: { message?: unknown } } | null)?.data?.message;
+  if (typeof said === "string") return said;
+  return caught instanceof Error ? caught.message : String(caught);
+}
+
+/** Why a file did not upload, in words a person can act on. */
+export function failureReason(caught: unknown): string {
+  return errorMessage(
+    caught,
+    "The upload was refused. Check your bucket's CORS rule allows PUT from this site.",
+  );
+}
+
 /** How a screen sends files: its own start and finish calls, and what it says afterwards. */
 export type SendSteps = {
   start: (file: Sendable) => Promise<StartedUpload>;
@@ -355,6 +417,9 @@ export type SendSteps = {
   onSent: () => void;
   // Stopped part way from disk: the upload is kept, to carry on from where it got to.
   onStopped: (name: string) => void;
+  // Did not upload: the screen keeps the file with the reason and a way to try again.
+  // Without it, a notice says so.
+  onFailed?: (failed: FailedUpload) => void;
 };
 
 /** Sends files one at a time, showing each one's progress until it is done. */
@@ -372,19 +437,22 @@ async function sendOne(file: Sendable, steps: SendSteps) {
     show(id, 0);
     await file.go(started, (percent) => show(id, percent));
     await steps.finish(id);
+    void logOnDesktop("info", `upload ${id} ready: ${file.name}`);
     steps.onSent();
   } catch (caught) {
     if (caught instanceof StoppedUpload) {
+      void logOnDesktop("warn", `upload ${uploadId} stopped: ${file.name}: ${describe(caught)}`);
       steps.onStopped(file.name);
       return;
     }
-    if (uploadId) await steps.remove(uploadId);
-    toast.error(
-      errorMessage(
-        caught,
-        `${file.name} did not upload. Check your bucket's CORS rule allows PUT from this site.`,
-      ),
+    void logOnDesktop(
+      "error",
+      `upload ${uploadId ?? "not started"} failed: ${file.name} (${file.size} bytes): ${describe(caught)}`,
     );
+    if (uploadId) await steps.remove(uploadId).catch(() => null);
+    const reason = failureReason(caught);
+    if (steps.onFailed) steps.onFailed({ key: `${file.name}-${Date.now()}`, file, reason });
+    else toast.error(`${file.name} did not upload. ${reason}`);
   } finally {
     const id = uploadId;
     if (id) steps.setInFlight((current) => withoutUpload(current, id));

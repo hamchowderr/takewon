@@ -23,6 +23,7 @@ import { videoCut } from "./video/cut";
 import { videoCutout } from "./video/cutout";
 import { videoMotion } from "./video/motion";
 import { videoReframe } from "./video/reframe";
+import { videoScreens } from "./video/screens";
 import { videoSplit } from "./video/split";
 import { videoSyncCheck } from "./video/sync-check";
 import { videoThumbnail } from "./video/thumbnail";
@@ -61,6 +62,7 @@ export const hiddenSteps = [
   mediaLook,
   videoCutout,
   videoMotion,
+  videoScreens,
   videoSyncCheck,
 ] as const;
 
@@ -89,6 +91,7 @@ export {
   videoCutout,
   videoMotion,
   videoReframe,
+  videoScreens,
   videoSplit,
   videoSyncCheck,
   videoThumbnail,
