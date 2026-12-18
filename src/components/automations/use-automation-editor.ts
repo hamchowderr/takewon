@@ -10,7 +10,6 @@ import {
   canonical,
   copySteps,
   exportAutomation,
-  FAILURE_WAY,
   newNodeId,
   type Operation,
   OperationError,
@@ -56,14 +55,11 @@ import {
   triggerNodes,
   triggerSetOf,
 } from "./editor-triggers";
+import { shownEdgesOf, shownNodesOf } from "./editor-shown";
 import { useEditorActions } from "./use-editor-actions";
-import { canvasEdge } from "./flow-layout";
 import { FIT_VIEW } from "./flow-edge";
-import { flowEdge } from "./flow-layout";
-import { lastNodeIds } from "./flow-layout";
-import { openWaysOf } from "./flow-layout";
+import { canvasEdge } from "./flow-layout";
 import { savedEdge } from "./flow-layout";
-import { triggerEdges } from "./flow-layout";
 
 const EMPTY_BRAND: Brand = {};
 const EMPTY_MUSIC: { name: string; file: string }[] = [];
@@ -212,42 +208,10 @@ export function useAutomationEditor(automation: Loaded) {
   // What each trigger starts, for its lines and for the "+" on one that starts nothing.
   const starts = useMemo(() => startsByTrigger(draft), [draft]);
 
-  // Each step nothing follows offers a "+" to carry on from it, and so does each way out
-  // of an If that nothing hangs off yet.
-  const shownNodes = useMemo(() => {
-    const last = lastNodeIds(
-      stepNodes.map((node) => node.id),
-      edges,
-    );
-    const open = openWaysOf(draft.nodes, draft.edges);
-    return nodes.map((node) => {
-      if (node.type === "trigger") {
-        const idle = starts.size > 1 && (starts.get(node.id)?.length ?? 0) === 0;
-        return idle === Boolean(node.data.idle) ? node : { ...node, data: { ...node.data, idle } };
-      }
-      if (node.type !== "step") return node;
-      // While a run goes, each step it has reached shows how it is doing.
-      const now = running.steps.get(node.id);
-      return {
-        ...node,
-        data: {
-          ...node.data,
-          last: last.has(node.id),
-          openWays: open.get(node.id),
-          status: now?.status,
-          jobCount: now?.jobCount,
-          note: now?.note,
-          failWay: draft.edges.some(
-            (edge) => edge.source === node.id && edge.branch === FAILURE_WAY,
-          )
-            ? ("used" as const)
-            : node.selected
-              ? ("offered" as const)
-              : undefined,
-        },
-      };
-    });
-  }, [nodes, stepNodes, edges, draft, running.steps, starts]);
+  const shownNodes = useMemo(
+    () => shownNodesOf({ nodes, stepNodes, edges, draft, runningSteps: running.steps, starts }),
+    [nodes, stepNodes, edges, draft, running.steps, starts],
+  );
 
   // The line a new step is being put on, when it was started from a plus on a line.
   const [insertOn, setInsertOn] = useState<{ source: string; target: string } | null>(null);
@@ -421,21 +385,7 @@ export function useAutomationEditor(automation: Loaded) {
   }
 
   const shownEdges = useMemo(
-    () => [
-      ...triggerEdges(
-        stepNodes.map((node) => node.id),
-        edges,
-        starts.size > 1 ? starts : undefined,
-      )
-        // A trigger's line follows what it starts: it is not dragged to another step.
-        .map((edge) => ({ ...edge, reconnectable: false }))
-        .map((edge) => (chosenStarts.has(edge.id) ? { ...edge, selected: true } : edge)),
-      ...edges.map((edge) => ({
-        ...flowEdge(edge),
-        // The line into the step a run is on moves.
-        animated: running.steps.get(edge.target)?.status === "running",
-      })),
-    ],
+    () => shownEdgesOf({ stepNodes, edges, runningSteps: running.steps, starts, chosenStarts }),
     [stepNodes, edges, running.steps, starts, chosenStarts],
   );
 

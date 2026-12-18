@@ -1,232 +1,53 @@
 "use client";
 
-import { api } from "@convex/_generated/api";
-import type { Id } from "@convex/_generated/dataModel";
-import {
-  type AutomationEdge,
-  type AutomationNode,
-  dollarsText,
-  FAILURE_WAY,
-  failsOver,
-  waitsForRun,
-} from "@takewon/automation-core";
-import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { ArrowUpRight, Check, MessagesSquare, Workflow, X } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type AutomationNode } from "@takewon/automation-core";
+import { Check, X } from "lucide-react";
+import { useState } from "react";
 
-import { OutputNamesProvider, useFileName } from "@/components/jobs/media-preview";
+import { OutputNamesProvider } from "@/components/jobs/media-preview";
 
 import { FailureText } from "@/components/failure-text";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 import { nodeTitle, RUN_TRIGGER_LABELS } from "@/lib/automations";
-import { formatDuration } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
 import { AgentFiles } from "./agent-files";
 import { AgentHistory } from "./agent-history";
 import { AgentTestResult } from "./agent-test-result";
-import { AgentToolAskCard, type ToolDecision } from "./agent-tool-ask";
+import { AgentToolAskCard } from "./agent-tool-ask";
 import { ApprovalWaitingNote, decidedSentence } from "./approval-status.paid";
 import { type WordFix, WordFixes } from "./word-fixes";
-import { RunStatusBadge, shownStatus } from "./run-status";
 import { StepFacts, StepFiles } from "./step-files";
 import { StepLog } from "./step-log";
-import { showsFiles, stepSentence, until } from "./step-sentence";
+import { until } from "./step-sentence";
 import { nodeLook } from "./node-look";
 import { RUN_TRIGGER_ICONS } from "./node-look";
-import { TRIGGER_ID } from "./node-look";
 import { TRIGGER_TINT } from "./node-look";
 
-export type RunDetails = NonNullable<FunctionReturnType<typeof api.runs.get>>;
-type RunStep = RunDetails["steps"][number];
+import {
+  filesMadeBy,
+  ReviewLink,
+  RetryNotes,
+  Row,
+  rowSentence,
+  StartedRunLink,
+  StepAside,
+} from "./run-step-row";
+import {
+  aiLine,
+  inCanvasOrder,
+  type OnDecide,
+  passedAlong,
+  receivedBy,
+  type RunDetails,
+  type RunStep,
+  tally,
+} from "./run-steps-data";
 
-/** Counts down to a step's next try. */
-function RetryCountdown({ at }: { at: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const left = at - now;
-  return <>{left > 0 ? `in ${formatDuration(left)}` : "now"}</>;
-}
-
-/** Points to the room an approval step opened, where the team can watch and comment first. */
-function ReviewLink({ runStepId }: { runStepId: Id<"runSteps"> }) {
-  const reviewId = useQuery(api.reviews.forStep, { runStepId });
-  if (!reviewId) return null;
-  return (
-    <Button asChild size="sm" variant="outline">
-      <Link href={`/review/${reviewId}`} transitionTypes={["nav-forward"]}>
-        <MessagesSquare />
-        Open the review room
-      </Link>
-    </Button>
-  );
-}
-
-/**
- * What went along each line of a run, by "source>target": the files a finished step handed
- * on that way (for an If, only those that left by that way out), and the starting file
- * for lines from the trigger. Lines whose step has not finished are left out.
- */
-export function passedAlong(run: {
-  trigger: unknown;
-  edges: { source: string; target: string; branch?: string }[];
-  nodes: { id: string }[];
-  steps: {
-    nodeId: string;
-    status: string;
-    outputs: string[];
-    branches?: Record<string, string[]>;
-  }[];
-}): Map<string, string[]> {
-  const byNode = new Map(run.steps.map((step) => [step.nodeId, step]));
-  const passed = new Map<string, string[]>();
-  for (const edge of run.edges) {
-    const from = byNode.get(edge.source);
-    // A step that failed hands the files it was given to its way for when it fails.
-    if (from?.status === "failed" && edge.branch === FAILURE_WAY) {
-      passed.set(`${edge.source}>${edge.target}`, from.outputs);
-      continue;
-    }
-    if (from?.status !== "done" || edge.branch === FAILURE_WAY) continue;
-    const files = from.branches
-      ? edge.branch
-        ? (from.branches[edge.branch] ?? [])
-        : Object.values(from.branches).flat()
-      : from.outputs;
-    passed.set(`${edge.source}>${edge.target}`, files);
-  }
-  // A run started with several files (a webhook's `files`) hands on all of them.
-  const { file_url: fileUrl, files } = (run.trigger ?? {}) as {
-    file_url?: unknown;
-    files?: unknown;
-  };
-  const listed = Array.isArray(files)
-    ? files.filter((url): url is string => typeof url === "string" && url !== "")
-    : [];
-  const starting =
-    listed.length > 0 ? listed : typeof fileUrl === "string" && fileUrl ? [fileUrl] : [];
-  const fed = new Set(run.edges.map((edge) => edge.target));
-  for (const node of run.nodes) {
-    if (fed.has(node.id)) continue;
-    passed.set(`${TRIGGER_ID}>${node.id}`, starting);
-  }
-  return passed;
-}
-
-/** The files that reached a step, from every line into it. */
-function receivedBy(nodeId: string, passed: Map<string, string[]>): string[] {
-  return [...passed].flatMap(([key, files]) => (key.endsWith(`>${nodeId}`) ? files : []));
-}
-
-/** "a.mp4, b.mp4 and 3 more". */
-function fileList(files: string[], nameOf: (url: string) => string): string {
-  const names = files.slice(0, 2).map(nameOf);
-  return files.length > 2
-    ? `${names.join(", ")} and ${files.length - 2} more`
-    : names.join(" and ");
-}
-
-/** Puts steps in the order the canvas reads, left to right and then top to bottom. */
-function inCanvasOrder(nodes: AutomationNode[]): AutomationNode[] {
-  return [...nodes].sort((a, b) => a.position.x - b.position.x || a.position.y - b.position.y);
-}
-
-/** "3 done, 1 skipped": the run at a glance. */
-function tally(steps: RunStep[]): string {
-  const words: [string, string][] = [
-    ["done", "done"],
-    ["running", "running"],
-    ["waiting_approval", "waiting for approval"],
-    ["failed", "failed"],
-    ["skipped", "skipped"],
-    ["pending", "not reached"],
-  ];
-  return words
-    .map(([status, word]) => [steps.filter((step) => step.status === status).length, word] as const)
-    .filter(([count]) => count > 0)
-    .map(([count, word]) => `${count} ${word}`)
-    .join(", ");
-}
-
-type OnDecide = (runStepId: Id<"runSteps">, approved: boolean, decision?: ToolDecision) => void;
-
-/**
- * The steps a step joining others is still waiting for, by title: only while it waits and
- * some, not all, of the steps into it have finished.
- */
-export function waitingForOf(
-  node: { id: string },
-  step: { status: string },
-  run: Pick<RunDetails, "edges" | "nodes">,
-  byNode: Map<string, { status: string }>,
-): string[] {
-  if (step.status !== "pending") return [];
-  const sources = (run.edges as AutomationEdge[])
-    .filter((edge) => edge.target === node.id)
-    .map((edge) => edge.source);
-  const unfinished = sources.filter((source) =>
-    ["pending", "running", "waiting_approval"].includes(byNode.get(source)?.status ?? ""),
-  );
-  if (sources.length < 2 || unfinished.length === sources.length) return [];
-  return unfinished.flatMap((source) => {
-    const other = run.nodes.find((candidate) => candidate.id === source);
-    return other ? [nodeTitle(other as AutomationNode)] : [];
-  });
-}
-
-/** Only what the step made: not what it handed on while off or after failing. */
-function filesMadeBy(node: AutomationNode, step: RunStep): string[] {
-  const makes = showsFiles(node) || (node.kind === "automation" && waitsForRun(node));
-  return makes && !node.off && step.status !== "failed" ? step.outputs : [];
-}
-
-/** How long a step took; under a second says nothing worth reading, so it is left out. */
-function tookText(step: RunStep): string | null {
-  if (!step.startedAt || !step.finishedAt) return null;
-  const took = step.finishedAt - step.startedAt;
-  return took >= 1000 ? formatDuration(took) : null;
-}
-
-/** A step's next try, counting down, or how many tries it used. */
-function RetryNotes({ step, retryLimit }: { step: RunStep; retryLimit: number }) {
-  if (step.retryAt && step.status === "running") {
-    return (
-      <div data-retry="waiting" className="flex flex-col gap-0.5 text-sm">
-        <p className="font-medium tabular-nums">
-          Trying again <RetryCountdown at={step.retryAt} />, try {step.retries + 1} of{" "}
-          {Math.max(retryLimit, step.retries) + 1}
-        </p>
-        {step.retryError && (
-          <FailureText
-            className="text-muted-foreground"
-            lead="The last try failed: "
-            text={step.retryError}
-          />
-        )}
-      </div>
-    );
-  }
-  if (step.retries === 0 || step.retryAt || step.status === "skipped") return null;
-  const tries = step.retries + 1;
-  const words =
-    step.status === "done"
-      ? `Worked on try ${tries}.`
-      : step.status === "failed"
-        ? `Gave up after ${tries} tries.`
-        : `On try ${tries}.`;
-  return (
-    <p data-retry="used" className="text-muted-foreground text-sm">
-      {words}
-    </p>
-  );
-}
+export { aiLine, passedAlong, type RunDetails, waitingForOf } from "./run-steps-data";
+export { StartedRunLink } from "./run-step-row";
 
 /** Who decided an approval, once the step is done (or failed on a person's no). */
 function DecidedNote({ step }: { step: RunStep }) {
@@ -334,38 +155,6 @@ function AgentParts({
     <>
       <AgentTestResult step={step} toolsInput={node.input.tools} />
       <AgentHistory step={step} toolsInput={node.input.tools} />
-    </>
-  );
-}
-
-/** The line under a step's title: what it waits for, or what it did. */
-function rowSentence(
-  node: AutomationNode,
-  step: RunStep,
-  run: RunDetails,
-  byNode: Map<string, RunStep>,
-): string {
-  const waitingFor = waitingForOf(node, step, run, byNode);
-  if (waitingFor.length > 0) return `Waiting for ${waitingFor.join(" and ")} to finish.`;
-  return stepSentence(node, step, run.status, failsOver(node.id, run.edges as AutomationEdge[]));
-}
-
-/** What a step spent on AI, how long it took and its status, beside its title. */
-function StepAside({ step }: { step: RunStep }) {
-  const took = tookText(step);
-  return (
-    <>
-      {step.aiSpent ? (
-        <span
-          data-ai-spent="step"
-          className="tabular-nums"
-          title="What this step spent asking the AI"
-        >
-          AI {dollarsText(step.aiSpent)}
-        </span>
-      ) : null}
-      {took && <span className="tabular-nums">{took}</span>}
-      <RunStatusBadge status={shownStatus(step)} />
     </>
   );
 }
@@ -528,118 +317,5 @@ export function RunSteps({
         </ol>
       </section>
     </OutputNamesProvider>
-  );
-}
-
-/**
- * What the run spent asking the AI, beside its limit when the team set one: "AI $0.12 of
- * $1.00". Nothing for a run that asked nothing and has no limit.
- */
-export function aiLine(run: { aiSpent?: number; aiLimit?: number | null }): string | null {
-  const spent = run.aiSpent ?? 0;
-  const limit = run.aiLimit ?? null;
-  if (spent === 0 && limit === null) return null;
-  return limit === null
-    ? `AI ${dollarsText(spent)}`
-    : `AI ${dollarsText(spent)} of ${dollarsText(limit)}`;
-}
-
-/** A link to a run another run started, or was started by. */
-export function StartedRunLink({
-  run,
-  lead = "Run of",
-}: {
-  run: RunDetails["startedRuns"][number];
-  lead?: string;
-}) {
-  return (
-    <Link
-      href={`/automations/${run.automationId}/runs/${run.runId}`}
-      className="hover:bg-muted -mx-1 inline-flex w-fit items-center gap-2 rounded-md px-1 py-0.5 text-sm"
-      data-run-link={run.runId}
-    >
-      <Workflow className="text-muted-foreground size-4" aria-hidden="true" />
-      <span>
-        {lead} <span className="font-medium">{run.automationName}</span>
-      </span>
-      <RunStatusBadge status={run.status} />
-      <ArrowUpRight className="text-muted-foreground size-3.5" aria-hidden="true" />
-    </Link>
-  );
-}
-
-/** One line of the run: an icon on the thread that joins the steps, what happened, and any detail below. */
-function Row({
-  stepId,
-  icon,
-  title,
-  sentence,
-  got,
-  aside,
-  quiet = false,
-  marked = false,
-  last = false,
-  children,
-}: {
-  stepId?: string;
-  icon: React.ReactNode;
-  title: string;
-  sentence: React.ReactNode;
-  /** The files that reached the step. */
-  got?: string[];
-  aside: React.ReactNode;
-  quiet?: boolean;
-  marked?: boolean;
-  last?: boolean;
-  children?: React.ReactNode;
-}) {
-  const nameOf = useFileName();
-  return (
-    <li
-      data-step={stepId}
-      data-marked={marked || undefined}
-      className={cn(
-        "relative grid scroll-mt-24 grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 px-4 py-2.5 transition-colors duration-500",
-        marked && "bg-primary/5",
-      )}
-    >
-      {!last && (
-        <span
-          aria-hidden="true"
-          className="bg-border absolute top-[2.875rem] -bottom-2.5 left-[2.125rem] w-px -translate-x-1/2"
-        />
-      )}
-      <span
-        className={cn(
-          "bg-background relative grid size-9 place-items-center rounded-lg shadow-xs",
-          quiet && "opacity-50",
-        )}
-      >
-        {icon}
-      </span>
-      <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
-          <div className={cn("grid min-w-0 flex-1", quiet && "opacity-60")}>
-            <h3 className="truncate text-sm font-medium">{title}</h3>
-            {got && got.length > 0 && (
-              <p
-                className="text-muted-foreground truncate text-xs"
-                data-got
-                title={got.map(nameOf).join(", ")}
-              >
-                Got {fileList(got, nameOf)}
-              </p>
-            )}
-            <p className="text-muted-foreground text-sm" data-note>
-              {sentence}
-            </p>
-          </div>
-          <div className="text-muted-foreground flex shrink-0 items-center gap-3 text-xs">
-            {aside}
-          </div>
-        </div>
-        {children}
-      </div>
-    </li>
   );
 }
