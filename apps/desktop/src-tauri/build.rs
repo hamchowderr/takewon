@@ -28,6 +28,7 @@ fn main() {
             "send_part",
             "stopped_uploads",
             "forget_upload",
+            "write_log",
             "choose_folder",
             "watch_folder",
             "watched_folders",

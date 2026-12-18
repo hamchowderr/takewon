@@ -459,12 +459,7 @@ export const loadForAsking = internalQuery({
     if (!job || job.status !== "running" || !job.toolkitJobId) return null;
     const connection = await ctx.db.get(job.connectionId);
     if (!connection) return null;
-    // A step keeping a paid creator's disclosure gets the words heard in its videos.
-    const step = getStep(job.stepId);
-    const words = step?.readsWords
-      ? await wordsForJob(ctx, job.organizationId, step, job.input)
-      : undefined;
-    return { job, connection, words };
+    return { job, connection };
   },
 });
 

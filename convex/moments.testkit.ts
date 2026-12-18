@@ -42,6 +42,11 @@ export const SEGMENTS = segmentsOf(SENTENCES);
 
 export type Sent = { url: string; body: Record<string, unknown> };
 
+/** What the stand-in toolkit answers to /v1/video/screens: frames, or a refusal when null. */
+export const screens: {
+  answer: { every: number; frames: { time: number; kind: string }[] } | null;
+} = { answer: null };
+
 /** Where a /v1/ffmpeg/compose request starts its clip, from its -ss option. */
 function clipStart(body: Record<string, unknown>): number {
   const inputs = body.inputs as { options?: { option: string; argument?: unknown }[] }[];
@@ -72,6 +77,11 @@ export function fakeServers(
       if (url === WORDS_FILE) return new Response(JSON.stringify(SEGMENTS), { status: 200 });
       if (url.endsWith("/v1/media/metadata")) {
         return done({ duration: 40, width: 1920, height: 1080, fps: 30, has_audio: true });
+      }
+      if (url.endsWith("/v1/video/screens")) {
+        return screens.answer
+          ? done(screens.answer)
+          : new Response(JSON.stringify({ code: 400, message: "No picture" }), { status: 400 });
       }
       if (url.endsWith("/v1/media/transcribe")) {
         return done({ text: null, srt: null, segments: null, segments_url: WORDS_FILE });

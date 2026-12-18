@@ -149,14 +149,15 @@ test("example videos are studied and make the board", async ({ page }) => {
   await page.getByRole("checkbox", { name: "Crew interview reel.webm" }).click();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Example Videos.png`, fullPage: true });
   // The video's size is read just after it goes up; until then the study says to wait.
+  // A short clip can be studied before the next check, so the board counts as started too.
+  const studying = page.getByRole("status", { name: "Studying your videos" });
+  const colours = page.getByLabel("Colours");
   await expect(async () => {
-    await page.getByRole("button", { name: "Study my videos" }).click();
-    await expect(page.getByRole("status", { name: "Studying your videos" })).toBeVisible({
-      timeout: 3000,
-    });
+    const study = page.getByRole("button", { name: "Study my videos" });
+    if (await study.isVisible()) await study.click();
+    await expect(studying.or(colours)).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 60_000 });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/Studying Example Videos.png` });
-  const colours = page.getByLabel("Colours");
   await expect(colours).toBeVisible({ timeout: 180_000 });
   // The clip has no captions or grade, and no cuts in its 6 seconds: a medium pace, the one
   // thing it sets.

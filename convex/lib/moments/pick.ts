@@ -72,7 +72,7 @@ export async function answerAll(
 ) {
   // What the answers asked this time really cost, in micros.
   let spent = 0;
-  const answers: { url: string; answer: string }[] = [];
+  const answers: { url: string; answer: string; key: string }[] = [];
   try {
     for (const question of questions) {
       let answer = saved.get(question.key);
@@ -85,7 +85,7 @@ export async function answerAll(
           answers: [{ question: question.key, answer }],
         });
       }
-      answers.push({ url: question.url, answer });
+      answers.push({ url: question.url, answer, key: question.key });
     }
   } finally {
     if (questions.some(({ key }) => !saved.has(key))) {

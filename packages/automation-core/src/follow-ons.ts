@@ -81,6 +81,7 @@ const VIDEO_STEPS = new Set([
   "recipe-logo",
   "recipe-video-card",
   "recipe-blur-fill",
+  "recipe-hide-logo",
   "recipe-crop-vertical",
   "recipe-intro-outro",
   "recipe-background-music",
