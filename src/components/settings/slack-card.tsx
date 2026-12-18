@@ -96,8 +96,8 @@ function ReviewAlerts({
   canEdit: boolean;
 }) {
   const team = useActiveTeam();
-  const listChannels = useAction(api.slackReview.channels);
-  const setAlertChannel = useAction(api.slackReview.setAlertChannel);
+  const listChannels = useAction(api.integrations.slackReview.channels);
+  const setAlertChannel = useAction(api.integrations.slackReview.setAlertChannel);
   const {
     channels,
     saving,
@@ -185,9 +185,9 @@ function ReviewAlerts({
  */
 function MySlackLink({ linkedAt, oneClick }: { linkedAt: number | null; oneClick: boolean }) {
   const team = useActiveTeam();
-  const startLink = useMutation(api.slack.startLink);
-  const signInWithSlack = useMutation(api.slackOAuth.start);
-  const unlinkMe = useMutation(api.slack.unlinkMe);
+  const startLink = useMutation(api.integrations.slack.startLink);
+  const signInWithSlack = useMutation(api.integrations.slackOAuth.start);
+  const unlinkMe = useMutation(api.integrations.slack.unlinkMe);
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -267,10 +267,10 @@ function MySlackLink({ linkedAt, oneClick }: { linkedAt: number | null; oneClick
 
 export function SlackCard() {
   const team = useActiveTeam();
-  const slack = useQuery(api.slack.forTeam, { organizationId: team.id });
-  const connect = useAction(api.slack.connect);
-  const disconnect = useMutation(api.slack.disconnect);
-  const startSlack = useMutation(api.slackOAuth.start);
+  const slack = useQuery(api.integrations.slack.forTeam, { organizationId: team.id });
+  const connect = useAction(api.integrations.slack.connect);
+  const disconnect = useMutation(api.integrations.slack.disconnect);
+  const startSlack = useMutation(api.integrations.slackOAuth.start);
   useSlackResult();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<"save" | "remove" | null>(null);

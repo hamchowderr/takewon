@@ -268,7 +268,9 @@ export function AppSidebar({
   const inSettings = isSettingsPath(pathname);
   const team = useActiveTeam();
   // Teams on a toolkit run for them have no server to watch, so no Toolkit page.
-  const toolkitShown = useQuietQuery(api.toolkitHealth.shown, { organizationId: team.id });
+  const toolkitShown = useQuietQuery(api.integrations.toolkitHealth.shown, {
+    organizationId: team.id,
+  });
   const builder =
     toolkitShown === false ? navBuilder.filter((item) => item.url !== "/toolkit") : navBuilder;
   // Only whoever runs this copy sees the Platform Admin pages. "Platform" keeps them apart

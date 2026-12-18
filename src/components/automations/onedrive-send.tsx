@@ -13,8 +13,8 @@ import { CloudDriveSend } from "./cloud-drive-send";
  * Shows only once someone has connected OneDrive in Settings.
  */
 export function OneDriveSend({ automationId }: { automationId: Id<"automations"> }) {
-  const state = useQuery(api.oneDriveSend.forAutomation, { automationId });
-  const setSend = useMutation(api.oneDriveSend.setSend);
+  const state = useQuery(api.integrations.oneDriveSend.forAutomation, { automationId });
+  const setSend = useMutation(api.integrations.oneDriveSend.setSend);
   return (
     <CloudDriveSend
       drive="OneDrive"

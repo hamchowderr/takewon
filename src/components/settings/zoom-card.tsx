@@ -70,12 +70,12 @@ type Past = {
  */
 export function ZoomCard() {
   const team = useActiveTeam();
-  const zoom = useQuery(api.zoom.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.zoom.startLink);
-  const disconnect = useMutation(api.zoom.disconnect);
-  const setAutoImport = useMutation(api.zoom.setAutoImport);
-  const listPast = useAction(api.zoom.pastRecordings);
-  const bringIn = useAction(api.zoom.bringIn);
+  const zoom = useQuery(api.integrations.zoom.forTeam, { organizationId: team.id });
+  const startLink = useMutation(api.integrations.zoom.startLink);
+  const disconnect = useMutation(api.integrations.zoom.disconnect);
+  const setAutoImport = useMutation(api.integrations.zoom.setAutoImport);
+  const listPast = useAction(api.integrations.zoom.pastRecordings);
+  const bringIn = useAction(api.integrations.zoom.bringIn);
   const { busy, run, openSignIn } = useCardActions();
   const [past, setPast] = useState<Past[] | null>(null);
 

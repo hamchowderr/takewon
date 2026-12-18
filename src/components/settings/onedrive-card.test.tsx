@@ -31,15 +31,15 @@ afterEach(() => {
 
 describe("the OneDrive card", () => {
   test("says when this dashboard has no Microsoft app yet, with nothing to press", () => {
-    answerQuery(api.oneDrive.forTeam, { ...empty, ready: false });
+    answerQuery(api.integrations.oneDrive.forTeam, { ...empty, ready: false });
     renderInApp(<OneDriveCard />);
     expect(screen.getByText(/not set up on this dashboard yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("connecting opens Microsoft's sign-in, with nothing to paste", async () => {
-    answerQuery(api.oneDrive.forTeam, empty);
-    const start = mutationOf(api.oneDrive.startLink);
+    answerQuery(api.integrations.oneDrive.forTeam, empty);
+    const start = mutationOf(api.integrations.oneDrive.startLink);
     start.mockResolvedValue("https://login.microsoftonline.com/common/oauth2/v2.0/authorize?x=1");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -61,7 +61,7 @@ describe("the OneDrive card", () => {
 
   test("coming back says how it went, once", () => {
     window.history.replaceState(null, "", "/settings/integrations/onedrive?onedrive=taken_here");
-    answerQuery(api.oneDrive.forTeam, empty);
+    answerQuery(api.integrations.oneDrive.forTeam, empty);
     renderInApp(<OneDriveCard />);
     expect(toastError).toHaveBeenCalledWith(
       "Someone else on the team has already connected that OneDrive.",
@@ -74,13 +74,13 @@ describe("the OneDrive card", () => {
   });
 
   test("shows the account and teammates, switches auto import, and disconnects", async () => {
-    answerQuery(api.oneDrive.forTeam, {
+    answerQuery(api.integrations.oneDrive.forTeam, {
       ...empty,
       me,
       others: [{ name: "Maya O", memberName: "Maya Ortiz" }],
     });
-    const setAuto = mutationOf(api.oneDrive.setAutoImport);
-    const disconnect = mutationOf(api.oneDrive.disconnect);
+    const setAuto = mutationOf(api.integrations.oneDrive.setAutoImport);
+    const disconnect = mutationOf(api.integrations.oneDrive.disconnect);
     renderInApp(<OneDriveCard />);
     // Connected, the page opens on Folders; the account is on Connection.
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
@@ -98,16 +98,21 @@ describe("the OneDrive card", () => {
   });
 
   test("asks to connect again when Microsoft stopped accepting the sign-in", () => {
-    answerQuery(api.oneDrive.forTeam, { ...empty, me: { ...me, needsReconnect: true } });
+    answerQuery(api.integrations.oneDrive.forTeam, {
+      ...empty,
+      me: { ...me, needsReconnect: true },
+    });
     renderInApp(<OneDriveCard />);
     expect(screen.getByText(/stopped accepting your sign-in/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect Again" })).toBeInTheDocument();
   });
 
   test("folders with media are a tab away, fullest first, with what is new in each", async () => {
-    answerQuery(api.oneDrive.forTeam, { ...empty, me });
+    answerQuery(api.integrations.oneDrive.forTeam, { ...empty, me });
     let finish: (value: unknown) => void = () => {};
-    actionOf(api.oneDriveFiles.scan).mockReturnValue(new Promise((done) => (finish = done)));
+    actionOf(api.integrations.oneDriveFiles.scan).mockReturnValue(
+      new Promise((done) => (finish = done)),
+    );
     renderInApp(<OneDriveCard />);
     await openTab("Folders");
     expect(screen.getByText("Reading your OneDrive")).toBeInTheDocument();
@@ -141,8 +146,8 @@ describe("the OneDrive card", () => {
   });
 
   test("ticking folders and pressing one button brings them in, then reads the list again", async () => {
-    answerQuery(api.oneDrive.forTeam, { ...empty, me });
-    const scan = actionOf(api.oneDriveFiles.scan);
+    answerQuery(api.integrations.oneDrive.forTeam, { ...empty, me });
+    const scan = actionOf(api.integrations.oneDriveFiles.scan);
     scan.mockResolvedValue({
       folders: [
         {
@@ -164,7 +169,7 @@ describe("the OneDrive card", () => {
       ],
       partial: false,
     });
-    const pull = actionOf(api.oneDriveFiles.pullIn);
+    const pull = actionOf(api.integrations.oneDriveFiles.pullIn);
     pull.mockResolvedValue({ watching: 2, started: 14, more: true });
     renderInApp(<OneDriveCard />);
     const user = userEvent.setup();
@@ -184,7 +189,7 @@ describe("the OneDrive card", () => {
   });
 
   test("unticking a watched folder stops watching it, and shows what came in", async () => {
-    answerQuery(api.oneDrive.forTeam, {
+    answerQuery(api.integrations.oneDrive.forTeam, {
       ...empty,
       me: { ...me, folders: [{ _id: "w1", folderId: "f-gone", path: "/Old shoot" }] },
       imports: [
@@ -198,8 +203,11 @@ describe("the OneDrive card", () => {
         },
       ],
     });
-    actionOf(api.oneDriveFiles.scan).mockResolvedValue({ folders: [], partial: false });
-    const remove = mutationOf(api.oneDriveFiles.removeFolder);
+    actionOf(api.integrations.oneDriveFiles.scan).mockResolvedValue({
+      folders: [],
+      partial: false,
+    });
+    const remove = mutationOf(api.integrations.oneDriveFiles.removeFolder);
     renderInApp(<OneDriveCard />);
     const user = userEvent.setup();
     await openTab("Folders");
@@ -217,8 +225,8 @@ describe("the OneDrive card", () => {
   });
 
   test("when OneDrive cannot be read it says so and can try again", async () => {
-    answerQuery(api.oneDrive.forTeam, { ...empty, me });
-    const scan = actionOf(api.oneDriveFiles.scan);
+    answerQuery(api.integrations.oneDrive.forTeam, { ...empty, me });
+    const scan = actionOf(api.integrations.oneDriveFiles.scan);
     scan.mockRejectedValueOnce(new Error("down"));
     scan.mockResolvedValue({ folders: [], partial: false });
     renderInApp(<OneDriveCard />);
@@ -232,8 +240,8 @@ describe("the OneDrive card", () => {
   });
 
   test("a very big OneDrive says only part was read, and folders can be searched", async () => {
-    answerQuery(api.oneDrive.forTeam, { ...empty, me });
-    actionOf(api.oneDriveFiles.scan).mockResolvedValue({
+    answerQuery(api.integrations.oneDrive.forTeam, { ...empty, me });
+    actionOf(api.integrations.oneDriveFiles.scan).mockResolvedValue({
       folders: Array.from({ length: 10 }, (_, i) => ({
         folderId: `f${i}`,
         path: `/Shoot ${i + 1}`,
@@ -255,7 +263,7 @@ describe("the OneDrive card", () => {
   });
 
   test("lists files sent to OneDrive, opens a sent one, and sends a failed one again", async () => {
-    answerQuery(api.oneDrive.forTeam, {
+    answerQuery(api.integrations.oneDrive.forTeam, {
       ...empty,
       me,
       sends: [
@@ -297,8 +305,11 @@ describe("the OneDrive card", () => {
         },
       ],
     });
-    actionOf(api.oneDriveFiles.scan).mockResolvedValue({ folders: [], partial: false });
-    const again = mutationOf(api.oneDriveSend.sendAgain);
+    actionOf(api.integrations.oneDriveFiles.scan).mockResolvedValue({
+      folders: [],
+      partial: false,
+    });
+    const again = mutationOf(api.integrations.oneDriveSend.sendAgain);
     renderInApp(<OneDriveCard />);
     await openTab("Folders");
     const sent = screen.getByRole("region", { name: "Sent to OneDrive" });

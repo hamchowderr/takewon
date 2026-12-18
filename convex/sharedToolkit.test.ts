@@ -268,7 +268,7 @@ describe("the total taken from the toolkit's workers", () => {
 
   test("uses the number of workers the toolkit reports", async () => {
     const t = backend();
-    await t.mutation(internal.toolkitHealth.recordShared, { workers: 1 });
+    await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 1 });
     const { organizationId, sent } = await shop(t, 3);
     await t.mutation(internal.jobs.pumpTeam, { organizationId });
     expect(await sent()).toBe(1);
@@ -276,16 +276,16 @@ describe("the total taken from the toolkit's workers", () => {
 
   test("sends waiting jobs at once when the toolkit gains workers", async () => {
     const t = backend();
-    await t.mutation(internal.toolkitHealth.recordShared, { workers: 1 });
+    await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 1 });
     const { organizationId, sent } = await shop(t, 3);
     await t.mutation(internal.jobs.pumpTeam, { organizationId });
-    await t.mutation(internal.toolkitHealth.recordShared, { workers: 2 });
+    await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 2 });
     expect(await sent()).toBe(2);
   });
 
   test("stops trusting a count that is old", async () => {
     const t = backend();
-    await t.mutation(internal.toolkitHealth.recordShared, { workers: 1 });
+    await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 1 });
     vi.advanceTimersByTime(31 * 60 * 1000);
     const { organizationId, sent } = await shop(t, 4);
     await t.mutation(internal.jobs.pumpTeam, { organizationId });
@@ -296,7 +296,7 @@ describe("the total taken from the toolkit's workers", () => {
   test("lets the setting override the count", async () => {
     vi.stubEnv("HOSTED_TOOLKIT_JOBS_AT_ONCE", "2");
     const t = backend();
-    await t.mutation(internal.toolkitHealth.recordShared, { workers: 1 });
+    await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 1 });
     const { organizationId, sent } = await shop(t, 3);
     await t.mutation(internal.jobs.pumpTeam, { organizationId });
     expect(await sent()).toBe(2);
@@ -318,7 +318,7 @@ describe("backing off when the toolkit struggles", () => {
 
   async function setUp(workers: number | null, jobs: number) {
     const t = backend();
-    await t.mutation(internal.toolkitHealth.recordShared, { workers });
+    await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers });
     const organizationId = await addTeam(t, "Small Shop");
     await t.run((ctx) => ctx.db.insert("teamSettings", { organizationId, maxParallelJobs: 20 }));
     const person = await addPerson(t, "Small Shop Owner", [organizationId]);
@@ -361,8 +361,8 @@ describe("backing off when the toolkit struggles", () => {
           ).length,
       );
     const pump = () => t.mutation(internal.jobs.pumpTeam, { organizationId });
-    const trouble = () => t.mutation(internal.toolkitHealth.sharedTrouble, {});
-    const fine = () => t.mutation(internal.toolkitHealth.sharedWentFine, {});
+    const trouble = () => t.mutation(internal.integrations.toolkitHealth.sharedTrouble, {});
+    const fine = () => t.mutation(internal.integrations.toolkitHealth.sharedWentFine, {});
     const state = () => t.run((ctx) => ctx.db.query("sharedToolkitWorkers").first());
     return { sent, pump, trouble, fine, state };
   }
@@ -476,11 +476,11 @@ describe("jobs that wait", () => {
 
   test("says a job waits its turn on the shared toolkit, or is held back", async () => {
     const t = backend();
-    await t.mutation(internal.toolkitHealth.recordShared, { workers: 2 });
+    await t.mutation(internal.integrations.toolkitHealth.recordShared, { workers: 2 });
     await shopWith(t, "Big Batch", 2);
     const small = await shopWith(t, "Small Shop", 1);
     expect(await small.reasons()).toEqual(["turn"]);
-    await t.mutation(internal.toolkitHealth.sharedTrouble, {});
+    await t.mutation(internal.integrations.toolkitHealth.sharedTrouble, {});
     expect(await small.reasons()).toEqual(["held"]);
   });
 

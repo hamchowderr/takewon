@@ -47,15 +47,15 @@ afterEach(() => {
 
 describe("the Microsoft 365 card", () => {
   test("says when this dashboard has no Microsoft app yet, with nothing to press", () => {
-    answerQuery(api.microsoft.forTeam, { ...empty, ready: false });
+    answerQuery(api.integrations.microsoft.forTeam, { ...empty, ready: false });
     renderInApp(<MicrosoftCard />);
     expect(screen.getByText(/not set up on this dashboard yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("connecting opens Microsoft", async () => {
-    answerQuery(api.microsoft.forTeam, empty);
-    const start = mutationOf(api.microsoft.startLink);
+    answerQuery(api.integrations.microsoft.forTeam, empty);
+    const start = mutationOf(api.integrations.microsoft.startLink);
     start.mockResolvedValue("https://login.test/common/oauth2/v2.0/authorize?state=abc");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -76,9 +76,9 @@ describe("the Microsoft 365 card", () => {
   });
 
   test("shows the account, who else is connected, and what came in", async () => {
-    answerQuery(api.microsoft.forTeam, connected);
-    const setAuto = mutationOf(api.microsoft.setAutoImport);
-    const disconnect = mutationOf(api.microsoft.disconnect);
+    answerQuery(api.integrations.microsoft.forTeam, connected);
+    const setAuto = mutationOf(api.integrations.microsoft.setAutoImport);
+    const disconnect = mutationOf(api.integrations.microsoft.disconnect);
     renderInApp(<MicrosoftCard />);
     expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
     expect(screen.getByText(/Maya Ortiz \(Maya O\)/)).toBeInTheDocument();
@@ -103,8 +103,8 @@ describe("the Microsoft 365 card", () => {
   });
 
   test("lists past recordings and brings one in", async () => {
-    answerQuery(api.microsoft.forTeam, connected);
-    const list = actionOf(api.microsoft.pastRecordings);
+    answerQuery(api.integrations.microsoft.forTeam, connected);
+    const list = actionOf(api.integrations.microsoft.pastRecordings);
     list.mockResolvedValue([
       {
         itemId: "m1",
@@ -125,7 +125,7 @@ describe("the Microsoft 365 card", () => {
         brought: true,
       },
     ]);
-    const bring = actionOf(api.microsoft.bringIn);
+    const bring = actionOf(api.integrations.microsoft.bringIn);
     bring.mockResolvedValue("started");
     renderInApp(<MicrosoftCard />);
     const user = userEvent.setup();
@@ -144,7 +144,7 @@ describe("the Microsoft 365 card", () => {
 
   test("coming back from Microsoft says how it went, then tidies the address", async () => {
     window.history.replaceState(null, "", "/settings/microsoft?microsoft=taken");
-    answerQuery(api.microsoft.forTeam, empty);
+    answerQuery(api.integrations.microsoft.forTeam, empty);
     renderInApp(<MicrosoftCard />);
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
@@ -155,11 +155,11 @@ describe("the Microsoft 365 card", () => {
   });
 
   test("a sign-in Microsoft stopped accepting offers to connect again", async () => {
-    answerQuery(api.microsoft.forTeam, {
+    answerQuery(api.integrations.microsoft.forTeam, {
       ...connected,
       me: { ...connected.me, needsReconnect: true },
     });
-    const start = mutationOf(api.microsoft.startLink);
+    const start = mutationOf(api.integrations.microsoft.startLink);
     start.mockResolvedValue("https://login.test/again");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -176,10 +176,10 @@ describe("the Microsoft 365 card", () => {
   });
 
   test("meetings shared with me: the first time asks Microsoft, after that it is a switch", async () => {
-    answerQuery(api.microsoft.forTeam, connected);
-    const start = mutationOf(api.microsoft.startLink);
+    answerQuery(api.integrations.microsoft.forTeam, connected);
+    const start = mutationOf(api.integrations.microsoft.startLink);
     start.mockResolvedValue("https://login.test/shared");
-    const setShared = mutationOf(api.microsoft.setIncludeShared);
+    const setShared = mutationOf(api.integrations.microsoft.setIncludeShared);
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
@@ -199,7 +199,7 @@ describe("the Microsoft 365 card", () => {
     unmount();
 
     // Allowed already: switching it off and on needs no sign-in.
-    answerQuery(api.microsoft.forTeam, {
+    answerQuery(api.integrations.microsoft.forTeam, {
       ...connected,
       me: { ...connected.me, includeShared: true, sharedGranted: true },
     });
@@ -211,11 +211,11 @@ describe("the Microsoft 365 card", () => {
   });
 
   test("a shared recording is marked as shared, and brought in from its own OneDrive", async () => {
-    answerQuery(api.microsoft.forTeam, {
+    answerQuery(api.integrations.microsoft.forTeam, {
       ...connected,
       me: { ...connected.me, includeShared: true, sharedGranted: true },
     });
-    actionOf(api.microsoft.pastRecordings).mockResolvedValue([
+    actionOf(api.integrations.microsoft.pastRecordings).mockResolvedValue([
       {
         itemId: "s1",
         driveId: "drive-ana",
@@ -227,7 +227,7 @@ describe("the Microsoft 365 card", () => {
         brought: false,
       },
     ]);
-    const bring = actionOf(api.microsoft.bringIn);
+    const bring = actionOf(api.integrations.microsoft.bringIn);
     bring.mockResolvedValue("started");
     renderInApp(<MicrosoftCard />);
     const user = userEvent.setup();
@@ -244,7 +244,7 @@ describe("the Microsoft 365 card", () => {
 
   test("coming back after allowing shared files says so", async () => {
     window.history.replaceState(null, "", "/settings/microsoft?microsoft=shared");
-    answerQuery(api.microsoft.forTeam, empty);
+    answerQuery(api.integrations.microsoft.forTeam, empty);
     renderInApp(<MicrosoftCard />);
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Meetings shared with you now come in too"),
@@ -252,9 +252,9 @@ describe("the Microsoft 365 card", () => {
   });
 
   test("channel meetings: the first time asks Microsoft to read your teams", async () => {
-    answerQuery(api.microsoft.forTeam, connected);
-    actionOf(api.microsoft.pastRecordings).mockResolvedValue([]);
-    const start = mutationOf(api.microsoft.startLink);
+    answerQuery(api.integrations.microsoft.forTeam, connected);
+    actionOf(api.integrations.microsoft.pastRecordings).mockResolvedValue([]);
+    const start = mutationOf(api.integrations.microsoft.startLink);
     start.mockResolvedValue("https://login.test/authorize?state=abc");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -271,7 +271,7 @@ describe("the Microsoft 365 card", () => {
   });
 
   test("picking a channel brings its meetings in; a picked one can be stopped", async () => {
-    answerQuery(api.microsoft.forTeam, {
+    answerQuery(api.integrations.microsoft.forTeam, {
       ...connected,
       me: { ...connected.me, channelsGranted: true },
       channels: [
@@ -283,8 +283,8 @@ describe("the Microsoft 365 card", () => {
         },
       ],
     });
-    actionOf(api.microsoft.pastRecordings).mockResolvedValue([]);
-    actionOf(api.microsoft.teamChannels).mockResolvedValue([
+    actionOf(api.integrations.microsoft.pastRecordings).mockResolvedValue([]);
+    actionOf(api.integrations.microsoft.teamChannels).mockResolvedValue([
       {
         teamId: "team-video",
         teamName: "Video team",
@@ -294,9 +294,9 @@ describe("the Microsoft 365 card", () => {
         ],
       },
     ]);
-    const watch = actionOf(api.microsoft.watchChannel);
+    const watch = actionOf(api.integrations.microsoft.watchChannel);
     watch.mockResolvedValue({ ok: true });
-    const stop = mutationOf(api.microsoft.unwatchChannel);
+    const stop = mutationOf(api.integrations.microsoft.unwatchChannel);
     stop.mockResolvedValue(null);
     renderInApp(<MicrosoftCard />);
     expect(screen.getByText("Video team › General")).toBeInTheDocument();
@@ -323,7 +323,7 @@ describe("the Microsoft 365 card", () => {
 
   test("coming back after allowing channels says to pick them", () => {
     window.history.replaceState(null, "", "/settings/microsoft?microsoft=channels");
-    answerQuery(api.microsoft.forTeam, empty);
+    answerQuery(api.integrations.microsoft.forTeam, empty);
     renderInApp(<MicrosoftCard />);
     expect(toastSuccess).toHaveBeenCalledWith("Now pick the channels to bring in");
   });

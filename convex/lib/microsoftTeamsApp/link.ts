@@ -142,7 +142,9 @@ export async function finishTeamsLink(
   ctx: ActionCtx,
   args: ObjectType<typeof finishLinkArgs>,
 ): Promise<string> {
-  const start = await ctx.runMutation(internal.microsoftTeams.takeStart, { nonce: args.nonce });
+  const start = await ctx.runMutation(internal.integrations.microsoftTeams.takeStart, {
+    nonce: args.nonce,
+  });
   if (!start) return settingsUrl("expired");
   if (!signInReady()) return settingsUrl("not_ready");
   try {
@@ -156,7 +158,7 @@ export async function finishTeamsLink(
       start.kind === "organization"
         ? { id: tenantId, name: await tenantNameOf(token.access_token, tenantId) }
         : undefined;
-    const result = await ctx.runMutation(internal.microsoftTeams.saveLink, {
+    const result = await ctx.runMutation(internal.integrations.microsoftTeams.saveLink, {
       organizationId: start.organizationId,
       userId: start.userId,
       aadObjectId: me.id,

@@ -43,9 +43,9 @@ vi.mock("@/components/onboarding/content-goals-flow", () => ({
 
 beforeEach(() => {
   who.hasTeam = true;
-  answerQuery(api.toolkitConnections.list, []);
+  answerQuery(api.integrations.toolkitConnections.list, []);
   answerQuery(api.teamSettings.get, { brand: null, music: null, canEdit: true });
-  answerQuery(api.toolkitConnections.offersOurs, false);
+  answerQuery(api.integrations.toolkitConnections.offersOurs, false);
   answerQuery(api.contentGoals.get, { kinds: [], apps: [], answered: false, canEdit: true });
 });
 
@@ -53,8 +53,8 @@ const ours = { _id: "c1", ours: true, baseUrl: "https://media.example" };
 
 describe("setting up never asks about a toolkit", () => {
   test("goes from the team straight to the brand, as step 2 of 10, then the business", () => {
-    answerQuery(api.toolkitConnections.list, [ours]);
-    answerQuery(api.toolkitConnections.offersOurs, true);
+    answerQuery(api.integrations.toolkitConnections.list, [ours]);
+    answerQuery(api.integrations.toolkitConnections.offersOurs, true);
     render(<OnboardingPage />);
     expect(screen.getByRole("heading", { name: "Add your brand" })).toBeTruthy();
     expect(screen.getByText("Step 2 of 10")).toBeTruthy();
@@ -67,23 +67,23 @@ describe("setting up never asks about a toolkit", () => {
   });
 
   test("a team already on ours is still setting up, so it is not sent home", () => {
-    answerQuery(api.toolkitConnections.list, [ours]);
-    answerQuery(api.toolkitConnections.offersOurs, true);
+    answerQuery(api.integrations.toolkitConnections.list, [ours]);
+    answerQuery(api.integrations.toolkitConnections.offersOurs, true);
     render(<OnboardingPage />);
     expect(replaced).not.toHaveBeenCalled();
-    expect(actionOf(api.toolkitConnections.connectOurs)).not.toHaveBeenCalled();
+    expect(actionOf(api.integrations.toolkitConnections.connectOurs)).not.toHaveBeenCalled();
   });
 
   test("asks for ours once more when the team is not on it yet, and carries on", async () => {
-    answerQuery(api.toolkitConnections.offersOurs, true);
-    actionOf(api.toolkitConnections.connectOurs).mockRejectedValue(new Error("slow"));
+    answerQuery(api.integrations.toolkitConnections.offersOurs, true);
+    actionOf(api.integrations.toolkitConnections.connectOurs).mockRejectedValue(new Error("slow"));
     render(<OnboardingPage />);
     await waitFor(() =>
-      expect(actionOf(api.toolkitConnections.connectOurs)).toHaveBeenCalledWith({
+      expect(actionOf(api.integrations.toolkitConnections.connectOurs)).toHaveBeenCalledWith({
         organizationId: TEAM.id,
       }),
     );
-    expect(actionOf(api.toolkitConnections.connectOurs)).toHaveBeenCalledTimes(1);
+    expect(actionOf(api.integrations.toolkitConnections.connectOurs)).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
     fireEvent.click(screen.getByRole("button", { name: /Business questions/ }));
     // Ours is being connected, so the first upload is offered.
@@ -92,7 +92,7 @@ describe("setting up never asks about a toolkit", () => {
 
   test("on a copy that lends no toolkit, the goals end without an upload", () => {
     render(<OnboardingPage />);
-    expect(actionOf(api.toolkitConnections.connectOurs)).not.toHaveBeenCalled();
+    expect(actionOf(api.integrations.toolkitConnections.connectOurs)).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
     fireEvent.click(screen.getByRole("button", { name: /Business questions/ }));
     expect(screen.getByText(/Goals without a toolkit/)).toBeTruthy();
@@ -119,7 +119,7 @@ describe("teams that set up before", () => {
   });
 
   test("a team that connected its own toolkit partway through carries on setting up", () => {
-    answerQuery(api.toolkitConnections.list, [
+    answerQuery(api.integrations.toolkitConnections.list, [
       { _id: "c1", ours: false, baseUrl: "https://toolkit.example" },
     ]);
     render(<OnboardingPage />);

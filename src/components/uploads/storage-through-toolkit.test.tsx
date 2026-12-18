@@ -24,14 +24,17 @@ function connect(baseUrl = "https://toolkit.example", apiKey = "secret") {
 
 describe("connecting a toolkit", () => {
   test("a working fork is all there is to set up", async () => {
-    actionOf(api.toolkitConnections.connect).mockResolvedValue({ ok: true, buildNumber: "210" });
+    actionOf(api.integrations.toolkitConnections.connect).mockResolvedValue({
+      ok: true,
+      buildNumber: "210",
+    });
     renderInApp(<ConnectToolkitForm organizationId="team_1" />);
     expect(screen.queryByLabelText(/bucket/i)).toBeNull();
     expect(screen.queryByLabelText(/secret access key/i)).toBeNull();
     connect();
     expect(await screen.findByText("Connected")).toBeTruthy();
     expect(screen.getByText(/nothing else to connect/)).toBeTruthy();
-    expect(actionOf(api.toolkitConnections.connect)).toHaveBeenCalledWith({
+    expect(actionOf(api.integrations.toolkitConnections.connect)).toHaveBeenCalledWith({
       organizationId: "team_1",
       baseUrl: "https://toolkit.example",
       apiKey: "secret",
@@ -39,7 +42,7 @@ describe("connecting a toolkit", () => {
   });
 
   test("Stephen's original toolkit gets the steps to switch to the fork", async () => {
-    actionOf(api.toolkitConnections.connect).mockResolvedValue({
+    actionOf(api.integrations.toolkitConnections.connect).mockResolvedValue({
       ok: false,
       reason: "not_fork",
       detail: "original",
@@ -56,7 +59,7 @@ describe("connecting a toolkit", () => {
   });
 
   test("a toolkit whose bucket is broken says what the toolkit reported", async () => {
-    actionOf(api.toolkitConnections.connect).mockResolvedValue({
+    actionOf(api.integrations.toolkitConnections.connect).mockResolvedValue({
       ok: false,
       reason: "storage",
       detail:
@@ -129,7 +132,7 @@ describe("once connected", () => {
   });
 
   test("Settings, not Home, shows where files are kept", () => {
-    answerQuery(api.toolkitConnections.offersOurs, true);
+    answerQuery(api.integrations.toolkitConnections.offersOurs, true);
     answerQuery(api.teamSettings.get, {
       canEdit: true,
       maxParallelJobs: 2,
@@ -143,7 +146,7 @@ describe("once connected", () => {
       brand: null,
       music: null,
     });
-    answerQuery(api.toolkitConnections.list, [
+    answerQuery(api.integrations.toolkitConnections.list, [
       {
         _id: "c1",
         ours: false,

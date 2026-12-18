@@ -75,7 +75,7 @@ export function ConnectToolkitForm({
   organizationId: string;
   onConnected?: () => void;
 }) {
-  const connect = useAction(api.toolkitConnections.connect);
+  const connect = useAction(api.integrations.toolkitConnections.connect);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [build, setBuild] = useState<string | null | undefined>(undefined);

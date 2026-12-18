@@ -44,8 +44,8 @@ function stubTab() {
 
 describe("the Telegram card", () => {
   test("a group where tagging the agent can't reach it says how to fix it", async () => {
-    answerQuery(api.telegram.forTeam, linked);
-    actionOf(api.telegram.groupHearing).mockResolvedValue([
+    answerQuery(api.integrations.telegram.forTeam, linked);
+    actionOf(api.integrations.telegram.groupHearing).mockResolvedValue([
       { chatId: "-100777", hears: false, privacyOff: false },
     ]);
     renderInApp(<TelegramCard />);
@@ -53,12 +53,14 @@ describe("the Telegram card", () => {
     expect(note).toHaveTextContent(/Tagging the agent here doesn.t reach it yet/);
     expect(note).toHaveTextContent(/send \/setprivacy to @BotFather/);
     expect(note).toHaveTextContent(/choose Disable/);
-    expect(actionOf(api.telegram.groupHearing)).toHaveBeenCalledWith({ organizationId: TEAM.id });
+    expect(actionOf(api.integrations.telegram.groupHearing)).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+    });
   });
 
   test("a group that hears the agent being tagged shows no warning", async () => {
-    answerQuery(api.telegram.forTeam, linked);
-    const check = actionOf(api.telegram.groupHearing);
+    answerQuery(api.integrations.telegram.forTeam, linked);
+    const check = actionOf(api.integrations.telegram.groupHearing);
     check.mockResolvedValue([{ chatId: "-100777", hears: true, privacyOff: true }]);
     renderInApp(<TelegramCard />);
     await waitFor(() => expect(check).toHaveBeenCalled());
@@ -66,17 +68,17 @@ describe("the Telegram card", () => {
   });
 
   test("with no groups, Telegram is not asked about them", () => {
-    answerQuery(api.telegram.forTeam, empty);
+    answerQuery(api.integrations.telegram.forTeam, empty);
     renderInApp(<TelegramCard />);
-    expect(actionOf(api.telegram.groupHearing)).not.toHaveBeenCalled();
+    expect(actionOf(api.integrations.telegram.groupHearing)).not.toHaveBeenCalled();
   });
 
   test("the group that hears about reviews says so, and an owner can stop it", async () => {
-    answerQuery(api.telegram.forTeam, {
+    answerQuery(api.integrations.telegram.forTeam, {
       ...linked,
       groups: [{ ...linked.groups[0], reviews: true }],
     });
-    const pick = mutationOf(api.telegram.setReviewGroup);
+    const pick = mutationOf(api.integrations.telegram.setReviewGroup);
     renderInApp(<TelegramCard />);
     expect(screen.getByText(/review activity posts here/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Stop Review Posts" }));
@@ -84,15 +86,15 @@ describe("the Telegram card", () => {
   });
 
   test("says when this dashboard has no Telegram bot yet, with nothing to press", () => {
-    answerQuery(api.telegram.forTeam, { ...empty, ready: false });
+    answerQuery(api.integrations.telegram.forTeam, { ...empty, ready: false });
     renderInApp(<TelegramCard />);
     expect(screen.getByText(/not set up on this dashboard yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("Link my Telegram opens the bot with a code, then waits for Start", async () => {
-    answerQuery(api.telegram.forTeam, empty);
-    const start = mutationOf(api.telegram.startLink);
+    answerQuery(api.integrations.telegram.forTeam, empty);
+    const start = mutationOf(api.integrations.telegram.startLink);
     start.mockResolvedValue("https://t.me/SaltHouseBot?start=abc");
     const { tab, open } = stubTab();
     renderInApp(<TelegramCard />);
@@ -106,8 +108,8 @@ describe("the Telegram card", () => {
   });
 
   test("when the code cannot be made, the empty tab closes and the card says so", async () => {
-    answerQuery(api.telegram.forTeam, empty);
-    mutationOf(api.telegram.startLink).mockRejectedValue(new Error("nope"));
+    answerQuery(api.integrations.telegram.forTeam, empty);
+    mutationOf(api.integrations.telegram.startLink).mockRejectedValue(new Error("nope"));
     const { tab } = stubTab();
     renderInApp(<TelegramCard />);
     const user = userEvent.setup();
@@ -118,14 +120,14 @@ describe("the Telegram card", () => {
   });
 
   test("a member sees no group button; an owner adds the agent to a group", async () => {
-    answerQuery(api.telegram.forTeam, { ...empty, canEdit: false });
+    answerQuery(api.integrations.telegram.forTeam, { ...empty, canEdit: false });
     const { unmount } = renderInApp(<TelegramCard />);
     expect(screen.queryByRole("button", { name: "Add to a Group" })).not.toBeInTheDocument();
     expect(screen.getByText(/A team owner or admin can add it here/)).toBeInTheDocument();
     unmount();
 
-    answerQuery(api.telegram.forTeam, empty);
-    const start = mutationOf(api.telegram.startLink);
+    answerQuery(api.integrations.telegram.forTeam, empty);
+    const start = mutationOf(api.integrations.telegram.startLink);
     start.mockResolvedValue("https://t.me/SaltHouseBot?startgroup=abc");
     const { tab } = stubTab();
     renderInApp(<TelegramCard />);
@@ -137,9 +139,9 @@ describe("the Telegram card", () => {
   });
 
   test("shows the linked account and the group, and removes and unlinks them", async () => {
-    answerQuery(api.telegram.forTeam, linked);
-    const remove = mutationOf(api.telegram.removeGroup);
-    const unlink = mutationOf(api.telegram.unlinkMe);
+    answerQuery(api.integrations.telegram.forTeam, linked);
+    const remove = mutationOf(api.integrations.telegram.removeGroup);
+    const unlink = mutationOf(api.integrations.telegram.unlinkMe);
     renderInApp(<TelegramCard />);
     expect(screen.getByText("Jordan")).toBeInTheDocument();
     expect(screen.getByText(/@jordan/)).toBeInTheDocument();
@@ -148,7 +150,7 @@ describe("the Telegram card", () => {
     expect(screen.getByText("1 person on the team has linked their Telegram.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add to Another Group" })).toBeInTheDocument();
     const user = userEvent.setup();
-    const pick = mutationOf(api.telegram.setReviewGroup);
+    const pick = mutationOf(api.integrations.telegram.setReviewGroup);
     await user.click(screen.getByRole("button", { name: "Post Reviews Here" }));
     expect(pick).toHaveBeenCalledWith({ organizationId: TEAM.id, chatId: "-100777" });
     await waitFor(() =>

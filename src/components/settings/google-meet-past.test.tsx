@@ -27,7 +27,10 @@ function recording(
 }
 
 async function findAll(recordings: ReturnType<typeof recording>[]) {
-  actionOf(api.googleMeet.pastRecordings).mockResolvedValue({ recordings, complete: true });
+  actionOf(api.integrations.googleMeet.pastRecordings).mockResolvedValue({
+    recordings,
+    complete: true,
+  });
   renderInApp(<MeetPastRecordings organizationId={TEAM.id} />);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Find Recordings" }));
@@ -37,7 +40,7 @@ async function findAll(recordings: ReturnType<typeof recording>[]) {
 
 describe("past Google Meet recordings", () => {
   test("very short recordings start unticked, and say why", async () => {
-    actionOf(api.googleMeet.thumbnails).mockResolvedValue([]);
+    actionOf(api.integrations.googleMeet.thumbnails).mockResolvedValue([]);
     await findAll([
       recording("fileLong1", "Podcast Taping", { minutes: 58 }),
       recording("fileShort1", "cos-kgiq-cpk", { minutes: 2 }),
@@ -49,7 +52,7 @@ describe("past Google Meet recordings", () => {
   });
 
   test("shared recordings are counted, labelled, and can be shown on their own; search narrows the list", async () => {
-    actionOf(api.googleMeet.thumbnails).mockResolvedValue([]);
+    actionOf(api.integrations.googleMeet.thumbnails).mockResolvedValue([]);
     const user = await findAll([
       recording("fileOwn1", "Podcast Taping"),
       recording("fileShared1", "Tylan / Andrew", { sharedBy: "Andrew Fink" }),
@@ -80,14 +83,14 @@ describe("past Google Meet recordings", () => {
   });
 
   test("untitled meetings show Meet's code, with no offer to read the calendar", async () => {
-    actionOf(api.googleMeet.thumbnails).mockResolvedValue([]);
+    actionOf(api.integrations.googleMeet.thumbnails).mockResolvedValue([]);
     await findAll([recording("fileCode1", "yhf-hxfg-gcu")]);
     expect(screen.getByText("yhf-hxfg-gcu")).toBeInTheDocument();
     expect(screen.queryByText(/calendar/i)).not.toBeInTheDocument();
   });
 
   test("each recording shows Drive's picture and opens to watch", async () => {
-    const pictures = actionOf(api.googleMeet.thumbnails);
+    const pictures = actionOf(api.integrations.googleMeet.thumbnails);
     pictures.mockResolvedValue([
       { driveFileId: "fileOwn1", picture: "data:image/png;base64,AAAA" },
       { driveFileId: "fileOwn2", picture: null },

@@ -22,9 +22,9 @@ import { formatDuration } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 import { cn } from "@/lib/utils";
 
-type Reading = FunctionReturnType<typeof api.toolkitHealth.read>;
+type Reading = FunctionReturnType<typeof api.integrations.toolkitHealth.read>;
 type Health = Extract<Reading, { ok: true }>["health"];
-type Activity = FunctionReturnType<typeof api.toolkitHealth.activity>;
+type Activity = FunctionReturnType<typeof api.integrations.toolkitHealth.activity>;
 
 /** How often the page reads the toolkit again while it is open and in view. */
 export const READ_EVERY_MS = 10_000;
@@ -60,7 +60,7 @@ function ago(at: number, now: number): string {
 
 /** Reads the toolkit now and then every READ_EVERY_MS while the tab is in view. */
 function useHealth(organizationId: string) {
-  const read = useAction(api.toolkitHealth.read);
+  const read = useAction(api.integrations.toolkitHealth.read);
   const [reading, setReading] = useState<Reading | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -119,8 +119,10 @@ export function ToolkitView() {
 
 function ToolkitDetails() {
   const team = useActiveTeam();
-  const connections = useQuery(api.toolkitConnections.list, { organizationId: team.id });
-  const activity = useQuery(api.toolkitHealth.activity, { organizationId: team.id });
+  const connections = useQuery(api.integrations.toolkitConnections.list, {
+    organizationId: team.id,
+  });
+  const activity = useQuery(api.integrations.toolkitHealth.activity, { organizationId: team.id });
   const { reading, failed, busy, refresh } = useHealth(team.id);
   const now = useNow();
   const connection = connections?.[0];

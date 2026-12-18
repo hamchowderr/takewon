@@ -7,7 +7,7 @@ import { sessionOf } from "./session-store";
 
 /**
  * Turns on a team's ChatGPT plan: on a self-hosted copy, an owner can sign in with ChatGPT
- * in Settings → Agent (convex/chatgptPlan.ts) and pick one of the plan's models. Such a
+ * in Settings → Agent (convex/integrations/chatgptPlan.ts) and pick one of the plan's models. Such a
  * model is named `chatgpt/<model>` and runs through OpenAI's Responses API with an access
  * token the dashboard hands over (/agent/chatgpt-plan), which it refreshes itself. The
  * dashboard never hands one over on the hosted edition.

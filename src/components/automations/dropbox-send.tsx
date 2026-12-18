@@ -13,8 +13,8 @@ import { CloudDriveSend } from "./cloud-drive-send";
  * Shows only once someone has connected Dropbox in Settings.
  */
 export function DropboxSend({ automationId }: { automationId: Id<"automations"> }) {
-  const state = useQuery(api.dropbox.forAutomation, { automationId });
-  const setSend = useMutation(api.dropbox.setSend);
+  const state = useQuery(api.integrations.dropbox.forAutomation, { automationId });
+  const setSend = useMutation(api.integrations.dropbox.setSend);
   return (
     <CloudDriveSend
       drive="Dropbox"

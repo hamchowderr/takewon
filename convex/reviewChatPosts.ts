@@ -18,10 +18,10 @@ import type { ReviewPost } from "./lib/reviewPost";
 export type ChatApp = Doc<"reviewChatPosts">["app"];
 
 const senders = {
-  slack: internal.slackReview.post,
-  discord: internal.discordReview.post,
-  teams: internal.microsoftTeamsReview.post,
-  telegram: internal.telegramReview.post,
+  slack: internal.integrations.slackReview.post,
+  discord: internal.integrations.discordReview.post,
+  teams: internal.integrations.microsoftTeamsReview.post,
+  telegram: internal.integrations.telegramReview.post,
 } as const;
 
 async function enqueue(ctx: MutationCtx, row: Doc<"reviewChatPosts">): Promise<void> {

@@ -11,7 +11,7 @@ import { decryptSecret } from "../crypto";
 import { googleMeetDownloadHeaders } from "../googleMeetApp/tokens";
 
 import { googleDriveDownloadHeaders } from "../googleDriveApp/tokens";
-import { downloadUrlFor as oneDriveDownloadUrlFor } from "../../oneDriveFiles";
+import { downloadUrlFor as oneDriveDownloadUrlFor } from "../../integrations/oneDriveFiles";
 import { downloadHeadersFor } from "../zoomApp/tokens";
 import { downloadUrlFor as dropboxDownloadUrlFor } from "../dropboxApi";
 import { downloadUrlFor } from "../microsoftGraph";
@@ -83,7 +83,7 @@ export async function withVideoCookies(
   if ((input as { cookie?: unknown }).cookie) return input;
   const url = (input as { media_url?: unknown }).media_url;
   if (typeof url !== "string") return input;
-  const cipher: string | null = await ctx.runQuery(internal.videoCookies.forJob, {
+  const cipher: string | null = await ctx.runQuery(internal.integrations.videoCookies.forJob, {
     organizationId: job.organizationId,
     url,
   });

@@ -166,7 +166,7 @@ describe("Site Sign-Ins", () => {
   beforeEach(() => resetConvex());
 
   test("an owner pastes their cookies.txt, sees it checked, and it is saved", async () => {
-    actionOf(api.videoCookies.set).mockResolvedValue({
+    actionOf(api.integrations.videoCookies.set).mockResolvedValue({
       sites: ["youtube.com"],
       runOut: [],
       skipped: 0,
@@ -186,7 +186,7 @@ describe("Site Sign-Ins", () => {
     await user.paste(COOKIES);
     expect(screen.getByText("Ready for youtube.com.")).toBeInTheDocument();
     await user.click(save);
-    expect(actionOf(api.videoCookies.set)).toHaveBeenCalledWith({
+    expect(actionOf(api.integrations.videoCookies.set)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       text: COOKIES,
     });
@@ -199,7 +199,7 @@ describe("Site Sign-Ins", () => {
   });
 
   test("cookies copied as one line only need their site, filled in from the failed link", async () => {
-    actionOf(api.videoCookies.set).mockResolvedValue({
+    actionOf(api.integrations.videoCookies.set).mockResolvedValue({
       sites: ["youtube.com"],
       runOut: [],
       skipped: 0,
@@ -216,7 +216,7 @@ describe("Site Sign-Ins", () => {
     expect(screen.getByRole("button", { name: "Save cookies" })).toBeDisabled();
     await user.type(screen.getByLabelText("Which site are these for?"), "vimeo.com");
     await user.click(screen.getByRole("button", { name: "Save cookies" }));
-    expect(actionOf(api.videoCookies.set)).toHaveBeenCalledWith({
+    expect(actionOf(api.integrations.videoCookies.set)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       text: "SID=abc; HSID=def",
       site: "vimeo.com",
@@ -235,7 +235,7 @@ describe("Site Sign-Ins", () => {
     expect(screen.getByLabelText("Cookies")).toBeInTheDocument();
     expect(screen.getByText(/Other sites stay as they are/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove the cookies for vimeo.com" }));
-    expect(actionOf(api.videoCookies.remove)).toHaveBeenCalledWith({
+    expect(actionOf(api.integrations.videoCookies.remove)).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       site: "vimeo.com",
     });

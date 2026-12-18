@@ -20,27 +20,27 @@ const off = {
 
 describe("Send to Google Drive on an automation", () => {
   test("is not shown until someone has connected Google Drive", () => {
-    answerQuery(api.googleDriveSend.forAutomation, null);
+    answerQuery(api.integrations.googleDriveSend.forAutomation, null);
     renderInApp(<GoogleDriveSend automationId={AUTOMATION} />);
     expect(screen.queryByText("Send to Google Drive")).toBeNull();
   });
 
   test("switches on and then shows the folder files go to", async () => {
-    answerQuery(api.googleDriveSend.forAutomation, off);
-    const set = mutationOf(api.googleDriveSend.setSend);
+    answerQuery(api.integrations.googleDriveSend.forAutomation, off);
+    const set = mutationOf(api.integrations.googleDriveSend.setSend);
     const { rerender } = renderInApp(<GoogleDriveSend automationId={AUTOMATION} />);
     expect(screen.queryByText("takewon/Weekly shorts")).toBeNull();
     await userEvent
       .setup()
       .click(screen.getByRole("switch", { name: "Send finished files to Google Drive" }));
     expect(set).toHaveBeenCalledWith({ automationId: AUTOMATION, on: true });
-    answerQuery(api.googleDriveSend.forAutomation, { ...off, on: true });
+    answerQuery(api.integrations.googleDriveSend.forAutomation, { ...off, on: true });
     rerender(<GoogleDriveSend automationId={AUTOMATION} />);
     expect(screen.getByText("takewon/Weekly shorts")).toBeInTheDocument();
   });
 
   test("someone else's Drive: only they can switch it off", () => {
-    answerQuery(api.googleDriveSend.forAutomation, {
+    answerQuery(api.integrations.googleDriveSend.forAutomation, {
       ...off,
       on: true,
       mine: false,

@@ -55,12 +55,12 @@ type DriveSendRow = {
  */
 export function GoogleDriveCard() {
   const team = useActiveTeam();
-  const drive = useQuery(api.googleDrive.forTeam, { organizationId: team.id });
-  const sends = useQuery(api.googleDriveSend.recent, { organizationId: team.id });
-  const startLink = useMutation(api.googleDrive.startLink);
-  const disconnect = useMutation(api.googleDrive.disconnect);
-  const setAutoImport = useMutation(api.googleDrive.setAutoImport);
-  const sendAgain = useMutation(api.googleDriveSend.sendAgain);
+  const drive = useQuery(api.integrations.googleDrive.forTeam, { organizationId: team.id });
+  const sends = useQuery(api.integrations.googleDriveSend.recent, { organizationId: team.id });
+  const startLink = useMutation(api.integrations.googleDrive.startLink);
+  const disconnect = useMutation(api.integrations.googleDrive.disconnect);
+  const setAutoImport = useMutation(api.integrations.googleDrive.setAutoImport);
+  const sendAgain = useMutation(api.integrations.googleDriveSend.sendAgain);
   const { busy, run, openSignIn } = useCardActions();
 
   useSignInResult("drive", GOOGLE_DRIVE_RESULTS);
@@ -194,9 +194,9 @@ function DriveFolders({
   watched: WatchedDriveFolder[];
   lastScan: LastScan;
 }) {
-  const scan = useAction(api.googleDrive.scan);
-  const pullIn = useAction(api.googleDrive.pullIn);
-  const removeFolder = useMutation(api.googleDrive.removeFolder);
+  const scan = useAction(api.integrations.googleDrive.scan);
+  const pullIn = useAction(api.integrations.googleDrive.pullIn);
+  const removeFolder = useMutation(api.integrations.googleDrive.removeFolder);
   const keyed = useMemo(() => watched.map((one) => ({ ...one, key: one.folderId })), [watched]);
   const watchedRow = useCallback(
     (one: WatchedDriveFolder): FolderRow => ({

@@ -42,9 +42,9 @@ function oneDriveLabel(path: string): string {
 
 /** The folders in the person's OneDrive with media, to tick and bring in. */
 export function OneDriveFolders({ watched }: { watched: WatchedOneDriveFolder[] }) {
-  const scan = useAction(api.oneDriveFiles.scan);
-  const pullIn = useAction(api.oneDriveFiles.pullIn);
-  const removeFolder = useMutation(api.oneDriveFiles.removeFolder);
+  const scan = useAction(api.integrations.oneDriveFiles.scan);
+  const pullIn = useAction(api.integrations.oneDriveFiles.pullIn);
+  const removeFolder = useMutation(api.integrations.oneDriveFiles.removeFolder);
   const keyed = useMemo(() => watched.map((one) => ({ ...one, key: one.folderId })), [watched]);
   const watchedRow = useCallback(
     (one: WatchedOneDriveFolder): FolderRow => ({
@@ -95,7 +95,7 @@ export function OneDriveImports({ imports }: { imports: OneDriveImportRow[] }) {
 
 /** Finished files automations sent to OneDrive lately, with a way to send a failed one again. */
 export function OneDriveSends({ sends }: { sends: OneDriveSendRow[] }) {
-  const sendAgain = useMutation(api.oneDriveSend.sendAgain);
+  const sendAgain = useMutation(api.integrations.oneDriveSend.sendAgain);
   return (
     <SendList
       service="OneDrive"

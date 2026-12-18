@@ -28,10 +28,10 @@ type Stage = "brand" | "business" | "goals";
 /** What setting up reads about the team; each is undefined while loading, or without a team. */
 function useSetupData(teamId: string | null) {
   const args = teamId ? { organizationId: teamId } : "skip";
-  const connections = useQuery(api.toolkitConnections.list, args);
+  const connections = useQuery(api.integrations.toolkitConnections.list, args);
   const settings = useQuery(api.teamSettings.get, args);
   const goals = useQuery(api.contentGoals.get, args);
-  const offersOurs = useQuery(api.toolkitConnections.offersOurs, args);
+  const offersOurs = useQuery(api.integrations.toolkitConnections.offersOurs, args);
   const loaded =
     connections !== undefined &&
     settings !== undefined &&
@@ -45,7 +45,7 @@ function useSetupData(teamId: string | null) {
  * toolkit was slow to answer), ask once more here, quietly: setting up carries on.
  */
 function useLendToolkit(teamId: string | null, lendNow: boolean) {
-  const connectOurs = useAction(api.toolkitConnections.connectOurs);
+  const connectOurs = useAction(api.integrations.toolkitConnections.connectOurs);
   const asked = useRef(false);
   useEffect(() => {
     if (!lendNow || !teamId || asked.current) return;

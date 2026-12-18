@@ -47,9 +47,9 @@ export function ChannelMeetings({
   opening: boolean;
 }) {
   const team = useActiveTeam();
-  const listChannels = useAction(api.microsoft.teamChannels);
-  const watchChannel = useAction(api.microsoft.watchChannel);
-  const unwatchChannel = useMutation(api.microsoft.unwatchChannel);
+  const listChannels = useAction(api.integrations.microsoft.teamChannels);
+  const watchChannel = useAction(api.integrations.microsoft.watchChannel);
+  const unwatchChannel = useMutation(api.integrations.microsoft.unwatchChannel);
   const [listed, setListed] = useState<Listed[] | null | "failed">(null);
   const [busy, setBusy] = useState<string | null>(null);
 

@@ -17,13 +17,14 @@ export async function accessTokenFor(
   freshFor = RENEW_MS,
 ): Promise<string> {
   const row: Doc<"googleMeetConnections"> | null = await ctx.runQuery(
-    internal.googleMeet.connection,
+    internal.integrations.googleMeet.connection,
     { connectionId },
   );
   if (!row) throw new GoogleSignInError("This Google account is no longer connected.");
   const token = await renewGoogleToken(row, freshFor, {
-    lost: () => ctx.runMutation(internal.googleMeet.markSignInLost, { connectionId }),
-    save: (tokens) => ctx.runMutation(internal.googleMeet.saveTokens, { connectionId, ...tokens }),
+    lost: () => ctx.runMutation(internal.integrations.googleMeet.markSignInLost, { connectionId }),
+    save: (tokens) =>
+      ctx.runMutation(internal.integrations.googleMeet.saveTokens, { connectionId, ...tokens }),
   });
   if (token === null) {
     throw new GoogleSignInError(
@@ -47,7 +48,7 @@ export async function googleMeetDownloadHeaders(
   googleMeetImportId: Id<"googleMeetImports">,
 ): Promise<{ Authorization: string }> {
   const found: Doc<"googleMeetImports"> | null = await ctx.runQuery(
-    internal.googleMeet.importForJob,
+    internal.integrations.googleMeet.importForJob,
     { googleMeetImportId },
   );
   if (!found) {

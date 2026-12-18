@@ -28,8 +28,8 @@ const own = {
 };
 
 beforeEach(() => {
-  answerQuery(api.toolkitConnections.list, [ours]);
-  answerQuery(api.toolkitConnections.offersOurs, true);
+  answerQuery(api.integrations.toolkitConnections.list, [ours]);
+  answerQuery(api.integrations.toolkitConnections.offersOurs, true);
   answerQuery(api.teamSettings.get, {
     canEdit: true,
     maxParallelJobs: 2,
@@ -93,13 +93,13 @@ describe("Settings, Toolkit", () => {
   });
 
   test("on its own toolkit, the team sets its own runs", () => {
-    answerQuery(api.toolkitConnections.list, [own]);
+    answerQuery(api.integrations.toolkitConnections.list, [own]);
     renderInApp(<ToolkitCard />);
     expect(screen.getByTestId("runs-settings")).toBeInTheDocument();
   });
 
   test("Use your own toolkit opens the steps, with the fork, then tests and switches", async () => {
-    const connect = actionOf(api.toolkitConnections.connect);
+    const connect = actionOf(api.integrations.toolkitConnections.connect);
     connect.mockResolvedValue({ ok: true, buildNumber: "220" });
     const user = userEvent.setup();
     renderInApp(<ToolkitCard />);
@@ -181,7 +181,7 @@ describe("Settings, Toolkit", () => {
   });
 
   test("says why it can't switch while jobs are still running", async () => {
-    actionOf(api.toolkitConnections.connect).mockResolvedValue({
+    actionOf(api.integrations.toolkitConnections.connect).mockResolvedValue({
       ok: false,
       reason: "busy",
       detail: "2 jobs are still out on your current toolkit. Switch once they finish.",
@@ -197,10 +197,10 @@ describe("Settings, Toolkit", () => {
   });
 
   test("on its own toolkit, shows it, checks it, and can go back to ours", async () => {
-    answerQuery(api.toolkitConnections.list, [own]);
-    const recheck = actionOf(api.toolkitConnections.recheck);
+    answerQuery(api.integrations.toolkitConnections.list, [own]);
+    const recheck = actionOf(api.integrations.toolkitConnections.recheck);
     recheck.mockResolvedValue({ ok: true, buildNumber: "220" });
-    const useOurs = actionOf(api.toolkitConnections.connectOurs);
+    const useOurs = actionOf(api.integrations.toolkitConnections.connectOurs);
     useOurs.mockResolvedValue({ ok: true, buildNumber: "219" });
     const user = userEvent.setup();
     renderInApp(<ToolkitCard />);
@@ -217,8 +217,8 @@ describe("Settings, Toolkit", () => {
   });
 
   test("going back to ours says so when it does not answer", async () => {
-    answerQuery(api.toolkitConnections.list, [own]);
-    actionOf(api.toolkitConnections.connectOurs).mockResolvedValue({
+    answerQuery(api.integrations.toolkitConnections.list, [own]);
+    actionOf(api.integrations.toolkitConnections.connectOurs).mockResolvedValue({
       ok: false,
       reason: "unreachable",
       detail: "",
@@ -232,8 +232,8 @@ describe("Settings, Toolkit", () => {
   });
 
   test("on a copy that lends none, the steps and form are open from the start", () => {
-    answerQuery(api.toolkitConnections.list, []);
-    answerQuery(api.toolkitConnections.offersOurs, false);
+    answerQuery(api.integrations.toolkitConnections.list, []);
+    answerQuery(api.integrations.toolkitConnections.offersOurs, false);
     renderInApp(<ToolkitCard />);
     expect(screen.getByText("No Toolkit Yet")).toBeInTheDocument();
     expect(screen.getByLabelText("Toolkit address")).toBeInTheDocument();

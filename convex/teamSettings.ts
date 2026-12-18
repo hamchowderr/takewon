@@ -1,4 +1,4 @@
-import { siteSignIns } from "./videoCookies";
+import { siteSignIns } from "./integrations/videoCookies";
 import {
   AGENT_MODELS,
   aiLimitProblem,
@@ -28,7 +28,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { isOperator } from "./lib/operator";
-import { isOurs } from "./toolkitConnections";
+import { isOurs } from "./integrations/toolkitConnections";
 import { publishedTeamAgent } from "./lib/teamAgent/content";
 import { agentBriefValidator, agentBriefWith, planModelOptions } from "./lib/agentBrief";
 import {

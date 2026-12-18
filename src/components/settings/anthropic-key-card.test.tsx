@@ -25,7 +25,7 @@ describe("the team's own Anthropic key", () => {
 
     await user.type(field, KEY);
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(actionOf(api.anthropicKey.set)).toHaveBeenCalledWith({
+    expect(actionOf(api.integrations.anthropicKey.set)).toHaveBeenCalledWith({
       organizationId: "team_1",
       key: KEY,
     });
@@ -39,7 +39,7 @@ describe("the team's own Anthropic key", () => {
 
   test("says why a key was not taken, and keeps what was typed", async () => {
     const user = userEvent.setup();
-    actionOf(api.anthropicKey.set).mockRejectedValueOnce(new Error("refused"));
+    actionOf(api.integrations.anthropicKey.set).mockRejectedValueOnce(new Error("refused"));
     renderInApp(<AnthropicKeyCard anthropicKey={null} canEdit />);
     await user.type(screen.getByLabelText("API Key"), KEY);
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -59,7 +59,9 @@ describe("the team's own Anthropic key", () => {
     expect(screen.queryByLabelText("API Key")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
-    expect(mutationOf(api.anthropicKey.remove)).toHaveBeenCalledWith({ organizationId: "team_1" });
+    expect(mutationOf(api.integrations.anthropicKey.remove)).toHaveBeenCalledWith({
+      organizationId: "team_1",
+    });
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Your Anthropic key is removed."),
     );

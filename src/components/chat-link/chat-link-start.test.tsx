@@ -29,10 +29,10 @@ afterEach(() => {
 
 describe("connecting a chat account from the bot's link", () => {
   test.each([
-    ["slack", api.slackOAuth.start, "https://slack.com/openid/connect/authorize"],
-    ["discord", api.discord.startLink, "https://discord.com/oauth2/authorize"],
-    ["telegram", api.telegram.startLink, "https://t.me/TakewonBot?start=abc"],
-    ["teams", api.microsoftTeams.startLink, "https://login.microsoftonline.com/x"],
+    ["slack", api.integrations.slackOAuth.start, "https://slack.com/openid/connect/authorize"],
+    ["discord", api.integrations.discord.startLink, "https://discord.com/oauth2/authorize"],
+    ["telegram", api.integrations.telegram.startLink, "https://t.me/TakewonBot?start=abc"],
+    ["teams", api.integrations.microsoftTeams.startLink, "https://login.microsoftonline.com/x"],
   ] as const)("%s opens that app's own sign-in at once", async (app, start, url) => {
     place.search = `?team=${TEAM.id}`;
     mutationOf(start).mockResolvedValue(url);
@@ -48,11 +48,13 @@ describe("connecting a chat account from the bot's link", () => {
     renderInApp(<ChatLinkStart app="slack" />);
     expect(await screen.findByText(/not on the team that uses this Slack/)).toBeInTheDocument();
     expect(setActive).toHaveBeenCalledWith({ organizationId: "another-team" });
-    expect(mutationOf(api.slackOAuth.start)).not.toHaveBeenCalled();
+    expect(mutationOf(api.integrations.slackOAuth.start)).not.toHaveBeenCalled();
   });
 
   test("shows what went wrong, with a way to try again", async () => {
-    mutationOf(api.slackOAuth.start).mockRejectedValue(new Error("Slack is not set up"));
+    mutationOf(api.integrations.slackOAuth.start).mockRejectedValue(
+      new Error("Slack is not set up"),
+    );
     renderInApp(<ChatLinkStart app="slack" />);
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();

@@ -32,7 +32,7 @@ describe("signing in with ChatGPT (self-hosted)", () => {
   test("Continue with ChatGPT opens OpenAI's sign-in, then the pasted address finishes it", async () => {
     const user = userEvent.setup();
     const { tab } = stubTabs();
-    actionOf(api.chatgptPlan.start).mockResolvedValueOnce({
+    actionOf(api.integrations.chatgptPlan.start).mockResolvedValueOnce({
       url: "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client",
       redirectUri: "http://127.0.0.1:1477/auth/callback",
     });
@@ -40,7 +40,9 @@ describe("signing in with ChatGPT (self-hosted)", () => {
     expect(screen.queryByLabelText("Then Paste the Address")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Continue with ChatGPT/ }));
-    expect(actionOf(api.chatgptPlan.start)).toHaveBeenCalledWith({ organizationId: "team_1" });
+    expect(actionOf(api.integrations.chatgptPlan.start)).toHaveBeenCalledWith({
+      organizationId: "team_1",
+    });
     await waitFor(() =>
       expect(tab.location.href).toBe(
         "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client",
@@ -50,7 +52,7 @@ describe("signing in with ChatGPT (self-hosted)", () => {
     const field = await screen.findByLabelText("Then Paste the Address");
     await user.type(field, BACK);
     await user.click(screen.getByRole("button", { name: "Finish" }));
-    expect(actionOf(api.chatgptPlan.finish)).toHaveBeenCalledWith({
+    expect(actionOf(api.integrations.chatgptPlan.finish)).toHaveBeenCalledWith({
       organizationId: "team_1",
       address: BACK,
     });
@@ -70,11 +72,11 @@ describe("signing in with ChatGPT (self-hosted)", () => {
   test("says why a pasted address was refused and keeps it to fix", async () => {
     const user = userEvent.setup();
     stubTabs();
-    actionOf(api.chatgptPlan.start).mockResolvedValueOnce({
+    actionOf(api.integrations.chatgptPlan.start).mockResolvedValueOnce({
       url: "https://auth.test",
       redirectUri: "",
     });
-    actionOf(api.chatgptPlan.finish).mockRejectedValueOnce(new Error("not it"));
+    actionOf(api.integrations.chatgptPlan.finish).mockRejectedValueOnce(new Error("not it"));
     renderInApp(<ChatGptPlanCard plan={null} canEdit />);
     await user.click(screen.getByRole("button", { name: /Continue with ChatGPT/ }));
     await user.type(await screen.findByLabelText("Then Paste the Address"), "https://example.com");
@@ -87,7 +89,9 @@ describe("signing in with ChatGPT (self-hosted)", () => {
     const user = userEvent.setup();
     const { unmount } = renderInApp(<ChatGptPlanCard plan={PLAN} canEdit />);
     await user.click(screen.getByRole("button", { name: "Sign out" }));
-    expect(actionOf(api.chatgptPlan.signOut)).toHaveBeenCalledWith({ organizationId: "team_1" });
+    expect(actionOf(api.integrations.chatgptPlan.signOut)).toHaveBeenCalledWith({
+      organizationId: "team_1",
+    });
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
     unmount();
 

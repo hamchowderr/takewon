@@ -1,5 +1,5 @@
 import { siteForLink, siteName } from "./lib/cookiesTxt";
-import { siteSignIns } from "./videoCookies";
+import { siteSignIns } from "./integrations/videoCookies";
 import { teamFolder } from "@takewon/automation-core";
 import { freeUploadKey } from "./lib/uploadKeys";
 import { ConvexError, v } from "convex/values";

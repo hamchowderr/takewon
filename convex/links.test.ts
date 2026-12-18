@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import { encryptSecret } from "./lib/crypto";
 import { COULD_NOT_BRING_IN, failureWords, keyFromLink, readLink, shownFailure } from "./links";
-import { cookieSites } from "./videoCookies";
+import { cookieSites } from "./integrations/videoCookies";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 /**
@@ -192,7 +192,10 @@ describe("a video from a pasted link", () => {
     // The upload that was on its way is gone.
     expect(await ines.as.query(api.storage.listUploads, { organizationId: team })).toEqual([]);
 
-    await ines.as.action(api.videoCookies.set, { organizationId: team, text: COOKIES });
+    await ines.as.action(api.integrations.videoCookies.set, {
+      organizationId: team,
+      text: COOKIES,
+    });
     await ines.as.mutation(api.links.bringIn, {
       organizationId: team,
       url: "https://www.youtube.com/watch?v=abc",
@@ -272,13 +275,16 @@ describe("the team's cookies for video sites", () => {
     fakeToolkit();
     const { t, team, ines, maya } = await setUp();
     await expect(
-      maya.as.action(api.videoCookies.set, { organizationId: team, text: COOKIES }),
+      maya.as.action(api.integrations.videoCookies.set, { organizationId: team, text: COOKIES }),
     ).rejects.toThrow();
     await expect(
-      ines.as.action(api.videoCookies.set, { organizationId: team, text: "hello there" }),
+      ines.as.action(api.integrations.videoCookies.set, {
+        organizationId: team,
+        text: "hello there",
+      }),
     ).rejects.toThrow(/There are no cookies in that/);
 
-    const saved = await ines.as.action(api.videoCookies.set, {
+    const saved = await ines.as.action(api.integrations.videoCookies.set, {
       organizationId: team,
       text: COOKIES,
     });
@@ -293,12 +299,18 @@ describe("the team's cookies for video sites", () => {
     expect(JSON.stringify(stored.siteCookies)).not.toContain("SID");
 
     await expect(
-      maya.as.action(api.videoCookies.remove, { organizationId: team, site: "vimeo.com" }),
+      maya.as.action(api.integrations.videoCookies.remove, {
+        organizationId: team,
+        site: "vimeo.com",
+      }),
     ).rejects.toThrow();
-    await ines.as.action(api.videoCookies.remove, { organizationId: team, site: "vimeo.com" });
+    await ines.as.action(api.integrations.videoCookies.remove, {
+      organizationId: team,
+      site: "vimeo.com",
+    });
     const one = await maya.as.query(api.teamSettings.get, { organizationId: team });
     expect(one.siteSignIns.map((entry) => entry.site)).toEqual(["youtube.com"]);
-    await ines.as.action(api.videoCookies.remove, { organizationId: team });
+    await ines.as.action(api.integrations.videoCookies.remove, { organizationId: team });
     const after = await maya.as.query(api.teamSettings.get, { organizationId: team });
     expect(after.siteSignIns).toEqual([]);
   });
@@ -306,8 +318,11 @@ describe("the team's cookies for video sites", () => {
   test("a second paste adds its sites and leaves the others as they were", async () => {
     const sent = fakeToolkit();
     const { t, team, ines } = await setUp();
-    await ines.as.action(api.videoCookies.set, { organizationId: team, text: YOUTUBE_FILE });
-    await ines.as.action(api.videoCookies.set, {
+    await ines.as.action(api.integrations.videoCookies.set, {
+      organizationId: team,
+      text: YOUTUBE_FILE,
+    });
+    await ines.as.action(api.integrations.videoCookies.set, {
       organizationId: team,
       // The extension's JSON, as it copies it.
       text: JSON.stringify([
@@ -349,7 +364,10 @@ describe("the team's cookies for video sites", () => {
   test("a download step run by hand gets them too, unless it was given its own", async () => {
     const sent = fakeToolkit();
     const { t, team, ines } = await setUp();
-    await ines.as.action(api.videoCookies.set, { organizationId: team, text: COOKIES });
+    await ines.as.action(api.integrations.videoCookies.set, {
+      organizationId: team,
+      text: COOKIES,
+    });
     await ines.as.mutation(api.jobs.run, {
       organizationId: team,
       stepId: "media-download",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { wrongPlace } from "./telegram";
+import { wrongPlace } from "./integrations/telegram";
 
 describe("wrongPlace", () => {
   it("sends a person's code to a private chat and a group's code to a group", () => {

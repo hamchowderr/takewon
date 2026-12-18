@@ -18,7 +18,7 @@ crons.interval("stop jobs that waited too long", { minutes: 10 }, internal.jobs.
 crons.interval(
   "check the shared toolkit's workers",
   { minutes: 5 },
-  internal.toolkitHealth.checkShared,
+  internal.integrations.toolkitHealth.checkShared,
   {},
 );
 
@@ -37,7 +37,12 @@ crons.interval("keep files of cut-off runs", { minutes: 5 }, internal.keepAgain.
 crons.interval("end stuck steps", { minutes: 15 }, internal.stuck.endStuckSteps, {});
 
 // Asks Google Meet for finished recordings of every account that brings them in.
-crons.interval("check Google Meet recordings", { minutes: 5 }, internal.googleMeet.checkAll, {});
+crons.interval(
+  "check Google Meet recordings",
+  { minutes: 5 },
+  internal.integrations.googleMeet.checkAll,
+  {},
+);
 
 // Sends the daily summary email of each member who chose one, at their own hour.
 crons.hourly(
@@ -49,15 +54,30 @@ crons.hourly(
 
 // Renews Microsoft's watches on connected OneDrives, and looks for Teams recordings a
 // change notice missed.
-crons.interval("check Microsoft 365 recordings", { minutes: 15 }, internal.microsoft.sweep, {});
-crons.interval("check watched Dropbox folders", { minutes: 15 }, internal.dropbox.sweep, {});
+crons.interval(
+  "check Microsoft 365 recordings",
+  { minutes: 15 },
+  internal.integrations.microsoft.sweep,
+  {},
+);
+crons.interval(
+  "check watched Dropbox folders",
+  { minutes: 15 },
+  internal.integrations.dropbox.sweep,
+  {},
+);
 crons.interval(
   "check watched Google Drive folders",
   { minutes: 5 },
-  internal.googleDrive.sweep,
+  internal.integrations.googleDrive.sweep,
   {},
 );
-crons.interval("check watched OneDrive folders", { minutes: 15 }, internal.oneDriveWatch.sweep, {});
+crons.interval(
+  "check watched OneDrive folders",
+  { minutes: 15 },
+  internal.integrations.oneDriveWatch.sweep,
+  {},
+);
 
 // Reads the licence service's refund list, for a copy that uses a licence key
 // (convex/refundList.ts).

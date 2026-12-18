@@ -36,7 +36,7 @@ const ACTIVITY = {
   lastDay: { done: 12, failed: 1, typicalMs: 80_000 },
 };
 
-beforeEach(() => answerQuery(api.toolkitHealth.shown, true));
+beforeEach(() => answerQuery(api.integrations.toolkitHealth.shown, true));
 afterEach(() => vi.useRealTimers());
 
 describe("the Toolkit page", () => {
@@ -98,11 +98,11 @@ describe("the Toolkit page", () => {
 
   test("reads the toolkit when opened and again every few seconds", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    answerQuery(api.toolkitConnections.list, [
+    answerQuery(api.integrations.toolkitConnections.list, [
       { _id: "c1", baseUrl: "https://toolkit.example", buildNumber: "219", status: "ok" },
     ]);
-    answerQuery(api.toolkitHealth.activity, { ...ACTIVITY, jobs: [] });
-    const read = actionOf(api.toolkitHealth.read);
+    answerQuery(api.integrations.toolkitHealth.activity, { ...ACTIVITY, jobs: [] });
+    const read = actionOf(api.integrations.toolkitHealth.read);
     read.mockResolvedValue({ ok: true, checkedAt: Date.now(), health: HEALTH });
     renderInApp(<ToolkitView />);
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
@@ -116,11 +116,11 @@ describe("the Toolkit page", () => {
   });
 
   test("explains an older toolkit build that cannot report its load", async () => {
-    answerQuery(api.toolkitConnections.list, [
+    answerQuery(api.integrations.toolkitConnections.list, [
       { _id: "c1", baseUrl: "https://toolkit.example", buildNumber: "219", status: "ok" },
     ]);
-    answerQuery(api.toolkitHealth.activity, ACTIVITY);
-    actionOf(api.toolkitHealth.read).mockResolvedValue({
+    answerQuery(api.integrations.toolkitHealth.activity, ACTIVITY);
+    actionOf(api.integrations.toolkitHealth.read).mockResolvedValue({
       ok: false,
       checkedAt: Date.now(),
       reason: "no_health",

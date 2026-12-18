@@ -26,7 +26,7 @@ const RESULTS: Record<string, string> = {
  */
 export function LinkedRoleStart() {
   const result = useSearchParams().get("discord");
-  const start = useMutation(api.discordLinkedRole.start);
+  const start = useMutation(api.integrations.discordLinkedRole.start);
   const [problem, setProblem] = useState<string | null>(null);
   const started = useRef(false);
 

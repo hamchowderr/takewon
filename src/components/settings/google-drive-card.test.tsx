@@ -52,17 +52,17 @@ afterEach(() => {
 
 describe("the Google Drive card", () => {
   test("says when this dashboard has no Google sign-in yet, with nothing to press", () => {
-    answerQuery(api.googleDrive.forTeam, { ...empty, ready: false });
-    answerQuery(api.googleDriveSend.recent, []);
+    answerQuery(api.integrations.googleDrive.forTeam, { ...empty, ready: false });
+    answerQuery(api.integrations.googleDriveSend.recent, []);
     renderInApp(<GoogleDriveCard />);
     expect(screen.getByText(/not set up on this dashboard yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("connecting opens Google", async () => {
-    answerQuery(api.googleDrive.forTeam, empty);
-    answerQuery(api.googleDriveSend.recent, []);
-    const start = mutationOf(api.googleDrive.startLink);
+    answerQuery(api.integrations.googleDrive.forTeam, empty);
+    answerQuery(api.integrations.googleDriveSend.recent, []);
+    const start = mutationOf(api.integrations.googleDrive.startLink);
     start.mockResolvedValue("https://accounts.google.com/o/oauth2/v2/auth?state=drive.abc");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -87,32 +87,32 @@ describe("the Google Drive card", () => {
       "",
       "/settings/integrations/google-drive?drive=missing_access",
     );
-    answerQuery(api.googleDrive.forTeam, empty);
-    answerQuery(api.googleDriveSend.recent, []);
+    answerQuery(api.integrations.googleDrive.forTeam, empty);
+    answerQuery(api.integrations.googleDriveSend.recent, []);
     renderInApp(<GoogleDriveCard />);
     expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/both boxes ticked/));
     expect(window.location.search).toBe("");
   });
 
   test("a lost sign-in asks to connect again", () => {
-    answerQuery(api.googleDrive.forTeam, {
+    answerQuery(api.integrations.googleDrive.forTeam, {
       ...connected,
       me: { ...connected.me, signInLost: true },
     });
-    answerQuery(api.googleDriveSend.recent, []);
-    actionOf(api.googleDrive.scan).mockResolvedValue({ folders: [], partial: false });
+    answerQuery(api.integrations.googleDriveSend.recent, []);
+    actionOf(api.integrations.googleDrive.scan).mockResolvedValue({ folders: [], partial: false });
     renderInApp(<GoogleDriveCard />);
     expect(screen.getByText(/stopped accepting your sign-in/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect Again" })).toBeInTheDocument();
   });
 
   test("shows the account, folders, what came in and what was sent", async () => {
-    answerQuery(api.googleDrive.forTeam, connected);
-    answerQuery(api.googleDriveSend.recent, sends);
-    const setAuto = mutationOf(api.googleDrive.setAutoImport);
-    const remove = mutationOf(api.googleDrive.removeFolder);
-    const again = mutationOf(api.googleDriveSend.sendAgain);
-    actionOf(api.googleDrive.scan).mockResolvedValue({
+    answerQuery(api.integrations.googleDrive.forTeam, connected);
+    answerQuery(api.integrations.googleDriveSend.recent, sends);
+    const setAuto = mutationOf(api.integrations.googleDrive.setAutoImport);
+    const remove = mutationOf(api.integrations.googleDrive.removeFolder);
+    const again = mutationOf(api.integrations.googleDriveSend.sendAgain);
+    actionOf(api.integrations.googleDrive.scan).mockResolvedValue({
       folders: [
         { folderId: "raw1", name: "Raw footage", files: 4, fresh: 0, watched: true },
         { folderId: "pod2", name: "Podcast", files: 3, fresh: 2, watched: false },
@@ -152,13 +152,16 @@ describe("the Google Drive card", () => {
   });
 
   test("ticking folders brings them in by their Drive ids", async () => {
-    answerQuery(api.googleDrive.forTeam, { ...connected, me: { ...connected.me, folders: [] } });
-    answerQuery(api.googleDriveSend.recent, []);
-    actionOf(api.googleDrive.scan).mockResolvedValue({
+    answerQuery(api.integrations.googleDrive.forTeam, {
+      ...connected,
+      me: { ...connected.me, folders: [] },
+    });
+    answerQuery(api.integrations.googleDriveSend.recent, []);
+    actionOf(api.integrations.googleDrive.scan).mockResolvedValue({
       folders: [{ folderId: "pod2", name: "Podcast", files: 3, fresh: 3, watched: false }],
       partial: false,
     });
-    const pull = actionOf(api.googleDrive.pullIn);
+    const pull = actionOf(api.integrations.googleDrive.pullIn);
     pull.mockResolvedValue({ watching: 1, started: 3, more: false });
     renderInApp(<GoogleDriveCard />);
     await openTab("Folders");
@@ -173,7 +176,7 @@ describe("the Google Drive card", () => {
   });
 
   test("the last folder list shows straight away while Drive is read again", async () => {
-    answerQuery(api.googleDrive.forTeam, {
+    answerQuery(api.integrations.googleDrive.forTeam, {
       ...connected,
       me: {
         ...connected.me,
@@ -183,8 +186,8 @@ describe("the Google Drive card", () => {
         },
       },
     });
-    answerQuery(api.googleDriveSend.recent, []);
-    actionOf(api.googleDrive.scan).mockReturnValue(new Promise(() => {}));
+    answerQuery(api.integrations.googleDriveSend.recent, []);
+    actionOf(api.integrations.googleDrive.scan).mockReturnValue(new Promise(() => {}));
     renderInApp(<GoogleDriveCard />);
     await openTab("Folders");
     const folders = screen.getByRole("region", { name: "Folders With Media" });

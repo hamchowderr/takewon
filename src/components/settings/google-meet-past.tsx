@@ -41,7 +41,7 @@ function withMany(before: Set<string>, ids: string[], on: boolean) {
 
 /** Drive's pictures for the rows that are showing, asked for a few at a time. */
 function usePictures(organizationId: string, showingKey: string) {
-  const fetchPictures = useAction(api.googleMeet.thumbnails);
+  const fetchPictures = useAction(api.integrations.googleMeet.thumbnails);
   const [pictures, setPictures] = useState<Map<string, string | null>>(new Map());
   const asked = useRef<Set<string>>(new Set());
   useEffect(() => {
@@ -89,8 +89,8 @@ function broughtWords(result: {
  * shared say who.
  */
 export function MeetPastRecordings({ organizationId }: { organizationId: string }) {
-  const scan = useAction(api.googleMeet.pastRecordings);
-  const bringIn = useAction(api.googleMeet.bringIn);
+  const scan = useAction(api.integrations.googleMeet.pastRecordings);
+  const bringIn = useAction(api.integrations.googleMeet.bringIn);
   const [busy, setBusy] = useState<"scan" | "bring" | null>(null);
   const [past, setPast] = useState<Past[] | null>(null);
   const [complete, setComplete] = useState(true);

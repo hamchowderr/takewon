@@ -53,14 +53,14 @@ afterEach(() => {
 
 describe("the Zoom card", () => {
   test("says when this dashboard has no Zoom app yet, with nothing to press", () => {
-    answerQuery(api.zoom.forTeam, { ...empty, ready: false });
+    answerQuery(api.integrations.zoom.forTeam, { ...empty, ready: false });
     renderInApp(<ZoomCard />);
     expect(screen.getByText(/not set up on this dashboard yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("before anything is connected there is nothing past to show, so no tabs", () => {
-    answerQuery(api.zoom.forTeam, empty);
+    answerQuery(api.integrations.zoom.forTeam, empty);
     renderInApp(<ZoomCard />);
     expect(screen.queryByRole("tablist")).toBeNull();
     // Your own Zoom has its own heading, like the admin part below it.
@@ -68,8 +68,8 @@ describe("the Zoom card", () => {
   });
 
   test("connecting opens Zoom", async () => {
-    answerQuery(api.zoom.forTeam, empty);
-    const start = mutationOf(api.zoom.startLink);
+    answerQuery(api.integrations.zoom.forTeam, empty);
+    const start = mutationOf(api.integrations.zoom.startLink);
     start.mockResolvedValue("https://zoom.test/oauth/authorize?state=abc");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -88,9 +88,9 @@ describe("the Zoom card", () => {
   });
 
   test("shows the account, who else is connected, and what came in", async () => {
-    answerQuery(api.zoom.forTeam, connected);
-    const setAuto = mutationOf(api.zoom.setAutoImport);
-    const disconnect = mutationOf(api.zoom.disconnect);
+    answerQuery(api.integrations.zoom.forTeam, connected);
+    const setAuto = mutationOf(api.integrations.zoom.setAutoImport);
+    const disconnect = mutationOf(api.integrations.zoom.disconnect);
     renderInApp(<ZoomCard />);
     expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
     expect(screen.getByText(/Maya Ortiz \(Maya O\)/)).toBeInTheDocument();
@@ -114,8 +114,8 @@ describe("the Zoom card", () => {
   });
 
   test("lists past recordings and brings one in", async () => {
-    answerQuery(api.zoom.forTeam, connected);
-    const list = actionOf(api.zoom.pastRecordings);
+    answerQuery(api.integrations.zoom.forTeam, connected);
+    const list = actionOf(api.integrations.zoom.pastRecordings);
     list.mockResolvedValue([
       {
         meetingUuid: "m1",
@@ -134,7 +134,7 @@ describe("the Zoom card", () => {
         brought: true,
       },
     ]);
-    const bring = actionOf(api.zoom.bringIn);
+    const bring = actionOf(api.integrations.zoom.bringIn);
     bring.mockResolvedValue("started");
     renderInApp(<ZoomCard />);
     const user = userEvent.setup();
@@ -153,7 +153,7 @@ describe("the Zoom card", () => {
 
   test("coming back from Zoom says how it went, then tidies the address", async () => {
     window.history.replaceState(null, "", "/settings/zoom?zoom=taken");
-    answerQuery(api.zoom.forTeam, empty);
+    answerQuery(api.integrations.zoom.forTeam, empty);
     renderInApp(<ZoomCard />);
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
@@ -173,7 +173,7 @@ describe("the Zoom card", () => {
     };
 
     test("is not shown when the dashboard has no admin Zoom app", () => {
-      answerQuery(api.zoom.forTeam, empty);
+      answerQuery(api.integrations.zoom.forTeam, empty);
       renderInApp(<ZoomCard />);
       expect(
         screen.queryByRole("region", { name: "Whole Zoom Account (Admin)" }),
@@ -181,8 +181,8 @@ describe("the Zoom card", () => {
     });
 
     test("an owner connects it through the admin app", async () => {
-      answerQuery(api.zoom.forTeam, { ...empty, accountReady: true });
-      const start = mutationOf(api.zoom.startLink);
+      answerQuery(api.integrations.zoom.forTeam, { ...empty, accountReady: true });
+      const start = mutationOf(api.integrations.zoom.startLink);
       start.mockResolvedValue("https://zoom.test/oauth/authorize?state=whole");
       const assign = vi.fn();
       vi.spyOn(window, "location", "get").mockReturnValue({
@@ -207,7 +207,11 @@ describe("the Zoom card", () => {
     });
 
     test("a plain member is told to ask an owner or admin", () => {
-      answerQuery(api.zoom.forTeam, { ...empty, accountReady: true, canManage: false });
+      answerQuery(api.integrations.zoom.forTeam, {
+        ...empty,
+        accountReady: true,
+        canManage: false,
+      });
       renderInApp(<ZoomCard />);
       expect(
         screen.queryByRole("button", { name: "Connect Whole Zoom Account" }),
@@ -216,8 +220,12 @@ describe("the Zoom card", () => {
     });
 
     test("once connected it says who connected it, and can be disconnected", async () => {
-      answerQuery(api.zoom.forTeam, { ...empty, accountReady: true, wholeAccount: whole });
-      const disconnect = mutationOf(api.zoom.disconnect);
+      answerQuery(api.integrations.zoom.forTeam, {
+        ...empty,
+        accountReady: true,
+        wholeAccount: whole,
+      });
+      const disconnect = mutationOf(api.integrations.zoom.disconnect);
       renderInApp(<ZoomCard />);
       const region = screen.getByRole("region", { name: "Whole Zoom Account (Admin)" });
       expect(region).toHaveTextContent(/^Whole Zoom AccountAdminConnected/);
@@ -235,7 +243,7 @@ describe("the Zoom card", () => {
     });
 
     test("a member who did not connect it has no Disconnect", () => {
-      answerQuery(api.zoom.forTeam, {
+      answerQuery(api.integrations.zoom.forTeam, {
         ...empty,
         accountReady: true,
         canManage: false,
@@ -247,7 +255,7 @@ describe("the Zoom card", () => {
 
     test("coming back says the whole account is connected", async () => {
       window.history.replaceState(null, "", "/settings/zoom?zoom=account_connected");
-      answerQuery(api.zoom.forTeam, empty);
+      answerQuery(api.integrations.zoom.forTeam, empty);
       renderInApp(<ZoomCard />);
       await waitFor(() =>
         expect(toastSuccess).toHaveBeenCalledWith(

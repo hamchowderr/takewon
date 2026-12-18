@@ -25,13 +25,13 @@ type ChatGptPlan = {
  * Signing in with ChatGPT, on a self-hosted copy only: the agent can then run on a model of
  * the team's ChatGPT plan (picked under Setup), instead of an API key. OpenAI sends the
  * person back to an address on 127.0.0.1 after they sign in, which won't load on a server
- * copy, so they paste that address here to finish (convex/chatgptPlan.ts).
+ * copy, so they paste that address here to finish (convex/integrations/chatgptPlan.ts).
  */
 export function ChatGptPlanCard({ plan, canEdit }: { plan: ChatGptPlan; canEdit: boolean }) {
   const team = useActiveTeam();
-  const start = useAction(api.chatgptPlan.start);
-  const finish = useAction(api.chatgptPlan.finish);
-  const signOut = useAction(api.chatgptPlan.signOut);
+  const start = useAction(api.integrations.chatgptPlan.start);
+  const finish = useAction(api.integrations.chatgptPlan.finish);
+  const signOut = useAction(api.integrations.chatgptPlan.signOut);
   // Once the sign-in page is open, the field for the address it sends the person to.
   const [started, setStarted] = useState(false);
   const [address, setAddress] = useState("");

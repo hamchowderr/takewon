@@ -58,7 +58,9 @@ export function HomeView() {
   const team = useActiveTeam();
   const summary = useQuery(api.home.summary, { organizationId: team.id });
   const approvals = useQuery(api.runs.waitingApprovals, { organizationId: team.id });
-  const connections = useQuery(api.toolkitConnections.list, { organizationId: team.id });
+  const connections = useQuery(api.integrations.toolkitConnections.list, {
+    organizationId: team.id,
+  });
   const loading = summary === undefined || approvals === undefined;
   // Processing that stopped answering is the only part of the toolkit Home ever mentions;
   // everything else about it lives in Settings.

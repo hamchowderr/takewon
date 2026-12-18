@@ -42,11 +42,11 @@ const MEET_RESULTS: SignInResults = {
  */
 export function GoogleMeetCard() {
   const team = useActiveTeam();
-  const meet = useQuery(api.googleMeet.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.googleMeet.startLink);
-  const disconnect = useMutation(api.googleMeet.disconnect);
-  const setAutoImport = useMutation(api.googleMeet.setAutoImport);
-  const setIncludeShared = useMutation(api.googleMeet.setIncludeShared);
+  const meet = useQuery(api.integrations.googleMeet.forTeam, { organizationId: team.id });
+  const startLink = useMutation(api.integrations.googleMeet.startLink);
+  const disconnect = useMutation(api.integrations.googleMeet.disconnect);
+  const setAutoImport = useMutation(api.integrations.googleMeet.setAutoImport);
+  const setIncludeShared = useMutation(api.integrations.googleMeet.setIncludeShared);
   const { busy, run, openSignIn } = useCardActions();
 
   useSignInResult("meet", MEET_RESULTS);

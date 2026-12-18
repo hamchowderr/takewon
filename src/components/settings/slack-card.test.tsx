@@ -25,7 +25,7 @@ const channels = [
 
 describe("the Slack card", () => {
   test("walks an owner through making the app, with the manifest filled in", () => {
-    answerQuery(api.slack.forTeam, { connected: false, canEdit: true });
+    answerQuery(api.integrations.slack.forTeam, { connected: false, canEdit: true });
     renderInApp(<SlackCard />);
     const create = screen.getByRole("link", { name: "Create the Slack app" });
     const manifest = JSON.parse(
@@ -40,8 +40,8 @@ describe("the Slack card", () => {
   });
 
   test("connects with the two pasted values, and shows what Slack said when it is refused", async () => {
-    answerQuery(api.slack.forTeam, { connected: false, canEdit: true });
-    const connect = actionOf(api.slack.connect);
+    answerQuery(api.integrations.slack.forTeam, { connected: false, canEdit: true });
+    const connect = actionOf(api.integrations.slack.connect);
     connect.mockResolvedValueOnce({ ok: false, detail: "That is not a bot token." });
     connect.mockResolvedValueOnce({ ok: true });
     renderInApp(<SlackCard />);
@@ -63,9 +63,9 @@ describe("the Slack card", () => {
   });
 
   test("an owner picks the Slack channel review activity goes to", async () => {
-    answerQuery(api.slack.forTeam, connected);
-    actionOf(api.slackReview.channels).mockResolvedValue(channels);
-    const pick = actionOf(api.slackReview.setAlertChannel);
+    answerQuery(api.integrations.slack.forTeam, connected);
+    actionOf(api.integrations.slackReview.channels).mockResolvedValue(channels);
+    const pick = actionOf(api.integrations.slackReview.setAlertChannel);
     pick.mockResolvedValue({ ok: true });
     renderInApp(<SlackCard />);
     const select = screen.getByRole("combobox", { name: "Review activity" });
@@ -80,12 +80,12 @@ describe("the Slack card", () => {
   });
 
   test("says why a channel was not picked", async () => {
-    answerQuery(api.slack.forTeam, {
+    answerQuery(api.integrations.slack.forTeam, {
       ...connected,
       alertChannel: { id: "C0VIDEO", name: "video-team" },
     });
-    actionOf(api.slackReview.channels).mockResolvedValue(channels);
-    actionOf(api.slackReview.setAlertChannel).mockResolvedValue({
+    actionOf(api.integrations.slackReview.channels).mockResolvedValue(channels);
+    actionOf(api.integrations.slackReview.setAlertChannel).mockResolvedValue({
       ok: false,
       detail: "The app could not join #general.",
     });
@@ -100,9 +100,9 @@ describe("the Slack card", () => {
   });
 
   test("shows the connected workspace, and an owner can disconnect it", async () => {
-    answerQuery(api.slack.forTeam, connected);
-    actionOf(api.slackReview.channels).mockResolvedValue(channels);
-    const disconnect = mutationOf(api.slack.disconnect);
+    answerQuery(api.integrations.slack.forTeam, connected);
+    actionOf(api.integrations.slackReview.channels).mockResolvedValue(channels);
+    const disconnect = mutationOf(api.integrations.slack.disconnect);
     renderInApp(<SlackCard />);
     expect(screen.getByText("Salt House")).toBeInTheDocument();
     expect(screen.getByText(/by Jordan Lee/)).toBeInTheDocument();
@@ -112,9 +112,9 @@ describe("the Slack card", () => {
   });
 
   test("someone under another Slack email gets a code to send the app, and can unlink later", async () => {
-    answerQuery(api.slack.forTeam, { ...connected, canEdit: false });
-    actionOf(api.slackReview.channels).mockResolvedValue(channels);
-    const start = mutationOf(api.slack.startLink);
+    answerQuery(api.integrations.slack.forTeam, { ...connected, canEdit: false });
+    actionOf(api.integrations.slackReview.channels).mockResolvedValue(channels);
+    const start = mutationOf(api.integrations.slack.startLink);
     start.mockResolvedValue({ code: "A1B2C3D4E5", expiresAt: Date.now() + 900_000 });
     const { unmount } = renderInApp(<SlackCard />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Link My Slack" }));
@@ -122,8 +122,11 @@ describe("the Slack card", () => {
     expect(await screen.findByText("link A1B2C3D4E5")).toBeInTheDocument();
     unmount();
 
-    answerQuery(api.slack.forTeam, { ...connected, myLink: { linkedAt: Date.UTC(2026, 10, 28) } });
-    const unlink = mutationOf(api.slack.unlinkMe);
+    answerQuery(api.integrations.slack.forTeam, {
+      ...connected,
+      myLink: { linkedAt: Date.UTC(2026, 10, 28) },
+    });
+    const unlink = mutationOf(api.integrations.slack.unlinkMe);
     renderInApp(<SlackCard />);
     expect(screen.getByText(/Linked by Hand/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Unlink" }));
@@ -134,13 +137,13 @@ describe("the Slack card", () => {
   });
 
   test("a member sees whether it is connected, and nothing to change", () => {
-    answerQuery(api.slack.forTeam, { connected: false, canEdit: false });
+    answerQuery(api.integrations.slack.forTeam, { connected: false, canEdit: false });
     const { unmount } = renderInApp(<SlackCard />);
     expect(screen.getByText(/A team owner or admin can connect it here/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Create the Slack app" })).not.toBeInTheDocument();
     unmount();
 
-    answerQuery(api.slack.forTeam, {
+    answerQuery(api.integrations.slack.forTeam, {
       ...connected,
       canEdit: false,
       alertChannel: { id: "C0VIDEO", name: "video-team" },
@@ -154,8 +157,12 @@ describe("the Slack card", () => {
   });
 
   test("with the dashboard's own Slack app, an owner adds it in one click and pastes nothing", async () => {
-    answerQuery(api.slack.forTeam, { connected: false, canEdit: true, oneClick: true });
-    const start = mutationOf(api.slackOAuth.start);
+    answerQuery(api.integrations.slack.forTeam, {
+      connected: false,
+      canEdit: true,
+      oneClick: true,
+    });
+    const start = mutationOf(api.integrations.slackOAuth.start);
     start.mockResolvedValue("https://slack.com/oauth/v2/authorize?client_id=1");
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign, href: window.location.href });
@@ -173,9 +180,9 @@ describe("the Slack card", () => {
   });
 
   test("with the dashboard's own Slack app, a teammate connects their Slack with Slack's sign-in", async () => {
-    answerQuery(api.slack.forTeam, { ...connected, oneClick: true });
-    actionOf(api.slackReview.channels).mockResolvedValue(channels);
-    const start = mutationOf(api.slackOAuth.start);
+    answerQuery(api.integrations.slack.forTeam, { ...connected, oneClick: true });
+    actionOf(api.integrations.slackReview.channels).mockResolvedValue(channels);
+    const start = mutationOf(api.integrations.slackOAuth.start);
     start.mockResolvedValue("https://slack.com/openid/connect/authorize?team=T0SALT");
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign, href: window.location.href });
@@ -185,12 +192,16 @@ describe("the Slack card", () => {
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith("https://slack.com/openid/connect/authorize?team=T0SALT"),
     );
-    expect(mutationOf(api.slack.startLink)).not.toHaveBeenCalled();
+    expect(mutationOf(api.integrations.slack.startLink)).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 
   test("says so when Slack sends back a workspace on its free plan", async () => {
-    answerQuery(api.slack.forTeam, { connected: false, canEdit: true, oneClick: true });
+    answerQuery(api.integrations.slack.forTeam, {
+      connected: false,
+      canEdit: true,
+      oneClick: true,
+    });
     window.history.replaceState(null, "", "/settings/integrations/slack?slack=free_plan");
     renderInApp(<SlackCard />);
     await waitFor(() =>

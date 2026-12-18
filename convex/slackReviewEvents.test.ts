@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { notOnTeamText, removesApp, threadReplyOf } from "./slackReview";
+import { notOnTeamText, removesApp, threadReplyOf } from "./integrations/slackReview";
 
 const reply = { type: "message", user: "U1", channel: "C1", ts: "2.0", thread_ts: "1.0" };
 

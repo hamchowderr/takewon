@@ -206,7 +206,7 @@ async function personalChat(
   }
   const made = (await response.json().catch(() => ({}))) as { id?: string };
   if (!made.id) return null;
-  await ctx.runMutation(internal.microsoftTeams.rememberPersonalChat, {
+  await ctx.runMutation(internal.integrations.microsoftTeams.rememberPersonalChat, {
     id: target.linkId,
     conversationId: made.id,
     serviceUrl: target.serviceUrl,
@@ -250,7 +250,7 @@ export const teamsSender: ChatSender = {
       };
       targets.push({ address: JSON.stringify(channel) });
     }
-    const people = await ctx.runQuery(internal.microsoftTeams.personalTargets, {
+    const people = await ctx.runQuery(internal.integrations.microsoftTeams.personalTargets, {
       organizationId,
       userIds,
     });
@@ -281,7 +281,9 @@ export const teamsSender: ChatSender = {
     // In a channel an approval tags who it waits for; in a 1:1 chat it is already theirs.
     const who: Tagged[] =
       alert.kind === "approval_waiting" && where.to === "channel"
-        ? await ctx.runQuery(internal.microsoftTeams.alertTags, { alertId: alert.alertId })
+        ? await ctx.runQuery(internal.integrations.microsoftTeams.alertTags, {
+            alertId: alert.alertId,
+          })
         : [];
     const kept: Kept = {
       title: alert.title,

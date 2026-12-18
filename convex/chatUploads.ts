@@ -146,9 +146,12 @@ export const offer = internalAction({
       minutes: CHAT_UPLOAD_MINUTES,
       ...(place.app === "discord" && !place.inThread
         ? {
-            discordActivity: await ctx.runQuery(internal.discordActivity.usesActivity, {
-              organizationId: link.organizationId,
-            }),
+            discordActivity: await ctx.runQuery(
+              internal.integrations.discordActivity.usesActivity,
+              {
+                organizationId: link.organizationId,
+              },
+            ),
           }
         : {}),
     });
@@ -470,7 +473,7 @@ export const takeEntityDetails = internalAction({
     const event = parsed.event;
     if (event?.type !== "entity_details_requested" || !parsed.team_id) return 200;
     const connection: Doc<"slackConnections"> | null = await ctx.runQuery(
-      internal.slack.bySlackTeam,
+      internal.integrations.slack.bySlackTeam,
       { slackTeamId: parsed.team_id },
     );
     if (!connection) return 404;

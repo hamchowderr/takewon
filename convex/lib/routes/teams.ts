@@ -26,7 +26,7 @@ export function teamsRoutes(http: HttpRouter): void {
       const postable =
         serviceUrl.startsWith("https://") || serviceUrl.startsWith("http://127.0.0.1:");
       const personalConversationId = text("personalConversationId");
-      const found = await ctx.runAction(internal.microsoftTeamsChat.person, {
+      const found = await ctx.runAction(internal.integrations.microsoftTeamsChat.person, {
         tenantId,
         aadObjectId,
         ...(teamId && postable ? { team: { teamId, teamName: text("teamName"), serviceUrl } } : {}),
@@ -64,7 +64,7 @@ export function teamsRoutes(http: HttpRouter): void {
           .slice(0, 50)
           .map(([key, value]) => [key, (value as string).slice(0, 2000)]),
       );
-      const answer = await ctx.runMutation(internal.microsoftTeams.alertPress, {
+      const answer = await ctx.runMutation(internal.integrations.microsoftTeams.alertPress, {
         tenantId: text("tenantId"),
         aadObjectId: text("aadObjectId"),
         runStepId,
@@ -96,7 +96,7 @@ export function teamsRoutes(http: HttpRouter): void {
         return Response.json({ handled: false });
       }
       const botName = text("botName", 100);
-      const answer = await ctx.runAction(internal.microsoftTeamsReview.reply, {
+      const answer = await ctx.runAction(internal.integrations.microsoftTeamsReview.reply, {
         ...fields,
         ...(botName ? { botName } : {}),
       });

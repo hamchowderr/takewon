@@ -52,8 +52,12 @@ type Connection = {
  */
 export function ToolkitCard() {
   const team = useActiveTeam();
-  const connections = useQuery(api.toolkitConnections.list, { organizationId: team.id });
-  const offersOurs = useQuery(api.toolkitConnections.offersOurs, { organizationId: team.id });
+  const connections = useQuery(api.integrations.toolkitConnections.list, {
+    organizationId: team.id,
+  });
+  const offersOurs = useQuery(api.integrations.toolkitConnections.offersOurs, {
+    organizationId: team.id,
+  });
   const settings = useQuery(api.teamSettings.get, { organizationId: team.id });
   const operator = useQuery(api.operator.me, {});
   const [opened, setOpened] = useState(false);
@@ -278,7 +282,7 @@ function Status({
 
 /** Checks a toolkit again, saying how it went. */
 function useRecheck(connectionId: Id<"toolkitConnections">, working: string) {
-  const recheck = useAction(api.toolkitConnections.recheck);
+  const recheck = useAction(api.integrations.toolkitConnections.recheck);
   const [checking, setChecking] = useState(false);
   async function onRecheck() {
     setChecking(true);
@@ -298,7 +302,7 @@ function useRecheck(connectionId: Id<"toolkitConnections">, working: string) {
 /** Puts the team on the toolkit we run, in place of any other. */
 function UseOurs({ label, manager }: { label: string; manager: boolean }) {
   const team = useActiveTeam();
-  const connectOurs = useAction(api.toolkitConnections.connectOurs);
+  const connectOurs = useAction(api.integrations.toolkitConnections.connectOurs);
   const [busy, setBusy] = useState(false);
 
   async function onUse() {

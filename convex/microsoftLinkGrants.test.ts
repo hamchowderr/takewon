@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Doc } from "./_generated/dataModel";
-import { grantsOf, keptFrom } from "./microsoftLink";
+import { grantsOf, keptFrom } from "./integrations/microsoftLink";
 
 const old = {
   connectedAt: 1,

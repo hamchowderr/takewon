@@ -38,15 +38,15 @@ afterEach(() => {
 
 describe("the Discord card", () => {
   test("says when this dashboard has no Discord bot yet, with nothing to press", () => {
-    answerQuery(api.discord.forTeam, { ...empty, ready: false });
+    answerQuery(api.integrations.discord.forTeam, { ...empty, ready: false });
     renderInApp(<DiscordCard />);
     expect(screen.getByText(/not set up on this dashboard yet/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("an owner adds the agent to a server, and Discord opens", async () => {
-    answerQuery(api.discord.forTeam, empty);
-    const start = mutationOf(api.discord.startLink);
+    answerQuery(api.integrations.discord.forTeam, empty);
+    const start = mutationOf(api.integrations.discord.startLink);
     start.mockResolvedValue("https://discord.test/oauth2/authorize?state=abc");
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -65,7 +65,7 @@ describe("the Discord card", () => {
   });
 
   test("before the agent is in a server, there is only the one button", () => {
-    answerQuery(api.discord.forTeam, empty);
+    answerQuery(api.integrations.discord.forTeam, empty);
     renderInApp(<DiscordCard />);
     expect(screen.getByRole("button", { name: "Add to Discord" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Connect My Discord" })).not.toBeInTheDocument();
@@ -73,8 +73,8 @@ describe("the Discord card", () => {
   });
 
   test("a member sees no add button but can connect their own Discord", async () => {
-    answerQuery(api.discord.forTeam, { ...added, canEdit: false, me: null });
-    const start = mutationOf(api.discord.startLink);
+    answerQuery(api.integrations.discord.forTeam, { ...added, canEdit: false, me: null });
+    const start = mutationOf(api.integrations.discord.startLink);
     start.mockRejectedValue(new Error("stop here"));
     renderInApp(<DiscordCard />);
     expect(screen.queryByRole("button", { name: /Add to/ })).not.toBeInTheDocument();
@@ -84,16 +84,16 @@ describe("the Discord card", () => {
   });
 
   test("a member sees the agent isn't in a server yet", () => {
-    answerQuery(api.discord.forTeam, { ...empty, canEdit: false });
+    answerQuery(api.integrations.discord.forTeam, { ...empty, canEdit: false });
     renderInApp(<DiscordCard />);
     expect(screen.getByText(/A team owner or admin can add it here/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   test("shows the server and the linked account, and removes and unlinks them", async () => {
-    answerQuery(api.discord.forTeam, added);
-    const remove = mutationOf(api.discord.removeServer);
-    const unlink = mutationOf(api.discord.unlinkMe);
+    answerQuery(api.integrations.discord.forTeam, added);
+    const remove = mutationOf(api.integrations.discord.removeServer);
+    const unlink = mutationOf(api.integrations.discord.unlinkMe);
     renderInApp(<DiscordCard />);
     expect(screen.getByText("Salt House Crew")).toBeInTheDocument();
     expect(screen.getByText(/by Jordan Lee/)).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe("the Discord card", () => {
 
   test("coming back from Discord says how it went, then tidies the address", async () => {
     window.history.replaceState(null, "", "/settings/discord?discord=taken");
-    answerQuery(api.discord.forTeam, empty);
+    answerQuery(api.integrations.discord.forTeam, empty);
     renderInApp(<DiscordCard />);
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
@@ -120,12 +120,12 @@ describe("the Discord card", () => {
   });
 
   test("an owner picks the Discord channel review activity goes to", async () => {
-    answerQuery(api.discord.forTeam, added);
-    actionOf(api.discordReview.channels).mockResolvedValue([
+    answerQuery(api.integrations.discord.forTeam, added);
+    actionOf(api.integrations.discordReview.channels).mockResolvedValue([
       { id: "c1", name: "general", guildId: "300", guildName: "Salt House Crew" },
       { id: "c2", name: "reviews", guildId: "300", guildName: "Salt House Crew" },
     ]);
-    const pick = actionOf(api.discordReview.setAlertChannel);
+    const pick = actionOf(api.integrations.discordReview.setAlertChannel);
     pick.mockResolvedValue({ ok: true });
     renderInApp(<DiscordCard />);
     const select = screen.getByRole("combobox", { name: "Review activity" });
@@ -141,7 +141,7 @@ describe("the Discord card", () => {
   });
 
   test("a member sees where review activity goes, without a picker", () => {
-    answerQuery(api.discord.forTeam, {
+    answerQuery(api.integrations.discord.forTeam, {
       ...added,
       canEdit: false,
       reviewChannel: { id: "c2", name: "reviews", guildName: "Salt House Crew" },
@@ -152,7 +152,7 @@ describe("the Discord card", () => {
   });
 
   test("no picker before the agent is in a server", () => {
-    answerQuery(api.discord.forTeam, empty);
+    answerQuery(api.integrations.discord.forTeam, empty);
     renderInApp(<DiscordCard />);
     expect(screen.queryByRole("combobox", { name: "Review activity" })).not.toBeInTheDocument();
   });

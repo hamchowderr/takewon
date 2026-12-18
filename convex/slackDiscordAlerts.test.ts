@@ -102,7 +102,7 @@ async function waiting() {
   const olu = await addPerson(t, "Olu Bello", [team], "owner");
   const ana = await addPerson(t, "Ana Reyes", [team]);
   const ben = await addPerson(t, "Ben Cho", [team]);
-  await olu.as.action(api.slack.connect, {
+  await olu.as.action(api.integrations.slack.connect, {
     organizationId: team,
     botToken: TOKEN,
     signingSecret: SIGNING,

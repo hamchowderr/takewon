@@ -158,7 +158,7 @@ export async function accessTokenFor(
   connectionId: Id<"microsoftConnections">,
 ): Promise<string> {
   const row: Doc<"microsoftConnections"> | null = await ctx.runQuery(
-    internal.microsoftLink.connection,
+    internal.integrations.microsoftLink.connection,
     { connectionId },
   );
   if (!row) throw new MicrosoftSignInError("This Microsoft account is no longer connected.");
@@ -168,7 +168,7 @@ export async function accessTokenFor(
     { shared: row.sharedGranted, channels: row.channelsGranted },
   );
   if (!token) {
-    await ctx.runMutation(internal.microsoftLink.patchConnection, {
+    await ctx.runMutation(internal.integrations.microsoftLink.patchConnection, {
       connectionId,
       fields: { needsReconnect: true },
     });
@@ -176,7 +176,7 @@ export async function accessTokenFor(
       "Microsoft no longer accepts this account's sign-in. Connect it again in Settings.",
     );
   }
-  await ctx.runMutation(internal.microsoftLink.patchConnection, {
+  await ctx.runMutation(internal.integrations.microsoftLink.patchConnection, {
     connectionId,
     fields: {
       accessTokenCipher: await encryptSecret(token.access_token),
@@ -226,7 +226,7 @@ export async function recordingsIn(
   if (!folderId) {
     folderId = await recordingsFolder(token);
     if (!folderId) return null;
-    await ctx.runMutation(internal.microsoftLink.patchConnection, {
+    await ctx.runMutation(internal.integrations.microsoftLink.patchConnection, {
       connectionId: row._id,
       fields: { recordingsFolderId: folderId },
     });
@@ -239,7 +239,7 @@ export async function recordingsIn(
     const response = await graph(token, next);
     if (response.status === 404) {
       // The folder was moved or removed: look for it again next time.
-      await ctx.runMutation(internal.microsoftLink.patchConnection, {
+      await ctx.runMutation(internal.integrations.microsoftLink.patchConnection, {
         connectionId: row._id,
         fields: { recordingsFolderId: undefined },
       });
@@ -349,7 +349,7 @@ export async function channelRecordingsIn(
 
 /** The caller's own Microsoft account on a team, for the channel actions. */
 export async function mineFor(ctx: ActionCtx, organizationId: string) {
-  const { row } = await ctx.runQuery(internal.microsoftLink.mine, { organizationId });
+  const { row } = await ctx.runQuery(internal.integrations.microsoftLink.mine, { organizationId });
   if (!row.channelsGranted) {
     throw new ConvexError({
       code: "needs_permission",
@@ -390,7 +390,7 @@ export async function downloadUrlFor(
   microsoftImportId: Id<"microsoftImports">,
 ): Promise<string> {
   const found: Doc<"microsoftImports"> | null = await ctx.runQuery(
-    internal.microsoftImport.importForJob,
+    internal.integrations.microsoftImport.importForJob,
     { microsoftImportId },
   );
   if (!found) throw new MicrosoftSignInError("This recording is no longer being brought in.");

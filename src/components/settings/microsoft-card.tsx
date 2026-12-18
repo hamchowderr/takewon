@@ -54,13 +54,13 @@ type Past = {
  */
 export function MicrosoftCard() {
   const team = useActiveTeam();
-  const ms = useQuery(api.microsoft.forTeam, { organizationId: team.id });
-  const startLink = useMutation(api.microsoft.startLink);
-  const disconnect = useMutation(api.microsoft.disconnect);
-  const setAutoImport = useMutation(api.microsoft.setAutoImport);
-  const setIncludeShared = useMutation(api.microsoft.setIncludeShared);
-  const listPast = useAction(api.microsoft.pastRecordings);
-  const bringIn = useAction(api.microsoft.bringIn);
+  const ms = useQuery(api.integrations.microsoft.forTeam, { organizationId: team.id });
+  const startLink = useMutation(api.integrations.microsoft.startLink);
+  const disconnect = useMutation(api.integrations.microsoft.disconnect);
+  const setAutoImport = useMutation(api.integrations.microsoft.setAutoImport);
+  const setIncludeShared = useMutation(api.integrations.microsoft.setIncludeShared);
+  const listPast = useAction(api.integrations.microsoft.pastRecordings);
+  const bringIn = useAction(api.integrations.microsoft.bringIn);
   const { busy, run, openSignIn } = useCardActions();
   const [past, setPast] = useState<Past[] | null>(null);
 
