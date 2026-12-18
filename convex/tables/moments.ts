@@ -17,6 +17,16 @@ export const momentsTables = {
     parts: v.optional(v.number()),
   }).index("by_source", ["organizationId", "source"]),
 
+  // What a video shows every few seconds (toolkit /v1/video/screens), kept so it is looked
+  // at once: `kinds` has a letter a frame, c camera, s slide, b busy slide, frame i at
+  // i * every seconds. Best Moments uses it to skip moments on crowded slides.
+  screenMaps: defineTable({
+    organizationId: v.string(),
+    source: v.string(),
+    every: v.number(),
+    kinds: v.string(),
+  }).index("by_source", ["organizationId", "source"]),
+
   // The speaker's cut-out of a video (the toolkit's /v1/video/cutout mask), kept so it is
   // made once and reused by New Background and pieces behind the speaker (lib/masks.ts).
   // `source` is the video's address without its query, as in spokenWords.

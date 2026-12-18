@@ -437,19 +437,24 @@ export const settleEveryTeam = internalAction({
  * own links, so nothing that already points at a file changes.
  */
 export const keepFinished = internalAction({
-  args: { runId: v.id("runs") },
+  // again: started again after a backend restart cut it off (convex/keepAgain.ts); files
+  // the first try already copied are used as they are, not copied a second time.
+  args: { runId: v.id("runs"), again: v.optional(v.boolean()) },
   returns: v.array(v.string()),
   handler: async (ctx, args): Promise<string[]> => {
     const found: FinishedOfRun | null = await ctx.runQuery(internal.fileRecords.finishedOfRun, {
       runId: args.runId,
     });
-    if (!found || found.files.length === 0) return [];
+    if (!found || found.files.length === 0) {
+      await ctx.runMutation(internal.libraryJobs.keepEnded, { runId: args.runId });
+      return [];
+    }
     const connection = await ctx.runQuery(internal.storage.load, {
       organizationId: found.organizationId,
     });
     // Where each file ended up inside the team's folder, for the content library, and kept
     // files that no run links to, such as the ad files list.
-    const { placed, kept, extra } = await keepFinishedFiles(connection, found);
+    const { placed, kept, extra } = await keepFinishedFiles(connection, found, args.again === true);
     await ctx.runMutation(internal.libraryJobs.addFinished, { runId: args.runId, kept: placed });
     await ctx.runMutation(internal.alerts.runFinished, {
       runId: args.runId,

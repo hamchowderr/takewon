@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import { type ActionCtx, type MutationCtx } from "../../_generated/server";
-import { abortParts, bucketOf, completeParts, signParts } from "../bucket";
+import { abortParts, bucketOf, completeParts, keyExists, signParts } from "../bucket";
 import { addUploadToLibrary } from "../library";
 import { UPLOAD_LINK_SECONDS, MAX_PARTS_PER_SIGN, NO_STORAGE } from "./send";
 
@@ -63,7 +63,13 @@ export async function joinPartsOf(
       message: "Every part has to be sent before the file can be put together.",
     });
   }
-  await completeParts(bucket, upload.key, partsUploadId, parts);
+  try {
+    await completeParts(bucket, upload.key, partsUploadId, parts);
+  } catch (error) {
+    // A join that outlasted the request may still have finished, and asking again then
+    // finds the parts gone: a file already whole in the bucket counts as joined.
+    if (!(await keyExists(bucket, upload.key).catch(() => false))) throw error;
+  }
   await ctx.runMutation(internal.storage.partsJoined, { uploadId: upload._id });
 }
 

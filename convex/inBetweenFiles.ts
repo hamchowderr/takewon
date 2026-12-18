@@ -167,6 +167,13 @@ async function clearable(
   keep: (link: string) => boolean,
 ): Promise<PageFindings["files"]> {
   const files: PageFindings["files"] = [];
+  // A later job took this one's result (lib/knownResults.ts): the files are its now, and
+  // go when it is cleared.
+  const reused = await ctx.db
+    .query("jobs")
+    .withIndex("by_reusedFrom", (q) => q.eq("reusedFrom", job._id))
+    .first();
+  if (reused) return files;
   for (const link of job.outputs) {
     if (keep(link)) continue;
     const inLibrary = await ctx.db

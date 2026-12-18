@@ -4,6 +4,7 @@ import { freeName, keyOfUrl, nameProblem, platformFolder } from "@takewon/automa
 import type { Doc } from "../../_generated/dataModel";
 import { type Bucket, bucketOf, copyObject, listObjects, putText } from "../bucket";
 import { AD_FILES_NAME, type AdFile, adFilesCsv, adFolder, takeFolder } from "../adFiles";
+import { copiedBefore } from "../keptCopies";
 import { FINISHED_FOLDER, endingOf } from "../teamFiles";
 
 /** A finished run's files, as fileRecords.finishedOfRun gives them. */
@@ -48,6 +49,8 @@ type Keeping = {
   takenOf: (where: string) => Promise<Set<string>>;
   done: KeptFiles;
   adFiles: AdFile[];
+  /** Started again after a backend restart: copies the first try made are used as they are. */
+  again: boolean;
 };
 
 /** Copies one file in, unless it is in the team's folder already or not this team's. */
@@ -69,12 +72,14 @@ async function keepOne(keeping: Keeping, file: FinishedFile): Promise<void> {
   const names = onPlatform ? await keeping.takenOf(onPlatform) : keeping.taken;
   // Ad files go in a folder per creator, then per shape, such as Jane/9x16/.
   const sub = onPlatform ? "" : adFolder(file.label, found.creator);
-  const name = freeName(wantedName(file.name, endingOf(from)), (candidate) =>
-    names.has(`${sub}${candidate}`),
-  );
+  const wanted = wantedName(file.name, endingOf(from));
+  const copied = keeping.again
+    ? await copiedBefore(config, whole, from, `${into}${sub}`, wanted)
+    : null;
+  const name = copied ?? freeName(wanted, (candidate) => names.has(`${sub}${candidate}`));
   names.add(`${sub}${name}`);
   try {
-    await copyObject(whole, from, `${config.root}${into}${sub}${name}`);
+    if (!copied) await copyObject(whole, from, `${config.root}${into}${sub}${name}`);
     done.kept.push(`${into}${sub}${name}`);
     done.placed.push({ link: file.link, key: `${into}${sub}${name}` });
     // Hook and body takes are raw footage for ads, not ads, so they are not listed.
@@ -89,7 +94,11 @@ async function keepOne(keeping: Keeping, file: FinishedFile): Promise<void> {
 /** A list of the ad files beside them, ready to fill in and take to an ads manager. */
 async function writeAdList(keeping: Keeping): Promise<void> {
   const { config, folder, done } = keeping;
-  const listName = freeName(AD_FILES_NAME, (candidate) => keeping.taken.has(candidate));
+  // Started again: the list the first try wrote is written over, not added to.
+  const listName =
+    keeping.again && keeping.taken.has(AD_FILES_NAME)
+      ? AD_FILES_NAME
+      : freeName(AD_FILES_NAME, (candidate) => keeping.taken.has(candidate));
   try {
     await putText(
       config,
@@ -108,6 +117,7 @@ async function writeAdList(keeping: Keeping): Promise<void> {
 export async function keepFinishedFiles(
   connection: Doc<"toolkitConnections"> | null,
   found: FinishedOfRun,
+  again = false,
 ): Promise<KeptFiles> {
   const done: KeptFiles = { placed: [], kept: [], extra: [] };
   const storage = connection?.storage;
@@ -140,6 +150,7 @@ export async function keepFinishedFiles(
     takenOf,
     done,
     adFiles: [],
+    again,
   };
   for (const file of found.files) await keepOne(keeping, file);
   if (keeping.adFiles.length > 0) await writeAdList(keeping);

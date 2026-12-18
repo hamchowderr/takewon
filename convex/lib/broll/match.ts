@@ -15,7 +15,7 @@ import {
   usesStock,
 } from "@takewon/automation-core";
 import { internal } from "../../_generated/api";
-import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, wordsFor } from "../moments";
+import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, splitWords, wordsFor } from "../moments";
 import { advance } from "../runner";
 import { mayPass, PickError, wordsOfVideo } from "../moments/ask";
 import { enqueueAll } from "../stepJobs";
@@ -62,7 +62,7 @@ export async function loadMatchFor(ctx: QueryCtx, args: { runStepId: Id<"runStep
       height: details?.height ?? 0,
       wordsFile: heard.wordsFile,
       segments: known ? null : heard.segments,
-      words: known?.words ?? null,
+      words: known ? splitWords(known.words) : null,
       planned:
         plan?.find((one) => sourceKey(one.source) === sourceKey(heard.url))?.cutaways ?? null,
     });

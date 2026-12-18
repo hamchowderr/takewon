@@ -1,7 +1,7 @@
 import { findDisclosure, type StepDefinition, userInputSchema } from "@takewon/step-catalog";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { listenRequest, wordsFor } from "./moments";
+import { joinWords, listenRequest, splitWords, wordsFor } from "./moments";
 
 import { enqueueAll } from "./stepJobs";
 import { failStep } from "./stepFail";
@@ -110,17 +110,25 @@ export async function disclosureNotes(
   return notes;
 }
 
-/** The words of each file one job needs, by setting name, from the team's transcripts. */
+/** The words of each file one job needs, by setting name, from the team's transcripts, split by `splitWords`. */
 export async function wordsForJob(
   ctx: QueryCtx,
   organizationId: string,
   definition: StepDefinition,
   input: unknown,
 ) {
-  const words: Record<string, { text: string; start: number; end: number }[]> = {};
+  // Split, so the query that returns them can hold a long transcript (lib/moments.ts).
+  const words: Record<string, { text: string; start: number; end: number }[][]> = {};
   for (const [field, url] of Object.entries(wordFiles(definition, input))) {
     const spoken = await wordsFor(ctx, organizationId, url);
-    if (spoken) words[field] = spoken.words;
+    if (spoken) words[field] = splitWords(spoken.words);
   }
   return words;
+}
+
+/** The words `wordsForJob` gave, each file's put back together for the toolkit. */
+export function joinEachWords<T>(words: Record<string, T[][]>): Record<string, T[]> {
+  return Object.fromEntries(
+    Object.entries(words).map(([field, parts]) => [field, joinWords(parts)]),
+  );
 }

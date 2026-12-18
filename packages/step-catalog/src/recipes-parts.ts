@@ -55,7 +55,14 @@ const font = z
   .describe("A font name");
 
 // Top right first: it is where viewers expect a channel's logo, and the default.
-const LOGO_CORNERS = ["top right", "top left", "bottom left", "bottom right"] as const;
+const LOGO_CORNERS = [
+  "top right",
+  "top left",
+  "bottom left",
+  "bottom right",
+  "top middle",
+  "bottom middle",
+] as const;
 
 const textBlanks = {
   video_url: url("The video to write on"),

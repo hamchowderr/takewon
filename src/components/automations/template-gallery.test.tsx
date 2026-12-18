@@ -20,7 +20,7 @@ describe("the ready-made automations", () => {
     for (const starter of STARTERS) {
       expect(screen.getAllByText(starter.name, { exact: true }).length).toBeGreaterThan(0);
     }
-    expect(screen.getByRole("button", { name: /^All 95$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^All 96$/ })).toBeTruthy();
   });
 
   test("narrows to one category", () => {
@@ -80,6 +80,7 @@ describe("the ready-made automations", () => {
     expect(cards().map((card) => card.textContent)).toEqual([
       expect.stringContaining("Clips That Follow The Speaker"),
       expect.stringContaining("Vertical That Follows The Speaker"),
+      expect.stringContaining("Old Talk To Posts"),
       // Its backup is found too, under After another automation.
       expect.stringContaining("Backup When Following The Speaker Fails"),
       expect.stringContaining("Backup When Clips Can't Follow The Speaker"),
