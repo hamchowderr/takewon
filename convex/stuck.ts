@@ -9,7 +9,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { nodeOfStep } from "./lib/agentFiles";
 import { advance } from "./lib/runner";
-import { failStep } from "./lib/runNodes";
+import { failStep } from "./lib/stepFail";
 import { stepsByNode } from "./lib/runSteps";
 
 /** A step with nothing in flight and no news for this long has stopped moving. */

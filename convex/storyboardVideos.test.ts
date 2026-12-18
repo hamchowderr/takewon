@@ -4,6 +4,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { encryptSecret } from "./lib/crypto";
 import { CANVAS, sceneRequest, type Segment, segmentLength } from "./lib/storyboardRender";
+import { numberedTakes } from "./storyboardVideos";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 /**
@@ -323,5 +324,31 @@ describe("making a storyboard into a video", () => {
       outsider.as.mutation(api.storyboardVideos.start, { storyboardId }),
     ).rejects.toThrow();
     expect(await outsider.as.query(api.storyboardVideos.list, { storyboardId })).toEqual([]);
+  });
+});
+
+describe("numberedTakes", () => {
+  const chapters = [{ _id: "a" }, { _id: "b" }];
+  const takes = [
+    { chapterId: "b", line: "three" },
+    { chapterId: "a", line: "one" },
+    { chapterId: "a", line: "two" },
+    { chapterId: "gone", line: "lost" },
+  ];
+
+  test("numbers takes through the whole storyboard, chapter by chapter", () => {
+    expect(
+      numberedTakes(chapters, takes, null).map(({ take, number }) => [take.line, number]),
+    ).toEqual([
+      ["one", 1],
+      ["two", 2],
+      ["three", 3],
+    ]);
+  });
+
+  test("keeps the numbers when only one chapter is made", () => {
+    expect(
+      numberedTakes(chapters, takes, "b").map(({ take, number }) => [take.line, number]),
+    ).toEqual([["three", 3]]);
   });
 });

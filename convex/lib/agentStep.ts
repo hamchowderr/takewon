@@ -1,6 +1,7 @@
 // The Agent step (automation-core agent-step.ts): the team's agent does one job written in
-// the step's prompt and answers in the shape its settings ask for. This file starts and
-// ends the step; convex/agentStep.ts gathers the run's context and asks the agent server.
+// the step's prompt and answers in the shape its settings ask for. This file ends the step
+// (lib/agentStart.ts starts it); convex/agentStep.ts gathers the run's context and asks the
+// agent server.
 import {
   type AutomationNode,
   agentHandsOn,
@@ -11,96 +12,25 @@ import {
   TOOL_FILES,
   agentToolSpec,
   agentToolsOf,
-  agentToolsProblem,
   toolSendsOut,
   getNodeType,
   withBrand,
-  agentStepProblem,
   agentStepSettings,
-  fillTemplates,
-  TemplateError,
 } from "@takewon/automation-core";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
 import { notify } from "./alerts";
-import { nodeOfStep, startPerFile } from "./agentFiles";
-import { runPlaceholders } from "./placeholders";
+import { nodeOfStep } from "./agentFiles";
 import { fileNames } from "./fileNames";
 import { toolEntry, withEntry } from "./agentLog";
 import { collectUrls } from "./outputs";
 import { brandOfRun } from "./queue";
 import { advance, bookAgentRetry } from "./runner";
-import { startStageWork } from "../stages";
-import { enqueueAll } from "./runToolkitStep";
-import { failStep, templateSteps } from "./runNodes";
-import { incomingFiles } from "./runStart";
+import { startStageWork } from "./stageWork";
+import { enqueueAll } from "./stepJobs";
+import { failStep } from "./stepFail";
 import { stepsByNode } from "./runSteps";
-
-type StepsByNode = Map<string, Doc<"runSteps">>;
-
-/** The step's prompt with its placeholders filled in from the run, or why it can't be. */
-export async function filledPrompt(
-  ctx: QueryCtx,
-  run: Doc<"runs">,
-  node: AutomationNode,
-  byNode: StepsByNode,
-  /** For one file of a step that works once per file: that file. */
-  file?: string,
-): Promise<{ prompt: string } | { problem: string }> {
-  const inputs = file ? [file] : incomingFiles(node, run, byNode);
-  try {
-    const text = agentStepSettings(node.input).prompt;
-    const prompt = fillTemplates(text, {
-      input: inputs[0],
-      inputs,
-      ...(await runPlaceholders(ctx, run, text)),
-      steps: await templateSteps(ctx, run, node, byNode),
-    });
-    return { prompt: typeof prompt === "string" ? prompt : JSON.stringify(prompt) };
-  } catch (error) {
-    if (error instanceof TemplateError) return { problem: error.message };
-    throw error;
-  }
-}
-
-/** Starts an "agent" step: checks its settings and prompt, then asks the agent. */
-export async function startAgentStep(
-  ctx: MutationCtx,
-  run: Doc<"runs">,
-  node: AutomationNode,
-  step: Doc<"runSteps">,
-  byNode: StepsByNode,
-) {
-  const problem =
-    agentStepProblem(agentStepSettings(node.input)) ??
-    agentToolsProblem(agentToolsOf(node.input.tools));
-  if (problem) {
-    await failStep(ctx, run, step, byNode, problem);
-    return;
-  }
-  const filled = await filledPrompt(ctx, run, node, byNode);
-  if ("problem" in filled) {
-    await failStep(ctx, run, step, byNode, filled.problem);
-    return;
-  }
-  const files = incomingFiles(node, run, byNode);
-  // Several files and once per file: each file gets a step of its own.
-  if (agentStepSettings(node.input).files === "each" && files.length > 1) {
-    await startPerFile(ctx, run, node, step, files);
-    return;
-  }
-  await ctx.db.patch(step._id, {
-    status: "running",
-    stage: "think",
-    startedAt: Date.now(),
-    agentPause: undefined,
-    toolUses: undefined,
-    // The files it was given, until its answer says which go on.
-    outputs: files,
-  });
-  await startStageWork(ctx, internal.agentStep.run, { runStepId: step._id }, false);
-}
 
 /**
  * Ends an "agent" step with its answer, or fails it with a plain reason. A failure that

@@ -8,9 +8,9 @@ import { AGENT_FILES_AT_ONCE, type AutomationNode } from "@takewon/automation-co
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { startStageWork } from "../stages";
+import { startStageWork } from "./stageWork";
 import { fileNames } from "./fileNames";
-import { failStep } from "./runNodes";
+import { failStep } from "./stepFail";
 
 /** The node a step works for: its own, or for a file step, its Agent step's. */
 export function nodeOfStep(

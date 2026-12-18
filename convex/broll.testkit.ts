@@ -60,73 +60,88 @@ function vectorOf(words: string): number[] {
 }
 
 type Sent = { url: string; body: Record<string, unknown> };
+type FakeOptions = { agent?: unknown[]; pixabay?: unknown; cuts?: number[] | "fail" };
+type Body = Record<string, unknown>;
 
-export function fakeServers(
-  options: { agent?: unknown[]; pixabay?: unknown; cuts?: number[] | "fail" } = {},
-) {
+const done = (response: unknown) =>
+  new Response(JSON.stringify({ code: 200, response }), { status: 200 });
+const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
+
+/** The picture model: a video's camera cuts, a library video's frames, or words and stills. */
+function lookAnswer(body: Body, options: FakeOptions): Response {
+  if (body.cuts) {
+    // The video being covered: only its camera cuts.
+    if (options.cuts === "fail") return new Response("boom", { status: 500 });
+    return done({
+      model: "clip-vit-b-32",
+      media: { duration: 30, width: 1920, height: 1080, cuts: options.cuts ?? [] },
+    });
+  }
+  if (body.media_url) {
+    // A library video: its frames, each showing green hills and no face.
+    return done({
+      model: "clip-vit-b-32",
+      media: {
+        duration: 12,
+        width: 1920,
+        height: 1080,
+        frames: [1, 5, 9].map((time) => ({ time, face: 0, vector: vectorOf("green hills") })),
+      },
+    });
+  }
+  const texts = (body.texts as string[] | undefined) ?? [];
+  const pictures = (body.image_urls as string[] | undefined) ?? [];
+  return done({
+    model: "clip-vit-b-32",
+    texts: texts.map((text) => ({ text, vector: vectorOf(text) })),
+    // A still is named for what it shows.
+    pictures: pictures.map((picture) => ({
+      url: picture,
+      vector: vectorOf(picture.includes("coffee") ? "coffee" : "nothing"),
+    })),
+  });
+}
+
+/** The toolkit's answers that need nothing from the test, by the end of the address. */
+const TOOLKIT_ANSWERS: [string, () => Response][] = [
+  [
+    "/v1/media/metadata",
+    () => done({ duration: 30, width: 1920, height: 1080, fps: 30, has_audio: true }),
+  ],
+  [
+    "/v1/media/transcribe",
+    () => done({ text: null, srt: null, segments: null, segments_url: WORDS_FILE }),
+  ],
+];
+
+export function fakeServers(options: FakeOptions = {}) {
   const sent: Sent[] = [];
   let made = 0;
   let asked = 0;
+  const answer = (url: string, body: Body): Response => {
+    if (url === WORDS_FILE) return json(SEGMENTS);
+    if (url.startsWith("https://pixabay.com/api/videos/"))
+      return json(options.pixabay ?? { hits: [] });
+    const fixed = TOOLKIT_ANSWERS.find(([end]) => url.endsWith(end));
+    if (fixed) return fixed[1]();
+    if (url.endsWith("/v1/media/look")) return lookAnswer(body, options);
+    if (url.endsWith("/v1/ffmpeg/compose")) {
+      made++;
+      return done([{ file_url: `https://files.example/out/with-broll-${made}.mp4` }]);
+    }
+    if (url === `${AGENT_URL}/takewon/moments`) {
+      const agent = options.agent ?? [];
+      return json({ answer: agent[Math.min(asked++, Math.max(agent.length, 1) - 1)] });
+    }
+    return new Response("not found", { status: 404 });
+  };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      const body = init?.body ? (JSON.parse(String(init.body)) as Body) : {};
       sent.push({ url, body });
-      const done = (response: unknown) =>
-        new Response(JSON.stringify({ code: 200, response }), { status: 200 });
-      if (url === WORDS_FILE) return new Response(JSON.stringify(SEGMENTS), { status: 200 });
-      if (url.startsWith("https://pixabay.com/api/videos/")) {
-        return new Response(JSON.stringify(options.pixabay ?? { hits: [] }), { status: 200 });
-      }
-      if (url.endsWith("/v1/media/metadata")) {
-        return done({ duration: 30, width: 1920, height: 1080, fps: 30, has_audio: true });
-      }
-      if (url.endsWith("/v1/media/transcribe")) {
-        return done({ text: null, srt: null, segments: null, segments_url: WORDS_FILE });
-      }
-      if (url.endsWith("/v1/media/look") && body.cuts) {
-        // The video being covered: only its camera cuts.
-        if (options.cuts === "fail") return new Response("boom", { status: 500 });
-        return done({
-          model: "clip-vit-b-32",
-          media: { duration: 30, width: 1920, height: 1080, cuts: options.cuts ?? [] },
-        });
-      }
-      if (url.endsWith("/v1/media/look") && body.media_url) {
-        // A library video: its frames, each showing green hills and no face.
-        return done({
-          model: "clip-vit-b-32",
-          media: {
-            duration: 12,
-            width: 1920,
-            height: 1080,
-            frames: [1, 5, 9].map((time) => ({ time, face: 0, vector: vectorOf("green hills") })),
-          },
-        });
-      }
-      if (url.endsWith("/v1/media/look")) {
-        const texts = (body.texts as string[] | undefined) ?? [];
-        const pictures = (body.image_urls as string[] | undefined) ?? [];
-        return done({
-          model: "clip-vit-b-32",
-          texts: texts.map((text) => ({ text, vector: vectorOf(text) })),
-          // A still is named for what it shows.
-          pictures: pictures.map((picture) => ({
-            url: picture,
-            vector: vectorOf(picture.includes("coffee") ? "coffee" : "nothing"),
-          })),
-        });
-      }
-      if (url.endsWith("/v1/ffmpeg/compose")) {
-        made++;
-        return done([{ file_url: `https://files.example/out/with-broll-${made}.mp4` }]);
-      }
-      if (url === `${AGENT_URL}/takewon/moments`) {
-        const answer = options.agent?.[Math.min(asked++, (options.agent?.length ?? 1) - 1)];
-        return new Response(JSON.stringify({ answer }), { status: 200 });
-      }
-      return new Response("not found", { status: 404 });
+      return answer(url, body);
     }),
   );
   return sent;

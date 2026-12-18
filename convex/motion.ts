@@ -3,11 +3,12 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { finishPlacing, isPlaceKind } from "./lib/motion";
+import { finishPlacing } from "./lib/motion";
+import { isPlaceKind } from "./lib/motionKinds";
 import { heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
 import { readWordsFile } from "./lib/moments/ask";
-import { failStep } from "./lib/runNodes";
+import { failStep } from "./lib/stepFail";
 import { stepAt, stepsByNode } from "./lib/runSteps";
 
 /**

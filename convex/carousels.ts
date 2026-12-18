@@ -164,45 +164,61 @@ const makeArgs = {
   fromItemId: v.optional(v.string()),
 };
 
-async function make(
-  ctx: MutationCtx,
-  organizationId: string,
-  args: {
-    slides: string;
-    layout?: CarouselLayout;
-    size?: CarouselSize;
-    title?: string;
-    handle?: string;
-    name?: string;
-    fromItemId?: string;
-  },
-  as?: TeamCaller,
-) {
-  const { userId } = await memberOrCaller(ctx, organizationId, as);
-  const fromId = args.fromItemId ? ctx.db.normalizeId("libraryItems", args.fromItemId) : null;
-  const from = fromId ? await ctx.db.get(fromId) : null;
-  if (args.fromItemId && (!from || from.organizationId !== organizationId)) {
-    fail("not_found", "That file is not in the team's library.");
-  }
-  // The team's colour, font and logo, or the client's when it is for one.
-  const nodeType = getNodeType("carousel");
-  const brand = nodeType
-    ? withBrand(nodeType, {}, await brandOf(ctx, organizationId, from?.clientId))
-    : {};
-  const settings: Record<string, unknown> = {
+type MakeArgs = {
+  slides: string;
+  layout?: CarouselLayout;
+  size?: CarouselSize;
+  title?: string;
+  handle?: string;
+  name?: string;
+  fromItemId?: string;
+};
+
+/** A name or handle as drawn on the slides: trimmed and at most 60 characters, or none. */
+const shortText = (text: string | undefined) => text?.trim().slice(0, 60) || undefined;
+
+/** What the carousel is drawn with: the slides, the look, the brand and who it is by. */
+export function carouselSettings(
+  args: MakeArgs,
+  brand: Record<string, unknown>,
+): Record<string, unknown> {
+  const handle = shortText(args.handle);
+  const name = shortText(args.name);
+  return {
     slides: args.slides,
     layout: args.layout ?? "headline",
     size: args.size ?? "4:5",
     ...(typeof brand.color === "string" ? { primary: brand.color } : {}),
     ...(typeof brand.font === "string" ? { heading_font: brand.font } : {}),
     ...(typeof brand.logo === "string" ? { logo: brand.logo } : {}),
-    ...(args.handle?.trim() ? { handle: args.handle.trim().slice(0, 60) } : {}),
-    ...(args.name?.trim() ? { name: args.name.trim().slice(0, 60) } : {}),
+    ...(handle ? { handle } : {}),
+    ...(name ? { name } : {}),
   };
+}
+
+/** The team's library file it is made from, if one is named. */
+async function sourceItem(ctx: MutationCtx, organizationId: string, fromItemId?: string) {
+  if (!fromItemId) return null;
+  const fromId = ctx.db.normalizeId("libraryItems", fromItemId);
+  const from = fromId ? await ctx.db.get(fromId) : null;
+  if (!from || from.organizationId !== organizationId) {
+    fail("not_found", "That file is not in the team's library.");
+  }
+  return from;
+}
+
+async function make(ctx: MutationCtx, organizationId: string, args: MakeArgs, as?: TeamCaller) {
+  const { userId } = await memberOrCaller(ctx, organizationId, as);
+  const from = await sourceItem(ctx, organizationId, args.fromItemId);
+  // The team's colour, font and logo, or the client's when it is for one.
+  const nodeType = getNodeType("carousel");
+  const brand = nodeType
+    ? withBrand(nodeType, {}, await brandOf(ctx, organizationId, from?.clientId))
+    : {};
   const jobId = await draw(ctx, {
     organizationId,
     userId,
-    settings,
+    settings: carouselSettings(args, brand),
     title: args.title ?? from?.title ?? "Carousel",
     ...(from ? { parentId: from._id } : {}),
     ...(from?.clientId ? { clientId: from.clientId } : {}),

@@ -7,7 +7,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { signCallback } from "./lib/hooks";
 import { OUTBOUND_TRIES } from "./lib/pools";
-import { finishSend } from "./lib/send";
+import { finishSend } from "./lib/runFinish";
 import { stepAt } from "./lib/runSteps";
 
 /** What a Send to a URL step posts: the run, the step, and the files that reached it. */

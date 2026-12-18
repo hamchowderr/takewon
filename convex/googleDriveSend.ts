@@ -241,6 +241,73 @@ type SendFields = {
   error?: string;
 };
 
+type Patch = (fields: SendFields) => Promise<void>;
+
+/** Opens a resumable upload into the automation's folder; its address takes the pieces. */
+async function openSession(
+  token: string,
+  parent: string,
+  send: Doc<"googleDriveSends">,
+  size: number,
+): Promise<string> {
+  const start = new URL(`${googleUrls().driveUpload}/files`);
+  start.searchParams.set("uploadType", "resumable");
+  start.searchParams.set("supportsAllDrives", "true");
+  start.searchParams.set("fields", "id");
+  const opened = await fetch(start, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json; charset=UTF-8",
+      "x-upload-content-length": String(size),
+    },
+    body: JSON.stringify({ name: send.name, parents: [parent] }),
+  });
+  const sessionUrl = opened.headers.get("location");
+  if (!opened.ok || !sessionUrl) throw await refused(opened, send.name);
+  return sessionUrl;
+}
+
+type Upload = { send: Doc<"googleDriveSends">; link: string; sessionUrl: string; size: number };
+
+/**
+ * Sends this turn's pieces from `offset`. "restart" when Google forgot the upload, "done"
+ * when the file arrived whole, "more" when pieces are left for the next turn.
+ */
+async function sendPieces(
+  { send, link, sessionUrl, size }: Upload,
+  from: number,
+  patch: Patch,
+): Promise<"restart" | "done" | "more"> {
+  let offset = from;
+  for (let turn = 0; turn < PIECES_PER_TURN; turn++) {
+    const piece = nextPiece(offset, size);
+    if (!piece) break;
+    const bytes = await readPiece(link, piece.start, piece.end);
+    const response = await fetch(sessionUrl, {
+      method: "PUT",
+      headers: { "content-range": `bytes ${piece.start}-${piece.end}/${size}` },
+      body: bytes,
+    });
+    if (response.status === 200 || response.status === 201) {
+      const id = ((await response.json()) as { id?: string }).id;
+      await patch({ status: "done", offset: size, ...(id ? { driveFileId: id } : {}) });
+      return "done";
+    }
+    // Google forgot the upload (they last a week): start it over next turn.
+    if (response.status === 404 || response.status === 410) return "restart";
+    if (response.status !== 308) throw await refused(response, send.name);
+    offset = offsetFrom(response);
+    await patch({ offset });
+  }
+  return "more";
+}
+
+const sendErrorText = (error: unknown) =>
+  error instanceof SendError || error instanceof DriveSignInError
+    ? error.message
+    : "Google Drive or the storage could not be reached.";
+
 /** Sends one finished file to Google Drive, some pieces each turn. */
 export const sendOne = internalAction({
   args: { sendId: v.id("googleDriveSends") },
@@ -265,55 +332,18 @@ export const sendOne = internalAction({
       let offset = send.offset;
       if (!sessionUrl) {
         const parent = await folderFor(ctx, token, row, automation);
-        const start = new URL(`${googleUrls().driveUpload}/files`);
-        start.searchParams.set("uploadType", "resumable");
-        start.searchParams.set("supportsAllDrives", "true");
-        start.searchParams.set("fields", "id");
-        const opened = await fetch(start, {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${token}`,
-            "content-type": "application/json; charset=UTF-8",
-            "x-upload-content-length": String(size),
-          },
-          body: JSON.stringify({ name: send.name, parents: [parent] }),
-        });
-        sessionUrl = opened.headers.get("location") ?? undefined;
-        if (!opened.ok || !sessionUrl) throw await refused(opened, send.name);
+        sessionUrl = await openSession(token, parent, send, size);
         offset = 0;
         await patch({ sessionUrl, offset });
       }
-      for (let turn = 0; turn < PIECES_PER_TURN; turn++) {
-        const piece = nextPiece(offset, size);
-        if (!piece) break;
-        const bytes = await readPiece(link, piece.start, piece.end);
-        const response = await fetch(sessionUrl, {
-          method: "PUT",
-          headers: { "content-range": `bytes ${piece.start}-${piece.end}/${size}` },
-          body: bytes,
-        });
-        if (response.status === 200 || response.status === 201) {
-          const id = ((await response.json()) as { id?: string }).id;
-          await patch({ status: "done", offset: size, ...(id ? { driveFileId: id } : {}) });
-          return;
-        }
-        if (response.status === 404 || response.status === 410) {
-          // Google forgot the upload (they last a week): start it over next turn.
-          await ctx.runMutation(internal.googleDriveSend.restart, { sendId: send._id });
-          await ctx.scheduler.runAfter(0, internal.googleDriveSend.sendOne, args);
-          return;
-        }
-        if (response.status !== 308) throw await refused(response, send.name);
-        offset = offsetFrom(response);
-        await patch({ offset });
+      const sent = await sendPieces({ send, link, sessionUrl, size }, offset, patch);
+      if (sent === "done") return;
+      if (sent === "restart") {
+        await ctx.runMutation(internal.googleDriveSend.restart, { sendId: send._id });
       }
       await ctx.scheduler.runAfter(0, internal.googleDriveSend.sendOne, args);
     } catch (error) {
-      await fail(
-        error instanceof SendError || error instanceof DriveSignInError
-          ? error.message
-          : "Google Drive or the storage could not be reached.",
-      );
+      await fail(sendErrorText(error));
     }
   },
 });

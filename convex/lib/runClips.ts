@@ -38,9 +38,10 @@ import { wordsFor } from "./moments";
 import { captionSetupForWork } from "./kitPicks";
 import { brandOfRun } from "./queue";
 import { runPlaceholders } from "./placeholders";
-import { type ClipsPlan, MAX_JOBS_PER_STEP, isEmptySetting } from "./runner";
-import { failStep, stepSettings, templateSteps } from "./runNodes";
-import { enqueueAll } from "./runToolkitStep";
+import { type ClipsPlan, MAX_JOBS_PER_STEP, isEmptySetting } from "./stepJobs";
+import { failStep } from "./stepFail";
+import { stepSettings, templateSteps } from "./stepInputs";
+import { enqueueAll } from "./stepJobs";
 import { stepsByNode } from "./runSteps";
 
 /** Second stage of a "clips" step: plan the cuts and queue one job per clip. */

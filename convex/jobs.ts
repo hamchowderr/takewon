@@ -12,11 +12,12 @@ import { getStep, jobStatus } from "@takewon/step-catalog";
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalAction,
   internalMutation,
   internalQuery,
+  type MutationCtx,
   mutation,
   query,
 } from "./_generated/server";
@@ -236,6 +237,77 @@ export const markRunning = internalMutation({
   },
 });
 
+type Ending = { ok: boolean; result?: unknown; error?: string; permanent?: boolean };
+
+/** What a job's document says once it ends: its status, result, files and error. */
+async function finishedFields(ctx: MutationCtx, job: Doc<"jobs">, args: Ending) {
+  const now = Date.now();
+  const ended = { startedAt: job.startedAt ?? now, finishedAt: now };
+  if (!args.ok) {
+    // A picture given to Caption video and the like: the file can never work, so it is
+    // said plainly (the toolkit's own words kept below, for "Show details") and not retried.
+    const wrongFile = wrongKindOfFile(job.stepId, args.error);
+    const error = wrongFile ? `${wrongFile}\n\n${args.error}` : args.error;
+    // A request the toolkit turned down for what it asks, such as motion with nothing to
+    // draw, fails the same way when sent again.
+    const permanent = args.permanent || failsTheSameEveryTime(job.stepId, args.error);
+    return {
+      status: "failed" as const,
+      result: undefined,
+      outputs: [],
+      error: error ?? "The step failed.",
+      ...ended,
+      ...(permanent ? { permanent: true } : {}),
+    };
+  }
+  // A Convex document holds at most 1 MB. A very long transcript is kept as its file
+  // links only; the full data is still at the toolkit's own output URLs.
+  // A new speaker cut-out is kept for its video and is not one of the job's files.
+  const result = await keepMaskFrom(ctx, job.organizationId, job.input, args.result);
+  const tooLarge = JSON.stringify(result ?? null).length > MAX_RESULT_CHARS;
+  return {
+    status: "done" as const,
+    result: tooLarge
+      ? { note: "This result is too large to show here.", urls: collectUrls(result) }
+      : result,
+    outputs: collectUrls(result),
+    error: null,
+    ...ended,
+  };
+}
+
+/** Lets everything waiting on a job know it ended, then sends on the team's next jobs. */
+async function afterJobFinished(ctx: MutationCtx, job: Doc<"jobs">, args: Ending) {
+  if (job.runStepId) await onJobFinished(ctx, job.runStepId);
+  const failed = args.ok ? null : (args.error ?? "The step failed.");
+  // A recording or drive file on its way in: it becomes an upload, or says why not.
+  await onImportJobFinished(ctx, job, args.ok, failed);
+  // A video on its way in from a pasted link.
+  await onLinkJobFinished(ctx, job, args.ok ? args.result : null, failed);
+  // A sample being studied for its look.
+  await onLookJobFinished(ctx, job);
+  // A preview of an effect: its cut sends the draw, and the draw ends it.
+  await onStylePreviewJob(ctx, (await ctx.db.get(job._id))!);
+  // A take of a storyboard's video, or the join of its takes.
+  await onStoryboardVideoJob(ctx, (await ctx.db.get(job._id))!);
+  // A carousel drawn outside a run: its slides join the library.
+  await onCarouselJob(ctx, (await ctx.db.get(job._id))!);
+  // A moving preview of a clip for the "clips ready" trial tip.
+  await onTipPreviewJob(ctx, (await ctx.db.get(job._id))!);
+  // A library file being made searchable: keep what was said in it.
+  if (job.libraryItemId) {
+    await ctx.scheduler.runAfter(0, internal.library.readTranscript, { jobId: job._id });
+  }
+  // The next waiting jobs are sent on separately. Reading the team's whole queue here
+  // made this mutation clash with every job being added or finished at the same moment
+  // (several recordings coming in, each then sent to be transcribed), and a result lost
+  // that way left an upload "on its way" until the late check.
+  await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, {
+    organizationId: job.organizationId,
+    endedJobId: job._id,
+  });
+}
+
 export const finish = internalMutation({
   args: {
     jobId: v.id("jobs"),
@@ -255,71 +327,8 @@ export const finish = internalMutation({
       return "forbidden";
     }
     if (job.status === "done" || job.status === "failed") return "ignored";
-    const now = Date.now();
-    // A picture given to Caption video and the like: the file can never work, so it is
-    // said plainly (the toolkit's own words kept below, for "Show details") and not retried.
-    const wrongFile = args.ok ? null : wrongKindOfFile(job.stepId, args.error);
-    const error = wrongFile ? `${wrongFile}\n\n${args.error}` : args.error;
-    // A request the toolkit turned down for what it asks, such as motion with nothing to
-    // draw, fails the same way when sent again.
-    const permanent = args.permanent || (!args.ok && failsTheSameEveryTime(job.stepId, args.error));
-    // A Convex document holds at most 1 MB. A very long transcript is kept as its file
-    // links only; the full data is still at the toolkit's own output URLs.
-    // A new speaker cut-out is kept for its video and is not one of the job's files.
-    const result = args.ok
-      ? await keepMaskFrom(ctx, job.organizationId, job.input, args.result)
-      : args.result;
-    const tooLarge = args.ok && JSON.stringify(result ?? null).length > MAX_RESULT_CHARS;
-    await ctx.db.patch(args.jobId, {
-      status: args.ok ? "done" : "failed",
-      result: !args.ok
-        ? undefined
-        : tooLarge
-          ? { note: "This result is too large to show here.", urls: collectUrls(result) }
-          : result,
-      outputs: args.ok ? collectUrls(result) : [],
-      error: args.ok ? null : (error ?? "The step failed."),
-      startedAt: job.startedAt ?? now,
-      finishedAt: now,
-      ...(!args.ok && permanent ? { permanent: true } : {}),
-    });
-    if (job.runStepId) await onJobFinished(ctx, job.runStepId);
-    // A recording or drive file on its way in: it becomes an upload, or says why not.
-    await onImportJobFinished(
-      ctx,
-      job,
-      args.ok,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    // A video on its way in from a pasted link.
-    await onLinkJobFinished(
-      ctx,
-      job,
-      args.ok ? args.result : null,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    // A sample being studied for its look.
-    await onLookJobFinished(ctx, job);
-    // A preview of an effect: its cut sends the draw, and the draw ends it.
-    await onStylePreviewJob(ctx, (await ctx.db.get(job._id))!);
-    // A take of a storyboard's video, or the join of its takes.
-    await onStoryboardVideoJob(ctx, (await ctx.db.get(job._id))!);
-    // A carousel drawn outside a run: its slides join the library.
-    await onCarouselJob(ctx, (await ctx.db.get(job._id))!);
-    // A moving preview of a clip for the "clips ready" trial tip.
-    await onTipPreviewJob(ctx, (await ctx.db.get(job._id))!);
-    // A library file being made searchable: keep what was said in it.
-    if (job.libraryItemId) {
-      await ctx.scheduler.runAfter(0, internal.library.readTranscript, { jobId: job._id });
-    }
-    // The next waiting jobs are sent on separately. Reading the team's whole queue here
-    // made this mutation clash with every job being added or finished at the same moment
-    // (several recordings coming in, each then sent to be transcribed), and a result lost
-    // that way left an upload "on its way" until the late check.
-    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, {
-      organizationId: job.organizationId,
-      endedJobId: job._id,
-    });
+    await ctx.db.patch(args.jobId, await finishedFields(ctx, job, args));
+    await afterJobFinished(ctx, job, args);
     return "recorded";
   },
 });

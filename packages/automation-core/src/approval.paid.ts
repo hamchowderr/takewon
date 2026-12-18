@@ -3,7 +3,7 @@
  * settings are plain data on the step, so the canvas, the agent and the runner all read
  * them the same way.
  */
-import { MAX_WAIT_MS } from "./logic";
+import { MAX_WAIT_MS } from "./wait-limit";
 
 export const TIME_LIMIT_UNITS = ["hours", "days"] as const;
 export type TimeLimitUnit = (typeof TIME_LIMIT_UNITS)[number];

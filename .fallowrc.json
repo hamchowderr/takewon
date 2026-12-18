@@ -70,5 +70,13 @@
       "src/components/auth/user/**",
       "src/components/auth/verify-email.tsx"
     ]
+  },
+  "health": {
+    "ignore": [
+      "src/lib/agent-controller/**",
+      "src/components/chat/**",
+      "src/components/chat-panel/**",
+      "src/components/auth/settings/**"
+    ]
   }
 }

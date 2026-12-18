@@ -32,9 +32,9 @@ import { finishCarouselPick } from "./carousel";
 import { type Heard, heardFrom, type PickAnswer, screenMapOf, wordsFor } from "./moments";
 import { motionPlanOf } from "./motion";
 import { advance } from "./runner";
-import { failStep } from "./runNodes";
-import { incomingFiles } from "./runStart";
-import { enqueueAll } from "./runToolkitStep";
+import { failStep } from "./stepFail";
+import { incomingFiles } from "./stepFiles";
+import { enqueueAll } from "./stepJobs";
 import { stepsByNode } from "./runSteps";
 
 /** What every part of finishing a pick works from. */

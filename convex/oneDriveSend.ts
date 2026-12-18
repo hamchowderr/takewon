@@ -196,6 +196,86 @@ type SendFields = {
 
 type DriveItem = { name?: string; webUrl?: string; parentReference?: { path?: string } };
 
+type Patch = (fields: SendFields) => Promise<unknown>;
+
+/** Where a sent file ended up in OneDrive, as "/folder/name". */
+export function sentPath(item: DriveItem, send: { folder: string; name: string }): string {
+  const where = item.parentReference?.path?.replace(/^\/drive\/root:/, "") ?? send.folder;
+  let folder = where;
+  try {
+    folder = decodeURIComponent(where);
+  } catch {
+    // Used as it is.
+  }
+  return `${folder || ""}/${item.name ?? send.name}`;
+}
+
+/** The upload address of the send, starting an upload session when it has none. */
+async function uploadUrlOf(
+  token: string,
+  send: Doc<"oneDriveSends">,
+  patch: Patch,
+): Promise<string> {
+  const kept = send.uploadUrlCipher ? await decryptSecret(send.uploadUrlCipher) : null;
+  if (kept) return kept;
+  await makeFolders(token, send.folder);
+  const target = graphPath(`${send.folder}/${send.name}`);
+  const session = await graph(token, `/me/drive/root:/${target}:/createUploadSession`, {
+    method: "POST",
+    body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "rename" } }),
+  });
+  if (!session.ok) throw refused(session, send.name);
+  const uploadUrl = ((await session.json()) as { uploadUrl?: string }).uploadUrl;
+  if (!uploadUrl) throw new SendError("OneDrive did not start taking the file.");
+  await patch({ uploadUrlCipher: await encryptSecret(uploadUrl), offset: 0 });
+  return uploadUrl;
+}
+
+type Upload = { send: Doc<"oneDriveSends">; link: string; uploadUrl: string; size: number };
+
+/**
+ * Sends this turn's pieces. "restart" when Microsoft forgot the upload, "done" when the
+ * file arrived whole, "more" when pieces are left for the next turn.
+ */
+async function sendPieces(
+  { send, link, uploadUrl, size }: Upload,
+  patch: Patch,
+): Promise<"restart" | "done" | "more"> {
+  let offset = send.uploadUrlCipher ? send.offset : 0;
+  for (let turn = 0; turn < PIECES_PER_TURN && offset < size; turn++) {
+    const end = Math.min(size, offset + PIECE_BYTES) - 1;
+    const bytes = await readPiece(link, offset, end);
+    // The upload address carries its own permission; no sign-in is sent with it.
+    const response = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: { "content-range": `bytes ${offset}-${end}/${size}` },
+      body: bytes,
+    });
+    // Microsoft forgot the upload (it lapses after days unused): start the file over.
+    if (response.status === 404 && offset > 0) return "restart";
+    if (!response.ok) throw refused(response, send.name);
+    offset = end + 1;
+    if (offset >= size) {
+      const item = (await response.json()) as DriveItem;
+      await patch({
+        status: "done",
+        offset,
+        oneDrivePath: sentPath(item, send),
+        ...(item.webUrl ? { webUrl: item.webUrl } : {}),
+      });
+      return "done";
+    }
+    await response.body?.cancel();
+    await patch({ offset });
+  }
+  return "more";
+}
+
+const sendErrorText = (error: unknown) =>
+  error instanceof SendError || error instanceof OneDriveSignInError
+    ? error.message
+    : "OneDrive or the storage could not be reached.";
+
 /** Sends one finished file to OneDrive, a number of pieces each turn. */
 export const sendOne = internalAction({
   args: { sendId: v.id("oneDriveSends") },
@@ -216,70 +296,19 @@ export const sendOne = internalAction({
       const size = send.size > 0 ? send.size : await sizeOf(link);
       if (size === 0) return await fail("The finished file is empty.");
       if (size !== send.size) await patch({ size });
-
-      let uploadUrl = send.uploadUrlCipher ? await decryptSecret(send.uploadUrlCipher) : null;
-      if (!uploadUrl) {
-        await makeFolders(token, send.folder);
-        const target = graphPath(`${send.folder}/${send.name}`);
-        const session = await graph(token, `/me/drive/root:/${target}:/createUploadSession`, {
-          method: "POST",
-          body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "rename" } }),
+      const uploadUrl = await uploadUrlOf(token, send, patch);
+      const sent = await sendPieces({ send, link, uploadUrl, size }, patch);
+      if (sent === "done") return;
+      if (sent === "restart") {
+        await ctx.runMutation(internal.oneDriveSend.patchSend, {
+          sendId: send._id,
+          fields: {},
+          restart: true,
         });
-        if (!session.ok) throw refused(session, send.name);
-        uploadUrl = ((await session.json()) as { uploadUrl?: string }).uploadUrl ?? null;
-        if (!uploadUrl) throw new SendError("OneDrive did not start taking the file.");
-        await patch({ uploadUrlCipher: await encryptSecret(uploadUrl), offset: 0 });
-      }
-
-      let offset = send.uploadUrlCipher ? send.offset : 0;
-      for (let turn = 0; turn < PIECES_PER_TURN && offset < size; turn++) {
-        const end = Math.min(size, offset + PIECE_BYTES) - 1;
-        const bytes = await readPiece(link, offset, end);
-        // The upload address carries its own permission; no sign-in is sent with it.
-        const response = await fetch(uploadUrl, {
-          method: "PUT",
-          headers: { "content-range": `bytes ${offset}-${end}/${size}` },
-          body: bytes,
-        });
-        if (response.status === 404 && offset > 0) {
-          // Microsoft forgot the upload (it lapses after days unused): start the file over.
-          await ctx.runMutation(internal.oneDriveSend.patchSend, {
-            sendId: send._id,
-            fields: {},
-            restart: true,
-          });
-          await ctx.scheduler.runAfter(0, internal.oneDriveSend.sendOne, args);
-          return;
-        }
-        if (!response.ok) throw refused(response, send.name);
-        offset = end + 1;
-        if (offset >= size) {
-          const item = (await response.json()) as DriveItem;
-          const where = item.parentReference?.path?.replace(/^\/drive\/root:/, "") ?? send.folder;
-          let folder = where;
-          try {
-            folder = decodeURIComponent(where);
-          } catch {
-            // Used as it is.
-          }
-          await patch({
-            status: "done",
-            offset,
-            oneDrivePath: `${folder || ""}/${item.name ?? send.name}`,
-            ...(item.webUrl ? { webUrl: item.webUrl } : {}),
-          });
-          return;
-        }
-        await response.body?.cancel();
-        await patch({ offset });
       }
       await ctx.scheduler.runAfter(0, internal.oneDriveSend.sendOne, args);
     } catch (error) {
-      await fail(
-        error instanceof SendError || error instanceof OneDriveSignInError
-          ? error.message
-          : "OneDrive or the storage could not be reached.",
-      );
+      await fail(sendErrorText(error));
     }
   },
 });

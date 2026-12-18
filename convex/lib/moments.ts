@@ -13,9 +13,9 @@ import { readPauses } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
-import { startStageWork } from "../stages";
-import { enqueueAll } from "./runToolkitStep";
-import { failStep } from "./runNodes";
+import { startStageWork } from "./stageWork";
+import { enqueueAll } from "./stepJobs";
+import { failStep } from "./stepFail";
 import { stepsByNode } from "./runSteps";
 
 /**

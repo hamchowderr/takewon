@@ -12,7 +12,7 @@ import { followStartRename } from "./lib/followRename";
 import { backgroundPool } from "./lib/pools";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalAction, mutation, query } from "./_generated/server";
-import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
+import { MANAGER_ROLES, requireMember } from "./lib/authz";
 import { bucketForFile, presign } from "./lib/bucket";
 import {
   addUploadToLibrary,

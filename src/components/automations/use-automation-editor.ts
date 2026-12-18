@@ -16,7 +16,6 @@ import {
   record,
   redo,
   startHistory,
-  isTriggerId,
   replaceTrigger,
   startsByTrigger,
   triggersOf,
@@ -56,6 +55,7 @@ import {
   triggerSetOf,
 } from "./editor-triggers";
 import { shownEdgesOf, shownNodesOf } from "./editor-shown";
+import { addOperation, connectEndFrom, type Shortcut, shortcutOf } from "./editor-keys";
 import { useEditorActions } from "./use-editor-actions";
 import { FIT_VIEW } from "./flow-edge";
 import { canvasEdge } from "./flow-layout";
@@ -257,14 +257,8 @@ export function useAutomationEditor(automation: Loaded) {
 
   // Letting go of a connection over empty canvas offers a step to put there.
   const onConnectEnd: OnConnectEnd = (_event, connection) => {
-    // Only over empty canvas: let go on (or near) a step a line may not join, nothing opens.
-    if (connection.toHandle || connection.fromHandle?.type !== "source") return;
-    const from = connection.fromNode?.id;
-    // From a trigger, only when there are several: with one, a step joined to nothing
-    // already runs from it.
-    if (from && (!isTriggerId(from) || several)) {
-      addAfter(from, connection.fromHandle?.id ?? undefined);
-    }
+    const end = connectEndFrom(connection, several);
+    if (end) addAfter(end.from, end.way);
   };
 
   /**
@@ -358,19 +352,18 @@ export function useAutomationEditor(automation: Loaded) {
     );
   }
 
+  const shortcuts: Record<Shortcut, () => void> = {
+    copy: copySelected,
+    paste: pasteHere,
+    duplicate: () => duplicateSelected(),
+    undo: onUndo,
+    redo: onRedo,
+  };
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || isTyping(event.target)) return;
-    // Leave copying text the person has highlighted on the page alone.
-    if (window.getSelection()?.toString()) return;
-    const key = event.key.toLowerCase();
-    if (tab !== "editor" && key !== "z" && key !== "y") return;
-    if (key === "c") copySelected();
-    else if (key === "v") pasteHere();
-    else if (key === "d") duplicateSelected();
-    else if (key === "z" || key === "y") {
-      if (key === "y" || event.shiftKey) onRedo();
-      else onUndo();
-    } else return;
+    const shortcut = shortcutOf(event, tab === "editor");
+    // Leave typing, and copying text the person has highlighted on the page, alone.
+    if (!shortcut || isTyping(event.target) || window.getSelection()?.toString()) return;
+    shortcuts[shortcut]();
     event.preventDefault();
   });
   useEffect(() => {
@@ -420,37 +413,12 @@ export function useAutomationEditor(automation: Loaded) {
     const id = newNodeId(draft.nodes, type);
     setPaletteOpen(false);
     setSearch("");
-    const onLine = insertOn && draft.nodes.some((node) => node.id === insertOn.target);
-    // After a trigger when one is chosen and there are several; with one, a step joined to
-    // nothing already runs from it.
-    const after =
-      selected?.type === "step" || (selected?.type === "trigger" && several)
-        ? selected.id
-        : undefined;
-    // With several steps chosen, the new step joins them: it runs once all have finished.
+    const onLine =
+      insertOn && draft.nodes.some((node) => node.id === insertOn.target) ? insertOn : null;
     const chosen = chosenSteps();
-    const join = !onWay && chosen.length > 1 ? chosen.filter((other) => other !== after) : [];
-    change(
-      [
-        insertOn && onLine
-          ? {
-              op: "add",
-              type,
-              id,
-              before: insertOn.target,
-              after: isTriggerId(insertOn.source) ? undefined : insertOn.source,
-            }
-          : {
-              op: "add",
-              type,
-              id,
-              after,
-              ...(after && onWay ? { branch: onWay } : {}),
-              ...(join.length > 0 ? { join } : {}),
-            },
-      ],
-      { select: id },
-    );
+    change([addOperation({ type, id, onLine, selected, several, onWay, chosen })], {
+      select: id,
+    });
     setInsertOn(null);
     setOnWay(undefined);
   }

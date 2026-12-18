@@ -16,7 +16,7 @@ import {
   type LibraryFrom,
   startingItemOf,
 } from "./library";
-import { startingFiles } from "./chain";
+import { startingFiles } from "./stepFiles";
 import { outputNamesOf, outputPlatformsOf } from "./outputs";
 import { teamEnabledWithTrigger, triggersOfKind } from "./triggers";
 

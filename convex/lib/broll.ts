@@ -2,8 +2,8 @@ import { internal } from "../_generated/api";
 import { looksLikeBroll } from "@takewon/automation-core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { startStageWork } from "../stages";
-import { failStep } from "./runNodes";
+import { startStageWork } from "./stageWork";
+import { failStep } from "./stepFail";
 import { stepsByNode } from "./runSteps";
 
 /**

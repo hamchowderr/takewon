@@ -16,38 +16,47 @@ async function covered(page: Page) {
     const out: string[] = [];
     const name = (el: Element) =>
       `${el.tagName.toLowerCase()} "${((el as HTMLElement).innerText || el.getAttribute("aria-label") || "").trim().slice(0, 30)}"`;
+    const offScreen = (r: DOMRect) =>
+      r.width < 4 ||
+      r.height < 4 ||
+      r.bottom <= 0 ||
+      r.right <= 0 ||
+      r.top >= innerHeight ||
+      r.left >= innerWidth;
+    // Scrolled out of its own box: not on screen.
+    function scrolledOut(el: Element, r: DOMRect) {
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      let hidden = false;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (!/(auto|scroll|hidden|clip)/.test(s.overflow + s.overflowX + s.overflowY)) continue;
+        const pr = p.getBoundingClientRect();
+        // A box's right and bottom edges belong to what comes after it (as for
+        // elementFromPoint), so a centre on them is already scrolled out.
+        if (cx < pr.left || cx >= pr.right || cy < pr.top || cy >= pr.bottom) hidden = true;
+      }
+      return hidden;
+    }
+    // Whether what is at the element's centre is the element, part of it, or allowed there.
+    function fine(el: Element, hit: Element | null) {
+      if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return true;
+      if (hit.closest("nextjs-portal") || hit.closest(".react-flow__edges")) return true;
+      const node = el.closest(".react-flow__node");
+      if (node && hit.closest(".react-flow__node") === node) return true;
+      return el instanceof HTMLLabelElement && Boolean(el.control?.contains(hit));
+    }
     const items = document.querySelectorAll(
       'button, a[href], input, textarea, [role="switch"], [role="tab"], h1, h2, h3, .react-flow__node',
     );
     for (const el of items) {
       const r = el.getBoundingClientRect();
-      if (r.width < 4 || r.height < 4) continue;
-      if (r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) continue;
+      if (offScreen(r)) continue;
       if (el.closest("[inert], [aria-hidden=true], nextjs-portal")) continue;
-      // Scrolled out of its own box: not on screen.
-      let hidden = false;
-      for (let p = el.parentElement; p; p = p.parentElement) {
-        const s = getComputedStyle(p);
-        if (/(auto|scroll|hidden|clip)/.test(s.overflow + s.overflowX + s.overflowY)) {
-          const pr = p.getBoundingClientRect();
-          const cx = r.left + r.width / 2;
-          const cy = r.top + r.height / 2;
-          // A box's right and bottom edges belong to what comes after it (as for
-          // elementFromPoint), so a centre on them is already scrolled out.
-          if (cx < pr.left || cx >= pr.right || cy < pr.top || cy >= pr.bottom) hidden = true;
-        }
-      }
-      if (hidden) continue;
-      const x = r.left + r.width / 2;
-      const y = r.top + r.height / 2;
-      const hit = document.elementFromPoint(x, y);
-      if (!hit || hit === el || el.contains(hit) || hit.contains(el)) continue;
-      if (hit.closest("nextjs-portal")) continue;
-      const node = el.closest(".react-flow__node");
-      if (node && hit.closest(".react-flow__node") === node) continue;
-      if (hit.closest(".react-flow__edges")) continue;
-      if (el instanceof HTMLLabelElement && el.control?.contains(hit)) continue;
-      out.push(`${name(el)} is under ${name(hit)}`);
+      if (scrolledOut(el, r)) continue;
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (fine(el, hit)) continue;
+      out.push(`${name(el)} is under ${name(hit!)}`);
     }
     if (document.scrollingElement!.scrollWidth > innerWidth + 1)
       out.push("the page scrolls sideways");

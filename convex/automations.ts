@@ -36,6 +36,7 @@ import {
   triggerValidator,
 } from "./tables/validators";
 import { multiTriggerOf, teamEnabledWithTrigger, triggersOfKind } from "./lib/triggers";
+import { advance } from "./lib/runner";
 import { startRun, startedForUpload } from "./lib/runStart";
 import {
   READ_LINK_SECONDS,
@@ -312,7 +313,7 @@ export const setRunsAtOnce = mutation({
     }
     await ctx.db.patch(automation._id, { runsAtOnce: limit ?? undefined });
     // A higher limit, or none, lets runs waiting for their turn start.
-    await startWaitingRuns(ctx, automation._id);
+    await startWaitingRuns(ctx, automation._id, advance);
   },
 });
 

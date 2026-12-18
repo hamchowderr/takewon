@@ -11,7 +11,7 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { requireMember } from "./lib/teamAuthz";
+import { requireMember } from "./lib/authz";
 import {
   beginLink,
   importShown,
@@ -23,7 +23,7 @@ import {
   teamConnections,
 } from "./lib/connections";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
-import { foldersOf, forgetFolders } from "./oneDriveFiles";
+import { foldersOf, forgetFolders } from "./lib/oneDriveFolders";
 
 /**
  * OneDrive files. A member connects their own OneDrive from Settings, picks folders, and

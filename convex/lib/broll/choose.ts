@@ -18,8 +18,8 @@ import { internal } from "../../_generated/api";
 import { bucketForFile, presign, type StoredOn } from "../bucket";
 import { advance } from "../runner";
 import { mayPass, PickError } from "../moments/ask";
-import { enqueueAll } from "../runToolkitStep";
-import { failStep } from "../runNodes";
+import { enqueueAll } from "../stepJobs";
+import { failStep } from "../stepFail";
 import { stepsByNode } from "../runSteps";
 import { READ_LINK_SECONDS, FRAMES_PER_SEARCH, type WorkVideo, loadStep, vectorsOf } from "./work";
 

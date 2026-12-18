@@ -4,13 +4,11 @@
 // address does not answer.
 import { type AutomationNode, sendProblem } from "@takewon/automation-core";
 import { internal } from "../_generated/api";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { outboundPool } from "./pools";
-import { advance } from "./runner";
-import { failStep } from "./runNodes";
-import { incomingFiles } from "./runStart";
-import { stepsByNode } from "./runSteps";
+import { failStep } from "./stepFail";
+import { incomingFiles } from "./stepFiles";
 
 type StepsByNode = Map<string, Doc<"runSteps">>;
 
@@ -39,26 +37,4 @@ export async function startSend(
     { runStepId: step._id },
     { onComplete: internal.send.done, context: { runStepId: step._id } },
   );
-}
-
-/**
- * Ends a "send" step once its post was answered, or after the last try failed. Does
- * nothing if the step or its run has moved on meanwhile.
- */
-export async function finishSend(
-  ctx: MutationCtx,
-  runStepId: Id<"runSteps">,
-  error: string | null,
-) {
-  const step = await ctx.db.get(runStepId);
-  if (!step || step.status !== "running" || step.stage !== "send") return;
-  const run = await ctx.db.get(step.runId);
-  if (!run || (run.status !== "running" && run.status !== "waiting")) return;
-  if (error) {
-    const byNode = await stepsByNode(ctx, run._id);
-    await failStep(ctx, run, step, byNode, error);
-  } else {
-    await ctx.db.patch(step._id, { status: "done", finishedAt: Date.now() });
-  }
-  await advance(ctx, run._id);
 }

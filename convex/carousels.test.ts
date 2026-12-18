@@ -3,6 +3,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { encryptSecret } from "./lib/crypto";
 
+import { carouselSettings } from "./carousels";
 import { addPerson, addTeam, backend } from "./test.setup";
 import { startRun } from "./lib/runStart";
 
@@ -499,5 +500,38 @@ describe("carousels outside a run", () => {
         size: "4:5",
       }),
     ).rejects.toThrow(/no longer in the library/);
+  });
+});
+
+describe("carouselSettings", () => {
+  test("fills the look in and takes the brand's colour, font and logo", () => {
+    expect(
+      carouselSettings({ slides: "A" }, { color: "#f00", font: "Inter", logo: "l.png", x: 1 }),
+    ).toEqual({
+      slides: "A",
+      layout: "headline",
+      size: "4:5",
+      primary: "#f00",
+      heading_font: "Inter",
+      logo: "l.png",
+    });
+  });
+
+  test("trims the handle and name, and leaves out blank ones", () => {
+    const long = "x".repeat(70);
+    expect(
+      carouselSettings({ slides: "A", size: "1:1", handle: " @me ", name: `  ${long}` }, {}),
+    ).toEqual({
+      slides: "A",
+      layout: "headline",
+      size: "1:1",
+      handle: "@me",
+      name: "x".repeat(60),
+    });
+    expect(carouselSettings({ slides: "A", handle: "  ", name: "" }, {})).toEqual({
+      slides: "A",
+      layout: "headline",
+      size: "4:5",
+    });
   });
 });

@@ -19,15 +19,16 @@ import { finishCheck } from "./logic";
 import { finishListening } from "./moments";
 import { finishLaying, finishLooking } from "./broll";
 import { finishCarouselFrames } from "./carousel";
-import { finishMotionListening, isMotionKind, isPlaceKind } from "./motion";
+import { finishMotionListening } from "./motion";
+import { isMotionKind, isPlaceKind } from "./motionKinds";
 import { finishSyncChecks, startSyncChecks } from "./cleanup";
 import { finishFootageCheck } from "./footage";
 import { closeReviewForStep } from "./reviews";
-import { startStageWork } from "../stages";
+import { startStageWork } from "./stageWork";
 import { cutClips, saveCaptionedClips } from "./runClips";
-import { incomingFiles } from "./runStart";
+import { filesFor, incomingFiles } from "./stepFiles";
 import { advance, bookRetry, burnCaptions, finishSizes } from "./runner";
-import { failStep } from "./runNodes";
+import { failStep } from "./stepFail";
 import { stepsByNode } from "./runSteps";
 
 type Finish = (
@@ -341,4 +342,42 @@ export async function approvalTimeUp(ctx: MutationCtx, runStepId: Id<"runSteps">
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
   const approve = node ? approvalSettings(node.input).whenTimeUp === "approve" : false;
   await decideApproval(ctx, step, approve, null);
+}
+
+/** Ends a "wait" step and hands on the files it was holding. Does nothing if the run stopped. */
+export async function finishWait(ctx: MutationCtx, runStepId: Id<"runSteps">) {
+  const step = await ctx.db.get(runStepId);
+  if (!step || step.status !== "running" || step.stage !== "wait") return;
+  const run = await ctx.db.get(step.runId);
+  if (!run || (run.status !== "running" && run.status !== "waiting")) return;
+  const byNode = await stepsByNode(ctx, run._id);
+  const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
+  await ctx.db.patch(step._id, {
+    status: "done",
+    outputs: node ? filesFor("any", node, run, byNode) : [],
+    finishedAt: Date.now(),
+  });
+  await advance(ctx, run._id);
+}
+
+/**
+ * Ends a "send" step once its post was answered, or after the last try failed. Does
+ * nothing if the step or its run has moved on meanwhile.
+ */
+export async function finishSend(
+  ctx: MutationCtx,
+  runStepId: Id<"runSteps">,
+  error: string | null,
+) {
+  const step = await ctx.db.get(runStepId);
+  if (!step || step.status !== "running" || step.stage !== "send") return;
+  const run = await ctx.db.get(step.runId);
+  if (!run || (run.status !== "running" && run.status !== "waiting")) return;
+  if (error) {
+    const byNode = await stepsByNode(ctx, run._id);
+    await failStep(ctx, run, step, byNode, error);
+  } else {
+    await ctx.db.patch(step._id, { status: "done", finishedAt: Date.now() });
+  }
+  await advance(ctx, run._id);
 }

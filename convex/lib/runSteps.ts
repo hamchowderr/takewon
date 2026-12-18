@@ -1,5 +1,8 @@
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+
+/** Moves a run on (runner.ts advance), handed to code that runner.ts itself calls. */
+export type Advance = (ctx: MutationCtx, runId: Id<"runs">) => Promise<void>;
 
 /** A run's steps by the node each runs, the way the runner looks them up. */
 export async function stepsByNode(

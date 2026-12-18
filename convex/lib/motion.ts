@@ -35,22 +35,10 @@ import { heardFrom, wordsFor } from "./moments";
 import { startingFileName } from "./outputs";
 import { brandOfRun } from "./queue";
 import { advance } from "./runner";
-import { startStageWork } from "../stages";
-import { enqueueAll } from "./runToolkitStep";
-import { failStep } from "./runNodes";
+import { startStageWork } from "./stageWork";
+import { enqueueAll } from "./stepJobs";
+import { failStep } from "./stepFail";
 import { stepsByNode } from "./runSteps";
-
-/**
- * The Add Motion Graphics and Add Sound Effects steps in a run. Both start like Best
- * moments: each video is transcribed with word timestamps ("listen", lib/moments.ts).
- * Then its words are read into the dashboard ("place", convex/motion.ts), the pieces and
- * sounds are placed by plain rules, and one render per video is sent ("render"). No AI.
- */
-
-export const isMotionKind = (kind: string) => kind === "motion" || kind === "sound-effects";
-
-/** Steps that transcribe, read the words into the dashboard ("place"), then render. */
-export const isPlaceKind = (kind: string) => isMotionKind(kind) || kind === "cleanup";
 
 /** The team's Motion settings, or the default style when it has not set any. */
 export async function motionSetupOf(ctx: QueryCtx, organizationId: string): Promise<MotionSetup> {

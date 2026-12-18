@@ -42,6 +42,9 @@ const { features } = await import("../src/mastra/lib/features");
 
 type Row = Record<string, string | number>;
 
+/** The first of the values that is given, as a number; 0 when none is. */
+const firstCount = (...values: unknown[]) => Number(values.find((value) => value != null) ?? 0);
+
 /** One model call's numbers. The gateway reports its cost on providerMetadata.gateway. */
 function row(label: string, usage: Record<string, unknown>, meta?: Record<string, unknown>): Row {
   const anthropic = (meta?.anthropic ?? {}) as Record<string, unknown>;
@@ -49,11 +52,11 @@ function row(label: string, usage: Record<string, unknown>, meta?: Record<string
   const details = (usage.inputTokenDetails ?? {}) as Record<string, number | undefined>;
   return {
     call: label,
-    input: Number(usage.inputTokens ?? 0),
-    cacheWrite: Number(details.cacheWriteTokens ?? anthropic.cacheCreationInputTokens ?? 0),
-    cacheRead: Number(details.cacheReadTokens ?? usage.cachedInputTokens ?? 0),
-    output: Number(usage.outputTokens ?? 0),
-    cost: Number(gateway.cost ?? 0),
+    input: firstCount(usage.inputTokens),
+    cacheWrite: firstCount(details.cacheWriteTokens, anthropic.cacheCreationInputTokens),
+    cacheRead: firstCount(details.cacheReadTokens, usage.cachedInputTokens),
+    output: firstCount(usage.outputTokens),
+    cost: firstCount(gateway.cost),
   };
 }
 

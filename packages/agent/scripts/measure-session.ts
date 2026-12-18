@@ -72,22 +72,59 @@ function mergeUsage(into: Usage, from: Usage | undefined) {
 }
 
 const realFetch = globalThis.fetch;
-globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-  const response = await realFetch(input, init);
-  if (!url.startsWith("https://api.anthropic.com/v1/messages") || url.includes("count_tokens"))
-    return response;
-  let body: { model?: string; system?: unknown } = {};
+
+const urlOf = (input: RequestInfo | URL) =>
+  typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+
+/** A call to Anthropic's messages endpoint that spends tokens (not a token count). */
+const isMessageCall = (url: string) =>
+  url.startsWith("https://api.anthropic.com/v1/messages") && !url.includes("count_tokens");
+
+function bodyOf(init?: RequestInit): { model?: string; system?: unknown } {
   try {
-    body = JSON.parse(String(init?.body ?? "{}"));
-  } catch {}
-  if (process.env.DUMP_DIR) {
-    const { writeFileSync } = await import("node:fs");
-    writeFileSync(
-      path.join(process.env.DUMP_DIR, `${String(calls.length + 1).padStart(3, "0")}.json`),
-      String(init?.body ?? ""),
-    );
+    return JSON.parse(String(init?.body ?? "{}"));
+  } catch {
+    return {};
   }
+}
+
+/** Keeps the request as a numbered file when DUMP_DIR is set. */
+async function dumpRequest(init?: RequestInit) {
+  if (!process.env.DUMP_DIR) return;
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(
+    path.join(process.env.DUMP_DIR, `${String(calls.length + 1).padStart(3, "0")}.json`),
+    String(init?.body ?? ""),
+  );
+}
+
+type Answer = { usage?: Usage; message?: { usage?: Usage } };
+
+/** Adds the usage from one JSON text to the call, when it reads. */
+function mergeUsageFrom(call: Call, text: string, pick: (parsed: Answer) => Usage | undefined) {
+  try {
+    mergeUsage(call.usage, pick(JSON.parse(text)));
+  } catch {}
+}
+
+/** Reads the call's usage from the answer: every event of a stream, or the one JSON body. */
+async function readUsage(call: Call, response: Response, copy: Response) {
+  const text = await copy.text().catch(() => "");
+  if (!(response.headers.get("content-type") ?? "").includes("event-stream")) {
+    mergeUsageFrom(call, text, (parsed) => parsed.usage);
+    return;
+  }
+  for (const line of text.split("\n")) {
+    if (!line.startsWith("data:")) continue;
+    mergeUsageFrom(call, line.slice(5), (event) => event.message?.usage ?? event.usage);
+  }
+}
+
+globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const response = await realFetch(input, init);
+  if (!isMessageCall(urlOf(input))) return response;
+  const body = bodyOf(init);
+  await dumpRequest(init);
   const call: Call = {
     session: current,
     model: body.model ?? "?",
@@ -95,23 +132,7 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     usage: {},
   };
   calls.push(call);
-  const copy = response.clone();
-  void (async () => {
-    const text = await copy.text().catch(() => "");
-    if ((response.headers.get("content-type") ?? "").includes("event-stream")) {
-      for (const line of text.split("\n")) {
-        if (!line.startsWith("data:")) continue;
-        try {
-          const event = JSON.parse(line.slice(5));
-          mergeUsage(call.usage, event.message?.usage ?? event.usage);
-        } catch {}
-      }
-    } else {
-      try {
-        mergeUsage(call.usage, JSON.parse(text).usage);
-      } catch {}
-    }
-  })();
+  void readUsage(call, response, response.clone());
   return response;
 };
 
@@ -171,91 +192,102 @@ function described(id: string) {
   };
 }
 
-function answer(name: string, args: Record<string, unknown>): unknown {
-  switch (name) {
-    case "teamSettings:agentBrief":
-      return { model: null, text: "" };
-    case "automations:list":
-      return [...automations.entries()].map(([id, a]) => ({
-        _id: id,
-        name: a.draft.name,
-        enabled: a.enabled,
-        stepCount: a.draft.nodes.length,
-        trigger: a.draft.trigger,
-        lastRun: null,
-      }));
-    case "automations:nodeTypes": {
-      if (!args.type) return { index: core.nodeTypeIndex() };
-      const found = core.getNodeType(args.type);
-      if (!found) throw new Error(`There is no step type called ${args.type}.`);
-      return { type: found };
-    }
-    case "automations:platformGuide":
-      return core.platformGuideText(args.platforms);
-    case "automations:create": {
-      const id = `auto_${automations.size + 1}`;
-      automations.set(id, {
-        draft: { name: args.name, trigger: { kind: "manual" }, nodes: [], edges: [] } as Draft,
-        enabled: false,
-      });
-      return id;
-    }
-    case "automations:describe":
-      return described(String(args.automationId));
-    case "automations:change": {
-      const a = automations.get(String(args.automationId));
-      if (!a) throw new Error("There is no such automation.");
-      a.draft = core.applyOperations(a.draft, args.operations);
-      return described(String(args.automationId));
-    }
-    case "automations:setEnabled": {
-      const a = automations.get(String(args.automationId));
-      if (a) a.enabled = args.enabled === true;
-      return null;
-    }
-    case "storage:listUploads":
-      return [
-        {
-          _id: "up_1",
-          name: "Episode 42 - Building in public.mp4",
-          size: 1_800_000_000,
-          contentType: "video/mp4",
-          uploadedAt: Date.now() - 3_600_000,
-        },
-        {
-          _id: "up_2",
-          name: "Episode 41 - Pricing your work.mp4",
-          size: 1_600_000_000,
-          contentType: "video/mp4",
-          uploadedAt: Date.now() - 86_400_000 * 7,
-        },
-      ];
-    case "automations:tryOnUpload":
-      runs += 1;
-      return { runId: `run_${runs}`, fileName: "Episode 42 - Building in public.mp4" };
-    case "runs:get": {
-      const id = [...automations.keys()].at(-1) ?? "auto_1";
-      const a = automations.get(id);
-      return {
-        _id: args.runId,
-        automationId: id,
-        status: "done",
-        error: null,
-        nodes: (a?.draft.nodes ?? []).map((n) => ({ ...n })),
-        steps: (a?.draft.nodes ?? []).map((n, i) => ({
-          nodeId: n.id,
-          status: "done",
-          error: null,
-          outputs: [`https://files.example/run/${i}/clip-${i + 1}.mp4`],
-          retries: 0,
-        })),
-      };
-    }
-    case "library:search":
-      return [];
-    default:
-      throw new Error(`The stand-in dashboard has no answer for ${name}`);
-  }
+type Args = Record<string, unknown>;
+
+function automationOf(args: Args) {
+  const a = automations.get(String(args.automationId));
+  if (!a) throw new Error("There is no such automation.");
+  return a;
+}
+
+const uploads = () => [
+  {
+    _id: "up_1",
+    name: "Episode 42 - Building in public.mp4",
+    size: 1_800_000_000,
+    contentType: "video/mp4",
+    uploadedAt: Date.now() - 3_600_000,
+  },
+  {
+    _id: "up_2",
+    name: "Episode 41 - Pricing your work.mp4",
+    size: 1_600_000_000,
+    contentType: "video/mp4",
+    uploadedAt: Date.now() - 86_400_000 * 7,
+  },
+];
+
+/** The last automation's run, every step done with one clip. */
+function finishedRun(args: Args) {
+  const id = [...automations.keys()].at(-1) ?? "auto_1";
+  const nodes = automations.get(id)?.draft.nodes ?? [];
+  return {
+    _id: args.runId,
+    automationId: id,
+    status: "done",
+    error: null,
+    nodes: nodes.map((n) => ({ ...n })),
+    steps: nodes.map((n, i) => ({
+      nodeId: n.id,
+      status: "done",
+      error: null,
+      outputs: [`https://files.example/run/${i}/clip-${i + 1}.mp4`],
+      retries: 0,
+    })),
+  };
+}
+
+/** The stand-in dashboard's answer to each function the agent calls, by name. */
+const ANSWERS: Record<string, (args: Args) => unknown> = {
+  "teamSettings:agentBrief": () => ({ model: null, text: "" }),
+  "automations:list": () =>
+    [...automations.entries()].map(([id, a]) => ({
+      _id: id,
+      name: a.draft.name,
+      enabled: a.enabled,
+      stepCount: a.draft.nodes.length,
+      trigger: a.draft.trigger,
+      lastRun: null,
+    })),
+  "automations:nodeTypes": (args) => {
+    if (!args.type) return { index: core.nodeTypeIndex() };
+    const found = core.getNodeType(args.type);
+    if (!found) throw new Error(`There is no step type called ${args.type}.`);
+    return { type: found };
+  },
+  "automations:platformGuide": (args) => core.platformGuideText(args.platforms),
+  "automations:create": (args) => {
+    const id = `auto_${automations.size + 1}`;
+    automations.set(id, {
+      draft: { name: args.name, trigger: { kind: "manual" }, nodes: [], edges: [] } as Draft,
+      enabled: false,
+    });
+    return id;
+  },
+  "automations:describe": (args) => described(String(args.automationId)),
+  "automations:change": (args) => {
+    const a = automationOf(args);
+    a.draft = core.applyOperations(a.draft, args.operations);
+    return described(String(args.automationId));
+  },
+  "automations:setEnabled": (args) => {
+    const a = automations.get(String(args.automationId));
+    if (a) a.enabled = args.enabled === true;
+    return null;
+  },
+  "storage:listUploads": uploads,
+  "automations:tryOnUpload": () => {
+    runs += 1;
+    return { runId: `run_${runs}`, fileName: "Episode 42 - Building in public.mp4" };
+  },
+  "runs:get": finishedRun,
+  "library:search": () => [],
+};
+
+function answer(name: string, args: Args): unknown {
+  const found = Object.hasOwn(ANSWERS, name) ? ANSWERS[name] : undefined;
+  if (!found) throw new Error(`The stand-in dashboard has no answer for ${name}`);
+  return found(args);
 }
 
 const standIn = {

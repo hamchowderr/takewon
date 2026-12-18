@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import { FEATURE_PITCH } from "@/components/plan/locked-feature";
+import { FEATURE_PITCH } from "@/components/plan/feature-pitch";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

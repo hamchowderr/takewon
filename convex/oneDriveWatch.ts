@@ -12,7 +12,8 @@ import { sameSecret } from "./lib/hmac";
 import { RENEW_WATCH_MS, WATCH_MS } from "./lib/microsoft";
 import { joinPath, type OneDriveItem, pickOneDriveFile } from "./lib/oneDrive";
 import { accessTokenFor, graphBase, ready, tokens } from "./oneDrive";
-import { foldersOf, graph, ITEM_FIELDS } from "./oneDriveFiles";
+import { foldersOf } from "./lib/oneDriveFolders";
+import { graph, ITEM_FIELDS } from "./oneDriveFiles";
 
 /**
  * New files in watched OneDrive folders come in by themselves. Microsoft watches the

@@ -8,7 +8,7 @@ import { agentToolAskOf } from "./lib/agentStep";
 import { membersOf } from "./lib/members";
 import { isMember, requireMember } from "./lib/teamAuthz";
 import { loggedJob } from "./lib/stepLog";
-import { finishWait } from "./lib/logic";
+import { finishWait } from "./lib/runFinish";
 import { reachedBefore } from "./lib/testFrom";
 import { pickUp as pickUpRun, pickUpCheck, stepsOf } from "./lib/pickUp";
 import { pump, releaseEndedJob } from "./lib/queue";
@@ -20,7 +20,7 @@ import {
 } from "@takewon/timeline-export";
 import { captionsOf, cutListOf, editorsOf, finishedFiles } from "./lib/exports";
 import { outputNamesOf, startingFileName } from "./lib/outputs";
-import { retryAgentStepNow, retryStepNow } from "./lib/runner";
+import { advance, retryAgentStepNow, retryStepNow } from "./lib/runner";
 import { approvalTimeUp as decideWhenTimeIsUp, decideApproval } from "./lib/runFinish";
 import { startRun } from "./lib/runStart";
 import { keepFixedWords } from "./lib/wordFixes";
@@ -305,7 +305,7 @@ export async function cancelRun(ctx: MutationCtx, run: Doc<"runs">): Promise<voi
     const child = await ctx.db.get(childId);
     if (child) await cancelRun(ctx, child);
   }
-  await runEnded(ctx, run, "cancelled", null);
+  await runEnded(ctx, run, "cancelled", null, advance);
   await pump(ctx, run.organizationId);
 }
 

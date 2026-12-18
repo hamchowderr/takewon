@@ -1,15 +1,11 @@
 import {
   explainFailure,
-  approvalLimitMs,
-  approvalSettings,
-  askedToDecide,
   burnRequest,
   captionVideoOf,
   hasKnownWords,
   withoutKnownWords,
   type AutomationEdge,
   type AutomationNode,
-  limitWords,
   failsOver,
   type FileDetails,
   type NodeStatus,
@@ -24,36 +20,21 @@ import {
 } from "@takewon/automation-core";
 import { isFileStep, tendFileSteps } from "./agentFiles";
 import { recordItems } from "./items";
-import { components, internal } from "../_generated/api";
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { notify } from "./alerts";
-import { runEnded, startingFiles } from "./chain";
+import { runEnded } from "./chain";
 import { finishedFiles } from "./exports";
 import { collectUrls } from "./outputs";
 import { fillProjectSlots } from "./projects";
 import { enqueueJob, pump } from "./queue";
-import { openReviewForApproval } from "./reviews";
-import { startStageWork } from "../stages";
-import { failStep, startNode } from "./runNodes";
-import { enqueueAll, startToolkitStep } from "./runToolkitStep";
+import { startNode } from "./runNodes";
+import { startToolkitStep } from "./runToolkitStep";
 import { stepsByNode } from "./runSteps";
-
-// One step may fan out over this many incoming files at most.
-export const MAX_JOBS_PER_STEP = 100;
-
-export type TriggerKind = Doc<"runs">["triggerKind"];
-
-/** The files that started the run: the trigger's file, or all of those another run handed it. */
-export const triggerFiles = startingFiles;
-
-// A pause must last this long, and be this quiet, to count as a place to cut.
-export const PAUSE_SECONDS = 0.4;
-export const PAUSE_NOISE = "-30dB";
-// One "clips" step takes this many videos at most.
-export const MAX_VIDEOS_PER_CLIPS_STEP = 10;
-
-export type ClipsPlan = NonNullable<Doc<"runSteps">["plan"]>;
+import { startStageWork } from "./stageWork";
+import { failStep } from "./stepFail";
+import { enqueueAll } from "./stepJobs";
 
 /**
  * Moves a run on: starts every step whose upstream steps are done, and closes the run
@@ -107,7 +88,7 @@ export async function advance(ctx: MutationCtx, runId: Id<"runs">): Promise<void
     }
     for (const node of ready) {
       const fresh = await ctx.db.get(byNode.get(node.id)!._id);
-      if (fresh?.status === "pending") await startNode(ctx, run, node, fresh, byNode);
+      if (fresh?.status === "pending") await startNode(ctx, run, node, fresh, byNode, advance);
     }
   }
   await pump(ctx, run.organizationId);
@@ -148,7 +129,7 @@ async function finishRun(
     ...(!failed || partly ? { keepPending: true, keepTriedAt: Date.now() } : {}),
   });
   // A step waiting on this run moves on, and automations that follow it start.
-  await runEnded(ctx, run, failed ? "failed" : "done", failed?.error ?? null);
+  await runEnded(ctx, run, failed ? "failed" : "done", failed?.error ?? null, advance);
   // A run for a project puts its finished files in the project's empty slots.
   if (!failed && run.projectId && !run.test) await fillProjectSlots(ctx, run);
   // Its finished files go into the team's folder, so they show in Files.
@@ -189,55 +170,6 @@ async function markWorking(
   );
   const next = working ? "running" : "waiting";
   if (run.status !== next) await ctx.db.patch(run._id, { status: next });
-}
-
-/**
- * Pauses the run at an approval step: opens a review room with the files, tells the
- * people asked to decide (in the bell and by email), and books the time limit if it has
- * one.
- */
-export async function startApproval(
-  ctx: MutationCtx,
-  run: Doc<"runs">,
-  node: AutomationNode,
-  step: Doc<"runSteps">,
-  files: string[],
-) {
-  const now = Date.now();
-  const { reviewers, limit, whenTimeUp } = approvalSettings(node.input);
-  const limitMs = approvalLimitMs(node.input);
-  const decideBy = limitMs === null ? undefined : now + limitMs;
-  await ctx.db.patch(step._id, {
-    status: "waiting_approval",
-    startedAt: now,
-    reviewers,
-    decideBy,
-  });
-  if (decideBy !== undefined) {
-    await ctx.scheduler.runAt(decideBy, internal.runs.approvalTimeUp, { runStepId: step._id });
-  }
-  await openReviewForApproval(ctx, run, step, files);
-
-  const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
-    organizationId: run.organizationId,
-  });
-  const named = askedToDecide(reviewers, team.members);
-  // With nobody named, or nobody named still on the team, the whole team is asked.
-  const everyone = !team.members.some((member) => reviewers.includes(member.userId));
-  await notify(ctx, {
-    organizationId: run.organizationId,
-    kind: "approval_waiting",
-    recipients: everyone ? undefined : named.map((member) => member.userId),
-    runStepId: step._id,
-    runId: run._id,
-    automationId: run.automationId,
-    automationName: run.automationName,
-    stepName: node.label ?? nodeTypeOf(node)?.title,
-    message: limit
-      ? `If nobody decides within ${limitWords(limit)}, it is ${whenTimeUp === "approve" ? "approved" : "rejected"} by itself.`
-      : "It waits until someone approves or rejects it.",
-    retries: 0,
-  });
 }
 
 /**
@@ -417,18 +349,6 @@ export async function retryStepNow(
   await pump(ctx, run.organizationId);
 }
 
-/** A caption job's look settings, kept for drawing its caption file (plain values only). */
-export function lookOf(settings: unknown): Record<string, string | number | boolean> {
-  if (typeof settings !== "object" || settings === null || Array.isArray(settings)) return {};
-  return Object.fromEntries(
-    Object.entries(settings).filter(
-      (entry): entry is [string, string | number | boolean] =>
-        ["string", "number", "boolean"].includes(typeof entry[1]) &&
-        (typeof entry[1] !== "number" || Number.isFinite(entry[1])),
-    ),
-  );
-}
-
 /** A caption step's videos have been read: queue its caption jobs with the style for each. */
 export async function finishSizes(
   ctx: MutationCtx,
@@ -499,8 +419,4 @@ export async function burnCaptions(
     return;
   }
   await ctx.db.patch(step._id, { stage: "render", jobIds: queued.jobIds });
-}
-
-export function isEmptySetting(value: unknown): boolean {
-  return value === undefined || value === null || value === "";
 }
