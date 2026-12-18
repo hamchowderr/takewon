@@ -1,4 +1,4 @@
-import { forward } from '@/lib/mastra-proxy';
+import { forward } from "@/lib/mastra-proxy";
 
 // GET /api/agent-controller/threads/:id/messages → one conversation's messages (v6
 // UIMessages, text-only restore) for hydrating the transcript on reopen.

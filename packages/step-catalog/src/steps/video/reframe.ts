@@ -12,6 +12,8 @@ export const videoReframe = defineStep({
   method: "POST",
   output: "file",
   primaryInput: "video_url",
+  // Filled in by the runner when Clips follows each clip straight from its stretch.
+  keptFields: ["start", "end", "subtitles_url"],
   input: z.object({
     video_url: z.string().url().describe("The video to reframe"),
     aspect: z
@@ -37,6 +39,17 @@ export const videoReframe = defineStep({
           speaker: "The person talking",
           largest_face: "The biggest face",
           center: "Nothing, keep the middle",
+        },
+      }),
+    screens: z
+      .enum(["crop", "fit"])
+      .default("crop")
+      .describe("What to do with a clip that is mostly a slide or shared screen")
+      .meta({
+        title: "Slides",
+        choiceLabels: {
+          crop: "Crop like the rest",
+          fit: "Show the whole slide",
         },
       }),
     switch_after: z
@@ -81,6 +94,21 @@ export const videoReframe = defineStep({
         "Where the frame sits over time, to use instead of working it out. Each run's result has the path it used.",
       )
       .meta({ title: "Camera path" }),
+    start: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("Second of the video to start at; the rest before it is left out"),
+    end: z
+      .number()
+      .positive()
+      .optional()
+      .describe("Second of the video to stop at; the rest after it is left out"),
+    subtitles_url: z
+      .string()
+      .url()
+      .optional()
+      .describe("ASS caption file burned into the result in the same save"),
     webhook_url: z.string().url().optional().describe("Webhook URL for async notification"),
     id: z.string().optional().describe("Custom job ID"),
   }),

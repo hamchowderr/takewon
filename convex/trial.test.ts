@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { startRun } from "./lib/runner";
+
 import {
   DEFAULT_TRIAL_DAYS,
   TRIAL_ENDED_MESSAGE,
@@ -11,6 +11,7 @@ import {
   trialsOn,
 } from "./lib/trial";
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 // The 3-day free trial on the hosted dashboard: no card, it starts when the team is made,
 // and once it is over nothing new runs while everything made is kept.

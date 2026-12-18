@@ -4,6 +4,7 @@ import { CAPTION_LANGUAGE_SETTING, LANGUAGES, languageOf } from "@takewon/automa
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useState } from "react";
 
+import { LanguageFlag } from "@/components/language-flag";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -58,7 +59,10 @@ export function CaptionLanguagePicker({
             aria-expanded={open}
             className="w-full justify-between font-normal"
           >
-            <span className="truncate">{picked?.name ?? SPOKEN}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              {picked && <LanguageFlag code={picked.code} />}
+              <span className="truncate">{picked?.name ?? SPOKEN}</span>
+            </span>
             <ChevronsUpDown className="text-muted-foreground" />
           </Button>
         </PopoverTrigger>
@@ -81,6 +85,7 @@ export function CaptionLanguagePicker({
                     <Check
                       className={cn(picked?.code === language.code ? "opacity-100" : "opacity-0")}
                     />
+                    <LanguageFlag code={language.code} />
                     {language.name}
                   </CommandItem>
                 ))}

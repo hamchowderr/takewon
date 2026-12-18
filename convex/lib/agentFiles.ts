@@ -10,7 +10,7 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { startStageWork } from "../stages";
 import { fileNames } from "./fileNames";
-import { failStep } from "./runner";
+import { failStep } from "./runNodes";
 
 /** The node a step works for: its own, or for a file step, its Agent step's. */
 export function nodeOfStep(

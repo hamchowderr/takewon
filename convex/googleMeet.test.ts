@@ -1,14 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import {
-  CALENDAR_SCOPE,
-  grantedAll,
-  grantedCalendar,
-  GOOGLE_MEET_SCOPES,
-  meetingTitle,
-  titleFromEvent,
-} from "./lib/googleMeet";
+import { grantedAll, GOOGLE_MEET_SCOPES, meetingTitle } from "./lib/googleMeet";
 import { addPerson, addTeam, backend } from "./test.setup";
 import { connectToolkit } from "./test.toolkit";
 
@@ -31,10 +24,139 @@ let conferences: { name: string; startTime: string; endTime?: string }[] = [];
 let recordings: Record<string, unknown[]> = {};
 let driveFiles: Record<string, Record<string, unknown>> = {};
 let driveLists: URLSearchParams[] = [];
-let calendarEvents: { at: number; event: Record<string, unknown> }[] = [];
-let calendarAsks: URLSearchParams[] = [];
-let calendarWorks = true;
+// Any request to Google Calendar: there should never be one.
+let calendarAsks: string[] = [];
 const PICTURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+
+const refused = () => new Response("no", { status: 401 });
+
+/** Google's token requests: a code for tokens, or the refresh token for a new access token. */
+function tokenAnswer(form: URLSearchParams) {
+  if (
+    form.get("client_id") !== "google-client-id" ||
+    form.get("client_secret") !== "google-client-secret"
+  ) {
+    return Response.json({ error: "invalid_client" }, { status: 401 });
+  }
+  if (form.get("grant_type") === "refresh_token") {
+    if (!refreshWorks || form.get("refresh_token") !== "refresh-1") {
+      return Response.json({ error: "invalid_grant" }, { status: 400 });
+    }
+    refreshes++;
+    // Google keeps the same refresh token and sends none back.
+    return Response.json({ access_token: `access-renewed-${refreshes}`, expires_in: 3599 });
+  }
+  const code = form.get("code") ?? "";
+  if (!codes[code] || form.get("redirect_uri") !== "https://site.test/google-meet/callback") {
+    return Response.json({ error: "invalid_grant" }, { status: 400 });
+  }
+  return Response.json({
+    access_token: `access-${code}`,
+    refresh_token: "refresh-1",
+    expires_in: 3599,
+    scope: granted,
+  });
+}
+
+const isMine = (file: Record<string, unknown>) =>
+  Boolean((file.owners as { me?: boolean }[] | undefined)?.some((owner) => owner.me));
+
+/** Narrows to the person's own files, or to files others own, as the query asks. */
+function ownedAsAsked(q: string, file: Record<string, unknown>) {
+  if (q.includes("not 'me' in owners")) return !isMine(file);
+  if (q.includes("'me' in owners")) return isMine(file);
+  return true;
+}
+
+/** Drive lists the videos Meet made, newest first, a page at a time. */
+function driveList(url: URL) {
+  driveLists.push(url.searchParams);
+  const size = Number(url.searchParams.get("pageSize"));
+  const from = Number(url.searchParams.get("pageToken") ?? 0);
+  const q = url.searchParams.get("q") ?? "";
+  const after = /createdTime > '([^']+)'/.exec(q)?.[1];
+  const all = Object.values(driveFiles)
+    .filter((one) => String(one.mimeType).startsWith("video/") && !one.trashed)
+    .filter((one) => ownedAsAsked(q, one))
+    .filter((one) => !after || String(one.createdTime) > after)
+    .sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
+  return Response.json({
+    files: all.slice(from, from + size),
+    ...(from + size < all.length ? { nextPageToken: String(from + size) } : {}),
+  });
+}
+
+/** One Meet recording, by its name. */
+function oneRecording(name: string) {
+  const found = Object.values(recordings)
+    .flat()
+    .find((one) => (one as { name: string }).name === name);
+  return found ? Response.json(found) : new Response("no", { status: 404 });
+}
+
+/** Meet, Drive and Calendar, once signed in: [pattern on the path, answer]. */
+const SIGNED_IN: [RegExp, (url: URL, match: RegExpExecArray) => Response][] = [
+  [
+    /^\/v2\/conferenceRecords$/,
+    (url) => {
+      conferenceFilters.push(url.searchParams.get("filter") ?? "");
+      return Response.json({ conferenceRecords: conferences });
+    },
+  ],
+  [
+    /^\/v2\/(conferenceRecords\/[^/]+)\/recordings$/,
+    (_, match) => Response.json({ recordings: recordings[match[1]] ?? [] }),
+  ],
+  [/^\/v2\/(conferenceRecords\/[^/]+\/recordings\/[^/]+)$/, (_, match) => oneRecording(match[1])],
+  [/^\/drive\/v3\/files$/, driveList],
+  [
+    /^\/drive\/v3\/files\/([^/]+)$/,
+    (_, match) =>
+      driveFiles[match[1]]
+        ? Response.json(driveFiles[match[1]])
+        : new Response("no", { status: 404 }),
+  ],
+  [
+    /^\/calendar\//,
+    (url) => {
+      calendarAsks.push(url.pathname);
+      return new Response("no", { status: 403 });
+    },
+  ],
+  [/^\/thumb\/([^/]+)$/, () => new Response(PICTURE, { headers: { "content-type": "image/png" } })],
+];
+
+/** Google before signing in: tokens, signing out and who you are. */
+function accountAnswer(url: URL, init: RequestInit | undefined, bearer: string) {
+  if (url.href === `${G}/token`) return tokenAnswer(new URLSearchParams(String(init?.body ?? "")));
+  if (url.href === `${G}/revoke`) {
+    revoked.push(new URLSearchParams(String(init?.body ?? "")).get("token") ?? "");
+    return Response.json({});
+  }
+  if (url.href === `${G}/v1/userinfo`) {
+    const code = bearer.replace("access-", "");
+    return codes[code] ? Response.json(codes[code]) : refused();
+  }
+  return null;
+}
+
+/** Google and the toolkit, as the backend reaches them. */
+async function googleFetch(input: string | URL, init?: RequestInit) {
+  const url = new URL(String(input));
+  const bearer = String(new Headers(init?.headers).get("authorization")).replace("Bearer ", "");
+  const account = accountAnswer(url, init, bearer);
+  if (account) return account;
+  if (!bearer.startsWith("access-") && url.origin === G) return refused();
+  for (const [pattern, answer] of SIGNED_IN) {
+    const match = pattern.exec(url.pathname);
+    if (match) return answer(url, match);
+  }
+  if (url.href.startsWith("https://toolkit.example/")) {
+    toolkitCalls.push({ url: url.href, body: JSON.parse(String(init?.body ?? "{}")) });
+    return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
+  }
+  return new Response("unknown", { status: 404 });
+}
 
 beforeEach(() => {
   // Work the backend schedules (the workpool, Google sign-out) waits for the test to run it,
@@ -56,118 +178,8 @@ beforeEach(() => {
   recordings = {};
   driveFiles = {};
   driveLists = [];
-  calendarEvents = [];
   calendarAsks = [];
-  calendarWorks = true;
-  vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
-    const url = new URL(String(input));
-    const headers = new Headers(init?.headers);
-    const bearer = String(headers.get("authorization")).replace("Bearer ", "");
-    const signedIn = bearer.startsWith("access-");
-    if (url.href === `${G}/token`) {
-      const form = new URLSearchParams(String(init?.body ?? ""));
-      if (
-        form.get("client_id") !== "google-client-id" ||
-        form.get("client_secret") !== "google-client-secret"
-      ) {
-        return Response.json({ error: "invalid_client" }, { status: 401 });
-      }
-      if (form.get("grant_type") === "refresh_token") {
-        if (!refreshWorks || form.get("refresh_token") !== "refresh-1") {
-          return Response.json({ error: "invalid_grant" }, { status: 400 });
-        }
-        refreshes++;
-        // Google keeps the same refresh token and sends none back.
-        return Response.json({ access_token: `access-renewed-${refreshes}`, expires_in: 3599 });
-      }
-      if (
-        !codes[form.get("code") ?? ""] ||
-        form.get("redirect_uri") !== "https://site.test/google-meet/callback"
-      ) {
-        return Response.json({ error: "invalid_grant" }, { status: 400 });
-      }
-      return Response.json({
-        access_token: `access-${form.get("code")}`,
-        refresh_token: "refresh-1",
-        expires_in: 3599,
-        scope: granted,
-      });
-    }
-    if (url.href === `${G}/revoke`) {
-      revoked.push(new URLSearchParams(String(init?.body ?? "")).get("token") ?? "");
-      return Response.json({});
-    }
-    if (url.href === `${G}/v1/userinfo`) {
-      const code = bearer.replace("access-", "");
-      return codes[code] ? Response.json(codes[code]) : new Response("no", { status: 401 });
-    }
-    if (!signedIn && url.origin === G) return new Response("no", { status: 401 });
-    if (url.pathname === "/v2/conferenceRecords") {
-      conferenceFilters.push(url.searchParams.get("filter") ?? "");
-      return Response.json({ conferenceRecords: conferences });
-    }
-    const recordingsOf = /^\/v2\/(conferenceRecords\/[^/]+)\/recordings$/.exec(url.pathname);
-    if (recordingsOf) return Response.json({ recordings: recordings[recordingsOf[1]] ?? [] });
-    const oneRecording = /^\/v2\/(conferenceRecords\/[^/]+\/recordings\/[^/]+)$/.exec(url.pathname);
-    if (oneRecording) {
-      const found = Object.values(recordings)
-        .flat()
-        .find((one) => (one as { name: string }).name === oneRecording[1]);
-      return found ? Response.json(found) : new Response("no", { status: 404 });
-    }
-    if (url.pathname === "/drive/v3/files") {
-      // Drive lists the videos Meet made, newest first, a page at a time.
-      driveLists.push(url.searchParams);
-      const size = Number(url.searchParams.get("pageSize"));
-      const from = Number(url.searchParams.get("pageToken") ?? 0);
-      const q = url.searchParams.get("q") ?? "";
-      const after = /createdTime > '([^']+)'/.exec(q)?.[1];
-      const all = Object.values(driveFiles)
-        .filter((one) => String(one.mimeType).startsWith("video/") && !one.trashed)
-        .filter((one) => {
-          const mine = Boolean(
-            (one.owners as { me?: boolean }[] | undefined)?.some((owner) => owner.me),
-          );
-          if (q.includes("not 'me' in owners")) return !mine;
-          if (q.includes("'me' in owners")) return mine;
-          return true;
-        })
-        .filter((one) => !after || String(one.createdTime) > after)
-        .sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
-      const page = all.slice(from, from + size);
-      return Response.json({
-        files: page,
-        ...(from + size < all.length ? { nextPageToken: String(from + size) } : {}),
-      });
-    }
-    const file = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
-    if (file) {
-      return driveFiles[file[1]]
-        ? Response.json(driveFiles[file[1]])
-        : new Response("no", { status: 404 });
-    }
-    if (url.pathname === "/calendar/v3/calendars/primary/events") {
-      // Google's answer when the Calendar API is not switched on for the app.
-      if (!calendarWorks) return new Response("off", { status: 403 });
-      calendarAsks.push(url.searchParams);
-      const from = Date.parse(url.searchParams.get("timeMin") ?? "");
-      const to = Date.parse(url.searchParams.get("timeMax") ?? "");
-      return Response.json({
-        items: calendarEvents
-          .filter((one) => one.at >= from && one.at < to)
-          .map((one) => one.event),
-      });
-    }
-    const picture = /^\/thumb\/([^/]+)$/.exec(url.pathname);
-    if (picture) {
-      return new Response(PICTURE, { headers: { "content-type": "image/png" } });
-    }
-    if (url.href.startsWith("https://toolkit.example/")) {
-      toolkitCalls.push({ url: url.href, body: JSON.parse(String(init?.body ?? "{}")) });
-      return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
-    }
-    return new Response("unknown", { status: 404 });
-  });
+  vi.stubGlobal("fetch", googleFetch);
 });
 
 afterEach(() => {
@@ -279,19 +291,15 @@ describe("reading Google's answers", () => {
     );
   });
 
-  test("asks Google only for Meet's own files in Drive and the person's own calendar", () => {
+  test("asks Google only for Meet's own files in Drive, and nothing on the calendar", () => {
     expect(GOOGLE_MEET_SCOPES).toEqual([
       "openid",
       "email",
       "profile",
       "https://www.googleapis.com/auth/drive.meet.readonly",
-      "https://www.googleapis.com/auth/calendar.events.owned.readonly",
     ]);
     expect(GOOGLE_MEET_SCOPES.join(" ")).not.toContain("meetings.space");
-    // The wider calendar permission earlier sign-ins gave no longer counts: they connect again.
-    expect(grantedCalendar("https://www.googleapis.com/auth/calendar.events.readonly")).toBe(false);
-    expect(grantedCalendar(CALENDAR_SCOPE)).toBe(true);
-    expect(grantedCalendar("openid email")).toBe(false);
+    expect(GOOGLE_MEET_SCOPES.join(" ")).not.toContain("calendar");
   });
 });
 
@@ -876,112 +884,32 @@ function codeNamedInDrive(id: string, code: string, daysAgo: number) {
   return saved - 40 * 60 * 1000;
 }
 
-describe("naming recordings from the calendar", () => {
-  test("an event gives its title, or else who was invited", () => {
-    expect(titleFromEvent({ summary: " Weekly Sync " })).toBe("Weekly Sync");
-    expect(
-      titleFromEvent({
-        attendees: [
-          { displayName: "Jordan Lee", self: true },
-          { displayName: "Andrew Fink" },
-          { email: "pat@example.test" },
-          { displayName: "Room 4", resource: true },
-        ],
-      }),
-    ).toBe("Call with Andrew Fink and pat");
-    expect(
-      titleFromEvent({
-        attendees: [{ displayName: "A" }, { displayName: "B" }, { displayName: "C" }],
-      }),
-    ).toBe("Call with A, B and 1 more");
-    expect(titleFromEvent({})).toBeNull();
-    expect(grantedCalendar(GOOGLE_MEET_SCOPES.join(" "))).toBe(true);
-    expect(grantedAll(GOOGLE_MEET_SCOPES.filter((one) => one !== CALENDAR_SCOPE).join(" "))).toBe(
-      true,
-    );
-  });
-
-  test("meetings saved under their code take the name of their calendar event", async () => {
+describe("recordings of calls with no title", () => {
+  test("keep Meet's meeting code as their name, and no calendar is read", async () => {
     const setup = await setUp();
-    await connect(setup);
-    const startA = codeNamedInDrive("codeNamedFileA1", "yhf-hxfg-gcu", 20);
-    const startB = codeNamedInDrive("codeNamedFileB1", "wqi-eiwh-ktu", 25);
-    codeNamedInDrive("codeNamedFileC1", "xst-rhwx-jkx", 400);
+    // An account that still carries a calendar grant from before changes nothing.
+    granted = `${GOOGLE_MEET_SCOPES.join(" ")} https://www.googleapis.com/auth/calendar.events.owned.readonly`;
+    expect(await connect(setup)).toBe("connected");
+    expect(grantedAll(granted)).toBe(true);
+    expect((await connectionOf(setup)).calendar).toBeUndefined();
+    codeNamedInDrive("codeNamedFileA1", "yhf-hxfg-gcu", 20);
     oldRecordingInDrive("oldRecordingFile30", 30);
-    calendarEvents.push(
-      {
-        at: startA,
-        event: {
-          summary: "Pricing review",
-          conferenceData: { conferenceId: "yhf-hxfg-gcu" },
-        },
-      },
-      {
-        at: startB,
-        event: {
-          hangoutLink: "https://meet.google.com/wqi-eiwh-ktu",
-          attendees: [{ displayName: "Jordan Lee", self: true }, { displayName: "Andrew Fink" }],
-        },
-      },
-      // Another call that day, not the one recorded.
-      { at: startA, event: { summary: "Lunch", conferenceData: { conferenceId: "aaa-bbbb-ccc" } } },
-    );
 
     const found = await setup.owner.as.action(api.googleMeet.pastRecordings, {
       organizationId: setup.team,
     });
-    expect(found.names).toBe(true);
-    expect(found.recordings.map((one) => one.topic)).toEqual([
-      "Pricing review",
-      "Call with Andrew Fink",
-      "Client Call 30",
-      // No event on the calendar for it: it keeps its code.
-      "xst-rhwx-jkx",
-    ]);
-    // One read of the calendar per month that has an unnamed recording, at most.
-    expect(calendarAsks.length).toBeLessThanOrEqual(3);
-    expect(calendarAsks[0].get("singleEvents")).toBe("true");
+    expect(found).not.toHaveProperty("names");
+    expect(found.recordings.map((one) => one.topic)).toEqual(["yhf-hxfg-gcu", "Client Call 30"]);
 
-    // Brought over, the upload is named after the meeting too.
     await setup.owner.as.action(api.googleMeet.bringIn, {
       organizationId: setup.team,
       driveFileIds: ["codeNamedFileA1"],
     });
     const uploads = await setup.t.run((ctx) => ctx.db.query("uploads").collect());
     expect(uploads.map((one) => one.fileName)).toEqual([
-      expect.stringMatching(/^Pricing review \d{4}-\d{2}-\d{2}\.mp4$/),
+      expect.stringMatching(/^yhf-hxfg-gcu \d{4}-\d{2}-\d{2}\.mp4$/),
     ]);
-  });
-
-  test("without calendar access, or with the calendar unreachable, the codes stay and nothing fails", async () => {
-    const setup = await setUp();
-    granted = GOOGLE_MEET_SCOPES.filter((one) => one !== CALENDAR_SCOPE).join(" ");
-    expect(await connect(setup)).toBe("connected");
-    const view = await setup.owner.as.query(api.googleMeet.forTeam, {
-      organizationId: setup.team,
-    });
-    expect(view?.me?.calendar).toBe(false);
-    const start = codeNamedInDrive("codeNamedFileA2", "yhf-hxfg-gcu", 20);
-    calendarEvents.push({
-      at: start,
-      event: { summary: "Pricing review", conferenceData: { conferenceId: "yhf-hxfg-gcu" } },
-    });
-    const found = await setup.owner.as.action(api.googleMeet.pastRecordings, {
-      organizationId: setup.team,
-    });
-    expect(found.names).toBe(false);
-    expect(found.recordings[0].topic).toBe("yhf-hxfg-gcu");
     expect(calendarAsks).toEqual([]);
-
-    // Connecting again with the calendar allowed turns names on.
-    granted = GOOGLE_MEET_SCOPES.join(" ");
-    await connect(setup);
-    expect((await connectionOf(setup)).calendar).toBe(true);
-    calendarWorks = false;
-    const still = await setup.owner.as.action(api.googleMeet.pastRecordings, {
-      organizationId: setup.team,
-    });
-    expect(still.recordings[0].topic).toBe("yhf-hxfg-gcu");
   });
 });
 

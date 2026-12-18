@@ -18,11 +18,7 @@
       "name": "quality",
       "label": "Quality (higher is a bigger file)",
       "kind": "choice",
-      "options": [
-        "128k",
-        "192k",
-        "320k"
-      ],
+      "options": ["128k", "192k", "320k"],
       "default": "192k"
     }
   ],

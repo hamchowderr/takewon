@@ -1,9 +1,9 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { loadConfig, startFromConfig } from '@copilotkit/aimock';
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadConfig, startFromConfig } from "@copilotkit/aimock";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CONFIG_PATH = path.join(__dirname, '..', 'aimock.json');
+const CONFIG_PATH = path.join(__dirname, "..", "aimock.json");
 
 /**
  * Vitest globalSetup: boot AIMock from aimock.json with the chat fixtures, then

@@ -7,9 +7,10 @@
 //! later save: a new CONVEX_INSTANCE_SECRET or MASTRA_JWT_SECRET would lock the dashboard
 //! out of its own backend. Only what the person typed (model key, addresses) is replaced.
 //!
-//! The toolkit is not part of it: the person connects their own toolkit in the dashboard
-//! (onboarding, or Settings > Toolkit), as on the web. A copy saved when the app still
-//! ran a toolkit here keeps running it, with the bucket it was given then.
+//! The toolkit runs here too, with its queue, on the storage bucket the person gives, so
+//! the copy can work on videos by itself. It is lent to every team (HOSTED_TOOLKIT_URL),
+//! so nobody connects a toolkit in the dashboard. A copy saved while the app left the
+//! toolkit out (TOOLKIT_HERE=no) starts without it until its settings are saved again.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -93,6 +94,22 @@ impl Gateway {
     }
 }
 
+/// The S3-compatible bucket the toolkit keeps files in. An empty field keeps what is
+/// saved, so the keys need not be typed again to change something else.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Storage {
+    pub endpoint: String,
+    pub bucket: String,
+    pub access_key: String,
+    pub secret_key: String,
+    pub region: String,
+    pub public_url: String,
+}
+
+/// Where the dashboard reaches the toolkit running beside it, on Docker's network.
+pub const TOOLKIT_HERE_URL: &str = "http://toolkit:8080";
+
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -104,25 +121,18 @@ pub struct Settings {
     #[serde(default)]
     pub site_id: String,
     pub addresses: Addresses,
+    /// The bucket the toolkit keeps files in.
+    #[serde(default)]
+    pub storage: Storage,
     /// Reached through the Cloudflare Tunnel the app made (tunnel.rs), rather than the
     /// person's own reverse proxy.
     #[serde(default)]
     pub tunnel: bool,
 }
 
-/// The toolkit settings a copy that runs its toolkit here keeps.
-const TOOLKIT_SETTINGS: [&str; 7] = [
-    "TOOLKIT_URL",
-    "S3_ENDPOINT_URL",
-    "S3_ACCESS_KEY",
-    "S3_SECRET_KEY",
-    "S3_BUCKET_NAME",
-    "S3_REGION",
-    "S3_PUBLIC_URL",
-];
-
-/// Whether a saved settings file runs a toolkit on this computer: only copies saved
-/// before the toolkit moved to the dashboard, which have a bucket.
+/// Whether a saved settings file runs a toolkit on this computer: every one the app
+/// writes now, and older ones that have a bucket. Only a copy saved while the app left
+/// the toolkit out (TOOLKIT_HERE=no) does not, until its settings are saved again.
 pub fn runs_toolkit(values: &BTreeMap<String, String>) -> bool {
     values.get("TOOLKIT_HERE").map(String::as_str) != Some("no")
         && values
@@ -229,23 +239,64 @@ pub fn render(
         ("CHAT_MODEL", "anthropic/claude-sonnet-5-5".into()),
         ("SIGN_UPS", "invite-only".into()),
     ];
-    if runs_toolkit(existing) {
-        for name in TOOLKIT_SETTINGS {
-            let kept = existing.get(name).cloned().unwrap_or_default();
-            // New addresses (a tunnel made again) win over the toolkit's old one.
-            let value = if name == "TOOLKIT_URL" && !addresses.toolkit.trim().is_empty() {
-                address("toolkit", &addresses.toolkit)?
-            } else {
-                kept
-            };
-            values.push((name, value));
-        }
-        values.push(("TOOLKIT_CPUS", share.cpus.to_string()));
-        values.push(("TOOLKIT_MEMORY", format!("{}g", share.memory_gb)));
-        values.push(("TOOLKIT_HERE", "yes".into()));
-    } else {
-        values.push(("TOOLKIT_HERE", "no".into()));
-    }
+    let kept = |name: &str| existing.get(name).cloned().unwrap_or_default();
+    let typed_or_kept = |typed: &str, name: &str| match typed.trim() {
+        "" => kept(name),
+        typed => typed.to_string(),
+    };
+    let storage = &settings.storage;
+    let endpoint = needed(
+        "bucket endpoint",
+        &typed_or_kept(&storage.endpoint, "S3_ENDPOINT_URL"),
+    )?;
+    values.push(("S3_ENDPOINT_URL", address("bucket endpoint", &endpoint)?));
+    values.push((
+        "S3_BUCKET_NAME",
+        needed(
+            "bucket name",
+            &typed_or_kept(&storage.bucket, "S3_BUCKET_NAME"),
+        )?,
+    ));
+    values.push((
+        "S3_ACCESS_KEY",
+        needed(
+            "access key",
+            &typed_or_kept(&storage.access_key, "S3_ACCESS_KEY"),
+        )?,
+    ));
+    values.push((
+        "S3_SECRET_KEY",
+        needed(
+            "secret key",
+            &typed_or_kept(&storage.secret_key, "S3_SECRET_KEY"),
+        )?,
+    ));
+    let region = typed_or_kept(&storage.region, "S3_REGION");
+    values.push((
+        "S3_REGION",
+        needed("region", if region.is_empty() { "auto" } else { &region })?,
+    ));
+    let public = typed_or_kept(&storage.public_url, "S3_PUBLIC_URL");
+    values.push((
+        "S3_PUBLIC_URL",
+        if public.is_empty() {
+            public
+        } else {
+            address("public address", &public)?
+        },
+    ));
+    // New addresses (a tunnel made again) win over the toolkit's old one.
+    values.push((
+        "TOOLKIT_URL",
+        if addresses.toolkit.trim().is_empty() {
+            kept("TOOLKIT_URL")
+        } else {
+            address("toolkit", &addresses.toolkit)?
+        },
+    ));
+    values.push(("TOOLKIT_CPUS", share.cpus.to_string()));
+    values.push(("TOOLKIT_MEMORY", format!("{}g", share.memory_gb)));
+    values.push(("TOOLKIT_HERE", "yes".into()));
     if settings.gateway == Gateway::Netlify {
         values.push((
             "NETLIFY_SITE_ID",
@@ -259,6 +310,15 @@ pub fn render(
             .cloned();
         values.push((name, kept.unwrap_or_else(&mut make_secret)));
     }
+    // Every team uses the toolkit here by itself, as hosted teams use the shared one
+    // (deploy/setup/setup.sh puts these in Convex).
+    let toolkit_key = values
+        .iter()
+        .find(|(name, _)| *name == "TOOLKIT_API_KEY")
+        .map(|(_, key)| key.clone())
+        .unwrap_or_default();
+    values.push(("HOSTED_TOOLKIT_URL", TOOLKIT_HERE_URL.into()));
+    values.push(("HOSTED_TOOLKIT_API_KEY", toolkit_key));
     // Made by the app with Cloudflare (tunnel.rs) before this is saved. COMPOSE_PROFILES
     // starts the `tunnel` service with the rest.
     let tunnel_token = existing
@@ -429,6 +489,14 @@ mod tests {
                 agent: "https://agent.example.com".into(),
                 toolkit: String::new(),
             },
+            storage: Storage {
+                endpoint: "https://acct.r2.cloudflarestorage.com".into(),
+                bucket: "videos".into(),
+                access_key: "access".into(),
+                secret_key: "secret".into(),
+                region: String::new(),
+                public_url: String::new(),
+            },
             tunnel: false,
         }
     }
@@ -463,10 +531,7 @@ mod tests {
     #[test]
     fn writes_everything_compose_needs() {
         let values = parse(&render(&settings(), SHARE, &BTreeMap::new(), counter()).unwrap());
-        assert_eq!(
-            missing_for(&without_toolkit(COMPOSE), &values),
-            Vec::<String>::new()
-        );
+        assert_eq!(missing_for(COMPOSE, &values), Vec::<String>::new());
         assert_eq!(values["SITE_URL"], "https://app.example.com");
         assert_eq!(values["SIGN_UPS"], "invite-only");
         assert_eq!(values["CONVEX_ADMIN_KEY"], "");
@@ -600,7 +665,7 @@ mod tests {
         stack.save(&settings(), SHARE).unwrap();
         assert_eq!(
             fs::read_to_string(stack.folder.join("compose.yml")).unwrap(),
-            without_toolkit(COMPOSE)
+            COMPOSE
         );
         let first = stack.values();
         #[cfg(unix)]
@@ -694,46 +759,97 @@ mod tests {
     }
 
     #[test]
-    fn asks_for_no_toolkit_or_bucket() {
+    fn runs_the_toolkit_here_and_lends_it_to_every_team() {
         let values = parse(&render(&settings(), SHARE, &BTreeMap::new(), counter()).unwrap());
-        assert_eq!(values["TOOLKIT_HERE"], "no");
-        assert!(!runs_toolkit(&values));
-        for name in values.keys() {
-            assert!(
-                !name.starts_with("S3_") && !name.starts_with("TOOLKIT_")
-                    || name == "TOOLKIT_HERE"
-                    || name == "TOOLKIT_API_KEY",
-                "{name} written"
+        assert_eq!(values["TOOLKIT_HERE"], "yes");
+        assert!(runs_toolkit(&values));
+        assert_eq!(
+            values["S3_ENDPOINT_URL"],
+            "https://acct.r2.cloudflarestorage.com"
+        );
+        assert_eq!(values["S3_BUCKET_NAME"], "videos");
+        assert_eq!(values["S3_REGION"], "auto");
+        assert_eq!(values["S3_PUBLIC_URL"], "");
+        assert_eq!(values["TOOLKIT_CPUS"], "6");
+        assert_eq!(values["TOOLKIT_MEMORY"], "9g");
+        assert_eq!(values["HOSTED_TOOLKIT_URL"], "http://toolkit:8080");
+        assert_eq!(values["HOSTED_TOOLKIT_API_KEY"], values["TOOLKIT_API_KEY"]);
+        assert_eq!(missing_for(COMPOSE, &values), Vec::<String>::new());
+    }
+
+    #[test]
+    fn asks_for_the_bucket_until_one_is_saved() {
+        for (blank, problem) in [
+            ("endpoint", "Enter the bucket endpoint."),
+            ("bucket", "Enter the bucket name."),
+            ("access", "Enter the access key."),
+            ("secret", "Enter the secret key."),
+        ] {
+            let mut typed = settings();
+            match blank {
+                "endpoint" => typed.storage.endpoint.clear(),
+                "bucket" => typed.storage.bucket.clear(),
+                "access" => typed.storage.access_key.clear(),
+                _ => typed.storage.secret_key.clear(),
+            }
+            assert_eq!(
+                render(&typed, SHARE, &BTreeMap::new(), counter()).unwrap_err(),
+                problem
             );
         }
+        let mut typed = settings();
+        typed.storage.endpoint = "acct.r2.cloudflarestorage.com".into();
+        assert!(render(&typed, SHARE, &BTreeMap::new(), counter()).is_err());
+
+        // Once saved, blank fields keep it: the keys need not be typed again.
+        let first = parse(&render(&settings(), SHARE, &BTreeMap::new(), counter()).unwrap());
+        let mut again = settings();
+        again.storage = Storage::default();
+        let kept = parse(&render(&again, SHARE, &first, counter()).unwrap());
+        assert_eq!(kept["S3_SECRET_KEY"], "secret");
+        assert_eq!(kept["S3_BUCKET_NAME"], "videos");
+        // A new one typed in replaces it.
+        again.storage.bucket = "clips".into();
+        let changed = parse(&render(&again, SHARE, &first, counter()).unwrap());
+        assert_eq!(changed["S3_BUCKET_NAME"], "clips");
+        assert_eq!(changed["S3_ACCESS_KEY"], "access");
+    }
+
+    #[test]
+    fn a_copy_saved_without_the_toolkit_gets_it_back() {
+        // Saved while the app left the toolkit out: TOOLKIT_HERE=no and no bucket.
+        let mut old = BTreeMap::new();
+        old.insert("TOOLKIT_HERE".to_string(), "no".to_string());
+        old.insert("TOOLKIT_API_KEY".to_string(), "kept-key".to_string());
+        assert!(!runs_toolkit(&old));
+        let mut blank = settings();
+        blank.storage = Storage::default();
+        assert_eq!(
+            render(&blank, SHARE, &old, counter()).unwrap_err(),
+            "Enter the bucket endpoint."
+        );
+        let again = parse(&render(&settings(), SHARE, &old, counter()).unwrap());
+        assert_eq!(again["TOOLKIT_HERE"], "yes");
+        assert_eq!(again["TOOLKIT_API_KEY"], "kept-key");
+        assert_eq!(again["HOSTED_TOOLKIT_API_KEY"], "kept-key");
     }
 
     #[test]
     fn keeps_a_toolkit_already_running_here() {
-        // Saved when the app still ran a toolkit here: no TOOLKIT_HERE, and a bucket.
+        // Saved when the app first ran a toolkit here: no TOOLKIT_HERE, and a bucket.
         let mut old = parse(&render(&settings(), SHARE, &BTreeMap::new(), counter()).unwrap());
         old.remove("TOOLKIT_HERE");
-        for (name, value) in [
-            ("TOOLKIT_URL", "https://toolkit.example.com"),
-            ("S3_ENDPOINT_URL", "https://acct.r2.cloudflarestorage.com"),
-            ("S3_ACCESS_KEY", "access"),
-            ("S3_SECRET_KEY", "secret"),
-            ("S3_BUCKET_NAME", "videos"),
-            ("S3_REGION", "auto"),
-            ("S3_PUBLIC_URL", ""),
-        ] {
-            old.insert(name.into(), value.into());
-        }
+        old.insert("TOOLKIT_URL".into(), "https://toolkit.example.com".into());
         assert!(runs_toolkit(&old));
-        let again = parse(&render(&settings(), SHARE, &old, counter()).unwrap());
+        let mut blank = settings();
+        blank.storage = Storage::default();
+        let again = parse(&render(&blank, SHARE, &old, counter()).unwrap());
         assert_eq!(again["TOOLKIT_HERE"], "yes");
         assert_eq!(again["S3_SECRET_KEY"], "secret");
         assert_eq!(again["TOOLKIT_URL"], "https://toolkit.example.com");
-        assert_eq!(again["TOOLKIT_CPUS"], "6");
-        assert_eq!(missing_for(COMPOSE, &again), Vec::<String>::new());
 
         // A tunnel made again gives the toolkit its new address.
-        let mut moved = settings();
+        let mut moved = blank;
         moved.addresses.toolkit = "https://new-toolkit.example.com".into();
         let again = parse(&render(&moved, SHARE, &old, counter()).unwrap());
         assert_eq!(again["TOOLKIT_URL"], "https://new-toolkit.example.com");
@@ -769,18 +885,15 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let stack = Stack::new(folder.path(), "docker".into());
         let written = || fs::read_to_string(folder.path().join("compose.yml")).unwrap();
+        // A copy saved while the app left the toolkit out starts without it.
+        stack
+            .write("TOOLKIT_HERE=no\nSITE_URL=https://app.example.com\n")
+            .unwrap();
+        assert_eq!(written(), compose);
+        // Saved again, it gets the whole file, and the admin key kept later keeps it so.
         stack.save(&settings(), SHARE).unwrap();
-        assert_eq!(written(), compose);
-        // The admin key, kept later, keeps it that way.
+        assert_eq!(written(), COMPOSE);
         stack.keep_admin_key("takewon|abc").unwrap();
-        assert_eq!(written(), compose);
-
-        // A copy that runs its toolkit here gets the whole file.
-        let text = fs::read_to_string(folder.path().join(".env"))
-            .unwrap()
-            .replace("TOOLKIT_HERE=no\n", "")
-            + "S3_ENDPOINT_URL=https://acct.r2.cloudflarestorage.com\n";
-        stack.write(&text).unwrap();
         assert_eq!(written(), COMPOSE);
     }
 

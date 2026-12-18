@@ -8,7 +8,7 @@ import { dash, dashFor, plainError } from "./convex";
  * them. The agent's image holds only this package, so it keeps its own copy;
  * support.test.ts fails when the two differ.
  */
-export const SUPPORT_CATEGORIES = [
+const SUPPORT_CATEGORIES = [
   ["automations", "Automations and Runs", "Something didn't start, stopped or failed."],
   ["results", "Clips, Captions and Edits", "Something came out looking or sounding wrong."],
   ["files", "Uploads and Files", "A file won't upload, play or show up."],

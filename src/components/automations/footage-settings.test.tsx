@@ -4,10 +4,10 @@ import { describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/test/render";
 
-import { nodeLook } from "./flow-nodes";
 import { NodePanel } from "./node-panel";
 import { PicksPanel } from "./picks-panel";
 import type { RunDetails } from "./run-steps";
+import { nodeLook } from "./node-look";
 
 type PanelNode = Parameters<typeof NodePanel>[0]["node"];
 
@@ -48,9 +48,7 @@ describe("the Check Footage step", () => {
     );
     expect(screen.getByText(/Nothing is edited until better footage lands/)).toBeInTheDocument();
     // What the step finds for itself.
-    expect(
-      screen.getByText(/each hook and ending take/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/each hook and ending take/)).toBeInTheDocument();
   });
 
   test("saves a shape, a size and telling instead of stopping", async () => {

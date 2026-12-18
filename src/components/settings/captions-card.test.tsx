@@ -8,7 +8,8 @@ import {
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { NodePanel, type TeamCaptions } from "@/components/automations/node-panel";
+import { type TeamCaptions } from "@/components/automations/caption-style-picker";
+import { NodePanel } from "@/components/automations/node-panel";
 import { mutationOf, resetConvex } from "@/test/convex";
 import { openTab, renderInApp, TEAM } from "@/test/render";
 
@@ -227,6 +228,16 @@ describe("a caption preview", () => {
     expect(words.length).toBeGreaterThan(0);
     expect(box.querySelectorAll("span")).toHaveLength(words.length);
     expect((container.querySelector("p") as HTMLElement).style.webkitTextStroke).toBe("");
+  });
+
+  test("sits where the look puts it, with a shadow when it has no box", () => {
+    const top = renderInApp(<CaptionPreview look={{ position: "top_center", shadow_offset: 2 }} />);
+    const frame = top.container.firstElementChild as HTMLElement;
+    expect(frame.className).toContain("justify-start");
+    expect((top.container.querySelector("p") as HTMLElement).style.textShadow).not.toBe("");
+    top.unmount();
+    const bottom = renderInApp(<CaptionPreview look={{}} />);
+    expect((bottom.container.firstElementChild as HTMLElement).className).toContain("justify-end");
   });
 
   test("shows one word at a time for that effect", () => {

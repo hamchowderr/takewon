@@ -101,39 +101,55 @@ export function missingSettings(node: AutomationNode, brand?: Brand): string[] {
 
 export type NodeStatus = "pending" | "running" | "waiting_approval" | "done" | "failed" | "skipped";
 
-/** Returns a plain-language problem with the graph, or null when it can run. */
-export function graphProblem(nodes: AutomationNode[], edges: AutomationEdge[]): string | null {
+/** A problem with the steps themselves: too many, a shared id, or no action. */
+function nodesProblem(nodes: AutomationNode[]): string | null {
   if (nodes.length === 0) return "Add at least one step.";
   if (nodes.length > MAX_NODES) return `An automation can have at most ${MAX_NODES} steps.`;
-
   const ids = new Set<string>();
   for (const node of nodes) {
     if (ids.has(node.id)) return "Two steps share the same id.";
     ids.add(node.id);
     if (node.kind === "step" && !node.stepId) return "A step has no action chosen.";
   }
+  return null;
+}
 
+/** A problem with the way a connection leaves its step. */
+function wayProblem(edge: AutomationEdge, kind: AutomationNode["kind"] | undefined) {
+  const ways = branchesOfKind(kind);
+  if (edge.branch === FAILURE_WAY) {
+    return canFailOver(kind)
+      ? null
+      : "Only a step that does work can have a way for when it fails.";
+  }
+  if (ways.length > 0) {
+    return ways.includes(edge.branch ?? "")
+      ? null
+      : `A connection out of an If step has to leave by ${ways.join(" or ")}.`;
+  }
+  return edge.branch === undefined ? null : "Only an If step has more than one way out.";
+}
+
+/** A problem with the connections: a missing end, a step feeding itself, a repeat. */
+function edgesProblem(nodes: AutomationNode[], edges: AutomationEdge[]): string | null {
+  const kinds = new Map(nodes.map((node) => [node.id, node.kind]));
   const seen = new Set<string>();
   for (const edge of edges) {
-    if (!ids.has(edge.source) || !ids.has(edge.target)) {
+    if (!kinds.has(edge.source) || !kinds.has(edge.target)) {
       return "A connection points at a step that no longer exists.";
     }
     if (edge.source === edge.target) return "A step cannot feed itself.";
     const key = `${edge.source}>${edge.target}`;
     if (seen.has(key)) return "Two steps are connected twice.";
     seen.add(key);
-    const kind = nodes.find((node) => node.id === edge.source)?.kind;
-    const ways = branchesOfKind(kind);
-    if (edge.branch === FAILURE_WAY) {
-      if (!canFailOver(kind)) return "Only a step that does work can have a way for when it fails.";
-    } else if (ways.length > 0 ? !ways.includes(edge.branch ?? "") : edge.branch !== undefined) {
-      return ways.length > 0
-        ? `A connection out of an If step has to leave by ${ways.join(" or ")}.`
-        : "Only an If step has more than one way out.";
-    }
+    const problem = wayProblem(edge, kinds.get(edge.source));
+    if (problem) return problem;
   }
+  return null;
+}
 
-  // Kahn's algorithm: if some nodes can never be reached in order, there is a loop.
+/** Whether the connections go round in a loop (Kahn's algorithm). */
+function hasLoop(nodes: AutomationNode[], edges: AutomationEdge[]): boolean {
   const incoming = new Map<string, number>(nodes.map((node) => [node.id, 0]));
   for (const edge of edges) incoming.set(edge.target, (incoming.get(edge.target) ?? 0) + 1);
   const queue = nodes.filter((node) => incoming.get(node.id) === 0).map((node) => node.id);
@@ -148,8 +164,14 @@ export function graphProblem(nodes: AutomationNode[], edges: AutomationEdge[]): 
       if (left === 0) queue.push(edge.target);
     }
   }
-  if (visited !== nodes.length) return "The steps form a loop. Remove one connection.";
-  return null;
+  return visited !== nodes.length;
+}
+
+/** Returns a plain-language problem with the graph, or null when it can run. */
+export function graphProblem(nodes: AutomationNode[], edges: AutomationEdge[]): string | null {
+  const problem = nodesProblem(nodes) ?? edgesProblem(nodes, edges);
+  if (problem) return problem;
+  return hasLoop(nodes, edges) ? "The steps form a loop. Remove one connection." : null;
 }
 
 /** Ids of the nodes that feed `nodeId`, in the order the connections were drawn. */

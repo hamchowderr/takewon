@@ -137,9 +137,9 @@ describe("the Dropbox card", () => {
 
     // Unticking a watched folder and pressing the one button stops watching it.
     await user.click(within(folders).getByRole("checkbox", { name: "Bring in /Raw footage" }));
-    await user.click(within(folders).getByRole("button", { name: "Stop watching 1 folder" }));
+    await user.click(within(folders).getByRole("button", { name: "Stop Watching 1 Folder" }));
     expect(remove).toHaveBeenCalledWith({ folderId: "f1" });
-    await user.click(within(sent).getByRole("button", { name: "Send again" }));
+    await user.click(within(sent).getByRole("button", { name: "Send Again" }));
     expect(again).toHaveBeenCalledWith({ sendId: "s2" });
   });
 
@@ -162,7 +162,7 @@ describe("the Dropbox card", () => {
     expect(screen.getByText("2 new of 5")).toBeInTheDocument();
     expect(screen.getByText("All in the Library")).toBeInTheDocument();
     expect(screen.getByText("Team folders are included.", { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Bring in" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Bring In" })).toBeDisabled();
   });
 
   test("ticking folders and pressing one button brings them in", async () => {
@@ -183,7 +183,7 @@ describe("the Dropbox card", () => {
     await user.click(await screen.findByRole("checkbox", { name: "Bring in /Raw footage" }));
     await user.click(screen.getByRole("checkbox", { name: "Bring in /Shoots/Day 1" }));
     expect(screen.getByText("2 folders ticked")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Bring in 2 folders" }));
+    await user.click(screen.getByRole("button", { name: "Bring In 2 Folders" }));
     expect(pull).toHaveBeenCalledWith({
       organizationId: TEAM.id,
       paths: ["/Raw footage", "/Shoots/Day 1"],
@@ -226,7 +226,7 @@ describe("the Dropbox card", () => {
     renderInApp(<DropboxCard />);
     const user = userEvent.setup();
     await openTab("Folders");
-    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
     expect(toastError).toHaveBeenCalled();
     expect(
       await screen.findByText(/No videos, sounds or pictures in your Dropbox yet/),

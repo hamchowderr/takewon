@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";
 import { httpAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { protectedResourceMetadata } from "./lib/agentSignIn";
+import { isChatgptClient } from "./lib/mcpChatgpt";
 import { MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
 
 /**
@@ -53,7 +54,12 @@ export const connectionFor = internalQuery({
       .query("agentConnectionUse")
       .withIndex("by_consent", (q) => q.eq("consentId", consent.consentId))
       .unique();
-    return { consentId: consent.consentId, role, lastUsedAt: use?.lastUsedAt ?? null };
+    return {
+      consentId: consent.consentId,
+      role,
+      lastUsedAt: use?.lastUsedAt ?? null,
+      chatgpt: isChatgptClient(consent.redirectUris),
+    };
   },
 });
 

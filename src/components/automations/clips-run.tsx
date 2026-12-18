@@ -32,13 +32,19 @@ const ASPECT: Record<Frame, string> = {
   original: "aspect-video",
 };
 
-function clipState(index: number, cut: Step | undefined, caption: Step | undefined): ClipState {
+export function clipState(
+  index: number,
+  cut: Step | undefined,
+  caption: Step | undefined,
+): ClipState {
   const cutJob = cut?.stage === "cut" ? cut.jobs[index] : undefined;
   if (!cutJob || cutJob.status === "queued") return { state: "waiting" };
   if (cutJob.status === "running") return { state: "cutting" };
   // A clip whose job failed is waiting, not lost, while the step is due another try.
   if (cutJob.status === "failed") return { state: cut?.retryAt ? "waiting" : "failed" };
-  if (!caption) {
+  // Captions burned in as the clips were saved leave Caption video done with no jobs of its
+  // own: the saved clip is the captioned one.
+  if (!caption || (caption.status === "done" && caption.jobs.length === 0)) {
     return cutJob.outputs[0] ? { state: "ready", url: cutJob.outputs[0] } : { state: "failed" };
   }
   if (caption.status === "skipped" || caption.status === "failed") return { state: "failed" };

@@ -181,7 +181,11 @@ describe("the moments prompt", () => {
     expect(prompt).toContain("most moments are a 5 to 7, and a 9 or 10 is rare");
     expect(prompt).toContain("not after its first sentence");
     // The recording and transcript come first, so they can be cached across questions.
-    expect(prompt.startsWith(`The recording: "Pricing talk", 2:05 long.\n\nThe transcript:\n${MOMENTS.transcript}`)).toBe(true);
+    expect(
+      prompt.startsWith(
+        `The recording: "Pricing talk", 2:05 long.\n\nThe transcript:\n${MOMENTS.transcript}`,
+      ),
+    ).toBe(true);
   });
 
   it("caches the recording and its transcript apart from the question", () => {
@@ -316,6 +320,24 @@ describe("the moments prompt", () => {
         settings: { ...motion.settings, pieces: ["follow"] },
       }).success,
     ).toBe(false);
+  });
+
+  it("writes a carousel from what is said, with the brief and no call to action", () => {
+    const prompt = momentsPrompt(
+      momentsRequest.parse({
+        kind: "carousel",
+        title: "Growth talk",
+        duration: 120,
+        transcript: "[0:00] We grew revenue 40 percent.",
+        settings: { slides: 6, lookFor: "growth" },
+        brief: "Keep it upbeat.",
+      }),
+    );
+    expect(prompt).toContain("Keep it upbeat.");
+    expect(prompt).toContain("Write a carousel from this recording: 6 slides");
+    expect(prompt).toContain("The call to action at the end is added for you");
+    expect(prompt).toContain("What the carousel should be about: growth");
+    expect(prompt).toContain('{"hook":{"title":"…","body":"…","said":"…"}');
   });
 
   it("writes times as minutes and seconds", () => {

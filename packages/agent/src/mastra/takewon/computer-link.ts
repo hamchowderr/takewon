@@ -21,19 +21,12 @@ import { personOf } from "./session-store";
  */
 
 /** What the desktop app's page knows how to do. */
-export const JOB_KINDS = [
-  "status",
-  "choose_files",
-  "watch_folder",
-  "save_for_editor",
-  "open_saved",
-] as const;
-export type JobKind = (typeof JOB_KINDS)[number];
+type JobKind = "status" | "choose_files" | "watch_folder" | "save_for_editor" | "open_saved";
 
-export type ComputerJob = { id: string; kind: JobKind; args: Record<string, unknown> };
+type ComputerJob = { id: string; kind: JobKind; args: Record<string, unknown> };
 
 /** How long one "anything for me?" waits before answering "nothing" (under proxy limits). */
-export const WAIT_MS = 25_000;
+const WAIT_MS = 25_000;
 /** A computer that has not asked for this long is not connected. */
 export const ONLINE_FOR_MS = 45_000;
 
@@ -242,14 +235,16 @@ export const computerChooseFiles = createTool({
       .string()
       .max(200)
       .optional()
-      .describe('A folder inside Uploads to put them in, such as "Interviews". Leave out for Uploads itself.'),
+      .describe(
+        'A folder inside Uploads to put them in, such as "Interviews". Leave out for Uploads itself.',
+      ),
   }),
   outputSchema: z.object({ sent: z.array(sent), failed: z.array(z.string()) }),
   execute: async ({ folder }, ctx) =>
     runOnComputer(personFor(ctx as ToolCtx), "choose_files", folder ? { folder } : {}),
 });
 
-export const computerWatchFolder = createTool({
+const computerWatchFolder = createTool({
   id: "computer_watch_folder",
   description:
     "Opens the computer's own folder picker so the person can choose a folder whose new files go to an automation's folder trigger, starting a run each time something lands there. Only for an automation that starts from a folder (its trigger is a folder). Runs only while the desktop app is open.",
@@ -282,7 +277,7 @@ export const computerSaveForEditor = createTool({
     runOnComputer(personFor(ctx as ToolCtx), "save_for_editor", open ? { runId, open } : { runId }),
 });
 
-export const computerOpenSaved = createTool({
+const computerOpenSaved = createTool({
   id: "computer_open_saved",
   description:
     "Opens a file that computer_save_for_editor saved, in the app the computer opens it with, or shows it in its folder. Only files takewon saved can be opened.",

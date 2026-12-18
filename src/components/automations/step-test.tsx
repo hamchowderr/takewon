@@ -17,7 +17,7 @@ import { AgentTestResult } from "./agent-test-result";
 import { PastRunPicker } from "./past-run-picker";
 import { RunDialog } from "./run-dialog";
 import { RunStatusBadge, shownStatus } from "./run-status";
-import { StepFacts, StepFiles } from "./run-steps";
+import { StepFacts, StepFiles } from "./step-files";
 
 /**
  * Tries one step on its own, on a file of the person's choosing, with its settings as
@@ -35,8 +35,8 @@ export function StepTest({
   runId: Id<"runs"> | undefined;
   onStarted: (runId: Id<"runs">) => void;
 }) {
-  const testStep = useMutation(api.automations.testStep);
-  const testFromRun = useMutation(api.automations.testStepFromRun);
+  const testStep = useMutation(api.automationTries.testStep);
+  const testFromRun = useMutation(api.automationTries.testStepFromRun);
   const [choosing, setChoosing] = useState(false);
   const [pickingRun, setPickingRun] = useState(false);
   const run = useQuery(api.runs.get, runId ? { runId } : "skip");
@@ -105,8 +105,8 @@ export function StepTest({
             step.outputs.length === 0 &&
             step.facts.length === 0 &&
             !step.answer && (
-            <p className="text-muted-foreground text-sm">Finished, with nothing to show.</p>
-          )}
+              <p className="text-muted-foreground text-sm">Finished, with nothing to show.</p>
+            )}
           <Link
             href={`/automations/${automationId}/runs/${run._id}`}
             className="text-muted-foreground hover:text-foreground flex items-center gap-1 self-start text-xs underline-offset-4 hover:underline"

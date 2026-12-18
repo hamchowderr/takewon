@@ -22,7 +22,7 @@ import { StoppedUpload, useSendFromDisk } from "@/lib/send-file";
 import { useActiveTeam } from "@/lib/team-context";
 
 /** How long to wait before asking again after the agent server could not be reached. */
-export const RETRY_AFTER_MS = 10_000;
+const RETRY_AFTER_MS = 10_000;
 
 /** Waits, or stops waiting when the loop ends. */
 const pause = (ms: number, stop: AbortSignal) =>

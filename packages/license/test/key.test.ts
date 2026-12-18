@@ -38,9 +38,9 @@ describe("licence key vectors", () => {
     expect(signKey(vectors.keys.registered.payload as LicencePayload, vectors.privateKey)).toBe(
       vectors.keys.registered.key,
     );
-    expect(signRefundList(vectors.refundList.payload as RefundListPayload, vectors.privateKey)).toBe(
-      vectors.refundList.text,
-    );
+    expect(
+      signRefundList(vectors.refundList.payload as RefundListPayload, vectors.privateKey),
+    ).toBe(vectors.refundList.text);
   });
 });
 
@@ -81,12 +81,20 @@ describe("verifyKey", () => {
 
   it("refuses a key issued more than 5 minutes after this clock", () => {
     const early = issuedAt - MAX_CLOCK_SKEW_SECONDS - 1;
-    expect(verifyKey(vectors.keys.paid.key, keys, early)).toMatchObject({ problem: "issued_in_future" });
+    expect(verifyKey(vectors.keys.paid.key, keys, early)).toMatchObject({
+      problem: "issued_in_future",
+    });
     expect(verifyKey(vectors.keys.paid.key, keys, issuedAt - MAX_CLOCK_SKEW_SECONDS).ok).toBe(true);
   });
 
   it("refuses text that is not a key", () => {
-    for (const text of ["", "hello", "TKW1.abc", "TKW2.a.b", `TKW1.${"!".repeat(8)}.${"A".repeat(86)}`]) {
+    for (const text of [
+      "",
+      "hello",
+      "TKW1.abc",
+      "TKW2.a.b",
+      `TKW1.${"!".repeat(8)}.${"A".repeat(86)}`,
+    ]) {
       expect(verifyKey(text, keys, now)).toMatchObject({ ok: false, problem: "malformed" });
     }
   });
@@ -111,7 +119,9 @@ describe("verifyKey", () => {
 
   it("by default trusts only the production key, not the test key pair", () => {
     expect(Object.keys(PUBLIC_KEYS)).toEqual(["k1"]);
-    expect(verifyKey(vectors.keys.paid.key, undefined, now)).toMatchObject({ problem: "unknown_kid" });
+    expect(verifyKey(vectors.keys.paid.key, undefined, now)).toMatchObject({
+      problem: "unknown_kid",
+    });
   });
 
   it("ships a production public key that is a valid Ed25519 point", () => {

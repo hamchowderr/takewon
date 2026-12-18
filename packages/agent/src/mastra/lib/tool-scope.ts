@@ -1,6 +1,6 @@
-import type { ProcessInputStepArgs, Processor } from '@mastra/core/processors';
-import { FORKED_RUN_TOOLS, PLAN_MODE_TOOLS } from './tool-categories';
-import type { TurnContextSection } from './turn-context';
+import type { ProcessInputStepArgs, Processor } from "@mastra/core/processors";
+import { FORKED_RUN_TOOLS, PLAN_MODE_TOOLS } from "./tool-categories";
+import type { TurnContextSection } from "./turn-context";
 
 /**
  * Tools that wait for an answer on a screen of the app's own. In a chat app (Teams,
@@ -8,17 +8,17 @@ import type { TurnContextSection } from './turn-context';
  * person sees no reply at all. There the agent asks in its message instead, and the
  * person's next message carries on the conversation.
  */
-export const APP_ONLY_TOOLS: readonly string[] = ['ask_user', 'submit_plan'];
+export const APP_ONLY_TOOLS: readonly string[] = ["ask_user", "submit_plan"];
 
 /** A chat-app turn: Mastra's channels put the chat app's context on the request. */
-function inChatApp(requestContext: ProcessInputStepArgs['requestContext']): boolean {
-  return requestContext?.get('channel') !== undefined;
+function inChatApp(requestContext: ProcessInputStepArgs["requestContext"]): boolean {
+  return requestContext?.get("channel") !== undefined;
 }
 
 /** Tells the agent how to ask in a chat app, where ask_user is not offered. */
 export const chatAppAskingSection: TurnContextSection = ({ requestContext }) =>
-  requestContext?.get('channel') !== undefined
-    ? 'This conversation is in a chat app. ask_user and submit_plan are not available here: when you need something only the person can decide, ask it plainly at the end of your message (with the choices written out, if there are some) and stop. Their next message is the answer.'
+  requestContext?.get("channel") !== undefined
+    ? "This conversation is in a chat app. ask_user and submit_plan are not available here: when you need something only the person can decide, ask it plainly at the end of your message (with the choices written out, if there are some) and stop. Their next message is the answer."
     : undefined;
 
 /**
@@ -44,10 +44,10 @@ export const chatAppAskingSection: TurnContextSection = ({ requestContext }) =>
  * Outside the controller (Studio, the REST/A2A/MCP routes) there is no `controller`
  * context, and it does nothing.
  */
-export class ToolScopeProcessor implements Processor<'tool-scope'> {
-  readonly id = 'tool-scope';
+export class ToolScopeProcessor implements Processor<"tool-scope"> {
+  readonly id = "tool-scope";
   readonly description =
-    'Limits a forked subagent run to tools that need no approval, and keeps a mode allowlist on resumed runs.';
+    "Limits a forked subagent run to tools that need no approval, and keeps a mode allowlist on resumed runs.";
 
   constructor(
     /** A mode id's allowlist (the same list as the mode's `availableTools`). */
@@ -56,14 +56,12 @@ export class ToolScopeProcessor implements Processor<'tool-scope'> {
   ) {}
 
   processInputStep({ requestContext, tools, activeTools }: ProcessInputStepArgs) {
-    const controller = requestContext?.get('controller') as
-      | { session?: { modeId?: string } }
-      | undefined;
+    const controller = requestContext?.get("controller") as
+      { session?: { modeId?: string } } | undefined;
     const chatApp = inChatApp(requestContext);
     if (!controller && !chatApp) return {};
-    const memory = requestContext?.get('MastraMemory') as
-      | { thread?: { metadata?: Record<string, unknown> } }
-      | undefined;
+    const memory = requestContext?.get("MastraMemory") as
+      { thread?: { metadata?: Record<string, unknown> } } | undefined;
     const forked = memory?.thread?.metadata?.forkedSubagent === true;
     const modeId = controller?.session?.modeId;
     const modeAllowlist = modeId ? this.modeTools[modeId] : undefined;

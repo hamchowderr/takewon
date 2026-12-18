@@ -9,6 +9,7 @@ import {
 import { Check, Plus, X } from "lucide-react";
 import { useState } from "react";
 
+import { LanguageFlag } from "@/components/language-flag";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -55,8 +56,9 @@ export function SubtitleLanguagesPicker({
             return (
               <li
                 key={code}
-                className="bg-muted text-foreground flex items-center gap-1 rounded-md py-0.5 ps-2 pe-0.5 text-sm"
+                className="bg-muted text-foreground flex items-center gap-1.5 rounded-md py-0.5 ps-2 pe-0.5 text-sm"
               >
+                <LanguageFlag code={code} />
                 {name}
                 <Button
                   type="button"
@@ -104,6 +106,7 @@ export function SubtitleLanguagesPicker({
                       onSelect={() => toggle(language.code)}
                     >
                       <Check className={cn(on ? "opacity-100" : "opacity-0")} />
+                      <LanguageFlag code={language.code} />
                       {language.name}
                     </CommandItem>
                   );

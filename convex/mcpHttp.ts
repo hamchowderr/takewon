@@ -7,7 +7,8 @@ import { internal } from "./_generated/api";
 import { type ActionCtx, httpAction } from "./_generated/server";
 import { createAuth } from "./auth";
 import { AGENT_SCOPES, mcpOrigin, mcpResource, TEAM_CLAIM } from "./lib/agentSignIn";
-import { answerMcp, CORS } from "./mcp";
+import { answerMcp } from "./lib/mcpAnswer";
+import { CORS } from "./lib/mcpSession";
 import { CORS as METADATA_CORS } from "./oauth";
 
 /**
@@ -50,7 +51,11 @@ const signedIn = (ctx: ActionCtx) =>
           consentId: connection.consentId,
         });
       }
-      return answerMcp(ctx, { organizationId, userId: claims.sub }, request);
+      return answerMcp(
+        ctx,
+        { organizationId, userId: claims.sub, chatgpt: connection.chatgpt },
+        request,
+      );
     },
     { resource: mcpResource(), challengeScopes: AGENT_SCOPES },
   );

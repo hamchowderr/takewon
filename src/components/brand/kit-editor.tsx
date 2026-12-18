@@ -2,11 +2,11 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import type { BrandKit, KitPath } from "@convex/lib/brandKits";
+import type { BrandKit } from "@convex/lib/brandKits";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { FileChoice } from "@/components/steps/step-fields";
@@ -17,262 +17,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
 
+import { ColorField, ExtraColors, type FieldProps, FileField, FontField } from "./kit-fields";
 import { KitField, KitSection } from "./kit-layout";
 import { KitPicks } from "./kit-picks";
 import { KitPreview } from "./kit-preview";
 import { MusicLibrary } from "./music-library";
 
 type Loaded = NonNullable<ReturnType<typeof useQuery<typeof api.brandKits.get>>>;
-
-const MAX_EXTRA = 4;
-const HEX = /^#[0-9A-Fa-f]{6}$/;
-
-function valueAt(kit: BrandKit, path: KitPath): string {
-  const [group, key] = path.split(".") as [string, string | undefined];
-  const holder = kit as Record<string, unknown>;
-  if (!key) return (holder[group] as string | undefined) ?? "";
-  return ((holder[group] as Record<string, string | undefined> | undefined)?.[key] ?? "") as string;
-}
-
-function setAt(kit: BrandKit, path: KitPath, value: string): BrandKit {
-  const [group, key] = path.split(".") as [string, string | undefined];
-  const copy = { ...kit } as Record<string, unknown>;
-  if (!key) copy[group] = value;
-  else copy[group] = { ...((copy[group] as object | undefined) ?? {}), [key]: value };
-  return copy as BrandKit;
-}
-
-/**
- * Under an empty setting in a client's kit or yours: what its videos get from the team's
- * kit instead, so nobody wonders what an empty box means.
- */
-function FromTeam({ show, children }: { show: boolean; children: ReactNode }) {
-  if (!show) return null;
-  return (
-    <span className="text-muted-foreground flex items-center gap-1.5 text-xs" data-from-team>
-      From your team&apos;s kit: {children}
-    </span>
-  );
-}
-
-function ColorField({
-  path,
-  label,
-  description,
-  kit,
-  team,
-  onChange,
-  disabled,
-}: {
-  path: KitPath;
-  label: string;
-  description: string;
-  kit: BrandKit;
-  team: BrandKit | null;
-  onChange: (kit: BrandKit) => void;
-  disabled: boolean;
-}) {
-  const value = valueAt(kit, path);
-  const inherited = team ? valueAt(team, path) : "";
-  const id = `kit-${path.replace(".", "-")}`;
-  return (
-    <KitField label={label} htmlFor={id} description={description}>
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <input
-            type="color"
-            aria-label={`Pick the ${label.toLowerCase()}`}
-            value={HEX.test(value) ? value : HEX.test(inherited) ? inherited : "#000000"}
-            onChange={(event) => onChange(setAt(kit, path, event.target.value.toUpperCase()))}
-            disabled={disabled}
-            className="size-9 shrink-0 cursor-pointer rounded-md border bg-transparent p-1 disabled:cursor-not-allowed"
-          />
-          <Input
-            id={id}
-            value={value}
-            onChange={(event) => onChange(setAt(kit, path, event.target.value))}
-            placeholder={inherited || "#FFCC00"}
-            className="min-w-0 flex-1"
-            autoComplete="off"
-            disabled={disabled}
-          />
-        </div>
-        <FromTeam show={!value && Boolean(inherited)}>
-          <span
-            aria-hidden="true"
-            className="inline-block size-3 rounded-sm"
-            style={{ backgroundColor: inherited }}
-          />
-          {inherited}
-        </FromTeam>
-      </div>
-    </KitField>
-  );
-}
-
-function FontField({
-  path,
-  label,
-  description,
-  kit,
-  team,
-  onChange,
-  disabled,
-}: {
-  path: KitPath;
-  label: string;
-  description: string;
-  kit: BrandKit;
-  team: BrandKit | null;
-  onChange: (kit: BrandKit) => void;
-  disabled: boolean;
-}) {
-  const value = valueAt(kit, path);
-  const inherited = team ? valueAt(team, path) : "";
-  const id = `kit-${path.replace(".", "-")}`;
-  return (
-    <KitField label={label} htmlFor={id} description={description}>
-      <div className="flex flex-col gap-1">
-        <Input
-          id={id}
-          value={value}
-          onChange={(event) => onChange(setAt(kit, path, event.target.value))}
-          placeholder={inherited || "The Bold Font"}
-          autoComplete="off"
-          disabled={disabled}
-        />
-        <FromTeam show={!value && Boolean(inherited)}>{inherited}</FromTeam>
-      </div>
-    </KitField>
-  );
-}
-
-function FileField({
-  path,
-  label,
-  description,
-  kind,
-  kit,
-  team,
-  onChange,
-  disabled,
-  tourId,
-}: {
-  path: KitPath;
-  label: string;
-  description: string;
-  kind: "image" | "video";
-  kit: BrandKit;
-  team: BrandKit | null;
-  onChange: (kit: BrandKit) => void;
-  disabled: boolean;
-  tourId?: string;
-}) {
-  const value = valueAt(kit, path);
-  const inherited = team ? valueAt(team, path) : "";
-  const id = `kit-${path.replace(".", "-")}`;
-  return (
-    <KitField label={label} description={description} data-tour-step-id={tourId}>
-      <div className="flex flex-col gap-1">
-        <FileChoice
-          id={id}
-          label={label}
-          value={value}
-          onChange={(next) => onChange(setAt(kit, path, next))}
-          disabled={disabled}
-          upload={kind}
-          preview={kind === "image"}
-        />
-        <FromTeam show={!value && Boolean(inherited)}>
-          your team&apos;s {label.toLowerCase()}
-        </FromTeam>
-      </div>
-    </KitField>
-  );
-}
-
-/** Up to four more colours beside the named ones, for charts, highlights and slides. */
-function ExtraColors({
-  kit,
-  team,
-  onChange,
-  disabled,
-}: {
-  kit: BrandKit;
-  team: BrandKit | null;
-  onChange: (kit: BrandKit) => void;
-  disabled: boolean;
-}) {
-  const extra = kit.colors?.extra ?? [];
-  const inherited = team?.colors?.extra ?? [];
-  const set = (next: string[]) => onChange({ ...kit, colors: { ...kit.colors, extra: next } });
-  return (
-    <KitField
-      label="More colours"
-      description="Up to four more, for highlights, charts and slides."
-      className="sm:col-span-2"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        {extra.map((color, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <input
-              type="color"
-              aria-label={`Pick colour ${index + 1}`}
-              value={HEX.test(color) ? color : "#000000"}
-              onChange={(event) =>
-                set(
-                  extra.map((other, at) =>
-                    at === index ? event.target.value.toUpperCase() : other,
-                  ),
-                )
-              }
-              disabled={disabled}
-              className="size-9 shrink-0 cursor-pointer rounded-md border bg-transparent p-1 disabled:cursor-not-allowed"
-            />
-            <Input
-              aria-label={`Colour ${index + 1}`}
-              value={color}
-              onChange={(event) =>
-                set(extra.map((other, at) => (at === index ? event.target.value : other)))
-              }
-              className="w-36"
-              autoComplete="off"
-              disabled={disabled}
-            />
-            {!disabled && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => set(extra.filter((_, at) => at !== index))}
-              >
-                <X />
-                <span className="sr-only">Remove colour {index + 1}</span>
-              </Button>
-            )}
-          </div>
-        ))}
-        {!disabled && extra.length < MAX_EXTRA && (
-          <Button type="button" variant="outline" size="sm" onClick={() => set([...extra, "#"])}>
-            <Plus />
-            Add a colour
-          </Button>
-        )}
-        <FromTeam show={extra.length === 0 && inherited.length > 0}>
-          {inherited.map((color) => (
-            <span
-              key={color}
-              aria-hidden="true"
-              className="inline-block size-3 rounded-sm"
-              style={{ backgroundColor: color }}
-            />
-          ))}
-          {inherited.join(", ")}
-        </FromTeam>
-      </div>
-    </KitField>
-  );
-}
 
 type OnCamera = NonNullable<Loaded["onCamera"]>;
 
@@ -363,26 +114,232 @@ function cleaned(kit: BrandKit): BrandKit {
   return out as BrandKit;
 }
 
-function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: string }) {
+type Field = FieldProps;
+
+function LogosSection(field: Field) {
+  return (
+    <KitSection
+      title="Logos"
+      columns={3}
+      description="A PNG with a clear background works best. Each version is used where it fits."
+    >
+      <FileField
+        path="logos.full"
+        label="Logo"
+        description="Your full logo, used on videos and pictures."
+        kind="image"
+        tourId="tour-brand-look"
+        {...field}
+      />
+      <FileField
+        path="logos.mark"
+        label="Icon"
+        description="Just the symbol, for small corners and profile pictures."
+        kind="image"
+        {...field}
+      />
+      <FileField
+        path="logos.light"
+        label="Light logo"
+        description="For dark backgrounds."
+        kind="image"
+        {...field}
+      />
+      <FileField
+        path="logos.dark"
+        label="Dark logo"
+        description="For light backgrounds."
+        kind="image"
+        {...field}
+      />
+      <FileField
+        path="logos.watermark"
+        label="Watermark"
+        description="A faint mark that can sit on a whole video."
+        kind="image"
+        {...field}
+      />
+    </KitSection>
+  );
+}
+
+function ColoursSection(field: Field) {
+  return (
+    <KitSection title="Colours" description="Text, cards and motion graphics use these.">
+      <ColorField
+        path="colors.primary"
+        label="Main colour"
+        description="Your brand's own colour, used for text on videos."
+        {...field}
+      />
+      <ColorField
+        path="colors.accent"
+        label="Accent colour"
+        description="For highlights, such as the word being spoken."
+        {...field}
+      />
+      <ColorField
+        path="colors.background"
+        label="Background colour"
+        description="Behind cards, slides and end screens."
+        {...field}
+      />
+      <ColorField
+        path="colors.text"
+        label="Text colour"
+        description="For words on the background colour."
+        {...field}
+      />
+      <ExtraColors {...field} />
+    </KitSection>
+  );
+}
+
+function FontsSection(field: Field) {
+  return (
+    <KitSection title="Fonts" columns={3} description="Left empty, text uses The Bold Font.">
+      <FontField
+        path="fonts.heading"
+        label="Heading font"
+        description="Titles, hooks and text written on videos."
+        {...field}
+      />
+      <FontField
+        path="fonts.body"
+        label="Body font"
+        description="Longer text, such as slides and quote cards."
+        {...field}
+      />
+      <FontField
+        path="fonts.captions"
+        label="Caption font"
+        description="Captions, when a caption style doesn't name its own."
+        {...field}
+      />
+    </KitSection>
+  );
+}
+
+function OpeningSection(field: Field) {
+  return (
+    <KitSection
+      title="Opening And Closing"
+      columns={3}
+      description="What goes before and after your videos, and what end cards are written on."
+    >
+      <FileField
+        path="intro"
+        label="Intro"
+        description="A short video played before your videos."
+        kind="video"
+        tourId="tour-brand-intro"
+        {...field}
+      />
+      <FileField
+        path="outro"
+        label="Outro"
+        description="A short video played after your videos."
+        kind="video"
+        {...field}
+      />
+      <FileField
+        path="card"
+        label="Card template"
+        description="The picture quote cards and end cards are written on, the shape you post."
+        kind="image"
+        {...field}
+      />
+    </KitSection>
+  );
+}
+
+/** What the Music part says, by whose kit it is. */
+export function musicNote(loaded: Pick<Loaded, "mine" | "clientId">): string {
+  if (loaded.mine) return "Tracks set here replace your team's library for your own videos.";
+  if (loaded.clientId !== null)
+    return "Tracks set here replace your team's library for this client.";
+  return "A step that adds music lets you pick a track by name, and uses the first one until you do.";
+}
+
+function MusicSection({
+  loaded,
+  layered,
+  kit,
+  team,
+  onChange,
+  disabled,
+}: Field & { loaded: Loaded; layered: boolean }) {
+  const fromTeam = layered && !kit.music?.length ? (team?.music ?? []) : [];
+  return (
+    <KitSection
+      title="Music"
+      columns={1}
+      description={musicNote(loaded)}
+      data-tour-step-id="tour-brand-music"
+    >
+      <div className="flex flex-col gap-2">
+        <MusicLibrary
+          music={kit.music ?? []}
+          onChange={(music) => onChange({ ...kit, music })}
+          canEdit={!disabled}
+        />
+        {fromTeam.length > 0 && (
+          <span className="text-muted-foreground text-xs" data-from-team>
+            From your team&apos;s kit: {fromTeam.map((track) => track.name).join(", ")}
+          </span>
+        )}
+      </div>
+    </KitSection>
+  );
+}
+
+function SaveBar({
+  canEdit,
+  pending,
+  changed,
+  onUndo,
+}: {
+  canEdit: boolean;
+  pending: boolean;
+  changed: boolean;
+  onUndo: () => void;
+}) {
+  return (
+    <div className="bg-background/90 sticky bottom-0 flex items-center gap-3 py-3 backdrop-blur">
+      {canEdit ? (
+        <>
+          <Button type="submit" disabled={pending || !changed}>
+            {pending ? "Saving" : "Save brand kit"}
+          </Button>
+          {changed && (
+            <Button type="button" variant="ghost" onClick={onUndo}>
+              Undo changes
+            </Button>
+          )}
+        </>
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          Only a team owner or admin can change your team&apos;s kit.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The name lower third in your own kit: what is typed, else your account name and title. */
+function lowerThirdOf(kit: BrandKit, onCamera: Loaded["onCamera"]) {
+  if (!onCamera) return null;
+  return {
+    name: kit.person?.name?.trim() || onCamera.name,
+    title: kit.person?.title?.trim() || onCamera.title,
+  };
+}
+
+/** Saves what was typed into this kit, then goes back to what is saved. */
+function useKitSave(loaded: Loaded, organizationId: string) {
   const save = useMutation(api.brandKits.save);
   const [typed, setTyped] = useState<BrandKit | null>(null);
   const [pending, setPending] = useState(false);
-  const kit = typed ?? loaded.own;
-  const team = loaded.team;
-  const disabled = !loaded.canEdit;
-  const isClient = loaded.clientId !== null;
-  // A client's kit and yours fill in on top of the team's.
-  const layered = isClient || loaded.mine;
-  const field = { kit, team, onChange: setTyped, disabled };
-  // The preview shows what videos get: what is typed here, on top of the team's kit.
-  const shown = layered ? stack(team ?? {}, cleaned(kit)) : cleaned(kit);
-  const onCamera = loaded.onCamera;
-  const lowerThird = onCamera
-    ? {
-        name: kit.person?.name?.trim() || onCamera.name,
-        title: kit.person?.title?.trim() || onCamera.title,
-      }
-    : null;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -404,6 +361,21 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
     }
   }
 
+  return { typed, setTyped, pending, onSubmit };
+}
+
+function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: string }) {
+  const { typed, setTyped, pending, onSubmit } = useKitSave(loaded, organizationId);
+  const kit = typed ?? loaded.own;
+  const team = loaded.team;
+  // A client's kit and yours fill in on top of the team's.
+  const layered = loaded.clientId !== null || loaded.mine;
+  const field = { kit, team, onChange: setTyped, disabled: !loaded.canEdit };
+  // The preview shows what videos get: what is typed here, on top of the team's kit.
+  const shown = layered ? stack(team ?? {}, cleaned(kit)) : cleaned(kit);
+  const onCamera = loaded.onCamera;
+  const lowerThird = lowerThirdOf(kit, onCamera);
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-10">
       {!layered && <StartPageTour tourId="brand" />}
@@ -418,175 +390,20 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           {onCamera && <YouOnCamera kit={kit} onCamera={onCamera} onChange={setTyped} />}
-          <KitSection
-            title="Logos"
-            columns={3}
-            description="A PNG with a clear background works best. Each version is used where it fits."
-          >
-            <FileField
-              path="logos.full"
-              label="Logo"
-              description="Your full logo, used on videos and pictures."
-              kind="image"
-              tourId="tour-brand-look"
-              {...field}
-            />
-            <FileField
-              path="logos.mark"
-              label="Icon"
-              description="Just the symbol, for small corners and profile pictures."
-              kind="image"
-              {...field}
-            />
-            <FileField
-              path="logos.light"
-              label="Light logo"
-              description="For dark backgrounds."
-              kind="image"
-              {...field}
-            />
-            <FileField
-              path="logos.dark"
-              label="Dark logo"
-              description="For light backgrounds."
-              kind="image"
-              {...field}
-            />
-            <FileField
-              path="logos.watermark"
-              label="Watermark"
-              description="A faint mark that can sit on a whole video."
-              kind="image"
-              {...field}
-            />
-          </KitSection>
-
-          <KitSection title="Colours" description="Text, cards and motion graphics use these.">
-            <ColorField
-              path="colors.primary"
-              label="Main colour"
-              description="Your brand's own colour, used for text on videos."
-              {...field}
-            />
-            <ColorField
-              path="colors.accent"
-              label="Accent colour"
-              description="For highlights, such as the word being spoken."
-              {...field}
-            />
-            <ColorField
-              path="colors.background"
-              label="Background colour"
-              description="Behind cards, slides and end screens."
-              {...field}
-            />
-            <ColorField
-              path="colors.text"
-              label="Text colour"
-              description="For words on the background colour."
-              {...field}
-            />
-            <ExtraColors {...field} />
-          </KitSection>
-
-          <KitSection title="Fonts" columns={3} description="Left empty, text uses The Bold Font.">
-            <FontField
-              path="fonts.heading"
-              label="Heading font"
-              description="Titles, hooks and text written on videos."
-              {...field}
-            />
-            <FontField
-              path="fonts.body"
-              label="Body font"
-              description="Longer text, such as slides and quote cards."
-              {...field}
-            />
-            <FontField
-              path="fonts.captions"
-              label="Caption font"
-              description="Captions, when a caption style doesn't name its own."
-              {...field}
-            />
-          </KitSection>
-
+          <LogosSection {...field} />
+          <ColoursSection {...field} />
+          <FontsSection {...field} />
           <KitPicks organizationId={organizationId} {...field} />
-
-          <KitSection
-            title="Opening And Closing"
-            columns={3}
-            description="What goes before and after your videos, and what end cards are written on."
-          >
-            <FileField
-              path="intro"
-              label="Intro"
-              description="A short video played before your videos."
-              kind="video"
-              tourId="tour-brand-intro"
-              {...field}
-            />
-            <FileField
-              path="outro"
-              label="Outro"
-              description="A short video played after your videos."
-              kind="video"
-              {...field}
-            />
-            <FileField
-              path="card"
-              label="Card template"
-              description="The picture quote cards and end cards are written on, the shape you post."
-              kind="image"
-              {...field}
-            />
-          </KitSection>
-
-          <KitSection
-            title="Music"
-            columns={1}
-            description={
-              loaded.mine
-                ? "Tracks set here replace your team's library for your own videos."
-                : isClient
-                  ? "Tracks set here replace your team's library for this client."
-                  : "A step that adds music lets you pick a track by name, and uses the first one until you do."
-            }
-            data-tour-step-id="tour-brand-music"
-          >
-            <div className="flex flex-col gap-2">
-              <MusicLibrary
-                music={kit.music ?? []}
-                onChange={(music) => setTyped({ ...kit, music })}
-                canEdit={!disabled}
-              />
-              {layered && !kit.music?.length && (team?.music?.length ?? 0) > 0 && (
-                <span className="text-muted-foreground text-xs" data-from-team>
-                  From your team&apos;s kit: {team!.music!.map((track) => track.name).join(", ")}
-                </span>
-              )}
-            </div>
-          </KitSection>
+          <OpeningSection {...field} />
+          <MusicSection loaded={loaded} layered={layered} {...field} />
         </div>
       </div>
-
-      <div className="bg-background/90 sticky bottom-0 flex items-center gap-3 py-3 backdrop-blur">
-        {loaded.canEdit ? (
-          <>
-            <Button type="submit" disabled={pending || !typed}>
-              {pending ? "Saving" : "Save brand kit"}
-            </Button>
-            {typed && (
-              <Button type="button" variant="ghost" onClick={() => setTyped(null)}>
-                Undo changes
-              </Button>
-            )}
-          </>
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            Only a team owner or admin can change your team&apos;s kit.
-          </p>
-        )}
-      </div>
+      <SaveBar
+        canEdit={loaded.canEdit}
+        pending={pending}
+        changed={typed !== null}
+        onUndo={() => setTyped(null)}
+      />
     </form>
   );
 }

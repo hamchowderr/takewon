@@ -34,7 +34,10 @@ afterEach(() => resetComputerLinks());
 const asPerson = (person: string) => ({ agent: { resourceId: `${person}~team-1` } });
 
 /** Plays the desktop app's page once: takes the next job and answers it. */
-async function answerNext(person: string, answer: (job: { kind: string; args: unknown }) => unknown) {
+async function answerNext(
+  person: string,
+  answer: (job: { kind: string; args: unknown }) => unknown,
+) {
   const job = await nextJob(person, 1_000);
   if (!job) throw new Error("no job came");
   finishJob(person, { id: job.id, ok: true, result: answer(job) });
@@ -60,7 +63,9 @@ describe("the This Computer link", () => {
     const asked = runOnComputer<{ watchedFolders: unknown[] }>("ana", "status");
     const job = await page;
     expect(job?.kind).toBe("status");
-    expect(finishJob("ana", { id: job?.id ?? "", ok: true, result: { watchedFolders: [] } })).toBe(true);
+    expect(finishJob("ana", { id: job?.id ?? "", ok: true, result: { watchedFolders: [] } })).toBe(
+      true,
+    );
     await expect(asked).resolves.toEqual({ watchedFolders: [] });
   });
 
@@ -76,7 +81,11 @@ describe("the This Computer link", () => {
     const page = nextJob("ana", 1_000);
     const asked = runOnComputer("ana", "open_saved", { path: "/etc/passwd" });
     const job = await page;
-    finishJob("ana", { id: job?.id ?? "", ok: false, error: "Only files Takewon saved can be opened." });
+    finishJob("ana", {
+      id: job?.id ?? "",
+      ok: false,
+      error: "Only files Takewon saved can be opened.",
+    });
     await expect(asked).rejects.toThrow("Only files Takewon saved can be opened.");
   });
 
@@ -135,14 +144,21 @@ describe("the computer_* tools", () => {
 
   it("asks the app to save a run for an editor and open it", async () => {
     await nextJob("ana", 1);
-    const saved = callTool(computerSaveForEditor, { runId: "run1", open: "premiere" }, asPerson("ana"));
+    const saved = callTool(
+      computerSaveForEditor,
+      { runId: "run1", open: "premiere" },
+      asPerson("ana"),
+    );
     const job = await answerNext("ana", () => ({
       folder: "C:\\Videos\\Takewon\\Weekly",
       files: [{ name: "Weekly.xml", path: "C:\\Videos\\Takewon\\Weekly\\Weekly.xml" }],
       failed: [],
       opened: "Weekly.xml",
     }));
-    expect(job).toMatchObject({ kind: "save_for_editor", args: { runId: "run1", open: "premiere" } });
+    expect(job).toMatchObject({
+      kind: "save_for_editor",
+      args: { runId: "run1", open: "premiere" },
+    });
     await expect(saved).resolves.toMatchObject({ opened: "Weekly.xml" });
   });
 
@@ -197,7 +213,10 @@ describe("the desktop app's routes", () => {
     const job = (page.captured.body as { job: { id: string; kind: string } }).job;
     expect(job.kind).toBe("status");
 
-    const answer = ctx({ resourceId: "ana", body: { id: job.id, ok: true, result: { watchedFolders: [] } } });
+    const answer = ctx({
+      resourceId: "ana",
+      body: { id: job.id, ok: true, result: { watchedFolders: [] } },
+    });
     await result.handler(answer.c);
     expect(answer.captured.body).toEqual({ ok: true });
     await expect(asked).resolves.toEqual({ watchedFolders: [] });

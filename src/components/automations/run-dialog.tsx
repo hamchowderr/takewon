@@ -146,23 +146,7 @@ export function RunDialog({
         </DialogHeader>
 
         {triggers && triggers.length > 1 && onTriggerChange && (
-          <Field>
-            <FieldLabel htmlFor="run-trigger">Run the steps of</FieldLabel>
-            <Select value={triggerId ?? triggers[0].id} onValueChange={onTriggerChange}>
-              <SelectTrigger id="run-trigger" className="w-full">
-                <SelectValue>
-                  {triggers.find((each) => each.id === triggerId)?.label ?? triggers[0].label}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {triggers.map((each) => (
-                  <SelectItem key={each.id} value={each.id}>
-                    {each.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+          <TriggerPicker triggers={triggers} triggerId={triggerId} onChange={onTriggerChange} />
         )}
 
         {storage === undefined ? (
@@ -184,43 +168,13 @@ export function RunDialog({
               )}
             >
               {progress || starting ? (
-                <div className="grid gap-3 px-5 py-8" aria-live="polite">
-                  <p className="flex items-center gap-2 text-sm font-medium">
-                    <Spinner aria-hidden="true" />
-                    {progress ? `Uploading ${progress.name}` : "Starting the run"}
-                    {progress && (
-                      <span className="text-muted-foreground ml-auto font-mono tabular-nums">
-                        {progress.percent}%
-                      </span>
-                    )}
-                  </p>
-                  <div className="bg-background h-2 overflow-hidden rounded-full">
-                    <div
-                      className="bg-primary h-full rounded-full transition-[width] duration-200 ease-linear"
-                      style={{ width: `${progress ? progress.percent : 100}%` }}
-                    />
-                  </div>
-                </div>
+                <UploadProgress progress={progress} />
               ) : (
-                <button
-                  type="button"
-                  onClick={() => input.current?.click()}
-                  className="hover:bg-muted focus-visible:ring-ring/50 flex w-full flex-col items-center px-4 py-8 text-center outline-none transition-colors focus-visible:ring-3"
-                >
-                  <span className="bg-background mb-2.5 grid size-12 place-items-center rounded-full">
-                    <Upload className="size-5" aria-hidden="true" />
-                  </span>
-                  <span className="font-medium">
-                    {dragging
-                      ? "Let go to add it"
-                      : touch
-                        ? "Tap to choose a file"
-                        : "Drop a file here"}
-                  </span>
-                  {!touch && (
-                    <span className="text-muted-foreground text-sm">or click to choose one</span>
-                  )}
-                </button>
+                <DropPrompt
+                  dragging={dragging}
+                  touch={touch}
+                  onChoose={() => input.current?.click()}
+                />
               )}
             </div>
             <input
@@ -235,31 +189,16 @@ export function RunDialog({
             />
 
             {recent.length > 0 && (
-              <div className="grid gap-1">
-                <h3 className="text-muted-foreground font-mono text-[11.5px] tracking-[0.08em] uppercase">
-                  Or use one you already uploaded
-                </h3>
-                {recent.map((upload) => (
-                  <button
-                    key={upload._id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      run(
-                        async () => start(await linkFor({ uploadId: upload._id }), upload._id),
-                        "The run could not be started.",
-                      )
-                    }
-                    className="hover:bg-muted focus-visible:ring-ring/50 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-3 disabled:opacity-50"
-                  >
-                    <FileVideo className="text-muted-foreground size-4" aria-hidden="true" />
-                    <span className="truncate text-sm">{upload.fileName}</span>
-                    <span className="text-muted-foreground font-mono text-xs">
-                      {formatBytes(upload.size)}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <RecentUploads
+                uploads={recent}
+                disabled={busy}
+                onPick={(upload) =>
+                  run(
+                    async () => start(await linkFor({ uploadId: upload._id }), upload._id),
+                    "The run could not be started.",
+                  )
+                }
+              />
             )}
           </>
         )}
@@ -279,5 +218,123 @@ export function RunDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** With several triggers: which one's steps to run, as if it had started it. */
+function TriggerPicker({
+  triggers,
+  triggerId,
+  onChange,
+}: {
+  triggers: { id: string; label: string }[];
+  triggerId?: string;
+  onChange: (id: string) => void;
+}) {
+  const chosen = triggers.find((each) => each.id === triggerId) ?? triggers[0];
+  return (
+    <Field>
+      <FieldLabel htmlFor="run-trigger">Run the steps of</FieldLabel>
+      <Select value={triggerId ?? triggers[0].id} onValueChange={onChange}>
+        <SelectTrigger id="run-trigger" className="w-full">
+          <SelectValue>{chosen.label}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {triggers.map((each) => (
+            <SelectItem key={each.id} value={each.id}>
+              {each.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+/** A file going up, or the run starting once it is up. */
+function UploadProgress({ progress }: { progress: { name: string; percent: number } | null }) {
+  return (
+    <div className="grid gap-3 px-5 py-8" aria-live="polite">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <Spinner aria-hidden="true" />
+        {progress ? `Uploading ${progress.name}` : "Starting the run"}
+        {progress && (
+          <span className="text-muted-foreground ml-auto font-mono tabular-nums">
+            {progress.percent}%
+          </span>
+        )}
+      </p>
+      <div className="bg-background h-2 overflow-hidden rounded-full">
+        <div
+          className="bg-primary h-full rounded-full transition-[width] duration-200 ease-linear"
+          style={{ width: `${progress ? progress.percent : 100}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function dropWords(dragging: boolean, touch: boolean) {
+  if (dragging) return "Let go to add it";
+  return touch ? "Tap to choose a file" : "Drop a file here";
+}
+
+function DropPrompt({
+  dragging,
+  touch,
+  onChoose,
+}: {
+  dragging: boolean;
+  touch: boolean;
+  onChoose: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onChoose}
+      className="hover:bg-muted focus-visible:ring-ring/50 flex w-full flex-col items-center px-4 py-8 text-center outline-none transition-colors focus-visible:ring-3"
+    >
+      <span className="bg-background mb-2.5 grid size-12 place-items-center rounded-full">
+        <Upload className="size-5" aria-hidden="true" />
+      </span>
+      <span className="font-medium">{dropWords(dragging, touch)}</span>
+      {!touch && <span className="text-muted-foreground text-sm">or click to choose one</span>}
+    </button>
+  );
+}
+
+type RecentUpload = { _id: Id<"uploads">; fileName: string; size: number };
+
+/** The team's latest ready uploads, each one press from running. */
+function RecentUploads<Upload extends RecentUpload>({
+  uploads,
+  disabled,
+  onPick,
+}: {
+  uploads: Upload[];
+  disabled: boolean;
+  onPick: (upload: Upload) => void;
+}) {
+  return (
+    <div className="grid gap-1">
+      <h3 className="text-muted-foreground font-mono text-[11.5px] tracking-[0.08em] uppercase">
+        Or use one you already uploaded
+      </h3>
+      {uploads.map((upload) => (
+        <button
+          key={upload._id}
+          type="button"
+          disabled={disabled}
+          onClick={() => onPick(upload)}
+          className="hover:bg-muted focus-visible:ring-ring/50 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-3 disabled:opacity-50"
+        >
+          <FileVideo className="text-muted-foreground size-4" aria-hidden="true" />
+          <span className="truncate text-sm">{upload.fileName}</span>
+          <span className="text-muted-foreground font-mono text-xs">
+            {formatBytes(upload.size)}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }

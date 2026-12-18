@@ -23,6 +23,11 @@ export interface ApprovalSettings {
   limit: { amount: number; unit: TimeLimitUnit } | null;
   /** What happens when the time is up. */
   whenTimeUp: TimeUpChoice;
+  /**
+   * Whether the reviewer sees the words said in the files and can fix any of them. The
+   * fixes are kept as those files' words, so a Caption video step after it draws them.
+   */
+  fixWords: boolean;
 }
 
 /** An Approval step's settings, with anything missing or odd read as the default. */
@@ -41,7 +46,7 @@ export function approvalSettings(input: Record<string, unknown>): ApprovalSettin
   const limit =
     typeof amount === "number" && Number.isFinite(amount) && amount > 0 ? { amount, unit } : null;
   const whenTimeUp = input.whenTimeUp === "approve" ? "approve" : "reject";
-  return { reviewers, limit, whenTimeUp };
+  return { reviewers, limit, whenTimeUp, fixWords: input.fixWords === true };
 }
 
 /** A problem with an Approval step's settings in plain words, or null when they are fine. */

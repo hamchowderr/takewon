@@ -48,9 +48,10 @@ describe("content goals", () => {
   });
 
   it("never offers two that make clips from the same upload", () => {
-    expect(suggestedStarters(["coaching", "entrepreneurs"]).map((starter) => starter.id)).toEqual(
-      ["coaching-session-pack", "caption-uploads"],
-    );
+    expect(suggestedStarters(["coaching", "entrepreneurs"]).map((starter) => starter.id)).toEqual([
+      "coaching-session-pack",
+      "caption-uploads",
+    ]);
     const every = suggestedStarters(CONTENT_KINDS.map((kind) => kind.id));
     for (const one of every) {
       for (const other of every) if (one !== other) expect(clashes(one, other)).toBe(false);

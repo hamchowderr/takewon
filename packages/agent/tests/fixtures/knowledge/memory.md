@@ -1,6 +1,7 @@
 ---
 description: Threads, working memory, semantic recall and observational memory in the chat kit.
 ---
+
 # Mastra memory
 
 Every agent in the kit shares one memory policy (`createDefaultMemory`):

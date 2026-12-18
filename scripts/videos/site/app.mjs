@@ -56,6 +56,8 @@ export const LAUNCH = { args: ["--disable-web-security"] };
 export async function signedInContext(browser, app, options = {}) {
   const session = join(OUT, "session.json");
   const context = await browser.newContext({
+    // Times in the app read as the team's own, not the server's UTC.
+    timezoneId: "America/Los_Angeles",
     ...options,
     ...(existsSync(session) ? { storageState: session } : {}),
   });
@@ -113,9 +115,14 @@ export function tileMatches(text, title) {
 export async function footageUrl(page, origin, title) {
   await page.goto(`${origin}/library`);
   await settled(page);
-  const tiles = await page.locator('a[href^="/library/"]').evaluateAll((all) =>
-    all.map((a) => [a.getAttribute("href"), (a.closest("li") ?? a.parentElement?.parentElement)?.innerText ?? ""]),
-  );
+  const tiles = await page
+    .locator('a[href^="/library/"]')
+    .evaluateAll((all) =>
+      all.map((a) => [
+        a.getAttribute("href"),
+        (a.closest("li") ?? a.parentElement?.parentElement)?.innerText ?? "",
+      ]),
+    );
   const links = tiles.filter(([, text]) => tileMatches(text, title)).map(([href]) => href);
   if (!links.length) throw new Error(`No "${title}" in the Library. Run setup.mjs first.`);
   return origin + links[0];

@@ -5,9 +5,10 @@ import { describe, expect, test, vi } from "vitest";
 import { actionOf, answerQuery } from "@/test/convex";
 import { renderInApp } from "@/test/render";
 
-import { triggerEdges, triggerPositions } from "./flow-nodes";
 import { RunDialog } from "./run-dialog";
 import { newTriggerKind, TriggerPanel } from "./trigger-panel";
+import { triggerEdges } from "./flow-layout";
+import { triggerPositions } from "./flow-layout";
 
 describe("a trigger's panel when the automation has several", () => {
   test("lists what it starts, and can stop starting one, add a step after it or go", () => {

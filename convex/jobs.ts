@@ -34,32 +34,25 @@ import { collectUrls, handOutputNames, outputNamesOf } from "./lib/outputs";
 import { brandOf, enqueueJob, pump, releaseEndedJob, startJob, waitReason } from "./lib/queue";
 import { toolkitPool } from "./lib/pools";
 import { vStartArgs } from "convex-fair-queue";
-import { onJobFinished } from "./lib/runner";
+
 import { COULD_NOT_BRING_IN, onLinkJobFinished, shownFailure, siteOf } from "./links";
 import { onLookJobFinished } from "./looks";
 import { onStylePreviewJob } from "./stylePreviews";
-import { wordsForJob } from "./lib/disclosure";
+import { joinEachWords, wordsForJob } from "./lib/disclosure";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
 import { UploadLinkError, withUploadLinks } from "./storage";
-import {
-  GoogleSignInError,
-  googleMeetDownloadHeaders,
-  onGoogleMeetJobFinished,
-} from "./googleMeet";
-import { downloadUrlFor, MicrosoftSignInError, onMicrosoftJobFinished } from "./microsoft";
-import {
-  downloadUrlFor as dropboxDownloadUrlFor,
-  DropboxSignInError,
-  onDropboxJobFinished,
-} from "./dropbox";
-import {
-  DriveSignInError,
-  googleDriveDownloadHeaders,
-  onGoogleDriveJobFinished,
-} from "./googleDrive";
-import { downloadUrlFor as oneDriveDownloadUrlFor, onOneDriveJobFinished } from "./oneDriveFiles";
+import { GoogleSignInError, googleMeetDownloadHeaders } from "./googleMeet";
+
+import { DriveSignInError, googleDriveDownloadHeaders } from "./googleDrive";
+import { downloadUrlFor as oneDriveDownloadUrlFor } from "./oneDriveFiles";
 import { OneDriveSignInError } from "./oneDrive";
-import { downloadHeadersFor, onZoomJobFinished, ZoomSignInError } from "./zoom";
+import { downloadHeadersFor, ZoomSignInError } from "./zoom";
+import { onJobFinished } from "./lib/runFinish";
+import { downloadUrlFor as dropboxDownloadUrlFor } from "./lib/dropboxApi";
+import { DropboxSignInError } from "./lib/dropboxApi";
+import { downloadUrlFor } from "./lib/microsoftGraph";
+import { MicrosoftSignInError } from "./lib/microsoftGraph";
+import { onImportJobFinished } from "./lib/importJobs";
 
 // A Convex document holds at most 1 MB, so a larger result is kept as its links only.
 const MAX_RESULT_CHARS = 700_000;
@@ -414,7 +407,7 @@ export const dispatch = internalAction({
           webhookUrl: webhookUrl.toString(),
           id: job._id,
           signal: AbortSignal.timeout(120_000),
-          words,
+          words: words && joinEachWords(words),
         },
       )) as { code?: number; job_id?: string; response?: unknown; message?: string } | null;
 
@@ -537,33 +530,8 @@ export const finish = internalMutation({
       ...(!args.ok && permanent ? { permanent: true } : {}),
     });
     if (job.runStepId) await onJobFinished(ctx, job.runStepId);
-    // A Zoom recording on its way in: it becomes an upload, or the import says why not.
-    await onZoomJobFinished(ctx, job, args.ok, args.ok ? null : (args.error ?? "The step failed."));
-    await onGoogleMeetJobFinished(
-      ctx,
-      job,
-      args.ok,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    await onMicrosoftJobFinished(
-      ctx,
-      job,
-      args.ok,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    await onDropboxJobFinished(
-      ctx,
-      job,
-      args.ok,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    await onGoogleDriveJobFinished(
-      ctx,
-      job,
-      args.ok,
-      args.ok ? null : (args.error ?? "The step failed."),
-    );
-    await onOneDriveJobFinished(
+    // A recording or drive file on its way in: it becomes an upload, or says why not.
+    await onImportJobFinished(
       ctx,
       job,
       args.ok,
@@ -660,37 +628,7 @@ export const giveUp = internalMutation({
       finishedAt: Date.now(),
     });
     if (job.runStepId) await onJobFinished(ctx, job.runStepId);
-    await onZoomJobFinished(ctx, job, false, "The toolkit never reported a result for this job.");
-    await onGoogleMeetJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
-    await onMicrosoftJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
-    await onDropboxJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
-    await onGoogleDriveJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
-    await onOneDriveJobFinished(
-      ctx,
-      job,
-      false,
-      "The toolkit never reported a result for this job.",
-    );
+    await onImportJobFinished(ctx, job, false, "The toolkit never reported a result for this job.");
     await onLinkJobFinished(ctx, job, null, "The toolkit never reported a result for this job.");
     await onLookJobFinished(ctx, job);
     await onStylePreviewJob(ctx, (await ctx.db.get(job._id))!);
@@ -795,12 +733,7 @@ export const loadForAsking = internalQuery({
     if (!job || job.status !== "running" || !job.toolkitJobId) return null;
     const connection = await ctx.db.get(job.connectionId);
     if (!connection) return null;
-    // A step keeping a paid creator's disclosure gets the words heard in its videos.
-    const step = getStep(job.stepId);
-    const words = step?.readsWords
-      ? await wordsForJob(ctx, job.organizationId, step, job.input)
-      : undefined;
-    return { job, connection, words };
+    return { job, connection };
   },
 });
 

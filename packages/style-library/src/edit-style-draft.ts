@@ -103,6 +103,102 @@ function presetOf(value: string): string | null {
   return getPreset(id) ? id : null;
 }
 
+/** The parts a choice adds to the style, or why the choice is refused. */
+type Parts = EditStyleItem[] | { reason: string };
+
+/** The captions part: left out, the team's own, one of Takewon's, or one of the team's by name. */
+function captionParts(value: unknown, captionStyles: readonly string[]): Parts {
+  const captions = said(value) || TEAM_CAPTIONS;
+  const named = captions.toLowerCase();
+  if (named === NO_CAPTIONS) return [];
+  if (named === TEAM_CAPTIONS) return [EDIT_PARTS.captions("")];
+  const builtin = EDIT_CAPTION_STYLES.find((one) => one.toLowerCase() === named);
+  if (builtin) return [EDIT_PARTS.captions(builtin)];
+  const own = captionStyles.find((one) => one.toLowerCase() === named);
+  if (own) return [{ role: "captions", settings: { captionStyle: own } }];
+  const theirs = captionStyles.length ? `, or one of the team's: ${captionStyles.join(", ")}` : "";
+  return {
+    reason: `"${captions}" is not a caption style. Use none, team, ${EDIT_CAPTION_STYLES.join(", ")}${theirs}.`,
+  };
+}
+
+/** The motion part, from a motion style's id, or none. */
+function motionParts(input: EditStyleDraft): Parts {
+  const graphics = said(input.graphics);
+  if (!graphics || graphics.toLowerCase() === "none") return [];
+  const preset = presetOf(graphics);
+  if (!preset) {
+    return {
+      reason: `"${graphics}" is not a motion style. search_styles with kind motion_preset lists them.`,
+    };
+  }
+  const options = {
+    plan: input.plan === true,
+    behind: input.behind === true,
+    punchIns: input.punchIns === true,
+  };
+  return [EDIT_PARTS.motion(preset, options)];
+}
+
+/** The B-Roll part, or none. */
+function brollParts(input: EditStyleDraft): Parts {
+  const broll = input.broll ?? "none";
+  if (!EDIT_BROLL.includes(broll)) {
+    return { reason: `Pick how much B-Roll: ${EDIT_BROLL.join(", ")}.` };
+  }
+  if (broll === "none") return [];
+  return [EDIT_PARTS.broll(broll, input.brollLook === "window" ? "window" : "full")];
+}
+
+/** The colour grade, kept in range; a grade that changes nothing is left out. */
+function gradeParts(grade: EditStyleDraft["grade"]): EditStyleItem[] {
+  if (!grade) return [];
+  const values = {
+    brightness: clamp(grade.brightness, -0.3, 0.3, 0),
+    contrast: clamp(grade.contrast, 0.6, 1.6, 1),
+    saturation: clamp(grade.saturation, 0, 2, 1),
+    warmth: clamp(grade.warmth, -1, 1, 0),
+  };
+  const plain =
+    values.brightness === 0 &&
+    values.contrast === 1 &&
+    values.saturation === 1 &&
+    values.warmth === 0;
+  return plain ? [] : [EDIT_PARTS.grade(values)];
+}
+
+/** The sounds and the music mix. */
+function soundParts(input: EditStyleDraft): Parts {
+  const sounds = input.sounds ?? "off";
+  if (!EDIT_SOUNDS.includes(sounds)) {
+    return { reason: `Pick a sound level: ${EDIT_SOUNDS.join(", ")}.` };
+  }
+  return [EDIT_PARTS.sounds(sounds), EDIT_PARTS.mix(input.music === true)];
+}
+
+/** Its name, summary and when to use it, or why one is missing or too long. */
+function wordsOf(
+  input: EditStyleDraft,
+): { name: string; summary: string; whenToUse: string } | { reason: string } {
+  const name = said(input.name);
+  if (!name || name.length > 60) return { reason: "Give it a name of 60 letters or fewer." };
+  const summary = said(input.summary);
+  if (!summary || summary.length > 300) {
+    return { reason: "Say what it does in a sentence or two (300 letters or fewer)." };
+  }
+  const whenToUse = said(input.whenToUse);
+  if (!whenToUse || whenToUse.length > 300) {
+    return { reason: "Say when to use it (300 letters or fewer)." };
+  }
+  return { name, summary, whenToUse };
+}
+
+/** Its tags: "edit style", what it is filmed for, then its own, lower case, at most 12. */
+function tagsOf(filmed: string, own: readonly string[] = []): string[] {
+  const all = ["edit style", filmed.toLowerCase(), ...own].map((tag) => said(tag).toLowerCase());
+  return [...new Set(all)].filter((tag) => tag && tag.length <= 30).slice(0, 12);
+}
+
 /**
  * Checks an edit style the agent described or Copy Its Look made, and puts it in the shape a
  * saved entry keeps. `captionStyles` are the team's own caption styles, by name.
@@ -111,115 +207,33 @@ export function checkEditStyleDraft(
   input: EditStyleDraft,
   captionStyles: readonly string[] = [],
 ): EditStyleCheck {
-  const name = said(input.name);
-  if (!name || name.length > 60)
-    return { ok: false, reason: "Give it a name of 60 letters or fewer." };
-  const summary = said(input.summary);
-  if (!summary || summary.length > 300) {
-    return { ok: false, reason: "Say what it does in a sentence or two (300 letters or fewer)." };
-  }
-  const whenToUse = said(input.whenToUse);
-  if (!whenToUse || whenToUse.length > 300) {
-    return { ok: false, reason: "Say when to use it (300 letters or fewer)." };
-  }
-  const whenNotTo = said(input.whenNotTo).slice(0, 300);
-  const filmed = said(input.filmed).slice(0, 30) || "Any";
-
+  const words = wordsOf(input);
+  if ("reason" in words) return { ok: false, reason: words.reason };
   const pace = input.pace ?? "normal";
   if (!EDIT_PACES.includes(pace)) {
     return { ok: false, reason: `Pick a pace: ${EDIT_PACES.join(", ")}.` };
   }
   const items: EditStyleItem[] = [EDIT_PARTS.cut(...PACE_CUTS[pace])];
-
-  const captions = said(input.captions) || TEAM_CAPTIONS;
-  if (captions.toLowerCase() !== NO_CAPTIONS) {
-    if (captions.toLowerCase() === TEAM_CAPTIONS) items.push(EDIT_PARTS.captions(""));
-    else {
-      const builtin = EDIT_CAPTION_STYLES.find(
-        (one) => one.toLowerCase() === captions.toLowerCase(),
-      );
-      const own = captionStyles.find((one) => one.toLowerCase() === captions.toLowerCase());
-      if (builtin) items.push(EDIT_PARTS.captions(builtin));
-      else if (own) items.push({ role: "captions", settings: { captionStyle: own } });
-      else {
-        return {
-          ok: false,
-          reason: `"${captions}" is not a caption style. Use none, team, ${EDIT_CAPTION_STYLES.join(", ")}${
-            captionStyles.length ? `, or one of the team's: ${captionStyles.join(", ")}` : ""
-          }.`,
-        };
-      }
-    }
+  const choices = [
+    captionParts(input.captions, captionStyles),
+    motionParts(input),
+    brollParts(input),
+    gradeParts(input.grade),
+    soundParts(input),
+  ];
+  for (const parts of choices) {
+    if ("reason" in parts) return { ok: false, reason: parts.reason };
+    items.push(...parts);
   }
-
-  const graphics = said(input.graphics);
-  if (graphics && graphics.toLowerCase() !== "none") {
-    const preset = presetOf(graphics);
-    if (!preset) {
-      return {
-        ok: false,
-        reason: `"${graphics}" is not a motion style. search_styles with kind motion_preset lists them.`,
-      };
-    }
-    items.push(
-      EDIT_PARTS.motion(preset, {
-        plan: input.plan === true,
-        behind: input.behind === true,
-        punchIns: input.punchIns === true,
-      }),
-    );
-  }
-
-  const broll = input.broll ?? "none";
-  if (!EDIT_BROLL.includes(broll)) {
-    return { ok: false, reason: `Pick how much B-Roll: ${EDIT_BROLL.join(", ")}.` };
-  }
-  if (broll !== "none") {
-    items.push(EDIT_PARTS.broll(broll, input.brollLook === "window" ? "window" : "full"));
-  }
-
-  if (input.grade) {
-    const values = {
-      brightness: clamp(input.grade.brightness, -0.3, 0.3, 0),
-      contrast: clamp(input.grade.contrast, 0.6, 1.6, 1),
-      saturation: clamp(input.grade.saturation, 0, 2, 1),
-      warmth: clamp(input.grade.warmth, -1, 1, 0),
-    };
-    const plain =
-      values.brightness === 0 &&
-      values.contrast === 1 &&
-      values.saturation === 1 &&
-      values.warmth === 0;
-    if (!plain) items.push(EDIT_PARTS.grade(values));
-  }
-
-  const sounds = input.sounds ?? "off";
-  if (!EDIT_SOUNDS.includes(sounds)) {
-    return { ok: false, reason: `Pick a sound level: ${EDIT_SOUNDS.join(", ")}.` };
-  }
-  items.push(EDIT_PARTS.sounds(sounds));
-  items.push(EDIT_PARTS.mix(input.music === true));
-
+  const filmed = said(input.filmed).slice(0, 30) || "Any";
   const shapes = [...new Set(input.shapes ?? [])].filter((shape) => EDIT_SHAPES.includes(shape));
-  const tags = [
-    ...new Set(
-      ["edit style", filmed.toLowerCase(), ...(input.tags ?? [])].map((tag) =>
-        said(tag).toLowerCase(),
-      ),
-    ),
-  ]
-    .filter((tag) => tag && tag.length <= 30)
-    .slice(0, 12);
-
   return {
     ok: true,
     draft: {
       kind: "edit_style",
-      name,
-      summary,
-      whenToUse,
-      whenNotTo,
-      tags,
+      ...words,
+      whenNotTo: said(input.whenNotTo).slice(0, 300),
+      tags: tagsOf(filmed, input.tags),
       body: { items, filmed, shapes },
     },
   };

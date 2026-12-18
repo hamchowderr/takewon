@@ -43,7 +43,7 @@ const ON_THE_PAGE =
  * Your photo, name and email address (a new address is approved from the old one first),
  * then your role and time zone.
  */
-export function AccountProfile() {
+function AccountProfile() {
   return (
     <SettingsSection className={ON_THE_PAGE} data-testid="account-profile">
       <AccountSettings className="gap-14 md:gap-14" />
@@ -53,7 +53,7 @@ export function AccountProfile() {
 }
 
 /** Your password, linked sign-ins, and every device you are signed in on. */
-export function AccountSecurity() {
+function AccountSecurity() {
   return (
     <SettingsSection className={ON_THE_PAGE} data-testid="account-security">
       <SecuritySettings className="gap-14 md:gap-14" />

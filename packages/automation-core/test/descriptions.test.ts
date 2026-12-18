@@ -49,7 +49,8 @@ describe("every step explains itself", () => {
   it("names results the way placeholders read them", () => {
     expect(getNodeType("step:audio-beats")?.results).toContainEqual({
       read: "result.tempo",
-      description: "Beats per minute, or null when no beat was found. Only there when the step ran as one job.",
+      description:
+        "Beats per minute, or null when no beat was found. Only there when the step ran as one job.",
     });
     expect(getNodeType("step:media-silence-detect")?.results?.map((one) => one.read)).toEqual([
       "result",

@@ -17,7 +17,7 @@ import type { Uploader } from "./uploader";
  * site, and the apps whose recordings and folders come into the Library once connected.
  * Only what takewon really does: each app tile opens that app's own page in Settings.
  */
-export const UPLOAD_APPS: { app: ConnectedApp; label: string }[] = [
+const UPLOAD_APPS: { app: ConnectedApp; label: string }[] = [
   { app: "google-drive", label: "Google Drive" },
   { app: "dropbox", label: "Dropbox" },
   { app: "onedrive", label: "OneDrive" },

@@ -1,24 +1,34 @@
 "use client";
 
 import { api } from "@convex/_generated/api";
-import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
+import { Building2, User } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
-import { errorMessage, formatBytes } from "@/lib/catalog";
 import { useActiveTeam } from "@/lib/team-context";
+import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
+import { BroughtInMeetings, PastRecordings } from "./meeting-recordings";
 import { SettingsSection, SettingsTabs } from "./settings-shell";
+import { useCardActions } from "./use-card-actions";
+import { AlsoConnected } from "./connection-parts";
 
 /** What Settings says when Zoom sends someone back, by the result in the address. */
-export const ZOOM_RESULTS: Record<string, { ok: boolean; text: string }> = {
+const ZOOM_RESULTS: SignInResults = {
   connected: { ok: true, text: "Your Zoom is connected" },
   account_connected: {
     ok: true,
@@ -54,21 +64,6 @@ type Past = {
   brought: boolean;
 };
 
-function when(at: number) {
-  return new Date(at).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-const STATUS_TEXT = {
-  importing: "Coming In",
-  done: "In the Library",
-  failed: "Did Not Come In",
-} as const;
-
 /**
  * Zoom meetings, brought in by themselves. Each person who hosts meetings connects their
  * own Zoom once; their finished cloud recordings then land in the Library, ready to clip.
@@ -81,49 +76,20 @@ export function ZoomCard() {
   const setAutoImport = useMutation(api.zoom.setAutoImport);
   const listPast = useAction(api.zoom.pastRecordings);
   const bringIn = useAction(api.zoom.bringIn);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run, openSignIn } = useCardActions();
   const [past, setPast] = useState<Past[] | null>(null);
 
-  // Coming back from Zoom: say how it went once, then tidy the address.
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const result = url.searchParams.get("zoom");
-    if (!result) return;
-    const said = ZOOM_RESULTS[result] ?? ZOOM_RESULTS.refused;
-    if (said.ok) toast.success(said.text);
-    else toast.error(said.text);
-    url.searchParams.delete("zoom");
-    window.history.replaceState(null, "", url.toString());
-  }, []);
+  useSignInResult("zoom", ZOOM_RESULTS);
 
   if (zoom === undefined) return <Skeleton className="h-40 rounded-xl" />;
   if (zoom === null) return null;
 
-  async function connect(wholeAccount = false) {
-    setBusy(wholeAccount ? "connect-account" : "connect");
-    try {
-      window.location.assign(
-        await startLink({
-          organizationId: team.id,
-          ...(wholeAccount ? { wholeAccount: true } : {}),
-        }),
-      );
-    } catch (caught) {
-      toast.error(errorMessage(caught, "Zoom could not be opened. Try again."));
-      setBusy(null);
-    }
-  }
-
-  async function run(key: string, work: () => Promise<unknown>, done?: string) {
-    setBusy(key);
-    try {
-      await work();
-      if (done) toast.success(done);
-    } catch (caught) {
-      toast.error(errorMessage(caught, "That did not work. Try again."));
-    } finally {
-      setBusy(null);
-    }
+  function connect(wholeAccount = false) {
+    return openSignIn(
+      wholeAccount ? "connect-account" : "connect",
+      () => startLink({ organizationId: team.id, ...(wholeAccount ? { wholeAccount: true } : {}) }),
+      "Zoom could not be opened. Try again.",
+    );
   }
 
   if (!zoom.ready) {
@@ -148,33 +114,55 @@ export function ZoomCard() {
             : []),
         ]}
       >
-        <TabsContent value="connection" className="flex flex-col gap-8">
-          <section className="flex flex-col gap-3" aria-label="Your Zoom">
-            {zoom.me ? (
-              <>
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span>
-                    Connected as <span className="font-medium">{zoom.me.zoomName}</span>
-                    {zoom.me.zoomEmail && (
-                      <span className="text-muted-foreground"> · {zoom.me.zoomEmail}</span>
+        <TabsContent value="connection">
+          <div className="divide-border flex flex-col divide-y rounded-lg border">
+            <section aria-label="Your Zoom" className="flex flex-col gap-3 p-4">
+              <Item className="p-0">
+                <ItemMedia className="bg-muted text-foreground size-9 rounded-md">
+                  <User className="size-4" />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle className="flex-wrap">
+                    Your Zoom
+                    {zoom.me && <Badge variant="secondary">Connected</Badge>}
+                  </ItemTitle>
+                  <ItemDescription className="line-clamp-none">
+                    {zoom.me ? (
+                      <>
+                        Connected as{" "}
+                        <span className="text-foreground font-medium">{zoom.me.zoomName}</span>
+                        {zoom.me.zoomEmail && <> · {zoom.me.zoomEmail}</>}
+                      </>
+                    ) : (
+                      "Cloud recordings of meetings you host come into the Library by themselves."
                     )}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      run(
-                        "disconnect",
-                        () => disconnect({ organizationId: team.id }),
-                        "Your Zoom is disconnected",
-                      )
-                    }
-                  >
-                    Disconnect
-                  </Button>
-                </div>
-                <div className="flex items-start gap-3">
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions className="basis-full pl-[2.875rem] sm:basis-auto sm:pl-0">
+                  {zoom.me ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy !== null}
+                      onClick={() =>
+                        run(
+                          "disconnect",
+                          () => disconnect({ organizationId: team.id }),
+                          "Your Zoom is disconnected",
+                        )
+                      }
+                    >
+                      Disconnect
+                    </Button>
+                  ) : (
+                    <Button size="sm" disabled={busy !== null} onClick={() => connect()}>
+                      {busy === "connect" ? "Opening Zoom" : "Connect Zoom"}
+                    </Button>
+                  )}
+                </ItemActions>
+              </Item>
+              {zoom.me && (
+                <div className="bg-muted/50 flex items-start gap-3 rounded-md p-3">
                   <Switch
                     id="zoom-auto"
                     checked={zoom.me.autoImport}
@@ -193,76 +181,58 @@ export function ZoomCard() {
                     </p>
                   </div>
                 </div>
-              </>
-            ) : (
-              <>
-                <p className="text-muted-foreground text-sm">
-                  Connect the Zoom account you host meetings with. Its cloud recordings then come
-                  into the Library by themselves, ready to clip and caption.
-                </p>
-                <div>
-                  <Button size="sm" disabled={busy !== null} onClick={() => connect()}>
-                    {busy === "connect" ? "Opening Zoom" : "Connect Zoom"}
-                  </Button>
-                </div>
-              </>
-            )}
-            {zoom.others.length > 0 && (
-              <p className="text-muted-foreground text-sm">
-                Also connected on this team:{" "}
-                {zoom.others
-                  .map((one) =>
-                    one.memberName ? `${one.memberName} (${one.zoomName})` : one.zoomName,
-                  )
-                  .join(", ")}
-                .
-              </p>
-            )}
-          </section>
+              )}
+              <AlsoConnected others={zoom.others} account={(one) => one.zoomName} />
+            </section>
 
-          {zoom.accountReady && (
-            <section className="flex flex-col gap-3" aria-label="Whole Zoom Account">
-              <p className="text-sm font-medium">Whole Zoom Account</p>
-              {zoom.wholeAccount ? (
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span>
-                    Every host&apos;s recordings come in, connected by{" "}
-                    <span className="font-medium">
-                      {zoom.wholeAccount.memberName ?? zoom.wholeAccount.zoomName}
-                    </span>
-                    {zoom.wholeAccount.zoomEmail && (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {zoom.wholeAccount.zoomEmail}
-                      </span>
-                    )}
-                  </span>
-                  {(zoom.canManage || zoom.wholeAccount.mine) && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy !== null}
-                      onClick={() =>
-                        run(
-                          "disconnect-account",
-                          () => disconnect({ organizationId: team.id, wholeAccount: true }),
-                          "The whole Zoom account is disconnected",
-                        )
-                      }
-                    >
-                      Disconnect
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <p className="text-muted-foreground text-sm">
-                    A Zoom account admin can connect the whole Zoom account once. Then the cloud
-                    recordings of every host in it come into the Library, without each person
-                    connecting.
-                  </p>
-                  {zoom.canManage ? (
-                    <div>
+            {zoom.accountReady && (
+              <section aria-label="Whole Zoom Account (Admin)" className="flex flex-col gap-3 p-4">
+                <Item className="p-0">
+                  <ItemMedia className="bg-muted text-foreground size-9 rounded-md">
+                    <Building2 className="size-4" />
+                  </ItemMedia>
+                  <ItemContent>
+                    <ItemTitle className="flex-wrap">
+                      Whole Zoom Account
+                      <Badge variant="outline">Admin</Badge>
+                      {zoom.wholeAccount && <Badge variant="secondary">Connected</Badge>}
+                    </ItemTitle>
+                    <ItemDescription className="line-clamp-none">
+                      {zoom.wholeAccount ? (
+                        <>
+                          Every host&apos;s recordings come in. Connected by{" "}
+                          <span className="text-foreground font-medium">
+                            {zoom.wholeAccount.memberName ?? zoom.wholeAccount.zoomName}
+                          </span>
+                          {zoom.wholeAccount.zoomEmail && <> · {zoom.wholeAccount.zoomEmail}</>}
+                        </>
+                      ) : (
+                        <>
+                          Every host&apos;s recordings come in, once a Zoom admin connects the
+                          takewon for Admins app in Zoom.
+                        </>
+                      )}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions className="basis-full pl-[2.875rem] sm:basis-auto sm:pl-0">
+                    {zoom.wholeAccount ? (
+                      (zoom.canManage || zoom.wholeAccount.mine) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy !== null}
+                          onClick={() =>
+                            run(
+                              "disconnect-account",
+                              () => disconnect({ organizationId: team.id, wholeAccount: true }),
+                              "The whole Zoom account is disconnected",
+                            )
+                          }
+                        >
+                          Disconnect
+                        </Button>
+                      )
+                    ) : zoom.canManage ? (
                       <Button
                         size="sm"
                         variant="outline"
@@ -271,137 +241,47 @@ export function ZoomCard() {
                       >
                         {busy === "connect-account" ? "Opening Zoom" : "Connect Whole Zoom Account"}
                       </Button>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">
-                      Ask a team owner or admin to connect it.
-                    </p>
-                  )}
-                </>
-              )}
-            </section>
-          )}
+                    ) : (
+                      <span className="text-muted-foreground text-sm">
+                        Ask a team owner or admin to connect it.
+                      </span>
+                    )}
+                  </ItemActions>
+                </Item>
+              </section>
+            )}
+          </div>
         </TabsContent>
         <TabsContent value="recordings" className="flex flex-col gap-8">
           {(zoom.me || zoom.wholeAccount) && (
-            <section className="flex flex-col gap-3" aria-label="Past Recordings">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium">Past Recordings</p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy !== null}
-                  onClick={() =>
-                    run("past", async () => setPast(await listPast({ organizationId: team.id })))
-                  }
-                >
-                  {busy === "past" ? "Asking Zoom" : past ? "Look Again" : "Show the Last 30 Days"}
-                </Button>
-              </div>
-              {past !== null &&
-                (past.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    No cloud recordings in the last 30 days.
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-2 text-sm">
-                    {past.map((meeting) => (
-                      <li
-                        key={meeting.meetingUuid}
-                        className="flex items-center justify-between gap-3"
-                      >
-                        <span className="min-w-0">
-                          <span className="font-medium">{meeting.topic}</span>
-                          <span className="text-muted-foreground">
-                            {" "}
-                            · {when(meeting.startTime)}
-                            {meeting.minutes ? ` · ${meeting.minutes} min` : ""}
-                            {meeting.size ? ` · ${formatBytes(meeting.size)}` : ""}
-                          </span>
-                        </span>
-                        {meeting.brought ? (
-                          <span className="text-muted-foreground shrink-0">Brought in</span>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="shrink-0"
-                            disabled={busy !== null}
-                            onClick={() =>
-                              run(
-                                `bring-${meeting.meetingUuid}`,
-                                async () => {
-                                  await bringIn({
-                                    organizationId: team.id,
-                                    meetingUuid: meeting.meetingUuid,
-                                  });
-                                  setPast((list) =>
-                                    (list ?? []).map((one) =>
-                                      one.meetingUuid === meeting.meetingUuid
-                                        ? { ...one, brought: true }
-                                        : one,
-                                    ),
-                                  );
-                                },
-                                `${meeting.topic} is on its way to the Library`,
-                              )
-                            }
-                          >
-                            {busy === `bring-${meeting.meetingUuid}` ? "Starting" : "Bring in"}
-                          </Button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-            </section>
+            <PastRecordings
+              asking="Asking Zoom"
+              empty="No cloud recordings in the last 30 days."
+              meetings={past?.map((one) => ({ ...one, key: one.meetingUuid })) ?? null}
+              busy={busy}
+              onList={() =>
+                run("past", async () => setPast(await listPast({ organizationId: team.id })))
+              }
+              onBring={(meeting) =>
+                run(
+                  `bring-${meeting.key}`,
+                  async () => {
+                    await bringIn({ organizationId: team.id, meetingUuid: meeting.key });
+                    setPast((list) =>
+                      (list ?? []).map((one) =>
+                        one.meetingUuid === meeting.key ? { ...one, brought: true } : one,
+                      ),
+                    );
+                  },
+                  `${meeting.topic} is on its way to the Library`,
+                )
+              }
+            />
           )}
 
-          {zoom.imports.length > 0 && (
-            <section className="flex flex-col gap-3" aria-label="Brought in from Zoom">
-              <p className="text-sm font-medium">Brought in from Zoom</p>
-              <ul className="flex flex-col gap-2 text-sm">
-                {zoom.imports.map((one: ZoomImportRow) => (
-                  <li key={one._id} className="flex flex-col gap-0.5">
-                    <span className="flex items-center justify-between gap-3">
-                      <span className="min-w-0">
-                        <span className="font-medium">{one.topic}</span>
-                        <span className="text-muted-foreground"> · {when(one.startTime)}</span>
-                      </span>
-                      <span
-                        className={
-                          one.status === "failed"
-                            ? "text-destructive shrink-0"
-                            : "text-muted-foreground shrink-0"
-                        }
-                      >
-                        {one.status === "done" ? (
-                          <Link href="/library" className="underline-offset-4 hover:underline">
-                            {STATUS_TEXT.done}
-                          </Link>
-                        ) : (
-                          STATUS_TEXT[one.status]
-                        )}
-                      </span>
-                    </span>
-                    {one.status === "failed" && one.error && (
-                      <span className="text-muted-foreground">{one.error}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <BroughtInMeetings service="Zoom" imports={zoom.imports} />
         </TabsContent>
       </SettingsTabs>
     </SettingsSection>
   );
 }
-
-type ZoomImportRow = {
-  _id: Id<"zoomImports">;
-  topic: string;
-  startTime: number;
-  status: "importing" | "done" | "failed";
-  error: string | null;
-};

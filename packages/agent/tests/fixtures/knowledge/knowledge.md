@@ -1,6 +1,7 @@
 ---
 description: How the chat kit's knowledge base is filled, searched and kept in sync.
 ---
+
 # Knowledge
 
 The chat agent's knowledge base is Mastra Knowledge: markdown pages stored in libSQL next

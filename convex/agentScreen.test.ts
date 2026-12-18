@@ -63,6 +63,49 @@ describe("what the agent is told is on screen", () => {
     expect(text).not.toContain("client");
   });
 
+  test("a project counts its deliverables by status", async () => {
+    const { team, maya } = await setUp();
+    const projectId = await maya.as.mutation(api.projects.create, {
+      organizationId: team,
+      name: "Episode 12",
+      package: "youtube_video",
+    });
+    const slots = (await maya.as.query(api.projects.get, { projectId }))!.slots.length;
+    const text = await maya.as.query(api.agentScreen.describe, {
+      organizationId: team,
+      kind: "project",
+      id: projectId,
+    });
+    expect(text).toContain(
+      `The project "Episode 12" (id ${projectId}), with ${slots} deliverable${slots === 1 ? "" : "s"}: `,
+    );
+    expect(text).toContain("It is the team's own, not for a client.");
+  });
+
+  test("a file still being transcribed says so; one never transcribed says nothing", async () => {
+    const { t, team, maya } = await setUp();
+    const add = (shortId: string, transcript?: { status: "working"; at: number }) =>
+      t.run((ctx) =>
+        ctx.db.insert("libraryItems", {
+          organizationId: team,
+          shortId,
+          kind: "audio",
+          source: "upload",
+          title: `Take ${shortId}`,
+          tags: [],
+          searchText: shortId,
+          createdBy: "someone",
+          ...(transcript ? { transcript } : {}),
+        }),
+      );
+    const ask = async (id: string) =>
+      maya.as.query(api.agentScreen.describe, { organizationId: team, kind: "library", id });
+    expect(await ask(await add("A1", { status: "working", at: 1 }))).toContain(
+      "It is being transcribed.",
+    );
+    expect(await ask(await add("A2"))).not.toContain("transcribed");
+  });
+
   test("tells nothing about another team's things, or to someone not on the team", async () => {
     const { team, other, maya, stranger } = await setUp();
     const theirs = await stranger.as.mutation(api.automations.create, {

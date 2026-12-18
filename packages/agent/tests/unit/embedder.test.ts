@@ -1,7 +1,7 @@
-import { fastembed } from '@mastra/fastembed';
-import { embed } from 'ai';
-import { describe, expect, it } from 'vitest';
-import { MESSAGE_VECTOR_INDEX } from '../../src/mastra/lib/memory';
+import { fastembed } from "@mastra/fastembed";
+import { embed } from "ai";
+import { describe, expect, it } from "vitest";
+import { MESSAGE_VECTOR_INDEX } from "../../src/mastra/lib/memory";
 
 /**
  * The embedder that backs semantic recall and the sidebar's chat search.
@@ -16,9 +16,9 @@ import { MESSAGE_VECTOR_INDEX } from '../../src/mastra/lib/memory';
  * spend and needs no network once the model is cached. That is the whole reason the
  * gap was worth closing rather than living with.
  */
-describe('fastembed embedder', () => {
-  it('produces a 384-dim vector, matching the index the search route queries', async () => {
-    const { embedding } = await embed({ model: fastembed, value: 'hello world' });
+describe("fastembed embedder", () => {
+  it("produces a 384-dim vector, matching the index the search route queries", async () => {
+    const { embedding } = await embed({ model: fastembed, value: "hello world" });
 
     expect(Array.isArray(embedding)).toBe(true);
     // bge-small is 384-dim. The index name encodes that, and Mastra derives the index
@@ -27,18 +27,18 @@ describe('fastembed embedder', () => {
     // different indexes and semantic search silently returns nothing.
     expect(embedding).toHaveLength(384);
     expect(MESSAGE_VECTOR_INDEX).toBe(`memory_messages_${embedding.length}`);
-    expect(embedding.every((n) => typeof n === 'number' && Number.isFinite(n))).toBe(true);
+    expect(embedding.every((n) => typeof n === "number" && Number.isFinite(n))).toBe(true);
   });
 
-  it('places related text nearer than unrelated text', async () => {
+  it("places related text nearer than unrelated text", async () => {
     // The property the sidebar actually depends on. A model that loads but returns
     // garbage (or constant) vectors would pass the shape check above and still make
     // search useless, so assert on ranking, not just dimensions.
     const [q, near, far] = await Promise.all(
       [
-        'how do I reset my password',
-        'steps to change your account password',
-        'the migratory patterns of arctic terns',
+        "how do I reset my password",
+        "steps to change your account password",
+        "the migratory patterns of arctic terns",
       ].map((value) => embed({ model: fastembed, value }).then((r) => r.embedding)),
     );
 

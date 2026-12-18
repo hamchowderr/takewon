@@ -4,8 +4,9 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { ASK_AFTER_MS, LOST_AFTER_MS, LOST_JOB_ERROR, NOT_SENT_ERROR } from "./jobs";
 import { encryptSecret } from "./lib/crypto";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 const FILE = "https://files.example/uploads/station_interview.mp4";
 const TOOLKIT = "https://toolkit.example";

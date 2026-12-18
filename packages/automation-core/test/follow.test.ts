@@ -6,6 +6,8 @@ import {
   clipsKeepShape,
   draftProblems,
   FOLLOW_SPEAKER_STEP,
+  followedInClips,
+  followRange,
   followShapeFrom,
   STARTERS,
 } from "../src";
@@ -96,5 +98,58 @@ describe("the ready-made follow-the-speaker automations", () => {
     expect(clipsKeepShape("clips", starter.nodes, starter.edges)).toBe(true);
     // Left unpicked so it takes the platform's shape.
     expect(starter.nodes.find((node) => node.id === "follow_1")?.input.aspect).toBeUndefined();
+  });
+});
+
+describe("followedInClips", () => {
+  const backup: AutomationNode = { ...caption, id: "backup_1" };
+
+  it("is the Follow the speaker step that Clips hands everything to", () => {
+    const nodes = [clips("TikTok"), follow()];
+    expect(followedInClips("clips", nodes, [line("clips", "follow_1")])?.id).toBe("follow_1");
+  });
+
+  it("is none when the clips also go somewhere else", () => {
+    const nodes = [clips("TikTok"), follow(), caption];
+    const edges = [line("clips", "follow_1"), line("clips", "caption_1")];
+    expect(followedInClips("clips", nodes, edges)).toBeNull();
+  });
+
+  it("is none when Follow the speaker is off, or is not next", () => {
+    expect(
+      followedInClips("clips", [clips("TikTok"), follow({}, true)], [line("clips", "follow_1")]),
+    ).toBeNull();
+    expect(
+      followedInClips("clips", [clips("TikTok"), caption], [line("clips", "caption_1")]),
+    ).toBeNull();
+  });
+
+  it("is none when Follow the speaker also takes other files", () => {
+    const nodes = [clips("TikTok"), follow(), caption];
+    const edges = [line("clips", "follow_1"), line("caption_1", "follow_1")];
+    expect(followedInClips("clips", nodes, edges)).toBeNull();
+  });
+
+  it("is none when Follow the speaker has a way for when it fails", () => {
+    const nodes = [clips("TikTok"), follow(), backup];
+    const edges = [line("clips", "follow_1"), line("follow_1", "backup_1", "failed")];
+    expect(followedInClips("clips", nodes, edges)).toBeNull();
+  });
+
+  it("ignores the Clips step's own way for when it fails", () => {
+    const nodes = [clips("TikTok"), follow(), backup];
+    const edges = [line("clips", "follow_1"), line("clips", "backup_1", "failed")];
+    expect(followedInClips("clips", nodes, edges)?.id).toBe("follow_1");
+  });
+});
+
+describe("followRange", () => {
+  it("follows the clip's stretch of the whole video", () => {
+    expect(
+      followRange(
+        { video_url: "https://x/cut.mp4", aspect: "9:16" },
+        { source: "https://x/upload.mp4", start: 12.34567, seconds: 160 },
+      ),
+    ).toEqual({ video_url: "https://x/upload.mp4", aspect: "9:16", start: 12.346, end: 172.346 });
   });
 });
