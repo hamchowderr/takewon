@@ -4,6 +4,7 @@ import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { type ActionCtx } from "../../_generated/server";
 import { decryptSecret } from "../crypto";
+import { joinEachWords } from "../disclosure";
 
 import { UploadLinkError, withUploadLinks } from "../uploads/links";
 import { GoogleSignInError } from "../googleMeetApp/tokens";
@@ -89,7 +90,12 @@ export async function dispatchJob(ctx: ActionCtx, args: { jobId: Id<"jobs"> }) {
       { baseUrl: connection.baseUrl, apiKey: await decryptSecret(connection.apiKeyCipher) },
       step,
       await inputOf(ctx, job),
-      { webhookUrl, id: job._id, signal: AbortSignal.timeout(120_000), words },
+      {
+        webhookUrl,
+        id: job._id,
+        signal: AbortSignal.timeout(120_000),
+        words: words && joinEachWords(words),
+      },
     )) as Answer;
 
     if (job.sharedToolkit) await ctx.runMutation(internal.toolkitHealth.sharedWentFine, {});

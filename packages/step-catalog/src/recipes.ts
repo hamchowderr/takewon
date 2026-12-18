@@ -128,18 +128,22 @@ export const recipes: StepDefinition[] = [
     id: "recipe-logo",
     title: "Add a logo",
     description:
-      "Puts a logo in a corner of a video for its whole length. Top right unless you pick another corner.",
+      "Puts a logo on a video for its whole length: in a corner, or in the middle of the top or bottom edge. Top right unless you pick another place.",
     primaryInput: "video_url",
     brandInputs: { logo_url: "logo" },
     blanks: {
       video_url: url("The video"),
       logo_url: url("The logo image, ideally a PNG with a clear background"),
       logo_size: whole("Logo size in pixels, along its longest side", 8, 4000).default(150),
-      corner: z.enum(LOGO_CORNERS).describe("Which corner the logo sits in").default("top right"),
+      corner: z.enum(LOGO_CORNERS).describe("Where the logo sits").default("top right"),
       margin: whole("Gap from the edges in pixels", 0, 4000).default(50),
     },
     toRequest: (b) => {
-      const x = b.corner.endsWith("right") ? `main_w-overlay_w-${b.margin}` : `${b.margin}`;
+      const x = b.corner.endsWith("right")
+        ? `main_w-overlay_w-${b.margin}`
+        : b.corner.endsWith("middle")
+          ? "(main_w-overlay_w)/2"
+          : `${b.margin}`;
       const y = b.corner.startsWith("bottom") ? `main_h-overlay_h-${b.margin}` : `${b.margin}`;
       return request(
         [b.video_url, b.logo_url],

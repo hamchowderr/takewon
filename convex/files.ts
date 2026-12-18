@@ -39,6 +39,7 @@ import {
   putFolder,
 } from "./lib/bucket";
 import { AD_FILES_NAME, type AdFile, adFilesCsv, adFolder, takeFolder } from "./lib/adFiles";
+import { copiedBefore } from "./lib/keptCopies";
 import { checkUploadSize, prepareSend, sendPlanValidator } from "./lib/uploads/send";
 import {
   FINISHED_FOLDER,
@@ -442,7 +443,9 @@ export const settleEveryTeam = internalAction({
  * own links, so nothing that already points at a file changes.
  */
 export const keepFinished = internalAction({
-  args: { runId: v.id("runs") },
+  // again: started again after a backend restart cut it off (convex/keepAgain.ts); files
+  // the first try already copied are used as they are, not copied a second time.
+  args: { runId: v.id("runs"), again: v.optional(v.boolean()) },
   returns: v.array(v.string()),
   handler: async (ctx, args): Promise<string[]> => {
     const found: {
@@ -454,7 +457,10 @@ export const keepFinished = internalAction({
       creator: string | null;
       files: { link: string; name: string; label: string | null; platform: string | null }[];
     } | null = await ctx.runQuery(internal.fileRecords.finishedOfRun, { runId: args.runId });
-    if (!found || found.files.length === 0) return [];
+    if (!found || found.files.length === 0) {
+      await ctx.runMutation(internal.libraryJobs.keepEnded, { runId: args.runId });
+      return [];
+    }
     // Where each file ended up inside the team's folder, for the content library.
     const placed: { link: string; key: string }[] = [];
     const kept: string[] = [];
@@ -508,12 +514,15 @@ export const keepFinished = internalAction({
         const names = onPlatform ? await takenOf(onPlatform) : taken;
         // Ad files go in a folder per creator, then per shape, such as Jane/9x16/.
         const sub = onPlatform ? "" : adFolder(file.label, found.creator);
-        const name = freeName(wanted.replace(/[/\\]/g, "-"), (candidate) =>
-          names.has(`${sub}${candidate}`),
-        );
+        const copied = args.again
+          ? await copiedBefore(config, whole, from, `${into}${sub}`, wanted.replace(/[/\\]/g, "-"))
+          : null;
+        const name =
+          copied ??
+          freeName(wanted.replace(/[/\\]/g, "-"), (candidate) => names.has(`${sub}${candidate}`));
         names.add(`${sub}${name}`);
         try {
-          await copyObject(whole, from, `${config.root}${into}${sub}${name}`);
+          if (!copied) await copyObject(whole, from, `${config.root}${into}${sub}${name}`);
           kept.push(`${into}${sub}${name}`);
           placed.push({ link: file.link, key: `${into}${sub}${name}` });
           // Hook and body takes are raw footage for ads, not ads, so they are not listed.
@@ -526,7 +535,11 @@ export const keepFinished = internalAction({
       }
       // A list of the ad files beside them, ready to fill in and take to an ads manager.
       if (adFiles.length > 0) {
-        const listName = freeName(AD_FILES_NAME, (candidate) => taken.has(candidate));
+        // Started again: the list the first try wrote is written over, not added to.
+        const listName =
+          args.again && taken.has(AD_FILES_NAME)
+            ? AD_FILES_NAME
+            : freeName(AD_FILES_NAME, (candidate) => taken.has(candidate));
         try {
           await putText(
             config,

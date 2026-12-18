@@ -144,6 +144,8 @@ async function finishRun(
     error: failed?.error ?? null,
     finishedAt: Date.now(),
     ...(partly ? { partly: true } : {}),
+    // Its files are copied next; a sweep starts that again if it never ends.
+    ...(!failed || partly ? { keepPending: true, keepTriedAt: Date.now() } : {}),
   });
   // A step waiting on this run moves on, and automations that follow it start.
   await runEnded(ctx, run, failed ? "failed" : "done", failed?.error ?? null);

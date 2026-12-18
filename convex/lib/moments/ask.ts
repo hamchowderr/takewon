@@ -1,6 +1,6 @@
 import { type AiUsage, costOfUsage, type Word, wordsFromSegments } from "@takewon/automation-core";
 import { type ActionCtx } from "../../_generated/server";
-import { keepWords, MAX_WORDS } from "../moments";
+import { joinWords, keepWords, MAX_WORDS } from "../moments";
 import { signAgentToken } from "../../reviewAgent";
 
 // The model reads a long transcript; give it time.
@@ -44,12 +44,13 @@ export async function wordsOfVideo(
   video: {
     url: string;
     duration: number;
-    words: Word[] | null;
+    /** Kept words, split by `splitWords`. */
+    words: Word[][] | null;
     segments: unknown;
     wordsFile: string | null;
   },
 ): Promise<Word[]> {
-  let words: Word[] | null = video.words;
+  let words: Word[] | null = video.words ? joinWords(video.words) : null;
   if (!words) {
     words =
       (Array.isArray(video.segments) ? wordsFromSegments(video.segments) : null) ??

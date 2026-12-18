@@ -22,7 +22,16 @@ export const addFinished = internalMutation({
     const keptLinks = [
       ...new Set([...(run.keptLinks ?? []), ...args.kept.map(({ link }) => link)]),
     ];
-    await ctx.db.patch(run._id, { keptLinks });
+    await ctx.db.patch(run._id, { keptLinks, keepPending: undefined });
+  },
+});
+
+/** A run with nothing to keep: its files are dealt with. */
+export const keepEnded = internalMutation({
+  args: { runId: v.id("runs") },
+  handler: async (ctx, args) => {
+    const run = await ctx.db.get(args.runId);
+    if (run?.keepPending) await ctx.db.patch(run._id, { keepPending: undefined });
   },
 });
 

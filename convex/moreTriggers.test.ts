@@ -133,6 +133,8 @@ describe("an automation with more than one trigger", () => {
   });
 
   test("a finished upload starts each automation that wants it in its own mutation", async () => {
+    // Held back, so each waiting start runs once, here, and not also on its own timer.
+    vi.useFakeTimers();
     const { t, team, maya, automationId, runsOf } = await setUp();
     // A real key, so a link to the file can be signed.
     process.env.CONNECTIONS_SECRET ??= "a-test-secret-that-is-long-enough-1234";

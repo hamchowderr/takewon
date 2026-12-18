@@ -23,6 +23,7 @@ import {
 } from "./lib/bucket";
 import { deleteLibraryItem } from "./lib/library";
 import { freeUploadKey } from "./lib/uploadKeys";
+import { reuseKnownWork } from "./sameFiles";
 import { fileDetailsValidator } from "./tables/validators";
 import { previewLinksArgs, previewLinksFor } from "./lib/uploads/links";
 import { signPartsOf, joinPartsOf, cancelUploadOf, finishReady } from "./lib/uploads/parts";
@@ -395,6 +396,9 @@ export const readDetails = internalAction({
     } catch {
       // Details are a help, not a need: the upload is fine without them.
     }
+    // The very same file brought in before: its words are copied, not heard again, before
+    // any automation starts on it.
+    await reuseKnownWork(ctx, upload._id);
     // A video brought in from a link to copy its look is studied now.
     if (upload.source === "link") {
       await ctx.runMutation(internal.links.detailsRead, { uploadId: upload._id });

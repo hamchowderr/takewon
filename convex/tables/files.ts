@@ -95,6 +95,11 @@ export const filesTables = {
     // Read from the file by the toolkit once the upload finishes. Missing while that is
     // still to happen, or when the toolkit could not read the file.
     details: v.optional(fileDetailsValidator),
+    // The file's fingerprint (lib/fingerprint.ts), read once it is in the bucket.
+    fingerprint: v.optional(v.string()),
+    // An earlier upload of the very same file: what was worked out for it (its words and
+    // transcript) is copied over rather than done again (sameFiles.ts).
+    sameAs: v.optional(v.id("uploads")),
     // The bucket's id for a file being sent in parts (a big file), until they are joined.
     partsUploadId: v.optional(v.string()),
     // Automations that run on every upload, unticked for this one when it was sent.

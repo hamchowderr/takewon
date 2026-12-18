@@ -79,8 +79,18 @@ export interface Slide {
   image?: string;
 }
 
+/** The longest figure a number slide shows big; the toolkit refuses a longer one. */
+export const CAROUSEL_NUMBER_MAX = 12;
+
 // The toolkit's limits on each field (routes/v1/image/carousel.py there).
-const LIMITS = { title: 200, body: 500, item: 120, items: 6, number: 12, who: 80 } as const;
+const LIMITS = {
+  title: 200,
+  body: 500,
+  item: 120,
+  items: 6,
+  number: CAROUSEL_NUMBER_MAX,
+  who: 80,
+} as const;
 
 const PREFIXES: Record<string, SlideKind> = {
   hook: "hook",
