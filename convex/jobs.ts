@@ -21,6 +21,7 @@ import {
   query,
 } from "./_generated/server";
 import { requireMember } from "./lib/authz";
+import { teamSpelling } from "./lib/brandKits";
 import { decryptSecret } from "./lib/crypto";
 import { keepMaskFrom } from "./lib/masks";
 import { collectUrls } from "./lib/outputs";
@@ -211,7 +212,7 @@ export const loadForDispatch = internalQuery({
     const words = step?.readsWords
       ? await wordsForJob(ctx, job.organizationId, step, job.input)
       : undefined;
-    return { job, connection, words };
+    return { job, connection, words, spelling: await teamSpelling(ctx, job.organizationId) };
   },
 });
 

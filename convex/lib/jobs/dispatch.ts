@@ -72,7 +72,7 @@ type Answer = { code?: number; job_id?: string; response?: unknown; message?: st
 export async function dispatchJob(ctx: ActionCtx, args: { jobId: Id<"jobs"> }) {
   const loaded = await ctx.runQuery(internal.jobs.loadForDispatch, { jobId: args.jobId });
   if (!loaded) return;
-  const { job, connection, words } = loaded;
+  const { job, connection, words, spelling } = loaded;
   const step = getStep(job.stepId);
   if (!step) {
     await ctx.runMutation(internal.jobs.finish, {
@@ -95,6 +95,7 @@ export async function dispatchJob(ctx: ActionCtx, args: { jobId: Id<"jobs"> }) {
         id: job._id,
         signal: AbortSignal.timeout(120_000),
         words: words && joinEachWords(words),
+        spelling,
       },
     )) as Answer;
 

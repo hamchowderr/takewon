@@ -19,6 +19,7 @@ import { useActiveTeam } from "@/lib/team-context";
 
 import { ColorField, ExtraColors, type FieldProps, FileField, FontField } from "./kit-fields";
 import { KitField, KitSection } from "./kit-layout";
+import { SpellingWords } from "./spelling-words";
 import { KitPicks } from "./kit-picks";
 import { KitPreview } from "./kit-preview";
 import { MusicLibrary } from "./music-library";
@@ -395,6 +396,13 @@ function Editor({ loaded, organizationId }: { loaded: Loaded; organizationId: st
           <FontsSection {...field} />
           <KitPicks organizationId={organizationId} {...field} />
           <OpeningSection {...field} />
+          {!layered && (
+            <SpellingWords
+              words={kit.spelling ?? []}
+              onChange={(spelling) => setTyped({ ...kit, spelling })}
+              disabled={!loaded.canEdit}
+            />
+          )}
           <MusicSection loaded={loaded} layered={layered} {...field} />
         </div>
       </div>
