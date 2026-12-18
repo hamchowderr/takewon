@@ -13,7 +13,8 @@ import { decryptSecret } from "./lib/crypto";
 import { signingSecretOf } from "./lib/slackApp";
 import { emailOf, fileInfo, readSlackFile, type SlackFile } from "./lib/slackApi";
 import { slackSigned } from "./lib/slackSignature";
-import { cancelUploadOf, copyIntoUpload, finishReady, startUploadAs } from "./storage";
+import { cancelUploadOf, copyIntoUpload, finishReady } from "./lib/uploads/parts";
+import { startUploadAs } from "./lib/uploads/start";
 
 /**
  * # Videos sent to the Slack app

@@ -5,92 +5,43 @@ import { onTipPreviewJob } from "./trialTips";
 import {
   failsTheSameEveryTime,
   getNodeType,
-  isTransientStatus,
-  TRANSCRIPT_MIN_MS,
-  transcriptLimitMs,
-  transcriptTooSlowError,
   withBrand,
   wrongKindOfFile,
 } from "@takewon/automation-core";
-import { callStep, getStep, jobStatus, StepSetupError, ToolkitError } from "@takewon/step-catalog";
+import { getStep, jobStatus } from "@takewon/step-catalog";
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Id } from "./_generated/dataModel";
 import {
   internalAction,
   internalMutation,
   internalQuery,
   mutation,
   query,
-  type ActionCtx,
-  type MutationCtx,
-  type QueryCtx,
 } from "./_generated/server";
 import { requireMember } from "./lib/authz";
 import { teamSpelling } from "./lib/brandKits";
 import { decryptSecret } from "./lib/crypto";
 import { keepMaskFrom } from "./lib/masks";
-import { collectUrls, handOutputNames, outputNamesOf } from "./lib/outputs";
+import { collectUrls } from "./lib/outputs";
 import { brandOf, enqueueJob, pump, releaseEndedJob, startJob, waitReason } from "./lib/queue";
 import { toolkitPool } from "./lib/pools";
 import { vStartArgs } from "convex-fair-queue";
 
-import { COULD_NOT_BRING_IN, onLinkJobFinished, shownFailure, siteOf } from "./links";
+import { onLinkJobFinished } from "./links";
 import { onLookJobFinished } from "./looks";
 import { onStylePreviewJob } from "./stylePreviews";
-import { joinEachWords, wordsForJob } from "./lib/disclosure";
+import { wordsForJob } from "./lib/disclosure";
 import { keepEnds, toolkitMessageText } from "./lib/toolkitMessage";
-import { UploadLinkError, withUploadLinks } from "./storage";
-import { GoogleSignInError, googleMeetDownloadHeaders } from "./googleMeet";
-
-import { DriveSignInError, googleDriveDownloadHeaders } from "./googleDrive";
-import { downloadUrlFor as oneDriveDownloadUrlFor } from "./oneDriveFiles";
-import { OneDriveSignInError } from "./oneDrive";
-import { downloadHeadersFor, ZoomSignInError } from "./zoom";
 import { onJobFinished } from "./lib/runFinish";
-import { downloadUrlFor as dropboxDownloadUrlFor } from "./lib/dropboxApi";
-import { DropboxSignInError } from "./lib/dropboxApi";
-import { downloadUrlFor } from "./lib/microsoftGraph";
-import { MicrosoftSignInError } from "./lib/microsoftGraph";
 import { onImportJobFinished } from "./lib/importJobs";
+import { linkJobOf, toPublic, madeForOf, namesOfJob } from "./lib/jobs/views";
+import { stopSlowTranscript } from "./lib/jobs/send";
+import { dispatchJob } from "./lib/jobs/dispatch";
 
 // A Convex document holds at most 1 MB, so a larger result is kept as its links only.
 const MAX_RESULT_CHARS = 700_000;
-
-/** What the browser may see: everything except the webhook token. */
-type Wait = Awaited<ReturnType<typeof waitReason>>;
-
-/** A video brought in from a pasted link, as the Jobs page names it; null for other jobs. */
-type LinkJob = { url: string; site: string; error: string | null } | null;
-
-/** The link a download job is bringing in, with its failure in plain words. */
-async function linkJobOf(ctx: QueryCtx, job: Doc<"jobs">): Promise<LinkJob> {
-  if (!job.linkImportId) return null;
-  const row = await ctx.db.get(job.linkImportId);
-  if (!row) return null;
-  return { url: row.url, site: siteOf(row.url), error: shownFailure(row.error ?? null) };
-}
-
-function toPublic(job: Doc<"jobs">, wait: Wait = null, link: LinkJob = null) {
-  return {
-    // Why a job not yet sent is still waiting, when it is.
-    waiting: job.status === "queued" && job.dispatchedAt === undefined ? wait : null,
-    _id: job._id,
-    _creationTime: job._creationTime,
-    stepId: job.stepId,
-    input: job.input,
-    status: job.status,
-    result: job.result,
-    outputs: job.outputs,
-    // A link's download never shows the downloader's own words (links.ts failureWords).
-    error: link && job.status === "failed" ? (link.error ?? COULD_NOT_BRING_IN) : job.error,
-    startedAt: job.startedAt,
-    finishedAt: job.finishedAt,
-    // Set for a video brought in from a pasted link: named by its site on the Jobs page.
-    link: link ? { url: link.url, site: link.site } : null,
-  };
-}
 
 /**
  * Runs one catalog step on the team's toolkit. The input is checked against the step's
@@ -119,18 +70,6 @@ export const run = mutation({
     return queued.jobId;
   },
 });
-
-/** What started a job that was not a step run by hand, for the Jobs page. */
-type MadeFor = "run" | "library" | "look" | "storyboard" | "preview";
-
-function madeForOf(job: Doc<"jobs">): MadeFor | null {
-  if (job.runStepId) return "run";
-  if (job.libraryItemId) return "library";
-  if (job.lookStudyId) return "look";
-  if (job.storyboardVideoId) return "storyboard";
-  if (job.tipPreviewId) return "preview";
-  return null;
-}
 
 /**
  * A team's most recent jobs, newest first. `show: "hand"` keeps only the steps someone ran
@@ -216,24 +155,6 @@ export const get = query({
 });
 
 /** Finished jobs that produced files, newest first: the outputs library. */
-/** Readable names for a job's files: as its run names them, or else as a step run by hand. */
-async function namesOfJob(
-  ctx: QueryCtx,
-  job: Doc<"jobs">,
-): Promise<{ names: Record<string, string>; stepName: string | null }> {
-  const step = job.runStepId ? await ctx.db.get(job.runStepId) : null;
-  const run = step ? await ctx.db.get(step.runId) : null;
-  if (!step || !run) return { names: handOutputNames(job), stepName: null };
-  const names = outputNamesOf(run, [step]);
-  // The step as it is named in the automation ("Caption TikTok clips"), not the toolkit
-  // request it was sent as.
-  const node = (run.nodes as { id: string; stepId?: string; label?: string }[]).find(
-    (candidate) => candidate.id === step.nodeId,
-  );
-  const stepName =
-    node?.label?.trim() || (node?.stepId ? (getStep(node.stepId)?.title ?? null) : null);
-  return { names: { ...handOutputNames(job), ...names }, stepName };
-}
 
 export const outputs = query({
   args: { organizationId: v.string() },
@@ -295,179 +216,10 @@ export const loadForDispatch = internalQuery({
   },
 });
 
-/**
- * A job bringing in a Zoom recording gets the sign-in the toolkit sends to Zoom only now,
- * as it is sent, so the token is never stored with the job.
- */
-async function withZoomSignIn(ctx: ActionCtx, job: Doc<"jobs">, input: unknown): Promise<unknown> {
-  if (!input || typeof input !== "object") return input;
-  if (job.zoomImportId) {
-    return { ...input, download_headers: await downloadHeadersFor(ctx, job.zoomImportId) };
-  }
-  // Likewise a Google Meet recording, fetched from the organizer's Drive.
-  if (job.googleMeetImportId) {
-    return {
-      ...input,
-      download_headers: await googleMeetDownloadHeaders(ctx, job.googleMeetImportId),
-    };
-  }
-  // Likewise a file from a watched Google Drive folder.
-  if (job.googleDriveImportId) {
-    return {
-      ...input,
-      download_headers: await googleDriveDownloadHeaders(ctx, job.googleDriveImportId),
-    };
-  }
-  return input;
-}
-
-/**
- * A job bringing in a Teams recording gets a fresh OneDrive download link only now, as
- * it is sent: the link works without a sign-in for a short while, so it is never kept.
- */
-async function withMicrosoftLink(
-  ctx: ActionCtx,
-  job: Doc<"jobs">,
-  input: unknown,
-): Promise<unknown> {
-  if (!input || typeof input !== "object") return input;
-  if (job.microsoftImportId) {
-    return { ...input, file_url: await downloadUrlFor(ctx, job.microsoftImportId) };
-  }
-  // Likewise a file from a watched Dropbox folder: a four-hour link, never kept.
-  if (job.dropboxImportId) {
-    return { ...input, file_url: await dropboxDownloadUrlFor(ctx, job.dropboxImportId) };
-  }
-  // And a file from a watched OneDrive folder: a short-lived link, never kept.
-  if (job.oneDriveImportId) {
-    return { ...input, file_url: await oneDriveDownloadUrlFor(ctx, job.oneDriveImportId) };
-  }
-  return input;
-}
-
-/**
- * A download from a video site gets the team's cookies for that site (Site Sign-Ins) only
- * now, as it is sent, unless the step was given cookies of its own.
- */
-async function withVideoCookies(
-  ctx: ActionCtx,
-  job: Doc<"jobs">,
-  input: unknown,
-): Promise<unknown> {
-  if (job.stepId !== "media-download" || !input || typeof input !== "object") return input;
-  if ((input as { cookie?: unknown }).cookie) return input;
-  const url = (input as { media_url?: unknown }).media_url;
-  if (typeof url !== "string") return input;
-  const cipher: string | null = await ctx.runQuery(internal.videoCookies.forJob, {
-    organizationId: job.organizationId,
-    url,
-  });
-  return cipher ? { ...input, cookie: await decryptSecret(cipher) } : input;
-}
-
 /** Sends the job to the toolkit and asks it to post the result back to our webhook. */
 export const dispatch = internalAction({
   args: { jobId: v.id("jobs") },
-  handler: async (ctx, args) => {
-    const loaded = await ctx.runQuery(internal.jobs.loadForDispatch, { jobId: args.jobId });
-    if (!loaded) return;
-    const { job, connection, words, spelling } = loaded;
-    const step = getStep(job.stepId);
-    if (!step) {
-      await ctx.runMutation(internal.jobs.finish, {
-        jobId: job._id,
-        ok: false,
-        error: "This step is no longer in the catalog.",
-        permanent: true,
-      });
-      return;
-    }
-
-    const webhookUrl = new URL("/toolkit/webhook", process.env.CONVEX_SITE_URL);
-    webhookUrl.searchParams.set("job", job._id);
-    webhookUrl.searchParams.set("token", job.webhookToken);
-
-    try {
-      const answer = (await callStep(
-        { baseUrl: connection.baseUrl, apiKey: await decryptSecret(connection.apiKeyCipher) },
-        step,
-        await withVideoCookies(
-          ctx,
-          job,
-          await withMicrosoftLink(
-            ctx,
-            job,
-            await withZoomSignIn(
-              ctx,
-              job,
-              await withUploadLinks(ctx, job.organizationId, job.input),
-            ),
-          ),
-        ),
-        {
-          webhookUrl: webhookUrl.toString(),
-          id: job._id,
-          signal: AbortSignal.timeout(120_000),
-          words: words && joinEachWords(words),
-          spelling,
-        },
-      )) as { code?: number; job_id?: string; response?: unknown; message?: string } | null;
-
-      if (job.sharedToolkit) await ctx.runMutation(internal.toolkitHealth.sharedWentFine, {});
-      if (answer?.code === 200 && answer.response !== undefined) {
-        // Some endpoints answer straight away instead of queueing.
-        await ctx.runMutation(internal.jobs.finish, {
-          jobId: job._id,
-          ok: true,
-          result: answer.response,
-        });
-      } else {
-        await ctx.runMutation(internal.jobs.markRunning, {
-          jobId: job._id,
-          toolkitJobId: answer?.job_id ?? null,
-        });
-      }
-    } catch (error) {
-      const message =
-        error instanceof ToolkitError
-          ? `The toolkit ${isTransientStatus(error.status) ? "was not ready for" : "refused"} the job (HTTP ${error.status}). ${error.body.slice(0, 300)}`
-          : error instanceof UploadLinkError ||
-              error instanceof StepSetupError ||
-              error instanceof ZoomSignInError ||
-              error instanceof GoogleSignInError ||
-              error instanceof MicrosoftSignInError ||
-              error instanceof DropboxSignInError ||
-              error instanceof DriveSignInError ||
-              error instanceof OneDriveSignInError
-            ? error.message
-            : "The toolkit could not be reached.";
-      // A request the toolkit refuses, or a file that is gone, fails the same way every
-      // time. A toolkit that is busy, restarting or out of reach may be back shortly.
-      const permanent =
-        error instanceof ToolkitError
-          ? !isTransientStatus(error.status)
-          : error instanceof UploadLinkError ||
-            error instanceof StepSetupError ||
-            error instanceof ZoomSignInError ||
-            error instanceof GoogleSignInError ||
-            error instanceof MicrosoftSignInError ||
-            error instanceof DropboxSignInError ||
-            error instanceof DriveSignInError ||
-            error instanceof OneDriveSignInError;
-      // A shared toolkit that is busy or out of reach gets less sent to it for a while.
-      const toolkitTrouble =
-        error instanceof ToolkitError ? isTransientStatus(error.status) : !permanent;
-      if (job.sharedToolkit && toolkitTrouble) {
-        await ctx.runMutation(internal.toolkitHealth.sharedTrouble, {});
-      }
-      await ctx.runMutation(internal.jobs.finish, {
-        jobId: job._id,
-        ok: false,
-        error: message,
-        permanent,
-      });
-    }
-  },
+  handler: (ctx, args) => dispatchJob(ctx, args),
 });
 
 export const markRunning = internalMutation({
@@ -700,33 +452,6 @@ export const checkLate = internalMutation({
     }
   },
 });
-
-/**
- * A library file's transcript that has run past its limit for the video's length
- * (transcriptLimitMs) is stopped, even while the toolkit still says it is running: a slow
- * or busy server once kept a 64-minute video "running" for four hours. Returns whether it
- * was stopped.
- */
-async function stopSlowTranscript(
-  ctx: MutationCtx,
-  job: Doc<"jobs">,
-  now: number,
-): Promise<boolean> {
-  if (job.stepId !== "media-transcribe" || !job.libraryItemId) return false;
-  const since = job.startedAt ?? job.dispatchedAt;
-  if (since === null || since === undefined) return false;
-  // Cheap first: no video is allowed under the shortest limit.
-  if (now - since < TRANSCRIPT_MIN_MS) return false;
-  const item = await ctx.db.get(job.libraryItemId);
-  const duration = item?.details?.duration ?? null;
-  if (now - since < transcriptLimitMs(duration)) return false;
-  await ctx.scheduler.runAfter(0, internal.jobs.finish, {
-    jobId: job._id,
-    ok: false,
-    error: transcriptTooSlowError(now - since, duration),
-  });
-  return true;
-}
 
 export const loadForAsking = internalQuery({
   args: { jobId: v.id("jobs") },

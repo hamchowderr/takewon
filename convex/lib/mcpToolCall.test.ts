@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ActionCtx } from "../_generated/server";
-import { ToolSaid } from "./mcpServer";
+import { ToolSaid } from "./mcp/types";
 import { type McpTool, toolCall, toolIn } from "./mcpToolCall";
 
 const CONTEXT = { forms: false, tasks: false, apps: false, answers: {} };

@@ -9,7 +9,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { accessTokenFor, DriveSignInError } from "./googleDrive";
+import { accessTokenFor, DriveSignInError } from "./lib/googleDriveApp/tokens";
 import { isMember, requireMember } from "./lib/authz";
 import { runToSend, sendSwitch, setSendSwitch } from "./lib/driveSend";
 import { bucketOf, presign, storageConnection } from "./lib/bucket";

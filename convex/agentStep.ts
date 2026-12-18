@@ -38,8 +38,8 @@ export { fileNames };
 import { wordsFor } from "./lib/moments";
 import { fileKindOf } from "./lib/packages";
 import { brandOfRun } from "./lib/queue";
-import { publishedTeamAgent } from "./teamAgent";
-import { answerCost } from "./moments";
+import { publishedTeamAgent } from "./lib/teamAgent/content";
+import { answerCost } from "./lib/moments/ask";
 import { signAgentToken } from "./reviewAgent";
 import { stepAt } from "./lib/runSteps";
 

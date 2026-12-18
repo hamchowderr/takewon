@@ -1,22 +1,15 @@
 import {
-  type AiUsage,
   type AutomationEdge,
   type AutomationNode,
-  costOfUsage,
   crowdedStretches,
-  guessCost,
   momentSettings,
   sourceKey,
-  type Word,
-  wordsFromSegments,
   businessText,
 } from "@takewon/automation-core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { FunctionReturnType } from "convex/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
-  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -24,23 +17,16 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { advance, bookAgentRetry } from "./lib/runner";
-import {
-  heardFrom,
-  joinWords,
-  keepWords,
-  MAX_WORDS,
-  screenMapOf,
-  splitWords,
-  wordsFor,
-} from "./lib/moments";
+import { heardFrom, screenMapOf, splitWords, wordsFor } from "./lib/moments";
 import { finishPicking } from "./lib/pickFinish";
-import { carriedOutByOf, isPickKind, type PickStep, pickQuestion } from "./lib/pickAsk";
+import { carriedOutByOf, isPickKind, type PickStep } from "./lib/pickAsk";
 import { motionPlanOf } from "./lib/motion";
 import { briefOf, startingItemOf } from "./lib/library";
 import { startingFileName } from "./lib/outputs";
-import { signAgentToken } from "./reviewAgent";
 import { failStep } from "./lib/runNodes";
 import { stepAt, stepsByNode } from "./lib/runSteps";
+import { PickError, mayPass, postToAgent, answerCost } from "./lib/moments/ask";
+import { pickQuestions, savedAnswersOf, guessOf, batchOff, answerAll } from "./lib/moments/pick";
 
 /**
  * The "pick" stage of the Best Moments and Chapters steps (see lib/moments.ts): gets each
@@ -57,15 +43,10 @@ import { stepAt, stepsByNode } from "./lib/runSteps";
  *   way.
  */
 
-// The model reads a long transcript; give it time.
-const AGENT_TIMEOUT_MS = 240_000;
-const WORDS_FILE_TIMEOUT_MS = 60_000;
-const WORDS_FILE_LIMIT = 50_000_000;
 // A batch is usually answered within minutes; Anthropic gives up on one after 24 hours.
 const FIRST_CHECK_MS = 60_000;
 const LONGEST_CHECK_GAP_MS = 15 * 60_000;
 const BATCH_GIVE_UP_MS = 25 * 60 * 60_000;
-const MAX_BATCH = 20;
 // Saved answers are forgotten after this long.
 const ANSWER_DAYS = 30;
 
@@ -361,179 +342,6 @@ export const endBatch = internalMutation({
   },
 });
 
-/** The words in a toolkit transcript file of segments with word timestamps. */
-export async function readWordsFile(url: string): Promise<Word[] | null> {
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(WORDS_FILE_TIMEOUT_MS) });
-    if (!response.ok) return null;
-    const length = Number(response.headers.get("content-length") ?? 0);
-    if (length > WORDS_FILE_LIMIT) return null;
-    return wordsFromSegments(await response.json());
-  } catch {
-    return null;
-  }
-}
-
-export class PickError extends Error {}
-
-/**
- * The agent could not answer this time (busy, out of reach, or an empty answer): the
- * step tries again later, on the team's retries, before it fails.
- */
-export class AgentBusyError extends PickError {}
-
-/** Whether a failure in asking the agent may pass if the step tries again. */
-export function mayPass(error: unknown): boolean {
-  return error instanceof AgentBusyError || !(error instanceof PickError);
-}
-
-/**
- * A video's words: kept from before, or read from what "listen" heard and kept for next
- * time. Throws a PickError with a plain reason when there are none.
- */
-export async function wordsOfVideo(
-  ctx: ActionCtx,
-  organizationId: string,
-  video: {
-    url: string;
-    duration: number;
-    /** Kept words, split by `splitWords`. */
-    words: Word[][] | null;
-    segments: unknown;
-    wordsFile: string | null;
-  },
-): Promise<Word[]> {
-  let words: Word[] | null = video.words ? joinWords(video.words) : null;
-  if (!words) {
-    words =
-      (Array.isArray(video.segments) ? wordsFromSegments(video.segments) : null) ??
-      (video.wordsFile ? await readWordsFile(video.wordsFile) : null);
-    if (!words) throw new PickError("Could not read the transcript the toolkit made.");
-    if (words.length === 0) throw new PickError("No speech was heard in the video.");
-    words = words.slice(0, MAX_WORDS);
-    await keepWords(ctx, {
-      organizationId,
-      source: video.url,
-      duration: video.duration || words[words.length - 1].end,
-      words,
-    });
-  }
-  if (words.length === 0) throw new PickError("No speech was heard in the video.");
-  return words;
-}
-
-/** The question's SHA-256, which its saved answer is kept under. */
-async function questionKey(body: Record<string, unknown>): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(JSON.stringify(body)),
-  );
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/** A signed POST to the agent server, or null when it is not set up or not reachable. */
-async function postToAgent(
-  path: string,
-  body: unknown,
-  askedBy: string,
-  timeoutMs = 60_000,
-): Promise<Response | null> {
-  const url = process.env.AGENT_URL;
-  const secret = process.env.MASTRA_JWT_SECRET;
-  if (!url || !secret) return null;
-  try {
-    return await fetch(new URL(path, url), {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${await signAgentToken(secret, askedBy)}`,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch {
-    return null;
-  }
-}
-
-/** Sends the questions as one batch. Returns its id, or null to ask the usual way. */
-async function sendBatch(
-  questions: { key: string; body: Record<string, unknown> }[],
-  askedBy: string,
-  organizationId: string,
-): Promise<string | null> {
-  if (questions.length === 0 || questions.length > MAX_BATCH) return null;
-  const response = await postToAgent(
-    "/takewon/moments/batch",
-    { organizationId, requests: questions.map(({ key, body }) => ({ id: key, request: body })) },
-    askedBy,
-  );
-  if (!response?.ok) return null;
-  const result = (await response.json().catch(() => null)) as { batchId?: unknown } | null;
-  return typeof result?.batchId === "string" ? result.batchId : null;
-}
-
-/** What the agent server says an answer used, read leniently. */
-export function usageOf(value: unknown): AiUsage {
-  const usage = (value ?? {}) as Record<string, unknown>;
-  const n = (key: string) => (typeof usage[key] === "number" ? (usage[key] as number) : 0);
-  return {
-    inputTokens: n("inputTokens"),
-    outputTokens: n("outputTokens"),
-    cacheReadTokens: n("cacheReadTokens"),
-    cacheWriteTokens: n("cacheWriteTokens"),
-  };
-}
-
-/** What one answer cost, from what the agent server reported with it, in micros. */
-export function answerCost(result: { usage?: unknown; model?: unknown }, batch = false): number {
-  // No model named: priced as the dearest, so the run's limit still holds.
-  const model = typeof result.model === "string" ? result.model : "";
-  return costOfUsage(model, usageOf(result.usage), batch);
-}
-
-/**
- * Asks the agent server's model to pick from one transcript. Returns its answer as text,
- * and what it cost in millionths of a dollar.
- */
-async function askModel(
-  body: Record<string, unknown>,
-  askedBy: string,
-  organizationId: string,
-): Promise<{ answer: string; cost: number }> {
-  const url = process.env.AGENT_URL;
-  const secret = process.env.MASTRA_JWT_SECRET;
-  if (!url || !secret) {
-    throw new PickError(
-      "The agent is not set up on this dashboard yet, and it is what picks. Whoever runs the dashboard sets AGENT_URL and MASTRA_JWT_SECRET for Convex.",
-    );
-  }
-  let response: Response;
-  try {
-    response = await fetch(new URL("/takewon/moments", url), {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${await signAgentToken(secret, askedBy)}`,
-      },
-      // The team, so the agent server uses the team's own Anthropic key when it has one.
-      body: JSON.stringify({ ...body, organizationId }),
-      signal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
-    });
-  } catch {
-    throw new AgentBusyError("The agent could not be reached to pick.");
-  }
-  const result = (await response.json().catch(() => null)) as {
-    answer?: unknown;
-    usage?: unknown;
-    model?: unknown;
-  } | null;
-  if (!response.ok || typeof result?.answer !== "string" || result.answer.trim() === "") {
-    throw new AgentBusyError("The agent did not answer when asked to pick.");
-  }
-  return { answer: result.answer, cost: answerCost(result) };
-}
-
 /**
  * The pick itself: words for each video, then one question to the model per video,
  * answered from a saved answer, a batch (unattended runs) or the model straight away.
@@ -580,87 +388,6 @@ export const pick = internalAction({
     }
   },
 });
-
-type LoadedPick = NonNullable<FunctionReturnType<typeof internal.moments.loadPick>>;
-type Question = { url: string; key: string; body: Record<string, unknown> };
-
-/** One question per video, each kept under its key for a saved answer. */
-async function pickQuestions(ctx: ActionCtx, loaded: LoadedPick): Promise<Question[]> {
-  const questions: Question[] = [];
-  for (const video of loaded.videos) {
-    const words = await wordsOfVideo(ctx, loaded.organizationId, video);
-    if (words.length === 0) throw new PickError("No speech was heard in the video.");
-    const body = pickQuestion(loaded, video, words);
-    questions.push({ url: video.url, key: await questionKey(body), body });
-  }
-  return questions;
-}
-
-/** Answers kept from the same questions asked before, by key. */
-async function savedAnswersOf(ctx: ActionCtx, organizationId: string, questions: Question[]) {
-  const saved = await ctx.runQuery(internal.moments.savedAnswers, {
-    organizationId,
-    questions: questions.map(({ key }) => key),
-  });
-  return new Map(saved.map(({ question, answer }) => [question, answer]));
-}
-
-function guessOf(questions: Question[], batching: boolean) {
-  return questions.reduce(
-    (sum, { body }) => sum + guessCost("", JSON.stringify(body).length, batching),
-    0,
-  );
-}
-
-/** Sends the questions as one batch; false when the agent server cannot batch them. */
-async function batchOff(
-  ctx: ActionCtx,
-  runStepId: Id<"runSteps">,
-  loaded: LoadedPick,
-  unanswered: Question[],
-) {
-  const batchId = await sendBatch(unanswered, loaded.askedBy, loaded.organizationId);
-  if (!batchId) return false;
-  await ctx.runMutation(internal.moments.waitForBatch, {
-    runStepId,
-    organizationId: loaded.organizationId,
-    batchId,
-  });
-  return true;
-}
-
-/** Each video's answer: saved, or asked now and saved; what was asked is settled. */
-async function answerAll(
-  ctx: ActionCtx,
-  runStepId: Id<"runSteps">,
-  loaded: LoadedPick,
-  questions: Question[],
-  saved: Map<string, string>,
-) {
-  // What the answers asked this time really cost, in micros.
-  let spent = 0;
-  const answers: { url: string; answer: string; key: string }[] = [];
-  try {
-    for (const question of questions) {
-      let answer = saved.get(question.key);
-      if (answer === undefined) {
-        const asked = await askModel(question.body, loaded.askedBy, loaded.organizationId);
-        answer = asked.answer;
-        spent += asked.cost;
-        await ctx.runMutation(internal.moments.saveAnswers, {
-          organizationId: loaded.organizationId,
-          answers: [{ question: question.key, answer }],
-        });
-      }
-      answers.push({ url: question.url, answer, key: question.key });
-    }
-  } finally {
-    if (questions.some(({ key }) => !saved.has(key))) {
-      await ctx.runMutation(internal.aiSpend.settle, { runStepId, micros: spent });
-    }
-  }
-  return answers;
-}
 
 /** Looks for a batch's answers; saves them and picks again once they are in. */
 export const checkBatch = internalAction({

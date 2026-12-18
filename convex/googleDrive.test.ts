@@ -240,7 +240,7 @@ describe("connecting Google Drive", () => {
     const [row] = await setup.t.run((ctx) => ctx.db.query("googleDriveConnections").collect());
     await setup.t.run((ctx) => ctx.db.patch(row._id, { expiresAt: Date.now() }));
     refreshWorks = false;
-    const { accessTokenFor } = await import("./googleDrive");
+    const { accessTokenFor } = await import("./lib/googleDriveApp/tokens");
     await expect(setup.t.action(async (ctx) => await accessTokenFor(ctx, row._id))).rejects.toThrow(
       "Connect Google Drive again",
     );

@@ -1,278 +1,29 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { grantedAll, GOOGLE_MEET_SCOPES, meetingTitle } from "./lib/googleMeet";
-import { addPerson, addTeam, backend } from "./test.setup";
-import { connectToolkit } from "./test.toolkit";
-
-// Google Meet recordings brought in by themselves: a member connects their Google account
-// from Settings, the dashboard asks Meet every few minutes for recordings that finished
-// saving to Drive, and the team's toolkit streams each file from Drive into the team's
-// folder, where it becomes an upload like any other.
-
-const G = "https://google.test";
-
-type GoogleUser = { sub: string; email: string; name: string };
-let codes: Record<string, GoogleUser> = {};
-let granted = GOOGLE_MEET_SCOPES.join(" ");
-let refreshes = 0;
-let refreshWorks = true;
-let revoked: string[] = [];
-let toolkitCalls: { url: string; body: Record<string, unknown> }[] = [];
-let conferenceFilters: string[] = [];
-let conferences: { name: string; startTime: string; endTime?: string }[] = [];
-let recordings: Record<string, unknown[]> = {};
-let driveFiles: Record<string, Record<string, unknown>> = {};
-let driveLists: URLSearchParams[] = [];
-// Any request to Google Calendar: there should never be one.
-let calendarAsks: string[] = [];
-const PICTURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
-
-const refused = () => new Response("no", { status: 401 });
-
-/** Google's token requests: a code for tokens, or the refresh token for a new access token. */
-function tokenAnswer(form: URLSearchParams) {
-  if (
-    form.get("client_id") !== "google-client-id" ||
-    form.get("client_secret") !== "google-client-secret"
-  ) {
-    return Response.json({ error: "invalid_client" }, { status: 401 });
-  }
-  if (form.get("grant_type") === "refresh_token") {
-    if (!refreshWorks || form.get("refresh_token") !== "refresh-1") {
-      return Response.json({ error: "invalid_grant" }, { status: 400 });
-    }
-    refreshes++;
-    // Google keeps the same refresh token and sends none back.
-    return Response.json({ access_token: `access-renewed-${refreshes}`, expires_in: 3599 });
-  }
-  const code = form.get("code") ?? "";
-  if (!codes[code] || form.get("redirect_uri") !== "https://site.test/google-meet/callback") {
-    return Response.json({ error: "invalid_grant" }, { status: 400 });
-  }
-  return Response.json({
-    access_token: `access-${code}`,
-    refresh_token: "refresh-1",
-    expires_in: 3599,
-    scope: granted,
-  });
-}
-
-const isMine = (file: Record<string, unknown>) =>
-  Boolean((file.owners as { me?: boolean }[] | undefined)?.some((owner) => owner.me));
-
-/** Narrows to the person's own files, or to files others own, as the query asks. */
-function ownedAsAsked(q: string, file: Record<string, unknown>) {
-  if (q.includes("not 'me' in owners")) return !isMine(file);
-  if (q.includes("'me' in owners")) return isMine(file);
-  return true;
-}
-
-/** Drive lists the videos Meet made, newest first, a page at a time. */
-function driveList(url: URL) {
-  driveLists.push(url.searchParams);
-  const size = Number(url.searchParams.get("pageSize"));
-  const from = Number(url.searchParams.get("pageToken") ?? 0);
-  const q = url.searchParams.get("q") ?? "";
-  const after = /createdTime > '([^']+)'/.exec(q)?.[1];
-  const all = Object.values(driveFiles)
-    .filter((one) => String(one.mimeType).startsWith("video/") && !one.trashed)
-    .filter((one) => ownedAsAsked(q, one))
-    .filter((one) => !after || String(one.createdTime) > after)
-    .sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
-  return Response.json({
-    files: all.slice(from, from + size),
-    ...(from + size < all.length ? { nextPageToken: String(from + size) } : {}),
-  });
-}
-
-/** One Meet recording, by its name. */
-function oneRecording(name: string) {
-  const found = Object.values(recordings)
-    .flat()
-    .find((one) => (one as { name: string }).name === name);
-  return found ? Response.json(found) : new Response("no", { status: 404 });
-}
-
-/** Meet, Drive and Calendar, once signed in: [pattern on the path, answer]. */
-const SIGNED_IN: [RegExp, (url: URL, match: RegExpExecArray) => Response][] = [
-  [
-    /^\/v2\/conferenceRecords$/,
-    (url) => {
-      conferenceFilters.push(url.searchParams.get("filter") ?? "");
-      return Response.json({ conferenceRecords: conferences });
-    },
-  ],
-  [
-    /^\/v2\/(conferenceRecords\/[^/]+)\/recordings$/,
-    (_, match) => Response.json({ recordings: recordings[match[1]] ?? [] }),
-  ],
-  [/^\/v2\/(conferenceRecords\/[^/]+\/recordings\/[^/]+)$/, (_, match) => oneRecording(match[1])],
-  [/^\/drive\/v3\/files$/, driveList],
-  [
-    /^\/drive\/v3\/files\/([^/]+)$/,
-    (_, match) =>
-      driveFiles[match[1]]
-        ? Response.json(driveFiles[match[1]])
-        : new Response("no", { status: 404 }),
-  ],
-  [
-    /^\/calendar\//,
-    (url) => {
-      calendarAsks.push(url.pathname);
-      return new Response("no", { status: 403 });
-    },
-  ],
-  [/^\/thumb\/([^/]+)$/, () => new Response(PICTURE, { headers: { "content-type": "image/png" } })],
-];
-
-/** Google before signing in: tokens, signing out and who you are. */
-function accountAnswer(url: URL, init: RequestInit | undefined, bearer: string) {
-  if (url.href === `${G}/token`) return tokenAnswer(new URLSearchParams(String(init?.body ?? "")));
-  if (url.href === `${G}/revoke`) {
-    revoked.push(new URLSearchParams(String(init?.body ?? "")).get("token") ?? "");
-    return Response.json({});
-  }
-  if (url.href === `${G}/v1/userinfo`) {
-    const code = bearer.replace("access-", "");
-    return codes[code] ? Response.json(codes[code]) : refused();
-  }
-  return null;
-}
-
-/** Google and the toolkit, as the backend reaches them. */
-async function googleFetch(input: string | URL, init?: RequestInit) {
-  const url = new URL(String(input));
-  const bearer = String(new Headers(init?.headers).get("authorization")).replace("Bearer ", "");
-  const account = accountAnswer(url, init, bearer);
-  if (account) return account;
-  if (!bearer.startsWith("access-") && url.origin === G) return refused();
-  for (const [pattern, answer] of SIGNED_IN) {
-    const match = pattern.exec(url.pathname);
-    if (match) return answer(url, match);
-  }
-  if (url.href.startsWith("https://toolkit.example/")) {
-    toolkitCalls.push({ url: url.href, body: JSON.parse(String(init?.body ?? "{}")) });
-    return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
-  }
-  return new Response("unknown", { status: 404 });
-}
-
-beforeEach(() => {
-  // Work the backend schedules (the workpool, Google sign-out) waits for the test to run it,
-  // so none of it logs after the file's environment is gone.
-  vi.useFakeTimers({ toFake: ["setTimeout"] });
-  process.env.GOOGLE_MEET_CLIENT_ID = "google-client-id";
-  process.env.GOOGLE_MEET_CLIENT_SECRET = "google-client-secret";
-  process.env.GOOGLE_MEET_STAND_IN_URL = G;
-  process.env.CONVEX_SITE_URL = "https://site.test";
-  process.env.CONNECTIONS_SECRET = "a-test-secret-that-is-long-enough-1234";
-  codes = {};
-  granted = GOOGLE_MEET_SCOPES.join(" ");
-  refreshes = 0;
-  refreshWorks = true;
-  revoked = [];
-  toolkitCalls = [];
-  conferenceFilters = [];
-  conferences = [];
-  recordings = {};
-  driveFiles = {};
-  driveLists = [];
-  calendarAsks = [];
-  vi.stubGlobal("fetch", googleFetch);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-  for (const key of [
-    "GOOGLE_MEET_CLIENT_ID",
-    "GOOGLE_MEET_CLIENT_SECRET",
-    "GOOGLE_MEET_STAND_IN_URL",
-    "CONVEX_SITE_URL",
-  ]) {
-    delete process.env[key];
-  }
-});
-
-const JORDAN: GoogleUser = {
-  sub: "google-user-jordan",
-  email: "jordan@salthouse.test",
-  name: "Jordan Lee",
-};
-
-async function setUp({ toolkit = true } = {}) {
-  const t = backend();
-  const team = await addTeam(t, "Salt House");
-  const owner = await addPerson(t, "Jordan Lee", [team], "owner");
-  const member = await addPerson(t, "Maya Ortiz", [team], "member");
-  if (toolkit) await connectToolkit(t, team, owner.id);
-  return { t, team, owner, member };
-}
-
-/** Plays Google: the person signs in, and Google sends them back with a code. */
-async function comeBack(
-  t: ReturnType<typeof backend>,
-  startUrl: string,
-  code: string,
-  user: GoogleUser,
-) {
-  codes[code] = user;
-  const state = new URL(startUrl).searchParams.get("state");
-  const back = await t.fetch(`/google-meet/callback?code=${code}&state=${state}`, {
-    method: "GET",
-  });
-  expect(back.status).toBe(302);
-  return new URL(back.headers.get("location") ?? "").searchParams.get("meet");
-}
-
-async function connect(setup: Awaited<ReturnType<typeof setUp>>, user = JORDAN) {
-  const url = await setup.owner.as.mutation(api.googleMeet.startLink, {
-    organizationId: setup.team,
-  });
-  return await comeBack(setup.t, url, "c1", user);
-}
-
-const HOUR = 60 * 60 * 1000;
-
-/** A meeting that ended a while ago, with one recording Meet has finished saving. */
-function meetingEnded({
-  id = "conf-1",
-  file = "1kuceFZohVoCh6FulBHxwy6I15Ogpc4hP",
-  title = "Weekly Sync: Launch / Plan",
-  endedAgo = HOUR,
-  state = "FILE_GENERATED",
-} = {}) {
-  const end = Date.now() - endedAgo;
-  const start = end - 42 * 60 * 1000;
-  conferences.push({
-    name: `conferenceRecords/${id}`,
-    startTime: new Date(start).toISOString(),
-    endTime: new Date(end).toISOString(),
-  });
-  recordings[`conferenceRecords/${id}`] = [
-    {
-      name: `conferenceRecords/${id}/recordings/rec-${id}`,
-      state,
-      startTime: new Date(start).toISOString(),
-      endTime: new Date(end).toISOString(),
-      driveDestination: { file, exportUri: `https://drive.google.com/file/d/${file}/view` },
-    },
-  ];
-  // Meet puts the file in the organizer's Drive only once it has finished saving it.
-  if (state !== "FILE_GENERATED")
-    return { start, recordingName: `conferenceRecords/${id}/recordings/rec-${id}`, file };
-  driveFiles[file] = {
-    id: file,
-    owners: [{ displayName: "Owner", me: true }],
-    name: `${title} (2026-11-18 10:02 GMT-8) - Recording`,
-    size: "2000000",
-    mimeType: "video/mp4",
-    createdTime: new Date(end).toISOString(),
-    videoMediaMetadata: { durationMillis: String(42 * 60 * 1000) },
-  };
-  return { start, recordingName: `conferenceRecords/${id}/recordings/rec-${id}`, file };
-}
+import { addPerson, addTeam } from "./test.setup";
+import {
+  G,
+  refreshes,
+  revoked,
+  toolkitCalls,
+  conferenceFilters,
+  conferences,
+  driveFiles,
+  driveLists,
+  JORDAN,
+  setUp,
+  comeBack,
+  connect,
+  HOUR,
+  meetingEnded,
+  connectionOf,
+  connectedEarlier,
+  oldRecordingInDrive,
+  setGranted,
+  setRefreshWorks,
+} from "./googleMeet.testkit";
 
 describe("reading Google's answers", () => {
   test("the meeting's title comes from the name Meet gives the file in Drive", () => {
@@ -350,12 +101,12 @@ describe("connecting Google Meet", () => {
     expect(new URL(closed.headers.get("location")!).searchParams.get("meet")).toBe("cancelled");
 
     // The person unticked Drive on Google's page: nothing is kept, and Google is told.
-    granted = "openid email profile https://www.googleapis.com/auth/meetings.space.readonly";
+    setGranted("openid email profile https://www.googleapis.com/auth/meetings.space.readonly");
     expect(await connect(setup)).toBe("missing_access");
     expect(await setup.t.run((ctx) => ctx.db.query("googleMeetConnections").collect())).toEqual([]);
     expect(revoked).toEqual(["refresh-1"]);
 
-    granted = GOOGLE_MEET_SCOPES.join(" ");
+    setGranted(GOOGLE_MEET_SCOPES.join(" "));
     await connect(setup);
     const otherTeam = await addTeam(setup.t, "Other Studio");
     const stranger = await addPerson(setup.t, "Sam Park", [otherTeam]);
@@ -384,20 +135,6 @@ describe("connecting Google Meet", () => {
     expect(revoked).toEqual(["refresh-1"]);
   });
 });
-
-async function connectionOf(setup: Awaited<ReturnType<typeof setUp>>) {
-  const [row] = await setup.t.run((ctx) => ctx.db.query("googleMeetConnections").collect());
-  return row;
-}
-
-/** Connected a day ago, so meetings that ended in the last hours are new to the check. */
-async function connectedEarlier(setup: Awaited<ReturnType<typeof setUp>>) {
-  vi.useFakeTimers({ toFake: ["setTimeout"] });
-  await connect(setup);
-  const row = await connectionOf(setup);
-  await setup.t.run((ctx) => ctx.db.patch(row._id, { watchFrom: Date.now() - 24 * HOUR }));
-  return await connectionOf(setup);
-}
 
 describe("checking for finished recordings", () => {
   test("a recording Meet finished saving becomes an upload on its way, streamed by the toolkit", async () => {
@@ -494,7 +231,7 @@ describe("checking for finished recordings", () => {
     const setup = await setUp();
     const row = await connectedEarlier(setup);
     await setup.t.run((ctx) => ctx.db.patch(row._id, { expiresAt: Date.now() - 1000 }));
-    refreshWorks = false;
+    setRefreshWorks(false);
     meetingEnded();
     expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(0);
     const view = await setup.owner.as.query(api.googleMeet.forTeam, {
@@ -593,20 +330,6 @@ describe("the toolkit bringing a recording in", () => {
     expect(imports[0].jobId).not.toBe(job._id as Id<"jobs">);
   });
 });
-
-/** A Meet recording that sits in Drive only: Meet itself forgot the meeting long ago. */
-function oldRecordingInDrive(id: string, daysAgo: number, size = 3_000_000 + daysAgo) {
-  const saved = Date.now() - daysAgo * 24 * HOUR;
-  driveFiles[id] = {
-    id,
-    name: `Client Call ${daysAgo} - 2025/03/04 09:15 PST - Recording.mp4`,
-    size: String(size),
-    mimeType: "video/mp4",
-    createdTime: new Date(saved).toISOString(),
-    videoMediaMetadata: { durationMillis: String(30 * 60 * 1000) },
-  };
-  return { saved, size };
-}
 
 describe("past recordings", () => {
   test("finds every Meet recording in Drive in one go, long past 30 days, newest first", async () => {
@@ -778,181 +501,5 @@ describe("nothing comes in twice", () => {
     });
     const imports = await setup.t.run((ctx) => ctx.db.query("googleMeetImports").collect());
     expect(imports).toMatchObject([{ status: "importing" }]);
-  });
-});
-
-/** A Meet recording someone else organized, in their Drive, shared with the person. */
-function sharedWithMe(id: string, savedAgo: number, by = "Andrew Fink") {
-  driveFiles[id] = {
-    id,
-    name: "Tylan / Andrew - 2025/04/23 14:59 CDT - Recording",
-    size: String(4_000_000 + savedAgo / 1000),
-    mimeType: "video/mp4",
-    createdTime: new Date(Date.now() - savedAgo).toISOString(),
-    videoMediaMetadata: { durationMillis: String(21 * 60 * 1000) },
-    owners: [{ displayName: by, emailAddress: "andrew@example.test", me: false }],
-  };
-}
-
-describe("recordings shared with you", () => {
-  test("are listed with who shared them; your own are not marked", async () => {
-    const setup = await setUp();
-    await connect(setup);
-    oldRecordingInDrive("oldRecordingFile70", 70);
-    driveFiles.oldRecordingFile70.owners = [{ displayName: "Jordan Lee", me: true }];
-    sharedWithMe("sharedRecordingFile1", 400 * 24 * HOUR);
-    const found = await setup.owner.as.action(api.googleMeet.pastRecordings, {
-      organizationId: setup.team,
-    });
-    expect(found.recordings.map((one) => [one.topic, one.sharedBy])).toEqual([
-      ["Client Call 70", null],
-      ["Tylan / Andrew", "Andrew Fink"],
-    ]);
-    // Drive is asked who owns each file.
-    expect(driveLists[0].get("fields")).toContain("owners(displayName,emailAddress,me)");
-  });
-
-  test("switched on, the check also brings in ones shared since then, and only those", async () => {
-    const setup = await setUp();
-    const row = await connectedEarlier(setup);
-    await setup.owner.as.mutation(api.googleMeet.setIncludeShared, {
-      organizationId: setup.team,
-      includeShared: true,
-    });
-    const view = await setup.owner.as.query(api.googleMeet.forTeam, {
-      organizationId: setup.team,
-    });
-    expect(view?.me?.includeShared).toBe(true);
-    await setup.t.run((ctx) => ctx.db.patch(row._id, { sharedFrom: Date.now() - HOUR }));
-    sharedWithMe("sharedRecordingNew1", 10 * 60 * 1000);
-    sharedWithMe("sharedRecordingOld1", 3 * HOUR);
-    // The person's own new recording comes through the check for their own, once.
-    oldRecordingInDrive("ownRecordingFile1", 0);
-    driveFiles.ownRecordingFile1.owners = [{ displayName: "Jordan Lee", me: true }];
-
-    expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(2);
-    expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(0);
-    const uploads = await setup.t.run((ctx) => ctx.db.query("uploads").collect());
-    expect(uploads).toHaveLength(2);
-    expect(uploads.map((one) => one.fileName)).toContainEqual(
-      expect.stringMatching(/^Tylan Andrew \d{4}-\d{2}-\d{2}\.mp4$/),
-    );
-    expect(driveLists.at(-1)?.get("q")).toMatch(/and not 'me' in owners and createdTime > '/);
-
-    // Connecting again keeps it on.
-    await connect(setup);
-    expect((await connectionOf(setup)).sharedFrom).toBeDefined();
-  });
-
-  test("switched off (the default), the check does not look for shared ones at all", async () => {
-    const setup = await setUp();
-    const row = await connectedEarlier(setup);
-    sharedWithMe("sharedRecordingNew2", 60 * 1000);
-    expect(await setup.t.action(internal.googleMeet.checkOne, { connectionId: row._id })).toBe(0);
-    expect(driveLists.map((one) => one.get("q"))).not.toContainEqual(
-      expect.stringContaining("not 'me' in owners"),
-    );
-    await setup.owner.as.mutation(api.googleMeet.setIncludeShared, {
-      organizationId: setup.team,
-      includeShared: true,
-    });
-    await setup.owner.as.mutation(api.googleMeet.setIncludeShared, {
-      organizationId: setup.team,
-      includeShared: false,
-    });
-    expect((await connectionOf(setup)).sharedFrom).toBeUndefined();
-    await expect(
-      setup.member.as.mutation(api.googleMeet.setIncludeShared, {
-        organizationId: setup.team,
-        includeShared: true,
-      }),
-    ).rejects.toThrow(/Connect your Google account/);
-  });
-});
-
-/** A recording of a call with no title: Meet names its file after the meeting code. */
-function codeNamedInDrive(id: string, code: string, daysAgo: number) {
-  const saved = Date.now() - daysAgo * 24 * HOUR;
-  driveFiles[id] = {
-    id,
-    name: `${code} (2026-10-28 12:40 GMT-7) - Recording`,
-    size: String(5_000_000 + daysAgo),
-    mimeType: "video/mp4",
-    createdTime: new Date(saved).toISOString(),
-    videoMediaMetadata: { durationMillis: String(40 * 60 * 1000) },
-  };
-  return saved - 40 * 60 * 1000;
-}
-
-describe("recordings of calls with no title", () => {
-  test("keep Meet's meeting code as their name, and no calendar is read", async () => {
-    const setup = await setUp();
-    // An account that still carries a calendar grant from before changes nothing.
-    granted = `${GOOGLE_MEET_SCOPES.join(" ")} https://www.googleapis.com/auth/calendar.events.owned.readonly`;
-    expect(await connect(setup)).toBe("connected");
-    expect(grantedAll(granted)).toBe(true);
-    expect((await connectionOf(setup)).calendar).toBeUndefined();
-    codeNamedInDrive("codeNamedFileA1", "yhf-hxfg-gcu", 20);
-    oldRecordingInDrive("oldRecordingFile30", 30);
-
-    const found = await setup.owner.as.action(api.googleMeet.pastRecordings, {
-      organizationId: setup.team,
-    });
-    expect(found).not.toHaveProperty("names");
-    expect(found.recordings.map((one) => one.topic)).toEqual(["yhf-hxfg-gcu", "Client Call 30"]);
-
-    await setup.owner.as.action(api.googleMeet.bringIn, {
-      organizationId: setup.team,
-      driveFileIds: ["codeNamedFileA1"],
-    });
-    const uploads = await setup.t.run((ctx) => ctx.db.query("uploads").collect());
-    expect(uploads.map((one) => one.fileName)).toEqual([
-      expect.stringMatching(/^yhf-hxfg-gcu \d{4}-\d{2}-\d{2}\.mp4$/),
-    ]);
-    expect(calendarAsks).toEqual([]);
-  });
-});
-
-describe("pictures of recordings", () => {
-  test("Drive's picture of each recording comes back to show, or nothing when it has none", async () => {
-    const setup = await setUp();
-    await connect(setup);
-    oldRecordingInDrive("oldRecordingFile50", 50);
-    oldRecordingInDrive("oldRecordingFile51", 51);
-    driveFiles.oldRecordingFile50.thumbnailLink = `${G}/thumb/oldRecordingFile50`;
-    const pictures = await setup.owner.as.action(api.googleMeet.thumbnails, {
-      organizationId: setup.team,
-      driveFileIds: ["oldRecordingFile50", "oldRecordingFile51", "../nope"],
-    });
-    expect(pictures).toEqual([
-      {
-        driveFileId: "oldRecordingFile50",
-        picture: `data:image/png;base64,${btoa(String.fromCharCode(...PICTURE))}`,
-      },
-      { driveFileId: "oldRecordingFile51", picture: null },
-      { driveFileId: "../nope", picture: null },
-    ]);
-    await expect(
-      setup.member.as.action(api.googleMeet.thumbnails, {
-        organizationId: setup.team,
-        driveFileIds: ["oldRecordingFile50"],
-      }),
-    ).rejects.toThrow(/Connect your Google account/);
-  });
-});
-
-describe("shared recordings in Uploads", () => {
-  test("a shared recording brought over says who shared it", async () => {
-    const setup = await setUp();
-    await connect(setup);
-    sharedWithMe("sharedRecordingFile9", 30 * 24 * HOUR, "Pat Rivera");
-    await setup.owner.as.action(api.googleMeet.bringIn, {
-      organizationId: setup.team,
-      driveFileIds: ["sharedRecordingFile9"],
-    });
-    const listed = await setup.owner.as.query(api.storage.listUploads, {
-      organizationId: setup.team,
-    });
-    expect(listed.map((one) => one.sharedBy)).toEqual(["Pat Rivera"]);
   });
 });

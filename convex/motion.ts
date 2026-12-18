@@ -6,7 +6,7 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 import { finishPlacing, isPlaceKind } from "./lib/motion";
 import { heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
 import { advance } from "./lib/runner";
-import { readWordsFile } from "./moments";
+import { readWordsFile } from "./lib/moments/ask";
 import { failStep } from "./lib/runNodes";
 import { stepAt, stepsByNode } from "./lib/runSteps";
 

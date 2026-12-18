@@ -1,7 +1,7 @@
 import { getNodeType, typeNameOf } from "@takewon/automation-core";
 import { RUN_APP_URI } from "./mcpContent";
 import { icon } from "./mcpIcons";
-import type { McpTool } from "./mcpServer";
+import type { McpTool } from "./mcp/types";
 
 /**
  * ChatGPT's directory asks that every operation ChatGPT can set off is a tool of its own,

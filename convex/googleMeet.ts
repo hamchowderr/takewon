@@ -1,19 +1,14 @@
-import { teamFolder } from "@takewon/automation-core";
 import { sameFileIn } from "./lib/importJobs";
-import { freeUploadKey } from "./lib/uploadKeys";
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { backgroundPool } from "./lib/pools";
-import type { Doc, Id } from "./_generated/dataModel";
 import {
   action,
-  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
   mutation,
   query,
-  type QueryCtx,
 } from "./_generated/server";
 
 import {
@@ -32,28 +27,34 @@ import {
   markGoogleSignInLost,
   saveGoogleTokens,
 } from "./lib/googleLink";
-import {
-  googleAuthorizeUrl,
-  googleReady,
-  renewGoogleToken,
-  revokeGoogleToken,
-} from "./lib/googleOAuth";
-import {
-  DRIVE_FILE_FIELDS,
-  DRIVE_RECORDINGS_QUERY,
-  type DriveFile,
-  GOOGLE_MEET_SCOPES,
-  googleUrls,
-  grantedAll,
-  isDriveFileId,
-  meetingTitle,
-  minutesOfFile,
-  sharedByOf,
-  timeOf,
-} from "./lib/googleMeet";
+import { googleAuthorizeUrl, googleReady, revokeGoogleToken } from "./lib/googleOAuth";
+import { GOOGLE_MEET_SCOPES, grantedAll } from "./lib/googleMeet";
 
-import { enqueueJob } from "./lib/queue";
-import { recordingFileName } from "./lib/zoom";
+import { CHECK_WINDOW_MS, redirectUri, settingsUrl } from "./lib/googleMeetApp/app";
+import {
+  type FoundRecording,
+  sharedSince,
+  recordingsSince,
+  asConvexError,
+} from "./lib/googleMeetApp/drive";
+import {
+  type StartOutcome,
+  startImportArgs,
+  startGoogleMeetImport,
+} from "./lib/googleMeetApp/import";
+import {
+  type BroughtOver,
+  THUMBNAILS_MAX,
+  thumbnailOf,
+  type Standing,
+  type PastRecording,
+  broughtFiles,
+  pastRecordingsArgs,
+  listPastRecordings,
+  bringInArgs,
+  bringInRecordings,
+} from "./lib/googleMeetApp/past";
+import { accessTokenFor } from "./lib/googleMeetApp/tokens";
 
 /**
  * Google Meet recordings, brought in by themselves. The dashboard has ONE Google Cloud
@@ -75,40 +76,6 @@ import { recordingFileName } from "./lib/zoom";
  * alone, and so is one whose file is already in Uploads some other way, such as uploaded by
  * hand (the same size in bytes).
  */
-
-/** A Google sign-in started from Settings must come back within this long. */
-/** An access token with less than this left is renewed before it is used. */
-const RENEW_MS = 5 * 60 * 1000;
-/**
- * The toolkit may hold a job in its queue before it fetches the file, so the sign-in it is
- * handed must have most of Google's hour left.
- */
-const DOWNLOAD_FRESH_MS = 50 * 60 * 1000;
-/** How many files each request to Drive asks for (Drive's most). */
-const DRIVE_PAGE = 100;
-/** A scan of Drive stops after this many pages, so one request stays quick. */
-const SCAN_PAGES = 20;
-/** Most recordings brought over in one press. */
-const BRING_MAX = 500;
-/** How far back each automatic check looks; Meet can take a while to save a recording. */
-const CHECK_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
-
-const FALLBACK_TOPIC = "Google Meet meeting";
-
-function site(): string {
-  return (process.env.CONVEX_SITE_URL ?? "").replace(/\/+$/, "");
-}
-
-/** Where Google sends people back to after they sign in. */
-export function redirectUri(): string {
-  return `${site()}/google-meet/callback`;
-}
-
-/** Back to Settings, saying how the Google sign-in went. */
-export function settingsUrl(result: string): string {
-  const base = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
-  return `${base}/settings/integrations/google-meet?meet=${encodeURIComponent(result)}`;
-}
 
 /** What Settings shows about Google Meet: the viewer's account, the team's, what came in. */
 export const forTeam = query({
@@ -279,203 +246,12 @@ export const markSignInLost = internalMutation({
   handler: async (ctx, args) => await markGoogleSignInLost(ctx, args.connectionId),
 });
 
-export class GoogleSignInError extends Error {}
-
-/**
- * A working access token for a connected Google account, renewed when it has less than
- * `freshFor` left. Google keeps the same refresh token unless it sends a new one.
- */
-export async function accessTokenFor(
-  ctx: ActionCtx,
-  connectionId: Id<"googleMeetConnections">,
-  freshFor = RENEW_MS,
-): Promise<string> {
-  const row: Doc<"googleMeetConnections"> | null = await ctx.runQuery(
-    internal.googleMeet.connection,
-    { connectionId },
-  );
-  if (!row) throw new GoogleSignInError("This Google account is no longer connected.");
-  const token = await renewGoogleToken(row, freshFor, {
-    lost: () => ctx.runMutation(internal.googleMeet.markSignInLost, { connectionId }),
-    save: (tokens) => ctx.runMutation(internal.googleMeet.saveTokens, { connectionId, ...tokens }),
-  });
-  if (token === null) {
-    throw new GoogleSignInError(
-      "Google no longer accepts this account's sign-in. Connect Google Meet again in Settings.",
-    );
-  }
-  return token;
-}
-
 export const importForJob = internalQuery({
   args: { googleMeetImportId: v.id("googleMeetImports") },
   handler: async (ctx, args) => await ctx.db.get(args.googleMeetImportId),
 });
 
-/** The address the toolkit fetches a recording's file from, in the organizer's Drive. */
-function downloadUrl(driveFileId: string): string {
-  return `${googleUrls().drive}/files/${driveFileId}?alt=media`;
-}
-
-/**
- * The sign-in header the toolkit sends to Drive when it fetches a recording. Made when the
- * job is sent, so it is never kept with the job.
- */
-export async function googleMeetDownloadHeaders(
-  ctx: ActionCtx,
-  googleMeetImportId: Id<"googleMeetImports">,
-): Promise<{ Authorization: string }> {
-  const found: Doc<"googleMeetImports"> | null = await ctx.runQuery(
-    internal.googleMeet.importForJob,
-    { googleMeetImportId },
-  );
-  if (!found) {
-    throw new GoogleSignInError("This Google Meet recording is no longer being brought in.");
-  }
-  return {
-    Authorization: `Bearer ${await accessTokenFor(ctx, found.connectionId, DOWNLOAD_FRESH_MS)}`,
-  };
-}
-
-// Asking Google.
-
-class GoogleRefused extends Error {
-  constructor(readonly status: number) {
-    super(`Google answered HTTP ${status}.`);
-  }
-}
-
-async function getJson<T>(url: string | URL, token: string): Promise<T> {
-  const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new GoogleRefused(response.status);
-  return (await response.json()) as T;
-}
-
-/** One finished recording, ready to bring in: the meeting it came from and its file. */
-export interface FoundRecording {
-  /** Meet's name for it, when it was found through Meet rather than in Drive. */
-  recordingName?: string;
-  driveFileId: string;
-  topic: string;
-  startTime: number;
-  minutes: number | null;
-  size: number;
-  contentType: string;
-  /** Who shared it, when it is in someone else's Drive. */
-  sharedBy?: string | null;
-}
-
-/** A Meet recording found in Drive, ready to bring in. */
-function fromDriveFile(file: DriveFile): FoundRecording | null {
-  if (!file.id || !isDriveFileId(file.id) || file.trashed) return null;
-  if (!file.mimeType?.startsWith("video/")) return null;
-  const minutes = minutesOfFile(file);
-  // Drive has the file from when the recording finished saving: the meeting began about
-  // its length before that.
-  const saved = timeOf(file.createdTime, Date.now());
-  return {
-    driveFileId: file.id,
-    topic: meetingTitle(file.name) || FALLBACK_TOPIC,
-    startTime: minutes ? saved - minutes * 60_000 : saved,
-    minutes,
-    size: Number(file.size ?? 0) || 0,
-    contentType: file.mimeType,
-    sharedBy: sharedByOf(file),
-  };
-}
-
-/** One page of the person's Meet recordings in Drive, newest first. */
-async function recordingsInDrive(
-  token: string,
-  pageToken: string | undefined,
-  narrower = "",
-): Promise<{ found: FoundRecording[]; nextPageToken: string | null }> {
-  const url = new URL(`${googleUrls().drive}/files`);
-  url.searchParams.set("q", DRIVE_RECORDINGS_QUERY + narrower);
-  url.searchParams.set("orderBy", "createdTime desc");
-  url.searchParams.set("pageSize", String(DRIVE_PAGE));
-  url.searchParams.set("fields", `nextPageToken,files(${DRIVE_FILE_FIELDS})`);
-  url.searchParams.set("supportsAllDrives", "true");
-  url.searchParams.set("includeItemsFromAllDrives", "true");
-  if (pageToken) url.searchParams.set("pageToken", pageToken);
-  const body = await getJson<{ files?: DriveFile[]; nextPageToken?: string }>(url, token);
-  const found: FoundRecording[] = [];
-  for (const file of body.files ?? []) {
-    const one = fromDriveFile(file);
-    if (one) found.push(one);
-  }
-  return { found, nextPageToken: body.nextPageToken ?? null };
-}
-
-/**
- * Meet recordings other people shared with the person that Meet saved since `since`.
- * Their own are found the same way (see below).
- */
-async function sharedSince(token: string, since: number): Promise<FoundRecording[]> {
-  const narrower = ` and not 'me' in owners and createdTime > '${new Date(since).toISOString()}'`;
-  const found: FoundRecording[] = [];
-  let pageToken: string | null = null;
-  for (let page = 0; page < 5; page++) {
-    const one = await recordingsInDrive(token, pageToken ?? undefined, narrower);
-    found.push(...one.found);
-    pageToken = one.nextPageToken;
-    if (!pageToken) break;
-  }
-  return found;
-}
-
-/**
- * The person's own Meet recordings that Meet saved to their Drive since `since`, newest
- * first. Read from Drive alone, so the dashboard needs no access to the meetings
- * themselves.
- */
-async function recordingsSince(token: string, since: number): Promise<FoundRecording[]> {
-  const narrower = ` and 'me' in owners and createdTime > '${new Date(since).toISOString()}'`;
-  const found: FoundRecording[] = [];
-  let pageToken: string | null = null;
-  for (let page = 0; page < 5; page++) {
-    const one = await recordingsInDrive(token, pageToken ?? undefined, narrower);
-    found.push(...one.found);
-    pageToken = one.nextPageToken;
-    if (!pageToken) break;
-  }
-  return found;
-}
-
-/** Google's answer turned into something to tell the person. */
-function asConvexError(error: unknown): ConvexError<{ code: string; message: string }> {
-  if (error instanceof GoogleSignInError) {
-    return new ConvexError({ code: "google_sign_in", message: error.message });
-  }
-  if (error instanceof GoogleRefused) {
-    return new ConvexError({
-      code: "google_refused",
-      message:
-        error.status === 403
-          ? "Google did not let the dashboard see your meetings. Connect Google Meet again and allow everything it asks for."
-          : `Google did not list your recordings (HTTP ${error.status}). Try again.`,
-    });
-  }
-  return new ConvexError({
-    code: "unreachable",
-    message: "Google could not be reached. Try again.",
-  });
-}
-
 // Bringing a recording in.
-
-const recordingValidator = v.object({
-  recordingName: v.optional(v.string()),
-  driveFileId: v.string(),
-  topic: v.string(),
-  startTime: v.number(),
-  minutes: v.union(v.number(), v.null()),
-  size: v.number(),
-  contentType: v.string(),
-  sharedBy: v.optional(v.union(v.string(), v.null())),
-});
-
-type StartOutcome = "started" | "already" | "duplicate" | "no_toolkit" | "gone";
 
 /**
  * Starts bringing one recording in: records an upload that is on its way, and has the
@@ -484,117 +260,9 @@ type StartOutcome = "started" | "already" | "duplicate" | "no_toolkit" | "gone";
  * already in Uploads is marked as such and not brought in again.
  */
 export const startImport = internalMutation({
-  args: { connectionId: v.id("googleMeetConnections"), recording: recordingValidator },
-  handler: async (ctx, args): Promise<StartOutcome> => {
-    const connection = await ctx.db.get(args.connectionId);
-    if (!connection) return "gone";
-    const { organizationId } = connection;
-    const { recording } = args;
-    const before = await ctx.db
-      .query("googleMeetImports")
-      .withIndex("by_file", (q) =>
-        q.eq("organizationId", organizationId).eq("driveFileId", recording.driveFileId),
-      )
-      .first();
-    if (before && (before.status === "importing" || before.status === "done")) return "already";
-    const twin = await sameFileIn(ctx, organizationId, recording.size);
-    if (twin) {
-      const fields = {
-        status: "duplicate" as const,
-        uploadId: twin._id,
-        connectionId: connection._id,
-        error: undefined,
-      };
-      if (before) await ctx.db.patch(before._id, fields);
-      else {
-        await ctx.db.insert("googleMeetImports", {
-          organizationId,
-          recordingName: recording.recordingName,
-          driveFileId: recording.driveFileId,
-          topic: recording.topic,
-          startTime: recording.startTime,
-          ...fields,
-        });
-      }
-      return "duplicate";
-    }
-
-    const fileName = recordingFileName(recording.topic, recording.startTime, "mp4", FALLBACK_TOPIC);
-    const key = await freeUploadKey(ctx, organizationId, "Uploads/Google Meet/", fileName);
-    const importId =
-      before?._id ??
-      (await ctx.db.insert("googleMeetImports", {
-        organizationId,
-        connectionId: connection._id,
-        recordingName: recording.recordingName,
-        driveFileId: recording.driveFileId,
-        topic: recording.topic,
-        startTime: recording.startTime,
-        status: "importing",
-      }));
-    const queued = await enqueueJob(ctx, {
-      organizationId,
-      stepId: "storage-upload-s3",
-      input: {
-        file_url: downloadUrl(recording.driveFileId),
-        // The toolkit names files by their key in the bucket: the team's own folder.
-        filename: `${teamFolder(organizationId)}${key}`,
-      },
-      createdBy: connection.userId,
-    });
-    if (!queued.ok) {
-      await ctx.db.patch(importId, {
-        status: "failed",
-        connectionId: connection._id,
-        error:
-          queued.code === "no_toolkit"
-            ? "Connect your toolkit first, so there is somewhere for recordings to go."
-            : queued.message,
-      });
-      return "no_toolkit";
-    }
-    const uploadId = await ctx.db.insert("uploads", {
-      organizationId,
-      key,
-      fileName,
-      contentType: recording.contentType,
-      size: recording.size,
-      status: "uploading",
-      createdBy: connection.userId,
-      source: "google_meet",
-      ...(recording.sharedBy ? { sharedBy: recording.sharedBy } : {}),
-    });
-    await ctx.db.patch(queued.jobId, { googleMeetImportId: importId });
-    await ctx.db.patch(importId, {
-      connectionId: connection._id,
-      status: "importing",
-      uploadId,
-      jobId: queued.jobId,
-      error: undefined,
-    });
-    // Sent on separately, so bringing in several recordings never clashes with jobs other
-    // work on the team is starting or finishing at the same moment.
-    await ctx.scheduler.runAfter(0, internal.jobs.pumpTeam, { organizationId });
-    return "started";
-  },
+  args: startImportArgs,
+  handler: (ctx, args): Promise<StartOutcome> => startGoogleMeetImport(ctx, args),
 });
-
-/**
- * The Drive files a team has brought in already (or is bringing in). With `failed`, also
- * those that did not come in: the automatic check leaves those for a person to retry.
- */
-async function broughtFiles(
-  ctx: Pick<QueryCtx, "db">,
-  organizationId: string,
-  { failed = false } = {},
-): Promise<string[]> {
-  const imports = await ctx.db
-    .query("googleMeetImports")
-    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
-    .order("desc")
-    .take(500);
-  return imports.filter((one) => failed || one.status !== "failed").map((one) => one.driveFileId);
-}
 
 /** The connection a member made on a team, for the actions below. */
 export const mine = internalQuery({
@@ -635,100 +303,16 @@ export const standing = internalQuery({
   },
 });
 
-type Standing = "new" | "brought" | "duplicate";
-
-export interface PastRecording {
-  driveFileId: string;
-  topic: string;
-  startTime: number;
-  minutes: number | null;
-  size: number;
-  standing: Standing;
-  sharedBy: string | null;
-}
-
 /**
  * Every Meet recording in the caller's Drive, newest first, saying which are in Uploads
  * already. Goes back as far as Drive does, not just Meet's 30 days. `complete` is false
  * when Drive had more than one scan reads (the oldest are then left out).
  */
 export const pastRecordings = action({
-  args: { organizationId: v.string() },
-  handler: async (ctx, args): Promise<{ recordings: PastRecording[]; complete: boolean }> => {
-    const { connectionId } = await ctx.runQuery(internal.googleMeet.mine, {
-      organizationId: args.organizationId,
-    });
-    const found: FoundRecording[] = [];
-    let pageToken: string | null = null;
-    try {
-      const token = await accessTokenFor(ctx, connectionId);
-      for (let page = 0; page < SCAN_PAGES; page++) {
-        const one = await recordingsInDrive(token, pageToken ?? undefined);
-        found.push(...one.found);
-        pageToken = one.nextPageToken;
-        if (!pageToken) break;
-      }
-    } catch (error) {
-      throw asConvexError(error);
-    }
-    const standings: Standing[] = [];
-    // Asked in parts, so one query never reads too much.
-    for (let at = 0; at < found.length; at += 200) {
-      standings.push(
-        ...(await ctx.runQuery(internal.googleMeet.standing, {
-          organizationId: args.organizationId,
-          files: found
-            .slice(at, at + 200)
-            .map((one) => ({ driveFileId: one.driveFileId, size: one.size })),
-        })),
-      );
-    }
-    return {
-      recordings: found.map((one, at) => ({
-        driveFileId: one.driveFileId,
-        topic: one.topic,
-        startTime: one.startTime,
-        minutes: one.minutes,
-        size: one.size,
-        standing: standings[at],
-        sharedBy: one.sharedBy ?? null,
-      })),
-      complete: pageToken === null,
-    };
-  },
+  args: pastRecordingsArgs,
+  handler: (ctx, args): Promise<{ recordings: PastRecording[]; complete: boolean }> =>
+    listPastRecordings(ctx, args),
 });
-
-/** How many pictures one call fetches at most, and how big one may be. */
-const THUMBNAILS_MAX = 24;
-const THUMBNAIL_BYTES_MAX = 300_000;
-
-/** Drive's picture of one recording as a data address, or null when there is none. */
-async function thumbnailOf(token: string, driveFileId: string): Promise<string | null> {
-  if (!isDriveFileId(driveFileId)) return null;
-  try {
-    const file = await getJson<DriveFile>(
-      `${googleUrls().drive}/files/${driveFileId}?fields=hasThumbnail,thumbnailLink&supportsAllDrives=true`,
-      token,
-    );
-    if (!file.thumbnailLink) return null;
-    // The address is short-lived and needs the person's sign-in, so it is read here and
-    // passed on as the picture itself.
-    const response = await fetch(file.thumbnailLink, {
-      headers: { authorization: `Bearer ${token}` },
-    });
-    const type = response.headers.get("content-type") ?? "";
-    if (!response.ok || !type.startsWith("image/")) return null;
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength === 0 || bytes.byteLength > THUMBNAIL_BYTES_MAX) return null;
-    let text = "";
-    for (let at = 0; at < bytes.length; at += 0x8000) {
-      text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-    }
-    return `data:${type.split(";")[0]};base64,${btoa(text)}`;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Drive's pictures of some of the caller's recordings, to show in the list. A recording
@@ -757,81 +341,14 @@ export const thumbnails = action({
   },
 });
 
-/** What happened to each recording asked for in one press. */
-export interface BroughtOver {
-  started: number;
-  already: number;
-  duplicate: number;
-  missing: number;
-}
-
 /**
  * Brings over the caller's Meet recordings picked in Settings, by their files in Drive.
  * Each is looked up again rather than taken from the browser: Google's answer is the
  * truth. They queue on the team's toolkit like any other job.
  */
 export const bringIn = action({
-  args: { organizationId: v.string(), driveFileIds: v.array(v.string()) },
-  handler: async (ctx, args): Promise<BroughtOver> => {
-    const { connectionId } = await ctx.runQuery(internal.googleMeet.mine, {
-      organizationId: args.organizationId,
-    });
-    if (args.driveFileIds.length > BRING_MAX) {
-      throw new ConvexError({
-        code: "too_many",
-        message: `Bring over at most ${BRING_MAX} recordings at a time.`,
-      });
-    }
-    const ids = [...new Set(args.driveFileIds)];
-    const counts: BroughtOver = { started: 0, already: 0, duplicate: 0, missing: 0 };
-    let token: string;
-    try {
-      token = await accessTokenFor(ctx, connectionId);
-    } catch (error) {
-      throw asConvexError(error);
-    }
-    // A few at a time: Drive answers quickly, and the toolkit's queue takes it from there.
-    const looked: (FoundRecording | null)[] = [];
-    for (let at = 0; at < ids.length; at += 8) {
-      const files = await Promise.all(
-        ids.slice(at, at + 8).map(async (id): Promise<FoundRecording | null> => {
-          if (!isDriveFileId(id)) return null;
-          try {
-            const file = await getJson<DriveFile>(
-              `${googleUrls().drive}/files/${id}?fields=${DRIVE_FILE_FIELDS}&supportsAllDrives=true`,
-              token,
-            );
-            return fromDriveFile(file);
-          } catch (error) {
-            if (error instanceof GoogleRefused && (error.status === 404 || error.status === 403)) {
-              return null;
-            }
-            throw asConvexError(error);
-          }
-        }),
-      );
-      looked.push(...files);
-    }
-    const named = looked.filter((one): one is FoundRecording => one !== null);
-    counts.missing += looked.length - named.length;
-    for (const recording of named) {
-      const outcome = await ctx.runMutation(internal.googleMeet.startImport, {
-        connectionId,
-        recording,
-      });
-      if (outcome === "no_toolkit") {
-        throw new ConvexError({
-          code: "no_toolkit",
-          message: "Connect your toolkit first, so there is somewhere for recordings to go.",
-        });
-      }
-      if (outcome === "started") counts.started++;
-      else if (outcome === "duplicate") counts.duplicate++;
-      else if (outcome === "already") counts.already++;
-      else counts.missing++;
-    }
-    return counts;
-  },
+  args: bringInArgs,
+  handler: (ctx, args): Promise<BroughtOver> => bringInRecordings(ctx, args),
 });
 
 // Checking for new recordings, every few minutes.
