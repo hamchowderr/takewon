@@ -25,7 +25,7 @@ import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalAction, query } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import {
   type Bucket,
   bucketOf as bucketFor,

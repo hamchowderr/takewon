@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { getCaller } from "./lib/caller";
-import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { isMember, MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import {
   type DeliverableStatus,
   KINDS,

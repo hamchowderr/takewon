@@ -23,7 +23,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { storageConnection } from "./lib/bucket";
 import { addUploadToLibrary } from "./lib/library";
 import { cleanPageUrl, isUnderWay, profileName, RECORDING_LIMITS } from "./lib/pageRecording";

@@ -23,7 +23,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import {
   filesOf,
   fullCheck,

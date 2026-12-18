@@ -12,7 +12,7 @@ import {
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { automationProblem, randomToken, storageProblem } from "./lib/automationRules";
-import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { librarySettingsOf } from "./lib/library";
 import { planFor } from "./lib/plan";
 import { brandOf, DEFAULT_PARALLEL_JOBS } from "./lib/queue";

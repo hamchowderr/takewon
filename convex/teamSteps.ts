@@ -10,7 +10,7 @@ import {
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { enqueueJob, pump } from "./lib/queue";
 import { MAX_TEAM_STEPS, teamStepsOf } from "./lib/teamSteps";
 

@@ -2,7 +2,6 @@ import { ConvexError } from "convex/values";
 import { components } from "../_generated/api";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getCaller } from "./caller";
-import { withTeamSteps } from "./teamSteps";
 
 export type TeamRole = "owner" | "admin" | "member";
 
@@ -13,6 +12,10 @@ export const MANAGER_ROLES: TeamRole[] = ["owner", "admin"];
  * Identifies the caller and checks they belong to the team. Throws otherwise.
  * Every function that touches a team's data starts here: the organization id comes
  * from the client, so it is never trusted on its own.
+ *
+ * This file imports nothing from the step catalog, so a function that only checks
+ * membership stays small. Functions that work with automations use `./teamAuthz`,
+ * which also loads the team's own steps.
  */
 export async function requireMember(
   ctx: QueryCtx | MutationCtx,
@@ -33,8 +36,6 @@ export async function requireMember(
       message: "Only a team owner or admin can do this.",
     });
   }
-  // Whatever this call does next with the team's automations knows the team's own steps.
-  await withTeamSteps(ctx, organizationId);
   return { userId: user._id, role };
 }
 
@@ -70,6 +71,5 @@ export async function memberOrCaller(
     organizationId,
   })) as TeamRole | null;
   if (!role) throw new ConvexError({ code: "forbidden", message: "You are not on this team." });
-  await withTeamSteps(ctx, organizationId);
   return { userId: as.userId, role };
 }

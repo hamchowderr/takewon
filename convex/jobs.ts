@@ -20,7 +20,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { teamSpelling } from "./lib/brandKits";
 import { decryptSecret } from "./lib/crypto";
 import { keepMaskFrom } from "./lib/masks";

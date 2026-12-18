@@ -8,7 +8,7 @@ import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import { internalAction, mutation, query } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { cleanPageUrl } from "./lib/pageRecording";
 import { signAgentToken } from "./reviewAgent";
 

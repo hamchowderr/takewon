@@ -9,7 +9,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { getCaller } from "./lib/caller";
-import { isMember, requireMember } from "./lib/authz";
+import { isMember, requireMember } from "./lib/teamAuthz";
 import { drawingValidator } from "./lib/drawing";
 import {
   CLIP_LIMIT,

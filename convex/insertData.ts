@@ -4,7 +4,7 @@ import { flattenForInsert, type LastRunData, transcriptText } from "@takewon/aut
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import { query } from "./_generated/server";
-import { isMember } from "./lib/authz";
+import { isMember } from "./lib/teamAuthz";
 import { wordsFor } from "./lib/moments";
 
 // How many recent runs a step's values are looked for in, newest first.

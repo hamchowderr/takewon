@@ -6,7 +6,7 @@ import { runEnded } from "./lib/chain";
 import { approvalView } from "./lib/approvals.paid";
 import { agentToolAskOf } from "./lib/agentStep";
 import { membersOf } from "./lib/members";
-import { isMember, requireMember } from "./lib/authz";
+import { isMember, requireMember } from "./lib/teamAuthz";
 import { loggedJob } from "./lib/stepLog";
 import { finishWait } from "./lib/logic";
 import { reachedBefore } from "./lib/testFrom";
