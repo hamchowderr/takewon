@@ -163,6 +163,39 @@ describe("callStep", () => {
     }
   });
 
+  it("sends words to spell right only to the endpoints that hear speech", async () => {
+    const spelling = ["Claude Code", "Remotion"];
+    const heard = fakeFetch(202, { code: 202, job_id: "j" });
+    await callStep(
+      connection,
+      getStep("media-transcribe")!,
+      { media_url: "https://x.test/a.mp4" },
+      { fetch: heard.fn, spelling },
+    );
+    expect(JSON.parse(heard.calls[0].init.body as string).words).toEqual(spelling);
+
+    const none = fakeFetch(202, { code: 202, job_id: "j" });
+    await callStep(
+      connection,
+      getStep("media-transcribe")!,
+      { media_url: "https://x.test/a.mp4" },
+      {
+        fetch: none.fn,
+        spelling: [],
+      },
+    );
+    expect(JSON.parse(none.calls[0].init.body as string)).not.toHaveProperty("words");
+
+    const cut = fakeFetch(202, { code: 202, job_id: "j" });
+    await callStep(
+      connection,
+      trim,
+      { video_url: "https://x.test/a.mp4", start: "00:00:05" },
+      { fetch: cut.fn, spelling },
+    );
+    expect(JSON.parse(cut.calls[0].init.body as string)).not.toHaveProperty("words");
+  });
+
   it("rejects invalid input before any request", async () => {
     const { fn, calls } = fakeFetch(200, {});
     await expect(
