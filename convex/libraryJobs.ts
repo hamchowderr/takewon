@@ -2,7 +2,7 @@ import { readShortId } from "@takewon/automation-core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { type StoredOn } from "./lib/bucket";
 import {} from "./lib/library";
 import { startRun } from "./lib/runStart";

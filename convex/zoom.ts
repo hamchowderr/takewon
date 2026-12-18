@@ -8,7 +8,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/authz";
+import { isMember, MANAGER_ROLES, requireMember, type TeamRole } from "./lib/teamAuthz";
 import { latestOnTeam, spendLinkStart } from "./lib/connections";
 import { decryptSecret, encryptSecret, randomHex } from "./lib/crypto";
 

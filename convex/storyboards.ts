@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { backgroundPool } from "./lib/pools";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { isMember, MANAGER_ROLES, requireMember } from "./lib/authz";
+import { isMember, MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { deleteBoard } from "./lib/storyboards";
 import {
   cleanParts,

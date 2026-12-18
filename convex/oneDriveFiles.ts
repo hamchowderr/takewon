@@ -8,7 +8,7 @@ import {
   internalQuery,
   mutation,
 } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { requireConnection } from "./lib/connections";
 
 import {

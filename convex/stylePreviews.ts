@@ -15,7 +15,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { enqueueJob, pump } from "./lib/queue";
 import { teamEntry } from "./styleLibrary";
 

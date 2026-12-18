@@ -24,7 +24,7 @@ import {
 } from "./_generated/server";
 
 import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "./lib/mcpChatgpt";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { chainMembersOf, MAX_WORKFLOWS, placedWorkflows, teamAutomations } from "./lib/workflows";
 import { switchAutomation } from "./lib/automationEdits";
 import {

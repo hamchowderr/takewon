@@ -32,7 +32,7 @@ import {
   query,
 } from "./_generated/server";
 import { cutsOf } from "./broll";
-import { MANAGER_ROLES, requireMember } from "./lib/authz";
+import { MANAGER_ROLES, requireMember } from "./lib/teamAuthz";
 import { captionSetupOf } from "./lib/captions";
 import { forgetLutFile, teamLooksOf } from "./lib/looks";
 import { DEFAULT_PARALLEL_JOBS, enqueueJob, pump } from "./lib/queue";

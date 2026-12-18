@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { isFor, notify } from "./lib/alerts";
-import { requireMember } from "./lib/authz";
+import { requireMember } from "./lib/teamAuthz";
 import { alertHref, preferenceOf, wants } from "./lib/notifications";
 import { clipsReady } from "./trialTips";
 
