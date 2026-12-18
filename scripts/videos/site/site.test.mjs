@@ -90,6 +90,8 @@ test("records the carousel kit beside effects and thumbnails", () => {
       "thumbnails",
       "carousels",
       "agent-builds",
+      "editing-ai",
+      "ffmpeg-edits",
       "steps",
       "moments",
       "review",
