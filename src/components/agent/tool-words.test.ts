@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { errorWords, resultWords, toolWords } from "./tool-words";
+import { resultWords } from "./tool-results";
+import { errorWords, toolWords } from "./tool-words";
 
 /** Something shaped like a tool id: snake_case, camelCase or a dotted/dashed name. */
 const TOOL_ID = /\b[a-z]+(?:[_.-][a-z0-9]+)+\b|\b[a-z]+[A-Z][A-Za-z]*\b/;
@@ -251,7 +252,7 @@ describe("what came back", () => {
     ]);
   });
 
-  test("the automations, one line each", () => {
+  test("the automations as a count, not one line each", () => {
     expect(
       resultWords("dash_overview", {
         automations: [
@@ -259,7 +260,7 @@ describe("what came back", () => {
           { name: "Drafts", on: false, steps: 1 },
         ],
       }),
-    ).toEqual(["Clips For Social: on, 2 steps", "Drafts: off, 1 step"]);
+    ).toEqual(["2 automations, 1 on"]);
     expect(resultWords("dash_overview", { automations: [] })).toEqual(["No automations yet."]);
   });
 

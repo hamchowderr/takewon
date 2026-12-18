@@ -113,85 +113,103 @@ async function own<
     : null;
 }
 
-async function describeScreen(
-  ctx: QueryCtx,
-  organizationId: string,
-  kind: ScreenKind,
-  id: string,
-): Promise<string | null> {
-  switch (kind) {
-    case "automation": {
-      const automation = await own(ctx, "automations", organizationId, id);
-      if (!automation) return null;
-      const steps = automation.nodes.length;
-      return [
-        `The automation "${automation.name}" (id ${automation._id}). It is ${automation.enabled ? "on" : "off"}, starts ${STARTS[automation.trigger.kind]}, and has ${steps} step${steps === 1 ? "" : "s"}.`,
-        forLine(await clientName(ctx, organizationId, automation.clientId)),
-      ].join("\n");
-    }
-    case "run": {
-      const run = await own(ctx, "runs", organizationId, id);
-      if (!run) return null;
-      const file = startingFileName(run.trigger);
-      const facts = detailsText(((run.trigger ?? {}) as { details?: Details }).details);
-      return [
-        `A run of the automation "${run.automationName}" (run id ${run._id}, automation id ${run.automationId}). Status: ${run.status}.${run.error ? ` Error: ${run.error}` : ""}`,
-        file ? `It ran on the file "${file}"${facts ? `: ${facts}` : ""}.` : "",
-        forLine(await clientName(ctx, organizationId, run.clientId)),
-      ]
-        .filter(Boolean)
-        .join("\n");
-    }
-    case "library": {
-      const item = await own(ctx, "libraryItems", organizationId, id);
-      if (!item) return null;
-      const facts = detailsText(item.details);
-      const made = item.automationName ? `, made by the automation "${item.automationName}"` : "";
-      const transcript =
-        item.transcript?.status === "ready"
-          ? "What is said in it has been transcribed."
-          : item.transcript?.status === "working"
-            ? "It is being transcribed."
-            : "";
-      return [
-        `The ${item.kind} "${item.title}" in the Library (${item.shortId}${made}).${facts ? ` ${facts}.` : ""}`,
-        transcript,
-        item.clientId ? forLine(await clientName(ctx, organizationId, item.clientId)) : "",
-      ]
-        .filter(Boolean)
-        .join("\n");
-    }
-    case "project": {
-      const project = await own(ctx, "projects", organizationId, id);
-      if (!project) return null;
-      const slots = await ctx.db
-        .query("deliverables")
-        .withIndex("by_project", (q) => q.eq("projectId", project._id))
-        .collect();
-      const counts = new Map<string, number>();
-      for (const slot of slots) counts.set(slot.status, (counts.get(slot.status) ?? 0) + 1);
-      const summary = [...counts].map(([status, n]) => `${n} ${status}`).join(", ");
-      return [
-        `The project "${project.name}" (id ${project._id}), with ${slots.length} deliverable${slots.length === 1 ? "" : "s"}${summary ? `: ${summary}` : ""}.`,
-        forLine(await clientName(ctx, organizationId, project.clientId)),
-      ].join("\n");
-    }
-    case "client": {
-      const client = await own(ctx, "clients", organizationId, id);
-      if (!client) return null;
-      return `The client ${client.name}'s page (id ${client._id}). ${Object.keys(await clientKit(ctx, client)).length > 0 ? `${client.name} has its own brand kit, on top of the team's.` : `${client.name} uses the team's brand kit.`}`;
-    }
-    case "review": {
-      const review = await own(ctx, "reviews", organizationId, id);
-      if (!review) return null;
-      return `The review room "${review.title}" (id ${review._id}). It is ${review.status}.`;
-    }
-    case "creator": {
-      const creator = await own(ctx, "creators", organizationId, id);
-      if (!creator) return null;
-      return `The creator ${creator.name}'s page (id ${creator._id}).`;
-    }
-  }
+type Describe = (ctx: QueryCtx, organizationId: string, id: string) => Promise<string | null>;
+
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+const describeAutomation: Describe = async (ctx, organizationId, id) => {
+  const automation = await own(ctx, "automations", organizationId, id);
+  if (!automation) return null;
+  return [
+    `The automation "${automation.name}" (id ${automation._id}). It is ${automation.enabled ? "on" : "off"}, starts ${STARTS[automation.trigger.kind]}, and has ${plural(automation.nodes.length, "step")}.`,
+    forLine(await clientName(ctx, organizationId, automation.clientId)),
+  ].join("\n");
+};
+
+const describeRun: Describe = async (ctx, organizationId, id) => {
+  const run = await own(ctx, "runs", organizationId, id);
+  if (!run) return null;
+  const file = startingFileName(run.trigger);
+  const facts = detailsText(((run.trigger ?? {}) as { details?: Details }).details);
+  return [
+    `A run of the automation "${run.automationName}" (run id ${run._id}, automation id ${run.automationId}). Status: ${run.status}.${run.error ? ` Error: ${run.error}` : ""}`,
+    file ? `It ran on the file "${file}"${facts ? `: ${facts}` : ""}.` : "",
+    forLine(await clientName(ctx, organizationId, run.clientId)),
+  ]
+    .filter(Boolean)
+    .join("\n");
+};
+
+const TRANSCRIPT_LINE: Record<string, string> = {
+  ready: "What is said in it has been transcribed.",
+  working: "It is being transcribed.",
+};
+
+const describeLibraryItem: Describe = async (ctx, organizationId, id) => {
+  const item = await own(ctx, "libraryItems", organizationId, id);
+  if (!item) return null;
+  const facts = detailsText(item.details);
+  const made = item.automationName ? `, made by the automation "${item.automationName}"` : "";
+  const status = item.transcript?.status ?? "";
+  return [
+    `The ${item.kind} "${item.title}" in the Library (${item.shortId}${made}).${facts ? ` ${facts}.` : ""}`,
+    Object.hasOwn(TRANSCRIPT_LINE, status) ? TRANSCRIPT_LINE[status] : "",
+    item.clientId ? forLine(await clientName(ctx, organizationId, item.clientId)) : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+};
+
+const describeProject: Describe = async (ctx, organizationId, id) => {
+  const project = await own(ctx, "projects", organizationId, id);
+  if (!project) return null;
+  const slots = await ctx.db
+    .query("deliverables")
+    .withIndex("by_project", (q) => q.eq("projectId", project._id))
+    .collect();
+  const counts = new Map<string, number>();
+  for (const slot of slots) counts.set(slot.status, (counts.get(slot.status) ?? 0) + 1);
+  const summary = [...counts].map(([status, n]) => `${n} ${status}`).join(", ");
+  return [
+    `The project "${project.name}" (id ${project._id}), with ${plural(slots.length, "deliverable")}${summary ? `: ${summary}` : ""}.`,
+    forLine(await clientName(ctx, organizationId, project.clientId)),
+  ].join("\n");
+};
+
+const describeClient: Describe = async (ctx, organizationId, id) => {
+  const client = await own(ctx, "clients", organizationId, id);
+  if (!client) return null;
+  const ownKit = Object.keys(await clientKit(ctx, client)).length > 0;
+  return `The client ${client.name}'s page (id ${client._id}). ${ownKit ? `${client.name} has its own brand kit, on top of the team's.` : `${client.name} uses the team's brand kit.`}`;
+};
+
+const describeReview: Describe = async (ctx, organizationId, id) => {
+  const review = await own(ctx, "reviews", organizationId, id);
+  if (!review) return null;
+  return `The review room "${review.title}" (id ${review._id}). It is ${review.status}.`;
+};
+
+const describeCreator: Describe = async (ctx, organizationId, id) => {
+  const creator = await own(ctx, "creators", organizationId, id);
+  if (!creator) return null;
+  return `The creator ${creator.name}'s page (id ${creator._id}).`;
+};
+
+/** How the agent is told about each kind of screen the person has open. */
+const DESCRIBE: Record<ScreenKind, Describe> = {
+  automation: describeAutomation,
+  run: describeRun,
+  library: describeLibraryItem,
+  project: describeProject,
+  client: describeClient,
+  review: describeReview,
+  creator: describeCreator,
+};
+
+function describeScreen(ctx: QueryCtx, organizationId: string, kind: ScreenKind, id: string) {
+  return DESCRIBE[kind](ctx, organizationId, id);
 }
 
 export const describe = query({

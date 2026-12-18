@@ -1,4 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
 
 /** The most entries an Agent step's history keeps; older ones drop off. */
 export const MAX_AGENT_LOG = 60;
@@ -39,5 +40,38 @@ export function toolEntry(
     ...(step.toolDecided ? { decided: step.toolDecided } : {}),
     jobIds,
     ...(outcome === "failed" ? { error: String(told.error).slice(0, 500) } : {}),
+  };
+}
+
+/**
+ * What an Agent step did, for the run page: each call to the agent and each tool it used,
+ * with the files each tool's jobs made; the versions it ran with; and its trace id.
+ */
+export async function agentHistoryOf(ctx: QueryCtx, step: Doc<"runSteps">) {
+  const log = step.agentLog ?? [];
+  const made = new Map<string, { status: Doc<"jobs">["status"]; outputs: string[] }>();
+  for (const entry of log) {
+    if (entry.kind !== "tool") continue;
+    for (const jobId of entry.jobIds) {
+      const job = await ctx.db.get(jobId);
+      if (job) made.set(jobId, { status: job.status, outputs: job.outputs });
+    }
+  }
+  return {
+    agentLog: log.length
+      ? log.map((entry) =>
+          entry.kind === "tool"
+            ? {
+                ...entry,
+                jobs: entry.jobIds.flatMap((jobId) => {
+                  const job = made.get(jobId);
+                  return job ? [{ _id: jobId, ...job }] : [];
+                }),
+              }
+            : entry,
+        )
+      : null,
+    agentRan: step.agentRan ?? null,
+    agentTraceId: step.agentTraceId ?? null,
   };
 }

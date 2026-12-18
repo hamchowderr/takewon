@@ -1,5 +1,5 @@
-import { env } from '../../lib/env';
-import { doltConfigured } from './dolt';
+import { env } from "../../lib/env";
+import { doltConfigured } from "./dolt";
 
 /**
  * # What the agent can do
@@ -18,7 +18,7 @@ import { doltConfigured } from './dolt';
  *   the provider's own browser_* tools (lib/firecrawl-browser.ts). Needs FIRECRAWL_API_KEY,
  *   not the sandbox.
  */
-export type BrowserProvider = 'viewer' | 'firecrawl';
+type BrowserProvider = "viewer" | "firecrawl";
 
 export type ChatFeatures = {
   /** Shell sandbox (execute_command). */
@@ -27,7 +27,7 @@ export type ChatFeatures = {
    * The browser + the Browser panel. `auto` picks a provider (resolveFeatures), `false`
    * turns the browser off. After resolveFeatures it is a provider or `false`.
    */
-  browser: BrowserProvider | 'auto' | false;
+  browser: BrowserProvider | "auto" | false;
   /** Firecrawl search + scrape (lib/firecrawl.ts): on when FIRECRAWL_API_KEY is set. */
   firecrawl: boolean;
   subagents: {
@@ -38,7 +38,6 @@ export type ChatFeatures = {
     /** Also needs Dolt configured. */
     data: boolean;
   };
-  generateImage: boolean;
   /** getWeather, the deterministic demo tool. */
   demoTools: boolean;
   /** Mastra Knowledge (lib/chat-knowledge.ts): the knowledge_* tools, pins and the folder sync. */
@@ -51,10 +50,9 @@ export type ChatFeatures = {
 
 export const FULL_FEATURES: ChatFeatures = {
   sandbox: true,
-  browser: 'auto',
+  browser: "auto",
   firecrawl: true,
   subagents: { code: true, research: true, writer: true, review: true, data: true },
-  generateImage: true,
   demoTools: true,
   knowledge: true,
   promptCache: true,
@@ -98,24 +96,24 @@ export function resolveFeatures(
  *   local viewer is kept, so a server that had it before this switch keeps it.
  */
 export function resolveBrowser(
-  input: Pick<ChatFeatures, 'browser' | 'sandbox' | 'firecrawl'>,
+  input: Pick<ChatFeatures, "browser" | "sandbox" | "firecrawl">,
 ): BrowserProvider | false {
   switch (input.browser) {
     case false:
       return false;
-    case 'viewer':
-      return input.sandbox ? 'viewer' : false;
-    case 'firecrawl':
-      return input.firecrawl ? 'firecrawl' : false;
+    case "viewer":
+      return input.sandbox ? "viewer" : false;
+    case "firecrawl":
+      return input.firecrawl ? "firecrawl" : false;
     default:
-      if (input.firecrawl && !input.sandbox) return 'firecrawl';
-      return input.sandbox ? 'viewer' : false;
+      if (input.firecrawl && !input.sandbox) return "firecrawl";
+      return input.sandbox ? "viewer" : false;
   }
 }
 
 export const features: ChatFeatures = resolveFeatures({
   sandbox: env.WORKSPACE_SANDBOX,
-  browser: env.WORKSPACE_BROWSER ? (env.BROWSER_PROVIDER ?? 'auto') : false,
+  browser: env.WORKSPACE_BROWSER ? (env.BROWSER_PROVIDER ?? "auto") : false,
   firecrawl: Boolean(env.FIRECRAWL_API_KEY),
   subagents: {
     code: env.SUBAGENT_CODE,
@@ -124,7 +122,6 @@ export const features: ChatFeatures = resolveFeatures({
     review: env.SUBAGENT_REVIEW,
     data: env.SUBAGENT_DATA,
   },
-  generateImage: env.TOOL_GENERATE_IMAGE,
   demoTools: env.TOOL_DEMO,
   knowledge: env.TOOL_KNOWLEDGE,
   promptCache: env.PROMPT_CACHE,

@@ -41,6 +41,44 @@ const PATHS: Record<string, string> = {
   "f-docs": "/drive/root:",
 };
 
+/** The OneDrive over `items`: the delta list in two pages, a folder's children, one item. */
+function driveAnswer(url: string): Response | null {
+  if (url.startsWith(`${GRAPH}/me/drive/root/delta`)) {
+    // Two pages, the way Graph splits a long list.
+    const half = Math.ceil(items.length / 2);
+    return url.includes("page=2")
+      ? Response.json({ value: items.slice(half), "@odata.deltaLink": `${GRAPH}/delta?token=1` })
+      : Response.json({
+          value: items.slice(0, half),
+          "@odata.nextLink": `${GRAPH}/me/drive/root/delta?page=2`,
+        });
+  }
+  const children = url.match(/\/me\/drive\/items\/([^/?]+)\/children/);
+  if (children) {
+    const id = decodeURIComponent(children[1]);
+    return Response.json({
+      value: items
+        .filter((one) => (one.parentReference as { id?: string })?.id === id)
+        .map((one) => ({
+          ...one,
+          parentReference: { id, path: id === "f-raw" ? "/drive/root:/Raw%20footage" : "" },
+        })),
+    });
+  }
+  const item = url.match(/\/me\/drive\/items\/([^/?]+)/);
+  if (!item) return null;
+  const id = decodeURIComponent(item[1]);
+  const found = items.find((one) => one.id === id);
+  if (!found || gone.has(id)) {
+    return Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
+  }
+  return Response.json({
+    ...found,
+    parentReference: { ...(found.parentReference as object), path: PATHS[id] ?? "" },
+    ...(found.file ? { "@microsoft.graph.downloadUrl": `https://onedrive.test/dl/${id}` } : {}),
+  });
+}
+
 beforeEach(() => {
   process.env.MICROSOFT_CLIENT_ID = "ms-client-id";
   process.env.MICROSOFT_CLIENT_SECRET = "ms-client-secret";
@@ -74,46 +112,11 @@ beforeEach(() => {
     if (url.startsWith(GRAPH) && !bearer.startsWith("access-")) {
       return new Response("no", { status: 401 });
     }
-    if (url.startsWith(`${GRAPH}/me/drive/root/delta`)) {
-      // Two pages, the way Graph splits a long list.
-      const half = Math.ceil(items.length / 2);
-      return url.includes("page=2")
-        ? Response.json({ value: items.slice(half), "@odata.deltaLink": `${GRAPH}/delta?token=1` })
-        : Response.json({
-            value: items.slice(0, half),
-            "@odata.nextLink": `${GRAPH}/me/drive/root/delta?page=2`,
-          });
-    }
-    const children = url.match(/\/me\/drive\/items\/([^/?]+)\/children/);
-    if (children) {
-      const id = decodeURIComponent(children[1]);
-      return Response.json({
-        value: items
-          .filter((one) => (one.parentReference as { id?: string })?.id === id)
-          .map((one) => ({
-            ...one,
-            parentReference: { id, path: id === "f-raw" ? "/drive/root:/Raw%20footage" : "" },
-          })),
-      });
-    }
-    const item = url.match(/\/me\/drive\/items\/([^/?]+)/);
-    if (item) {
-      const id = decodeURIComponent(item[1]);
-      const found = items.find((one) => one.id === id);
-      if (!found || gone.has(id)) {
-        return Response.json({ error: { code: "itemNotFound" } }, { status: 404 });
-      }
-      return Response.json({
-        ...found,
-        parentReference: { ...(found.parentReference as object), path: PATHS[id] ?? "" },
-        ...(found.file ? { "@microsoft.graph.downloadUrl": `https://onedrive.test/dl/${id}` } : {}),
-      });
-    }
     if (url.startsWith("https://toolkit.example/")) {
       toolkitCalls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
       return Response.json({ code: 202, job_id: "toolkit-job-1" }, { status: 202 });
     }
-    return new Response("unknown", { status: 404 });
+    return driveAnswer(url) ?? new Response("unknown", { status: 404 });
   });
 });
 
@@ -230,6 +233,18 @@ describe("bringing OneDrive folders in", () => {
     ).toEqual({ watching: 1, started: 0, more: false });
     const { folders } = await owner.as.action(api.oneDriveFiles.scan, args(team));
     expect(folders[0]).toMatchObject({ folderId: "f-raw", fresh: 0, watched: true });
+  });
+
+  test("bringing a file in leaves the shared line alone; the job is put in line right after", async () => {
+    // The line is shared by every team, so an import that wrote to it clashed with jobs
+    // starting or finishing at the same moment, and the file was lost.
+    const { t, owner, team } = await setUp();
+    await owner.as.action(api.oneDriveFiles.pullIn, { ...args(team), folderIds: ["f-day1"] });
+    const jobs = () => t.run((ctx) => ctx.db.query("jobs").collect());
+    expect((await jobs()).map((one) => one.queueItemId)).toEqual([undefined]);
+    expect(toolkitCalls).toHaveLength(0);
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000), 10_000);
+    expect(toolkitCalls.map((one) => one.body.file_url)).toEqual(["https://onedrive.test/dl/v3"]);
   });
 
   test("the same contents in another folder come in once", async () => {

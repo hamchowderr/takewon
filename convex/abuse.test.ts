@@ -6,9 +6,10 @@ import { TEAM_BLOCKED_MESSAGE, USER_BLOCKED_MESSAGE } from "./lib/access";
 import { UNKNOWN_NETWORK } from "./lib/clientIp";
 import { emailKey, isThrowawayEmail } from "./lib/emailKey";
 import { waitLabel } from "./lib/limits";
-import { startRun } from "./lib/runner";
+
 import { TRIAL_ENDED_MESSAGE } from "./lib/trial";
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 // Keeping the free trial fair: a trial is one person's (not one per email or team), the
 // operator can block a team or a person, and the things that cost money (sign-ups, new

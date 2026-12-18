@@ -7,6 +7,7 @@ import { TURN_USER_KEY } from "../lib/turn-user";
 import { rememberSession } from "./session-store";
 import { LONG_CACHE_KEY } from "../lib/cost";
 import { convexSiteUrl, dashboardSecret, signForDashboard } from "./dashboard-site";
+import { postToDashboard } from "./dashboard-site";
 import { plainToolCards } from "./tool-cards";
 
 /**
@@ -29,7 +30,7 @@ const TOLERANCE_S = 5 * 60;
 /** How long a workspace's token and secret are kept before asking the dashboard again. */
 const INSTALLATION_TTL_MS = 60_000;
 
-export type Installation = {
+type Installation = {
   organizationId: string;
   botUserId: string;
   botToken: string;
@@ -54,40 +55,20 @@ export { convexSiteUrl, dashboardSecret, signForDashboard };
 
 type Ask = <T>(path: string, body: Record<string, string>) => Promise<T | null>;
 
-const askDashboard: Ask = async (path, body) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
-  if (!site || !secret) return null;
-  try {
-    const response = await fetch(`${site}${path}`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${await signForDashboard(secret)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`The dashboard answered ${response.status} for ${path}`);
-    return (await response.json()) as never;
-  } catch (error) {
-    console.error("[slack] could not reach the dashboard", error);
-    return null;
-  }
-};
+const askDashboard: Ask = <T>(path: string, body: Record<string, string>) =>
+  postToDashboard<T>(path, body, "[slack] could not reach the dashboard", { notFoundIsNull: true });
 
 let ask: Ask = askDashboard;
 
 /** For tests: answer the dashboard's side without a deployment. Pass nothing to undo. */
-export function useDashboardForTests(answer?: Ask): void {
+export function useSlackDashboardForTests(answer?: Ask): void {
   ask = answer ?? askDashboard;
   installations.clear();
 }
 
 const installations = new Map<string, { at: number; value: Installation | null }>();
 
-export async function installationFor(slackTeamId: string): Promise<Installation | null> {
+async function installationFor(slackTeamId: string): Promise<Installation | null> {
   const cached = installations.get(slackTeamId);
   if (cached && Date.now() - cached.at < INSTALLATION_TTL_MS) return cached.value;
   const value = await ask<Installation>("/slack/installation", { slackTeamId });
@@ -95,7 +76,7 @@ export async function installationFor(slackTeamId: string): Promise<Installation
   return value;
 }
 
-export async function personFor(slackTeamId: string, slackUserId: string) {
+async function personFor(slackTeamId: string, slackUserId: string) {
   return await ask<SlackPerson>("/slack/person", { slackTeamId, slackUserId });
 }
 
@@ -180,7 +161,7 @@ export async function verifySlackRequest(request: Request, body: string, now = D
 }
 
 /** The workspace a Slack message came from. */
-export function teamIdOfMessage(message: Message): string | null {
+function teamIdOfMessage(message: Message): string | null {
   const raw = message.raw as Record<string, unknown> | undefined;
   if (!raw) return null;
   if (typeof raw.team === "string") return raw.team;

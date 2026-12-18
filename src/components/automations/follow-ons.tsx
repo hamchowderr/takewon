@@ -26,13 +26,13 @@ type FollowOns = {
 };
 
 /** The ready-made follow-ons named by id, in the order given. */
-export function suggestedStartersOf(ids: string[]): Starter[] {
+function suggestedStartersOf(ids: string[]): Starter[] {
   return ids.flatMap((id) => STARTERS.find((starter) => starter.id === id) ?? []);
 }
 
 /** What goes on after an automation, or undefined while it loads. */
-export function useFollowOns(automationId: Id<"automations">): FollowOns | undefined {
-  return useQuery(api.automations.followOns, { automationId });
+function useFollowOns(automationId: Id<"automations">): FollowOns | undefined {
+  return useQuery(api.automationFollowOns.followOns, { automationId });
 }
 
 /**
@@ -162,7 +162,7 @@ export function FollowOnsAfterRun({
  * each built in one click. Shows nothing when there are none.
  */
 export function TeamFollowOns({ organizationId }: { organizationId: string }) {
-  const picks = useQuery(api.automations.teamFollowOns, { organizationId });
+  const picks = useQuery(api.automationFollowOns.teamFollowOns, { organizationId });
   const { pending, onSetUp } = useSetUp();
   const shown = (picks ?? []).flatMap((pick) => {
     const starter = STARTERS.find((each) => each.id === pick.starterId);

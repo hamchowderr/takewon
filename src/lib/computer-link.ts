@@ -49,7 +49,7 @@ export type ComputerDeps = {
 };
 
 /** Where picked files go in the team's storage. */
-export const PICKED_FOLDER = "Uploads/";
+const PICKED_FOLDER = "Uploads/";
 
 /** A folder inside Uploads named by the agent, made safe: no climbing out, no odd marks. */
 export function uploadsFolder(folder: unknown): string {

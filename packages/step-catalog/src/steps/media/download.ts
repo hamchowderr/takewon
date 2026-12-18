@@ -35,7 +35,10 @@ export const mediaDownload = defineStep({
     format: z
       .object({
         quality: z.string().optional().describe("Which quality to pick, such as best"),
-        format_id: z.string().optional().describe("A site's own id for one format, to pick exactly that file"),
+        format_id: z
+          .string()
+          .optional()
+          .describe("A site's own id for one format, to pick exactly that file"),
         resolution: z.string().optional().describe("Picture size to pick, such as 720p"),
         video_codec: z.string().optional().describe("Video codec to prefer, such as h264"),
         audio_codec: z.string().optional().describe("Audio codec to prefer, such as aac"),
@@ -53,19 +56,34 @@ export const mediaDownload = defineStep({
     thumbnails: z
       .object({
         download: z.boolean().optional().describe("Also download the thumbnail"),
-        download_all: z.boolean().optional().describe("Download every thumbnail the site has, not just the main one"),
-        formats: z.array(z.string()).optional().describe("With convert, the picture format to convert to (the first one), such as jpg"),
+        download_all: z
+          .boolean()
+          .optional()
+          .describe("Download every thumbnail the site has, not just the main one"),
+        formats: z
+          .array(z.string())
+          .optional()
+          .describe("With convert, the picture format to convert to (the first one), such as jpg"),
         convert: z.boolean().optional().describe("Convert thumbnails to the format in formats"),
-        embed_in_audio: z.boolean().optional().describe("Put the thumbnail inside the audio file as its cover"),
+        embed_in_audio: z
+          .boolean()
+          .optional()
+          .describe("Put the thumbnail inside the audio file as its cover"),
       })
       .optional()
       .describe("Thumbnail download options"),
     subtitles: z
       .object({
         download: z.boolean().optional().describe("Also download subtitles"),
-        languages: z.array(z.string()).optional().describe("Language codes of the subtitles to get, such as en"),
+        languages: z
+          .array(z.string())
+          .optional()
+          .describe("Language codes of the subtitles to get, such as en"),
         format: z.enum(["srt", "vtt", "json3"]).optional().describe("Subtitle file format"),
-        cloud_upload: z.boolean().optional().describe("Upload the subtitles to cloud storage (on by default)"),
+        cloud_upload: z
+          .boolean()
+          .optional()
+          .describe("Upload the subtitles to cloud storage (on by default)"),
       })
       .optional()
       .describe("Subtitle download options"),
@@ -73,7 +91,11 @@ export const mediaDownload = defineStep({
       .object({
         max_filesize: z.number().int().optional().describe("Largest file to download, in bytes"),
         rate_limit: z.string().optional().describe("Top download speed, such as 50K"),
-        retries: z.number().int().optional().describe("How many times to try again after a failed download"),
+        retries: z
+          .number()
+          .int()
+          .optional()
+          .describe("How many times to try again after a failed download"),
       })
       .optional()
       .describe("Download behavior options"),

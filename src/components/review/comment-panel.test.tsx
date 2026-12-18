@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
-import { CommentPanel, type RoomComment } from "./comment-panel";
+import { CommentPanel, emptyHint, type RoomComment } from "./comment-panel";
 import { AGENT_PERSON } from "./person";
 
 const people = [
@@ -289,5 +289,19 @@ describe("the tidy panel", () => {
     expect(screen.getByTitle("The comment is pinned to this moment")).toHaveTextContent("0:07");
     expect(screen.getByPlaceholderText("Leave a comment…")).toBeInTheDocument();
     expect(screen.getByText("@ to tag · Enter to send")).toBeInTheDocument();
+  });
+});
+
+describe("before anyone comments", () => {
+  test("a guest is not told about tagging the agent; the team is", () => {
+    expect(emptyHint(true, true)).not.toMatch(/@Agent/);
+    expect(emptyHint(true, false)).not.toMatch(/@Agent/);
+    expect(emptyHint(false, true)).toMatch(/@Agent to ask the agent about that moment/);
+    expect(emptyHint(false, false)).toMatch(/@Agent to ask the agent\.$/);
+  });
+
+  test("a clip without moments says nothing about pausing", () => {
+    expect(emptyHint(false, false)).not.toMatch(/Pause/);
+    expect(emptyHint(true, true)).toMatch(/^Pause/);
   });
 });

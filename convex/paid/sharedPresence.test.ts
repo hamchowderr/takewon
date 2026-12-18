@@ -31,7 +31,11 @@ async function room(settings = { allowVerdict: true, showTeamComments: false }) 
     interval: 10_000,
   });
   const clientSees = () =>
-    t.query(api.paid.sharedPresence.here, { token, guestId: RILEY, roomToken: clientJoin.roomToken });
+    t.query(api.paid.sharedPresence.here, {
+      token,
+      guestId: RILEY,
+      roomToken: clientJoin.roomToken,
+    });
   const teamSees = () => maya.as.query(api.presence.list, { roomToken: teamJoin.roomToken });
   return { t, maya, reviewId, clipId, token, clientSees, teamSees };
 }

@@ -8,6 +8,7 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 import { signCallback } from "./lib/hooks";
 import { OUTBOUND_TRIES } from "./lib/pools";
 import { finishSend } from "./lib/send";
+import { stepAt } from "./lib/runSteps";
 
 /** What a Send to a URL step posts: the run, the step, and the files that reached it. */
 export interface SendBody {
@@ -23,10 +24,9 @@ export interface SendBody {
 export const load = internalQuery({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "send") return null;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+    const found = await stepAt(ctx, args.runStepId, "send");
+    if (!found) return null;
+    const { step, run } = found;
     const automation = await ctx.db.get(run.automationId);
     const node = (run.nodes as AutomationNode[]).find((each) => each.id === step.nodeId);
     if (!automation || !node) return null;

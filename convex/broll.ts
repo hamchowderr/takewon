@@ -43,10 +43,14 @@ import { bucketForFile, presign, type StoredOn } from "./lib/bucket";
 import { refreshBrollLike, usableAsBroll } from "./lib/broll";
 import { decryptSecret, encryptSecret } from "./lib/crypto";
 import { getEdition } from "./lib/edition";
-import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, wordsFor } from "./lib/moments";
-import { enqueueAll, advance, bookAgentRetry, failStep } from "./lib/runner";
+import { heardFrom, MAX_VIDEOS_PER_PICK_STEP, splitWords, wordsFor } from "./lib/moments";
+import { advance, bookAgentRetry } from "./lib/runner";
 import { enqueueJob, pump } from "./lib/queue";
 import { mayPass, PickError, wordsOfVideo } from "./moments";
+import { enqueueAll } from "./lib/runToolkitStep";
+import { failStep } from "./lib/runNodes";
+import { stepAt, stepsByNode } from "./lib/runSteps";
+import { reuseKnownWork } from "./sameFiles";
 
 /**
  * B-Roll (automation-core broll.ts has the rules).
@@ -100,8 +104,11 @@ function fail(code: string, message: string): never {
 export const lookAt = internalAction({
   args: { itemId: v.id("libraryItems") },
   handler: async (ctx, args) => {
-    const item = await ctx.runQuery(internal.library.loadInternal, args);
+    const item = await ctx.runQuery(internal.libraryTranscripts.loadInternal, args);
     if (!item || item.kind !== "video") return;
+    // The very same file brought in before has its look copied (sameFiles.ts), and
+    // startLook then finds nothing to do.
+    if (item.uploadId) await reuseKnownWork(ctx, item.uploadId);
     const url = await readLink(ctx, item);
     if (!url) return;
     await ctx.runMutation(internal.broll.startLook, { itemId: item._id, mediaUrl: url });
@@ -555,19 +562,10 @@ interface WorkVideo {
   stock: Record<string, StockHit[]>;
 }
 
-async function stepsMap(ctx: QueryCtx, run: Doc<"runs">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  return new Map(steps.map((other) => [other.nodeId, other]));
-}
-
 async function loadStep(ctx: QueryCtx, runStepId: Id<"runSteps">, stage: "match" | "look") {
-  const step = await ctx.db.get(runStepId);
-  if (!step || step.status !== "running" || step.stage !== stage) return null;
-  const run = await ctx.db.get(step.runId);
-  if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+  const found = await stepAt(ctx, runStepId, stage);
+  if (!found) return null;
+  const { step, run } = found;
   const node = (run.nodes as AutomationNode[]).find((candidate) => candidate.id === step.nodeId);
   if (!node || node.kind !== "broll") return null;
   return { step, run, node };
@@ -589,7 +587,7 @@ export const loadMatch = internalQuery({
       nodes,
       run.edges as AutomationEdge[],
     );
-    const planStep = planNode ? (await stepsMap(ctx, run)).get(planNode.id) : undefined;
+    const planStep = planNode ? (await stepsByNode(ctx, run._id)).get(planNode.id) : undefined;
     const plan = Array.isArray(planStep?.aiPlan)
       ? (planStep.aiPlan as { source: string; cutaways: BrollMoment[] }[])
       : null;
@@ -604,7 +602,7 @@ export const loadMatch = internalQuery({
         height: details?.height ?? 0,
         wordsFile: heard.wordsFile,
         segments: known ? null : heard.segments,
-        words: known?.words ?? null,
+        words: known ? splitWords(known.words) : null,
         planned:
           plan?.find((one) => sourceKey(one.source) === sourceKey(heard.url))?.cutaways ?? null,
       });
@@ -698,7 +696,13 @@ export const stop = internalMutation({
       const ask = args.stage === "match" ? "match" : "choose";
       if (await bookAgentRetry(ctx, loaded.run, loaded.step, args.error, ask)) return;
     }
-    await failStep(ctx, loaded.run, loaded.step, await stepsMap(ctx, loaded.run), args.error);
+    await failStep(
+      ctx,
+      loaded.run,
+      loaded.step,
+      await stepsByNode(ctx, loaded.run._id),
+      args.error,
+    );
     await advance(ctx, loaded.run._id);
   },
 });
@@ -744,7 +748,7 @@ export const startLooking = internalMutation({
       })),
     ]);
     if (!queued.ok) {
-      await failStep(ctx, run, step, await stepsMap(ctx, run), queued.message);
+      await failStep(ctx, run, step, await stepsByNode(ctx, run._id), queued.message);
       await advance(ctx, run._id);
       return;
     }
@@ -995,7 +999,7 @@ export const lay = internalMutation({
       }));
     const queued = await enqueueAll(ctx, run, step, wanted);
     if (!queued.ok) {
-      await failStep(ctx, run, step, await stepsMap(ctx, run), queued.message);
+      await failStep(ctx, run, step, await stepsByNode(ctx, run._id), queued.message);
       await advance(ctx, run._id);
       return;
     }

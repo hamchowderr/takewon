@@ -4,7 +4,11 @@ import { resolveToolCategory } from "../../src/mastra/lib/tool-categories";
 import { type DashClient, useDashClientForTests } from "../../src/mastra/takewon/convex";
 import { findInLibrary, libraryFile, runOnLibraryFile } from "../../src/mastra/takewon/library";
 import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
-import { TAKEWON_INSTRUCTIONS, TAKEWON_READ_TOOLS, takewonTools } from "../../src/mastra/takewon/tools";
+import {
+  TAKEWON_INSTRUCTIONS,
+  TAKEWON_READ_TOOLS,
+  takewonTools,
+} from "../../src/mastra/takewon/tools";
 
 /**
  * The agent's way into the content library: find a file by what was said, its name or its
@@ -82,12 +86,9 @@ const client = {
     throw new Error(`No answer for ${name}`);
   },
 };
-
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; these tools read only agent.resourceId
-const ctx = { agent: { resourceId: USER } } as any;
-// biome-ignore lint/suspicious/noExplicitAny: execute's input type comes from each schema
-const run = (tool: { execute?: (input: any, ctx: any) => unknown }, input: unknown) =>
-  tool.execute?.(input, ctx);
+const ctx = { agent: { resourceId: USER } } as never;
+const run = (tool: { execute?: (input: never, ctx: never) => unknown }, input: unknown) =>
+  tool.execute?.(input as never, ctx);
 
 beforeEach(() => {
   calls = [];

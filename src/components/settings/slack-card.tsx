@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Check, Copy, ExternalLink, Lock } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -21,7 +21,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 import { createSlackAppUrl, slackManifest } from "@/lib/slack-manifest";
 import { useActiveTeam } from "@/lib/team-context";
+import { type SignInResults, useSignInResult } from "@/lib/use-sign-in-result";
 
+import { NONE, useAlertChannel } from "./use-alert-channel";
 import { SettingsSection } from "./settings-shell";
 
 function origin(): string {
@@ -55,9 +57,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-const NONE = "none";
-
-const RESULTS: Record<string, { ok: boolean; text: string }> = {
+const RESULTS: SignInResults = {
   added: { ok: true, text: "Slack is connected" },
   linked: { ok: true, text: "Your Slack account is connected" },
   cancelled: { ok: false, text: "Slack was not connected" },
@@ -79,16 +79,7 @@ const RESULTS: Record<string, { ok: boolean; text: string }> = {
 
 /** Says how adding the app or connecting an account went, once, when Slack sends them back. */
 function useSlackResult() {
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const result = url.searchParams.get("slack");
-    if (!result) return;
-    const found = RESULTS[result] ?? RESULTS.refused;
-    if (found.ok) toast.success(found.text);
-    else toast.error(found.text);
-    url.searchParams.delete("slack");
-    window.history.replaceState(null, "", url.toString());
-  }, []);
+  useSignInResult("slack", RESULTS);
 }
 
 type Channel = { id: string; name: string; private: boolean };
@@ -107,42 +98,21 @@ function ReviewAlerts({
   const team = useActiveTeam();
   const listChannels = useAction(api.slackReview.channels);
   const setAlertChannel = useAction(api.slackReview.setAlertChannel);
-  const [channels, setChannels] = useState<Channel[] | null | "failed">(null);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!canEdit) return;
-    let live = true;
-    listChannels({ organizationId: team.id })
-      .then((found) => live && setChannels(found ?? "failed"))
-      .catch(() => live && setChannels("failed"));
-    return () => {
-      live = false;
-    };
-  }, [canEdit, listChannels, team.id]);
-
-  async function onPick(value: string) {
-    setProblem(null);
-    setSaving(true);
-    try {
-      const result = await setAlertChannel({
-        organizationId: team.id,
-        channelId: value === NONE ? null : value,
-      });
-      if (result.ok) {
-        toast.success(
-          value === NONE
-            ? "Review activity stays in the dashboard"
-            : "Review activity goes to Slack",
-        );
-      } else setProblem(result.detail);
-    } catch (caught) {
-      setProblem(errorMessage(caught, "That could not be saved. Try again."));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const {
+    channels,
+    saving,
+    problem,
+    pick: onPick,
+  } = useAlertChannel<Channel>({
+    canEdit,
+    organizationId: team.id,
+    list: listChannels,
+    save: setAlertChannel,
+    said: {
+      picked: "Review activity goes to Slack",
+      none: "Review activity stays in the dashboard",
+    },
+  });
 
   if (!canEdit) {
     return (

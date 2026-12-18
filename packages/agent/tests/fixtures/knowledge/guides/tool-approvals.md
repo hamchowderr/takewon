@@ -1,6 +1,7 @@
 ---
 description: How the approval gate works, and what "Always allow" grants.
 ---
+
 # Tool approvals
 
 A tool call with side effects parks at the AgentController's approval gate until the user

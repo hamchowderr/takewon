@@ -8,7 +8,7 @@
  */
 
 /** The request-context key the turned-off connector names travel under. */
-export const CONNECTORS_OFF_KEY = 'connectorsOff';
+export const CONNECTORS_OFF_KEY = "connectorsOff";
 
 /** At most this many names are read; the rest are ignored. */
 export const MAX_CONNECTORS_OFF = 200;
@@ -21,7 +21,7 @@ export function readConnectorsOff(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const names = new Set<string>();
   for (const item of value.slice(0, MAX_CONNECTORS_OFF)) {
-    if (typeof item === 'string' && /^[a-z0-9_-]{1,64}$/.test(item)) names.add(item);
+    if (typeof item === "string" && /^[a-z0-9_-]{1,64}$/.test(item)) names.add(item);
   }
   return names.size > 0 ? [...names] : undefined;
 }

@@ -15,23 +15,23 @@
  * Run it on its own (it prints the URL to put in FIRECRAWL_MCP_URL):
  *   pnpm --filter @mastra-chat-kit/server exec tsx scripts/firecrawl-mock.ts [port]
  */
-import { readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { MCPMock } from '@copilotkit/aimock';
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { MCPMock } from "@copilotkit/aimock";
 
 const FIXTURE = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../fixtures/firecrawl-mcp-tools.json',
+  "../fixtures/firecrawl-mcp-tools.json",
 );
 
 type ToolDef = { name: string; description?: string; inputSchema?: Record<string, unknown> };
 
 /** The tools a real firecrawl-mcp server lists, minus their output schemas (see above). */
 export function firecrawlToolList(): ToolDef[] {
-  const { tools } = JSON.parse(readFileSync(FIXTURE, 'utf8')) as {
+  const { tools } = JSON.parse(readFileSync(FIXTURE, "utf8")) as {
     tools: (ToolDef & { outputSchema?: unknown })[];
   };
   return tools.map(({ outputSchema: _dropped, ...def }) => def);
@@ -39,9 +39,9 @@ export function firecrawlToolList(): ToolDef[] {
 
 /** The page every mocked search finds. */
 export const MOCK_RESULT = {
-  url: 'https://mastra.ai/blog/mastra-1-70',
-  title: 'Mastra 1.70: durable subagent runs',
-  description: 'Mastra 1.70 adds durable subagent runs and faster tool discovery.',
+  url: "https://mastra.ai/blog/mastra-1-70",
+  title: "Mastra 1.70: durable subagent runs",
+  description: "Mastra 1.70 adds durable subagent runs and faster tool discovery.",
 };
 
 /** A /v2/search response body, as firecrawl_search returns it. */
@@ -50,7 +50,7 @@ export function searchResponse() {
     success: true,
     data: { web: [{ ...MOCK_RESULT, position: 1 }] },
     creditsUsed: 2,
-    id: 'search-mock-1',
+    id: "search-mock-1",
   };
 }
 
@@ -67,7 +67,7 @@ export function scrapeResponse(url: string) {
 
 /** The error firecrawl-mcp relays when the account has no credits left (HTTP 402). */
 export const OUT_OF_CREDITS =
-  'Payment Required: Failed to search. Insufficient credits to perform this request. For more credits, you can upgrade your plan at https://firecrawl.dev/pricing.';
+  "Payment Required: Failed to search. Insufficient credits to perform this request. For more credits, you can upgrade your plan at https://firecrawl.dev/pricing.";
 
 export type FirecrawlMock = {
   mock: MCPMock;
@@ -87,26 +87,26 @@ export type FirecrawlMock = {
  * the MCP spec allows a server that sends none.
  */
 export async function startFirecrawlMock(port = 0): Promise<FirecrawlMock> {
-  const mock = new MCPMock({ serverInfo: { name: 'firecrawl-fastmcp', version: '3.27.3' } });
+  const mock = new MCPMock({ serverInfo: { name: "firecrawl-fastmcp", version: "3.27.3" } });
   const calls: { name: string; args: unknown }[] = [];
   for (const def of firecrawlToolList()) {
     mock.addTool(def);
     mock.onToolCall(def.name, (args) => {
       calls.push({ name: def.name, args });
-      if (def.name === 'firecrawl_search') return JSON.stringify(searchResponse());
-      if (def.name === 'firecrawl_scrape') {
+      if (def.name === "firecrawl_search") return JSON.stringify(searchResponse());
+      if (def.name === "firecrawl_scrape") {
         return JSON.stringify(
           scrapeResponse(String((args as { url?: string })?.url ?? MOCK_RESULT.url)),
         );
       }
-      return '{}';
+      return "{}";
     });
   }
   const seen: string[] = [];
   const server = createServer((req, res) => {
-    seen.push(req.headers.authorization ?? '');
+    seen.push(req.headers.authorization ?? "");
     mock
-      .handleRequest(req, res, '/')
+      .handleRequest(req, res, "/")
       .then((handled) => {
         if (!handled) {
           res.writeHead(405);
@@ -118,7 +118,7 @@ export async function startFirecrawlMock(port = 0): Promise<FirecrawlMock> {
         res.end();
       });
   });
-  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
   const { port: bound } = server.address() as AddressInfo;
   return {
     mock,

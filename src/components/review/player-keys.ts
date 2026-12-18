@@ -1,9 +1,9 @@
 /** One frame, for clips whose real frame rate the browser does not report. */
 export const FRAME = 1 / 30;
 /** How far J and L jump. */
-export const JUMP = 5;
+const JUMP = 5;
 
-export type PlayerAction =
+type PlayerAction =
   { kind: "toggle" } | { kind: "step"; seconds: number } | { kind: "comment" } | { kind: "help" };
 
 /** The keys the review player answers to, as the shortcut list shows them. */

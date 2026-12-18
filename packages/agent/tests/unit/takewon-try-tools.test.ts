@@ -27,12 +27,9 @@ const fake = (kind: string) => async (ref: never, args: Record<string, unknown>)
   return answer(args);
 };
 const client = { query: fake("query"), mutation: fake("mutation"), action: fake("action") };
-
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; these tools read only agent.resourceId
-const ctx = { agent: { resourceId: USER } } as any;
-// biome-ignore lint/suspicious/noExplicitAny: execute's input type comes from each schema
-const run = (tool: { execute?: (input: any, ctx: any) => unknown }, input: unknown) =>
-  tool.execute?.(input, ctx);
+const ctx = { agent: { resourceId: USER } } as never;
+const run = (tool: { execute?: (input: never, ctx: never) => unknown }, input: unknown) =>
+  tool.execute?.(input as never, ctx);
 
 const nodes = [
   { id: "clips", kind: "clips", label: "Cut into short clips" },

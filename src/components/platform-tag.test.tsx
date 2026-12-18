@@ -67,7 +67,11 @@ describe("where else a video fits", () => {
 
 describe("Files", () => {
   test("a clip says the platform it was made for; another video says where it fits", async () => {
-    answerQuery(api.storage.get, { bucket: "takewon", publicUrl: null, baseUrl: "https://t.example" });
+    answerQuery(api.storage.get, {
+      bucket: "takewon",
+      publicUrl: null,
+      baseUrl: "https://t.example",
+    });
     answerQuery(api.storage.listUploads, []);
     answerQuery(api.files.detailsIn, []);
     answerQuery(api.contentGoals.get, { kinds: [], apps: ["tiktok"] });
@@ -93,9 +97,9 @@ describe("Files", () => {
     });
     renderInApp(<FilesView />);
     expect(await screen.findByRole("columnheader", { name: "Platforms" })).toBeInTheDocument();
-    const clipRow = (await screen.findByText("Claude interview Instagram Reels clip 1.mp4")).closest(
-      "tr",
-    )!;
+    const clipRow = (
+      await screen.findByText("Claude interview Instagram Reels clip 1.mp4")
+    ).closest("tr")!;
     expect(within(clipRow).getByTitle("Made for Instagram Reels")).toBeInTheDocument();
     const otherRow = screen.getByText("Behind the scenes.mp4").closest("tr")!;
     expect(within(otherRow).getByRole("img", { name: "Fits TikTok" })).toBeInTheDocument();

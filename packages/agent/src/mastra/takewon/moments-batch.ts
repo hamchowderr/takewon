@@ -94,7 +94,7 @@ export async function submitBatch(
 }
 
 /** One question's answer, or why there is none, with what it used (at full price). */
-export type BatchAnswer = ({ id: string; answer: string } | { id: string; error: string }) & {
+type BatchAnswer = ({ id: string; answer: string } | { id: string; error: string }) & {
   model?: string;
   usage?: DashboardUsage;
 };

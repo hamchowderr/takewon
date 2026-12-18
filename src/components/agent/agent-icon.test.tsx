@@ -3,10 +3,12 @@ import { Bot } from "lucide-react";
 import { describe, expect, test } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { CATEGORY_ICONS, nodeLook } from "@/components/automations/flow-nodes";
+
 import { AGENT_PERSON, Face } from "@/components/review/person";
 
 import { AgentTrigger } from "./agent-rail";
+import { CATEGORY_ICONS } from "../automations/node-look";
+import { nodeLook } from "../automations/node-look";
 
 // The agent's mark is a robot everywhere it shows, never the sparkle star.
 describe("the agent's robot icon", () => {

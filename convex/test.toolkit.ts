@@ -35,113 +35,117 @@ export function fakeToolkitStorage({
       { status, headers: { "content-type": "application/json" } },
     );
 
-  const handle = (request: string, body: Record<string, unknown>): Response => {
-    switch (request) {
-      case "info":
-        return answer({
-          provider: "s3",
-          bucket,
-          endpoint: "https://r2.example",
-          public_url: publicUrl,
-        });
-      case "sign": {
-        const key = String(body.key);
-        const query = new URLSearchParams({
-          method: String(body.method ?? "GET"),
-          expires: String(body.expires_in ?? 3600),
-          ...(body.download_name ? { download: String(body.download_name) } : {}),
-          signature: "fake",
-        });
-        return answer({ url: `https://r2.example/${bucket}/${key}?${query}` });
+  type Body = Record<string, unknown>;
+  const notStarted = () => answer("That upload was finished, cancelled or never started.", 404);
+  // One handler per storage request, answering like the toolkit fork.
+  const handlers: Record<string, (body: Body) => Response> = {
+    info: () => {
+      return answer({
+        provider: "s3",
+        bucket,
+        endpoint: "https://r2.example",
+        public_url: publicUrl,
+      });
+    },
+    sign: (body) => {
+      const key = String(body.key);
+      const query = new URLSearchParams({
+        method: String(body.method ?? "GET"),
+        expires: String(body.expires_in ?? 3600),
+        ...(body.download_name ? { download: String(body.download_name) } : {}),
+        signature: "fake",
+      });
+      return answer({ url: `https://r2.example/${bucket}/${key}?${query}` });
+    },
+    "sign/many": (body) => {
+      const expires = String(body.expires_in ?? 3600);
+      const links = (body.keys as string[]).map((key) => ({
+        key,
+        url: `https://r2.example/${bucket}/${key}?${new URLSearchParams({ method: String(body.method ?? "GET"), expires, signature: "fake" })}`,
+      }));
+      return answer({ links, method: String(body.method ?? "GET"), expires_in: Number(expires) });
+    },
+    list: (body) => {
+      const prefix = String(body.prefix ?? "");
+      const keys = [...files.keys()].filter((key) => key.startsWith(prefix)).sort();
+      const folders = new Set<string>();
+      const inside = [];
+      for (const key of keys) {
+        const rest = key.slice(prefix.length);
+        // Like S3 with a delimiter: anything with a slash after the prefix, an empty
+        // folder's own marker ("TikTok/") included, is a folder one level down.
+        if (body.folders && rest.includes("/")) {
+          folders.add(prefix + rest.slice(0, rest.indexOf("/") + 1));
+        } else inside.push(key);
       }
-      case "sign/many": {
-        const expires = String(body.expires_in ?? 3600);
-        const links = (body.keys as string[]).map((key) => ({
-          key,
-          url: `https://r2.example/${bucket}/${key}?${new URLSearchParams({ method: String(body.method ?? "GET"), expires, signature: "fake" })}`,
-        }));
-        return answer({ links, method: String(body.method ?? "GET"), expires_in: Number(expires) });
+      return answer({
+        files: inside.map((key) => {
+          const file = files.get(key)!;
+          return { key, etag: file.etag, size: file.size, last_modified: file.lastModified };
+        }),
+        folders: [...folders].sort(),
+        next_token: null,
+      });
+    },
+    exists: (body) => {
+      const key = String(body.key);
+      const exists = key.endsWith("/")
+        ? [...files.keys()].some((one) => one.startsWith(key))
+        : files.has(key);
+      return answer({ exists });
+    },
+    copy: (body) => {
+      const from = files.get(String(body.source));
+      if (!from) return answer("No file at that key.", 404);
+      files.set(String(body.destination), { ...from });
+      return answer({ key: body.destination, etag: from.etag });
+    },
+    delete: (body) => {
+      const keys = body.keys as string[];
+      for (const key of keys) files.delete(key);
+      return answer({ deleted: keys, failed: [] });
+    },
+    folder: (body) => {
+      files.set(String(body.prefix), { size: 0, etag: "folder", lastModified: Date.now() });
+      return answer({ prefix: body.prefix });
+    },
+    "upload/start": (body) => {
+      const uploadId = `parts-${openUploads.size + 1}`;
+      openUploads.set(uploadId, String(body.key));
+      return answer({ key: body.key, upload_id: uploadId });
+    },
+    "upload/sign": (body) => {
+      if (openUploads.get(String(body.upload_id)) !== body.key) {
+        return notStarted();
       }
-      case "list": {
-        const prefix = String(body.prefix ?? "");
-        const keys = [...files.keys()].filter((key) => key.startsWith(prefix)).sort();
-        const folders = new Set<string>();
-        const inside = [];
-        for (const key of keys) {
-          const rest = key.slice(prefix.length);
-          // Like S3 with a delimiter: anything with a slash after the prefix, an empty
-          // folder's own marker ("TikTok/") included, is a folder one level down.
-          if (body.folders && rest.includes("/")) {
-            folders.add(prefix + rest.slice(0, rest.indexOf("/") + 1));
-          } else inside.push(key);
-        }
-        return answer({
-          files: inside.map((key) => {
-            const file = files.get(key)!;
-            return { key, etag: file.etag, size: file.size, last_modified: file.lastModified };
-          }),
-          folders: [...folders].sort(),
-          next_token: null,
-        });
+      return answer({
+        parts: (body.part_numbers as number[]).map((number) => ({
+          part_number: number,
+          url: `https://r2.example/${bucket}/${String(body.key)}?uploadId=${String(body.upload_id)}&partNumber=${number}&signature=fake`,
+        })),
+        expires_in: body.expires_in ?? 3600,
+      });
+    },
+    "upload/complete": (body) => {
+      if (openUploads.get(String(body.upload_id)) !== body.key) {
+        return notStarted();
       }
-      case "exists": {
-        const key = String(body.key);
-        const exists = key.endsWith("/")
-          ? [...files.keys()].some((one) => one.startsWith(key))
-          : files.has(key);
-        return answer({ exists });
-      }
-      case "copy": {
-        const from = files.get(String(body.source));
-        if (!from) return answer("No file at that key.", 404);
-        files.set(String(body.destination), { ...from });
-        return answer({ key: body.destination, etag: from.etag });
-      }
-      case "delete": {
-        const keys = body.keys as string[];
-        for (const key of keys) files.delete(key);
-        return answer({ deleted: keys, failed: [] });
-      }
-      case "folder":
-        files.set(String(body.prefix), { size: 0, etag: "folder", lastModified: Date.now() });
-        return answer({ prefix: body.prefix });
-      case "upload/start": {
-        const uploadId = `parts-${openUploads.size + 1}`;
-        openUploads.set(uploadId, String(body.key));
-        return answer({ key: body.key, upload_id: uploadId });
-      }
-      case "upload/sign": {
-        if (openUploads.get(String(body.upload_id)) !== body.key) {
-          return answer("That upload was finished, cancelled or never started.", 404);
-        }
-        return answer({
-          parts: (body.part_numbers as number[]).map((number) => ({
-            part_number: number,
-            url: `https://r2.example/${bucket}/${String(body.key)}?uploadId=${String(body.upload_id)}&partNumber=${number}&signature=fake`,
-          })),
-          expires_in: body.expires_in ?? 3600,
-        });
-      }
-      case "upload/complete": {
-        if (openUploads.get(String(body.upload_id)) !== body.key) {
-          return answer("That upload was finished, cancelled or never started.", 404);
-        }
-        openUploads.delete(String(body.upload_id));
-        const parts = body.parts as { part_number: number }[];
-        files.set(String(body.key), {
-          size: 0,
-          etag: `etag-${String(body.key)}-${parts.length}`,
-          lastModified: Date.now(),
-        });
-        return answer({ key: body.key, etag: `etag-${parts.length}` });
-      }
-      case "upload/abort":
-        openUploads.delete(String(body.upload_id));
-        return answer({ key: body.key, cancelled: true });
-      default:
-        return answer("not found", 404);
-    }
+      openUploads.delete(String(body.upload_id));
+      const parts = body.parts as { part_number: number }[];
+      files.set(String(body.key), {
+        size: 0,
+        etag: `etag-${String(body.key)}-${parts.length}`,
+        lastModified: Date.now(),
+      });
+      return answer({ key: body.key, etag: `etag-${parts.length}` });
+    },
+    "upload/abort": (body) => {
+      openUploads.delete(String(body.upload_id));
+      return answer({ key: body.key, cancelled: true });
+    },
   };
+  const handle = (request: string, body: Body): Response =>
+    (handlers[request] ?? (() => answer("not found", 404)))(body);
 
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(
@@ -197,6 +201,28 @@ export function fakeToolkitStorage({
       vi.unstubAllGlobals();
     },
   };
+}
+
+/**
+ * A read from the stand-in bucket at r2.example, whole or by range, of a file sized by
+ * `sizes` (its bytes are zeros). Null for other addresses.
+ */
+export function bucketRead(
+  url: string,
+  init: RequestInit | undefined,
+  sizes: Record<string, number>,
+): Response | null {
+  if (!url.startsWith("https://r2.example/")) return null;
+  const key = decodeURIComponent(new URL(url).pathname.split("/").slice(2).join("/"));
+  const size = sizes[key];
+  if (size === undefined) return new Response("no", { status: 404 });
+  const range = /bytes=(\d+)-(\d+)/.exec(new Headers(init?.headers).get("range") ?? "");
+  const start = range ? Number(range[1]) : 0;
+  const end = range ? Math.min(Number(range[2]), size - 1) : size - 1;
+  return new Response(new Uint8Array(end - start + 1), {
+    status: range ? 206 : 200,
+    headers: { "content-range": `bytes ${start}-${end}/${size}` },
+  });
 }
 
 /** Saves a working toolkit connection for a team, with its bucket read. */

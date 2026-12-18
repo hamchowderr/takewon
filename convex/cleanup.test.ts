@@ -3,9 +3,10 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { adFolder, takeFolder } from "./lib/adFiles";
 import { encryptSecret } from "./lib/crypto";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
 import { connectToolkit, fakeToolkitStorage } from "./test.toolkit";
+import { startRun } from "./lib/runStart";
 
 const TOOLKIT = "https://toolkit.example";
 const FILE = "https://files.example/uploads/boots-raw.mp4";
@@ -256,7 +257,7 @@ describe("Clean Up Pauses And Retakes", () => {
     expect(run.status).toBe("done");
     const step = run.steps.find((one) => one.nodeId === "cleanup")!;
     expect(step.cleaned![0]).toMatchObject({ creator: "Sam Lee", hooks: 2 });
-    const kept = await t.query(internal.files.finishedOfRun, { runId });
+    const kept = await t.query(internal.fileRecords.finishedOfRun, { runId });
     expect(kept?.creator).toBe("Sam Lee");
   });
 

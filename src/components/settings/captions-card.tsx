@@ -18,6 +18,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { CaptionStyleGroups } from "@/components/automations/caption-style-picker";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -26,9 +27,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -313,24 +312,7 @@ export function CaptionsCard({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {shown.styles.length > 0 && (
-                        <SelectGroup>
-                          <SelectLabel>Yours</SelectLabel>
-                          {shown.styles.map((style) => (
-                            <SelectItem key={style.name} value={style.name}>
-                              {style.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      )}
-                      <SelectGroup>
-                        <SelectLabel>Built in</SelectLabel>
-                        {builtIn.map((style) => (
-                          <SelectItem key={style.name} value={style.name}>
-                            {style.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
+                      <CaptionStyleGroups yours={shown.styles} builtIn={builtIn} />
                     </SelectContent>
                   </Select>
                 </SettingRow>

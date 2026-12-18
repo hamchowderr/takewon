@@ -199,6 +199,37 @@ describe("the website's newsletter box", () => {
   });
 });
 
+describe("the confirmation link", () => {
+  test("opening it asks first; the button confirms, and an old link says so", async () => {
+    const t = backend();
+    await t.mutation(internal.news.requestFromWebsite, { email: "ana@example.com" });
+    const token = await newsToken({
+      purpose: "confirm",
+      email: "ana@example.com",
+      issuedAt: Date.now(),
+    });
+    const page = await t.fetch(`/email/news/confirm?token=${encodeURIComponent(token)}`);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("Yes, send me product news");
+    expect((await subscriber(t, "ana@example.com"))?.status).toBe("pending");
+
+    const pressed = await t.fetch("/email/news/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: `token=${encodeURIComponent(token)}`,
+    });
+    expect(await pressed.text()).toContain("ana@example.com will get product news");
+    expect((await subscriber(t, "ana@example.com"))?.status).toBe("subscribed");
+
+    const old = await t.fetch("/email/news/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "token=made.up",
+    });
+    expect(await old.text()).toContain("That link has expired");
+  });
+});
+
 describe("unsubscribing from product news", () => {
   test("opening the link changes nothing; the button and one-click do", async () => {
     const t = backend();

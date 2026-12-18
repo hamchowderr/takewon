@@ -524,6 +524,12 @@ const MOMENTS: NodeType = {
         description:
           "Leave out moments already picked from the same video, so a new run finds new ones.",
       },
+      skipCrowded: {
+        type: "boolean",
+        default: MOMENT_DEFAULTS.skipCrowded,
+        description:
+          "Leave out moments on slides too crowded to read on a phone, for talks and lessons with slides. The toolkit looks at the video every 2 seconds first.",
+      },
     },
     required: ["platform"],
   },
@@ -1273,28 +1279,28 @@ function stepSettings(step: StepDefinition): JsonSchema {
 function stepType(step: StepDefinition): NodeType {
   return withResults(
     {
-    type: `step:${step.id}`,
-    role: "action",
-    group: step.category,
-    title: step.title,
-    description: isCaptionStep(step.id)
-      ? `${step.description} Styles itself from the team's caption styles in Settings (one per video shape) and fixes the team's misheard words.`
-      : step.description,
-    takes: step.listInput ? "files" : step.primaryInput ? "file" : "nothing",
-    gives: gives(step),
-    settings: stepSettings(step),
-    automatic: step.primaryInput ?? step.listInput?.field ?? null,
-    ...(step.values ? { makes: Object.keys(step.values) } : {}),
-    ...(step.brandInputs ? { brand: step.brandInputs } : {}),
-    ...(step.skipsWithout ? { skipsWithout: step.skipsWithout } : {}),
-    ...(step.startInputs ? { fromStart: step.startInputs } : {}),
-    ...(step.valueInputs
-      ? {
-          fills: Object.fromEntries(
-            Object.entries(step.valueInputs).map(([field, { value }]) => [field, value]),
-          ),
-        }
-      : {}),
+      type: `step:${step.id}`,
+      role: "action",
+      group: step.category,
+      title: step.title,
+      description: isCaptionStep(step.id)
+        ? `${step.description} Styles itself from the team's caption styles in Settings (one per video shape) and fixes the team's misheard words.`
+        : step.description,
+      takes: step.listInput ? "files" : step.primaryInput ? "file" : "nothing",
+      gives: gives(step),
+      settings: stepSettings(step),
+      automatic: step.primaryInput ?? step.listInput?.field ?? null,
+      ...(step.values ? { makes: Object.keys(step.values) } : {}),
+      ...(step.brandInputs ? { brand: step.brandInputs } : {}),
+      ...(step.skipsWithout ? { skipsWithout: step.skipsWithout } : {}),
+      ...(step.startInputs ? { fromStart: step.startInputs } : {}),
+      ...(step.valueInputs
+        ? {
+            fills: Object.fromEntries(
+              Object.entries(step.valueInputs).map(([field, { value }]) => [field, value]),
+            ),
+          }
+        : {}),
     },
     step,
   );

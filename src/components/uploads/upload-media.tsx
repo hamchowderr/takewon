@@ -10,61 +10,12 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export type UploadKind = "video" | "audio" | "image" | "other";
+type UploadKind = "video" | "audio" | "image" | "other";
 
 // The backend signs up to this many links per call.
 const BATCH = 25;
 // Previews are signed for six hours; ask again a little before that.
 const FRESH_FOR_MS = 5 * 60 * 60 * 1000;
-
-/**
- * Links to show the given uploads from, asked for in batches as uploads appear. A link is kept
- * while it is fresh, so scrolling and re-renders do not sign the same file again.
- */
-export function usePreviewLinks(
-  organizationId: string,
-  uploads: { _id: Id<"uploads">; kind: UploadKind }[] | undefined,
-): Map<Id<"uploads">, string> {
-  const previewLinks = useAction(api.storage.previewLinks);
-  const [links, setLinks] = useState<Map<Id<"uploads">, { url: string; at: number }>>(new Map());
-  const asked = useRef(new Map<Id<"uploads">, number>());
-
-  const wanted = (uploads ?? [])
-    .filter((upload) => upload.kind !== "other")
-    .map((upload) => upload._id);
-  const wantedKey = wanted.join(",");
-
-  useEffect(() => {
-    const now = Date.now();
-    const missing = wantedKey
-      .split(",")
-      .filter(Boolean)
-      .map((id) => id as Id<"uploads">)
-      .filter((id) => {
-        const at = asked.current.get(id);
-        return at === undefined || now - at > FRESH_FOR_MS;
-      });
-    if (missing.length === 0) return;
-    for (const id of missing) asked.current.set(id, now);
-    for (let start = 0; start < missing.length; start += BATCH) {
-      const uploadIds = missing.slice(start, start + BATCH);
-      previewLinks({ organizationId, uploadIds })
-        .then((answer) =>
-          setLinks((current) => {
-            const next = new Map(current);
-            for (const link of answer) next.set(link.uploadId, { url: link.url, at: now });
-            return next;
-          }),
-        )
-        .catch(() => {
-          // Ask again next time: the frame stays a plain tile meanwhile.
-          for (const id of uploadIds) asked.current.delete(id);
-        });
-    }
-  }, [organizationId, previewLinks, wantedKey]);
-
-  return useMemo(() => new Map([...links].map(([id, link]) => [id, link.url])), [links]);
-}
 
 const KIND_ICONS = { video: Video, audio: AudioLines, image: ImageIcon, other: FileIcon };
 
@@ -138,48 +89,6 @@ export function UploadFrame({
         <Icon className="text-muted-foreground size-8" aria-hidden="true" />
       )}
     </div>
-  );
-}
-
-/** The upload played or shown at full size, for the details view. */
-export function UploadPlayer({ kind, url }: { kind: UploadKind; url: string | undefined }) {
-  if (kind === "other") return null;
-  if (!url) return <Skeleton className="aspect-video w-full rounded-lg" />;
-  if (kind === "video") {
-    return (
-      <video
-        src={url}
-        controls
-        autoPlay
-        playsInline
-        preload="metadata"
-        className="max-h-[70vh] w-full rounded-lg bg-black max-sm:max-h-[55dvh]"
-        data-testid="upload-player"
-      />
-    );
-  }
-  if (kind === "audio") {
-    return (
-      <div className="bg-muted flex aspect-video w-full flex-col items-center justify-center gap-6 rounded-lg p-6">
-        <AudioLines className="text-muted-foreground size-12" aria-hidden="true" />
-        <audio
-          src={url}
-          controls
-          preload="metadata"
-          className="w-full max-w-md"
-          data-testid="upload-player"
-        />
-      </div>
-    );
-  }
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={url}
-      alt=""
-      className="bg-muted max-h-[70vh] w-full rounded-lg object-contain max-sm:max-h-[55dvh]"
-      data-testid="upload-player"
-    />
   );
 }
 

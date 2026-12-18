@@ -14,7 +14,7 @@ import { SignJWT } from "jose";
 
 const SERVER_URL = process.env.MASTRA_SERVER_URL ?? "http://localhost:4111";
 
-export type ChatKitProxyConfig = {
+type ChatKitProxyConfig = {
   /**
    * The signed-in user's id for a request, or null when nobody is signed in. Read it
    * from your auth library (a session cookie, a header your middleware sets).
@@ -37,7 +37,7 @@ function proxyConfig(): ChatKitProxyConfig {
 }
 
 /** The agent server only takes tokens with this audience (packages/agent lib/auth.ts). */
-export const AGENT_AUDIENCE = "takewon-agent";
+const AGENT_AUDIENCE = "takewon-agent";
 
 /**
  * A short-lived HS256 JWT for the Mastra server's MastraJwtAuth: five minutes unless
@@ -60,13 +60,13 @@ export async function signServerToken(
 }
 
 /** The single-user id the server uses when no user is configured. */
-export const SHARED_USER = "chat-kit-user";
+const SHARED_USER = "chat-kit-user";
 
 /**
  * The headers that identify a request to the Mastra server, or a 401 Response when a
  * user hook is configured and nobody is signed in.
  */
-export async function serverHeaders(request: Request): Promise<Headers | Response> {
+async function serverHeaders(request: Request): Promise<Headers | Response> {
   const headers = new Headers();
   const { getUserId } = proxyConfig();
   let user = SHARED_USER;
@@ -116,5 +116,3 @@ export async function forward(
     },
   });
 }
-
-export { SERVER_URL };

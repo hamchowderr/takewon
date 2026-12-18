@@ -24,7 +24,7 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { switchAutomation } from "./automations";
+
 import { NOT_IN_CHATGPT, stepsNotForChatgpt } from "./lib/mcpChatgpt";
 import { membersOf } from "./lib/members";
 import { requireMember } from "./lib/authz";
@@ -35,6 +35,7 @@ import {
   placedWorkflows,
   teamAutomations,
 } from "./lib/workflows";
+import { switchAutomation } from "./lib/automationEdits";
 
 /**
  * Workflows: a chain of linked automations with a name, a kind of work, a client, and one

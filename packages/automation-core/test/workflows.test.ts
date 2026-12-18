@@ -45,7 +45,13 @@ const edge = (source: string, target: string, branch?: string): AutomationEdge =
   target,
   ...(branch ? { branch } : {}),
 });
-const on = { on: true, reviewers: ["u2"], timeLimit: 2, timeLimitUnit: "days" as const, whenTimeUp: "approve" as const };
+const on = {
+  on: true,
+  reviewers: ["u2"],
+  timeLimit: 2,
+  timeLimitUnit: "days" as const,
+  whenTimeUp: "approve" as const,
+};
 const workflow = { id: "w1", name: "UGC batch" };
 
 describe("workflow kinds", () => {
@@ -90,7 +96,10 @@ describe("workflow kinds", () => {
         {
           nodes: [
             { kind: "approval", off: true, input: { reviewers: ["x"] } },
-            { kind: "approval", input: { reviewers: ["u1"], timeLimit: 24, timeLimitUnit: "hours" } },
+            {
+              kind: "approval",
+              input: { reviewers: ["u1"], timeLimit: 24, timeLimitUnit: "hours" },
+            },
           ],
         },
       ]),
@@ -107,7 +116,11 @@ describe("workflow kinds", () => {
 
 describe("the end of a workflow", () => {
   it("is the last automation of a straight chain", () => {
-    const members = [member("a"), member("b", { trigger: follows("a") }), member("c", { trigger: follows("b", "either") })];
+    const members = [
+      member("a"),
+      member("b", { trigger: follows("a") }),
+      member("c", { trigger: follows("b", "either") }),
+    ];
     expect([...workflowEnds(members, ["a", "b", "c"])]).toEqual(["c"]);
   });
 
@@ -117,11 +130,19 @@ describe("the end of a workflow", () => {
   });
 
   it("is the automation that waits for another, not the one it runs", () => {
-    const runsB = { id: "s", kind: "automation" as const, input: { automation: "b" }, position: { x: 0, y: 0 } };
+    const runsB = {
+      id: "s",
+      kind: "automation" as const,
+      input: { automation: "b" },
+      position: { x: 0, y: 0 },
+    };
     const members = [member("a", { nodes: [runsB] }), member("b")];
     expect([...workflowEnds(members, ["a", "b"])]).toEqual(["a"]);
     const noWait = { ...runsB, input: { automation: "b", wait: false } };
-    expect([...workflowEnds([member("a", { nodes: [noWait] }), member("b")], ["a", "b"])]).toEqual(["a", "b"]);
+    expect([...workflowEnds([member("a", { nodes: [noWait] }), member("b")], ["a", "b"])]).toEqual([
+      "a",
+      "b",
+    ]);
   });
 
   it("follows more triggers when an automation has several", () => {
@@ -133,7 +154,12 @@ describe("the end of a workflow", () => {
   });
 
   it("follows its automations as links change, from the one holding most of the others", () => {
-    const members = [member("a"), member("b", { trigger: follows("a") }), member("c"), member("d", { trigger: follows("c") })];
+    const members = [
+      member("a"),
+      member("b", { trigger: follows("a") }),
+      member("c"),
+      member("d", { trigger: follows("c") }),
+    ];
     expect(workflowMembers(members, ["a", "b"])).toEqual(["a", "b"]);
     // "a" was deleted: the chain around "b" is still the workflow.
     expect(workflowMembers(members.slice(1), ["a", "b"])).toEqual(["b"]);
@@ -153,7 +179,13 @@ describe("a run with the workflow's review", () => {
       id: WORKFLOW_REVIEW_ID,
       kind: "approval",
       label: "UGC batch review",
-      input: { reviewers: ["u2"], timeLimit: 2, timeLimitUnit: "days", whenTimeUp: "approve", workflowId: "w1" },
+      input: {
+        reviewers: ["u2"],
+        timeLimit: 2,
+        timeLimitUnit: "days",
+        whenTimeUp: "approve",
+        workflowId: "w1",
+      },
       position: { x: 660, y: 0 },
     });
     expect(made.edges.at(-1)).toMatchObject({ source: "approve", target: WORKFLOW_REVIEW_ID });
@@ -170,7 +202,12 @@ describe("a run with the workflow's review", () => {
   });
 
   it("takes every last step, each way out of an If, and not a way for failures", () => {
-    const ifNode: AutomationNode = { id: "check", kind: "if", input: {}, position: { x: 220, y: 100 } };
+    const ifNode: AutomationNode = {
+      id: "check",
+      kind: "if",
+      input: {},
+      position: { x: 220, y: 100 },
+    };
     const many = [step("a", 0), step("b", 220, 0), ifNode, step("backup", 440, 200)];
     const wires = [edge("a", "b"), edge("a", "check"), edge("b", "backup", "failed")];
     const made = withWorkflowReview(many, wires, on, workflow, true);

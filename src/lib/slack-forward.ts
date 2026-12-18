@@ -104,7 +104,7 @@ export function sharesFiles(body: string): boolean {
 }
 
 /** The upload page's button only opens a link: its press needs nothing but an answer. */
-export const PAGE_BUTTON_ACTION = "takewon_upload_page";
+const PAGE_BUTTON_ACTION = "takewon_upload_page";
 
 export function isPageButton(body: string): boolean {
   try {

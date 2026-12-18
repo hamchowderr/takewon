@@ -58,7 +58,7 @@ describe("testing one step from its panel", () => {
       { _id: "u1", fileName: "short-teaser.mp4", size: 1000, status: "ready" },
     ]);
     actionOf(api.storage.linkFor).mockResolvedValue("https://files.example/short-teaser.mp4");
-    mutationOf(api.automations.testStep).mockResolvedValue("run_9");
+    mutationOf(api.automationTries.testStep).mockResolvedValue("run_9");
     const onStarted = vi.fn();
     show(undefined, onStarted);
 
@@ -68,7 +68,7 @@ describe("testing one step from its panel", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /short-teaser\.mp4/ }));
 
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith("run_9"));
-    expect(mutationOf(api.automations.testStep)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automationTries.testStep)).toHaveBeenCalledWith({
       automationId: AUTOMATION,
       node: { ...NODE, position: { x: 0, y: 0 } },
       fileUrl: "https://files.example/short-teaser.mp4",
@@ -147,7 +147,12 @@ describe("testing an Agent step", () => {
       }),
     );
     renderInApp(
-      <StepTest automationId={AUTOMATION} node={AGENT} runId={"run_9" as Id<"runs">} onStarted={vi.fn()} />,
+      <StepTest
+        automationId={AUTOMATION}
+        node={AGENT}
+        runId={"run_9" as Id<"runs">}
+        onStarted={vi.fn()}
+      />,
     );
 
     expect(screen.getByText(/Nothing is sent out of takewon and nobody is asked/)).toBeVisible();
@@ -175,12 +180,14 @@ describe("testing a step with a past run", () => {
     answerQuery(api.runs.reachedStep, []);
     show();
     expect(screen.queryByRole("button", { name: "Use a Past Run" })).toBeNull();
-    expect(screen.getByText("Runs just this step on one file. Nothing after it runs.")).toBeTruthy();
+    expect(
+      screen.getByText("Runs just this step on one file. Nothing after it runs."),
+    ).toBeTruthy();
   });
 
   test("picking a past run tests the step as it is in the editor with that run's steps", async () => {
     answerQuery(api.runs.reachedStep, PAST);
-    mutationOf(api.automations.testStepFromRun).mockResolvedValue("run_10");
+    mutationOf(api.automationTries.testStepFromRun).mockResolvedValue("run_10");
     const onStarted = vi.fn();
     show(undefined, onStarted);
 
@@ -189,7 +196,7 @@ describe("testing a step with a past run", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /episode-12\.mp4/ }));
 
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith("run_10"));
-    expect(mutationOf(api.automations.testStepFromRun)).toHaveBeenCalledWith({
+    expect(mutationOf(api.automationTries.testStepFromRun)).toHaveBeenCalledWith({
       automationId: AUTOMATION,
       node: { ...NODE, position: { x: 0, y: 0 } },
       runId: "run_4",
@@ -198,7 +205,7 @@ describe("testing a step with a past run", () => {
 
   test("a run that cannot be used says why", async () => {
     answerQuery(api.runs.reachedStep, PAST);
-    mutationOf(api.automations.testStepFromRun).mockRejectedValue({
+    mutationOf(api.automationTries.testStepFromRun).mockRejectedValue({
       data: { message: "That run did not finish the steps before this one." },
     });
     show();
@@ -215,7 +222,12 @@ describe("testing a step with a past run", () => {
       testNode: "caption",
       testFrom: "run_4",
       steps: [
-        { ...testRun({}).steps[0], _id: "s0", nodeId: "trim", outputs: ["https://files.example/t.mp4"] },
+        {
+          ...testRun({}).steps[0],
+          _id: "s0",
+          nodeId: "trim",
+          outputs: ["https://files.example/t.mp4"],
+        },
         { ...testRun({}).steps[0], outputs: [CLIP] },
       ],
     });

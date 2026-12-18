@@ -1,6 +1,6 @@
-import type { ToolsInput } from '@mastra/core/agent';
-import { MCPClient } from '@mastra/mcp';
-import { env } from '../../lib/env';
+import type { ToolsInput } from "@mastra/core/agent";
+import { MCPClient } from "@mastra/mcp";
+import { env } from "../../lib/env";
 
 /**
  * # Firecrawl web search
@@ -25,7 +25,7 @@ import { env } from '../../lib/env';
  */
 
 /** The MCPClient server key. */
-const SERVER = 'firecrawl';
+const SERVER = "firecrawl";
 
 /**
  * The Firecrawl tools the agent is offered, under the server's own names (the key of
@@ -33,7 +33,7 @@ const SERVER = 'firecrawl';
  * `firecrawl_firecrawl_search`). Firecrawl's tool descriptions refer to each other by
  * these names ("use `firecrawl_scrape` on a result URL"), so the model must see them.
  */
-export const FIRECRAWL_TOOLS = ['firecrawl_search', 'firecrawl_scrape'] as const;
+export const FIRECRAWL_TOOLS = ["firecrawl_search", "firecrawl_scrape"] as const;
 
 /**
  * Inputs removed from the offered schemas. Each one makes a call do more than read the
@@ -47,13 +47,13 @@ export const FIRECRAWL_TOOLS = ['firecrawl_search', 'firecrawl_scrape'] as const
  * scrape's top level and search's `scrapeOptions` both carry these.
  */
 export const REMOVED_INPUTS = [
-  'alexandria',
-  'actions',
-  'profile',
-  'proxy',
-  'jsonOptions',
-  'domainTools',
-  'toolDetail',
+  "alexandria",
+  "actions",
+  "profile",
+  "proxy",
+  "jsonOptions",
+  "domainTools",
+  "toolDetail",
 ] as const;
 
 /**
@@ -63,7 +63,7 @@ export const REMOVED_INPUTS = [
  * "authenticated sessions default to web + alexandria"). So `sources` is narrowed to
  * these and made required: no call can reach Alexandria, by choice or by default.
  */
-export const SEARCH_SOURCES = ['web', 'news', 'images'] as const;
+const SEARCH_SOURCES = ["web", "news", "images"] as const;
 
 /**
  * How long tool discovery may take before a run goes ahead without the tools. The
@@ -80,7 +80,7 @@ export const DISCOVERY_BACKOFF_MS = 60_000;
 export function createFirecrawlClient({
   apiKey,
   url,
-  id = 'firecrawl',
+  id = "firecrawl",
 }: {
   apiKey: string;
   url: string;
@@ -100,7 +100,7 @@ export function createFirecrawlClient({
   });
 }
 
-type Definition = Awaited<ReturnType<MCPClient['listToolDefinitions']>>[string][string];
+type Definition = Awaited<ReturnType<MCPClient["listToolDefinitions"]>>[string][string];
 type JsonSchema = {
   properties?: Record<string, JsonSchema>;
   required?: string[];
@@ -128,11 +128,11 @@ function onlySearchSources(schema: JsonSchema): JsonSchema {
   const allowed = new Set<unknown>(SEARCH_SOURCES);
   const walk = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(walk);
-    if (!node || typeof node !== 'object') return node;
+    if (!node || typeof node !== "object") return node;
     return Object.fromEntries(
       Object.entries(node).map(([key, value]) => [
         key,
-        key === 'enum' && Array.isArray(value) ? value.filter((v) => allowed.has(v)) : walk(value),
+        key === "enum" && Array.isArray(value) ? value.filter((v) => allowed.has(v)) : walk(value),
       ]),
     );
   };
@@ -144,17 +144,17 @@ function onlySearchSources(schema: JsonSchema): JsonSchema {
  * false`, so a removed input is not just hidden from the model: a call that still sends
  * one fails the tool's input validation and never reaches Firecrawl.
  */
-export function restrictDefinition(definition: Definition): Definition {
+function restrictDefinition(definition: Definition): Definition {
   const schema = withoutRemovedInputs(definition.inputSchema as JsonSchema);
   const properties = schema.properties ?? {};
-  if (definition.name === 'firecrawl_scrape') {
+  if (definition.name === "firecrawl_scrape") {
     // With `alexandria` gone, a page URL is the only thing scrape can work on.
     return {
       ...definition,
-      inputSchema: { ...schema, required: [...new Set([...(schema.required ?? []), 'url'])] },
+      inputSchema: { ...schema, required: [...new Set([...(schema.required ?? []), "url"])] },
     };
   }
-  if (definition.name === 'firecrawl_search') {
+  if (definition.name === "firecrawl_search") {
     const scrapeOptions = properties.scrapeOptions;
     return {
       ...definition,
@@ -164,11 +164,11 @@ export function restrictDefinition(definition: Definition): Definition {
           ...properties,
           sources: {
             ...onlySearchSources(properties.sources ?? {}),
-            description: `Where to search: ${SEARCH_SOURCES.join(', ')}. Required; use ["web"] for ordinary web results.`,
+            description: `Where to search: ${SEARCH_SOURCES.join(", ")}. Required; use ["web"] for ordinary web results.`,
           },
           ...(scrapeOptions ? { scrapeOptions: withoutRemovedInputs(scrapeOptions) } : {}),
         },
-        required: [...new Set([...(schema.required ?? []), 'sources'])],
+        required: [...new Set([...(schema.required ?? []), "sources"])],
       },
     };
   }

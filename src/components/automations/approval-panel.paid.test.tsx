@@ -53,6 +53,22 @@ describe("the Approval step's settings", () => {
     ).toBeInTheDocument();
   });
 
+  test("can let the reviewer fix the words, and switch it off again", () => {
+    answerQuery(api.teams.members, members);
+    const onChange = show();
+    fireEvent.click(screen.getByRole("switch", { name: /Let them fix the words/ }));
+    expect(onChange).toHaveBeenCalledWith({ input: { fixWords: true } });
+  });
+
+  test("a step set to fix the words shows it on", () => {
+    answerQuery(api.teams.members, members);
+    const onChange = show({ fixWords: true });
+    const toggle = screen.getByRole("switch", { name: /Let them fix the words/ });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(onChange).toHaveBeenCalledWith({ input: { fixWords: undefined } });
+  });
+
   test("switching the time limit on starts at 24 hours, rejecting", () => {
     answerQuery(api.teams.members, members);
     const onChange = show();

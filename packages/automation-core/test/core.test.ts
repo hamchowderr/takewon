@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getStep } from "@takewon/step-catalog";
+import { getStep, HOOK_TITLE_STEP } from "@takewon/step-catalog";
 import {
   fileFamily,
   STARTER_CATEGORIES,
@@ -16,6 +16,7 @@ import {
   scheduleProblem,
   TemplateError,
 } from "../src";
+import { momentSettings } from "../src/moments";
 
 const node = (id: string, stepId = "video-trim"): AutomationNode => ({
   id,
@@ -229,7 +230,7 @@ describe("the ready-made list", () => {
   });
 
   it("has every ready-made step and the researched workflows", () => {
-    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(46);
+    expect(STARTERS.filter((starter) => starter.group === "workflow")).toHaveLength(47);
     expect(STARTERS.filter((starter) => starter.group === "recipe")).toHaveLength(49);
   });
 
@@ -240,6 +241,102 @@ describe("the ready-made list", () => {
         fileType: "audio",
       });
     }
+  });
+});
+
+describe("Lyric Video With Highlighted Words", () => {
+  it("has the words checked and fixed before the captions are drawn", () => {
+    const lyric = STARTERS.find((starter) => starter.id === "lyric-video")!;
+    const check = lyric.nodes.find((node) => node.kind === "approval")!;
+    expect(check.input).toEqual({ fixWords: true });
+    expect(lyric.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ["cover_1", "approval"],
+      ["approval", "caption_1"],
+    ]);
+  });
+});
+
+describe("Old Talk To Posts", () => {
+  const talk = STARTERS.find((starter) => starter.id === "old-talk-to-posts")!;
+
+  it("starts only on videos of 10 minutes or more", () => {
+    expect(talk.trigger).toEqual({ kind: "upload", fileType: "video", minSeconds: 600 });
+  });
+
+  it("cuts five whole points of 20 to 90 seconds that follow the speaker, beside a transcript", () => {
+    const moments = talk.nodes.find((node) => node.id === "moments_1")!;
+    expect(moments.input).toMatchObject({ count: 5, minSeconds: 20, maxSeconds: 90 });
+    expect(momentSettings(moments.input)).toMatchObject({ minSeconds: 20, maxSeconds: 90 });
+    expect(talk.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ["chapters_1", "moments_1"],
+      ["moments_1", "follow_1"],
+      ["follow_1", "caption_1"],
+      ["caption_1", "hook_1"],
+      ["hook_1", "loudness_1"],
+      ["chapters_1", "transcribe_1"],
+    ]);
+  });
+
+  it("asks for each point to end on the speaker's closing line", () => {
+    const moments = talk.nodes.find((node) => node.id === "moments_1")!;
+    expect(String(moments.input.lookFor)).toContain("closing line");
+  });
+
+  it("brings each captioned clip to the loudness Reels and TikTok play at", () => {
+    const loudness = talk.nodes.find((node) => node.id === "loudness_1")!;
+    expect(loudness.stepId).toBe("recipe-loudness");
+    const step = getStep("recipe-loudness")!;
+    expect(
+      step.input.parse({ ...loudness.input, video_url: "https://x.test/a.mp4" }),
+    ).toMatchObject({
+      loudness: -14,
+    });
+  });
+
+  it("skips moments on crowded slides and shows a slide whole instead of cropping it", () => {
+    const moments = talk.nodes.find((node) => node.id === "moments_1")!;
+    expect(momentSettings(moments.input).skipCrowded).toBe(true);
+    const follow = talk.nodes.find((node) => node.id === "follow_1")!;
+    const step = getStep(follow.stepId!)!;
+    expect(step.input.parse({ ...follow.input, video_url: "https://x.test/a.mp4" })).toMatchObject({
+      screens: "fit",
+      follow: "speaker",
+    });
+  });
+
+  it("writes each clip's own title in the captions' place for its first 3 seconds", () => {
+    const hook = talk.nodes.find((node) => node.id === "hook_1")!;
+    expect(hook.stepId).toBe(HOOK_TITLE_STEP);
+    const step = getStep(HOOK_TITLE_STEP)!;
+    expect(step.clipInputs).toEqual({ title: "clip_title" });
+    expect(step.input.parse({ ...hook.input, video_url: "https://x.test/a.mp4" })).toMatchObject({
+      seconds: 3,
+    });
+  });
+
+  it("puts no hook title on the other ready-mades", () => {
+    const others = STARTERS.filter((starter) => starter.id !== "old-talk-to-posts");
+    expect(
+      others.filter((starter) => starter.nodes.some((node) => node.stepId === HOOK_TITLE_STEP)),
+    ).toEqual([]);
+  });
+
+  it("writes a carousel from the whole talk, on its own branch", () => {
+    const carousel = talk.nodes.find((node) => node.kind === "carousel")!;
+    expect(talk.edges.some((edge) => [edge.source, edge.target].includes(carousel.id))).toBe(false);
+  });
+});
+
+describe("Music Release Pack", () => {
+  it("draws the vertical from the song itself, not from the 16:9 video", () => {
+    const pack = STARTERS.find((starter) => starter.id === "music-release-pack")!;
+    const vertical = pack.nodes.find((node) => node.id === "vertical_1")!;
+    expect(vertical.stepId).toBe("recipe-cover-art-video");
+    expect(vertical.input).toMatchObject({ width: 1080, height: 1920, fill: "blur" });
+    expect(pack.edges.some((edge) => edge.target === "vertical_1")).toBe(false);
+    expect(pack.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ["cover_1", "thumbnail_1"],
+    ]);
   });
 });
 

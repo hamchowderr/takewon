@@ -37,10 +37,6 @@ export function HistoryTab({ agent }: { agent: LoadedAgent }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground text-sm text-pretty">
-        Every version your team published. Putting one back fills the draft with it; nothing changes
-        for the agent until you publish.
-      </p>
       {agent.versions.length === 0 ? (
         <p className={cn(LIST_ROW, "text-muted-foreground text-sm")}>
           Nothing published yet. The agent uses takewon&apos;s own setup until your team publishes
@@ -122,7 +118,7 @@ function Changes({ number, published }: { number: number; published: number | nu
 }
 
 /** What putting `older` back would change, compared with the version in use. */
-export function differences(
+function differences(
   older: TeamAgentContent | null,
   current: TeamAgentContent | null,
   published: number | null,

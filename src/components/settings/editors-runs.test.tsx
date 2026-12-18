@@ -6,7 +6,7 @@ import { answerQuery, mutationOf, resetConvex } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
 import { EditorsCard } from "./editors-card";
-import { RunsSettings } from "./settings-view";
+import { RunsSettings } from "./runs-settings";
 
 vi.mock("convex/react", async () => (await import("@/test/convex")).convexReact);
 vi.mock("sonner", async () => (await import("@/test/convex")).sonner);

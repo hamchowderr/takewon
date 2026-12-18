@@ -1,14 +1,12 @@
-import type { AgentController, Session } from '@mastra/core/agent-controller';
-import { Mastra } from '@mastra/core/mastra';
-import { InMemoryStore } from '@mastra/core/storage';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { standInDashboard } from '../../evals/stand-in-dashboard';
-import { useDashClientForTests } from '../../src/mastra/takewon/convex';
-import { forgetSessions, rememberSession } from '../../src/mastra/takewon/session-store';
-import {
-  AGENT_STEP_INSTRUCTIONS,
-  TAKEWON_INSTRUCTIONS,
-} from '../../src/mastra/takewon/tools';
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
+import type { AgentController, Session } from "@mastra/core/agent-controller";
+import { Mastra } from "@mastra/core/mastra";
+import { InMemoryStore } from "@mastra/core/storage";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { standInDashboard } from "../../evals/stand-in-dashboard";
+import { useDashClientForTests } from "../../src/mastra/takewon/convex";
+import { forgetSessions, rememberSession } from "../../src/mastra/takewon/session-store";
+import { AGENT_STEP_INSTRUCTIONS, TAKEWON_INSTRUCTIONS } from "../../src/mastra/takewon/tools";
 
 /**
  * The dashboard's own tools, driven end to end through the stand-in model (AIMock):
@@ -20,9 +18,9 @@ import {
  * fixture and never by the catch-all, which answers anything.
  */
 
-const AIMOCK = 'http://127.0.0.1:4010';
-const CATCH_ALL = 'reference assistant';
-const USER = 'u-takewon';
+const AIMOCK = "http://127.0.0.1:4010";
+const CATCH_ALL = "reference assistant";
+const USER = "u-takewon";
 
 type Entry = {
   path: string;
@@ -39,8 +37,8 @@ const calls = dashboard.calls;
 
 beforeAll(async () => {
   useDashClientForTests(() => dashboard.client);
-  const { chatAgent } = await import('../../src/mastra/agents/chat');
-  const ac = await import('../../src/mastra/lib/agent-controller');
+  const { chatAgent } = await import("../../src/mastra/agents/chat");
+  const ac = await import("../../src/mastra/lib/agent-controller");
   autoAllowed = ac.AUTO_ALLOWED_TOOLS;
   controller = ac.createChatAgentController({ storage: new InMemoryStore(), resourceId: USER });
   mastra = new Mastra({
@@ -62,28 +60,27 @@ beforeEach(() => {
   dashboard.reset();
   forgetSessions();
   // What the dashboard hands over with each chat request: who, which team, what is open.
-  rememberSession(USER, { convexToken: 'a-token', organizationId: 'team_1', automationId: null });
+  rememberSession(USER, { convexToken: "a-token", organizationId: "team_1", automationId: null });
 });
 
 async function until(done: () => boolean, ms = 20_000) {
   const start = Date.now();
   while (!done()) {
-    if (Date.now() - start > ms) throw new Error('timed out');
+    if (Date.now() - start > ms) throw new Error("timed out");
     await new Promise((r) => setTimeout(r, 25));
   }
 }
 
 /** Send one message on a fresh thread and answer every approval the same way. */
-async function runFlow(prompt: string, decision: 'approve' | 'decline' = 'approve') {
-  await fetch(`${AIMOCK}/__aimock/reset/journal`, { method: 'POST' });
+async function runFlow(prompt: string, decision: "approve" | "decline" = "approve") {
+  await fetch(`${AIMOCK}/__aimock/reset/journal`, { method: "POST" });
   const session: Session = await controller.createSession({ resourceId: USER });
   for (const tool of autoAllowed) session.grantTool(tool);
   const asked: string[] = [];
-  // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide
-  const events: any[] = [];
+  const events: AgentControllerEvent[] = [];
   const unsubscribe = session.subscribe((event) => {
     events.push(event);
-    if (event.type === 'tool_approval_required') {
+    if (event.type === "tool_approval_required") {
       asked.push(event.toolName);
       session.respondToToolApproval({ decision, toolCallId: event.toolCallId });
     }
@@ -109,97 +106,97 @@ function expectOwnFixtures(journal: Entry[], hops: string[]) {
 }
 
 const BUILD =
-  'Build an automation that makes short Instagram Reels clips with captions from each new recording I upload.';
+  "Build an automation that makes short Instagram Reels clips with captions from each new recording I upload.";
 
 describe("the dashboard's tools through the stand-in model", () => {
-  it('looks at the automations without asking', async () => {
+  it("looks at the automations without asking", async () => {
     const { journal, asked, events } = await runFlow(
-      'List my automations and say which are switched on.',
+      "List my automations and say which are switched on.",
     );
-    expectOwnFixtures(journal, ['toolu_takewon_overview']);
+    expectOwnFixtures(journal, ["toolu_takewon_overview"]);
     expect(asked).toEqual([]);
     expect(calls).toEqual([
-      { kind: 'query', name: 'automations:list', args: { organizationId: 'team_1' } },
+      { kind: "query", name: "automations:list", args: { organizationId: "team_1" } },
     ]);
-    expect(JSON.stringify(events)).toContain('Clips for social');
+    expect(JSON.stringify(events)).toContain("Clips for social");
   });
 
-  it('asks before making an automation and before building it, then builds the new one', async () => {
+  it("asks before making an automation and before building it, then builds the new one", async () => {
     const { journal, asked } = await runFlow(BUILD);
-    expectOwnFixtures(journal, ['toolu_takewon_create', 'toolu_takewon_build']);
-    expect(asked).toEqual(['create_automation', 'change_automation']);
-    expect(calls.map((call) => call.name)).toEqual(['automations:create', 'automations:change']);
-    expect(calls[0]?.args).toEqual({ organizationId: 'team_1', name: 'Clips from new recordings' });
+    expectOwnFixtures(journal, ["toolu_takewon_create", "toolu_takewon_build"]);
+    expect(asked).toEqual(["create_automation", "change_automation"]);
+    expect(calls.map((call) => call.name)).toEqual(["automations:create", "automations:change"]);
+    expect(calls[0]?.args).toEqual({ organizationId: "team_1", name: "Clips from new recordings" });
     // No automation was on screen, so the change lands on the one just made.
-    expect(calls[1]?.args.automationId).toBe('auto_new');
+    expect(calls[1]?.args.automationId).toBe("auto_new");
     expect((calls[1]?.args.operations as { op: string }[]).map((o) => o.op)).toEqual([
-      'trigger',
-      'add',
-      'add',
-      'tidy',
+      "trigger",
+      "add",
+      "add",
+      "tidy",
     ]);
   });
 
-  it('changes the automation on screen', async () => {
+  it("changes the automation on screen", async () => {
     rememberSession(USER, {
-      convexToken: 'a-token',
-      organizationId: 'team_1',
-      automationId: 'auto_open',
+      convexToken: "a-token",
+      organizationId: "team_1",
+      automationId: "auto_open",
     });
     const { journal, asked } = await runFlow(
-      'Add captions to the clips before they go for approval.',
+      "Add captions to the clips before they go for approval.",
     );
-    expectOwnFixtures(journal, ['toolu_takewon_add_captions']);
-    expect(asked).toEqual(['change_automation']);
+    expectOwnFixtures(journal, ["toolu_takewon_add_captions"]);
+    expect(asked).toEqual(["change_automation"]);
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.args.automationId).toBe('auto_open');
+    expect(calls[0]?.args.automationId).toBe("auto_open");
   });
 
-  it('adds an Agent step with a tool to the automation on screen', async () => {
+  it("adds an Agent step with a tool to the automation on screen", async () => {
     rememberSession(USER, {
-      convexToken: 'a-token',
-      organizationId: 'team_1',
-      automationId: 'auto_open',
+      convexToken: "a-token",
+      organizationId: "team_1",
+      automationId: "auto_open",
     });
     const { journal, asked } = await runFlow(
-      'Add an Agent step that picks the best moment and trims the clip to it.',
+      "Add an Agent step that picks the best moment and trims the clip to it.",
     );
-    expectOwnFixtures(journal, ['toolu_takewon_add_agent']);
-    expect(asked).toEqual(['change_automation']);
+    expectOwnFixtures(journal, ["toolu_takewon_add_agent"]);
+    expect(asked).toEqual(["change_automation"]);
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.args.automationId).toBe('auto_open');
+    expect(calls[0]?.args.automationId).toBe("auto_open");
     expect(calls[0]?.args.operations).toContainEqual(
       expect.objectContaining({
-        op: 'add',
-        type: 'agent',
+        op: "add",
+        type: "agent",
         settings: expect.objectContaining({
-          tools: [expect.objectContaining({ type: 'step:video-trim', name: 'trim_video' })],
+          tools: [expect.objectContaining({ type: "step:video-trim", name: "trim_video" })],
         }),
       }),
     );
   });
 
-  it('makes nothing when the person declines', async () => {
-    const { journal, asked, events } = await runFlow(BUILD, 'decline');
-    expectOwnFixtures(journal, ['toolu_takewon_create']);
-    expect(asked).toEqual(['create_automation']);
+  it("makes nothing when the person declines", async () => {
+    const { journal, asked, events } = await runFlow(BUILD, "decline");
+    expectOwnFixtures(journal, ["toolu_takewon_create"]);
+    expect(asked).toEqual(["create_automation"]);
     expect(calls).toEqual([]);
-    expect(JSON.stringify(events)).toContain('I did not make it, since you declined.');
+    expect(JSON.stringify(events)).toContain("I did not make it, since you declined.");
   });
 
-  it('says so plainly when the dashboard has not handed anything over', async () => {
+  it("says so plainly when the dashboard has not handed anything over", async () => {
     forgetSessions();
-    const { events } = await runFlow('List my automations and say which are switched on.');
+    const { events } = await runFlow("List my automations and say which are switched on.");
     expect(calls).toEqual([]);
-    expect(JSON.stringify(events)).toContain('takewon has not said who is asking yet');
+    expect(JSON.stringify(events)).toContain("takewon has not said who is asking yet");
   });
 });
 
-describe('what the builder knows about Agent steps', () => {
-  it('is part of its instructions, and keeps AI to jobs that need it', () => {
+describe("what the builder knows about Agent steps", () => {
+  it("is part of its instructions, and keeps AI to jobs that need it", () => {
     expect(TAKEWON_INSTRUCTIONS).toContain(AGENT_STEP_INSTRUCTIONS);
     expect(AGENT_STEP_INSTRUCTIONS).toMatch(/uses AI on every run/);
     expect(AGENT_STEP_INSTRUCTIONS).toMatch(/never for cutting, captions, reframing/);
-    expect(AGENT_STEP_INSTRUCTIONS).toContain('{{steps.<id>.answer.<name>}}');
+    expect(AGENT_STEP_INSTRUCTIONS).toContain("{{steps.<id>.answer.<name>}}");
   });
 });

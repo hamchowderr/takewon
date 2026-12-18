@@ -109,7 +109,7 @@ describe("clients inside one team", () => {
     await editor.as.mutation(api.clients.setForAutomation, { automationId, clientId: acme });
     const client = await editor.as.query(api.clients.get, { clientId: acme });
     expect(client?.automations.map((automation) => automation.name)).toEqual(["Weekly shorts"]);
-    const { startRun } = await import("./lib/runner");
+    const { startRun } = await import("./lib/runStart");
     const runId = await t.run(async (ctx) => {
       const automation = {
         ...(await ctx.db.get(automationId))!,

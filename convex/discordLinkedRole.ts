@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { getCaller } from "./lib/caller";
+import { randomHex } from "./lib/crypto";
 
 /**
  * Discord Linked Roles for the community server. The dashboard's Discord app vouches for
@@ -65,9 +66,12 @@ export const start = mutation({
         message: "Discord is not set up on this dashboard yet.",
       });
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    await ctx.db.insert("discordRoleLinkStarts", { nonce, userId: user._id, createdAt: Date.now() });
+    const nonce = randomHex();
+    await ctx.db.insert("discordRoleLinkStarts", {
+      nonce,
+      userId: user._id,
+      createdAt: Date.now(),
+    });
     const url = new URL(authorizeUrl());
     url.searchParams.set("client_id", clientId);
     url.searchParams.set("response_type", "code");
@@ -145,17 +149,20 @@ export const finish = internalAction({
       const tester: boolean = await ctx.runQuery(internal.discordLinkedRole.isBetaTester, {
         userId,
       });
-      const put = await fetch(`${discordApi()}/users/@me/applications/${clientId}/role-connection`, {
-        method: "PUT",
-        headers: {
-          authorization: `Bearer ${token.access_token}`,
-          "content-type": "application/json",
+      const put = await fetch(
+        `${discordApi()}/users/@me/applications/${clientId}/role-connection`,
+        {
+          method: "PUT",
+          headers: {
+            authorization: `Bearer ${token.access_token}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            platform_name: PLATFORM_NAME,
+            metadata: { beta_tester: tester ? 1 : 0 },
+          }),
         },
-        body: JSON.stringify({
-          platform_name: PLATFORM_NAME,
-          metadata: { beta_tester: tester ? 1 : 0 },
-        }),
-      });
+      );
       if (!put.ok) return rolePageUrl("refused");
       return rolePageUrl(tester ? "beta" : "not_beta");
     } catch {

@@ -8,8 +8,8 @@
 //   GET  /stand-in/joined          the channels the bot joined
 //   POST /stand-in/users           {id, email, name} a Slack user users.info will know
 //   POST /stand-in/reset           forget posted messages
-import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
+import { routeServer } from "./stand-in-http.mjs";
 
 export const SLACK_PORT = 8768;
 export const SLACK_API = `http://127.0.0.1:${SLACK_PORT}/api/`;
@@ -37,7 +37,8 @@ const CHANNELS = [
 const joined = new Set();
 let ts = 1_700_000_000;
 
-function read(request) {
+/** A Web API call's parameters, sent as JSON or as a form. */
+function readParams(request) {
   return new Promise((resolve) => {
     let body = "";
     request.on("data", (chunk) => (body += chunk));
@@ -55,125 +56,129 @@ function read(request) {
   });
 }
 
-function send(response, status, value) {
-  response.writeHead(status, { "content-type": "application/json" });
-  response.end(JSON.stringify(value));
-}
-
 const nextTs = () => `${++ts}.000100`;
 
+/** A Slack user as users.info gives it. */
+function userInfo(id, user, team) {
+  return {
+    id,
+    team_id: team,
+    name: user.name,
+    real_name: user.name,
+    is_bot: Boolean(user.bot),
+    deleted: false,
+    profile: {
+      ...(user.email ? { email: user.email } : {}),
+      real_name: user.name,
+      display_name: user.name,
+    },
+  };
+}
+
+/** Posts a message (or one only `params.user` sees) and keeps it for the tests. */
+function post(name, params) {
+  const message = {
+    method: name,
+    channel: params.channel,
+    user: params.user ?? null,
+    thread_ts: params.thread_ts ?? null,
+    text: params.text ?? "",
+    markdown_text: params.markdown_text ?? null,
+    blocks: params.blocks ?? null,
+    ts: nextTs(),
+  };
+  posted.push(message);
+  return { ok: true, channel: params.channel, ts: message.ts, message };
+}
+
+const noMessages = () => ({ ok: true, messages: [], has_more: false });
+
+/** The Web API methods the dashboard and the agent call: (params, team) => answer. */
+const METHODS = {
+  "auth.test": (_, team) => ({
+    ok: true,
+    team_id: team,
+    team: WORKSPACE_NAME,
+    user_id: BOT_USER,
+    user: "agent",
+    bot_id: "B0AGENTBOT",
+  }),
+  "users.info"(params, team) {
+    const user = users.get(params.user);
+    return user
+      ? { ok: true, user: userInfo(params.user, user, team) }
+      : { ok: false, error: "user_not_found" };
+  },
+  "chat.postMessage": (params) => post("chat.postMessage", params),
+  "chat.postEphemeral": (params) => post("chat.postEphemeral", params),
+  "chat.update"(params) {
+    const found = posted.find((m) => m.ts === params.ts);
+    if (found) {
+      found.text = params.text ?? found.text;
+      found.markdown_text = params.markdown_text ?? found.markdown_text;
+      found.blocks = params.blocks ?? found.blocks;
+    }
+    return { ok: true, channel: params.channel, ts: params.ts };
+  },
+  "conversations.replies": noMessages,
+  "conversations.history": noMessages,
+  "conversations.list": () => ({
+    ok: true,
+    channels: CHANNELS.map((channel) => ({ ...channel, is_archived: false })),
+    response_metadata: { next_cursor: "" },
+  }),
+  "conversations.join"(params) {
+    const channel = CHANNELS.find((one) => one.id === params.channel);
+    if (!channel) return { ok: false, error: "channel_not_found" };
+    joined.add(channel.id);
+    return { ok: true, channel };
+  },
+  "users.lookupByEmail"(params) {
+    const found = [...users].find(([, user]) => user.email && user.email === params.email);
+    return found
+      ? { ok: true, user: { id: found[0], name: found[1].name } }
+      : { ok: false, error: "users_not_found" };
+  },
+  "conversations.info": (params) => ({
+    ok: true,
+    channel: { id: params.channel, name: "video-team", is_im: false },
+  }),
+};
+
+/** Answers one Web API call made with `token`. */
 function method(name, params, token) {
   if (!token?.startsWith(TOKEN_PREFIX) || token.length < TOKEN_PREFIX.length + 4) {
     return { ok: false, error: "invalid_auth" };
   }
-  const team = teamOfToken(token);
-  switch (name) {
-    case "auth.test":
-      return {
-        ok: true,
-        team_id: team,
-        team: WORKSPACE_NAME,
-        user_id: BOT_USER,
-        user: "agent",
-        bot_id: "B0AGENTBOT",
-      };
-    case "users.info": {
-      const user = users.get(params.user);
-      if (!user) return { ok: false, error: "user_not_found" };
-      return {
-        ok: true,
-        user: {
-          id: params.user,
-          team_id: team,
-          name: user.name,
-          real_name: user.name,
-          is_bot: Boolean(user.bot),
-          deleted: false,
-          profile: {
-            ...(user.email ? { email: user.email } : {}),
-            real_name: user.name,
-            display_name: user.name,
-          },
-        },
-      };
-    }
-    case "chat.postMessage":
-    case "chat.postEphemeral": {
-      const message = {
-        method: name,
-        channel: params.channel,
-        user: params.user ?? null,
-        thread_ts: params.thread_ts ?? null,
-        text: params.text ?? "",
-        markdown_text: params.markdown_text ?? null,
-        blocks: params.blocks ?? null,
-        ts: nextTs(),
-      };
-      posted.push(message);
-      return { ok: true, channel: params.channel, ts: message.ts, message };
-    }
-    case "chat.update": {
-      const found = posted.find((m) => m.ts === params.ts);
-      if (found) {
-        found.text = params.text ?? found.text;
-        found.markdown_text = params.markdown_text ?? found.markdown_text;
-        found.blocks = params.blocks ?? found.blocks;
-      }
-      return { ok: true, channel: params.channel, ts: params.ts };
-    }
-    case "conversations.replies":
-    case "conversations.history":
-      return { ok: true, messages: [], has_more: false };
-    case "conversations.list":
-      return {
-        ok: true,
-        channels: CHANNELS.map((channel) => ({ ...channel, is_archived: false })),
-        response_metadata: { next_cursor: "" },
-      };
-    case "conversations.join": {
-      const channel = CHANNELS.find((one) => one.id === params.channel);
-      if (!channel) return { ok: false, error: "channel_not_found" };
-      joined.add(channel.id);
-      return { ok: true, channel };
-    }
-    case "users.lookupByEmail": {
-      const found = [...users].find(([, user]) => user.email && user.email === params.email);
-      return found
-        ? { ok: true, user: { id: found[0], name: found[1].name } }
-        : { ok: false, error: "users_not_found" };
-    }
-    case "conversations.info":
-      return { ok: true, channel: { id: params.channel, name: "video-team", is_im: false } };
-    default:
-      // Reactions, typing status and the like: accepted and forgotten.
-      return { ok: true };
-  }
+  // Reactions, typing status and the like: accepted and forgotten.
+  if (!Object.hasOwn(METHODS, name)) return { ok: true };
+  return METHODS[name](params, teamOfToken(token));
 }
 
-const server = createServer(async (request, response) => {
-  const url = new URL(request.url ?? "/", `http://127.0.0.1:${SLACK_PORT}`);
-  if (request.method === "GET" && url.pathname === "/stand-in/posted") {
-    return send(response, 200, posted);
-  }
-  if (request.method === "GET" && url.pathname === "/stand-in/joined") {
-    return send(response, 200, [...joined]);
-  }
-  if (request.method === "POST" && url.pathname === "/stand-in/users") {
-    const user = await read(request);
-    users.set(user.id, { email: user.email, name: user.name });
-    return send(response, 200, { ok: true });
-  }
-  if (request.method === "POST" && url.pathname === "/stand-in/reset") {
-    posted = [];
-    return send(response, 200, { ok: true });
-  }
-  if (url.pathname.startsWith("/api/")) {
-    const params = await read(request);
-    const header = request.headers.authorization ?? "";
-    const token = header.startsWith("Bearer ") ? header.slice(7) : params.token;
-    return send(response, 200, method(url.pathname.slice(5), params, token));
-  }
-  send(response, 404, { ok: false, error: "unknown_method" });
+/** A call to the Web API, with its token in the header or among its parameters. */
+async function apiCall({ request, path }) {
+  const params = await readParams(request);
+  const header = request.headers.authorization ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : params.token;
+  return [200, method(path.slice(5), params, token)];
+}
+
+const server = routeServer(`http://127.0.0.1:${SLACK_PORT}`, {
+  exact: {
+    "GET /stand-in/posted": () => [200, posted],
+    "GET /stand-in/joined": () => [200, [...joined]],
+    async "POST /stand-in/users"({ request }) {
+      const user = await readParams(request);
+      users.set(user.id, { email: user.email, name: user.name });
+      return [200, { ok: true }];
+    },
+    "POST /stand-in/reset": () => {
+      posted = [];
+      return [200, { ok: true }];
+    },
+  },
+  families: [[(path) => path.startsWith("/api/"), apiCall]],
+  missing: [404, { ok: false, error: "unknown_method" }],
 });
 
 // Started as a program; imported (for the constants above) it does nothing.
