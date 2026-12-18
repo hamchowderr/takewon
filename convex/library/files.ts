@@ -417,7 +417,7 @@ export const settleTeamFolder = internalAction({
 
 /**
  * Gives every team with storage the same folders and tidies its old uploads (settleTeamFolder).
- * Run once after deploying: `npx convex run files:settleEveryTeam`.
+ * Run once after deploying: `npx convex run library/files:settleEveryTeam`.
  */
 export const settleEveryTeam = internalAction({
   args: {},

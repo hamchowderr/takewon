@@ -470,7 +470,7 @@ export const recordUpload = internalMutation({
 /**
  * Deletes the bucket settings teams used to enter here (storage keys included), now that
  * files go through the toolkit. Run once per deployment:
- * `npx convex run storage:forgetOldStorageSettings`. The table is no longer in the schema,
+ * `npx convex run library/storage:forgetOldStorageSettings`. The table is no longer in the schema,
  * so it is reached by name.
  */
 export const forgetOldStorageSettings = internalMutation({

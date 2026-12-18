@@ -173,7 +173,7 @@ export const setUse = mutation({
 
 /**
  * Works out again, for every library video already looked at, whether it looks like
- * B-Roll: for when the rules change (`npx convex run broll:judgeAgain`). A few files at a
+ * B-Roll: for when the rules change (`npx convex run library/broll:judgeAgain`). A few files at a
  * time, each read with its frames and words, then the next page is scheduled.
  */
 export const judgeAgain = internalMutation({
