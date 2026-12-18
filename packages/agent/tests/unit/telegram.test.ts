@@ -28,7 +28,7 @@ import {
   chatOfThread,
   linkText,
   readDecision,
-  refusalText,
+  telegramRefusal,
   type TelegramPerson,
   telegramReady,
   useTelegramDashboardForTests,
@@ -134,11 +134,11 @@ describe("who the agent works for in Telegram", () => {
   });
 
   it("every refusal is in plain words", () => {
-    expect(refusalText({ ok: false, reason: "not_connected" })).toMatch(/not linked to a team/);
-    expect(refusalText({ ok: false, reason: "refused", message: "Trial over." })).toBe(
+    expect(telegramRefusal({ ok: false, reason: "not_connected" })).toMatch(/not linked to a team/);
+    expect(telegramRefusal({ ok: false, reason: "refused", message: "Trial over." })).toBe(
       "Trial over.",
     );
-    expect(refusalText(ADA)).toBe("");
+    expect(telegramRefusal(ADA)).toBe("");
   });
 });
 
@@ -380,7 +380,7 @@ describe("the Telegram bot on this server", () => {
 describe("someone the agent does not know yet", () => {
   it("gets a link that connects their Telegram in one go, not a code", () => {
     const connectUrl = "https://app.example.test/link/telegram?team=t1";
-    const text = refusalText({ ok: false, reason: "not_linked", connectUrl });
+    const text = telegramRefusal({ ok: false, reason: "not_linked", connectUrl });
     expect(text).toContain(connectUrl);
     expect(text).not.toMatch(/Link my|code/);
   });

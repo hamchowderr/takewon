@@ -17,7 +17,7 @@ import { parseTry } from "../lib/try-it";
 import { uploadIdOf } from "../takewon/chat-files";
 
 /** The media types a composer attachment may have: what the models read, and videos. */
-export const ATTACHMENT_MEDIA_TYPES = [
+const ATTACHMENT_MEDIA_TYPES = [
   "image/png",
   "image/jpeg",
   "image/gif",

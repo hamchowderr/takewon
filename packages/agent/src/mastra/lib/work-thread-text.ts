@@ -64,7 +64,7 @@ export function tasksOf(tasks: unknown): WorkThreadTask[] {
 }
 
 /** The text of an assistant message, or '' when it has none. */
-export function messageText(message: unknown): string {
+export function assistantText(message: unknown): string {
   const m = message as { role?: string; content?: unknown } | undefined;
   if (m?.role !== "assistant") return "";
   const content = m.content as { parts?: Array<{ type?: string; text?: string }> } | undefined;

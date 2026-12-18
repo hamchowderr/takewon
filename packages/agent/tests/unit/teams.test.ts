@@ -35,7 +35,7 @@ import {
   welcomeText,
   withStoreRules,
   questionFor,
-  refusalText,
+  teamsRefusal,
   reviewQuestionFor,
   type TeamsPerson,
   teamsReady,
@@ -181,8 +181,8 @@ describe("who the agent works for in Teams", () => {
   });
 
   it("every refusal is in plain words", () => {
-    expect(refusalText({ ok: false, reason: "not_connected" })).toMatch(/not linked to a team/);
-    expect(refusalText(ADA)).toBe("");
+    expect(teamsRefusal({ ok: false, reason: "not_connected" })).toMatch(/not linked to a team/);
+    expect(teamsRefusal(ADA)).toBe("");
   });
 });
 
@@ -405,7 +405,7 @@ describe("replies in a Teams review thread", () => {
 describe("someone the agent does not know yet", () => {
   it("gets a link that connects their Microsoft account in one go, not a code", () => {
     const connectUrl = "https://app.example.test/link/teams?team=t1";
-    const text = refusalText({ ok: false, reason: "not_linked", connectUrl });
+    const text = teamsRefusal({ ok: false, reason: "not_linked", connectUrl });
     expect(text).toContain(connectUrl);
     expect(text).not.toMatch(/Link my|code/);
   });
@@ -450,7 +450,7 @@ describe("what the Teams Store asks of the bot", () => {
   });
 
   it("someone from an organization not on takewon is shown a way in", () => {
-    expect(refusalText({ ok: false, reason: "not_connected" })).toContain(
+    expect(teamsRefusal({ ok: false, reason: "not_connected" })).toContain(
       "[Ask for access](https://takewon.com)",
     );
   });

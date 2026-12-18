@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 export type WordFix = { file: number; word: number; text: string };
 
-export type FileWords = { url: string; words: KnownWord[] };
+type FileWords = { url: string; words: KnownWord[] };
 
 /** "0:27", "1:04:09". */
 export function clock(seconds: number): string {

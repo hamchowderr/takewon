@@ -57,7 +57,7 @@ export function guildOfThread(threadId: string): string | null {
 }
 
 /** What someone the agent cannot help is told, where they wrote. */
-export function refusalText(person: DiscordPerson | null): string {
+export function discordRefusal(person: DiscordPerson | null): string {
   if (!person) return "I can't reach the dashboard right now. Try again in a minute.";
   if (person.ok) return "";
   switch (person.reason) {
@@ -83,7 +83,7 @@ export const asTheDiscordWriter: ChannelHandler = async (thread, message: Messag
   const guildId = guildOfThread(thread.id);
   const person = guildId ? await ask({ guildId, discordUserId: message.author.userId }) : null;
   if (!person?.ok) {
-    await thread.post(refusalText(person));
+    await thread.post(discordRefusal(person));
     return;
   }
   const resourceId = `channel:${thread.id}`;

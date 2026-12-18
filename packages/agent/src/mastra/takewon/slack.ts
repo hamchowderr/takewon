@@ -171,7 +171,7 @@ function teamIdOfMessage(message: Message): string | null {
 }
 
 /** What someone the agent cannot help is told, in the thread they wrote in. */
-export function refusalText(person: SlackPerson | null): string {
+export function slackRefusal(person: SlackPerson | null): string {
   if (!person) return "I can't reach the dashboard right now. Try again in a minute.";
   if (person.ok) return "";
   switch (person.reason) {
@@ -214,7 +214,7 @@ export const asTheWriter: ChannelHandler = async (thread, message, next, ctx) =>
   }
   const person = teamId ? await personFor(teamId, message.author.userId) : null;
   if (!person?.ok) {
-    await thread.post(refusalText(person));
+    await thread.post(slackRefusal(person));
     return;
   }
   const resourceId = `channel:${thread.id}`;

@@ -34,7 +34,7 @@ import {
   workThreadOf,
 } from "./work-thread-info";
 import { createSteeringTools } from "./work-thread-steering";
-import { excerpt, line, messageText, reportText, tasksOf, waitingLine } from "./work-thread-text";
+import { excerpt, line, assistantText, reportText, tasksOf, waitingLine } from "./work-thread-text";
 
 /**
  * The run's request context for the thread: everything the starting run carried (the
@@ -429,7 +429,7 @@ export function createWorkThreads(config: WorkThreadsConfig) {
       // The display state still holds the finished message here.
       const finished = session.displayState.get().currentMessage;
       if (finished) tracked.runMessages.push(finished);
-      const text = messageText(finished);
+      const text = assistantText(finished);
       if (text) tracked.lastReply = text;
     };
     const onToolEnd = () => {
