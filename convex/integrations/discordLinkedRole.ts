@@ -180,7 +180,7 @@ export const finish = internalAction({
 /**
  * Tells Discord which fact the app vouches for. Run once per Discord app, and again only
  * when ROLE_METADATA changes:
- *   npx convex run discordLinkedRole:registerMetadata
+ *   npx convex run integrations/discordLinkedRole:registerMetadata
  */
 export const registerMetadata = internalAction({
   args: {},
