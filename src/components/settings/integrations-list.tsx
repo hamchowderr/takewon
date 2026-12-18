@@ -28,7 +28,7 @@ const SHOWN_IN_TAB: Partial<Record<IntegrationSlug, () => ReactNode>> = {
 };
 
 /** Where an app stands for this team: connected, not yet, or not set up on this dashboard. */
-export type AppState = "connected" | "off" | "unavailable";
+type AppState = "connected" | "off" | "unavailable";
 
 /** How each state reads beside an app. "Off" says nothing: the row itself invites a click. */
 const STATE_TEXT: Record<AppState, string | null> = {
@@ -62,7 +62,7 @@ function AppMark({ slug }: { slug: IntegrationSlug }) {
  * Each app's state, worked out from the same queries its own page reads, so the list and
  * the page never disagree. An app still loading has no state yet (undefined).
  */
-export function useAppStates(): Partial<Record<IntegrationSlug, AppState>> {
+function useAppStates(): Partial<Record<IntegrationSlug, AppState>> {
   const team = useActiveTeam();
   const args = { organizationId: team.id };
   const slack = useQuery(api.slack.forTeam, args);

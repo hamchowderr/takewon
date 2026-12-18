@@ -3,7 +3,7 @@ import { CircleAlert, CircleCheck, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 
-export type JobStatus = "queued" | "running" | "done" | "failed";
+type JobStatus = "queued" | "running" | "done" | "failed";
 
 const STATUS = {
   queued: { label: "Queued", icon: Clock, variant: "outline", spin: false },

@@ -22,10 +22,6 @@ import { cn } from "@/lib/utils";
 
 export { STATUSES };
 
-/** A plain select, styled like the inputs beside it. */
-export const selectClass =
-  "border-input focus-visible:border-ring focus-visible:ring-ring/50 h-9 rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-3 disabled:opacity-50";
-
 // Like Linear's issue states: one small icon per state, in a colour only where it helps.
 const LOOK: Record<DeliverableStatus, { icon: LucideIcon; tone: string }> = {
   todo: { icon: Circle, tone: "text-muted-foreground" },

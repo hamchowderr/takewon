@@ -8,14 +8,14 @@ import {
   discordThreadOf,
   onReviewReply,
   type ReplyAnswer,
-  useDashboardForTests,
+  useReviewRepliesDashboardForTests,
 } from "../../src/mastra/takewon/review-replies";
 
 // Replies in a review's Discord thread: each plain message in a Discord thread is handed
 // to the dashboard, which keeps the ones in its review threads. The agent never answers.
 
 afterEach(() => {
-  useDashboardForTests();
+  useReviewRepliesDashboardForTests();
   for (const key of Object.keys(env)) delete env[key];
 });
 
@@ -41,7 +41,7 @@ describe("review replies from Discord", () => {
 
   it("hands a teammate reply in a thread to the dashboard, and says nothing", async () => {
     const asked: Record<string, string>[] = [];
-    useDashboardForTests(async (body) => {
+    useReviewRepliesDashboardForTests(async (body) => {
       asked.push(body);
       return { kind: "added" } satisfies ReplyAnswer;
     });
@@ -63,7 +63,10 @@ describe("review replies from Discord", () => {
   });
 
   it("tells someone who has not linked their Discord that their reply stays there", async () => {
-    useDashboardForTests(async () => ({ kind: "not_linked", message: "Link your Discord." }));
+    useReviewRepliesDashboardForTests(async () => ({
+      kind: "not_linked",
+      message: "Link your Discord.",
+    }));
     const where = thread();
     await onReviewReply(where as never, message(), vi.fn(), {} as never);
     expect(where.post).toHaveBeenCalledWith("Link your Discord.");
@@ -71,7 +74,7 @@ describe("review replies from Discord", () => {
 
   it("leaves bots, channel messages outside a thread, and other apps alone", async () => {
     const asked = vi.fn();
-    useDashboardForTests(asked);
+    useReviewRepliesDashboardForTests(asked);
     await onReviewReply(thread() as never, message("hi", true), vi.fn(), {} as never);
     await onReviewReply(thread("discord:300:400") as never, message(), vi.fn(), {} as never);
     await onReviewReply(thread("slack:T1:C1:1.2") as never, message(), vi.fn(), {} as never);

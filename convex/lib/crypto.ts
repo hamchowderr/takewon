@@ -48,3 +48,9 @@ export async function decryptSecret(stored: string): Promise<string> {
   );
   return new TextDecoder().decode(plain);
 }
+
+/** A random hex string of `bytes` bytes, for sign-in states and other one-time names. */
+export function randomHex(bytes = 24): string {
+  const values = crypto.getRandomValues(new Uint8Array(bytes));
+  return Array.from(values, (b) => b.toString(16).padStart(2, "0")).join("");
+}

@@ -7,8 +7,9 @@ import { describe, expect, test, vi } from "vitest";
 import { answerQuery } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
-import { editStyleLine, nodeLook } from "./flow-nodes";
 import { NodePanel } from "./node-panel";
+import { editStyleLine } from "./node-look";
+import { nodeLook } from "./node-look";
 
 type PanelNode = Parameters<typeof NodePanel>[0]["node"];
 

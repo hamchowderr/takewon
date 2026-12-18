@@ -57,7 +57,11 @@ export function FactoryPanel({ ticket }: { ticket: Staff }) {
   }
 
   return (
-    <section aria-label="Factory" className="grid min-w-0 grid-cols-1 gap-1.5" data-factory={factory?.status ?? "no"}>
+    <section
+      aria-label="Factory"
+      className="grid min-w-0 grid-cols-1 gap-1.5"
+      data-factory={factory?.status ?? "no"}
+    >
       <label htmlFor="factory-summary" className="text-muted-foreground text-xs">
         Summary for the Factory
       </label>

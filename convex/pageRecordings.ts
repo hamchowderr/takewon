@@ -50,7 +50,7 @@ import {
 } from "./lib/pageRecording";
 import { recordingPool } from "./lib/pools";
 import { signAgentToken } from "./reviewAgent";
-import { walkStepValidator } from "./schema";
+import { walkStepValidator } from "./tables/validators";
 
 const fail = (code: string, message: string): never => {
   throw new ConvexError({ code, message });

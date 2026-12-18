@@ -31,7 +31,7 @@ const ICON: Record<Frame, typeof Smartphone> = {
 };
 
 /** What the clips look like, under the tiles. */
-export function frameSentence(frame: Frame, followed = false): string {
+function frameSentence(frame: Frame, followed = false): string {
   if (frame === "original") return "Keeps the video's own shape.";
   if (followed)
     return `Cut in the video's own shape, then Follow the speaker makes them ${frameName(frame).toLowerCase()} and keeps the person talking in frame.`;

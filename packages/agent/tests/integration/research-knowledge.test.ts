@@ -1,10 +1,12 @@
-import type { AgentController } from '@mastra/core/agent-controller';
-import { Mastra } from '@mastra/core/mastra';
-import { InMemoryStore } from '@mastra/core/storage';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { chatAgent } from '../../src/mastra/agents/chat';
-import { createChatAgentController } from '../../src/mastra/lib/agent-controller';
-import { syncChatKnowledge } from '../../src/mastra/lib/chat-knowledge';
+import type { AgentControllerEvent } from "@mastra/core/agent-controller";
+import { eventOf, eventsOf } from "../helpers/events";
+import type { AgentController } from "@mastra/core/agent-controller";
+import { Mastra } from "@mastra/core/mastra";
+import { InMemoryStore } from "@mastra/core/storage";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { chatAgent } from "../../src/mastra/agents/chat";
+import { createChatAgentController } from "../../src/mastra/lib/agent-controller";
+import { syncChatKnowledge } from "../../src/mastra/lib/chat-knowledge";
 
 /**
  * The research specialist searches Knowledge. It is a fresh agent with no memory, so its
@@ -20,7 +22,7 @@ beforeAll(async () => {
   await syncChatKnowledge();
   controller = createChatAgentController({
     storage: new InMemoryStore(),
-    resourceId: 'u-research-kb',
+    resourceId: "u-research-kb",
     browser: null,
   });
   mastra = new Mastra({
@@ -36,29 +38,28 @@ afterAll(async () => {
   await mastra?.shutdown();
 });
 
-describe('research subagent + Knowledge (AIMock)', () => {
-  it('finds the synced Tool approvals page with the parent run’s guide scope', async () => {
-    const session = await controller.createSession({ resourceId: 'u-research-kb' });
-    // biome-ignore lint/suspicious/noExplicitAny: AgentControllerEvent union is wide
-    const events: any[] = [];
+describe("research subagent + Knowledge (AIMock)", () => {
+  it("finds the synced Tool approvals page with the parent run’s guide scope", async () => {
+    const session = await controller.createSession({ resourceId: "u-research-kb" });
+    const events: AgentControllerEvent[] = [];
     const unsubscribe = session.subscribe((event) => {
       events.push(event);
-      if (event.type === 'tool_approval_required') {
-        session.respondToToolApproval({ decision: 'approve', toolCallId: event.toolCallId });
+      if (event.type === "tool_approval_required") {
+        session.respondToToolApproval({ decision: "approve", toolCallId: event.toolCallId });
       }
     });
     await session.thread.create();
     await session.sendMessage({
-      content: 'Have the research subagent look up tool approvals in the knowledge base',
+      content: "Have the research subagent look up tool approvals in the knowledge base",
     });
     unsubscribe();
 
-    const search = events.find(
-      (e) => e.type === 'subagent_tool_end' && e.subToolName === 'knowledge_search',
+    const search = eventsOf(events, "subagent_tool_end").find(
+      (e) => e.subToolName === "knowledge_search",
     );
     expect(search?.isError).not.toBe(true);
-    expect(JSON.stringify(search?.subToolResult)).toContain('docs:takewon#guides/tool-approvals');
-    const end = events.find((e) => e.type === 'subagent_end');
-    expect(end?.result).toContain('Tool approvals');
+    expect(JSON.stringify(search?.subToolResult)).toContain("docs:takewon#guides/tool-approvals");
+    const end = eventOf(events, "subagent_end");
+    expect(end?.result).toContain("Tool approvals");
   });
 });

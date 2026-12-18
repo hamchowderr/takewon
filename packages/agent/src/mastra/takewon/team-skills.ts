@@ -1,9 +1,9 @@
-import type { RequestContext } from '@mastra/core/request-context';
-import { createSkill } from '@mastra/core/skills';
-import path from 'node:path';
-import { TURN_USER_KEY } from '../lib/turn-context';
-import { tryingOf } from '../lib/try-it';
-import { teamSkillsFor } from './team-brief';
+import type { RequestContext } from "@mastra/core/request-context";
+import { createSkill } from "@mastra/core/skills";
+import path from "node:path";
+import { TURN_USER_KEY } from "../lib/turn-context";
+import { tryingOf } from "../lib/try-it";
+import { teamSkillsFor } from "./team-brief";
 
 /**
  * The chat agent's skills for one turn: Takewon's own (lib/agent-skills.ts) and the ones
@@ -17,13 +17,13 @@ import { teamSkillsFor } from './team-brief';
  */
 export async function chatSkillsFor(
   builtIn: string[],
-  requestContext: Pick<RequestContext, 'get'> | undefined,
+  requestContext: Pick<RequestContext, "get"> | undefined,
 ) {
   const userId = requestContext?.get(TURN_USER_KEY);
   let team: Awaited<ReturnType<typeof teamSkillsFor>> = [];
   try {
     team = await teamSkillsFor(
-      typeof userId === 'string' ? userId : undefined,
+      typeof userId === "string" ? userId : undefined,
       tryingOf(requestContext),
     );
   } catch {
@@ -38,8 +38,8 @@ export async function chatSkillsFor(
           name: skill.name,
           description: skill.description,
           instructions: skill.instructions,
-          'user-invocable': skill.invocable ?? false,
-          metadata: { source: 'team' },
+          "user-invocable": skill.invocable ?? false,
+          metadata: { source: "team" },
           ...(skill.references?.length
             ? {
                 references: Object.fromEntries(

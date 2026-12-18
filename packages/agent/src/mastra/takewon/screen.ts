@@ -17,7 +17,7 @@ import { type DashSession, sessionOf } from "./session-store";
  * stays warm. Chats in Slack, Discord, Teams and Telegram have no screen, so they get
  * none.
  */
-export const SCREEN_STATE_ID = "screen";
+const SCREEN_STATE_ID = "screen";
 
 const NOTHING_OPEN = "none";
 
@@ -28,10 +28,7 @@ export function screenKey(session: Pick<DashSession, "organizationId" | "screen"
   return `${session.organizationId}/${screen.kind}/${screen.id}`;
 }
 
-type Describe = (
-  resourceId: string,
-  session: DashSession,
-) => Promise<string | null>;
+type Describe = (resourceId: string, session: DashSession) => Promise<string | null>;
 
 const describeFromDashboard: Describe = async (resourceId, session) => {
   if (!session.screen || !session.organizationId) return null;
@@ -43,17 +40,9 @@ const describeFromDashboard: Describe = async (resourceId, session) => {
   })) as string | null;
 };
 
-let describe: Describe = describeFromDashboard;
+const describe: Describe = describeFromDashboard;
 
-/** For tests: answer the description without a dashboard. Pass nothing to undo. */
-export function useScreenDescriptionForTests(answer?: Describe): void {
-  describe = answer ?? describeFromDashboard;
-}
-
-type ScreenArgs = Pick<
-  ComputeStateSignalArgs,
-  "resourceId" | "contextWindow" | "tracking"
->;
+type ScreenArgs = Pick<ComputeStateSignalArgs, "resourceId" | "contextWindow" | "tracking">;
 
 /** The state signal for this step, or nothing when the model already has the current one. */
 export async function screenSignal({ resourceId, contextWindow, tracking }: ScreenArgs) {

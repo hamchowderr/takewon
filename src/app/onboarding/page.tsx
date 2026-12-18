@@ -25,6 +25,170 @@ const BUSINESS_STEPS = 4;
 
 type Stage = "brand" | "business" | "goals";
 
+/** What setting up reads about the team; each is undefined while loading, or without a team. */
+function useSetupData(teamId: string | null) {
+  const args = teamId ? { organizationId: teamId } : "skip";
+  const connections = useQuery(api.toolkitConnections.list, args);
+  const settings = useQuery(api.teamSettings.get, args);
+  const goals = useQuery(api.contentGoals.get, args);
+  const offersOurs = useQuery(api.toolkitConnections.offersOurs, args);
+  const loaded =
+    connections !== undefined &&
+    settings !== undefined &&
+    goals !== undefined &&
+    offersOurs !== undefined;
+  return { connections, settings, goals, offersOurs, loaded };
+}
+
+/**
+ * The team is put on our toolkit when it is made. Should that not have happened yet (the
+ * toolkit was slow to answer), ask once more here, quietly: setting up carries on.
+ */
+function useLendToolkit(teamId: string | null, lendNow: boolean) {
+  const connectOurs = useAction(api.toolkitConnections.connectOurs);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!lendNow || !teamId || asked.current) return;
+    asked.current = true;
+    connectOurs({ organizationId: teamId }).catch(() => undefined);
+  }, [lendNow, teamId, connectOurs]);
+}
+
+/** Naming a new team; someone invited to a team joins it instead of making one of their own. */
+function TeamStage() {
+  return (
+    <PendingInvites
+      otherwise={
+        <>
+          <p className="text-muted-foreground text-sm">Step 1 of {STEPS}</p>
+          <div className="space-y-2">
+            <h1 className="text-3xl font-bold">Name your team</h1>
+            <p className="text-muted-foreground">
+              A team holds your media, your brand and your automations.
+            </p>
+          </div>
+          <CreateTeamForm />
+        </>
+      }
+    />
+  );
+}
+
+/** The logo and colour every automation uses, which can be skipped. */
+function BrandStage({ team, onDone }: { team: { id: string; name: string }; onDone: () => void }) {
+  return (
+    <TeamContext.Provider value={team}>
+      <p className="text-muted-foreground text-sm">Step 2 of {STEPS}</p>
+      <div className="space-y-2">
+        <h1 className="text-3xl font-bold">Add your brand</h1>
+        <p className="text-muted-foreground">
+          Your logo and colour, set once. Every automation that adds a logo or writes text uses them
+          by itself.
+        </p>
+      </div>
+      <BrandStep organizationId={team.id} onDone={onDone} />
+      <p className="text-muted-foreground text-sm">
+        Fonts, card template, intro, outro and music can be added later on the Brand page.
+      </p>
+      <Button variant="ghost" className="w-full" onClick={onDone}>
+        Skip for now
+      </Button>
+    </TeamContext.Provider>
+  );
+}
+
+/** Which screen setting up shows: a loader while anything is pending, then the stage. */
+function screenOf(at: {
+  status: "loading" | "signed-out" | "no-team" | "ready";
+  loaded: boolean;
+  leaving: boolean;
+  alreadySetUp: boolean;
+  stage: Stage | null;
+}): "loader" | "team" | Stage {
+  if (at.status === "loading" || at.status === "signed-out") return "loader";
+  if (at.leaving || at.alreadySetUp) return "loader";
+  if (at.status === "no-team") return "team";
+  return at.loaded ? (at.stage ?? "brand") : "loader";
+}
+
+/**
+ * Old "Connect your toolkit" links go to Settings, under Toolkit; a team that has set up
+ * goes home; someone signed out goes to sign in.
+ */
+function useSetupRedirects(at: { signedOut: boolean; leaving: boolean; alreadySetUp: boolean }) {
+  const router = useRouter();
+  const { signedOut, leaving, alreadySetUp } = at;
+  useGuardRedirect(signedOut ? "/sign-in" : null);
+  useEffect(() => {
+    if (leaving) router.replace(TOOLKIT_SETTINGS);
+    else if (alreadySetUp) router.replace("/");
+  }, [alreadySetUp, leaving, router]);
+}
+
+/** The business questions or the content goals, counted after the team and brand. */
+function LaterStage({
+  stage,
+  teamId,
+  hasToolkit,
+  onGoals,
+}: {
+  stage: "business" | "goals";
+  teamId: string;
+  hasToolkit: boolean;
+  onGoals: () => void;
+}) {
+  const router = useRouter();
+  if (stage === "business") {
+    return (
+      <BusinessQuestions
+        organizationId={teamId}
+        stepsBefore={2}
+        stepsTotal={STEPS}
+        onDone={onGoals}
+      />
+    );
+  }
+  return (
+    <ContentGoalsFlow
+      organizationId={teamId}
+      stepsBefore={2 + BUSINESS_STEPS}
+      stepsTotal={STEPS}
+      hasToolkit={hasToolkit}
+      // Once setting up is done, Home starts the tour of the dashboard for someone who has
+      // not had it.
+      onFinish={() => router.replace(`/${START_TOUR_SEARCH}`)}
+    />
+  );
+}
+
+/** A stage of setting up once the team exists: its brand, then the later questions. */
+function TeamScreen({
+  screen,
+  team,
+  hasToolkit,
+  onBusiness,
+  onGoals,
+}: {
+  screen: Stage;
+  team: { id: string; name: string };
+  hasToolkit: boolean;
+  onBusiness: () => void;
+  onGoals: () => void;
+}) {
+  if (screen === "brand") {
+    return (
+      <div className="w-full max-w-md space-y-6">
+        <BrandStage team={team} onDone={onBusiness} />
+      </div>
+    );
+  }
+  return (
+    <div className="w-full max-w-2xl">
+      <LaterStage stage={screen} teamId={team.id} hasToolkit={hasToolkit} onGoals={onGoals} />
+    </div>
+  );
+}
+
 /**
  * Setting up, in order: name the team, the brand every automation uses, what the business
  * does, who it is for and what it promises, then what the team makes: where it posts, the ready-made automations that fit, and a first upload. Nobody
@@ -34,127 +198,39 @@ type Stage = "brand" | "business" | "goals";
  * `/onboarding?toolkit=connect` (old "Connect your toolkit" links) goes to that page.
  */
 function Onboarding() {
-  const router = useRouter();
   const oldConnectLink = useSearchParams().get("toolkit") === "connect";
   const state = useTeam();
-  const teamId = state.status === "ready" ? state.team.id : null;
-  const connections = useQuery(
-    api.toolkitConnections.list,
-    teamId ? { organizationId: teamId } : "skip",
-  );
-  const settings = useQuery(api.teamSettings.get, teamId ? { organizationId: teamId } : "skip");
-  const goals = useQuery(api.contentGoals.get, teamId ? { organizationId: teamId } : "skip");
-  const offersOurs = useQuery(
-    api.toolkitConnections.offersOurs,
-    teamId ? { organizationId: teamId } : "skip",
-  );
-  const connectOurs = useAction(api.toolkitConnections.connectOurs);
+  const team = state.status === "ready" ? state.team : null;
+  const teamId = team?.id ?? null;
+  const { connections, goals, offersOurs, loaded } = useSetupData(teamId);
   const [stage, setStage] = useState<Stage | null>(null);
   const toGoals = useCallback(() => setStage("goals"), []);
-  const asked = useRef(false);
 
-  const signedOut = state.status === "signed-out";
   // A team that answered what it makes has set up already.
   const alreadySetUp = stage === null && goals?.answered === true;
-  useGuardRedirect(signedOut ? "/sign-in" : null);
-  useEffect(() => {
-    if (oldConnectLink && teamId) router.replace(TOOLKIT_SETTINGS);
-    else if (alreadySetUp) router.replace("/");
-  }, [alreadySetUp, oldConnectLink, teamId, router]);
+  const leaving = oldConnectLink && teamId !== null;
+  useSetupRedirects({ signedOut: state.status === "signed-out", leaving, alreadySetUp });
+  useLendToolkit(teamId, offersOurs === true && connections?.length === 0);
 
-  // The team is put on our toolkit when it is made. Should that not have happened yet
-  // (the toolkit was slow to answer), ask once more here, quietly: setting up carries on.
-  const lendNow = offersOurs === true && connections !== undefined && connections.length === 0;
-  useEffect(() => {
-    if (!lendNow || !teamId || asked.current) return;
-    asked.current = true;
-    connectOurs({ organizationId: teamId }).catch(() => undefined);
-  }, [lendNow, teamId, connectOurs]);
-
-  if (state.status === "loading" || signedOut || alreadySetUp || (oldConnectLink && teamId)) {
-    return <FullPageLoader />;
-  }
-  if (
-    state.status === "ready" &&
-    (connections === undefined ||
-      settings === undefined ||
-      goals === undefined ||
-      offersOurs === undefined)
-  ) {
-    return <FullPageLoader />;
-  }
-
-  const current: Stage | "team" = state.status === "no-team" ? "team" : (stage ?? "brand");
-  const step = current === "team" ? 1 : current === "brand" ? 2 : 3;
-  // Once setting up is done, Home starts the tour of the dashboard for someone who has not
-  // had it.
-  const finishSetup = () => router.replace(`/${START_TOUR_SEARCH}`);
-  const toBusiness = () => setStage("business");
-  // Uploads go to the toolkit's storage, so the first upload needs one: ours (being
-  // connected now) or the team's own.
-  const hasToolkit = (connections?.length ?? 0) > 0 || offersOurs === true;
-
+  const screen = screenOf({ status: state.status, loaded, leaving, alreadySetUp, stage });
+  if (screen === "loader" || (screen !== "team" && !team)) return <FullPageLoader />;
   return (
     <section className="flex min-h-screen w-full items-center justify-center px-4 py-10">
-      <div className={step === 3 ? "w-full max-w-2xl" : "w-full max-w-md space-y-6"}>
-        {current === "brand" && (
-          <p className="text-muted-foreground text-sm">
-            Step {step} of {STEPS}
-          </p>
-        )}
-        {current === "team" && (
-          // Someone invited to a team joins it instead of making one of their own.
-          <PendingInvites
-            otherwise={
-              <>
-                <p className="text-muted-foreground text-sm">Step 1 of {STEPS}</p>
-                <div className="space-y-2">
-                  <h1 className="text-3xl font-bold">Name your team</h1>
-                  <p className="text-muted-foreground">
-                    A team holds your media, your brand and your automations.
-                  </p>
-                </div>
-                <CreateTeamForm />
-              </>
-            }
-          />
-        )}
-        {current === "brand" && state.status === "ready" && settings && (
-          <TeamContext.Provider value={state.team}>
-            <div className="space-y-2">
-              <h1 className="text-3xl font-bold">Add your brand</h1>
-              <p className="text-muted-foreground">
-                Your logo and colour, set once. Every automation that adds a logo or writes text
-                uses them by itself.
-              </p>
-            </div>
-            <BrandStep organizationId={state.team.id} onDone={toBusiness} />
-            <p className="text-muted-foreground text-sm">
-              Fonts, card template, intro, outro and music can be added later on the Brand page.
-            </p>
-            <Button variant="ghost" className="w-full" onClick={toBusiness}>
-              Skip for now
-            </Button>
-          </TeamContext.Provider>
-        )}
-        {current === "business" && state.status === "ready" && (
-          <BusinessQuestions
-            organizationId={state.team.id}
-            stepsBefore={2}
-            stepsTotal={STEPS}
-            onDone={toGoals}
-          />
-        )}
-        {current === "goals" && state.status === "ready" && (
-          <ContentGoalsFlow
-            organizationId={state.team.id}
-            stepsBefore={2 + BUSINESS_STEPS}
-            stepsTotal={STEPS}
-            hasToolkit={hasToolkit}
-            onFinish={finishSetup}
-          />
-        )}
-      </div>
+      {screen === "team" ? (
+        <div className="w-full max-w-md space-y-6">
+          <TeamStage />
+        </div>
+      ) : (
+        <TeamScreen
+          screen={screen}
+          team={team!}
+          // Uploads go to the toolkit's storage, so the first upload needs one: ours (being
+          // connected now) or the team's own.
+          hasToolkit={(connections?.length ?? 0) > 0 || offersOurs === true}
+          onBusiness={() => setStage("business")}
+          onGoals={toGoals}
+        />
+      )}
     </section>
   );
 }

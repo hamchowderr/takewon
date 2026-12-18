@@ -151,6 +151,31 @@ describe("numbers that are said", () => {
       expect.objectContaining({ figure: "3 million", label: "views" }),
     ]);
   });
+
+  it("joins per cent, stops a label at a year or a stop word, and drops a trailing word", () => {
+    expect(spokenNumbers(say("up 15 per cent since 2020"))).toEqual([
+      expect.objectContaining({ figure: "15%", label: "since" }),
+    ]);
+    expect(spokenNumbers(say("we sold 250 copies and then more"))).toEqual([
+      expect.objectContaining({ figure: "250", label: "copies" }),
+    ]);
+    expect(spokenNumbers(say("we hit 500 members in"))).toEqual([
+      expect.objectContaining({ figure: "500", label: "members" }),
+    ]);
+    expect(spokenNumbers(say("a 2x faster edit"))).toEqual([
+      expect.objectContaining({ figure: "2x", label: "faster edit" }),
+    ]);
+  });
+
+  it("places what an AI plan gave in place of the numbers it found", () => {
+    const plan = planMotionByRules({
+      words: say("we grew 40 percent faster"),
+      duration: 30,
+      setup: setup({}, { pieces: ["stat", "keyword"] }),
+      beats: [{ type: "keyword", start: 3, duration: 1.5, title: "Grow" }],
+    });
+    expect(plan.pieces).toEqual([{ type: "keyword", start: 3, duration: 1.5, title: "Grow" }]);
+  });
 });
 
 describe("placing pieces by rules", () => {

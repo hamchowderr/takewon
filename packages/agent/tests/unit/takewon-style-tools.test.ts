@@ -67,12 +67,9 @@ const client = {
     throw new Error("No actions here");
   },
 };
-
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; these tools read only agent.resourceId
-const ctx = { agent: { resourceId: USER } } as any;
-// biome-ignore lint/suspicious/noExplicitAny: execute's input type comes from each schema
-const run = (tool: { execute?: (input: any, ctx: any) => unknown }, input: unknown) =>
-  tool.execute?.(input, ctx);
+const ctx = { agent: { resourceId: USER } } as never;
+const run = (tool: { execute?: (input: never, ctx: never) => unknown }, input: unknown) =>
+  tool.execute?.(input as never, ctx);
 
 const onTeam = (organizationId: string | null) =>
   rememberSession(USER, {

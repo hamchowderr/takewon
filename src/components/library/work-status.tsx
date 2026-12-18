@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * something else (or has nothing to do). Modelled on the per-quality "Processing SD / HD"
  * checks a video shows after upload on YouTube Studio, and on the status dots Linear uses.
  */
-export type WorkState = "working" | "ready" | "failed" | "waiting";
+type WorkState = "working" | "ready" | "failed" | "waiting";
 
 const LOOK: Record<WorkState, { dot: string; chip: string; word: string }> = {
   working: {
@@ -36,7 +36,7 @@ export type Work = {
 };
 
 /** One piece of work as a small coloured chip: a dot, what it is, and where it stands. */
-export function WorkChip({ work, className }: { work: Work; className?: string }) {
+function WorkChip({ work, className }: { work: Work; className?: string }) {
   const look = LOOK[work.state];
   const body = (
     <>

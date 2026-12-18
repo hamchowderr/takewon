@@ -1,6 +1,6 @@
-import { getFunctionName } from 'convex/server';
-import type { DashClient } from '../src/mastra/takewon/convex';
-import type { TeamBrief } from '../src/mastra/takewon/team-brief';
+import { getFunctionName } from "convex/server";
+import type { DashClient } from "../src/mastra/takewon/convex";
+import type { TeamBrief } from "../src/mastra/takewon/team-brief";
 
 /**
  * A stand-in for the dashboard's Convex backend, for evals and tests: it answers the few
@@ -9,8 +9,8 @@ import type { TeamBrief } from '../src/mastra/takewon/team-brief';
  * team.
  */
 
-export type DashCall = {
-  kind: 'query' | 'mutation' | 'action';
+type DashCall = {
+  kind: "query" | "mutation" | "action";
   name: string;
   args: Record<string, unknown>;
 };
@@ -31,7 +31,7 @@ type Catalogue = {
   motionGuideText(): string;
 };
 let catalogue: Promise<Catalogue> | undefined;
-const CATALOGUE = new URL('../../automation-core/src/index.ts', import.meta.url).href;
+const CATALOGUE = new URL("../../automation-core/src/index.ts", import.meta.url).href;
 const loadCatalogue = () => {
   catalogue ??= import(CATALOGUE) as Promise<Catalogue>;
   return catalogue;
@@ -39,10 +39,10 @@ const loadCatalogue = () => {
 
 /** The team's one automation: each new video is cut into clips for Reels, then approved. */
 const CLIPS_FOR_SOCIAL = [
-  { op: 'trigger', trigger: { kind: 'upload', fileType: 'video' } },
-  { op: 'add', type: 'clips', id: 'clips', settings: { platform: 'Instagram Reels' } },
-  { op: 'add', type: 'approval', id: 'approve', after: 'clips' },
-  { op: 'tidy' },
+  { op: "trigger", trigger: { kind: "upload", fileType: "video" } },
+  { op: "add", type: "clips", id: "clips", settings: { platform: "Instagram Reels" } },
+  { op: "add", type: "approval", id: "approve", after: "clips" },
+  { op: "tidy" },
 ];
 
 export function standInDashboard() {
@@ -58,97 +58,97 @@ export function standInDashboard() {
 
   async function answer(name: string, args: Record<string, unknown>): Promise<unknown> {
     switch (name) {
-      case 'automations:nodeTypes': {
+      case "automations:nodeTypes": {
         const { getNodeType, nodeTypeIndex } = await loadCatalogue();
-        if (typeof args.type !== 'string') return { index: nodeTypeIndex() };
+        if (typeof args.type !== "string") return { index: nodeTypeIndex() };
         const found = getNodeType(args.type);
         if (!found) throw new Error(`There is no step type called ${args.type}.`);
         return { type: found };
       }
-      case 'automations:platformGuide':
+      case "automations:platformGuide":
         return (await loadCatalogue()).platformGuideText(args.platforms as string[] | undefined);
-      case 'automations:motionGuide':
+      case "automations:motionGuide":
         return { text: (await loadCatalogue()).motionGuideText() };
-      case 'automations:list':
+      case "automations:list":
         return [
           {
-            _id: 'auto_open',
-            name: 'Clips for social',
+            _id: "auto_open",
+            name: "Clips for social",
             enabled: true,
             stepCount: 2,
-            trigger: { kind: 'upload' },
-            lastRun: { status: 'done' },
+            trigger: { kind: "upload" },
+            lastRun: { status: "done" },
           },
         ];
-      case 'automations:create': {
-        const name = String(args.name ?? 'New automation');
-        drafts.set('auto_new', { name, trigger: { kind: 'manual' }, nodes: [], edges: [] });
-        return 'auto_new';
+      case "automations:create": {
+        const name = String(args.name ?? "New automation");
+        drafts.set("auto_new", { name, trigger: { kind: "manual" }, nodes: [], edges: [] });
+        return "auto_new";
       }
-      case 'automations:describe':
+      case "automations:describe":
         return describe(String(args.automationId));
-      case 'automations:change': {
+      case "automations:change": {
         const { applyOperations } = await loadCatalogue();
         const id = String(args.automationId);
         const next = applyOperations(await draftOf(id), args.operations as unknown[]);
         drafts.set(id, next);
         return describe(id);
       }
-      case 'storage:listUploads':
+      case "storage:listUploads":
         return [
           {
-            _id: 'up_1',
-            fileName: 'talk.mp4',
-            contentType: 'video/mp4',
-            status: 'ready',
+            _id: "up_1",
+            fileName: "talk.mp4",
+            contentType: "video/mp4",
+            status: "ready",
             purpose: null,
             details: { duration: 81 },
           },
         ];
-      case 'automations:tryOnUpload':
+      case "automations:tryOnUpload":
         tried = String(args.automationId);
-        return { runId: 'run_1', fileName: 'talk.mp4' };
-      case 'runs:get': {
+        return { runId: "run_1", fileName: "talk.mp4" };
+      case "runs:get": {
         // The try ran every step and stopped at the approval, as a real run would.
-        const draft = await draftOf(tried ?? 'auto_open');
+        const draft = await draftOf(tried ?? "auto_open");
         const nodes = draft.nodes as { id: string; kind: string }[];
         return {
           _id: String(args.runId),
           automationId: tried,
-          status: nodes.some((node) => node.kind === 'approval') ? 'waiting' : 'done',
+          status: nodes.some((node) => node.kind === "approval") ? "waiting" : "done",
           error: null,
           nodes,
           steps: nodes.map((node) => ({
             nodeId: node.id,
-            status: node.kind === 'approval' ? 'waiting' : 'done',
+            status: node.kind === "approval" ? "waiting" : "done",
             error: null,
-            outputs: node.kind === 'approval' ? [] : [`${node.id}-1.mp4`, `${node.id}-2.mp4`],
+            outputs: node.kind === "approval" ? [] : [`${node.id}-1.mp4`, `${node.id}-2.mp4`],
             retries: 0,
           })),
         };
       }
-      case 'workflows:describeFor':
+      case "workflows:describeFor":
         // In no workflow yet; one made from it would be the automation alone.
         return {
           workflow: null,
           proposal: {
-            name: 'Clips for social',
-            kind: 'own',
+            name: "Clips for social",
+            kind: "own",
             review_on: true,
             reviewers: [],
             automations: [
               {
                 automation_id: String(args.automationId),
-                name: 'Clips for social',
+                name: "Clips for social",
                 reviewed_here: true,
                 own_approval: true,
               },
             ],
           },
         };
-      case 'teamSettings:agentBrief':
+      case "teamSettings:agentBrief":
         if (brief) return brief;
-        throw new Error('No team settings in this run');
+        throw new Error("No team settings in this run");
       default:
         throw new Error(`The stand-in dashboard has no answer for ${name}`);
     }
@@ -160,7 +160,7 @@ export function standInDashboard() {
     if (kept) return kept;
     const { applyOperations } = await loadCatalogue();
     const draft = applyOperations(
-      { name: 'Clips for social', trigger: { kind: 'manual' }, nodes: [], edges: [] },
+      { name: "Clips for social", trigger: { kind: "manual" }, nodes: [], edges: [] },
       CLIPS_FOR_SOCIAL,
     );
     drafts.set(id, draft);
@@ -174,28 +174,28 @@ export function standInDashboard() {
       outline: outline(draft),
       problems: draftProblems(draft),
       // The team's Clips for social is on, as the list says; a new one starts off.
-      enabled: id !== 'auto_new',
+      enabled: id !== "auto_new",
       draft: false,
       music: [],
     };
   }
 
-  const record = (kind: DashCall['kind']) => async (ref: never, args: Record<string, unknown>) => {
+  const record = (kind: DashCall["kind"]) => async (ref: never, args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     // The team's settings are read on every turn; the checks are about the work asked for.
-    if (name !== 'teamSettings:agentBrief') calls.push({ kind, name, args });
+    if (name !== "teamSettings:agentBrief") calls.push({ kind, name, args });
     try {
       return await answer(name, args);
     } catch (caught) {
-      if (name !== 'teamSettings:agentBrief') misses.push(name);
+      if (name !== "teamSettings:agentBrief") misses.push(name);
       throw caught;
     }
   };
 
   const client = {
-    query: record('query'),
-    mutation: record('mutation'),
-    action: record('action'),
+    query: record("query"),
+    mutation: record("mutation"),
+    action: record("action"),
   } as unknown as DashClient;
 
   return {

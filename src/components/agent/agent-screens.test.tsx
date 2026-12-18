@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { TeamContext } from "@/lib/team-context";
@@ -8,7 +8,9 @@ import { useAgentContext } from "./agent-context";
 import { approvalView } from "@/components/chat/approval-view";
 
 import { APPROVAL_VIEWS } from "./approval-views";
-import { ToolRow } from "./tool-row";
+import { TurnSteps } from "@/components/agent/turn-steps";
+
+import { stepLine } from "./step-line";
 
 let pathname = "/automations";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
@@ -18,32 +20,43 @@ afterEach(() => {
   document.cookie = "takewon_agent_context=; path=/; max-age=0";
 });
 
+/** One call drawn the way the chat draws it: in a step list, opened. */
+function renderStep(
+  call: { name: string; args: unknown },
+  result: { result?: unknown; isError?: boolean } | undefined,
+  live = true,
+) {
+  const results = new Map(result ? [["c1", result]] : []);
+  const view = render(
+    <TurnSteps calls={[{ id: "c1", ...call }]} results={results} describe={stepLine} live={live} />,
+  );
+  if (!live || result) fireEvent.click(screen.getByRole("button"));
+  return view;
+}
+
 describe("a line for something the agent did", () => {
   test("shows plain words while it runs, with no tool name", () => {
-    const { container } = render(
-      <ToolRow call={{ name: "change_automation", args: { operations: [] } }} result={undefined} />,
+    const { container } = renderStep(
+      { name: "change_automation", args: { operations: [] } },
+      undefined,
     );
-    expect(screen.getByText("Changing the automation")).toBeTruthy();
+    expect(screen.getAllByText(/Changing the automation/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toContain("change_automation");
   });
 
   test("lists what still stops the automation once it is done", () => {
-    render(
-      <ToolRow
-        call={{ name: "change_automation", args: { operations: [] } }}
-        result={{ result: { problems: [{ nodeId: null, message: "Add a logo in Settings." }] } }}
-      />,
+    renderStep(
+      { name: "change_automation", args: { operations: [] } },
+      { result: { problems: [{ nodeId: null, message: "Add a logo in Settings." }] } },
     );
     expect(screen.getByText("Still needed before it can run:")).toBeTruthy();
     expect(screen.getByText("Add a logo in Settings.")).toBeTruthy();
   });
 
   test("says what went wrong, in the tool's own words", () => {
-    render(
-      <ToolRow
-        call={{ name: "create_automation", args: { name: "Clips" } }}
-        result={{ isError: true, result: "You are not on this team." }}
-      />,
+    renderStep(
+      { name: "create_automation", args: { name: "Clips" } },
+      { isError: true, result: "You are not on this team." },
     );
     expect(screen.getByText("You are not on this team.")).toBeTruthy();
   });
@@ -55,10 +68,8 @@ describe("a line for something the agent did", () => {
       ["browser_goto", "Using the browser"],
       ["a_tool_added_later", "Working on it"],
     ] as const) {
-      const { container, unmount } = render(
-        <ToolRow call={{ name, args: { a: 1 } }} result={{ result: { ok: true } }} />,
-      );
-      expect(container.textContent).toBe(words);
+      const { container, unmount } = renderStep({ name, args: { a: 1 } }, { result: { ok: true } });
+      expect(screen.getByText(words)).toBeTruthy();
       expect(container.textContent).not.toContain(name);
       unmount();
     }

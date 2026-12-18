@@ -219,6 +219,16 @@ export function MomentsMore({
           Skip moments already picked from the same video
         </FieldLabel>
       </Field>
+      <Field orientation="horizontal">
+        <Switch
+          id={`node-${node.id}-crowded`}
+          checked={used.skipCrowded}
+          onCheckedChange={(on) => set("skipCrowded", on ? true : undefined)}
+        />
+        <FieldLabel htmlFor={`node-${node.id}-crowded`}>
+          Skip moments on slides too crowded to read on a phone
+        </FieldLabel>
+      </Field>
     </>
   );
 }

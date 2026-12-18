@@ -26,14 +26,14 @@
  * Knowledge APIs are experimental: @mastra/core is pinned exactly, re-test on every bump.
  */
 
-import { readdir, readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { Knowledge, knowledgeMemoryScopes } from '@mastra/core/knowledge';
-import type { MastraCompositeStore } from '@mastra/core/storage';
-import type { MastraVector } from '@mastra/core/vector';
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { Knowledge, knowledgeMemoryScopes } from "@mastra/core/knowledge";
+import type { MastraCompositeStore } from "@mastra/core/storage";
+import type { MastraVector } from "@mastra/core/vector";
 
 type KnowledgeConfig = ConstructorParameters<typeof Knowledge>[0];
-type KnowledgeEmbedder = KnowledgeConfig['embedder'];
+type KnowledgeEmbedder = KnowledgeConfig["embedder"];
 
 /** One markdown document a source offers, at its source-relative posix path (`guides/memory.md`). */
 export type SourceDoc = { path: string; body: string };
@@ -51,7 +51,7 @@ export interface NoteSource {
 
 // ── Knowledge instance ────────────────────────────────────────────────────────
 
-export type ChatKnowledgeConfig = {
+type ChatKnowledgeConfig = {
   /**
    * Its own store, so the agent works without being registered on a Mastra instance
    * (tests build agents on an in-memory Mastra).
@@ -61,18 +61,18 @@ export type ChatKnowledgeConfig = {
   vector?: MastraVector;
   embedder?: KnowledgeEmbedder;
   /** The scopes it knows. Default: Memory's thread and resource scopes under `org:$orgId`. */
-  scopes?: KnowledgeConfig['scopes'];
+  scopes?: KnowledgeConfig["scopes"];
   /** Prose for the model about what the pages hold. */
   description?: string;
 };
 
 export function createChatKnowledge(config: ChatKnowledgeConfig): Knowledge {
   return new Knowledge({
-    id: 'knowledge',
-    name: 'Knowledge',
+    id: "knowledge",
+    name: "Knowledge",
     description:
       config.description ??
-      'The knowledge base: docs synced from the knowledge folder (how this kit works), plus facts and decisions users asked the agent to remember.',
+      "The knowledge base: docs synced from the knowledge folder (how this kit works), plus facts and decisions users asked the agent to remember.",
     scopes: config.scopes ?? { ...knowledgeMemoryScopes() },
     storage: config.storage,
     ...(config.vector && config.embedder
@@ -90,16 +90,16 @@ export const READ_ONLY_TOOLS = { write: false, pinnedContext: false } as const;
 
 /** The frontmatter block and the body after it. Only a block that starts on the first line counts. */
 export function splitFrontmatter(text: string): { frontmatter: string[] | null; body: string } {
-  const lines = text.replace(/\r\n/g, '\n').split('\n');
-  if (lines[0] !== '---') return { frontmatter: null, body: text };
-  const end = lines.indexOf('---', 1);
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  if (lines[0] !== "---") return { frontmatter: null, body: text };
+  const end = lines.indexOf("---", 1);
   if (end === -1) return { frontmatter: null, body: text };
   return {
     frontmatter: lines.slice(1, end),
     body: lines
       .slice(end + 1)
-      .join('\n')
-      .replace(/^\n+/, ''),
+      .join("\n")
+      .replace(/^\n+/, ""),
   };
 }
 
@@ -108,13 +108,13 @@ function frontmatterValue(frontmatter: string[] | null, key: string): string | u
   const value = line
     ?.slice(key.length + 1)
     .trim()
-    .replace(/^["']|["']$/g, '');
+    .replace(/^["']|["']$/g, "");
   return value || undefined;
 }
 
 /** A document's page path: its source path without `.md` (`guides/memory.md` → `guides/memory`). */
 export function pagePath(docPath: string): string {
-  return docPath.replace(/\.md$/, '');
+  return docPath.replace(/\.md$/, "");
 }
 
 /** Page name, description and body for a document. */
@@ -122,9 +122,9 @@ export function toPage(doc: SourceDoc): { name: string; description?: string; bo
   const { frontmatter, body } = splitFrontmatter(doc.body);
   const heading = body.match(/^#\s+(.+)$/m)?.[1]?.trim();
   const fileName = path.posix.basename(pagePath(doc.path));
-  const description = frontmatterValue(frontmatter, 'description');
+  const description = frontmatterValue(frontmatter, "description");
   return {
-    name: frontmatterValue(frontmatter, 'name') ?? heading ?? fileName,
+    name: frontmatterValue(frontmatter, "name") ?? heading ?? fileName,
     // Knowledge caps descriptions at 100 tokens; a long one is cut, not refused.
     ...(description ? { description: description.slice(0, 300) } : {}),
     body,
@@ -138,15 +138,15 @@ export function toPage(doc: SourceDoc): { name: string; description?: string; bo
  * `README.md` files are skipped, so a folder can explain itself without becoming a
  * page. A `root` that does not exist lists `null` (a deployed image may ship none).
  */
-export function folderSource(root: string, id = 'folder'): NoteSource {
+export function folderSource(root: string, id = "folder"): NoteSource {
   async function walk(dir: string): Promise<string[]> {
     const entries = await readdir(dir, { withFileTypes: true });
     const nested = await Promise.all(
       entries.map((e) => {
-        if (e.name.startsWith('.') || e.name === 'README.md') return Promise.resolve([]);
+        if (e.name.startsWith(".") || e.name === "README.md") return Promise.resolve([]);
         const full = path.join(dir, e.name);
         if (e.isDirectory()) return walk(full);
-        return Promise.resolve(e.name.endsWith('.md') ? [full] : []);
+        return Promise.resolve(e.name.endsWith(".md") ? [full] : []);
       }),
     );
     return nested.flat();
@@ -155,14 +155,14 @@ export function folderSource(root: string, id = 'folder'): NoteSource {
     id,
     async list() {
       const files = await walk(root).catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return null;
+        if (error.code === "ENOENT") return null;
         throw error;
       });
       if (!files) return null;
       return Promise.all(
         files.sort().map(async (file) => ({
-          path: path.relative(root, file).split(path.sep).join('/'),
-          body: await readFile(file, 'utf-8'),
+          path: path.relative(root, file).split(path.sep).join("/"),
+          body: await readFile(file, "utf-8"),
         })),
       );
     },
@@ -171,7 +171,7 @@ export function folderSource(root: string, id = 'folder'): NoteSource {
 
 // ── Sync ──────────────────────────────────────────────────────────────────────
 
-export type SyncCounts = { created: number; updated: number; unchanged: number; removed: number };
+type SyncCounts = { created: number; updated: number; unchanged: number; removed: number };
 
 /** Paths (`a/b`) of the pages in `scope` that `author` created. */
 async function pagesCreatedBy(
@@ -208,7 +208,7 @@ async function pagesCreatedBy(
       currentId = current.parentId;
       current = currentId ? byId.get(currentId) : undefined;
     }
-    return parts.join('/');
+    return parts.join("/");
   };
   return [...byId]
     .filter(([, p]) => p.author === author)
@@ -239,12 +239,12 @@ export async function syncNotes(
   }
   // A listed page's parents stay too, whoever made them.
   for (const p of [...listed]) {
-    const parts = p.split('/');
-    for (let i = 1; i < parts.length; i++) listed.add(parts.slice(0, i).join('/'));
+    const parts = p.split("/");
+    for (let i = 1; i < parts.length; i++) listed.add(parts.slice(0, i).join("/"));
   }
   const gone = (await pagesCreatedBy(knowledge, scope, author))
     .filter((p) => !listed.has(p))
-    .sort((a, b) => b.split('/').length - a.split('/').length);
+    .sort((a, b) => b.split("/").length - a.split("/").length);
   for (const p of gone) {
     try {
       if (await knowledge.removePage({ scope, path: p, author })) counts.removed++;

@@ -2,8 +2,9 @@ import { describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { knownWordsFor } from "./lib/knownWords";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 const FILE = "https://files.example/uploads/talk.mp4";
 

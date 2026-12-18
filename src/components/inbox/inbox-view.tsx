@@ -20,7 +20,7 @@ import { AlertIcon, alertDetail, alertTitle, type Kind, LOOK } from "./alert-loo
 type Alert = FunctionReturnType<typeof api.alerts.list>["alerts"][number];
 
 /** The views across the top of the Inbox, each a set of kinds. */
-export const VIEWS = [
+const VIEWS = [
   { id: "all", label: "All", kinds: null },
   { id: "needs-you", label: "Needs You", kinds: ["approval_waiting", "rights_ending"] },
   { id: "failed", label: "Failed Runs", kinds: ["run_failed", "approval_timed_out"] },

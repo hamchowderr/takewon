@@ -11,7 +11,12 @@ vi.mock("motion/react", async (original) => ({
   useReducedMotion: () => motion.still,
 }));
 
-import { edgeTypes, flowEdge, InsertOnEdgeContext, linePath, runLineColour } from "./flow-nodes";
+import { edgeTypes } from "./flow-edge";
+import { flowEdge } from "./flow-layout";
+import { InsertOnEdgeContext } from "./flow-edge";
+import { linePath } from "./flow-edge";
+import { runLineColour } from "./flow-edge";
+import { lineTone } from "./flow-edge";
 
 // Two plain boxes with their handles already measured, so React Flow draws the line
 // between them without a browser laying the page out.
@@ -181,4 +186,24 @@ test("on a run, pointing at a line offers nothing", () => {
   const line = showLine({});
   fireEvent.pointerEnter(line);
   expect(screen.queryByRole("group", { name: /^Line from / })).toBeNull();
+});
+
+describe("a line's own colour", () => {
+  test("a failing way is dashed red, whatever else is true", () => {
+    expect(lineTone({ failing: true, running: true, pointed: true }, false)).toEqual({
+      stroke: "var(--destructive)",
+      strokeDasharray: "6 5",
+    });
+  });
+
+  test("on a run it takes the run's colour, over the hover tone", () => {
+    expect(lineTone({ failing: false, running: true, pointed: true }, false)).toEqual({
+      stroke: "var(--primary)",
+    });
+  });
+
+  test("a plain line takes the hover tone only while pointed at", () => {
+    expect(lineTone({ failing: false, pointed: false }, false)).toEqual({});
+    expect(lineTone({ failing: false, pointed: true }, false).stroke).toBeTruthy();
+  });
 });

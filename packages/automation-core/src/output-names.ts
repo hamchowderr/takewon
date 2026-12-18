@@ -151,10 +151,16 @@ export function runStem(startedWith: string | null | undefined, automationName: 
  */
 export function runOutputNames(
   stem: string,
-  steps: { stepId?: string | null; outputs: string[]; labels?: FileLabel[] }[],
+  steps: {
+    stepId?: string | null;
+    outputs: string[];
+    labels?: FileLabel[];
+    input?: Record<string, unknown>;
+  }[],
   platforms?: Record<string, string>,
 ): Record<string, string> {
   const names: Record<string, string> = {};
+  const taken = new Set<string>();
   // The numbered pieces the last step made (clips, parts), so a step that works on each
   // of them in turn names its files after them: "Space interviews part 2 captioned".
   let pieces: string[] = [];
@@ -167,12 +173,32 @@ export function runOutputNames(
     const made = nameFiles(stem, fresh, step.stepId, bases, platforms);
     made.forEach((name, at) => {
       const label = labels.get(fresh[at]);
-      names[fresh[at]] =
-        label && isMachineName(fileNameOfLink(fresh[at])) ? `${stem} ${label}` : name;
+      const given = label && isMachineName(fileNameOfLink(fresh[at])) ? `${stem} ${label}` : name;
+      const own = unique(given, taken, shapeWord(step.input));
+      taken.add(own);
+      names[fresh[at]] = own;
     });
     if (media.length > 0) pieces = media.length > 1 ? media.map((file) => names[file]) : [];
   }
   return names;
+}
+
+/**
+ * Two steps of a run that make files of the same name (a 16:9 and a vertical video of the
+ * same song) would file over each other: the later one says its shape, or else a number.
+ */
+function unique(name: string, taken: Set<string>, shape: string | null): string {
+  if (!taken.has(name)) return name;
+  if (shape && !taken.has(`${name} ${shape}`)) return `${name} ${shape}`;
+  for (let n = 2; ; n++) if (!taken.has(`${name} ${n}`)) return `${name} ${n}`;
+}
+
+/** "vertical", "square" or "wide", from a step's width and height when it sets both. */
+function shapeWord(input?: Record<string, unknown>): string | null {
+  const width = Number(input?.width);
+  const height = Number(input?.height);
+  if (!(width > 0 && height > 0)) return null;
+  return height > width ? "vertical" : height === width ? "square" : "wide";
 }
 
 /** A variant code for one file a step made, such as "h02_c01_15s_9x16". */

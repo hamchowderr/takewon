@@ -20,6 +20,7 @@ pub mod cloudflare_login;
 pub mod dashboard;
 pub mod exports;
 pub mod links;
+pub mod logs;
 pub mod machine;
 pub mod r2;
 pub mod saved;
@@ -54,6 +55,7 @@ const KEEP_AWAKE: &str = "keep-awake";
 const OPEN_AT_LOGIN: &str = "open-at-login";
 const BACK_UP: &str = "back-up";
 const SHOW_BACKUPS: &str = "show-backups";
+const SHOW_LOG: &str = "show-log";
 const UPDATE: &str = "update";
 const KEEP_RUNNING: &str = "keep-running";
 /// Opening at sign-in starts the app in the tray, without the window.
@@ -299,6 +301,7 @@ async fn send_file(
     let size = std::fs::metadata(&path)
         .map_err(|error| error.to_string())?
         .len();
+    log::info!("upload start: {} ({size} bytes, one piece)", path.display());
     uploads::put_range(
         &uploads::client()?,
         &path,
@@ -308,7 +311,14 @@ async fn send_file(
         Some(&content_type),
     )
     .await
-    .map(|_| ())
+    .map(|_| log::info!("upload sent: {}", path.display()))
+    .inspect_err(|error| {
+        log::error!(
+            "upload failed: {} to {}: {error}",
+            path.display(),
+            logs::without_query(&url)
+        )
+    })
 }
 
 /// Writes down an upload going up in parts (or finds it again, to carry on) and says
@@ -331,6 +341,12 @@ fn begin_upload(
         if pending.dashboard != dashboard || pending.path != path {
             return Err("That upload belongs elsewhere.".into());
         }
+        log::info!(
+            "upload {upload_id} carries on: {} ({} of {} parts already in)",
+            pending.path,
+            pending.parts.len(),
+            pending.plan.part_count
+        );
         return Ok(pending);
     }
     let file = std::path::PathBuf::from(&path);
@@ -349,6 +365,13 @@ fn begin_upload(
         parts: vec![],
     };
     store.begin(pending.clone())?;
+    log::info!(
+        "upload {} start: {} ({} bytes, {} parts)",
+        pending.upload_id,
+        pending.path,
+        pending.size,
+        pending.plan.part_count
+    );
     Ok(pending)
 }
 
@@ -372,7 +395,15 @@ async fn send_part(
     let (start, end) = uploads::part_range(pending.plan, pending.size, part_number)
         .ok_or("That part is outside the file.")?;
     let path = std::path::PathBuf::from(&pending.path);
-    let etag = uploads::put_range(&uploads::client()?, &path, start, end, &url, None).await?;
+    let etag = uploads::put_range(&uploads::client()?, &path, start, end, &url, None)
+        .await
+        .inspect_err(|error| {
+            log::warn!("upload {upload_id} part {part_number} failed: {error}");
+        })?;
+    match &etag {
+        Some(_) => log::info!("upload {upload_id} part {part_number} sent"),
+        None => log::error!("upload {upload_id} part {part_number}: the bucket hid its ETag"),
+    }
     if let Some(etag) = &etag {
         store.sent(
             &upload_id,
@@ -411,8 +442,26 @@ fn forget_upload(
         Some(pending) if pending.dashboard != dashboard => {
             Err("That upload belongs elsewhere.".into())
         }
-        _ => store.forget(&upload_id),
+        _ => {
+            log::info!("upload {upload_id} forgotten");
+            store.forget(&upload_id)
+        }
     }
+}
+
+/// Writes a line from the dashboard's own upload steps (starting, joining the parts,
+/// marking it ready) into the app's log file, next to what the app did.
+#[tauri::command]
+fn write_log(
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    level: String,
+    message: String,
+) -> Result<(), String> {
+    from_dashboard(&window, &places)?;
+    let (level, line) = logs::page_line(&level, &message);
+    log::log!(target: "dashboard", level, "{line}");
+    Ok(())
 }
 
 /// Folders chosen in the app's folder picker this session.
@@ -769,6 +818,13 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         )?)?;
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&MenuItem::with_id(
+        app,
+        SHOW_LOG,
+        "Show log file",
+        true,
+        None::<&str>,
+    )?)?;
     menu.append(&CheckMenuItem::with_id(
         app,
         KEEP_RUNNING,
@@ -1423,6 +1479,7 @@ pub fn run() {
         }
     }));
     builder
+        .plugin(logs::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
@@ -1450,6 +1507,7 @@ pub fn run() {
             send_part,
             stopped_uploads,
             forget_upload,
+            write_log,
             choose_folder,
             watch_folder,
             watched_folders,
@@ -1508,6 +1566,17 @@ pub fn run() {
                         let _ = app
                             .opener()
                             .open_path(root.display().to_string(), None::<&str>);
+                    }
+                }
+                SHOW_LOG => {
+                    if let Ok(folder) = app.path().app_log_dir() {
+                        let file = folder.join(format!("{}.log", logs::FILE_NAME));
+                        let _ = if file.exists() {
+                            app.opener().reveal_item_in_dir(file)
+                        } else {
+                            app.opener()
+                                .open_path(folder.display().to_string(), None::<&str>)
+                        };
                     }
                 }
                 RELOAD => {

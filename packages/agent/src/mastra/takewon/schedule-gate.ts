@@ -1,6 +1,6 @@
-import { env } from '../../lib/env';
-import { personOf, sessionOf } from './session-store';
-import { convexSiteUrl, dashboardSecret, signForDashboard } from './slack';
+import { personOf, sessionOf } from "./session-store";
+
+import { postToDashboard } from "./dashboard-site";
 
 /**
  * The agent's own schedules ("every morning, check my uploads") fire with nobody
@@ -10,7 +10,7 @@ import { convexSiteUrl, dashboardSecret, signForDashboard } from './slack';
  * knowing its team (and person, in the dashboard), kept in its metadata.
  */
 
-export type ScheduleOwner = { organizationId: string; userId?: string };
+type ScheduleOwner = { organizationId: string; userId?: string };
 
 /** Who a new schedule belongs to, from the sign-in the turn that made it is using. */
 export function ownerOf(resourceId: string): ScheduleOwner | null {
@@ -22,44 +22,29 @@ export function ownerOf(resourceId: string): ScheduleOwner | null {
   return userId ? { organizationId, userId } : { organizationId };
 }
 
-export type Answer = { ok: true } | { ok: false; message: string };
+type Answer = { ok: true } | { ok: false; message: string };
 type Ask = (owner: ScheduleOwner) => Promise<Answer | null>;
 
-const askDashboard: Ask = async (owner) => {
-  const site = convexSiteUrl();
-  const secret = dashboardSecret();
-  if (!site || !secret) return null;
-  try {
-    const response = await fetch(`${site}/agent/scheduled-turn`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${await signForDashboard(secret)}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(owner),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) throw new Error(`The dashboard answered ${response.status}`);
-    return (await response.json()) as Answer;
-  } catch (error) {
-    console.error('[schedules] could not reach the dashboard', error);
-    return null;
-  }
-};
+const askDashboard: Ask = (owner) =>
+  postToDashboard<Answer>(
+    "/agent/scheduled-turn",
+    owner,
+    "[schedules] could not reach the dashboard",
+  );
 
 let ask: Ask = askDashboard;
 
 /** For tests: answer the dashboard's side without a deployment. Pass nothing to undo. */
-export function useDashboardForTests(answer?: Ask): void {
+export function useScheduleGateDashboardForTests(answer?: Ask): void {
   ask = answer ?? askDashboard;
 }
 
 function ownerFromMetadata(metadata: unknown): ScheduleOwner | null {
   const data = (metadata ?? {}) as Record<string, unknown>;
-  if (typeof data.organizationId !== 'string' || !data.organizationId) return null;
+  if (typeof data.organizationId !== "string" || !data.organizationId) return null;
   return {
     organizationId: data.organizationId,
-    ...(typeof data.userId === 'string' && data.userId ? { userId: data.userId } : {}),
+    ...(typeof data.userId === "string" && data.userId ? { userId: data.userId } : {}),
   };
 }
 
@@ -73,7 +58,8 @@ export async function mayFire(schedule: { [key: string]: unknown }): Promise<boo
   if (!owner) return true;
   const answer = await ask(owner);
   if (!answer) return false;
-  if (!answer.ok) console.info(`[schedules] skipped for ${owner.organizationId}: ${answer.message}`);
+  if (!answer.ok)
+    console.info(`[schedules] skipped for ${owner.organizationId}: ${answer.message}`);
   return answer.ok;
 }
 

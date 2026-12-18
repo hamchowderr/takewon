@@ -2,9 +2,11 @@ import { type Word, wordsFromSegments } from "@takewon/automation-core";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { finishHearing } from "./lib/runner";
+
 import { heardFrom, keepWords, MAX_WORDS, wordsFor } from "./lib/moments";
 import { readWordsFile } from "./moments";
+import { finishHearing } from "./lib/runToolkitStep";
+import { stepAt } from "./lib/runSteps";
 
 /**
  * The "hear" stage of a step that keeps a paid creator's ad disclosure in every cut (see
@@ -16,10 +18,9 @@ import { readWordsFile } from "./moments";
 export const loadHear = internalQuery({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "hear") return null;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return null;
+    const found = await stepAt(ctx, args.runStepId, "hear");
+    if (!found) return null;
+    const { step, run } = found;
     const jobs = (await Promise.all(step.jobIds.map((id) => ctx.db.get(id)))).filter(
       (job) => job !== null,
     );
@@ -35,10 +36,9 @@ export const loadHear = internalQuery({
 export const finishHear = internalMutation({
   args: { runStepId: v.id("runSteps") },
   handler: async (ctx, args) => {
-    const step = await ctx.db.get(args.runStepId);
-    if (!step || step.status !== "running" || step.stage !== "hear") return;
-    const run = await ctx.db.get(step.runId);
-    if (!run || (run.status !== "running" && run.status !== "waiting")) return;
+    const found = await stepAt(ctx, args.runStepId, "hear");
+    if (!found) return;
+    const { step, run } = found;
     await finishHearing(ctx, run, step);
   },
 });

@@ -74,6 +74,16 @@ describe("the request that makes one take", () => {
     expect(tall.join(";")).toMatch(/\[base\]\[you\]overlay=48:\d+:shortest=1/);
   });
 
+  test("a video shown with you holds its last frame; a video alone plays its own length", () => {
+    const VIDEO = { url: "https://cdn.test/screen.mp4", kind: "video" as const, start: 0, end: 5 };
+    const withYou = filtersOf(
+      sceneRequest({ scene: "panel", you: YOU, shown: VIDEO, hold: 3 }, "16:9"),
+    );
+    expect(withYou.join(";")).toContain("tpad=stop_mode=clone");
+    const alone = filtersOf(sceneRequest({ scene: "panel", shown: VIDEO, hold: 3 }, "16:9"));
+    expect(alone.join(";")).not.toContain("tpad");
+  });
+
   test("Circle puts a round crop of you over the graphic, ringed in the team's colour", () => {
     const filters = filtersOf(
       sceneRequest(

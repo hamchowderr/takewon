@@ -1,6 +1,7 @@
 ---
 description: What the Mastra AgentController (the Agent Harness) adds around the chat agent.
 ---
+
 # Mastra AgentController
 
 The AgentController (announced by Mastra as the Agent Harness) wraps one agent with the

@@ -1,8 +1,9 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import { startRun } from "./lib/runner";
+
 import { addPerson, addTeam, backend } from "./test.setup";
+import { startRun } from "./lib/runStart";
 
 // The agent and alerts in Telegram: linking people and groups with a one-time code,
 // who the agent works for, alerts with Approve and Send back, and the alert changing
@@ -297,6 +298,75 @@ describe("who the agent works for in Telegram", () => {
         isGroup: true,
       }),
     ).toEqual({ ok: false, reason: "not_connected" });
+  });
+});
+
+describe("the agent server asking about Telegram", () => {
+  const ask = (
+    setup: Awaited<ReturnType<typeof team>>,
+    path: string,
+    body: object,
+    token = agentToken(),
+  ) =>
+    setup.t.fetch(path, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  test("who a Telegram user is: the linked person, or why not", async () => {
+    const setup = await team();
+    await linkAs(setup, setup.ana, "5550001");
+    const answer = await ask(setup, "/telegram/person", {
+      chatId: "5550001",
+      telegramUserId: "5550001",
+      isGroup: "false",
+    });
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toMatchObject({ ok: true, name: "Ana Reyes" });
+    const group = await ask(setup, "/telegram/person", {
+      chatId: "-100999",
+      telegramUserId: "5550001",
+      isGroup: "true",
+    });
+    expect(await group.json()).toEqual({ ok: false, reason: "not_connected" });
+  });
+
+  test("only the agent server is answered, and only with the fields it needs", async () => {
+    const setup = await team();
+    const stranger = await ask(
+      setup,
+      "/telegram/person",
+      { chatId: "1", telegramUserId: "1" },
+      "nope",
+    );
+    expect(stranger.status).toBe(401);
+    expect((await ask(setup, "/telegram/person", { chatId: "1" })).status).toBe(400);
+    expect(
+      (
+        await ask(setup, "/telegram/decide", {
+          runStepId: "x",
+          telegramUserId: "1",
+          decision: "maybe",
+        })
+      ).status,
+    ).toBe(400);
+    const notJson = await setup.t.fetch("/telegram/decide", {
+      method: "POST",
+      headers: { authorization: `Bearer ${agentToken()}`, "content-type": "application/json" },
+      body: "{",
+    });
+    expect(notJson.status).toBe(400);
+  });
+
+  test("a button press on an alert that no longer exists says so", async () => {
+    const setup = await team();
+    const answer = await ask(setup, "/telegram/decide", {
+      runStepId: "not-an-id",
+      telegramUserId: "5550404",
+      decision: "send_back",
+    });
+    expect(await answer.json()).toEqual({ ok: false, message: "This approval no longer exists." });
   });
 });
 

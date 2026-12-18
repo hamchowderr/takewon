@@ -19,11 +19,13 @@ import { hookUrl, type Trigger, TRIGGER_LABELS, type TriggerKind } from "@/lib/a
 
 import { AutomationPicker } from "./automation-picker";
 import { RunsAtOnce } from "./runs-at-once";
-import { TRIGGER_ICONS, TRIGGER_TINT } from "./flow-nodes";
+
 import { TimeZonePicker, zoneCity } from "./time-zone-picker";
 import { LocalFolder } from "./local-folder";
 import { WatchedFolder } from "./watched-folder";
 import { myTimeZone } from "@/lib/time-zone";
+import { TRIGGER_ICONS } from "./node-look";
+import { TRIGGER_TINT } from "./node-look";
 
 const UNITS = { minutes: 1, hours: 60, days: 1440 } as const;
 
@@ -64,7 +66,7 @@ function defaultFor(kind: TriggerKind): Trigger {
   return { kind: kind as "manual" | "webhook" };
 }
 
-export function CopyButton({ text, label }: { text: string; label: string }) {
+function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -486,7 +488,7 @@ function clockTime(time: string) {
 }
 
 /** The schedule in one plain sentence, shown under the choices. */
-export function scheduleSentence(schedule: Schedule) {
+function scheduleSentence(schedule: Schedule) {
   if (schedule.mode === "daily") {
     return `Runs every day at ${clockTime(schedule.time)}, ${zoneCity(schedule.timeZone)} time.`;
   }

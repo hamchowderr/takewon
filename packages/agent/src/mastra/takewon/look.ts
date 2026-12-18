@@ -35,7 +35,7 @@ export const lookRequest = z.object({
     .optional(),
 });
 
-export type LookRequest = z.infer<typeof lookRequest>;
+type LookRequest = z.infer<typeof lookRequest>;
 
 export const LOOK_INSTRUCTIONS = `You study the look of a sample video for a video dashboard, once, so the dashboard can put other videos into the same look with plain FFmpeg. You never edit video.
 
@@ -88,7 +88,7 @@ export function useLookModelForTests(stand?: { model: string | undefined }): voi
 export const lookWatchesVideo = () => Boolean(lookModel());
 
 /** Seeing is the work here, not long thinking: low effort reads a picture as well. */
-export const LOOK_EFFORT = "low" as const;
+const LOOK_EFFORT = "low" as const;
 
 export const lookAgent = new Agent({
   id: "look",

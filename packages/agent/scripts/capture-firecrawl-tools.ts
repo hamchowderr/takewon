@@ -12,32 +12,32 @@
  * definitions. Every other tool is cut to its name and an empty object schema (the
  * least a tools/list entry must have), which is enough to prove the kit filters them out.
  */
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { MCPClient } from '@mastra/mcp';
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { MCPClient } from "@mastra/mcp";
 
 // src/lib/env.ts validates at import; this script needs none of the app's settings.
-process.env.APP_SECRET ??= 'capture-script-placeholder-secret-0000000000';
-process.env.ANTHROPIC_API_KEY ??= 'unused';
-const { FIRECRAWL_TOOLS } = await import('../src/mastra/lib/firecrawl');
+process.env.APP_SECRET ??= "capture-script-placeholder-secret-0000000000";
+process.env.ANTHROPIC_API_KEY ??= "unused";
+const { FIRECRAWL_TOOLS } = await import("../src/mastra/lib/firecrawl");
 
-const version = process.argv[2] ?? '3.27.3';
+const version = process.argv[2] ?? "3.27.3";
 const out = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../fixtures/firecrawl-mcp-tools.json',
+  "../fixtures/firecrawl-mcp-tools.json",
 );
 
 const mcp = new MCPClient({
-  id: 'firecrawl-capture',
+  id: "firecrawl-capture",
   timeout: 300_000, // the first npx run downloads the package
   servers: {
     firecrawl: {
-      command: 'npx',
-      args: ['-y', `firecrawl-mcp@${version}`],
+      command: "npx",
+      args: ["-y", `firecrawl-mcp@${version}`],
       env: {
-        FIRECRAWL_API_KEY: 'fc-capture-not-a-real-key',
-        FIRECRAWL_API_URL: 'http://127.0.0.1:9',
+        FIRECRAWL_API_KEY: "fc-capture-not-a-real-key",
+        FIRECRAWL_API_URL: "http://127.0.0.1:9",
       },
     },
   },
@@ -57,7 +57,7 @@ const tools = Object.values(definitions.firecrawl ?? {}).map((def) =>
         outputSchema: def.outputSchema,
         annotations: def.annotations,
       }
-    : { name: def.name, inputSchema: { type: 'object' } },
+    : { name: def.name, inputSchema: { type: "object" } },
 );
 
 writeFileSync(

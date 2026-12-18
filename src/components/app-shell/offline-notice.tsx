@@ -13,7 +13,7 @@ function subscribe(change: () => void) {
 }
 
 /** Whether the device has lost its connection. */
-export function useOffline() {
+function useOffline() {
   return useSyncExternalStore(
     subscribe,
     () => !navigator.onLine,

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineStep } from "../../define";
 
-export const ffmpegOption = z.object({
+const ffmpegOption = z.object({
   option: z.string().describe("A setting such as -c:v"),
   argument: z.union([z.string(), z.number(), z.null()]).optional().describe("Its value"),
 });
@@ -31,7 +31,11 @@ export const ffmpegCompose = defineStep({
       .optional()
       .describe("Filters to apply"),
     outputs: z
-      .array(z.object({ options: z.array(ffmpegOption).describe("Flags for this output, such as -c:v") }))
+      .array(
+        z.object({
+          options: z.array(ffmpegOption).describe("Flags for this output, such as -c:v"),
+        }),
+      )
       .min(1)
       .describe("One entry per output file, each with its settings"),
     global_options: z.array(ffmpegOption).optional().describe("Flags for the whole command"),

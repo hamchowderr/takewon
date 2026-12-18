@@ -198,7 +198,7 @@ describe("a team's own FFmpeg steps", () => {
         updatedAt: Date.now(),
       }),
     );
-    await maya.as.mutation(api.automations.testStep, { automationId, node, fileUrl: VIDEO });
+    await maya.as.mutation(api.automationTries.testStep, { automationId, node, fileUrl: VIDEO });
     const [job] = await jobs();
     expect(job.stepId).toBe("ffmpeg-compose");
     const input = job.input as { inputs: { file_url: string }[]; filters: { filter: string }[] };

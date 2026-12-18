@@ -2,14 +2,11 @@
 
 import { api } from "@convex/_generated/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
-import { Search } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ItemBadge, ItemList, ItemRow, MetaLine } from "@/components/ui/item-list";
-import { Segmented } from "@/components/ui/segmented";
 import {
   Sheet,
   SheetContent,
@@ -21,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 import { dayAndTime, exactly } from "@/lib/when";
 
+import { PagedList, SearchAndFilter, StatusCounts } from "./email-list";
 import { OperatorOnly } from "./operator-only";
 
 type Status = "subscribed" | "pending" | "unsubscribed";
@@ -79,81 +77,54 @@ function Subscribers() {
         </p>
       </div>
 
-      <dl className="flex flex-wrap gap-x-10 gap-y-3">
-        {(Object.keys(STATUS) as Status[]).map((key) => (
-          <div key={key} className="flex flex-col gap-0.5">
-            <dt className="text-muted-foreground text-sm">{STATUS[key].label}</dt>
-            <dd className="text-2xl font-semibold tabular-nums">
-              {counts ? counts[key].toLocaleString() : "–"}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <StatusCounts statuses={STATUS} counts={counts} />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative sm:w-80">
-          <Search
-            aria-hidden="true"
-            className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
-          />
-          <Input
-            aria-label="Search by email"
-            placeholder="Search by email"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <Segmented
-          aria-label="Show"
-          value={filter}
-          onValueChange={setFilter}
-          options={[
-            { value: "all", label: "All" },
-            { value: "subscribed", label: "Subscribed" },
-            { value: "pending", label: "Not Confirmed" },
-            { value: "unsubscribed", label: "Unsubscribed" },
-          ]}
-          className="sm:max-w-md"
-        />
-      </div>
+      <SearchAndFilter
+        search={search}
+        onSearch={setSearch}
+        filter={filter}
+        onFilter={setFilter}
+        options={[
+          { value: "all", label: "All" },
+          { value: "subscribed", label: "Subscribed" },
+          { value: "pending", label: "Not Confirmed" },
+          { value: "unsubscribed", label: "Unsubscribed" },
+        ]}
+      />
 
-      {status === "LoadingFirstPage" ? (
-        <Skeleton className="h-48 rounded-xl" />
-      ) : results.length === 0 ? (
-        <p className="bg-surface text-muted-foreground rounded-xl p-6 text-sm">
-          {typed ? `No address starts with "${typed}".` : "Nobody here yet."}
-        </p>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <ItemList label="Subscribers">
-            {results.map((row) => (
-              <ItemRow
-                key={row._id}
-                name={row.email}
-                onOpen={() => setOpen(row.email)}
-                openLabel={`${row.email}, ${STATUS[row.status].label}`}
-                meta={
-                  <MetaLine>
-                    {row.name && <span>{row.name}</span>}
-                    <span>{row.userId ? "Has an account" : "No account"}</span>
-                    <span>From {SOURCE[row.source] ?? row.source}</span>
-                    <span title={exactly(row.updatedAt)}>Changed {dayAndTime(row.updatedAt)}</span>
-                  </MetaLine>
-                }
-                badges={
-                  <ItemBadge dot={STATUS[row.status].dot}>{STATUS[row.status].label}</ItemBadge>
-                }
-              />
-            ))}
-          </ItemList>
-          {status === "CanLoadMore" && (
-            <Button variant="outline" size="sm" className="self-start" onClick={() => loadMore(50)}>
-              Show more
-            </Button>
-          )}
-        </div>
-      )}
+      <PagedList
+        status={status}
+        empty={
+          results.length === 0
+            ? typed
+              ? `No address starts with "${typed}".`
+              : "Nobody here yet."
+            : null
+        }
+        onMore={() => loadMore(50)}
+      >
+        <ItemList label="Subscribers">
+          {results.map((row) => (
+            <ItemRow
+              key={row._id}
+              name={row.email}
+              onOpen={() => setOpen(row.email)}
+              openLabel={`${row.email}, ${STATUS[row.status].label}`}
+              meta={
+                <MetaLine>
+                  {row.name && <span>{row.name}</span>}
+                  <span>{row.userId ? "Has an account" : "No account"}</span>
+                  <span>From {SOURCE[row.source] ?? row.source}</span>
+                  <span title={exactly(row.updatedAt)}>Changed {dayAndTime(row.updatedAt)}</span>
+                </MetaLine>
+              }
+              badges={
+                <ItemBadge dot={STATUS[row.status].dot}>{STATUS[row.status].label}</ItemBadge>
+              }
+            />
+          ))}
+        </ItemList>
+      </PagedList>
 
       <Sheet open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
