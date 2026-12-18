@@ -3,7 +3,7 @@ import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { toReviewChannels } from "../lib/reviewChannels";
 import { postText, speakerEntities } from "./telegramReview";
-import { fromAgentServer } from "../agentServer.testkit";
+import { fromAgentServer } from "../agent/agentServer.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 
 // Review activity in the team's Telegram group, the way its Slack channel works: an owner

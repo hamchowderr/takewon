@@ -3,7 +3,7 @@ import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel.d";
 import { OPERATION_SCHEMA } from "../lib/mcpContent";
 import { operationValidator } from "../tables/validators";
-import { agentToken } from "../agentToken.testkit";
+import { agentToken } from "../agent/agentToken.testkit";
 import { turnTrialsOn } from "../team/trial.testkit";
 import { setUp, rpc, call } from "./mcp.testkit";
 

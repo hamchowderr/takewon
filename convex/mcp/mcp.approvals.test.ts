@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { agentToken } from "../agentToken.testkit";
+import { agentToken } from "../agent/agentToken.testkit";
 import { addPerson } from "../test.setup";
 import { startRun } from "../lib/runStart";
 import { type Backend, setUp, call, asClient } from "./mcp.testkit";

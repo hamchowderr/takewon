@@ -1,4 +1,4 @@
-import { agentToken } from "../agentToken.testkit";
+import { agentToken } from "../agent/agentToken.testkit";
 import { addPerson, addTeam, backend } from "../test.setup";
 
 /**
