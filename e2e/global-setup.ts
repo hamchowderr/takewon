@@ -37,7 +37,7 @@ export default async function globalSetup() {
   // Retried: the backend can still be taking this version's functions.
   for (let tries = 0; ; tries++) {
     try {
-      execSync(`npx convex run freeKey:remember '{"copyId":"copy_e2e","skipped":true}'`, {
+      execSync(`npx convex run licence/freeKey:remember '{"copyId":"copy_e2e","skipped":true}'`, {
         stdio: "ignore",
       });
       break;
