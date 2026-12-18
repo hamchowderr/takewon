@@ -53,7 +53,7 @@ export const agentTables = {
   // A saved automation: what starts it, and the steps it runs.
   // Sticky notes on an automation's canvas, for the team. Not part of its versions: they
   // explain the automation and never change what it does, so they save as they are typed.
-  // When an AI agent connection (a Better Auth OAuth consent, convex/oauth.ts) was last
+  // When an AI agent connection (a Better Auth OAuth consent, convex/mcp/oauth.ts) was last
   // used, for Settings. Noted at most once a minute.
   agentConnectionUse: defineTable({
     consentId: v.string(),
@@ -61,7 +61,7 @@ export const agentTables = {
   }).index("by_consent", ["consentId"]),
 
   // Whether the agent server (AGENT_URL) answered its last check, every 5 minutes
-  // (convex/agentHealth.ts). One row; shown in Platform Admin, Servers.
+  // (convex/agent/agentHealth.ts). One row; shown in Platform Admin, Servers.
   agentHealth: defineTable({
     address: v.union(v.null(), v.string()),
     status: agentHealthStatusValidator,

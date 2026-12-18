@@ -10,7 +10,7 @@ import { dash, dashFor, plainError } from "./convex";
  * Saving only changes the team's draft. The agent goes on using the published version
  * until an owner or admin publishes the draft on the Agent page, so these run without an
  * approval card: publishing is the gate. Every saved skill is checked by the skill check
- * (convex/teamAgent.ts), and a blocked one can never be published.
+ * (convex/agent/teamAgent.ts), and a blocked one can never be published.
  */
 
 type ToolCtx =
@@ -38,7 +38,7 @@ const teamAgentDraft = createTool({
   execute: async (_input, ctx) => {
     try {
       const { client, organizationId } = teamOf(ctx as ToolCtx);
-      return await client.query(dash.teamAgent.draftForAgent, { organizationId });
+      return await client.query(dash.agent.teamAgent.draftForAgent, { organizationId });
     } catch (caught) {
       return { error: plainError(caught) };
     }
@@ -65,7 +65,7 @@ const saveTeamSkill = createTool({
   execute: async (skill, ctx) => {
     try {
       const { client, organizationId } = teamOf(ctx as ToolCtx);
-      return await client.mutation(dash.teamAgent.saveSkill, { organizationId, skill });
+      return await client.mutation(dash.agent.teamAgent.saveSkill, { organizationId, skill });
     } catch (caught) {
       return { error: plainError(caught) };
     }
@@ -79,7 +79,7 @@ const removeTeamSkill = createTool({
   execute: async ({ name }, ctx) => {
     try {
       const { client, organizationId } = teamOf(ctx as ToolCtx);
-      await client.mutation(dash.teamAgent.removeSkill, { organizationId, name });
+      await client.mutation(dash.agent.teamAgent.removeSkill, { organizationId, name });
       return { removed: name };
     } catch (caught) {
       return { error: plainError(caught) };

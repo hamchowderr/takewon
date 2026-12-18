@@ -13,7 +13,7 @@ import {
   STATUS_WORDS,
   type WalkStep,
 } from "../pageRecording";
-import { signAgentToken } from "../../reviewAgent";
+import { signAgentToken } from "../../agent/reviewAgent";
 import { TAKE_TIMEOUT_MS, CONVERT_TIMEOUT_MS, LINK_SECONDS, NOT_SET_UP } from "./common";
 
 type FoundAnswer = {

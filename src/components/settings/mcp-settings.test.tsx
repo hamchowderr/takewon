@@ -9,7 +9,7 @@ import { McpSettings, mcpUrl } from "./mcp-settings";
 
 describe("the MCP settings", () => {
   test("shows the server address and each app's own steps, Claude first", () => {
-    answerQuery(api.oauth.connections, []);
+    answerQuery(api.mcp.oauth.connections, []);
     renderInApp(<McpSettings />);
     expect(screen.getByRole("button", { name: "Copy the MCP server address" })).toBeTruthy();
     const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
@@ -20,7 +20,7 @@ describe("the MCP settings", () => {
   });
 
   test("switches to another app's steps", () => {
-    answerQuery(api.oauth.connections, []);
+    answerQuery(api.mcp.oauth.connections, []);
     renderInApp(<McpSettings />);
     fireEvent.click(screen.getByRole("tab", { name: /Claude Code/ }));
     expect(screen.getByText(/^claude mcp add --transport http content-automations/)).toBeTruthy();
@@ -29,7 +29,7 @@ describe("the MCP settings", () => {
   });
 
   test("every app signs in, n8n too: there are no keys to make anywhere", () => {
-    answerQuery(api.oauth.connections, []);
+    answerQuery(api.mcp.oauth.connections, []);
     renderInApp(<McpSettings />);
     fireEvent.click(screen.getByRole("tab", { name: /n8n/ }));
     const n8n = screen.getByRole("tabpanel").textContent ?? "";
@@ -48,7 +48,7 @@ describe("the MCP settings", () => {
   });
 
   test("lists the apps that signed in, and disconnects one", async () => {
-    answerQuery(api.oauth.connections, [
+    answerQuery(api.mcp.oauth.connections, [
       {
         grantId: "g1",
         clientName: "Claude",
@@ -58,7 +58,7 @@ describe("the MCP settings", () => {
         lastUsedAt: null,
       },
     ]);
-    const disconnect = mutationOf(api.oauth.disconnect);
+    const disconnect = mutationOf(api.mcp.oauth.disconnect);
     renderInApp(<McpSettings />);
     const row = within(screen.getByRole("list", { name: "Connected Apps" })).getByRole("listitem");
     expect(row.textContent).toMatch(/Claude.*you.*not used yet/);

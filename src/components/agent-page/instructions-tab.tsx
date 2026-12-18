@@ -17,7 +17,7 @@ import type { LoadedAgent } from "./types";
 /** What the team's agent should always or never do: saved into the draft. */
 export function InstructionsTab({ agent }: { agent: LoadedAgent }) {
   const team = useActiveTeam();
-  const save = useMutation(api.teamAgent.saveInstructions);
+  const save = useMutation(api.agent.teamAgent.saveInstructions);
   const [typed, setTyped] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const shown = typed ?? agent.content.instructions;

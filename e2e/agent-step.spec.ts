@@ -212,7 +212,7 @@ test("tests an Agent step on a Library file", async ({ page }) => {
 
   // The test runs just this step on the chosen file. The browser tests replay only
   // recorded model answers, so what the agent answers is checked in step-test.test.tsx
-  // and convex/agentStep.test.ts.
+  // and convex/agent/agentStep.test.ts.
   await expect(testing).toContainText("On clip.webm", { timeout: 30_000 });
   await expect(testing.getByRole("link", { name: "Open the test run" })).toBeVisible();
   await testing.scrollIntoViewIfNeeded();
@@ -318,7 +318,7 @@ test("an Agent step set to once per file shows each file on the run page", async
   await expect(each).toContainText("episode-21.webm");
   await expect(each).toContainText("episode-22.webm");
   // The browser tests replay only recorded model answers, so what each file's answer is
-  // is checked in convex/agentStep.test.ts; here each file is worked on as its own.
+  // is checked in convex/agent/agentStep.test.ts; here each file is worked on as its own.
   await expect(each.locator("[data-agent-file]")).toHaveCount(2);
   await expect(page.getByText(/Answered for 0 of 2 files so far\./)).toBeVisible();
   await each.scrollIntoViewIfNeeded();

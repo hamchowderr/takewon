@@ -2,7 +2,7 @@ import type { api } from "@convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 
 /** What the Agent page reads (convex teamAgent.get). */
-export type LoadedAgent = NonNullable<FunctionReturnType<typeof api.teamAgent.get>>;
+export type LoadedAgent = NonNullable<FunctionReturnType<typeof api.agent.teamAgent.get>>;
 
 /** A date as the page shows it: "Nov 28". */
 export function day(at: number): string {

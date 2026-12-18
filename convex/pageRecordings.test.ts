@@ -295,7 +295,7 @@ describe("sites the agent keeps for a person", () => {
   test("go to the agent for the person who gave them, shared only when they say so", async () => {
     const { t, team, maya, outsider } = await setUp();
     const { sent } = stubs();
-    await maya.as.mutation(api.agentSites.remember, {
+    await maya.as.mutation(api.agent.agentSites.remember, {
       organizationId: team,
       url: "example.com",
       about: "Our shop",
@@ -309,10 +309,10 @@ describe("sites the agent keeps for a person", () => {
       share: false,
     });
     await expect(
-      maya.as.mutation(api.agentSites.remember, { organizationId: team, url: "nope" }),
+      maya.as.mutation(api.agent.agentSites.remember, { organizationId: team, url: "nope" }),
     ).rejects.toThrow(/web address/);
     await expect(
-      outsider.as.mutation(api.agentSites.remember, {
+      outsider.as.mutation(api.agent.agentSites.remember, {
         organizationId: team,
         url: "example.com",
       }),
@@ -321,10 +321,10 @@ describe("sites the agent keeps for a person", () => {
 
   test("offer sharing only when there is someone on the team to share with", async () => {
     const { t, team, maya } = await setUp();
-    expect(await maya.as.query(api.agentSites.canShare, { organizationId: team })).toBe(true);
+    expect(await maya.as.query(api.agent.agentSites.canShare, { organizationId: team })).toBe(true);
     const solo = await addTeam(t, "Solo Studio");
     const sam = await addPerson(t, "Sam Lee", [solo], "owner");
-    expect(await sam.as.query(api.agentSites.canShare, { organizationId: solo })).toBe(false);
+    expect(await sam.as.query(api.agent.agentSites.canShare, { organizationId: solo })).toBe(false);
   });
 });
 

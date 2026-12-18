@@ -54,7 +54,7 @@ export async function teamBriefFor(
   try {
     const brief = (await (trying === undefined
       ? client.query(dash.teamSettings.agentBrief, { organizationId: session.organizationId })
-      : client.query(dash.teamAgent.tryBrief, {
+      : client.query(dash.agent.teamAgent.tryBrief, {
           organizationId: session.organizationId,
           version: trying,
         }))) as TeamBrief;

@@ -24,10 +24,7 @@ export function botUsername(): string | null {
 }
 
 function botApi(method: string): string {
-  const base = (process.env.TELEGRAM_API_URL ?? "https://api.telegram.org").replace(
-    /\/+$/,
-    "",
-  );
+  const base = (process.env.TELEGRAM_API_URL ?? "https://api.telegram.org").replace(/\/+$/, "");
   return `${base}/bot${process.env.TELEGRAM_BOT_TOKEN?.trim() ?? ""}/${method}`;
 }
 

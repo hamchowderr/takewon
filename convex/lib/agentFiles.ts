@@ -87,7 +87,7 @@ export async function tendFileSteps(
     if (waiting.length > 0 && going < AGENT_FILES_AT_ONCE) {
       for (const one of waiting.slice(0, AGENT_FILES_AT_ONCE - going)) {
         await ctx.db.patch(one._id, { status: "running", stage: "think", startedAt: Date.now() });
-        await startStageWork(ctx, internal.agentStep.run, { runStepId: one._id }, false);
+        await startStageWork(ctx, internal.agent.agentStep.run, { runStepId: one._id }, false);
       }
       changed = true;
     } else if (going === 0 && waiting.length === 0) {

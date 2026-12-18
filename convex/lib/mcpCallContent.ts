@@ -17,7 +17,7 @@ import type { McpTool } from "./mcpToolCall";
 /** The tools for projects, storyboards, carousels, styles and help (lib/mcpToolsContent.ts). */
 export const CONTENT_TOOLS: Record<string, McpTool> = {
   list_projects: async ({ ctx, organizationId, args }) => {
-    return await ctx.runQuery(internal.mcp.projects, {
+    return await ctx.runQuery(internal.mcp.mcp.projects, {
       organizationId,
       limit: count(args.limit, 20, 50),
     });
@@ -63,7 +63,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
     const id = project();
     const file = text(args.file);
     if (!file) throw new ToolSaid("file is needed: the upload's short ID, like V12.");
-    const [libraryItemId] = await ctx.runQuery(internal.mcp.libraryByShortId, {
+    const [libraryItemId] = await ctx.runQuery(internal.mcp.mcp.libraryByShortId, {
       organizationId,
       shortIds: [file],
     });
@@ -85,7 +85,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
     }
     const found = (await board(id)).storyboard;
     if (!found) throw new ToolSaid("This project has no storyboard yet. Write one first.");
-    const libraryItemIds = await ctx.runQuery(internal.mcp.libraryByShortId, {
+    const libraryItemIds = await ctx.runQuery(internal.mcp.mcp.libraryByShortId, {
       organizationId,
       shortIds,
     });
@@ -133,7 +133,7 @@ export const CONTENT_TOOLS: Record<string, McpTool> = {
     if (!slides) throw new ToolSaid("slides is needed: the slides written as text.");
     const from = text(args.from);
     const [fromItemId] = from
-      ? await ctx.runQuery(internal.mcp.libraryByShortId, { organizationId, shortIds: [from] })
+      ? await ctx.runQuery(internal.mcp.mcp.libraryByShortId, { organizationId, shortIds: [from] })
       : [];
     const layout = text(args.layout);
     const { jobId } = await ctx.runMutation(internal.carousels.makeAs, {

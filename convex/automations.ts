@@ -60,7 +60,7 @@ import {
   withWorkingCopy,
   withoutReservedKeys,
 } from "./lib/automationEdits";
-import { describeAutomation, describedValidator } from "./automationsForAgent";
+import { describeAutomation, describedValidator } from "./agent/automationsForAgent";
 import { madeFollowOnValidator, makeFollowOn } from "./automationFollowOns";
 import {
   startFromHookCall,

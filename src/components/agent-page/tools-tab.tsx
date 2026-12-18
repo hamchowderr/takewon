@@ -174,7 +174,7 @@ function ToolRow({
 
 /**
  * The Agent page's Tools tab: every tool the agent has, grouped, each set to Always Allow,
- * Ask First or Off for the whole team (convex/agentTools.ts). A change applies from the
+ * Ask First or Off for the whole team (convex/agent/agentTools.ts). A change applies from the
  * next message, without publishing. Owners and admins change them; everyone else sees
  * them. Which tools there are is read from the agent server itself: a hosted team only
  * sees what it has, and a self-hosted copy lists the rest as Not Set Up.
@@ -190,8 +190,8 @@ export function ToolsTab({
   canManageServer: boolean;
 }) {
   const team = useActiveTeam();
-  const tools = useQuery(api.agentTools.get, { organizationId: team.id });
-  const set = useMutation(api.agentTools.set);
+  const tools = useQuery(api.agent.agentTools.get, { organizationId: team.id });
+  const set = useMutation(api.agent.agentTools.set);
 
   if (state.status === "loading" || !tools) {
     return (

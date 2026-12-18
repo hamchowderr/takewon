@@ -371,7 +371,7 @@ export const pick = internalAction({
       const batching = unanswered.length > 0 && loaded.unattended && !args.live;
       // Hold a generous guess against the run's AI limit before asking anything.
       if (unanswered.length > 0) {
-        const held = await ctx.runMutation(internal.aiSpend.hold, {
+        const held = await ctx.runMutation(internal.agent.aiSpend.hold, {
           runStepId: args.runStepId,
           micros: guessOf(unanswered, batching),
         });
@@ -423,7 +423,7 @@ export const checkBatch = internalAction({
     );
     // Every answer the batch gave was paid for, at the batch price, even one not usable.
     if (answers) {
-      await ctx.runMutation(internal.aiSpend.settle, {
+      await ctx.runMutation(internal.agent.aiSpend.settle, {
         runStepId: args.runStepId,
         micros: answers.reduce((sum, one) => sum + answerCost(one, true), 0),
       });

@@ -46,7 +46,7 @@ export function Library({
   onOpen: (source: string, skillId: string) => void;
 }) {
   const team = useActiveTeam();
-  const search = useAction(api.teamAgent.searchSkills);
+  const search = useAction(api.agent.teamAgent.searchSkills);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -157,8 +157,8 @@ export function LibraryCheck({
   onAdded: (name: string) => void;
 }) {
   const team = useActiveTeam();
-  const preview = useAction(api.teamAgent.previewSkill);
-  const add = useAction(api.teamAgent.addFromLibrary);
+  const preview = useAction(api.agent.teamAgent.previewSkill);
+  const add = useAction(api.agent.teamAgent.addFromLibrary);
   const [read, setRead] = useState<Preview | null | "failed">(null);
   const [showSkill, setShowSkill] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -57,15 +57,15 @@ export const day = (seconds: number) =>
 
 /** Settings → Plan & Usage: the copy's edition, its licence key, and what it unlocks. */
 export function PlanSettings() {
-  const plan = useQuery(api.licence.get);
+  const plan = useQuery(api.licence.licence.get);
   if (plan === undefined) return <SettingsLoading />;
   if (plan === null) return null;
   return <PlanCard plan={plan} />;
 }
 
 export function PlanCard({ plan }: { plan: PlanView }) {
-  const setKey = useMutation(api.licence.setKey);
-  const removeKey = useMutation(api.licence.removeKey);
+  const setKey = useMutation(api.licence.licence.setKey);
+  const removeKey = useMutation(api.licence.licence.removeKey);
   const [entering, setEntering] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);

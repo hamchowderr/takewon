@@ -23,7 +23,7 @@ import {
 import { requireMember } from "./lib/teamAuthz";
 import { backgroundPool } from "./lib/pools";
 import { usageOf } from "./lib/moments/ask";
-import { signAgentToken } from "./reviewAgent";
+import { signAgentToken } from "./agent/reviewAgent";
 import { plainError } from "./send";
 
 /**

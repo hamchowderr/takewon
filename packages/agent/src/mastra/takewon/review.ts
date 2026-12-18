@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * What Convex sends when someone tags the agent in a review comment (convex/reviewAgent.ts
+ * What Convex sends when someone tags the agent in a review comment (convex/agent/reviewAgent.ts
  * in the dashboard), and how it becomes the agent's prompt.
  */
 const text = (max: number) => z.string().max(max);

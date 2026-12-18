@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/catalog";
 
-type Health = NonNullable<FunctionReturnType<typeof api.agentHealth.read>>;
+type Health = NonNullable<FunctionReturnType<typeof api.agent.agentHealth.read>>;
 
 /**
  * The Agent Server part of Platform Admin, Servers: whether the agent server at AGENT_URL
@@ -70,7 +70,7 @@ function agentFacts(health: Health): [string, React.ReactNode][] {
 
 /** Check Again: runs the same check the backend runs every 5 minutes, and says how it went. */
 function useCheckNow() {
-  const checkNow = useAction(api.agentHealth.checkNow);
+  const checkNow = useAction(api.agent.agentHealth.checkNow);
   const [checking, setChecking] = useState(false);
   async function onCheck() {
     setChecking(true);
@@ -101,7 +101,7 @@ function FactList({ health }: { health: Health }) {
 }
 
 function AgentHealthCard() {
-  const health = useQuery(api.agentHealth.read, {});
+  const health = useQuery(api.agent.agentHealth.read, {});
   const { checking, onCheck } = useCheckNow();
   if (health === undefined) return <Skeleton className="h-16 w-full" />;
   const light = health ? LIGHT[health.status] : { label: "Not Checked Yet", dot: "bg-muted" };

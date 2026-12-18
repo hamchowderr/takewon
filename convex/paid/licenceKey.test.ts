@@ -140,7 +140,7 @@ describe("a licence key pasted on the Plan page", () => {
   test("the copy's first account saves a key, and the next call runs as its edition", async () => {
     gatesOn(registeredKey);
     const { t, team, rosa } = await copy();
-    expect(await rosa.as.mutation(api.licence.setKey, { key: `  ${paidKey}\n` })).toEqual({
+    expect(await rosa.as.mutation(api.licence.licence.setKey, { key: `  ${paidKey}\n` })).toEqual({
       edition: "paid",
     });
     const current = await plan(t);
@@ -152,9 +152,9 @@ describe("a licence key pasted on the Plan page", () => {
   test("a pasted key wins over the setting, and removing it falls back to the setting", async () => {
     gatesOn(registeredKey);
     const { t, rosa } = await copy();
-    await rosa.as.mutation(api.licence.setKey, { key: paidKey });
+    await rosa.as.mutation(api.licence.licence.setKey, { key: paidKey });
     expect((await plan(t)).edition).toBe("paid");
-    await rosa.as.mutation(api.licence.removeKey, {});
+    await rosa.as.mutation(api.licence.licence.removeKey, {});
     const current = await plan(t);
     expect(current.edition).toBe("registered");
     expect(current.keySource).toBe("setting");
@@ -164,9 +164,9 @@ describe("a licence key pasted on the Plan page", () => {
     gatesOn();
     const { t, rosa } = await copy();
     await expect(
-      rosa.as.mutation(api.licence.setKey, { key: `${paidKey.slice(0, -2)}AA` }),
+      rosa.as.mutation(api.licence.licence.setKey, { key: `${paidKey.slice(0, -2)}AA` }),
     ).rejects.toThrow(/isn't valid/);
-    await expect(rosa.as.mutation(api.licence.setKey, { key: "hello" })).rejects.toThrow(
+    await expect(rosa.as.mutation(api.licence.licence.setKey, { key: "hello" })).rejects.toThrow(
       /isn't a takewon licence key/,
     );
     expect((await plan(t)).keySource).toBeNull();
@@ -175,16 +175,16 @@ describe("a licence key pasted on the Plan page", () => {
   test("anyone but the copy's owner is refused, and sees no holder", async () => {
     gatesOn(paidKey);
     const { maya, rosa } = await copy();
-    await expect(maya.as.mutation(api.licence.setKey, { key: paidKey })).rejects.toThrow(
+    await expect(maya.as.mutation(api.licence.licence.setKey, { key: paidKey })).rejects.toThrow(
       /Only the person who runs this copy/,
     );
-    await expect(maya.as.mutation(api.licence.removeKey, {})).rejects.toThrow(
+    await expect(maya.as.mutation(api.licence.licence.removeKey, {})).rejects.toThrow(
       /Only the person who runs this copy/,
     );
-    const seenByMaya = await maya.as.query(api.licence.get, {});
+    const seenByMaya = await maya.as.query(api.licence.licence.get, {});
     expect(seenByMaya).toMatchObject({ edition: "paid", canChange: false });
     expect(seenByMaya?.key.holder).toBeNull();
-    const seenByRosa = await rosa.as.query(api.licence.get, {});
+    const seenByRosa = await rosa.as.query(api.licence.licence.get, {});
     expect(seenByRosa).toMatchObject({
       canChange: true,
       key: { source: "setting", edition: "paid" },
@@ -196,17 +196,17 @@ describe("a licence key pasted on the Plan page", () => {
     gatesOn();
     process.env.OPERATOR_EMAILS = "maya.ortiz@example.test";
     const { t, maya, rosa } = await copy();
-    await expect(rosa.as.mutation(api.licence.setKey, { key: paidKey })).rejects.toThrow(
+    await expect(rosa.as.mutation(api.licence.licence.setKey, { key: paidKey })).rejects.toThrow(
       /Only the person who runs this copy/,
     );
-    await maya.as.mutation(api.licence.setKey, { key: paidKey });
+    await maya.as.mutation(api.licence.licence.setKey, { key: paidKey });
     expect((await plan(t)).edition).toBe("paid");
   });
 
   test("before gates are on, every feature stays on and the page still shows the key", async () => {
     const { rosa } = await copy();
-    await rosa.as.mutation(api.licence.setKey, { key: registeredKey });
-    const seen = await rosa.as.query(api.licence.get, {});
+    await rosa.as.mutation(api.licence.licence.setKey, { key: registeredKey });
+    const seen = await rosa.as.query(api.licence.licence.get, {});
     expect(seen).toMatchObject({
       gates: false,
       edition: "paid",
@@ -216,6 +216,6 @@ describe("a licence key pasted on the Plan page", () => {
 
   test("nobody signed in sees nothing", async () => {
     const { t } = await copy();
-    expect(await t.query(api.licence.get, {})).toBeNull();
+    expect(await t.query(api.licence.licence.get, {})).toBeNull();
   });
 });

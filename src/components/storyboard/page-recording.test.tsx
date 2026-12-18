@@ -151,7 +151,7 @@ describe("a take's page recording", () => {
   });
 
   test("asks which site the line is about, and finds the page there, kept for you alone", async () => {
-    answerQuery(api.agentSites.canShare, false);
+    answerQuery(api.agent.agentSites.canShare, false);
     show([row({ status: "asking", url: "", notes: "The plans" })]);
     expect(screen.getByRole("status").textContent).toBe("Which site is this about?");
     // On your own, there is no one to share it with.
@@ -171,7 +171,7 @@ describe("a take's page recording", () => {
   });
 
   test("with teammates, the site can be shared with the team", async () => {
-    answerQuery(api.agentSites.canShare, true);
+    answerQuery(api.agent.agentSites.canShare, true);
     show([row({ status: "asking", url: "" })]);
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: "Your site's address" }), "example.com");

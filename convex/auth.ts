@@ -156,7 +156,9 @@ type Runner = Pick<
 /** The Convex functions a sign-in hook can call, or null where it has none (a query). */
 /** The copy's plan, from a query, mutation or action (convex/lib/plan.ts). */
 async function planOf(ctx: GenericCtx<DataModel>): Promise<Plan> {
-  return "db" in ctx ? await planFor(ctx) : await ctx.runQuery(internal.licence.planForGates, {});
+  return "db" in ctx
+    ? await planFor(ctx)
+    : await ctx.runQuery(internal.licence.licence.planForGates, {});
 }
 
 function runner(ctx: GenericCtx<DataModel>): Runner | null {

@@ -8,7 +8,7 @@ import { realResourceOf } from "../lib/try-it";
  * here. Nothing is written to disk: a token lives a few minutes and a restart only means
  * the next chat request sends it again.
  */
-/** The kinds of thing a dashboard page can be about (convex/agentScreen.ts). */
+/** The kinds of thing a dashboard page can be about (convex/agent/agentScreen.ts). */
 export const SCREEN_KINDS = [
   "automation",
   "run",

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { agentCallSecret, DASHBOARD_AUDIENCE, fromAgent } from "./lib/agentToken";
-import { AGENT_AUDIENCE, signAgentToken } from "./reviewAgent";
+import { AGENT_AUDIENCE, signAgentToken } from "./agent/reviewAgent";
 
 /**
  * Calls from the agent server (convex/lib/agentToken.ts) need a token made for this

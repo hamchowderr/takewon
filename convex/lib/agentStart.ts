@@ -80,5 +80,5 @@ export async function startAgentStep(
     // The files it was given, until its answer says which go on.
     outputs: files,
   });
-  await startStageWork(ctx, internal.agentStep.run, { runStepId: step._id }, false);
+  await startStageWork(ctx, internal.agent.agentStep.run, { runStepId: step._id }, false);
 }

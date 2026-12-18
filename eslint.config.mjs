@@ -36,7 +36,7 @@ const MAY_IMPORT_AUTH = [
   "convex/integrations/telegram.ts",
   "convex/integrations/microsoftTeamsChat.ts",
   "convex/blocks.ts",
-  "convex/mcpHttp.ts",
+  "convex/mcp/mcpHttp.ts",
   "convex/betterAuth/auth.ts",
 ];
 const PAID_IMPORT = {

@@ -3,7 +3,7 @@ import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { type ActionCtx, type QueryCtx } from "../../_generated/server";
 import { cleanPageUrl } from "../pageRecording";
-import { signAgentToken } from "../../reviewAgent";
+import { signAgentToken } from "../../agent/reviewAgent";
 import { fail, SIGN_IN_TIMEOUT_MS, NOT_SET_UP } from "./common";
 
 export const signInView = v.object({

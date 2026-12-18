@@ -76,7 +76,7 @@ function useAppStates(): Partial<Record<IntegrationSlug, AppState>> {
   const drive = useQuery(api.integrations.googleDrive.forTeam, args);
   const oneDrive = useQuery(api.integrations.oneDrive.forTeam, args);
   const email = useQuery(api.email.get, args);
-  const mcp = useQuery(api.oauth.connections, args);
+  const mcp = useQuery(api.mcp.oauth.connections, args);
 
   const state = (ready: boolean, connected: boolean): AppState =>
     !ready ? "unavailable" : connected ? "connected" : "off";

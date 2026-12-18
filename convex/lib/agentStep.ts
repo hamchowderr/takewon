@@ -1,6 +1,6 @@
 // The Agent step (automation-core agent-step.ts): the team's agent does one job written in
 // the step's prompt and answers in the shape its settings ask for. This file ends the step
-// (lib/agentStart.ts starts it); convex/agentStep.ts gathers the run's context and asks the
+// (lib/agentStart.ts starts it); convex/agent/agentStep.ts gathers the run's context and asks the
 // agent server.
 import {
   type AutomationNode,
@@ -361,6 +361,6 @@ export async function pickUpAgentStep(
     agentPause: { ...pause, result, pickedUpAt: now },
     agentLog: withEntry(live.step, toolEntry(live.step, pause, result, jobIds, now)),
   });
-  await startStageWork(ctx, internal.agentStep.run, { runStepId }, false);
+  await startStageWork(ctx, internal.agent.agentStep.run, { runStepId }, false);
   return true;
 }

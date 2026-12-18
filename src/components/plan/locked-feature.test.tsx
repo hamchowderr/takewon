@@ -19,7 +19,7 @@ const KEY = { source: null, edition: null, updatesUntil: null, holder: null, pro
 
 /** The plan a Community copy with gates on reports, for its owner or anyone else. */
 function community(canChange = true) {
-  answerQuery(api.licence.get, {
+  answerQuery(api.licence.licence.get, {
     gates: true,
     edition: "community",
     features: EDITION_FEATURES.community,
@@ -32,7 +32,7 @@ function community(canChange = true) {
 }
 
 function business() {
-  answerQuery(api.licence.get, {
+  answerQuery(api.licence.licence.get, {
     gates: true,
     edition: "paid",
     features: EDITION_FEATURES.paid,
@@ -78,7 +78,7 @@ describe("a feature the copy's edition leaves out", () => {
   });
 
   test("the invite form names the ended updates when the key covers inviting", () => {
-    answerQuery(api.licence.get, {
+    answerQuery(api.licence.licence.get, {
       gates: true,
       edition: "paid",
       features: [],
@@ -190,7 +190,7 @@ describe("a feature the copy's edition leaves out", () => {
   });
 
   test("off-gate copies (the hosted app, the beta) show no lock", () => {
-    answerQuery(api.licence.get, {
+    answerQuery(api.licence.licence.get, {
       gates: false,
       edition: "paid",
       features: EDITION_FEATURES.paid,

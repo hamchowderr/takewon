@@ -153,8 +153,8 @@ describe("the Agent page", () => {
       const user = userEvent.setup();
       hosted();
       serve();
-      answerQuery(api.agentTools.get, { canEdit: true, settings: SETTINGS });
-      const set = mutationOf(api.agentTools.set);
+      answerQuery(api.agent.agentTools.get, { canEdit: true, settings: SETTINGS });
+      const set = mutationOf(api.agent.agentTools.set);
       renderInApp(<AgentView />);
       await openTab("Tools");
       const automations = await screen.findByRole("list", { name: "Automations" });
@@ -181,7 +181,10 @@ describe("the Agent page", () => {
     test("a member sees each setting but cannot change it", async () => {
       hosted();
       serve();
-      answerQuery(api.agentTools.get, { canEdit: false, settings: { ...SETTINGS, search: "off" } });
+      answerQuery(api.agent.agentTools.get, {
+        canEdit: false,
+        settings: { ...SETTINGS, search: "off" },
+      });
       renderInApp(<AgentView />);
       await openTab("Tools");
       const web = await screen.findByRole("list", { name: "Other Tools" });
@@ -194,7 +197,7 @@ describe("the Agent page", () => {
     test("a hosted team sees only the tools it has, and none of the agent's own workings", async () => {
       hosted();
       serve();
-      answerQuery(api.agentTools.get, { canEdit: true, settings: SETTINGS });
+      answerQuery(api.agent.agentTools.get, { canEdit: true, settings: SETTINGS });
       renderInApp(<AgentView />);
       await openTab("Tools");
       expect(await screen.findByText("Search The Web")).toBeInTheDocument();
@@ -211,19 +214,19 @@ describe("the Agent page", () => {
     test("says so when the agent can't be reached, rather than listing nothing", async () => {
       hosted();
       serve({ profile: null });
-      answerQuery(api.agentTools.get, { canEdit: true, settings: SETTINGS });
+      answerQuery(api.agent.agentTools.get, { canEdit: true, settings: SETTINGS });
       renderInApp(<AgentView />);
       await openTab("Tools");
       expect(await screen.findByText(/The agent could not be reached/)).toBeInTheDocument();
     });
 
     test("a self-hosted owner sees what is not set up, linked to the guide, and opens Studio", async () => {
-      answerQuery(api.agentStudio.access, {
+      answerQuery(api.agent.agentStudio.access, {
         edition: "self-hosted",
         canOpen: true,
         address: "https://agent.example.test/studio",
       });
-      answerQuery(api.agentTools.get, { canEdit: true, settings: SETTINGS });
+      answerQuery(api.agent.agentTools.get, { canEdit: true, settings: SETTINGS });
       serve({ profile: { ...HOSTED_PROFILE, studio: true } });
       renderInApp(<AgentView />);
       const open = await screen.findByRole("link", { name: /Open In Studio/ });
@@ -241,12 +244,12 @@ describe("the Agent page", () => {
     });
 
     test("a self-hosted member sees Not Set Up with no link", async () => {
-      answerQuery(api.agentStudio.access, {
+      answerQuery(api.agent.agentStudio.access, {
         edition: "self-hosted",
         canOpen: false,
         address: null,
       });
-      answerQuery(api.agentTools.get, { canEdit: false, settings: SETTINGS });
+      answerQuery(api.agent.agentTools.get, { canEdit: false, settings: SETTINGS });
       serve();
       renderInApp(<AgentView />);
       await openTab("Tools");

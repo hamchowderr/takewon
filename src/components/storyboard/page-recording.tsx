@@ -198,7 +198,7 @@ function AskSite({
   onGiveAddress: () => void;
 }) {
   const record = useMutation(api.pageRecordings.record);
-  const canShare = useQuery(api.agentSites.canShare, { organizationId });
+  const canShare = useQuery(api.agent.agentSites.canShare, { organizationId });
   const [site, setSite] = useState("");
   const [share, setShare] = useState(false);
   const [busy, setBusy] = useState(false);

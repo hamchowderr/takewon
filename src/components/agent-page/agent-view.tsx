@@ -39,8 +39,8 @@ const studioNote = () => new URLSearchParams(window.location.search).get("studio
  */
 export function AgentView() {
   const team = useActiveTeam();
-  const agent = useQuery(api.teamAgent.get, { organizationId: team.id });
-  const studio = useQuery(api.agentStudio.access, { organizationId: team.id });
+  const agent = useQuery(api.agent.teamAgent.get, { organizationId: team.id });
+  const studio = useQuery(api.agent.agentStudio.access, { organizationId: team.id });
   const profile = useAgentProfile();
   const standalone = useStandalone();
   // What the Try It panel is for: trying, or asking Takewon to make or change a skill.

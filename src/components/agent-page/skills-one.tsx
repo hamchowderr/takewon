@@ -45,8 +45,8 @@ export function OneSkill({
   onFocus: (focus: TryFocus) => void;
 }) {
   const team = useActiveTeam();
-  const remove = useMutation(api.teamAgent.removeSkill);
-  const accept = useMutation(api.teamAgent.acceptWarnings);
+  const remove = useMutation(api.agent.teamAgent.removeSkill);
+  const accept = useMutation(api.agent.teamAgent.acceptWarnings);
   const [busy, setBusy] = useState(false);
   const needsAccepting = skill.check?.level === "warnings" && !skill.accepted && !checking;
 

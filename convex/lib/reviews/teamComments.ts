@@ -117,7 +117,7 @@ export async function writeTeamComment(
   }
 
   // "@Agent" asks for an answer in the same thread. It shows as thinking at once, and
-  // the agent server fills it in (convex/reviewAgent.ts).
+  // the agent server fills it in (convex/agent/reviewAgent.ts).
   if (asksAgent(body)) {
     const root = parentId ?? id;
     const thinking = existing.some(
@@ -137,7 +137,7 @@ export async function writeTeamComment(
         resolved: false,
         agent: { askedBy: userId, state: "thinking" },
       });
-      await ctx.scheduler.runAfter(0, internal.reviewAgent.answer, { answerId });
+      await ctx.scheduler.runAfter(0, internal.agent.reviewAgent.answer, { answerId });
     }
   }
 

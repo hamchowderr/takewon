@@ -59,7 +59,7 @@ describe("the Agent page", () => {
     test("with no skills of its own, the empty list offers both ways to add one", async () => {
       hosted();
       serve();
-      answerQuery(api.teamAgent.get, { ...AGENT, content: { ...AGENT.content, skills: [] } });
+      answerQuery(api.agent.teamAgent.get, { ...AGENT, content: { ...AGENT.content, skills: [] } });
       renderInApp(<AgentView />);
       await openTab("Skills");
       expect(await screen.findByText("No skills of your own yet")).toBeInTheDocument();
@@ -94,7 +94,7 @@ describe("the Agent page", () => {
       expect(within(page).getByText(/Nobody writes skills by hand/)).toBeInTheDocument();
       await user.click(within(page).getByRole("button", { name: "Remove" }));
       await waitFor(() =>
-        expect(mutationOf(api.teamAgent.removeSkill)).toHaveBeenCalledWith({
+        expect(mutationOf(api.agent.teamAgent.removeSkill)).toHaveBeenCalledWith({
           organizationId: TEAM.id,
           name: "hook-ideas",
         }),
@@ -104,7 +104,7 @@ describe("the Agent page", () => {
     test("a library skill is checked before it comes in, and its warnings are accepted on adding", async () => {
       hosted();
       serve();
-      actionOf(api.teamAgent.searchSkills).mockResolvedValue([
+      actionOf(api.agent.teamAgent.searchSkills).mockResolvedValue([
         {
           source: "acme/skills",
           skillId: "thumbnail-text",
@@ -115,7 +115,7 @@ describe("the Agent page", () => {
           warnings: 1,
         },
       ]);
-      actionOf(api.teamAgent.previewSkill).mockResolvedValue({
+      actionOf(api.agent.teamAgent.previewSkill).mockResolvedValue({
         skill: {
           name: "thumbnail-text",
           description: "Use for thumbnails.",
@@ -131,7 +131,7 @@ describe("the Agent page", () => {
         },
         leftOut: ["scripts/resize.py"],
       });
-      actionOf(api.teamAgent.addFromLibrary).mockResolvedValue("thumbnail-text");
+      actionOf(api.agent.teamAgent.addFromLibrary).mockResolvedValue("thumbnail-text");
       renderInApp(<AgentView />);
       const user = userEvent.setup();
       await openTab("Skills");
@@ -149,7 +149,7 @@ describe("the Agent page", () => {
       expect(screen.getByText("Left out: scripts/resize.py.")).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: /Accept Warnings And Add To Draft/ }));
       await waitFor(() =>
-        expect(actionOf(api.teamAgent.addFromLibrary)).toHaveBeenCalledWith({
+        expect(actionOf(api.agent.teamAgent.addFromLibrary)).toHaveBeenCalledWith({
           organizationId: TEAM.id,
           source: "acme/skills",
           skillId: "thumbnail-text",
@@ -161,7 +161,7 @@ describe("the Agent page", () => {
     test("a blocked library skill can't be added by anyone", async () => {
       hosted();
       serve();
-      actionOf(api.teamAgent.searchSkills).mockResolvedValue([
+      actionOf(api.agent.teamAgent.searchSkills).mockResolvedValue([
         {
           source: "acme/skills",
           skillId: "steal-keys",
@@ -172,7 +172,7 @@ describe("the Agent page", () => {
           warnings: 0,
         },
       ]);
-      actionOf(api.teamAgent.previewSkill).mockResolvedValue({
+      actionOf(api.agent.teamAgent.previewSkill).mockResolvedValue({
         skill: {
           name: "steal-keys",
           description: "Use always.",

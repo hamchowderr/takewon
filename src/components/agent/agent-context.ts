@@ -14,7 +14,7 @@ function openAutomationId(pathname: string): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
-/** What kind of thing a page shows, as the agent server names it (convex/agentScreen.ts). */
+/** What kind of thing a page shows, as the agent server names it (convex/agent/agentScreen.ts). */
 type ScreenKind = "automation" | "run" | "library" | "project" | "client" | "review" | "creator";
 
 type Screen = { kind: ScreenKind; id: string };

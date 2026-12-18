@@ -2,14 +2,14 @@ import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
-import { getTicket, listTickets, ticketFixed } from "./factoryHttp";
+import { getTicket, listTickets, ticketFixed } from "./mcp/factoryHttp";
 import { noStream, openaiAppsChallenge, serverCard } from "./lib/mcpAnswer";
-import { authorizationServer, serve } from "./mcpHttp";
+import { authorizationServer, serve } from "./mcp/mcpHttp";
 
-import { preflight, protectedResource } from "./oauth";
-import { canIssue } from "./licenceIssuing";
-import { revocationsList } from "./licenceRevocations";
-import { stripeInvoicePaid } from "./licenceStripe";
+import { preflight, protectedResource } from "./mcp/oauth";
+import { canIssue } from "./licence/licenceIssuing";
+import { revocationsList } from "./licence/licenceRevocations";
+import { stripeInvoicePaid } from "./licence/licenceStripe";
 import { emailRoutes } from "./lib/routes/email";
 import { cloudEventRoutes } from "./lib/routes/cloudEvents";
 import { teamsRoutes } from "./lib/routes/teams";
@@ -70,7 +70,7 @@ for (const path of [
 emailRoutes(http);
 
 // The Factory reads support requests a platform admin sent it and reports them fixed
-// (convex/factoryHttp.ts, docs/factory.md).
+// (convex/mcp/factoryHttp.ts, docs/factory.md).
 http.route({ path: "/factory/tickets", method: "GET", handler: listTickets });
 http.route({ pathPrefix: "/factory/tickets/", method: "GET", handler: getTicket });
 http.route({ pathPrefix: "/factory/tickets/", method: "POST", handler: ticketFixed });
@@ -81,7 +81,7 @@ http.route({ pathPrefix: "/factory/tickets/", method: "POST", handler: ticketFix
 // Stripe: a paid takewon Business invoice buys one emailed Business key; a full refund
 // or a dispute revokes it.
 http.route({ path: "/stripe/licence-invoice", method: "POST", handler: stripeInvoicePaid });
-// The signed refund list copies read once a day (convex/licenceRevocations.ts).
+// The signed refund list copies read once a day (convex/licence/licenceRevocations.ts).
 http.route({ path: "/licence/revocations", method: "GET", handler: revocationsList });
 
 http.route({
@@ -102,7 +102,7 @@ http.route({
       body = {};
     }
     const text = (name: string) => (typeof body[name] === "string" ? (body[name] as string) : "");
-    const result = await ctx.runMutation(internal.licenceIssuing.register, {
+    const result = await ctx.runMutation(internal.licence.licenceIssuing.register, {
       email: text("email").slice(0, 320),
       copyId: text("copyId"),
       copyUrl: text("copyUrl").slice(0, 400),

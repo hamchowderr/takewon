@@ -4,7 +4,7 @@ import { v } from "convex/values";
 export const licencesTables = {
   // Keys this deployment issued as the licence service (takewon's own backend): one row per
   // paid invoice or free sign-up, so a retried payment never makes a second key or email,
-  // and a lost key can be sent again (convex/licenceIssuing.ts).
+  // and a lost key can be sent again (convex/licence/licenceIssuing.ts).
   issuedLicences: defineTable({
     // The Stripe invoice (`in_…`) a Business key was bought with. None for a free key.
     invoiceId: v.optional(v.string()),

@@ -89,7 +89,7 @@ export async function answerAll(
     }
   } finally {
     if (questions.some(({ key }) => !saved.has(key))) {
-      await ctx.runMutation(internal.aiSpend.settle, { runStepId, micros: spent });
+      await ctx.runMutation(internal.agent.aiSpend.settle, { runStepId, micros: spent });
     }
   }
   return answers;

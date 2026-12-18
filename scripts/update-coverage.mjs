@@ -45,7 +45,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const convex = process.env.CONVEX_BIN ?? "npx";
       const args = process.env.CONVEX_BIN ? [] : ["convex"];
       plan = JSON.parse(
-        execFileSync(convex, [...args, "run", "licence:planForGates"], {
+        execFileSync(convex, [...args, "run", "licence/licence:planForGates"], {
           encoding: "utf8",
           stdio: ["ignore", "pipe", "ignore"],
         }),

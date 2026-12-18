@@ -10,7 +10,7 @@ import { fileNames } from "../fileNames";
 import { pickUpCheck } from "../pickUp";
 import { cutListOf } from "../exports";
 import { outputNamesOf, outputPlatformsOf, startingFileName } from "../outputs";
-import { aiLimitOf } from "../../aiSpend";
+import { aiLimitOf } from "../../agent/aiSpend";
 import { retriesFor } from "../runner";
 import { filesShown, wordsToFix } from "../wordFixes";
 

@@ -70,7 +70,7 @@ describe("what is on screen, as a state signal", () => {
     });
     expect(asked).toEqual([
       {
-        name: "agentScreen:describe",
+        name: "agent/agentScreen:describe",
         args: { organizationId: "team_1", kind: "automation", id: "a1" },
       },
     ]);
