@@ -335,11 +335,11 @@ Operator commands:
 ```bash
 npx convex run trial:markPaid '{"organizationId":"..."}'
 npx convex run trial:extend '{"organizationId":"...","days":2}'
-npx convex run blocks:blockTeam '{"organizationId":"...","reason":"..."}'
-npx convex run blocks:unblockTeam '{"organizationId":"..."}'
-npx convex run blocks:blockUser '{"email":"someone@example.com"}'   # also signs them out everywhere
-npx convex run blocks:unblockUser '{"email":"someone@example.com"}'
-npx convex run blocks:list
+npx convex run automations/blocks:blockTeam '{"organizationId":"...","reason":"..."}'
+npx convex run automations/blocks:unblockTeam '{"organizationId":"..."}'
+npx convex run automations/blocks:blockUser '{"email":"someone@example.com"}'   # also signs them out everywhere
+npx convex run automations/blocks:unblockUser '{"email":"someone@example.com"}'
+npx convex run automations/blocks:list
 ```
 
 ## Issues

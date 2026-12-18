@@ -13,11 +13,11 @@ import { blockOf } from "../lib/access";
 
 // For the operator: block a team or a person, and take it back.
 //
-//   npx convex run blocks:blockTeam '{"organizationId":"...","reason":"Card testing"}'
-//   npx convex run blocks:unblockTeam '{"organizationId":"..."}'
-//   npx convex run blocks:blockUser '{"email":"someone@example.com"}'
-//   npx convex run blocks:unblockUser '{"email":"someone@example.com"}'
-//   npx convex run blocks:list
+//   npx convex run automations/blocks:blockTeam '{"organizationId":"...","reason":"Card testing"}'
+//   npx convex run automations/blocks:unblockTeam '{"organizationId":"..."}'
+//   npx convex run automations/blocks:blockUser '{"email":"someone@example.com"}'
+//   npx convex run automations/blocks:unblockUser '{"email":"someone@example.com"}'
+//   npx convex run automations/blocks:list
 //
 // A blocked team keeps everything it made, and its people can still sign in and look,
 // but nothing new starts: no runs, no agent replies (dashboard, Slack or Discord), no MCP

@@ -7,7 +7,7 @@ import { reuseKeyOf } from "../lib/knownResults";
 /**
  * Gives finished jobs from before lib/knownResults.ts their reuse key, a page at a time,
  * so a file transcribed then is not transcribed again either. Run once per backend:
- *   npx convex run knownResults:addKeys '{"paginationOpts":{"numItems":200,"cursor":null}}'
+ *   npx convex run automations/knownResults:addKeys '{"paginationOpts":{"numItems":200,"cursor":null}}'
  * Each page starts the next until all are done. Returns how many jobs got a key.
  */
 export const addKeys = internalMutation({
