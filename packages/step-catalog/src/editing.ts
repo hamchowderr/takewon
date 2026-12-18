@@ -364,11 +364,19 @@ export const editingRecipes: StepDefinition[] = [
         ? [
             `[0:v]${picture}[titled]`,
             "[1:v][titled]scale2ref=w='trunc(main_w*0.14/2)*2':h='trunc(ow*ih/iw/2)*2'[logo][base]",
-            `[base][logo]overlay=x='W-w-trunc(W*0.04)':y='${logoY}'[outv]`,
+            `[base][logo]overlay=shortest=1:x='W-w-trunc(W*0.04)':y='${logoY}'[outv]`,
           ]
         : [`[0:v]${picture}[outv]`];
+      // FFmpeg 7 drops the frame when scale2ref pairs two single pictures, so
+      // both are looped and the overlay stops with them (one frame is kept).
+      const still = [opt("-loop", 1)];
       return {
-        inputs: [{ file_url: b.image_url }, ...(logo ? [{ file_url: logo }] : [])],
+        inputs: logo
+          ? [
+              { file_url: b.image_url, options: still },
+              { file_url: logo, options: still },
+            ]
+          : [{ file_url: b.image_url }],
         filters: filters.map((filter) => ({ filter })),
         outputs: [{ options: [opt("-map", "[outv]"), ...PICTURE_OUT] }],
       };

@@ -377,7 +377,7 @@ export async function openAgent(page) {
  * answered and nothing is waiting on a yes.
  */
 export async function askAgent(page, request, fast) {
-  const box = page.getByPlaceholder("Describe an automation, or a change to this one");
+  const box = page.getByPlaceholder(/^Describe (an automation|a change to this automation)$/);
   await press(page, box, { pause: 400 });
   await page.keyboard.type(request, { delay: 28 });
   await page.waitForTimeout(700);
@@ -401,11 +401,11 @@ export async function askAgent(page, request, fast) {
       // A question with choices: the first is picked, as the request already says what it wants.
       fast(false);
       await page.waitForTimeout(1500);
-      await press(
-        page,
-        question.locator("xpath=ancestor::*[.//button][1]").getByRole("button").first(),
-        { pause: 900 },
-      );
+      const card = question.locator("xpath=ancestor::*[.//button][1]");
+      await press(page, card.getByRole("button").first(), { pause: 900 });
+      // A question that takes several answers waits for its Send.
+      const send = card.getByRole("button", { name: /^Send/ });
+      if (await send.isEnabled().catch(() => false)) await press(page, send, { pause: 900 });
       fast(true);
       idle = 0;
     } else if (await stop.isVisible().catch(() => false)) idle = 0;
