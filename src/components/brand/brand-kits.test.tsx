@@ -171,6 +171,43 @@ describe("a brand kit", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Saved");
   });
 
+  test("the team's kit keeps words to spell right, one per line", async () => {
+    const user = userEvent.setup();
+    answerQuery(api.brandKits.get, kitPage({ own: { ...teamKit, spelling: ["Remotion"] } }));
+    answerQuery(api.storage.listUploads, []);
+    const save = mutationOf(api.brandKits.save);
+    renderInApp(<KitEditor />);
+    const box = screen.getByLabelText("One per line");
+    expect(box).toHaveValue("Remotion");
+    await user.type(box, "{Enter}{Enter}  Claude Code ");
+    await user.click(screen.getByRole("button", { name: "Save brand kit" }));
+    expect(save).toHaveBeenCalledWith({
+      organizationId: TEAM.id,
+      kit: expect.objectContaining({ spelling: ["Remotion", "Claude Code"] }),
+    });
+  });
+
+  test("undo puts the words to spell right back as saved", async () => {
+    const user = userEvent.setup();
+    answerQuery(api.brandKits.get, kitPage({ own: { ...teamKit, spelling: ["Remotion"] } }));
+    answerQuery(api.storage.listUploads, []);
+    renderInApp(<KitEditor />);
+    const box = screen.getByLabelText("One per line");
+    await user.clear(box);
+    await user.type(box, "Cloud Code");
+    await user.click(screen.getByRole("button", { name: "Undo changes" }));
+    expect(box).toHaveValue("Remotion");
+  });
+
+  test("says when the list of words to spell right is too long", async () => {
+    const user = userEvent.setup();
+    answerQuery(api.brandKits.get, kitPage());
+    answerQuery(api.storage.listUploads, []);
+    renderInApp(<KitEditor />);
+    await user.type(screen.getByLabelText("One per line"), "x".repeat(51));
+    expect(screen.getByText("Keep each one to 50 characters.")).toBeInTheDocument();
+  });
+
   test("adds and removes extra colours, up to four", async () => {
     const user = userEvent.setup();
     answerQuery(api.brandKits.get, kitPage());
@@ -200,6 +237,8 @@ describe("a brand kit", () => {
     const save = mutationOf(api.brandKits.save);
     renderInApp(<KitEditor clientId={"k1" as never} />);
     expect(screen.getByRole("heading", { name: "Example Studio Brand Kit" })).toBeInTheDocument();
+    // Words to spell right are the team's, set on the team's kit only.
+    expect(screen.queryByLabelText("One per line")).toBeNull();
     expect(screen.getByRole("link", { name: "Back to client" })).toHaveAttribute(
       "href",
       "/clients/k1",
