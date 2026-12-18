@@ -14,8 +14,9 @@ import { isFor } from "./lib/alerts";
 import { type ChatAlert, type ChatTarget, SENDERS, senderFor, wordAlert } from "./lib/chatAlerts";
 import { alertHref, preferenceOf, wants, type ChatApp } from "./lib/notifications";
 import { repliedTo } from "./lib/discordApi";
-import { decideApproval } from "./lib/runner";
+
 import { editsFrom, readReply } from "./lib/chatAlerts/toolAnswers";
+import { decideApproval } from "./lib/runFinish";
 
 // Alerts in chat apps (Telegram, Slack, Discord, Teams): who gets one where, sending it,
 // approving from a button, and changing the messages once an approval is decided. How

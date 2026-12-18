@@ -1,38 +1,22 @@
 import {
-  type AutomationEdge,
   type AutomationNode,
-  type BrollMoment,
-  brollMomentsFromPicks,
-  brollPicksFrom,
-  chapterPicksFrom,
-  chapterSettings,
-  clipRequest,
-  clipsKeepShape,
-  droppedWords,
   durationOf,
   getPlatform,
-  momentPicksFrom,
   momentSettings,
-  motionBeatsFromPicks,
-  motionPicksFrom,
-  motionPlanSettings,
-  type PlacedPiece,
-  planChapters,
-  planMoments,
-  readFileDetails,
-  readModelJson,
+  SCREENS_EVERY,
+  type ScreenMap,
+  screenMapFrom,
   sourceKey,
-  tooShortFor,
   type Word,
 } from "@takewon/automation-core";
 import { readPauses } from "@takewon/step-catalog";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { finishCarouselPick } from "./carousel";
-import { motionPlanOf } from "./motion";
-import { advance, enqueueAll, failStep, incomingFiles } from "./runner";
+import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import { startStageWork } from "../stages";
+import { enqueueAll } from "./runToolkitStep";
+import { failStep } from "./runNodes";
+import { stepsByNode } from "./runSteps";
 
 /**
  * The Best Moments and Chapters steps in a run. Both start the same way: each video is
@@ -46,6 +30,26 @@ import { startStageWork } from "../stages";
 export const MAX_VIDEOS_PER_PICK_STEP = 5;
 // A transcript this long, in words, is kept (about three hours of speech).
 export const MAX_WORDS = 30_000;
+// Words kept in one spokenWords row: a Convex list holds 8,192 items.
+export const WORDS_PER_ROW = 5_000;
+
+/**
+ * Words split into lists of at most WORDS_PER_ROW, so a query or mutation can return a long
+ * transcript: Convex refuses a returned list longer than 8,192 items. `joinWords` puts
+ * them back together in the action that reads them.
+ */
+export function splitWords<T>(words: T[]): T[][] {
+  const parts: T[][] = [];
+  for (let at = 0; at < words.length; at += WORDS_PER_ROW) {
+    parts.push(words.slice(at, at + WORDS_PER_ROW));
+  }
+  return parts;
+}
+
+/** The words `splitWords` split, in order. */
+export function joinWords<T>(parts: T[][]): T[] {
+  return parts.flat();
+}
 
 /** The request that finds a video's pauses: a third of a second of quiet or longer. */
 export function silenceRequest(url: string): Record<string, unknown> {
@@ -71,17 +75,59 @@ export async function wordsFor(
   organizationId: string,
   url: string,
 ): Promise<{ words: Word[]; duration: number } | null> {
-  const found = await ctx.db
+  const rows = await ctx.db
     .query("spokenWords")
     .withIndex("by_source", (q) =>
       q.eq("organizationId", organizationId).eq("source", sourceKey(url)),
     )
-    .first();
-  if (!found) return null;
+    .collect();
+  if (rows.length === 0) return null;
+  rows.sort((a, b) => (a.part ?? 0) - (b.part ?? 0));
+  // A video whose parts are not all saved yet counts as not heard.
+  const parts = rows[0].parts ?? 1;
+  if (rows.length !== parts || rows.some((row, index) => (row.part ?? 0) !== index)) return null;
   return {
-    duration: found.duration,
-    words: found.words.map((word) => ({ text: word.t, start: word.s, end: word.e })),
+    duration: rows[0].duration,
+    words: rows.flatMap((row) =>
+      row.words.map((word) => ({ text: word.t, start: word.s, end: word.e })),
+    ),
   };
+}
+
+/** Keeps a video's words (up to MAX_WORDS) so it is not transcribed again, in rows of WORDS_PER_ROW. */
+export async function keepWords(
+  ctx: ActionCtx,
+  video: { organizationId: string; source: string; duration: number; words: Word[] },
+): Promise<void> {
+  const kept = video.words.slice(0, MAX_WORDS);
+  const parts = Math.max(1, Math.ceil(kept.length / WORDS_PER_ROW));
+  for (let part = 0; part < parts; part++) {
+    await ctx.runMutation(internal.moments.saveWords, {
+      organizationId: video.organizationId,
+      source: video.source,
+      duration: video.duration,
+      part,
+      parts,
+      words: kept
+        .slice(part * WORDS_PER_ROW, (part + 1) * WORDS_PER_ROW)
+        .map((word) => ({ t: word.text, s: word.start, e: word.end })),
+    });
+  }
+}
+
+/** What a video shows every few seconds, when it was looked at before. */
+export async function screenMapOf(
+  ctx: QueryCtx,
+  organizationId: string,
+  url: string,
+): Promise<ScreenMap | null> {
+  const row = await ctx.db
+    .query("screenMaps")
+    .withIndex("by_source", (q) =>
+      q.eq("organizationId", organizationId).eq("source", sourceKey(url)),
+    )
+    .first();
+  return row ? { every: row.every, kinds: row.kinds } : null;
 }
 
 /** First stage: read each video's details and transcribe the ones not heard before. */
@@ -120,6 +166,14 @@ export async function startListening(
     if (!(await wordsFor(ctx, run.organizationId, url))) {
       wanted.push({ stepId: "media-transcribe", input: listenRequest(url) });
     }
+    // Best Moments that skips crowded slides needs to know where they are, once a video.
+    if (
+      node.kind === "moments" &&
+      momentSettings(node.input).skipCrowded &&
+      !(await screenMapOf(ctx, run.organizationId, url))
+    ) {
+      wanted.push({ stepId: "video-screens", input: { media_url: url, every: SCREENS_EVERY } });
+    }
   }
   const queued = await enqueueAll(ctx, run, step, wanted);
   if (!queued.ok) {
@@ -134,14 +188,6 @@ export async function startListening(
   });
 }
 
-async function stepsOf(ctx: QueryCtx, run: Doc<"runs">) {
-  const steps = await ctx.db
-    .query("runSteps")
-    .withIndex("by_run", (q) => q.eq("runId", run._id))
-    .take(200);
-  return new Map(steps.map((other) => [other.nodeId, other]));
-}
-
 /** After "listen": hands the transcripts to the model, unless a job could not be done. */
 export async function finishListening(
   ctx: MutationCtx,
@@ -149,14 +195,16 @@ export async function finishListening(
   step: Doc<"runSteps">,
   jobs: Doc<"jobs">[],
 ) {
-  const failed = jobs.find((job) => job.status === "failed");
+  // Finding slides is a help, not a need: without it the moments are picked as usual and
+  // the step says why (pickFinish.ts).
+  const failed = jobs.find((job) => job.status === "failed" && job.stepId !== "video-screens");
   if (failed) {
     const what = failed.stepId === "media-transcribe" ? "transcribe" : "read";
     await failStep(
       ctx,
       run,
       step,
-      await stepsOf(ctx, run),
+      await stepsByNode(ctx, run._id),
       `Could not ${what} the video: ${failed.error ?? "the toolkit gave no reason."}`,
     );
     return;
@@ -168,8 +216,21 @@ export async function finishListening(
     await startStageWork(ctx, internal.broll.match, { runStepId: step._id }, false);
     return;
   }
+  await keepScreenMaps(ctx, run.organizationId, jobs);
   await ctx.db.patch(step._id, { stage: "pick" });
   await startStageWork(ctx, internal.moments.pick, { runStepId: step._id }, false);
+}
+
+/** Keeps what each video showed, so it is not looked at again. */
+async function keepScreenMaps(ctx: MutationCtx, organizationId: string, jobs: Doc<"jobs">[]) {
+  for (const job of jobs) {
+    if (job.stepId !== "video-screens" || job.status !== "done") continue;
+    const map = screenMapFrom(job.result);
+    const url = (job.input as { media_url?: unknown }).media_url;
+    if (!map || typeof url !== "string") continue;
+    if (await screenMapOf(ctx, organizationId, url)) continue;
+    await ctx.db.insert("screenMaps", { organizationId, source: sourceKey(url), ...map });
+  }
 }
 
 /** What the "listen" jobs found about one video. */
@@ -218,239 +279,4 @@ export interface PickAnswer {
   url: string;
   /** The model's answer, as text. */
   answer: string;
-}
-
-/**
- * Last stage of the pick: places the model's picks on each video's words, keeps what fits
- * and, for Best Moments, queues one cut per moment. Chapters is done here.
- */
-export async function finishPicking(
-  ctx: MutationCtx,
-  run: Doc<"runs">,
-  step: Doc<"runSteps">,
-  answers: PickAnswer[],
-) {
-  const byNode = await stepsOf(ctx, run);
-  const nodes = run.nodes as AutomationNode[];
-  const edges = run.edges as AutomationEdge[];
-  const node = nodes.find((candidate) => candidate.id === step.nodeId);
-  if (!node) return;
-  const jobs = (await Promise.all(step.jobIds.map((id) => ctx.db.get(id)))).filter(
-    (job): job is Doc<"jobs"> => job !== null,
-  );
-  const heard = new Map(heardFrom(jobs).map((one) => [one.url, one]));
-
-  if (node.kind === "carousel") {
-    await finishCarouselPick(ctx, run, step, node, byNode, answers);
-    return;
-  }
-
-  if (node.kind === "broll-plan") {
-    const plan: { source: string; cutaways: BrollMoment[] }[] = [];
-    let dropped = 0;
-    for (const { url, answer } of answers) {
-      const spoken = await wordsFor(ctx, run.organizationId, url);
-      if (!spoken) continue;
-      const placed = brollMomentsFromPicks(spoken.words, brollPicksFrom(readModelJson(answer)));
-      dropped += placed.dropped;
-      plan.push({ source: url, cutaways: placed.moments });
-    }
-    await ctx.db.patch(step._id, {
-      status: "done",
-      stage: undefined,
-      aiPlan: plan,
-      ...(dropped > 0
-        ? {
-            pickNote: `${dropped} ${dropped === 1 ? "cutaway was" : "cutaways were"} left out: ${dropped === 1 ? "its words were" : "their words were"} not in the transcript word for word.`,
-          }
-        : {}),
-      outputs: incomingFiles(node, run, byNode),
-      finishedAt: Date.now(),
-    });
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (node.kind === "motion-plan") {
-    const { setup } = await motionPlanOf(ctx, run, node.id, nodes, edges);
-    const allowed = motionPlanSettings(setup, 0, node.input);
-    const plan: { source: string; beats: PlacedPiece[] }[] = [];
-    let dropped = 0;
-    for (const { url, answer } of answers) {
-      const spoken = await wordsFor(ctx, run.organizationId, url);
-      if (!spoken) continue;
-      const placed = motionBeatsFromPicks(
-        spoken.words,
-        motionPicksFrom(readModelJson(answer)),
-        allowed,
-      );
-      dropped += placed.dropped;
-      plan.push({ source: url, beats: placed.beats });
-    }
-    await ctx.db.patch(step._id, {
-      status: "done",
-      stage: undefined,
-      aiPlan: plan,
-      ...(dropped > 0
-        ? {
-            pickNote: `${dropped} ${dropped === 1 ? "piece was" : "pieces were"} left out: ${dropped === 1 ? "its words were" : "their words were"} not in the transcript word for word.`,
-          }
-        : {}),
-      outputs: incomingFiles(node, run, byNode),
-      finishedAt: Date.now(),
-    });
-    await advance(ctx, run._id);
-    return;
-  }
-
-  if (node.kind === "chapters") {
-    const settings = chapterSettings(node.input);
-    const chapters: NonNullable<Doc<"runSteps">["chapters"]> = [];
-    let dropped = 0;
-    for (const { url, answer } of answers) {
-      const spoken = await wordsFor(ctx, run.organizationId, url);
-      if (!spoken) continue;
-      const placed = planChapters(
-        spoken.words,
-        chapterPicksFrom(readModelJson(answer)),
-        settings,
-        heard.get(url)?.duration ?? spoken.duration,
-      );
-      dropped += placed.dropped;
-      chapters.push(...placed.chapters.map((chapter) => ({ source: url, ...chapter })));
-    }
-    if (chapters.length === 0) {
-      await failStep(ctx, run, step, byNode, "No chapters could be placed in the transcript.");
-      await advance(ctx, run._id);
-      return;
-    }
-    await ctx.db.patch(step._id, {
-      status: "done",
-      stage: undefined,
-      chapters,
-      ...(dropped > 0
-        ? {
-            pickNote: `${dropped} ${dropped === 1 ? "chapter was" : "chapters were"} left out: its opening was not in the transcript word for word, or it was under 10 seconds.`,
-          }
-        : {}),
-      outputs: incomingFiles(node, run, byNode),
-      finishedAt: Date.now(),
-    });
-    await advance(ctx, run._id);
-    return;
-  }
-
-  const settings = momentSettings(node.input);
-  const platform = getPlatform(settings.platform);
-  if (!platform) {
-    await failStep(ctx, run, step, byNode, "Pick a platform for the clips.");
-    await advance(ctx, run._id);
-    return;
-  }
-  const moments: NonNullable<Doc<"runSteps">["moments"]> = [];
-  const sources: NonNullable<Doc<"runSteps">["sources"]> = [];
-  const total = { notInTranscript: 0, wrongLength: 0, overlapping: 0 };
-  for (const { url, answer } of answers) {
-    const spoken = await wordsFor(ctx, run.organizationId, url);
-    if (!spoken) continue;
-    const duration = heard.get(url)?.duration ?? spoken.duration;
-    const short = tooShortFor(platform, duration);
-    if (short) {
-      await failStep(ctx, run, step, byNode, short);
-      await advance(ctx, run._id);
-      return;
-    }
-    const avoid = settings.skipPicked
-      ? (
-          await ctx.db
-            .query("pickedMoments")
-            .withIndex("by_source", (q) =>
-              q.eq("organizationId", run.organizationId).eq("source", sourceKey(url)),
-            )
-            .take(500)
-        ).map(({ start, end }) => ({ start, end }))
-      : [];
-    const plan = planMoments(
-      spoken.words,
-      momentPicksFrom(readModelJson(answer)),
-      settings,
-      avoid,
-      duration,
-    );
-    total.notInTranscript += plan.dropped.notInTranscript;
-    total.wrongLength += plan.dropped.wrongLength;
-    total.overlapping += plan.dropped.overlapping;
-    moments.push(...plan.moments.map((moment) => ({ source: url, ...moment })));
-    // Kept so the moments can be opened in a video editor, as Clips does.
-    const details = readFileDetails(heard.get(url)?.metadata);
-    if (details?.fps && details.width && details.height) {
-      sources.push({
-        url,
-        fps: details.fps,
-        width: details.width,
-        height: details.height,
-        duration,
-        hasAudio: details.hasAudio ?? true,
-        ...(details.audioChannels ? { audioChannels: details.audioChannels } : {}),
-        ...(details.audioSampleRate ? { audioSampleRate: details.audioSampleRate } : {}),
-      });
-    }
-  }
-  const note = droppedWords(total);
-  if (moments.length === 0) {
-    await failStep(
-      ctx,
-      run,
-      step,
-      byNode,
-      `No moment could be used.${note ? ` ${note}` : ""}${
-        settings.skipPicked ? " Moments already picked from this video are skipped." : ""
-      }`,
-    );
-    await advance(ctx, run._id);
-    return;
-  }
-  for (const moment of moments) {
-    await ctx.db.insert("pickedMoments", {
-      organizationId: run.organizationId,
-      source: sourceKey(moment.source),
-      start: moment.start,
-      end: moment.end,
-      runId: run._id,
-    });
-  }
-  const plan = moments.map((moment, index) => ({
-    source: moment.source,
-    part: index + 1,
-    parts: moments.length,
-    start: moment.start,
-    seconds: Math.round((moment.end - moment.start) * 1000) / 1000,
-  }));
-  const keepShape = clipsKeepShape(step.nodeId, nodes, edges);
-  const queued = await enqueueAll(
-    ctx,
-    run,
-    step,
-    plan.map((clip) => ({
-      stepId: "ffmpeg-compose",
-      // Moments handed straight to Follow the speaker keep the whole picture to follow in.
-      input: keepShape
-        ? clipRequest(clip.source, clip, "original")
-        : clipRequest(clip.source, clip, platform.frame, platform.box),
-    })),
-  );
-  if (!queued.ok) {
-    await failStep(ctx, run, step, byNode, queued.message);
-    await advance(ctx, run._id);
-    return;
-  }
-  await ctx.db.patch(step._id, {
-    stage: "cut",
-    jobIds: queued.jobIds,
-    plan,
-    sources,
-    moments,
-    ...(note ? { pickNote: note } : {}),
-  });
-  await advance(ctx, run._id);
 }

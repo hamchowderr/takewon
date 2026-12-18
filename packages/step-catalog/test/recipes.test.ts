@@ -92,6 +92,10 @@ describe("recipes", () => {
     expect(filter({ corner: "bottom right" })).toContain(
       "overlay=x=main_w-overlay_w-50:y=main_h-overlay_h-50",
     );
+    expect(filter({ corner: "bottom middle" })).toContain(
+      "overlay=x=(main_w-overlay_w)/2:y=main_h-overlay_h-50",
+    );
+    expect(filter({ corner: "top middle" })).toContain("overlay=x=(main_w-overlay_w)/2:y=50");
     expect(() => toRequest(recipe, { ...minimalInput(recipe), corner: "middle" })).toThrow();
   });
 
@@ -329,6 +333,8 @@ describe.skipIf(!hasFfmpeg)("recipes on a real FFmpeg", () => {
     ["top left", [125, 125]],
     ["bottom left", [125, 1080 - 125]],
     ["bottom right", [1920 - 125, 1080 - 125]],
+    ["top middle", [960, 125]],
+    ["bottom middle", [960, 1080 - 125]],
   ] as const)(
     "puts the logo in the %s corner",
     (corner, [x, y]) => {
@@ -356,6 +362,8 @@ describe.skipIf(!hasFfmpeg)("recipes on a real FFmpeg", () => {
         "top right": [1795, 125],
         "bottom left": [125, 955],
         "bottom right": [1795, 955],
+        "top middle": [960, 125],
+        "bottom middle": [960, 955],
       };
       expect(at(x, y)).toBeGreaterThan(200);
       for (const [other, [ox, oy]] of Object.entries(corners)) {

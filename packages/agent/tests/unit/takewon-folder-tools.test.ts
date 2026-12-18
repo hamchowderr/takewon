@@ -69,12 +69,9 @@ const client = {
     throw new Error(`No answer for ${name}`);
   },
 };
-
-// biome-ignore lint/suspicious/noExplicitAny: a tool's context is wide; these tools read only agent.resourceId
-const ctx = { agent: { resourceId: USER } } as any;
-// biome-ignore lint/suspicious/noExplicitAny: execute's input type comes from each schema
-const run = (tool: { execute?: (input: any, ctx: any) => unknown }, input: unknown) =>
-  tool.execute?.(input, ctx);
+const ctx = { agent: { resourceId: USER } } as never;
+const run = (tool: { execute?: (input: never, ctx: never) => unknown }, input: unknown) =>
+  tool.execute?.(input as never, ctx);
 
 beforeEach(() => {
   calls = [];
@@ -99,9 +96,7 @@ describe("folderKey", () => {
 describe("list_folder", () => {
   it("lists one folder of the team's storage", async () => {
     const result = await run(listFolder, { folder: "/" });
-    expect(calls).toEqual([
-      { name: "files:list", args: { organizationId: "team_1", prefix: "" } },
-    ]);
+    expect(calls).toEqual([{ name: "files:list", args: { organizationId: "team_1", prefix: "" } }]);
     expect(result).toEqual({
       folder: "",
       folders: ["Podcasts/"],
@@ -114,8 +109,13 @@ describe("list_folder", () => {
 describe("make_folder", () => {
   it("makes only the folders that are missing, top down", async () => {
     const result = await run(makeFolder, { path: "Podcasts/Raw/2026" });
-    expect(result).toEqual({ folder: "Podcasts/Raw/2026/", made: ["Podcasts/Raw/", "Podcasts/Raw/2026/"] });
-    expect(calls.filter((call) => call.name === "files:createFolder").map((call) => call.args)).toEqual([
+    expect(result).toEqual({
+      folder: "Podcasts/Raw/2026/",
+      made: ["Podcasts/Raw/", "Podcasts/Raw/2026/"],
+    });
+    expect(
+      calls.filter((call) => call.name === "files:createFolder").map((call) => call.args),
+    ).toEqual([
       { organizationId: "team_1", prefix: "Podcasts/", name: "Raw" },
       { organizationId: "team_1", prefix: "Podcasts/Raw/", name: "2026" },
     ]);

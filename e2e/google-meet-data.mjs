@@ -77,7 +77,7 @@ export function sharedRecording() {
 
 /**
  * A recording Meet named only by its meeting code, since the meeting was not started from
- * a calendar invite, and the calendar event that links to that call (which gives its name).
+ * a calendar invite. The dashboard shows the code: it does not read calendars.
  */
 export function codeNamedRecording() {
   const saved = Date.now() - 9 * 864e5;
@@ -90,15 +90,6 @@ export function codeNamedRecording() {
     videoMediaMetadata: { durationMillis: String(28 * 60 * 1000) },
   };
 }
-
-export function codeNamedEvent() {
-  return {
-    summary: "Design Review",
-    hangoutLink: "https://meet.google.com/kqp-wmzt-rsv",
-    conferenceData: { conferenceId: "kqp-wmzt-rsv" },
-  };
-}
-
 /** Google Drive's own folders for the watched-folders test, as Drive lists them. */
 export const DRIVE_FOLDERS = [
   { id: "driveFolderRawFootage01", name: "Raw footage" },

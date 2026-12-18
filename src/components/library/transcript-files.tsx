@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export type TranscriptFormat = "srt" | "vtt" | "txt";
+type TranscriptFormat = "srt" | "vtt" | "txt";
 
 const FORMATS: { format: TranscriptFormat; label: string; type: string }[] = [
   { format: "srt", label: "SRT subtitles (.srt)", type: "application/x-subrip" },
@@ -33,11 +33,7 @@ const FORMATS: { format: TranscriptFormat; label: string; type: string }[] = [
  * The transcript written out in one format, as the file would hold it. `cued`: the pieces
  * are already subtitle cues (a translation), kept as they are.
  */
-export function transcriptText(
-  pieces: TimedPiece[],
-  format: TranscriptFormat,
-  cued = false,
-): string {
+function transcriptText(pieces: TimedPiece[], format: TranscriptFormat, cued = false): string {
   if (format === "txt") {
     return toPlainTranscript(
       cued ? pieces.map((piece) => ({ ...piece, text: piece.text.replace(/\n/g, " ") })) : pieces,

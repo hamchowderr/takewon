@@ -1,5 +1,6 @@
 import { fileNameOfLink, isMachineName } from "@takewon/automation-core";
-import { clipTitleFrom, TITLE_LIMIT } from "@takewon/review-core";
+import { clipTitleFrom, COMMENT_LIMIT, TITLE_LIMIT } from "@takewon/review-core";
+import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { outputNamesOf } from "./outputs";
@@ -154,4 +155,56 @@ export async function sharesOf(ctx: QueryCtx | MutationCtx, reviewId: Id<"review
     .query("reviewShares")
     .withIndex("by_review", (q) => q.eq("reviewId", reviewId))
     .take(50);
+}
+
+/** Most comments a review keeps, and shows. */
+export const COMMENTS_SHOWN = 500;
+
+/**
+ * Checks a new comment before it is written, by a teammate or a client: its text (trimmed,
+ * returned) is not empty or too long, and the review has room for one more. Its moment
+ * is kept inside the clip and its versions. `existing` is the review's comments so far.
+ */
+export async function checkNewComment(
+  ctx: Pick<QueryCtx, "db">,
+  clip: Doc<"reviewClips">,
+  args: { body: string; time: number; version: number },
+): Promise<{
+  body: string;
+  time: number;
+  version: number;
+  existing: Doc<"reviewComments">[];
+}> {
+  const body = args.body.trim();
+  if (body === "") throw new ConvexError({ code: "invalid", message: "Write something first." });
+  if (body.length > COMMENT_LIMIT) {
+    throw new ConvexError({ code: "invalid", message: "That comment is too long." });
+  }
+  const existing = await ctx.db
+    .query("reviewComments")
+    .withIndex("by_review", (q) => q.eq("reviewId", clip.reviewId))
+    .take(COMMENTS_SHOWN);
+  if (existing.length >= COMMENTS_SHOWN) {
+    throw new ConvexError({ code: "limit", message: "This review has too many comments." });
+  }
+  return {
+    body,
+    time: Math.max(0, Number.isFinite(args.time) ? args.time : 0),
+    version: Math.min(clip.versions.length, Math.max(1, Math.round(args.version))),
+    existing,
+  };
+}
+
+/** Deletes a comment; deleting the first of a thread deletes its replies too. */
+export async function deleteComment(ctx: MutationCtx, comment: Doc<"reviewComments">) {
+  if (!comment.parentId) {
+    const all = await ctx.db
+      .query("reviewComments")
+      .withIndex("by_clip", (q) => q.eq("clipId", comment.clipId))
+      .take(COMMENTS_SHOWN);
+    for (const reply of all) {
+      if (reply.parentId === comment._id) await ctx.db.delete(reply._id);
+    }
+  }
+  await ctx.db.delete(comment._id);
 }

@@ -259,7 +259,7 @@ export function settingsLocation(pathname: string) {
  * Video Links was never an app to connect: its cookies sign the toolkit in to sites when a
  * link is pasted, so they moved beside Paste a link in the Library, as Site Sign-Ins.
  */
-export const SITE_SIGN_INS_HREF = "/library?open=site-sign-ins";
+const SITE_SIGN_INS_HREF = "/library?open=site-sign-ins";
 const LEFT_SETTINGS: Record<string, string> = {
   "video-links": SITE_SIGN_INS_HREF,
 };

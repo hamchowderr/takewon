@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
 import { sameStorage } from "./lib/bucket";
-import { storedOnValidator } from "./schema";
+import { storedOnValidator } from "./tables/validators";
 
 /**
  * When a team switches servers, its uploads and library files stay on the storage of the

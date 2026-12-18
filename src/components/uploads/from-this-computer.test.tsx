@@ -7,7 +7,7 @@ import { LocalFolders } from "@/components/app-shell/local-folders";
 import { actionOf, answerQuery, mutationOf } from "@/test/convex";
 import { renderInApp, TEAM } from "@/test/render";
 
-import { FromThisComputerButton, insideName, mediaCount } from "./from-this-computer";
+import { folderLabels, FromThisComputerButton, insideName, mediaCount } from "./from-this-computer";
 
 type Win = { __TAURI_INTERNALS__?: { invoke: (...args: unknown[]) => Promise<unknown> } };
 
@@ -249,5 +249,16 @@ describe("From This Computer", () => {
     expect(mediaCount(999)).toBe("999 or more videos, sounds and pictures there now");
     expect(insideName("G:\\My Drive\\Shoots", "G:\\My Drive")).toBe("Shoots");
     expect(insideName("/Users/sam/Movies", "")).toBe("/Users/sam/Movies");
+  });
+
+  test("two folders from the same app are told apart by their folder's name", () => {
+    const labels = folderLabels([
+      { id: "obs", name: "OBS", path: "C:\\Users\\sam\\Videos\\Content" },
+      { id: "obs-2", name: "OBS", path: "C:\\Users\\sam\\Videos" },
+      { id: "zoom", name: "Zoom", path: "C:\\Users\\sam\\Documents\\Zoom" },
+    ]);
+    expect(labels.get("obs")).toBe("OBS · Content");
+    expect(labels.get("obs-2")).toBe("OBS · Videos");
+    expect(labels.get("zoom")).toBe("Zoom");
   });
 });

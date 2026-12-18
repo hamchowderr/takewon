@@ -198,6 +198,8 @@ export interface MomentSettings {
   edges: MomentEdges;
   /** Leave out moments already picked from the same video by an earlier run. */
   skipPicked: boolean;
+  /** Leave out moments on slides too crowded to read on a phone (screens.ts). */
+  skipCrowded: boolean;
 }
 
 export const MOMENT_DEFAULTS: Omit<MomentSettings, "platform"> = {
@@ -209,6 +211,7 @@ export const MOMENT_DEFAULTS: Omit<MomentSettings, "platform"> = {
   padding: 0.25,
   edges: "sentence",
   skipPicked: true,
+  skipCrowded: false,
 };
 
 function numberOr(value: unknown, fallback: number): number {
@@ -242,6 +245,7 @@ export function momentSettings(input: Record<string, unknown>): MomentSettings {
     padding: clamp(numberOr(input.padding, MOMENT_DEFAULTS.padding), 0, MAX_PADDING),
     edges: input.edges === "word" ? "word" : "sentence",
     skipPicked: input.skipPicked !== false,
+    skipCrowded: input.skipCrowded === true,
   };
 }
 

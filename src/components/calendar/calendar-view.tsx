@@ -2,36 +2,20 @@
 
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { useMutation, useQuery } from "convex/react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useMemo, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage } from "@/lib/catalog";
+import { usePhone, useTouch } from "@/hooks/use-narrow";
+import { readStored, writeStored } from "@/lib/stored";
 import { useActiveTeam } from "@/lib/team-context";
 
-import {
-  dayKey,
-  DEFAULT_HOUR,
-  DUE_HOUR,
-  landing,
-  step,
-  type View,
-  viewTitle,
-  visibleDays,
-} from "./dates";
+import { CalendarGrid, CalendarToolbar } from "./calendar-controls";
+import { useCalendarMoves } from "./calendar-moves";
 import { StartCalendarTour } from "./calendar-tour";
-import { type Dragged, type Entry, entriesByDay } from "./entries";
-import { MonthGrid, PhoneMonthGrid, PhoneWeekList, WeekGrid } from "./grids";
-import { usePhone, useTouch } from "@/hooks/use-narrow";
-import { movePostLocally, setDueLocally } from "./optimistic";
+import { dayKey, type View, visibleDays } from "./dates";
+import { type Entry, entriesByDay } from "./entries";
 import { type Panel, SidePanel } from "./side-panel";
-import { SegmentedButton, SegmentedGroup } from "@/components/ui/segmented";
-import { PickList } from "@/components/ui/pick-list";
-import { readStored, writeStored } from "@/lib/stored";
 
 const VIEW_KEY = "calendar-view";
 
@@ -51,6 +35,13 @@ function keepView(view: View) {
   }
 }
 
+/** Which entry the side panel has open, as the grids name it. */
+function selectedKeyOf(panel: Panel) {
+  if (panel.mode === "post") return `post-${panel.id}`;
+  if (panel.mode === "due") return `due-${panel.id}`;
+  return null;
+}
+
 /**
  * The content calendar, modeled on Vidflow's: what is planned to go out by month or week,
  * project slots due, and when scheduled automations run, with a side list of what has no
@@ -65,9 +56,8 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
   const [anchor, setAnchor] = useState(() => new Date(now));
   const [panel, setPanel] = useState<Panel>({ mode: "waiting" });
   const [clientId, setClientId] = useState("");
-  const [dragging, setDragging] = useState(false);
   const phone = usePhone();
-  const dragged = useRef<Dragged | null>(null);
+  const moves = useCalendarMoves();
 
   const { days, from, to } = useMemo(() => visibleDays(view, anchor), [view, anchor]);
   const client = clientId ? { clientId: clientId as Id<"clients"> } : {};
@@ -80,8 +70,6 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
   const waiting = useQuery(api.calendar.waiting, { organizationId: team.id, ...client });
   const slots = useQuery(api.calendar.slots, { organizationId: team.id });
   const clients = useQuery(api.clients.list, { organizationId: team.id }) ?? [];
-  const movePost = useMutation(api.calendar.movePost).withOptimisticUpdate(movePostLocally);
-  const setDue = useMutation(api.calendar.setDue).withOptimisticUpdate(setDueLocally);
 
   // Kept from the last answer while the next range loads, so moving between months does
   // not flash empty cells.
@@ -95,57 +83,6 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
     keepView(next);
   }
 
-  function onDragStart(item: Dragged) {
-    dragged.current = item;
-    setDragging(true);
-  }
-  function onDragEnd() {
-    setDragging(false);
-  }
-
-  async function run(work: () => Promise<unknown>, failure: string) {
-    try {
-      await work();
-    } catch (caught) {
-      toast.error(errorMessage(caught, failure));
-    }
-  }
-
-  function onDrop(day: Date, hour: number | null) {
-    const item = dragged.current;
-    dragged.current = null;
-    setDragging(false);
-    if (!item) return;
-    if (item.type === "post") {
-      const at = landing(day, item.at, hour, DEFAULT_HOUR);
-      if (at !== item.at)
-        void run(() => movePost({ postId: item.id, at }), "The post could not be moved.");
-    } else {
-      // A due date is a day; the week view's hour does not change it.
-      const dueAt = landing(day, item.at, null, DUE_HOUR);
-      if (item.at === null || dayKey(item.at) !== dayKey(dueAt)) {
-        void run(
-          () => setDue({ deliverableId: item.id, dueAt }),
-          "The due date could not be saved.",
-        );
-      }
-    }
-  }
-
-  function onUnschedule() {
-    const item = dragged.current;
-    dragged.current = null;
-    setDragging(false);
-    if (!item || item.at === null) return;
-    if (item.type === "post")
-      void run(() => movePost({ postId: item.id, at: null }), "The post could not be moved.");
-    else
-      void run(
-        () => setDue({ deliverableId: item.id, dueAt: null }),
-        "The due date could not be cleared.",
-      );
-  }
-
   function onOpen(entry: Entry) {
     if (entry.type === "post") setPanel({ mode: "post", id: entry.post._id });
     else if (entry.type === "due") setPanel({ mode: "due", id: entry.due._id });
@@ -154,18 +91,16 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
     else router.push(`/automations/${entry.automationId}`);
   }
 
-  const selectedKey =
-    panel.mode === "post" ? `post-${panel.id}` : panel.mode === "due" ? `due-${panel.id}` : null;
   const posts = [...(shown?.posts ?? []), ...(waiting?.posts ?? [])];
   const dues = [...(shown?.due ?? []), ...(waiting?.deliverables ?? [])];
-  const shared = {
-    byDay: byDay ?? new Map(),
-    selectedKey,
+  const shared = byDay && {
+    byDay,
+    selectedKey: selectedKeyOf(panel),
     today: dayKey(now),
     onOpen,
-    onDragStart,
-    onDragEnd,
-    onDrop,
+    onDragStart: moves.onDragStart,
+    onDragEnd: moves.onDragEnd,
+    onDrop: moves.onDrop,
   };
 
   return (
@@ -182,87 +117,28 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
       </div>
       <div className="flex flex-col gap-4 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div data-tour-step-id="tour-calendar-move" className="flex items-center gap-2">
-              <Button size="sm" variant="outline" onClick={() => setAnchor(new Date(now))}>
-                Today
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label={view === "month" ? "Previous Month" : "Previous Week"}
-                onClick={() => setAnchor((current) => step(view, current, -1))}
-              >
-                <ChevronLeft />
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label={view === "month" ? "Next Month" : "Next Week"}
-                onClick={() => setAnchor((current) => step(view, current, 1))}
-              >
-                <ChevronRight />
-              </Button>
-            </div>
-            {/* On a phone the month's name takes its own line above the buttons. */}
-            <h2
-              className="order-first min-w-0 flex-1 basis-full truncate text-lg font-semibold tracking-tight sm:order-none sm:basis-0"
-              aria-live="polite"
-            >
-              {viewTitle(view, anchor)}
-            </h2>
-            {clients.length > 0 && (
-              <PickList
-                aria-label="Client"
-                data-tour-step-id="tour-calendar-client"
-                size="sm"
-                value={clientId}
-                onChange={setClientId}
-                options={[
-                  { value: "", label: "Everyone" },
-                  ...clients.map((entry) => ({ value: entry._id, label: entry.name })),
-                ]}
-              />
-            )}
-            <SegmentedGroup aria-label="Calendar view" data-tour-step-id="tour-calendar-views">
-              {(
-                [
-                  ["month", "Month"],
-                  ["week", "Week"],
-                ] as const
-              ).map(([value, label]) => (
-                <SegmentedButton
-                  key={value}
-                  pressed={view === value}
-                  onClick={() => changeView(value)}
-                >
-                  {label}
-                </SegmentedButton>
-              ))}
-            </SegmentedGroup>
-          </div>
+          <CalendarToolbar
+            now={now}
+            view={view}
+            anchor={anchor}
+            setAnchor={setAnchor}
+            onView={changeView}
+            clients={clients}
+            clientId={clientId}
+            onClient={setClientId}
+          />
           <div data-tour-step-id="tour-calendar-grid" className="overflow-x-auto pb-1">
-            {byDay === null ? (
-              <Skeleton className="h-[36rem] rounded-xl sm:min-w-[36rem]" />
-            ) : phone ? (
-              view === "month" ? (
-                <PhoneMonthGrid days={days} month={anchor.getMonth()} {...shared} />
-              ) : (
-                <PhoneWeekList days={days} {...shared} />
-              )
-            ) : view === "month" ? (
-              <MonthGrid
-                days={days}
-                month={anchor.getMonth()}
-                onMore={(day) => {
-                  setAnchor(day);
-                  changeView("week");
-                }}
-                {...shared}
-              />
-            ) : (
-              <WeekGrid days={days} {...shared} />
-            )}
+            <CalendarGrid
+              view={view}
+              days={days}
+              month={anchor.getMonth()}
+              phone={phone}
+              shared={shared}
+              onMore={(day) => {
+                setAnchor(day);
+                changeView("week");
+              }}
+            />
           </div>
         </div>
         <SidePanel
@@ -273,10 +149,10 @@ export function CalendarView({ now: givenNow }: { now?: number } = {}) {
           dues={dues}
           clients={clients}
           hasSlots={(slots?.length ?? 0) > 0}
-          dragging={dragging}
-          onDragStart={onDragStart}
-          onDragEnd={onDragEnd}
-          onUnschedule={onUnschedule}
+          dragging={moves.dragging}
+          onDragStart={moves.onDragStart}
+          onDragEnd={moves.onDragEnd}
+          onUnschedule={moves.onUnschedule}
         />
       </div>
     </>

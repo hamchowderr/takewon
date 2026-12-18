@@ -8,6 +8,7 @@ import { Check, Languages, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { LanguageFlag } from "@/components/language-flag";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -32,7 +33,7 @@ import { cn } from "@/lib/utils";
 
 import { SubtitleText } from "./transcript-files";
 
-export type Translation = {
+type Translation = {
   _id: Id<"translations">;
   language: string;
   name: string;
@@ -85,6 +86,7 @@ export function LanguagePicker({
             <SelectItem value={ORIGINAL}>Original</SelectItem>
             {translations.map((one) => (
               <SelectItem key={one.language} value={one.language}>
+                <LanguageFlag code={one.language} />
                 {one.name}
                 {one.status === "working" ? " (translating)" : ""}
                 {one.status === "failed" ? " (did not finish)" : ""}
@@ -112,6 +114,7 @@ export function LanguagePicker({
                     value={language.name}
                     onSelect={() => void translate(language.code)}
                   >
+                    <LanguageFlag code={language.code} />
                     {language.name}
                   </CommandItem>
                 ))}

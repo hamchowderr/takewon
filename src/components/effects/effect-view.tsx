@@ -11,6 +11,7 @@ import {
   type StyleEntry,
 } from "@takewon/style-library";
 import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -73,6 +74,52 @@ function StylePieces({ ids }: { ids: string[] }) {
   );
 }
 
+type Preview = FunctionReturnType<typeof api.stylePreviews.latest>;
+
+/** What the preview shows: loading, drawing, the finished video, or nothing yet. */
+function PreviewPicture({
+  preview,
+  working,
+  name,
+}: {
+  preview: Preview | undefined;
+  working: boolean;
+  name: string;
+}) {
+  if (preview === undefined) return <Skeleton className="aspect-video w-full rounded-xl" />;
+  if (working) {
+    return (
+      <div className="bg-surface flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-xl px-6 text-center">
+        <p className="text-sm font-medium">Drawing it on your video</p>
+        <p className="text-muted-foreground text-sm">
+          {preview?.sourceName ? `${PREVIEW_SECONDS} seconds of ${preview.sourceName}. ` : ""}
+          This takes about a minute.
+        </p>
+      </div>
+    );
+  }
+  if (preview?.status !== "ready" || !preview.videoUrl) return null;
+  return (
+    <video
+      key={preview.videoUrl}
+      src={preview.videoUrl}
+      controls
+      loop
+      playsInline
+      preload="metadata"
+      className="aspect-video w-full rounded-xl bg-black object-contain"
+      aria-label={`${name} on ${preview.sourceName}`}
+    />
+  );
+}
+
+/** The line beside the preview button. */
+export function previewNote(preview: Preview | undefined, old: boolean): string {
+  if (old) return "This effect changed since this preview.";
+  if (preview?.status === "ready") return `On ${PREVIEW_SECONDS} seconds of ${preview.sourceName}.`;
+  return `Drawn on ${PREVIEW_SECONDS} seconds of your newest video.`;
+}
+
 /**
  * The effect drawn on a few seconds of the team's newest video. Kinds that cannot be
  * previewed yet, and effects that need pictures, show nothing.
@@ -95,51 +142,21 @@ function EffectPreview({ entry }: { entry: StyleEntry }) {
     }
   };
   const working = asking || preview?.status === "working";
-  const old = preview?.status === "ready" && preview.version !== entry.version;
+  const ready = preview?.status === "ready";
+  const old = ready && preview.version !== entry.version;
 
   return (
     <section className="flex flex-col gap-2" aria-label="Preview">
-      {preview === undefined ? (
-        <Skeleton className="aspect-video w-full rounded-xl" />
-      ) : working ? (
-        <div className="bg-surface flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-xl px-6 text-center">
-          <p className="text-sm font-medium">Drawing it on your video</p>
-          <p className="text-muted-foreground text-sm">
-            {preview?.sourceName ? `${PREVIEW_SECONDS} seconds of ${preview.sourceName}. ` : ""}
-            This takes about a minute.
-          </p>
-        </div>
-      ) : preview?.status === "ready" && preview.videoUrl ? (
-        <video
-          key={preview.videoUrl}
-          src={preview.videoUrl}
-          controls
-          loop
-          playsInline
-          preload="metadata"
-          className="aspect-video w-full rounded-xl bg-black object-contain"
-          aria-label={`${entry.name} on ${preview.sourceName}`}
-        />
-      ) : null}
+      <PreviewPicture preview={preview} working={working} name={entry.name} />
       {preview?.status === "failed" && preview.error && (
         <p className="text-destructive text-sm">{preview.error}</p>
       )}
       {!working && (
         <div className="flex flex-wrap items-center gap-3">
-          <Button
-            variant={preview?.status === "ready" && !old ? "outline" : "default"}
-            size="sm"
-            onClick={start}
-          >
-            {preview?.status === "ready" ? "Preview it again" : "Preview it on your video"}
+          <Button variant={ready && !old ? "outline" : "default"} size="sm" onClick={start}>
+            {ready ? "Preview it again" : "Preview it on your video"}
           </Button>
-          <span className="text-muted-foreground text-xs">
-            {old
-              ? "This effect changed since this preview."
-              : preview?.status === "ready"
-                ? `On ${PREVIEW_SECONDS} seconds of ${preview.sourceName}.`
-                : `Drawn on ${PREVIEW_SECONDS} seconds of your newest video.`}
-          </span>
+          <span className="text-muted-foreground text-xs">{previewNote(preview, old)}</span>
         </div>
       )}
     </section>

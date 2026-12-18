@@ -62,7 +62,7 @@ test("a choice changes the whole app at once and is kept", async () => {
   await page.reload();
   await expect(page.locator("[data-sidebar=sidebar]").first()).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => look(page, "color")).toBe("teal");
-  expect(await look(page, "font")).toBe("poppins");
+  await expect.poll(() => look(page, "font")).toBe("poppins");
 });
 
 test("the look follows the account to another computer", async ({ browser }) => {

@@ -60,6 +60,15 @@ for name in BETTER_AUTH_SECRET CONNECTIONS_SECRET; do
     echo "Made $name"
   fi
 done
+# The toolkit lent to every team, so nobody connects one in Settings. Its address is on
+# Docker's own network, so the backend must be allowed to call private addresses; on a
+# copy whose people all belong to its owner that is the default anyway.
+if [ -n "${HOSTED_TOOLKIT_URL:-}" ] && [ -n "${HOSTED_TOOLKIT_API_KEY:-}" ]; then
+  set_value HOSTED_TOOLKIT_URL "${HOSTED_TOOLKIT_URL%/}"
+  set_value HOSTED_TOOLKIT_API_KEY "$HOSTED_TOOLKIT_API_KEY"
+  if ! has OUTBOUND_PRIVATE; then set_value OUTBOUND_PRIVATE allow; fi
+  echo "Every team uses the toolkit at $HOSTED_TOOLKIT_URL"
+fi
 # Only on the first run, so a choice made later with `convex env set` stays.
 if ! has SIGN_UPS; then
   set_value SIGN_UPS "${SIGN_UPS:-invite-only}"

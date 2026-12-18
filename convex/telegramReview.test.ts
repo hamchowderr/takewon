@@ -3,6 +3,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { toReviewChannels } from "./lib/reviewChannels";
 import { postText, speakerEntities } from "./telegramReview";
+import { fromAgentServer } from "./agentServer.testkit";
 import { addPerson, addTeam, backend } from "./test.setup";
 
 // Review activity in the team's Telegram group, the way its Slack channel works: an owner
@@ -341,6 +342,34 @@ describe("replies written in Telegram", () => {
     });
     expect(answer.handled).toBe(true);
     expect(answer.message).toMatch(/stays in Telegram/);
+  });
+
+  test("the agent server sends replies through its route, and only it", async () => {
+    process.env.MASTRA_JWT_SECRET = "agent-secret-for-tests";
+    try {
+      const { t, post } = await threadInTelegram();
+      const reply = {
+        chatId: GROUP,
+        replyTo: post.messageId,
+        messageId: 9004,
+        telegramUserId: "5550404",
+        text: "Looks great",
+      };
+      const answer = await t.fetch("/telegram/review-reply", fromAgentServer(reply));
+      expect(answer.status).toBe(200);
+      expect((await answer.json()).message).toMatch(/stays in Telegram/);
+      expect((await t.fetch("/telegram/review-reply", fromAgentServer(reply, "nope"))).status).toBe(
+        401,
+      );
+      const noIds = await t.fetch(
+        "/telegram/review-reply",
+        fromAgentServer({ ...reply, replyTo: "first" }),
+      );
+      expect(noIds.status).toBe(400);
+      expect((await t.fetch("/telegram/review-reply", fromAgentServer("{"))).status).toBe(400);
+    } finally {
+      delete process.env.MASTRA_JWT_SECRET;
+    }
   });
 
   test("a reply to anything else is not about a review", async () => {

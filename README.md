@@ -207,8 +207,8 @@ Then, in Settings, Zoom, each person who hosts meetings presses "Connect Zoom". 
 
 Google Meet recordings come into the Library by themselves. The dashboard has ONE Google Cloud app that every team uses; whoever runs the dashboard sets it up once:
 
-1. In the [Google Cloud console](https://console.cloud.google.com/), make a project and turn on the **Google Drive API** and the **Google Calendar API** (APIs & Services, Library).
-2. Under Google Auth Platform, Branding, fill in the app's name and support email. Under Audience pick **Internal** when everyone who records is on your own Google Workspace (no review by Google needed), or **External** otherwise. An External app stays in Testing until Google verifies it: only the test users you add can connect, and their sign-in lasts 7 days. Under Data Access add the scopes `openid`, `email`, `profile`, `https://www.googleapis.com/auth/drive.meet.readonly` (Meet's recordings in Drive, nothing else there) and `https://www.googleapis.com/auth/calendar.events.owned.readonly` (meeting names from the person's own calendar, optional).
+1. In the [Google Cloud console](https://console.cloud.google.com/), make a project and turn on the **Google Drive API** (APIs & Services, Library).
+2. Under Google Auth Platform, Branding, fill in the app's name and support email. Under Audience pick **Internal** when everyone who records is on your own Google Workspace (no review by Google needed), or **External** otherwise. An External app stays in Testing until Google verifies it: only the test users you add can connect, and their sign-in lasts 7 days. Under Data Access add the scopes `openid`, `email`, `profile` and `https://www.googleapis.com/auth/drive.meet.readonly` (Meet's recordings in Drive, nothing else there).
 3. Under Clients, create an OAuth client of type **Web application** with the redirect URI `https://<your Convex site>/google-meet/callback`.
 4. On the Convex deployment set `GOOGLE_MEET_CLIENT_ID` and `GOOGLE_MEET_CLIENT_SECRET` from that client, and push the functions.
 

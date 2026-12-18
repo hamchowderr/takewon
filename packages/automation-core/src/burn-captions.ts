@@ -77,10 +77,12 @@ export interface CaptionSegment {
 }
 
 // A new stretch starts after a sentence ends or a pause this long, as Whisper's segments
-// do, so caption lines break where they would have from a fresh transcription.
+// do, so caption lines break where they would have from a fresh transcription. Each
+// stretch is shown on screen at once, so it is kept to a few seconds and a dozen words, as
+// Whisper's are: a song sung without pauses would otherwise fill the picture with words.
 const SEGMENT_PAUSE = 1;
-const SEGMENT_MAX_SECONDS = 15;
-const MAX_SEGMENT_WORDS = 60;
+const SEGMENT_MAX_SECONDS = 6;
+const MAX_SEGMENT_WORDS = 12;
 
 /**
  * The most known words sent with one caption request: about forty-five minutes of talk.

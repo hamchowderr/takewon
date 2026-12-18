@@ -64,7 +64,7 @@ test("connects Dropbox, ticks folders to bring in, and sends clips back", async 
   await folders.getByRole("checkbox", { name: "Bring in /Raw footage/Day 1" }).click();
   await folders.getByRole("checkbox", { name: "Bring in /Marketing" }).click();
   await expect(folders.getByText("3 folders ticked")).toBeVisible();
-  await folders.getByRole("button", { name: "Bring in 3 folders" }).click();
+  await folders.getByRole("button", { name: "Bring In 3 Folders" }).click();
   await expect(page.getByText("3 files on the way to the Library")).toBeVisible({
     timeout: 30_000,
   });

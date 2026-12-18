@@ -17,14 +17,14 @@ import { sessionOf } from "./session-store";
  * `planFetch` takes those out of each request on its way.
  */
 
-export const PLAN_PREFIX = "chatgpt/";
+const PLAN_PREFIX = "chatgpt/";
 
 export function isPlanModel(modelId: string | undefined): modelId is `chatgpt/${string}` {
   return !!modelId && /^chatgpt\/[\w.:-]{1,80}$/.test(modelId);
 }
 
 /** Where people see and limit what apps use of their plan. */
-export const MANAGE_USAGE_URL = "https://chatgpt.com/settings/usage";
+const MANAGE_USAGE_URL = "https://chatgpt.com/settings/usage";
 
 const FRESH_MS = 60_000;
 const kept = new Map<string, { at: number; token: string | null }>();

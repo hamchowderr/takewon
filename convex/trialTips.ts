@@ -2,7 +2,12 @@ import { v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, internalMutation, internalQuery } from "./_generated/server";
+import {
+  type MutationCtx,
+  type QueryCtx,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 import { preferenceOf, wants } from "./lib/notifications";
 import { enqueueJob, pump } from "./lib/queue";
 import { trialsOn } from "./lib/trial";
@@ -192,6 +197,59 @@ export const previewsDue = internalMutation({
 });
 
 /**
+ * Whether the trial lets a tip go at all: an owner, not a repeat trial, the thanks only
+ * after buying and every other tip only before, and only while trials are on.
+ */
+export function trialAllows(tip: Tip, trial: Doc<"teamTrials"> | null, trialsAreOn: boolean) {
+  if (!trial?.ownerId || trial.repeatOf !== undefined) return false;
+  const paid = trial.paidAt !== undefined;
+  if (tip === "thanks") return paid;
+  return !paid && trialsAreOn;
+}
+
+/** Whether a tip fits the time: the upload and clips tips during the trial, the rest after. */
+export function timeAllows(tip: Tip, running: boolean) {
+  if (tip === "come_back" || tip === "come_back_later") return !running;
+  if (tip === "thanks") return true;
+  return running;
+}
+
+/** Whether the owner still has the step an upload tip suggests ahead of them. */
+async function uploadStepLeft(ctx: QueryCtx, organizationId: string, tip: Tip) {
+  const uploads = await ctx.db
+    .query("uploads")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .take(50);
+  const uploaded = uploads.some((upload) => upload.purpose !== "brand");
+  if (tip === "first_upload") return !uploaded;
+  if (!uploaded) return false;
+  const automations = await ctx.db
+    .query("automations")
+    .withIndex("by_organization", (q) => q.eq("organizationId", organizationId))
+    .take(100);
+  return !automations.some((automation) => automation.enabled);
+}
+
+/** Whether the tip may still go to the owner: not sent yet, wanted, and its step not done. */
+async function tipStillFits(ctx: QueryCtx, organizationId: string, ownerId: string, tip: Tip) {
+  const sent = await ctx.db
+    .query("trialTipsSent")
+    .withIndex("by_organization_and_tip", (q) =>
+      q.eq("organizationId", organizationId).eq("tip", tip),
+    )
+    .first();
+  if (sent) return false;
+  if (tip !== "thanks") {
+    const preference = await preferenceOf(ctx, organizationId, ownerId);
+    if (!wants(preference, "trial_tips", "email")) return false;
+  }
+  if (tip === "first_upload" || tip === "every_upload") {
+    return await uploadStepLeft(ctx, organizationId, tip);
+  }
+  return true;
+}
+
+/**
  * Who a tip goes to, or null when it should not go: the team bought (except for the
  * thanks), the tip went already, its owner switched tips off, or they already did what
  * it suggests.
@@ -207,44 +265,9 @@ export const tipFor = internalQuery({
       .query("teamTrials")
       .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
       .unique();
-    if (!trial?.ownerId || trial.repeatOf !== undefined) return null;
-    const paid = trial.paidAt !== undefined;
-    if (args.tip === "thanks" ? !paid : paid) return null;
-    // Trial tips only go while trials are on.
-    if (args.tip !== "thanks" && !trialsOn()) return null;
-    const sent = await ctx.db
-      .query("trialTipsSent")
-      .withIndex("by_organization_and_tip", (q) =>
-        q.eq("organizationId", args.organizationId).eq("tip", args.tip),
-      )
-      .first();
-    if (sent) return null;
-    const now = Date.now();
-    const running = now < trial.endsAt;
-
-    if (args.tip !== "thanks") {
-      const preference = await preferenceOf(ctx, args.organizationId, trial.ownerId);
-      if (!wants(preference, "trial_tips", "email")) return null;
-    }
-    if (args.tip === "first_upload" || args.tip === "every_upload") {
-      if (!running) return null;
-      const uploads = await ctx.db
-        .query("uploads")
-        .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-        .take(50);
-      const uploaded = uploads.some((upload) => upload.purpose !== "brand");
-      if (args.tip === "first_upload" && uploaded) return null;
-      if (args.tip === "every_upload") {
-        if (!uploaded) return null;
-        const automations = await ctx.db
-          .query("automations")
-          .withIndex("by_organization", (q) => q.eq("organizationId", args.organizationId))
-          .take(100);
-        if (automations.some((automation) => automation.enabled)) return null;
-      }
-    }
-    if (args.tip === "clips_ready" && !running) return null;
-    if ((args.tip === "come_back" || args.tip === "come_back_later") && running) return null;
+    if (!trial?.ownerId || !trialAllows(args.tip, trial, trialsOn())) return null;
+    if (!timeAllows(args.tip, Date.now() < trial.endsAt)) return null;
+    if (!(await tipStillFits(ctx, args.organizationId, trial.ownerId, args.tip))) return null;
 
     const team = await ctx.runQuery(components.betterAuth.members.contactsFor, {
       organizationId: args.organizationId,

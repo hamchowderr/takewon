@@ -15,10 +15,14 @@ pub mod address;
 pub mod awake;
 pub mod backups;
 pub mod browser;
+pub mod closing;
+pub mod cloudflare_login;
 pub mod dashboard;
 pub mod exports;
 pub mod links;
+pub mod logs;
 pub mod machine;
+pub mod r2;
 pub mod saved;
 pub mod sources;
 pub mod stack;
@@ -30,7 +34,9 @@ pub mod watches;
 use std::sync::Mutex;
 
 use tauri::ipc::CapabilityBuilder;
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+#[cfg(target_os = "macos")]
+use tauri::menu::Submenu;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::webview::NewWindowResponse;
 use tauri::{
@@ -49,7 +55,9 @@ const KEEP_AWAKE: &str = "keep-awake";
 const OPEN_AT_LOGIN: &str = "open-at-login";
 const BACK_UP: &str = "back-up";
 const SHOW_BACKUPS: &str = "show-backups";
+const SHOW_LOG: &str = "show-log";
 const UPDATE: &str = "update";
+const KEEP_RUNNING: &str = "keep-running";
 /// Opening at sign-in starts the app in the tray, without the window.
 const HIDDEN: &str = "--hidden";
 const TRAY: &str = "tray";
@@ -293,6 +301,7 @@ async fn send_file(
     let size = std::fs::metadata(&path)
         .map_err(|error| error.to_string())?
         .len();
+    log::info!("upload start: {} ({size} bytes, one piece)", path.display());
     uploads::put_range(
         &uploads::client()?,
         &path,
@@ -302,7 +311,14 @@ async fn send_file(
         Some(&content_type),
     )
     .await
-    .map(|_| ())
+    .map(|_| log::info!("upload sent: {}", path.display()))
+    .inspect_err(|error| {
+        log::error!(
+            "upload failed: {} to {}: {error}",
+            path.display(),
+            logs::without_query(&url)
+        )
+    })
 }
 
 /// Writes down an upload going up in parts (or finds it again, to carry on) and says
@@ -325,6 +341,12 @@ fn begin_upload(
         if pending.dashboard != dashboard || pending.path != path {
             return Err("That upload belongs elsewhere.".into());
         }
+        log::info!(
+            "upload {upload_id} carries on: {} ({} of {} parts already in)",
+            pending.path,
+            pending.parts.len(),
+            pending.plan.part_count
+        );
         return Ok(pending);
     }
     let file = std::path::PathBuf::from(&path);
@@ -343,6 +365,13 @@ fn begin_upload(
         parts: vec![],
     };
     store.begin(pending.clone())?;
+    log::info!(
+        "upload {} start: {} ({} bytes, {} parts)",
+        pending.upload_id,
+        pending.path,
+        pending.size,
+        pending.plan.part_count
+    );
     Ok(pending)
 }
 
@@ -366,7 +395,15 @@ async fn send_part(
     let (start, end) = uploads::part_range(pending.plan, pending.size, part_number)
         .ok_or("That part is outside the file.")?;
     let path = std::path::PathBuf::from(&pending.path);
-    let etag = uploads::put_range(&uploads::client()?, &path, start, end, &url, None).await?;
+    let etag = uploads::put_range(&uploads::client()?, &path, start, end, &url, None)
+        .await
+        .inspect_err(|error| {
+            log::warn!("upload {upload_id} part {part_number} failed: {error}");
+        })?;
+    match &etag {
+        Some(_) => log::info!("upload {upload_id} part {part_number} sent"),
+        None => log::error!("upload {upload_id} part {part_number}: the bucket hid its ETag"),
+    }
     if let Some(etag) = &etag {
         store.sent(
             &upload_id,
@@ -405,8 +442,26 @@ fn forget_upload(
         Some(pending) if pending.dashboard != dashboard => {
             Err("That upload belongs elsewhere.".into())
         }
-        _ => store.forget(&upload_id),
+        _ => {
+            log::info!("upload {upload_id} forgotten");
+            store.forget(&upload_id)
+        }
     }
+}
+
+/// Writes a line from the dashboard's own upload steps (starting, joining the parts,
+/// marking it ready) into the app's log file, next to what the app did.
+#[tauri::command]
+fn write_log(
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    level: String,
+    message: String,
+) -> Result<(), String> {
+    from_dashboard(&window, &places)?;
+    let (level, line) = logs::page_line(&level, &message);
+    log::log!(target: "dashboard", level, "{line}");
+    Ok(())
 }
 
 /// Folders chosen in the app's folder picker this session.
@@ -763,6 +818,21 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         )?)?;
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&MenuItem::with_id(
+        app,
+        SHOW_LOG,
+        "Show log file",
+        true,
+        None::<&str>,
+    )?)?;
+    menu.append(&CheckMenuItem::with_id(
+        app,
+        KEEP_RUNNING,
+        "Keep running when the window is closed",
+        true,
+        closing_prefs(app).keep_running,
+        None::<&str>,
+    )?)?;
     menu.append(&quit)?;
     Ok(menu)
 }
@@ -834,6 +904,44 @@ fn toggle(app: &AppHandle, which: &str) {
     }
 }
 
+fn closing_folder(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path().app_config_dir().ok()
+}
+
+fn closing_prefs(app: &AppHandle) -> closing::Prefs {
+    closing_folder(app)
+        .map(|folder| closing::load(&folder))
+        .unwrap_or_default()
+}
+
+fn toggle_keep_running(app: &AppHandle) {
+    if let Some(folder) = closing_folder(app) {
+        let mut prefs = closing::load(&folder);
+        prefs.keep_running = !prefs.keep_running;
+        let _ = closing::save(&folder, prefs);
+    }
+    refresh_tray(app);
+}
+
+/// Closing the window: hide it to the tray (saying so the first time), or quit if the
+/// person turned that off in the tray menu.
+fn close_window(app: &AppHandle, window: &WebviewWindow) {
+    let (action, prefs) = closing::on_close(closing_prefs(app));
+    match action {
+        closing::Close::Quit => app.exit(0),
+        closing::Close::Hide { tell } => {
+            let _ = window.hide();
+            if tell {
+                if let Some(folder) = closing_folder(app) {
+                    let _ = closing::save(&folder, prefs);
+                }
+                let (title, body) = closing::notice();
+                let _ = app.notification().builder().title(title).body(body).show();
+            }
+        }
+    }
+}
+
 /// The tray icon. Closing the window keeps the app here, so alerts keep coming.
 fn tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
     let menu = tray_menu(app)?;
@@ -870,6 +978,7 @@ fn go_home(app: &AppHandle) {
     let _ = window.navigate(home);
 }
 
+#[cfg(target_os = "macos")]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let switch = MenuItem::with_id(
         app,
@@ -1027,6 +1136,9 @@ struct StackSaved {
     uses_tunnel: bool,
     /// The AI gateway it has a key for.
     gateway: Option<stack::Gateway>,
+    /// Its bucket, without the keys, and whether the keys are saved.
+    storage: stack::Storage,
+    has_storage_keys: bool,
 }
 
 #[tauri::command]
@@ -1052,6 +1164,14 @@ fn stack_saved(
             toolkit: get("TOOLKIT_URL"),
         },
         has_admin_key: !get("CONVEX_ADMIN_KEY").is_empty(),
+        storage: stack::Storage {
+            endpoint: get("S3_ENDPOINT_URL"),
+            bucket: get("S3_BUCKET_NAME"),
+            region: get("S3_REGION"),
+            public_url: get("S3_PUBLIC_URL"),
+            ..Default::default()
+        },
+        has_storage_keys: !get("S3_ACCESS_KEY").is_empty() && !get("S3_SECRET_KEY").is_empty(),
         last_backup: backups.first().cloned(),
         backups,
         backups_folder: backups_folder(&app)
@@ -1153,15 +1273,85 @@ fn back_up_daily(app: AppHandle) {
     });
 }
 
+/// The token from "Connect Cloudflare", kept in memory for this run of the app only.
+#[derive(Default)]
+struct CloudflareLogin(std::sync::Mutex<Option<String>>);
+
+impl CloudflareLogin {
+    /// A token the person pasted wins; else the one from signing in.
+    fn token(&self, pasted: &str) -> String {
+        if !pasted.trim().is_empty() {
+            return pasted.trim().to_string();
+        }
+        self.0.lock().unwrap().clone().unwrap_or_default()
+    }
+}
+
+/// Opens Cloudflare's sign-in in the browser and waits for the person to click Allow.
+#[tauri::command]
+async fn connect_cloudflare(
+    app: AppHandle,
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
+) -> Result<(), String> {
+    from_home(&window, &places)?;
+    let token = cloudflare_login::sign_in(|url| {
+        app.opener().open_url(url, None::<&str>).map_err(|_| {
+            format!("{NAME} couldn't open your browser. Enter the keys yourself instead.")
+        })
+    })
+    .await?;
+    *login.0.lock().unwrap() = Some(token);
+    Ok(())
+}
+
+/// Makes the bucket and its keys on the connected Cloudflare account.
+#[tauri::command]
+async fn cloudflare_bucket(
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
+    name: String,
+    existing: String,
+) -> Result<stack::Storage, String> {
+    from_home(&window, &places)?;
+    let cloudflare = connected(&login)?;
+    let account = r2::account(&cloudflare).await?;
+    r2::make(&cloudflare, &account, &name, Some(&existing)).await
+}
+
+/// The buckets already in the connected Cloudflare account.
+#[tauri::command]
+async fn cloudflare_buckets(
+    window: WebviewWindow,
+    places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
+) -> Result<Vec<String>, String> {
+    from_home(&window, &places)?;
+    let cloudflare = connected(&login)?;
+    let account = r2::account(&cloudflare).await?;
+    r2::buckets(&cloudflare, &account).await
+}
+
+fn connected(login: &CloudflareLogin) -> Result<tunnel::Cloudflare, String> {
+    let token = login.token("");
+    if token.is_empty() {
+        return Err("Connect Cloudflare first.".into());
+    }
+    tunnel::Cloudflare::new(tunnel::API, &token)
+}
+
 /// The domains a Cloudflare token can give addresses on.
 #[tauri::command]
 async fn cloudflare_domains(
     window: WebviewWindow,
     places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
     token: String,
 ) -> Result<Vec<tunnel::Domain>, String> {
     from_home(&window, &places)?;
-    tunnel::Cloudflare::new(tunnel::API, &token)?
+    tunnel::Cloudflare::new(tunnel::API, &login.token(&token))?
         .domains()
         .await
 }
@@ -1173,13 +1363,14 @@ async fn make_tunnel(
     app: AppHandle,
     window: WebviewWindow,
     places: State<'_, Places>,
+    login: State<'_, CloudflareLogin>,
     token: String,
     domain: tunnel::Domain,
     name: String,
 ) -> Result<stack::Addresses, String> {
     from_home(&window, &places)?;
     let folder = stack_folder(&app)?;
-    let cloudflare = tunnel::Cloudflare::new(tunnel::API, &token)?;
+    let cloudflare = tunnel::Cloudflare::new(tunnel::API, &login.token(&token))?;
     let before = tunnel::load(&folder);
     let (saved, run_token) = tunnel::make(&cloudflare, &domain, &name, before.as_ref()).await?;
     stack::Stack::new(&folder, "docker".into()).keep_tunnel_token(&run_token)?;
@@ -1288,6 +1479,7 @@ pub fn run() {
         }
     }));
     builder
+        .plugin(logs::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
@@ -1298,6 +1490,7 @@ pub fn run() {
         ))
         .manage(uploads::Allowed::default())
         .manage(ChosenFolders::default())
+        .manage(CloudflareLogin::default())
         .manage(updates::Ready::default())
         .invoke_handler(tauri::generate_handler![
             saved_servers,
@@ -1314,6 +1507,7 @@ pub fn run() {
             send_part,
             stopped_uploads,
             forget_upload,
+            write_log,
             choose_folder,
             watch_folder,
             watched_folders,
@@ -1325,6 +1519,9 @@ pub fn run() {
             watch_source,
             check_machine,
             stack_saved,
+            connect_cloudflare,
+            cloudflare_bucket,
+            cloudflare_buckets,
             cloudflare_domains,
             make_tunnel,
             back_up_stack,
@@ -1335,11 +1532,16 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             refresh_open_at_login(&handle);
+            // A menu bar is a Mac convention, and the Mac needs one for Quit, copy and
+            // paste. Windows and Linux apps like Slack, Discord and Linear have none: the
+            // tray menu has Switch and Quit, and copy, paste and reload keys work anyway.
+            #[cfg(target_os = "macos")]
             app.set_menu(menu(&handle)?)?;
             app.on_menu_event(|app, event| match event.id().as_ref() {
                 SWITCH => go_home(app),
                 SHOW => show_window(app),
                 KEEP_AWAKE | OPEN_AT_LOGIN => toggle(app, event.id().as_ref()),
+                KEEP_RUNNING => toggle_keep_running(app),
                 UPDATE => {
                     if let Err(why) = updates::install(app) {
                         let _ = app
@@ -1366,6 +1568,17 @@ pub fn run() {
                             .open_path(root.display().to_string(), None::<&str>);
                     }
                 }
+                SHOW_LOG => {
+                    if let Ok(folder) = app.path().app_log_dir() {
+                        let file = folder.join(format!("{}.log", logs::FILE_NAME));
+                        let _ = if file.exists() {
+                            app.opener().reveal_item_in_dir(file)
+                        } else {
+                            app.opener()
+                                .open_path(folder.display().to_string(), None::<&str>)
+                        };
+                    }
+                }
                 RELOAD => {
                     if let Some(window) = app.get_webview_window(MAIN) {
                         let _ = window.eval("location.reload()");
@@ -1374,13 +1587,14 @@ pub fn run() {
                 _ => {}
             });
             let window = main_window(&handle)?;
-            // Closing the window hides it; the app stays in the tray and alerts keep coming.
-            // Quit is in the menu and the tray.
-            let hide = window.clone();
+            // Closing the window hides it; the app stays in the tray and alerts keep coming,
+            // unless the person turned that off in the tray menu (see closing.rs).
+            let closed = window.clone();
+            let closer = handle.clone();
             window.on_window_event(move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
-                    let _ = hide.hide();
+                    close_window(&closer, &closed);
                 }
             });
             app.manage(awake::Awake::start());

@@ -15,7 +15,7 @@ import { SettingRow, SettingsSection } from "./settings-shell";
 
 const MANAGE_USAGE = "https://chatgpt.com/settings/usage";
 
-export type ChatGptPlan = {
+type ChatGptPlan = {
   email: string | null;
   setAt: number;
   models: { slug: string; name: string }[];

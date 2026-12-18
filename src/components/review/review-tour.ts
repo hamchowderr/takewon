@@ -37,8 +37,9 @@ export const REVIEW_TOUR: Tour = {
     },
     {
       id: "tour-review-draw",
-      title: "Draw on the Frame",
-      content: "Circle or point at exactly what you mean. The drawing goes with your comment.",
+      title: "Mark the Frame",
+      content:
+        "Pick a tool under the clip to mark a spot, box, arrow or line on exactly what you mean. The marks go with your comment.",
       side: "top",
       align: "end",
       optional: true,

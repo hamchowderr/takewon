@@ -19,7 +19,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { fieldLabel } from "@/lib/catalog";
 
 /** What a person sends back about one use of a tool. */
-export type ToolDecision = { edits?: Record<string, unknown>; reason?: string };
+export type ToolDecision = {
+  edits?: Record<string, unknown>;
+  reason?: string;
+  /** For an approval that lets the reviewer fix the words: the words they fixed. */
+  wordFixes?: { file: number; word: number; text: string }[];
+};
 
 function shown(value: unknown): string {
   if (value === null || value === undefined || value === "") return "Not set";

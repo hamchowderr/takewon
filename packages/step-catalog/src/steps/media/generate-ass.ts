@@ -23,10 +23,7 @@ export const mediaGenerateAss = defineStep({
       .optional()
       .describe("Height to lay captions out for. Give both width and height, or neither."),
     settings: captionSettings.optional().describe("Caption styling settings"),
-    replace: z
-      .array(findReplace)
-      .optional()
-      .describe("Find-and-replace pairs for caption text"),
+    replace: z.array(findReplace).optional().describe("Find-and-replace pairs for caption text"),
     exclude_time_ranges: z
       .array(timeRange)
       .optional()

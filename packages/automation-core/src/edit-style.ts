@@ -151,6 +151,84 @@ export interface EditStyleContext {
   hasMusic: boolean;
 }
 
+/** What laying a style on one step works with. */
+interface Laying {
+  recipe: EditStyleRecipe;
+  strength: EditStrength;
+  context: EditStyleContext;
+  input: Record<string, unknown>;
+  /** Sets a setting left empty or at one of its defaults; one changed by hand wins. */
+  fill: (key: string, value: unknown, ...defaults: unknown[]) => void;
+}
+
+/** Lays the style on a step's settings; false when the style leaves the step out (off). */
+type Styler = (laying: Laying) => boolean;
+
+/** The Edit In A Style parts of a plain "step" node, by its step id. */
+const STEP_STYLERS: Record<string, Styler> = {
+  ...Object.fromEntries(
+    CAPTION_STEPS.map((id): [string, Styler] => [
+      id,
+      ({ recipe, fill }) => {
+        if (!recipe.captions) return false;
+        fill("caption_style", recipe.captions.style);
+        return true;
+      },
+    ]),
+  ),
+  [GRADE_STEP]: ({ recipe, fill }) => {
+    if (!recipe.grade) return false;
+    for (const [key, value] of Object.entries(recipe.grade)) {
+      fill(key, value, NEUTRAL_GRADE[key as keyof Grade]);
+    }
+    return true;
+  },
+  [MUSIC_STEP]: ({ recipe, input, context }) =>
+    recipe.music && !(unset(input.music_url) && !context.hasMusic),
+  [LOUDNESS_STEP]: ({ recipe }) => recipe.loudness,
+};
+
+/** How the style lays on each kind of step. */
+const KIND_STYLERS: Record<string, (laying: Laying, node: AutomationNode) => boolean> = {
+  cleanup: ({ recipe, fill }) => {
+    if (!recipe.cut) return false;
+    fill("cutPausesOver", recipe.cut.cutPausesOver, CLEANUP_DEFAULTS.cutPausesOver);
+    fill("leavePause", recipe.cut.leavePause, CLEANUP_DEFAULTS.leavePause);
+    fill("retakes", recipe.cut.retakes, CLEANUP_DEFAULTS.retakes);
+    return true;
+  },
+  "broll-plan": ({ recipe }) => Boolean(recipe.broll),
+  broll: ({ recipe, fill }) => {
+    if (!recipe.broll) return false;
+    fill("often", recipe.broll.often, BROLL_DEFAULTS.often);
+    fill("seconds", recipe.broll.seconds, BROLL_DEFAULTS.seconds);
+    fill("look", recipe.broll.look, BROLL_DEFAULTS.look);
+    return true;
+  },
+  "motion-plan": ({ recipe }) => Boolean(recipe.graphics?.plan),
+  motion: ({ recipe, strength, fill }) => {
+    if (!recipe.graphics) return false;
+    fill("style", recipe.graphics.preset, TEAM_STYLE);
+    fill("behind", recipe.graphics.behind, false);
+    fill("outline", recipe.graphics.outline, false);
+    fill("punchIns", recipe.graphics.punchIns, false);
+    fill("busy", busyAt(recipe.graphics.preset, strength), STYLE_BUSY);
+    fill("sounds", recipe.sounds, STYLE_SOUNDS);
+    return true;
+  },
+  "sound-effects": ({ recipe, fill }) => {
+    if (recipe.sounds === "off") return false;
+    fill("level", recipe.sounds, TEAM_STYLE);
+    return true;
+  },
+  step: (laying, node) => {
+    const styler = Object.hasOwn(STEP_STYLERS, node.stepId ?? "")
+      ? STEP_STYLERS[node.stepId!]
+      : undefined;
+    return styler ? styler(laying) : true;
+  },
+};
+
 /** One step with the style laid on, or the step as it was when the style says nothing. */
 function styledNode(
   node: AutomationNode,
@@ -158,74 +236,15 @@ function styledNode(
   strength: EditStrength,
   context: EditStyleContext,
 ): AutomationNode {
-  if (node.off) return node;
+  const styler = Object.hasOwn(KIND_STYLERS, node.kind) ? KIND_STYLERS[node.kind] : undefined;
+  if (node.off || !styler) return node;
   const input = { ...node.input };
-  const off = (): AutomationNode => ({ ...node, off: true });
-  // A setting left empty or at its default follows the style; one changed by hand wins.
   const fill = (key: string, value: unknown, ...defaults: unknown[]) => {
     const now = input[key];
     if (unset(now) || defaults.includes(now)) input[key] = value;
   };
-
-  switch (node.kind) {
-    case "cleanup": {
-      if (!recipe.cut) return off();
-      fill("cutPausesOver", recipe.cut.cutPausesOver, CLEANUP_DEFAULTS.cutPausesOver);
-      fill("leavePause", recipe.cut.leavePause, CLEANUP_DEFAULTS.leavePause);
-      fill("retakes", recipe.cut.retakes, CLEANUP_DEFAULTS.retakes);
-      break;
-    }
-    case "broll-plan": {
-      if (!recipe.broll) return off();
-      break;
-    }
-    case "broll": {
-      if (!recipe.broll) return off();
-      fill("often", recipe.broll.often, BROLL_DEFAULTS.often);
-      fill("seconds", recipe.broll.seconds, BROLL_DEFAULTS.seconds);
-      fill("look", recipe.broll.look, BROLL_DEFAULTS.look);
-      break;
-    }
-    case "motion-plan": {
-      if (!recipe.graphics?.plan) return off();
-      break;
-    }
-    case "motion": {
-      if (!recipe.graphics) return off();
-      fill("style", recipe.graphics.preset, TEAM_STYLE);
-      fill("behind", recipe.graphics.behind, false);
-      fill("outline", recipe.graphics.outline, false);
-      fill("punchIns", recipe.graphics.punchIns, false);
-      fill("busy", busyAt(recipe.graphics.preset, strength), STYLE_BUSY);
-      fill("sounds", recipe.sounds, STYLE_SOUNDS);
-      break;
-    }
-    case "sound-effects": {
-      if (recipe.sounds === "off") return off();
-      fill("level", recipe.sounds, TEAM_STYLE);
-      break;
-    }
-    case "step": {
-      const stepId = node.stepId ?? "";
-      if ((CAPTION_STEPS as readonly string[]).includes(stepId)) {
-        if (!recipe.captions) return off();
-        fill("caption_style", recipe.captions.style);
-      } else if (stepId === GRADE_STEP) {
-        if (!recipe.grade) return off();
-        for (const [key, value] of Object.entries(recipe.grade)) {
-          fill(key, value, NEUTRAL_GRADE[key as keyof Grade]);
-        }
-      } else if (stepId === MUSIC_STEP) {
-        if (!recipe.music || (unset(input.music_url) && !context.hasMusic)) return off();
-      } else if (stepId === LOUDNESS_STEP) {
-        if (!recipe.loudness) return off();
-      }
-      break;
-    }
-    default:
-      return node;
-  }
-  return { ...node, input };
+  const kept = styler({ recipe, strength, context, input, fill }, node);
+  return kept ? { ...node, input } : { ...node, off: true };
 }
 
 /**

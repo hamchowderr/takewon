@@ -21,7 +21,7 @@ import {
  * and ChatGPT open with it filled in; Claude's link stopped filling it in, so it is copied
  * first, then Claude opens.
  */
-export type AiApp = {
+type AiApp = {
   id: string;
   name: string;
   logo: ReactNode;

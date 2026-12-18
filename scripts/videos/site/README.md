@@ -10,14 +10,18 @@ person would, and is saved as a 1600x1000 MP4 that opens on the whole app window
 Northlight Media (`demo.mjs`): a coral and orange logo (`demo/northlight-logo.png`), its brand
 colour, and NASA's public domain "Meet Zena Cardman" profile as its footage.
 
-1. Sign up a demo person on the preview build. Never on the live app.
-2. Mark the email confirmed on the preview backend, since previews send no email:
+1. Make a demo person on the preview backend, never on the live app. Preview sign-up is
+   invite-only and sends no email, so create the person and their password sign-in directly
+   (hash the password with `hashPassword` from `better-auth/crypto`):
 
    ```bash
    CONVEX_SELF_HOSTED_URL=https://preview-api.takewon.com CONVEX_SELF_HOSTED_ADMIN_KEY=... \
-   npx convex run --component betterAuth adapter:updateMany \
-     '{"input":{"model":"user","where":[{"field":"email","value":"<demo email>"}],"update":{"emailVerified":true}},"paginationOpts":{"numItems":10,"cursor":null}}'
+   npx convex run --component betterAuth adapter:create \
+     '{"input":{"model":"user","data":{"email":"<demo email>","name":"Maya Ortiz","emailVerified":true,"createdAt":<now>,"updatedAt":<now>}}}'
+   # then model "account": {"userId":"<id>","providerId":"credential","accountId":"<id>","password":"<hash>",...}
    ```
+
+2. A person with no team lands on onboarding; setup names the team and skips the rest.
 
 3. Get the team ready. This makes the team, closes the guided tours, sets the logo and colour,
    uploads the footage, adds the ready-made automations the kits need and runs them on the

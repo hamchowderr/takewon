@@ -400,6 +400,7 @@ describe("the settings a team controls", () => {
       padding: 0.25,
       edges: "sentence",
       skipPicked: true,
+      skipCrowded: false,
     });
   });
 

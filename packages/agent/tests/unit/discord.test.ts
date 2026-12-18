@@ -22,7 +22,7 @@ import {
   discordReady,
   guildOfThread,
   refusalText,
-  useDashboardForTests,
+  useDiscordDashboardForTests,
 } from "../../src/mastra/takewon/discord";
 import { forgetSessions, sessionOf } from "../../src/mastra/takewon/session-store";
 
@@ -30,7 +30,7 @@ import { forgetSessions, sessionOf } from "../../src/mastra/takewon/session-stor
 // on the team wrote it, and that Slack and Discord each find their writer their own way.
 
 afterEach(() => {
-  useDashboardForTests();
+  useDiscordDashboardForTests();
   forgetSessions();
   for (const key of Object.keys(env) as (keyof typeof env)[]) env[key] = undefined;
 });
@@ -65,7 +65,7 @@ describe("which Discord server a message is from", () => {
 describe("who the agent works for in Discord", () => {
   it("acts as the linked teammate who wrote, asking with their server and Discord id", async () => {
     const asked: Record<string, string>[] = [];
-    useDashboardForTests(async (body) => {
+    useDiscordDashboardForTests(async (body) => {
       asked.push(body);
       return ADA;
     });
@@ -81,7 +81,7 @@ describe("who the agent works for in Discord", () => {
   });
 
   it("tells someone who has not linked their Discord how to, and does nothing else", async () => {
-    useDashboardForTests(async () => ({ ok: false, reason: "not_linked" }));
+    useDiscordDashboardForTests(async () => ({ ok: false, reason: "not_linked" }));
     const t = thread();
     const next = vi.fn();
     await asTheDiscordWriter(t as never, message(), next, context() as never);
@@ -91,7 +91,7 @@ describe("who the agent works for in Discord", () => {
 
   it("says the dashboard's reason, and does not answer, once the trial is over", async () => {
     const message_ = "Your free trial has ended, so nothing new starts.";
-    useDashboardForTests(async () => ({ ok: false, reason: "refused", message: message_ }));
+    useDiscordDashboardForTests(async () => ({ ok: false, reason: "refused", message: message_ }));
     const t = thread();
     const next = vi.fn();
     await asTheDiscordWriter(t as never, message(), next, context() as never);
@@ -100,7 +100,7 @@ describe("who the agent works for in Discord", () => {
   });
 
   it("ignores bots, and says so plainly when the dashboard cannot be reached", async () => {
-    useDashboardForTests(async () => null);
+    useDiscordDashboardForTests(async () => null);
     const t = thread();
     const next = vi.fn();
     await asTheDiscordWriter(t as never, message("9", true), next, context() as never);
@@ -141,7 +141,7 @@ describe("the chat apps the agent is in", () => {
   });
 
   it("a Discord message finds its writer the Discord way", async () => {
-    useDashboardForTests(async () => ADA);
+    useDiscordDashboardForTests(async () => ADA);
     const next = vi.fn(async () => undefined);
     await byPlatform(thread() as never, message(), next, context() as never);
     expect(next).toHaveBeenCalledOnce();

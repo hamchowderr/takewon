@@ -7,7 +7,10 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { outboundPool } from "./pools";
-import { advance, failStep, incomingFiles } from "./runner";
+import { advance } from "./runner";
+import { failStep } from "./runNodes";
+import { incomingFiles } from "./runStart";
+import { stepsByNode } from "./runSteps";
 
 type StepsByNode = Map<string, Doc<"runSteps">>;
 
@@ -52,11 +55,8 @@ export async function finishSend(
   const run = await ctx.db.get(step.runId);
   if (!run || (run.status !== "running" && run.status !== "waiting")) return;
   if (error) {
-    const steps = await ctx.db
-      .query("runSteps")
-      .withIndex("by_run", (q) => q.eq("runId", run._id))
-      .take(200);
-    await failStep(ctx, run, step, new Map(steps.map((other) => [other.nodeId, other])), error);
+    const byNode = await stepsByNode(ctx, run._id);
+    await failStep(ctx, run, step, byNode, error);
   } else {
     await ctx.db.patch(step._id, { status: "done", finishedAt: Date.now() });
   }

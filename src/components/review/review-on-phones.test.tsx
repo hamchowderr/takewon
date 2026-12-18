@@ -110,6 +110,19 @@ describe("the review room on a phone", () => {
     expect(panel.querySelector(".max-lg\\:order-2")).not.toBeNull();
   });
 
+  test("the marking tools are big enough to tap, and the timeline shows keyboard focus", () => {
+    windowWidth(390);
+    openRoom();
+    const tools = screen.getByRole("toolbar", { name: "Mark the frame" });
+    for (const name of ["Red", "Yellow", "Green", "Blue", "White"]) {
+      expect(within(tools).getByRole("button", { name })).toHaveClass("pointer-coarse:size-8");
+    }
+    // The real slider is see-through, so its thumb draws the focus ring.
+    const slider = screen.getByRole("slider", { name: "Position in the clip" });
+    expect(slider).toHaveClass("peer");
+    expect(slider.nextElementSibling).toHaveClass("peer-focus-visible:ring-3");
+  });
+
   test("the tour still finds every part it points at", () => {
     windowWidth(390);
     openRoom();
